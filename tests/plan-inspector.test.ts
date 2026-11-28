@@ -74,6 +74,7 @@ function setup(t: TestContext) {
     onSplit: record('split'),
     onType: record('type'),
     onStair: record('stair'),
+    onFinishes: record('finishes'),
     onLevel: record('level'),
     onAddLevel: record('add-level'),
     onDeleteLevel: record('delete-level'),
@@ -227,5 +228,28 @@ test('a stair edits its width in centimetres, its steps as a count, and turns', 
     ['stair', 's', { width: 1 }],
     ['stair', 's', { steps: 7 }],
     ['stair', 's', { turn: 'quarter' }],
+  ]);
+});
+
+test('a room lowers its floor, a wall takes its own height, and the house its finishes', (t) => {
+  const { inspector, calls, change, field } = setup(t);
+  inspector.show(level, { kind: 'room', id: 'room-1' });
+  assert.equal(field('floorOffset').value, '0');
+  change('floorOffset', '-20');
+  inspector.show(level, { kind: 'wall', id: 'wall-5' });
+  assert.equal(field('wallHeight').value, '');
+  assert.equal(field('wallHeight').placeholder, '250');
+  change('wallHeight', '320');
+  change('wallHeight', '');
+  inspector.showLevel(level, { joineryColor: '#334455' });
+  assert.equal(field('joineryColor').value, '#334455');
+  change('joineryColor', '#112233');
+  change('floorFinish', 'blond-parquet');
+  assert.deepEqual(calls, [
+    ['room', 'room-1', { floorOffset: -0.2 }],
+    ['wall', 'wall-5', { height: 3.2 }],
+    ['wall', 'wall-5', { height: null }],
+    ['finishes', { joineryColor: '#112233' }],
+    ['finishes', { floorFinish: 'blond-parquet' }],
   ]);
 });

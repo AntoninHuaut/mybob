@@ -332,16 +332,40 @@ export function deleteWall(level: Level, id: string): Level {
 export function updateRoom(
   level: Level,
   id: string,
-  change: Partial<Pick<Room, 'name' | 'kind'>>,
+  change: Partial<Pick<Room, 'name' | 'kind' | 'floorOffset'>>,
 ): Level {
   if (change.name !== undefined && !change.name.trim())
     throw new Error('Le nom de la pièce ne peut pas être vide.');
+  if (change.floorOffset !== undefined && !(change.floorOffset >= -1 && change.floorOffset <= 0))
+    throw new Error('Le sol de la pièce descend de 0 à 100 cm sous le niveau.');
   const name = change.name?.trim();
   return {
     ...level,
-    rooms: level.rooms.map((r) =>
-      r.id === id ? { ...r, ...change, ...(name !== undefined ? { name } : {}) } : r,
-    ),
+    rooms: level.rooms.map((r) => {
+      if (r.id !== id) return r;
+      const room = { ...r, ...change, ...(name !== undefined ? { name } : {}) };
+      // A floor back at the level's height is no offset at all.
+      if (room.floorOffset === 0) delete room.floorOffset;
+      return room;
+    }),
+  };
+}
+
+/** A wall's own height, or the level's ceiling height again with `undefined`. */
+export function setWallHeight(level: Level, id: string, height: number | undefined): Level {
+  const wall = findWall(level, id);
+  if (height !== undefined && !(height >= 0.5 && height <= 10))
+    throw new Error('La hauteur du mur doit être comprise entre 50 et 1000 cm.');
+  const top = height ?? level.ceilingHeight;
+  if (wall.openings?.some((o) => o.height + (o.sill ?? 0) > top + 0.001))
+    throw new Error('Une ouverture dépasserait le haut du mur.');
+  return {
+    ...level,
+    walls: level.walls.map((w) => {
+      if (w.id !== id) return w;
+      const { height: _, ...rest } = w;
+      return height === undefined ? rest : { ...rest, height };
+    }),
   };
 }
 

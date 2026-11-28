@@ -292,7 +292,7 @@ test('« Niveau » adds an upper floor walled like the ground floor, then undoes
   await drawClearRoom(page);
   await page.locator('#level-panel').click();
   const inspector = page.locator('#plan-inspector');
-  await expect(inspector.getByRole('heading')).toHaveText('Niveau');
+  await expect(inspector.getByRole('heading', { level: 2 })).toHaveText('Niveau');
   await inspector.getByRole('button', { name: 'Ajouter un étage au-dessus de la maison' }).click();
   await expect(page.locator('#header-level')).toHaveText('Étage 1');
   await expect(page.locator('#level-select option')).toHaveCount(2);
