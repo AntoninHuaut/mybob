@@ -321,6 +321,45 @@ export function splitWall(level: Level, id: string, offset: number): Level {
   return withWalls({ ...level, rooms }, walls);
 }
 
+/**
+ * Undoes `splitWall`: merges a wall with the walls continuing it in line at either end, when
+ * they share its thickness, height and façade status. The first piece keeps its id.
+ */
+export function joinWall(level: Level, id: string): Level {
+  const wall = findWall(level, id);
+  const u = unit(wall);
+  const continues = (w: Wall) =>
+    w !== wall &&
+    Math.abs(w.thickness - wall.thickness) < 1e-9 &&
+    w.height === wall.height &&
+    !!w.exterior === !!wall.exterior &&
+    dot(unit(w), u) > 1 - 1e-9;
+  const before = level.walls.find((w) => continues(w) && same(w.end, wall.start));
+  const after = level.walls.find((w) => continues(w) && same(w.start, wall.end));
+  if (!before && !after) return level;
+  const pieces = [before, wall, after].filter((w): w is Wall => !!w);
+  const [first, last] = [pieces[0], pieces.at(-1)!];
+  let offset = 0;
+  const openings: Opening[] = [];
+  for (const piece of pieces) {
+    for (const o of piece.openings ?? []) openings.push({ ...o, offset: o.offset + offset });
+    offset += wallLength(piece);
+  }
+  const { openings: _, ...rest } = first;
+  const merged: Wall = { ...rest, end: last.end, ...(openings.length ? { openings } : {}) };
+  const removed = new Set(pieces.slice(1).map((w) => w.id));
+  // Paint on the removed pieces was copied from the first one by `splitWall`.
+  const rooms = level.rooms.map((room) =>
+    room.wallFaces?.some((f) => removed.has(f.wallId))
+      ? { ...room, wallFaces: room.wallFaces.filter((f) => !removed.has(f.wallId)) }
+      : room,
+  );
+  const walls = level.walls
+    .filter((w) => !removed.has(w.id))
+    .map((w) => (w === first ? merged : w));
+  return withWalls({ ...level, rooms }, walls);
+}
+
 export function deleteWall(level: Level, id: string): Level {
   findWall(level, id);
   return withWalls(

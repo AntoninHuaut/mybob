@@ -5,6 +5,7 @@ import {
   addOpening,
   deleteOpening,
   deleteWall,
+  joinWall,
   moveCorner,
   moveOpening,
   moveWall,
@@ -183,6 +184,20 @@ test('a wall splits in two at a point, its openings going to the part that holds
   assert.ok(close(second.openings![0].offset, 0.5));
   areas(next).forEach((a, i) => assert.ok(close(a, areas(level)[i])));
   assert.throws(() => splitWall(level, 'wall-5', 1.4), /ouverture/);
+});
+
+test('a split wall joins again with its openings, unless its parts no longer match', () => {
+  const level = house();
+  const split = splitWall(level, 'wall-5', 0.5);
+  const second = split.walls.at(-1)!.id;
+  const joined = joinWall(split, second);
+  assert.equal(joined.walls.length, level.walls.length);
+  const [before, after] = [wall(level, 'wall-5'), wall(joined, 'wall-5')];
+  assert.deepEqual([after.start, after.end], [before.start, before.end]);
+  assert.equal(after.openings!.length, before.openings!.length);
+  assert.ok(close(after.openings![0].offset, before.openings![0].offset));
+  const raised = setWallHeight(split, second, 2.4);
+  assert.equal(joinWall(raised, second), raised);
 });
 
 test('a door or a window is placed centred on the clicked point, inside its wall', () => {

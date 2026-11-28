@@ -3,11 +3,11 @@ import { expect, test, type Page } from '@playwright/test';
 import { clickPlan, drawClearRoom, pagePoint } from './planDrawing';
 import { startupDone } from './startup';
 
-async function exportedSite(page: Page) {
+async function exportedProject(page: Page) {
   const event = page.waitForEvent('download');
   await page.locator('#export-project').click();
   const path = await (await event).path();
-  return JSON.parse(await readFile(path!, 'utf8')).site;
+  return JSON.parse(await readFile(path!, 'utf8'));
 }
 
 test.beforeEach(async ({ page }) => {
@@ -38,7 +38,7 @@ test('« Toit » adds a gabled roof and a roof window, then undoes both', async 
   await clickPlan(page, onSlope);
   await expect(panel.getByRole('heading', { level: 2 })).toHaveText('Fenêtre de toit');
   await expect(panel.getByLabel('Largeur')).toHaveValue('78');
-  const site = await exportedSite(page);
+  const { site } = await exportedProject(page);
   expect(site.roofs).toHaveLength(1);
   expect(site.roofs[0].gables).toHaveLength(2);
   expect(site.roofs[0].windows).toMatchObject([{ width: 0.78, height: 0.98 }]);
@@ -49,4 +49,46 @@ test('« Toit » adds a gabled roof and a roof window, then undoes both', async 
   await page.locator('#undo-plan').click();
   await expect(page.locator('#roof-draft .roof-face')).toHaveCount(0);
   await expect(panel.getByRole('button', { name: 'Ajouter un toit' })).toBeVisible();
+});
+
+test('« Lucarne » places a dormer with its façade wall, window and flat ceiling, then undoes it', async ({
+  page,
+}) => {
+  test.slow();
+  const [x0, z0] = await drawClearRoom(page);
+  const onSlope = await pagePoint(page, [x0 + 2.1, z0 + 0.8]);
+  const panel = page.locator('#roof-inspector');
+  const hint = page.locator('#plan-hint');
+  const dormerMode = panel.getByRole('button', { name: 'Lucarne', exact: true });
+
+  await page.locator('#roof-tool').click();
+  // A dormer lights an attic: the eave comes down below the ceiling first.
+  await panel.getByLabel('Pente').fill('45');
+  await panel.getByLabel('Pente').press('Tab');
+  await panel.getByLabel('Hauteur de l’égout').fill('120');
+  await panel.getByLabel('Hauteur de l’égout').press('Tab');
+  await panel.getByRole('button', { name: 'Ajouter un toit' }).click();
+  await expect(hint).toContainText('Toit ajouté');
+  await dormerMode.click();
+  await expect(dormerMode).toHaveAttribute('aria-pressed', 'true');
+  await expect(hint).toContainText('placer une lucarne');
+
+  await clickPlan(page, onSlope);
+  await expect(panel.getByRole('heading', { level: 2 })).toHaveText('Lucarne');
+  await expect(panel.getByLabel('Largeur')).toHaveValue('120');
+  await expect(panel.getByLabel('Fenêtre dans sa façade')).toBeChecked();
+  await expect(page.locator('#roof-draft .roof-dormer')).toHaveCount(1);
+  const project = await exportedProject(page);
+  const [dormer] = project.site.roofs[0].dormers;
+  const level = project.levels[0];
+  const back = level.walls.find((w: { id: string }) => w.id === dormer.wallId);
+  expect(back).toMatchObject({ exterior: true, height: 2.5 });
+  expect(back.openings).toMatchObject([{ kind: 'window' }]);
+  expect(level.walls).toHaveLength(6);
+  const north = level.ceilingSlopes.find((s: { id: string }) => s.id === 'rampant-nord');
+  expect(north.gaps).toHaveLength(1);
+
+  await page.locator('#undo-plan').click();
+  await expect(page.locator('#roof-draft .roof-dormer')).toHaveCount(0);
+  await expect(panel.getByRole('heading', { level: 2 })).toHaveText('Toit');
 });

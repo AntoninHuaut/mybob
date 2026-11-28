@@ -832,6 +832,32 @@
 .plan-inspector-actions {
   display: grid;
 }
+.plan-inspector-form .plan-inspector-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.plan-inspector-form .plan-inspector-check input {
+  width: auto;
+  height: auto;
+}
+.plan-inspector-choice {
+  display: flex;
+  gap: 4px;
+}
+.plan-inspector-choice button {
+  flex: 1;
+  min-height: 32px;
+  border: 1px solid #cdd8cc;
+  border-radius: 5px;
+  background: white;
+  font: inherit;
+}
+.plan-inspector-choice button[aria-pressed='true'] {
+  border-color: #6f9877;
+  background: #e2eed6;
+  color: #396b30;
+}
 .plan-inspector-form .text-button {
   min-height: 34px;
   padding: 6px 8px;
@@ -874,6 +900,12 @@
   stroke: #2d5a78;
   stroke-width: 1.5;
 }
+.roof-dormer {
+  fill: #c9b79a99;
+  stroke: #6b5536;
+  stroke-width: 1.5;
+}
+.roof-dormer.selected,
 .roof-window.selected {
   stroke: #2f6b3d;
   stroke-width: 3;

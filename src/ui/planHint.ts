@@ -14,8 +14,11 @@ export interface PlanHintState {
   selection?: 'wall' | 'room' | 'opening' | 'level' | 'stair';
   /** The armed opening type, with its article: « la baie vitrée ». */
   openingNoun?: string;
-  /** With « Toit »: no roof yet, the roof, or a selected roof window. */
-  roof?: 'none' | 'roof' | 'window';
+  /**
+   * With « Toit »: no roof yet, the roof placing roof windows or dormers, or a selected roof
+   * window or dormer.
+   */
+  roof?: 'none' | 'roof' | 'dormer-mode' | 'window' | 'dormer';
 }
 
 export interface PlanHint {
@@ -81,21 +84,33 @@ export function planHint(state: PlanHintState): PlanHint {
       text: 'Cliquez où commence la première marche : l’escalier monte vers la droite jusqu’à l’étage du dessus. Tournez-le ensuite dans le panneau.',
       keys: [['Échap', 'Sélection']],
     };
-  if (state.tool === 'roof')
-    return state.roof === 'window'
+  if (state.tool === 'roof') {
+    const leave: [string, string][] = [['Échap', 'Sélection']];
+    if (state.roof === 'window')
+      return {
+        text: 'Glissez la fenêtre de toit pour la déplacer sur son pan. Sa taille se règle dans le panneau.',
+        keys: [['Suppr', 'Supprimer'], ESCAPE_SELECTION],
+      };
+    if (state.roof === 'dormer')
+      return {
+        text: 'Glissez la lucarne le long de l’égout, ou sur l’autre pan. Largeur, profondeur et fenêtre se règlent dans le panneau.',
+        keys: [['Suppr', 'Supprimer'], ESCAPE_SELECTION],
+      };
+    if (state.roof === 'dormer-mode')
+      return {
+        text: 'Cliquez un pan au-dessus d’un mur extérieur pour y placer une lucarne : son mur de façade monte à travers le toit.',
+        keys: leave,
+      };
+    return state.roof === 'roof'
       ? {
-          text: 'Glissez la fenêtre de toit pour la déplacer sur son pan. Sa taille se règle dans le panneau.',
-          keys: [['Suppr', 'Supprimer'], ESCAPE_SELECTION],
+          text: 'Cliquez un pan pour y placer une fenêtre de toit. Type, pente, faîtage et égout se règlent dans le panneau.',
+          keys: leave,
         }
-      : state.roof === 'roof'
-        ? {
-            text: 'Cliquez un pan pour y placer une fenêtre de toit. Type, pente, faîtage et égout se règlent dans le panneau.',
-            keys: [['Échap', 'Sélection']],
-          }
-        : {
-            text: 'Choisissez le type, la pente et le faîtage dans le panneau, puis Ajouter un toit. L’égout part du sol du rez-de-chaussée.',
-            keys: [['Échap', 'Sélection']],
-          };
+      : {
+          text: 'Choisissez le type, la pente et le faîtage dans le panneau, puis Ajouter un toit. L’égout part du sol du rez-de-chaussée.',
+          keys: leave,
+        };
+  }
   if (state.tool === 'door' || state.tool === 'window')
     return {
       text: `Cliquez sur un mur pour y placer ${state.openingNoun ?? (state.tool === 'door' ? 'la porte' : 'la fenêtre')}. Placez-en plusieurs à la suite ; le type se choisit dans la barre.`,

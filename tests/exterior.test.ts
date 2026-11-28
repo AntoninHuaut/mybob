@@ -16,7 +16,10 @@ import {
 } from '../src/model/geometry';
 import { validateProject } from '../src/model/validate';
 import { pointInOrOnPolygon, roofFaceHeightAt, roofFacePlanOutline } from '../src/model/geometry';
+import { placeDormer } from '../src/model/roofDormer';
+import { buildRoof, type RoofSettings } from '../src/model/roofGenerate';
 import type { HouseProject } from '../src/model/types';
+import { addWallChain, emptyHouse } from '../src/model/wallDraft';
 
 const source: HouseProject = JSON.parse(
   await readFile(new URL('../public/projects/maison-atelier.json', import.meta.url), 'utf8'),
@@ -392,6 +395,37 @@ test('a dormer pierces the pan on its emprise, builds the joues and the dormer r
     near(Math.max(...positions.filter((_, i) => i % 3 === 1)), 5.5);
   }
   assert.ok(built.roofMeshes.every((mesh) => !mesh.isEnabled()));
+  built.dispose();
+  scene.dispose();
+  engine.dispose();
+});
+
+test('a dormer flush with the eave opens the pan just short of the eave', () => {
+  const empty = emptyHouse('test');
+  const ground = addWallChain(
+    empty.levels[0],
+    [
+      [0, 0],
+      [8, 0],
+      [8, 6],
+      [0, 6],
+    ],
+    true,
+    0.2,
+  );
+  const settings: RoofSettings = { type: 'gable', pitch: 45, ridge: 'auto', eave: 1.2 };
+  const roofed = buildRoof({ ...empty, levels: [ground] }, settings).project;
+  const p = validateProject(placeDormer(roofed, [4, 1], 'lucarne'));
+  const { built, scene, engine } = exterior(p);
+  const north = built.roofMeshes.find((mesh) => mesh.name === 'roof:toit-1:0')!;
+  // The north pan is 8.2 × 3.1 m in plan; the hole runs from the back (z 1.3) to 5 mm
+  // inside the eave (z −0.1), over the footprint widened by the cheeks' margins.
+  near(
+    meshPlanArea(north.getVerticesData('position')!, Array.from(north.getIndices()!)),
+    8.2 * 3.1 - (1.2 + 2 * 0.003) * (1.4 - 0.005),
+    0.001,
+  );
+  assert.equal(built.roofMeshes.filter((m) => m.name.startsWith('dormer-joue:')).length, 2);
   built.dispose();
   scene.dispose();
   engine.dispose();

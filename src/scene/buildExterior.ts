@@ -666,33 +666,35 @@ export function buildExterior(project: HouseProject, level: Level, scene: Scene)
   // openings exist from outside wherever the band, a gable or a dormer front
   // would otherwise cover them. Each one only gets a frame once something
   // opens for it; an opening under the slopes (a knee wall) stays inside.
+  const exteriorOpenings = (upper: Level) =>
+    upper.walls
+      .filter((wall) => wall.exterior && wallLength(wall) > 1e-6)
+      .flatMap((wall) => {
+        const length = wallLength(wall);
+        const probe = alongWall(wall, length / 2, wall.thickness / 2 + 0.037);
+        const outward = pointInPolygon(probe, upper.outline) ? -1 : 1;
+        const base = upper.elevation - level.elevation + wallFloorSpan(wall, upper).openingBase;
+        return (wall.openings ?? []).map((opening) => ({
+          level: upper,
+          wall,
+          opening,
+          start: opening.offset,
+          end: opening.offset + opening.width,
+          bottom: base + (opening.sill ?? 0),
+          top: base + (opening.sill ?? 0) + opening.height,
+          /** A point of the wall's vertical plane, `depth` outward from its outer face. */
+          point: (along: number, y: number, depth = 0): [number, number, number] => {
+            const [x, z] = alongWall(wall, along, outward * (wall.thickness / 2 + depth));
+            return [x, y, z];
+          },
+          exposed: false,
+        }));
+      });
   const upperOpenings = project.levels
     .filter((upper) => upper.elevation > level.elevation)
-    .flatMap((upper) =>
-      upper.walls
-        .filter((wall) => wall.exterior && wallLength(wall) > 1e-6)
-        .flatMap((wall) => {
-          const length = wallLength(wall);
-          const probe = alongWall(wall, length / 2, wall.thickness / 2 + 0.037);
-          const outward = pointInPolygon(probe, upper.outline) ? -1 : 1;
-          const base = upper.elevation - level.elevation + wallFloorSpan(wall, upper).openingBase;
-          return (wall.openings ?? []).map((opening) => ({
-            level: upper,
-            wall,
-            opening,
-            start: opening.offset,
-            end: opening.offset + opening.width,
-            bottom: base + (opening.sill ?? 0),
-            top: base + (opening.sill ?? 0) + opening.height,
-            /** A point of the wall's vertical plane, `depth` outward from its outer face. */
-            point: (along: number, y: number, depth = 0): [number, number, number] => {
-              const [x, z] = alongWall(wall, along, outward * (wall.thickness / 2 + depth));
-              return [x, y, z];
-            },
-            exposed: false,
-          }));
-        }),
-    );
+    .flatMap(exteriorOpenings);
+  // A one-storey house's dormer stands on this level: its front opens for this level's windows.
+  const ownOpenings = exteriorOpenings(level);
 
   for (const wall of level.walls.filter((w) => w.exterior)) {
     const length = wallLength(wall),
@@ -907,11 +909,29 @@ export function buildExterior(project: HouseProject, level: Level, scene: Scene)
             )
           : frame.frontTop + DORMER_ROOF_CLEARANCE;
       // The roof face is opened from the join on the slope to the outer face of the back wall.
+      // A front on the eave stops 5 mm short of it: earcut cannot cut a ring on the boundary,
+      // and the strip left hides behind the dormer front.
+      const plan = (side: number, across: number): Point2 =>
+        frame.acrossZ ? [side, across] : [across, side];
+      const outline = roofFacePlanOutline(r.vertices, face);
+      const onEave = [frame.sideLow, frame.sideHigh].some((side) =>
+        outline.some((a, i) => {
+          const b = outline[(i + 1) % outline.length];
+          const p = plan(side, frame.front);
+          const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+          const t = ((p[0] - a[0]) * (b[0] - a[0]) + (p[1] - a[1]) * (b[1] - a[1])) / length ** 2;
+          const q = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+          return t >= 0 && t <= 1 && Math.hypot(p[0] - q[0], p[1] - q[1]) < 0.001;
+        }),
+      );
+      const opened = onEave
+        ? frame.front - Math.sign(frame.front - frame.meet) * 0.005
+        : frame.front;
       const hole: [number, number, number][] = [
         panAt(frame.sideLow, frame.meet),
         panAt(frame.sideHigh, frame.meet),
-        panAt(frame.sideHigh, frame.front),
-        panAt(frame.sideLow, frame.front),
+        panAt(frame.sideHigh, opened),
+        panAt(frame.sideLow, opened),
       ];
       const list = holes.get(frame.faceIndex) ?? [];
       list.push(hole);
@@ -961,7 +981,7 @@ export function buildExterior(project: HouseProject, level: Level, scene: Scene)
       const bottom = Math.max(panAt(frame.sideLow, skin)[1], panAt(frame.sideHigh, skin)[1]);
       if (roofTop - bottom > 0.005) {
         const frontHoles: [number, number, number][][] = [];
-        for (const upper of upperOpenings) {
+        for (const upper of [...upperOpenings, ...ownOpenings]) {
           if (upper.wall.id !== frame.wall.id || upper.level.id !== frame.level.id) continue;
           const sideOf = (along: number) => {
             const [x, , z] = upper.point(along, 0);
