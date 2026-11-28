@@ -305,3 +305,33 @@ test('« Niveau » adds an upper floor walled like the ground floor, then undoes
   await page.locator('#undo-plan').click();
   await expect(page.locator('#level-select option')).toHaveCount(1);
 });
+
+test('« Escalier » climbs to the floor above and opens its stairwell there', async ({ page }) => {
+  const [x0, z0] = await drawClearRoom(page);
+  await page.locator('#level-panel').click();
+  const inspector = page.locator('#plan-inspector');
+  await inspector.getByRole('button', { name: 'Ajouter un étage au-dessus de la maison' }).click();
+  await expect(page.locator('#header-level')).toHaveText('Étage 1');
+  // A 2.70 m rise takes 15 steps, 3.75 m long: it fits the 4.20 m room.
+  await inspector.getByLabel('Hauteur du sol').fill('270');
+  await inspector.getByLabel('Hauteur du sol').press('Tab');
+  await expect(inspector.getByLabel('Hauteur du sol')).toHaveValue('270');
+  await page.locator('#level-select').selectOption('level-1');
+  await expect(page.locator('#header-level')).toHaveText('Rez-de-chaussée');
+  // Page points are read from the wall tool's corners.
+  await page.locator('#wall-tool').click();
+  const foot = await pagePoint(page, [x0 + 0.3, z0 + 1.6]);
+  await page.locator('#place-stair').click();
+  await expect(page.locator('#plan-hint')).toContainText('première marche');
+  await clickPlan(page, foot);
+  await expect(inspector.getByRole('heading')).toHaveText('Escalier');
+  await expect(inspector.getByLabel('Marches')).toHaveValue('15');
+  await expect(inspector.locator('[data-value="riser"]')).toHaveText('18 cm');
+  await page.locator('#level-select').selectOption({ label: 'Étage 1' });
+  await expect(page.locator('#header-level')).toHaveText('Étage 1');
+  const event = page.waitForEvent('download');
+  await page.locator('#export-project').click();
+  const exported = JSON.parse(await readFile((await (await event).path())!, 'utf8'));
+  expect(exported.levels[1].floorVoids).toHaveLength(1);
+  expect(exported.levels[0].stairs[0]).toMatchObject({ steps: 15, width: 0.9 });
+});

@@ -3,13 +3,15 @@ import { OPENING_CATALOGUE, retypeOpening, type OpeningType } from './openingCat
 import { editOpening, type OpeningMeasurements } from './openingEdit';
 import { deriveRooms, exteriorOutline } from './roomDerivation';
 import { checkJunctionOpening } from './roomPartition';
+import { stairAt } from './stairEdit';
 import type { Level, Opening, Point2, Room, Wall } from './types';
 import { simplePolygon } from './validate';
 
 export type PlanSelection =
   | { kind: 'wall'; id: string }
   | { kind: 'room'; id: string }
-  | { kind: 'opening'; wallId: string; id: string };
+  | { kind: 'opening'; wallId: string; id: string }
+  | { kind: 'stair'; id: string };
 
 /** Position along a wall's axis and distance from it, both in metres. */
 function project(wall: Wall, p: Point2) {
@@ -38,6 +40,8 @@ export function pickPlan(level: Level, p: Point2, tolerance: number): PlanSelect
       ? { kind: 'opening', wallId: wall.id, id: opening.id }
       : { kind: 'wall', id: wall.id };
   }
+  const stair = stairAt(level, p);
+  if (stair) return { kind: 'stair', id: stair.id };
   const room = level.rooms.find((r) => pointInPolygon(p, r.polygon));
   return room && { kind: 'room', id: room.id };
 }

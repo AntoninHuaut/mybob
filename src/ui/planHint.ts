@@ -1,7 +1,7 @@
 import { escapeHtml } from './format';
 
 /** The « Modifier le plan » tool that receives Plan clicks. */
-export type PlanTool = 'select' | 'wall' | 'door' | 'window';
+export type PlanTool = 'select' | 'wall' | 'door' | 'window' | 'stair';
 
 export interface PlanHintState {
   tool: PlanTool;
@@ -11,7 +11,7 @@ export interface PlanHintState {
   corners: number;
   /** What a click of the wall tool would do here: close the outline or end on a wall. */
   target?: 'close' | 'join';
-  selection?: 'wall' | 'room' | 'opening' | 'level';
+  selection?: 'wall' | 'room' | 'opening' | 'level' | 'stair';
   /** The armed opening type, with its article: « la baie vitrée ». */
   openingNoun?: string;
 }
@@ -27,7 +27,13 @@ export interface PlanNotice {
   tone: 'success' | 'error';
 }
 
-const TOOL_KEYS: Record<string, PlanTool> = { v: 'select', m: 'wall', p: 'door', f: 'window' };
+const TOOL_KEYS: Record<string, PlanTool> = {
+  v: 'select',
+  m: 'wall',
+  p: 'door',
+  f: 'window',
+  e: 'stair',
+};
 
 /** The tool a plain letter key picks: V, M, P, F. */
 export function planToolForKey(
@@ -67,6 +73,11 @@ export function planHint(state: PlanHintState): PlanHint {
       ],
     };
   }
+  if (state.tool === 'stair')
+    return {
+      text: 'Cliquez où commence la première marche : l’escalier monte vers la droite jusqu’à l’étage du dessus. Tournez-le ensuite dans le panneau.',
+      keys: [['Échap', 'Sélection']],
+    };
   if (state.tool === 'door' || state.tool === 'window')
     return {
       text: `Cliquez sur un mur pour y placer ${state.openingNoun ?? (state.tool === 'door' ? 'la porte' : 'la fenêtre')}. Placez-en plusieurs à la suite ; le type se choisit dans la barre.`,
@@ -85,6 +96,11 @@ export function planHint(state: PlanHintState): PlanHint {
   if (state.selection === 'opening')
     return {
       text: 'Glissez-la le long du mur pour la déplacer. Ses mesures se modifient dans le panneau.',
+      keys: [['Suppr', 'Supprimer'], ESCAPE_SELECTION],
+    };
+  if (state.selection === 'stair')
+    return {
+      text: 'Glissez l’escalier pour le déplacer. Largeur, marches et sens se règlent dans le panneau.',
       keys: [['Suppr', 'Supprimer'], ESCAPE_SELECTION],
     };
   if (state.selection === 'level')

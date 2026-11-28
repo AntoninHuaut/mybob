@@ -3,6 +3,7 @@ import { footprint } from '../furniture/model';
 import { userMessage } from '../errorMessage';
 import { alongWall, polygonArea, wallLength } from '../model/geometry';
 import { moveCorner, moveOpening, moveWall, pickPlan, type PlanSelection } from '../model/planEdit';
+import { updateStair } from '../model/stairEdit';
 import type { Level, Point2, Wall } from '../model/types';
 import { GRID_STEPS_PER_METRE, snapDraftPoint } from '../model/wallDraft';
 import { area, centimetres, escapeHtml } from '../ui/format';
@@ -13,7 +14,8 @@ import { wallGridOn } from './wallDrawing';
 type Drag =
   | { kind: 'wall'; id: string; origin: Point2; normal: Point2 }
   | { kind: 'corner'; from: Point2 }
-  | { kind: 'opening'; wallId: string; id: string; origin: Point2; offset: number };
+  | { kind: 'opening'; wallId: string; id: string; origin: Point2; offset: number }
+  | { kind: 'stair'; id: string; origin: Point2 };
 
 interface Preview {
   /** The level as it would be saved on release; absent while the geometry is refused. */
@@ -40,6 +42,12 @@ export const dragging = () => !!drag;
 export function startDrag(at: Point2, selection: PlanSelection | undefined, tolerance: number) {
   const level = app.viewer.level;
   const hit = pickPlan(level, at, tolerance);
+  if (selection?.kind === 'stair' && hit?.kind === 'stair' && hit.id === selection.id) {
+    drag = { kind: 'stair', id: selection.id, origin: at };
+    preview = undefined;
+    app.viewer.orbit.detachControl();
+    return true;
+  }
   if (selection?.kind === 'opening' && hit?.kind === 'opening' && hit.id === selection.id) {
     const opening = level.walls
       .find((w) => w.id === selection.wallId)
@@ -84,7 +92,11 @@ export function moveDrag(at: Point2, event: PointerEvent, tolerance: number) {
   let opening: Preview['opening'];
   const snap = (value: number) =>
     wallGridOn() ? Math.round(value * GRID_STEPS_PER_METRE) / GRID_STEPS_PER_METRE : value;
-  if (drag.kind === 'opening') {
+  if (drag.kind === 'stair') {
+    const { id, origin } = drag;
+    const by: Point2 = [snap(at[0] - origin[0]), snap(at[1] - origin[1])];
+    apply = (l) => updateStair(l, id, { by });
+  } else if (drag.kind === 'opening') {
     const { wallId, id, origin } = drag;
     const wall = level.walls.find((w) => w.id === wallId)!;
     const source = wall.openings!.find((o) => o.id === id)!;

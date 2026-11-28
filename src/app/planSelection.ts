@@ -2,6 +2,7 @@ import { userMessage } from '../errorMessage';
 import { alongWall, pointInPolygon, wallLength } from '../model/geometry';
 import { addLevelOnTop, deleteLevel, updateLevel } from '../model/levelEdit';
 import { OPENING_CATALOGUE, type OpeningType } from '../model/openingCatalogue';
+import { deleteStair, placeStair, stairFootprint, updateStair } from '../model/stairEdit';
 import {
   deleteOpening,
   deleteWall,
@@ -58,6 +59,14 @@ let pressed: [number, number] | undefined;
 let hover: OpeningPlacement | undefined;
 let hoverPoint: Point2 | undefined;
 
+/** « Escalier » armed: the next click places a flight's foot there. */
+let placingStair = false;
+export const placingStairOn = () => placingStair;
+export function setStairTool(on: boolean) {
+  placingStair = on;
+  if (on) placing = undefined;
+}
+
 /** The armed tool, Porte or Fenêtre, from the type it places. */
 export const placingOpening = () => (placing ? OPENING_CATALOGUE[placing].family : undefined);
 export const placingType = () => placing;
@@ -77,6 +86,41 @@ export const levelPanelOpen = () => levelPanel && planSelectionLive();
 /** Arms an opening type; the edit bar stops the wall tool first. */
 export function setPlacing(type: OpeningType | undefined) {
   placing = type;
+  if (type) placingStair = false;
+}
+
+/** The rise to the level above the displayed one, if there is one. */
+function riseAbove() {
+  const project = editableProject();
+  const level = app.viewer.level;
+  const above = project?.levels
+    .filter((l) => l.elevation > level.elevation)
+    .sort((a, b) => a.elevation - b.elevation)[0];
+  return above && above.elevation - level.elevation;
+}
+
+function placeStairAt(at: Point2) {
+  const rise = riseAbove();
+  if (rise === undefined) {
+    planNotice('Ajoutez d’abord un étage au-dessus de ce niveau, avec le bouton Niveau.', 'error');
+    return;
+  }
+  const id = crypto.randomUUID();
+  const snap = openingStep();
+  const foot: Point2 = snap
+    ? [Math.round(at[0] / snap) * snap, Math.round(at[1] / snap) * snap]
+    : at;
+  try {
+    edit((level) => placeStair(level, foot, rise, id));
+    setPlanTool('select');
+    selection = { kind: 'stair', id };
+    syncPlanEditBar();
+    planNotice(
+      'Escalier posé, trémie comprise. Réglez sa largeur, ses marches et son sens dans le panneau.',
+    );
+  } catch (error) {
+    planNotice(userMessage(error, 'Escalier impossible ici.'), 'error');
+  }
 }
 
 const openingStep = () => (wallGridOn() ? 1 / GRID_STEPS_PER_METRE : undefined);
@@ -169,6 +213,7 @@ export function wirePlanSelection() {
       applyPlanEdit(project, next, next.levels[0].id);
       planNotice('Niveau supprimé. Annuler le rétablit.');
     },
+    onStair: (id, change) => edit((level) => updateStair(level, id, change)),
     onSplit: () => {
       const target = selection;
       if (target?.kind !== 'wall' || cutOffset === undefined) return;
@@ -196,11 +241,19 @@ function removeSelection() {
     edit((level) =>
       target.kind === 'wall'
         ? deleteWall(level, target.id)
-        : deleteOpening(level, target.wallId, target.id),
+        : target.kind === 'stair'
+          ? deleteStair(level, target.id)
+          : deleteOpening(level, target.wallId, target.id),
     );
     selection = undefined;
     syncPlanSelection();
-    planNotice(target.kind === 'wall' ? 'Mur supprimé.' : 'Ouverture supprimée.');
+    planNotice(
+      target.kind === 'wall'
+        ? 'Mur supprimé.'
+        : target.kind === 'stair'
+          ? 'Escalier supprimé, avec sa trémie.'
+          : 'Ouverture supprimée.',
+    );
   } catch (error) {
     planNotice(userMessage(error, 'Suppression impossible.'), 'error');
   }
@@ -242,6 +295,10 @@ export function selectionPointer(type: PlanPointerKind, at: Point2, event: Point
     if (type === 'up') place(placing, at, tolerance);
     return type === 'up';
   }
+  if (placingStair) {
+    if (type === 'up') placeStairAt(at);
+    return type === 'up';
+  }
   if (type === 'down') return startDrag(at, selection, tolerance);
   selection = pickPlan(app.viewer.level, at, tolerance);
   const wall =
@@ -269,7 +326,7 @@ export function planSelectionKey(event: KeyboardEvent): boolean {
     if (!event.repeat) setPlanTool(tool);
     return true;
   }
-  if (placing && event.key === 'Escape') {
+  if ((placing || placingStair) && event.key === 'Escape') {
     setPlanTool('select');
     return true;
   }
@@ -301,6 +358,7 @@ export function syncPlanSelection() {
   if (current !== scope || !planEditBarOpen() || wallToolActive()) {
     selection = undefined;
     placing = undefined;
+    placingStair = false;
   }
   if (!planEditBarOpen() || wallToolActive() || placing) levelPanel = false;
   scope = current;
@@ -428,6 +486,10 @@ function dimensions(
 
 function selectionOutline(level: Level, target: PlanSelection): Point2[] | undefined {
   if (target.kind === 'room') return level.rooms.find((r) => r.id === target.id)?.polygon;
+  if (target.kind === 'stair') {
+    const stair = level.stairs?.find((s) => s.id === target.id);
+    return stair && stairFootprint(stair);
+  }
   const wall = level.walls.find(
     (w) => w.id === (target.kind === 'wall' ? target.id : target.wallId),
   );

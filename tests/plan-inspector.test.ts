@@ -73,6 +73,7 @@ function setup(t: TestContext) {
     onDelete: record('delete'),
     onSplit: record('split'),
     onType: record('type'),
+    onStair: record('stair'),
     onLevel: record('level'),
     onAddLevel: record('add-level'),
     onDeleteLevel: record('delete-level'),
@@ -208,5 +209,23 @@ test('the level panel edits the name and heights in centimetres, and adds or del
     ['level', { ceilingHeight: 2.4 }],
     ['add-level'],
     ['delete-level'],
+  ]);
+});
+
+test('a stair edits its width in centimetres, its steps as a count, and turns', (t) => {
+  const { inspector, calls, change, field, root } = setup(t);
+  const withStair = structuredClone(level);
+  withStair.stairs = [{ id: 's', start: [2, 1], end: [2, 2.5], width: 0.9, steps: 6, rise: 1.08 }];
+  inspector.show(withStair, { kind: 'stair', id: 's' });
+  assert.equal(root.querySelector('h2')!.textContent, 'Escalier');
+  assert.equal(field('stairWidth').value, '90');
+  assert.equal(root.querySelector('[data-value="riser"]')!.textContent, '18 cm');
+  change('stairWidth', '100');
+  change('steps', '7');
+  (root.querySelector('[data-action=quarter]') as unknown as HTMLButtonElement).click();
+  assert.deepEqual(calls, [
+    ['stair', 's', { width: 1 }],
+    ['stair', 's', { steps: 7 }],
+    ['stair', 's', { turn: 'quarter' }],
   ]);
 });
