@@ -7,6 +7,7 @@ import {
   updateFinishes,
   updateLevel,
   withUniqueRoomIds,
+  withUniqueWallIds,
 } from '../src/model/levelEdit';
 import { validateProject } from '../src/model/validate';
 import { addWallChain, emptyHouse } from '../src/model/wallDraft';
@@ -71,6 +72,29 @@ test('rooms created on one level never reuse another level’s room ids', () => 
   const ids = fixed.levels.flatMap((l) => l.rooms.map((r) => r.id));
   assert.equal(new Set(ids).size, ids.length);
   assert.equal(fixed.levels[0].rooms[0].id, project.levels[0].rooms[0].id);
+});
+
+test('a wall drawn on an upper level never reuses a wall id of another level', () => {
+  const { project } = addLevelOnTop(house());
+  const before = structuredClone(project);
+  before.levels[0].walls.push({ id: 'wall-5', start: [4, 0], end: [4, 3], thickness: 0.1 });
+  const drawn = structuredClone(before);
+  // Each level names its new walls « wall-N » on its own: the first partition upstairs is wall-5.
+  drawn.levels[1] = addWallChain(
+    drawn.levels[1],
+    [
+      [4, 0],
+      [4, 6],
+    ],
+    false,
+    0.1,
+  );
+  assert.equal(drawn.levels[1].walls.at(-1)!.id, 'wall-5');
+  const fixed = withUniqueWallIds(before, withUniqueRoomIds(before, drawn));
+  const ids = fixed.levels.flatMap((l) => l.walls.map((w) => w.id));
+  assert.equal(new Set(ids).size, ids.length);
+  assert.equal(fixed.levels[0].walls.at(-1)!.id, 'wall-5');
+  validateProject(fixed);
 });
 
 test('finishes take colours and the blond parquet, and an empty value is the default again', () => {

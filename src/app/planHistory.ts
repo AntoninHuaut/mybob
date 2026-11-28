@@ -1,5 +1,5 @@
 import type { HouseProject } from '../model/types';
-import { withUniqueRoomIds } from '../model/levelEdit';
+import { withUniqueRoomIds, withUniqueWallIds } from '../model/levelEdit';
 import { withStairVoids } from '../model/stairEdit';
 import { savePlanProject } from './projectLibrary';
 
@@ -21,7 +21,8 @@ export function planHistory(project: HouseProject) {
 
 /** Saves one undoable plan edit; `levelId` shows another level afterwards (a new or remaining one). */
 export function applyPlanEdit(current: HouseProject, edited: HouseProject, levelId?: string) {
-  const next = withStairVoids(current, withUniqueRoomIds(current, edited));
+  const unique = withUniqueWallIds(current, withUniqueRoomIds(current, edited));
+  const next = withStairVoids(current, unique);
   savePlanProject(current, next, levelId);
   rememberPlanEdit(current, next);
 }

@@ -49,6 +49,43 @@ export function withUniqueRoomIds(previous: HouseProject, next: HouseProject): H
   return changed ? { ...next, levels } : next;
 }
 
+/** The same for walls, whose ids are project-wide too; the paint on a renamed wall follows it. */
+export function withUniqueWallIds(previous: HouseProject, next: HouseProject): HouseProject {
+  const before = new Map(previous.levels.map((l) => [l.id, new Set(l.walls.map((w) => w.id))]));
+  const counts = new Map<string, number>();
+  for (const level of next.levels)
+    for (const wall of level.walls) counts.set(wall.id, (counts.get(wall.id) ?? 0) + 1);
+  const taken = new Set(counts.keys());
+  let changed = false;
+  const levels = next.levels.map((level) => {
+    const old = before.get(level.id);
+    const names = new Map<string, string>();
+    const walls = level.walls.map((wall) => {
+      if (old?.has(wall.id) || counts.get(wall.id) === 1) return wall;
+      let id = `${level.id}-${wall.id}`;
+      for (let n = 2; taken.has(id); n++) id = `${level.id}-${wall.id}-${n}`;
+      taken.add(id);
+      counts.set(wall.id, counts.get(wall.id)! - 1);
+      names.set(wall.id, id);
+      return { ...wall, id };
+    });
+    if (!names.size) return level;
+    changed = true;
+    const rooms = level.rooms.map((room) =>
+      room.wallFaces?.some((f) => names.has(f.wallId))
+        ? {
+            ...room,
+            wallFaces: room.wallFaces.map((f) =>
+              names.has(f.wallId) ? { ...f, wallId: names.get(f.wallId)! } : f,
+            ),
+          }
+        : room,
+    );
+    return { ...level, walls, rooms };
+  });
+  return changed ? { ...next, levels } : next;
+}
+
 /**
  * « Ajouter un étage »: a level on top of the highest one, over its slab, walled by a copy of
  * its exterior walls (without openings) so the upper floor starts from the same outline.
