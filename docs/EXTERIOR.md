@@ -22,6 +22,10 @@ Exterior colours come from `facadeColor` and `roofColor`, with no certified colo
 
 Reference documents are used to check openings and interior volumes. No fence or planting is invented: only declared surfaces and boundaries are rendered. The lawn has a fine noise texture, deterministic and generated locally, with no image download.
 
+## Editing in the app
+
+« Modifier l’extérieur », in Plan, draws and edits `boundary`, `surfaces` and `boundaries`, and sets `facadeColor` and `roofColor` (`src/model/siteEdit.ts`). Drawing the plot on a house without `site` creates it with `elevation: 0` and `notes: []`. Each edit is checked like an import: the ground floor fits in the plot, surfaces stay inside it and limit points inside or on its edge. A new terrace starts 15 cm above the terrain; each limit type starts at its usual height (hedge 1.60 m, fence and gate 1.50 m, wall 1.80 m) and the kind's default thickness. `declaredArea` and `notes` have no field: they stay as imported.
+
 ## Optional format
 
 ```ts

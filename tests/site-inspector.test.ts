@@ -1,0 +1,111 @@
+import assert from 'node:assert/strict';
+import test, { type TestContext } from 'node:test';
+import { Window } from 'happy-dom';
+import { SiteInspector } from '../src/ui/siteInspector';
+import type { ProjectSite } from '../src/model/types';
+
+const site: ProjectSite = {
+  boundary: [
+    [0, 0],
+    [20, 0],
+    [20, 15],
+    [0, 15],
+  ],
+  elevation: -0.1,
+  notes: [],
+  surfaces: [
+    {
+      id: 'terrasse',
+      kind: 'terrace',
+      height: 0.3,
+      polygon: [
+        [1, 1],
+        [4, 1],
+        [4, 3],
+        [1, 3],
+      ],
+    },
+  ],
+  boundaries: [
+    {
+      id: 'haie',
+      kind: 'hedge',
+      height: 1.6,
+      points: [
+        [0.3, 0.3],
+        [10.3, 0.3],
+      ],
+    },
+  ],
+};
+
+function setup(t: TestContext) {
+  const window = new Window({ url: 'http://localhost' });
+  const prior = Object.getOwnPropertyDescriptor(globalThis, 'document');
+  t.after(() => {
+    window.close();
+    if (prior) Object.defineProperty(globalThis, 'document', prior);
+    else Reflect.deleteProperty(globalThis, 'document');
+  });
+  Object.defineProperty(globalThis, 'document', { configurable: true, value: window.document });
+  const root = window.document.createElement('aside');
+  window.document.body.append(root);
+  const calls: unknown[][] = [];
+  const record =
+    (name: string) =>
+    (...args: unknown[]) =>
+      calls.push([name, ...args]);
+  const inspector = new SiteInspector(root as unknown as HTMLElement, {
+    onPlot: record('plot'),
+    onSurface: record('surface'),
+    onBoundary: record('boundary'),
+    onDelete: record('delete'),
+  });
+  const field = (name: string) =>
+    root.querySelector(`[name="${name}"]`) as unknown as HTMLInputElement;
+  const change = (name: string, value: string) => {
+    field(name).value = value;
+    field(name).dispatchEvent(new window.Event('change', { bubbles: true }) as unknown as Event);
+  };
+  return { root, inspector, calls, field, change };
+}
+
+test('the plot panel shows its size in cm and edits the house colours', (t) => {
+  const { root, inspector, calls, field, change } = setup(t);
+  inspector.show(site, { kind: 'plot' });
+  assert.equal(root.querySelector('h2')!.textContent, 'Terrain');
+  assert.equal(field('width').value, '2000');
+  assert.equal(field('depth').value, '1500');
+  assert.equal(field('elevation').value, '-10');
+  assert.equal(root.querySelector('[data-action=delete]'), null);
+  change('facadeColor', '#aabbcc');
+  change('depth', '1600');
+  assert.deepEqual(calls, [
+    ['plot', { facadeColor: '#aabbcc' }],
+    ['plot', { depth: 16 }],
+  ]);
+});
+
+test('a terrace shows its height; a limit its type, length and default thickness', (t) => {
+  const { root, inspector, calls, field, change } = setup(t);
+  inspector.show(site, { kind: 'surface', id: 'terrasse' });
+  assert.equal(root.querySelector('h2')!.textContent, 'Terrasse');
+  assert.equal(field('surfaceHeight').value, '30');
+  change('surfaceHeight', '45');
+  inspector.show(site, { kind: 'boundary', id: 'haie' });
+  assert.equal(root.querySelector('h2')!.textContent, 'Haie');
+  assert.equal(field('thickness').value, '');
+  assert.equal(field('thickness').placeholder, '60');
+  assert.equal(root.querySelector('[data-value=length]')!.textContent, '1000 cm');
+  change('type', 'fence-slats');
+  change('thickness', '');
+  (root.querySelector('[data-action=delete]') as unknown as HTMLButtonElement).click();
+  assert.deepEqual(calls, [
+    ['surface', 'terrasse', { height: 0.45 }],
+    ['boundary', 'haie', { type: 'fence-slats' }],
+    ['boundary', 'haie', { thickness: null }],
+    ['delete'],
+  ]);
+  inspector.show(site, { kind: 'surface', id: 'gone' });
+  assert.equal(root.hidden, true);
+});

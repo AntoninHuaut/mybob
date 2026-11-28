@@ -878,6 +878,60 @@
   stroke: #2f6b3d;
   stroke-width: 3;
 }
+/* « Modifier l’extérieur »: Plan hides the 3D terrain, so the overlay draws it. */
+.site-plot {
+  fill: #8fb26b1f;
+  stroke: #4f7a3a;
+  stroke-width: 2;
+  stroke-dasharray: 8 5;
+}
+.site-surface {
+  stroke: #6b6355;
+  stroke-width: 1;
+}
+.site-surface.gravel {
+  fill: #c9bfa98c;
+}
+.site-surface.path {
+  fill: #b9a98a99;
+}
+.site-surface.terrace {
+  fill: #a89a8199;
+}
+.site-surface.lawn {
+  fill: #7fae5f66;
+}
+.site-boundary {
+  fill: none;
+  stroke-linecap: square;
+  stroke-linejoin: miter;
+  stroke: #6e6a60;
+}
+.site-boundary.hedge {
+  stroke: #3f6e35b3;
+}
+.site-boundary.fence,
+.site-boundary.gate {
+  stroke: #57534a;
+}
+.site-boundary.gate {
+  stroke-dasharray: 6 3;
+}
+.site-selection {
+  fill: #3a7d4a22;
+  stroke: #2f6b3d;
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+}
+polyline.site-selection {
+  fill: none;
+}
+.site-draft-line {
+  fill: none;
+  stroke: #875335;
+  stroke-width: 2;
+  stroke-dasharray: 6 4;
+}
 .plan-dimension {
   fill: none;
   stroke: #36523a;

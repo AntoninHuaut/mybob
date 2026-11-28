@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { planHint, planHintHtml, planToolForKey } from '../src/ui/planHint';
+import {
+  planHint,
+  planHintHtml,
+  planToolForKey,
+  siteHint,
+  siteToolForKey,
+} from '../src/ui/planHint';
 
 test('an empty house points to the wall tool first', () => {
   const hint = planHint({ tool: 'select', walls: 0, corners: 0 });
@@ -74,4 +80,31 @@ test('« Toit » asks for its settings first, then places roof windows', () => {
   assert.match(hint('none'), /Ajouter un toit/);
   assert.match(hint('roof'), /fenêtre de toit/);
   assert.match(hint('window'), /Glissez la fenêtre de toit/);
+});
+
+test('« Modifier l’extérieur » starts from the plot, then guides each drawing', () => {
+  assert.deepEqual(siteHint({ tool: 'select', plot: false, points: 0 }).keys[0], ['T', 'Terrain']);
+  assert.match(siteHint({ tool: 'plot', plot: true, points: 0 }).text, /remplacera/);
+  assert.match(
+    siteHint({ tool: 'surface', plot: true, points: 3, target: 'close', typeLabel: 'Gravier' })
+      .text,
+    /fermer le contour de la surface \(Gravier\)/,
+  );
+  assert.match(
+    siteHint({ tool: 'boundary', plot: true, points: 1, typeLabel: 'Portail' }).text,
+    /second poteau/,
+  );
+  assert.match(
+    siteHint({ tool: 'select', plot: true, points: 0, selection: 'plot' }).text,
+    /couleurs/,
+  );
+  const key = (k: string) =>
+    siteToolForKey({ key: k, ctrlKey: false, metaKey: false, altKey: false });
+  assert.deepEqual(['v', 'T', 'g', 'l', 's'].map(key), [
+    'select',
+    'plot',
+    'surface',
+    'boundary',
+    undefined,
+  ]);
 });

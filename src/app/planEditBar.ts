@@ -1,6 +1,6 @@
 import { userMessage } from '../errorMessage';
 import { OPENING_CATALOGUE, type OpeningFamily, type OpeningType } from '../model/openingCatalogue';
-import { planHint, planHintHtml, type PlanNotice, type PlanTool } from '../ui/planHint';
+import { planHint, planHintHtml, siteHint, type PlanNotice, type PlanTool } from '../ui/planHint';
 import { activeButton, el, toast } from './dom';
 import { planHistory, restorePlanEdit } from './planHistory';
 import { findProject, isImported } from './projectLibrary';
@@ -22,6 +22,13 @@ import {
   setRoofTool,
   syncRoofEditing,
 } from './roofEditing';
+import {
+  closeSiteEdit,
+  siteEditOpen,
+  siteHintState,
+  sitePointer,
+  syncSiteEdit,
+} from './siteEditing';
 import { app } from './state';
 import {
   render as renderWallDraft,
@@ -50,6 +57,14 @@ export const planEditBarOpen = () => open;
 
 export function openPlanEditBar() {
   open = true;
+  closeSiteEdit();
+}
+
+/** « Modifier l’extérieur » takes over: the plan bar closes on Sélection. */
+export function closePlanEditBar() {
+  if (!open) return;
+  open = false;
+  setPlanTool('select');
 }
 
 export function togglePlanEditBar() {
@@ -62,7 +77,8 @@ export function togglePlanEditBar() {
     return;
   }
   open = !open;
-  if (!open) setPlanTool('select');
+  if (open) closeSiteEdit();
+  else setPlanTool('select');
   syncPlanEditBar();
 }
 
@@ -136,18 +152,20 @@ export function restorePlan(direction: 'undo' | 'redo') {
 /** Written only when its text changes: the wall tool calls it on every pointer move. */
 export function renderPlanHint() {
   const hint = el('#plan-hint');
-  const live = !!editableProject() && open && !app.viewer.measureMode;
+  const live = !!editableProject() && (open || siteEditOpen()) && !app.viewer.measureMode;
   if (hint.hidden !== !live) hint.hidden = !live;
   if (!live) return;
   const html = planHintHtml(
-    planHint({
-      tool: planTool(),
-      walls: app.viewer.level.walls.length,
-      selection: selectedKind(),
-      openingNoun: placingType() && OPENING_CATALOGUE[placingType()!].noun,
-      roof: roofToolActive() ? roofHintState() : undefined,
-      ...wallDraftState(),
-    }),
+    siteEditOpen()
+      ? siteHint(siteHintState())
+      : planHint({
+          tool: planTool(),
+          walls: app.viewer.level.walls.length,
+          selection: selectedKind(),
+          openingNoun: placingType() && OPENING_CATALOGUE[placingType()!].noun,
+          roof: roofToolActive() ? roofHintState() : undefined,
+          ...wallDraftState(),
+        }),
     notice,
   );
   if (html !== hintHtml || hint.innerHTML !== html) {
@@ -163,7 +181,7 @@ export function syncPlanEditBar() {
   el('#tool-plan-edit').hidden = app.viewer.mode !== 'plan';
   activeButton('#tool-plan-edit', !!project && open);
   el('#plan-edit-bar').hidden = !project || !open;
-  el('#viewport').classList.toggle('plan-editing', !!project && open);
+  el('#viewport').classList.toggle('plan-editing', !!project && (open || siteEditOpen()));
   const tool = planTool();
   activeButton('#select-tool', tool === 'select');
   activeButton('#wall-tool', tool === 'wall');
@@ -181,15 +199,19 @@ export function syncPlanEditBar() {
     button.setAttribute('aria-pressed', String(button.dataset.openingType === placingType()));
   }
   activeButton('#wall-grid', wallGridOn());
-  app.viewer.planPointer =
-    !project || !open
-      ? undefined
-      : tool === 'wall'
+  app.viewer.planPointer = !project
+    ? undefined
+    : open
+      ? tool === 'wall'
         ? wallPointer
         : tool === 'roof'
           ? roofPointer
-          : selectionPointer;
-  if (!project || !open) setPlanCursor('');
+          : selectionPointer
+      : siteEditOpen()
+        ? sitePointer
+        : undefined;
+  if (!project || (!open && !siteEditOpen())) setPlanCursor('');
+  syncSiteEdit();
   renderWallDraft();
   syncPlanSelection();
   syncRoofEditing();

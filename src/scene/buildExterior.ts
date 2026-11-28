@@ -10,6 +10,7 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Scene } from '@babylonjs/core/scene';
 import earcut from 'earcut';
 import type { HouseProject, Level, Point2, SiteBoundary, SiteRoof, Wall } from '../model/types';
+import { DEFAULT_FACADE_COLOR, DEFAULT_ROOF_COLOR } from '../model/siteEdit';
 import {
   alongWall,
   BOUNDARY_THICKNESS,
@@ -492,10 +493,10 @@ export function buildExterior(project: HouseProject, level: Level, scene: Scene)
     m.roughness = 0.8;
     return m;
   });
-  const plaster = material('exterior-render', site.facadeColor ?? '#d6c5a3');
+  const plaster = material('exterior-render', site.facadeColor ?? DEFAULT_FACADE_COLOR);
   // The interior plaster grain at twice its tile: a render is coarser than paint.
   plaster.bumpTexture = tiled(textures.renderNormal, 1);
-  const roof = material('slate-roof', site.roofColor ?? '#41484b');
+  const roof = material('slate-roof', site.roofColor ?? DEFAULT_ROOF_COLOR);
   roof.bumpTexture = tiled(textures.slateNormal, SLATE_TILE);
   roof.microSurfaceTexture = tiled(textures.slateRoughness, SLATE_TILE);
   roof.backFaceCulling = false;

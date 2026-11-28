@@ -60,6 +60,7 @@ import { render as renderWallDraft, wallToolActive } from './app/wallDrawing';
 import { wireNavigationControls, wireProjectControls, wireViewportControls } from './app/controls';
 import { renderPlanSelection } from './app/planSelection';
 import { renderRoofEditing, roofToolActive } from './app/roofEditing';
+import { renderSiteEdit, siteEditOpen } from './app/siteEditing';
 
 /*
  * Start-up: the template, the bundled and stored projects, the viewer and its callbacks, then
@@ -219,6 +220,7 @@ function wireViewer(viewer: HouseViewer) {
     if (frame.cameraMoved !== false) renderPlanSelection();
     if (wallToolActive() && frame.cameraMoved !== false) renderWallDraft();
     if (roofToolActive() && frame.cameraMoved !== false) renderRoofEditing();
+    if (siteEditOpen() && frame.cameraMoved !== false) renderSiteEdit();
   };
 }
 
