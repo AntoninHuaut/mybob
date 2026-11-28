@@ -472,6 +472,9 @@ walk where the headset left the visitor and restores the camera of the current m
   asks for the highest **display rate** up to 90 Hz the headset supports (`pickFrameRate`; the Quest 2 defaults to 72), and steps down to the next supported rate after 3 s of frame-rate windows under 90 % of it, ignoring the first 3 s of the session (`FrameRateGovernor`): a missed frame is shown twice by the headset, which flickers. A session holding its rate for 5 s tries the next higher one, up to 120 Hz (`XR_MAX_FRAME_RATE`; a Quest 2 offers it in its own browser), until a rate has had to be lowered; each change is followed by the 3 s warm-up. Over Link the browser cannot set the rate: it is chosen in the Meta Quest Link app's graphics preferences. It never goes below 72 Hz (`XR_MIN_FRAME_RATE`): at 60 Hz a Quest 2's screen flickers over the whole image, which the owner saw at a steady 60 fps after the loading hitches had walked a 1.5 s governor down from 90. It
   asks for medium **fixed foveation** (`XR_FIXED_FOVEATION`, 0.5; the strongest shimmered on textured walls, seen as flicker with a still head): the lens edges, blurred by
   the optics anyway, are drawn at a lower resolution; browsers without it ignore the request.
+  The XR layer is opaque and has no stencil (`headsetCanvasOptions`): nothing in the visit reads
+  either. `?multiview` is a spike (#318): it asks a WebXR Layers projection layer to draw both
+  eyes in one pass, and the headset report then ends its render line with « multiview ».
   A headset driven by a PC browser (Chrome + Quest Link; `isTetheredHeadset`, anything but a
   standalone headset's own browser) gets a sharper **render scale** (`src/scene/xrScale.ts`):
   the XR layer's `framebufferScaleFactor` opens at 120 %, or at what the last session earned.

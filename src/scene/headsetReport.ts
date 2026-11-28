@@ -57,6 +57,7 @@ export interface HeadsetSetup {
   tethered: boolean;
   /** Null when the layer has no fixed foveation. */
   foveation: number | null;
+  multiview?: boolean;
   gpuClass: GpuClass;
   gpu: string;
 }
@@ -79,7 +80,7 @@ export function headsetReportLines(summary: HeadsetFrameSummary, setup: HeadsetS
       : '  images      aucune image mesurée : la session s’est arrêtée pendant le chargement',
     `  saccades    ${shareText} % des images ont manqué au moins un rafraîchissement`,
     `  fréquence   ${rate}`,
-    `  rendu       échelle ${decimal(setup.scale)} · ${setup.tethered ? 'relié à un PC' : 'autonome'} · fovéation ${setup.foveation === null ? 'non prise en charge' : decimal(setup.foveation)}`,
+    `  rendu       échelle ${decimal(setup.scale)} · ${setup.tethered ? 'relié à un PC' : 'autonome'} · fovéation ${setup.foveation === null ? 'non prise en charge' : decimal(setup.foveation)}${setup.multiview ? ' · multiview' : ''}`,
     `  machine     carte ${GPU_CLASS_LABELS[setup.gpuClass]} · ${setup.gpu}`,
   ];
 }

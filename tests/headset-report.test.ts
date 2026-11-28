@@ -68,3 +68,11 @@ test('a session ended before the house showed says nothing was measured', () => 
   const lines = headsetReportLines(new HeadsetFrameStats().summary(), quest);
   assert.match(lines[1], /aucune image mesurée/);
 });
+
+test('a multiview session says so next to the foveation', () => {
+  const lines = headsetReportLines(new HeadsetFrameStats().summary(), {
+    ...quest,
+    multiview: true,
+  });
+  assert.match(lines[4], /fovéation 0,5 · multiview/);
+});

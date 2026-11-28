@@ -37,6 +37,8 @@ import {
   XR_ARC_SEGMENTS,
   XR_HUD_FLASH_SECONDS,
   XR_SNAP_DEGREES,
+  headsetCanvasOptions,
+  multiviewRequested,
 } from '../src/scene/xrWalk';
 import { createWalkCamera } from '../src/scene/walkCamera';
 import {
@@ -724,4 +726,19 @@ test('the headset counter sits in the lower right of the view and names teleport
   session.dispose();
   assert.deepEqual(hudLines(72, 0, true, true).slice(1), ['téléportation · mode assis']);
   assert.ok(XR_HUD_FLASH_SECONDS > 1);
+});
+
+test('the headset layer is opaque and stencil-free at the chosen scale', () => {
+  assert.deepEqual(headsetCanvasOptions(1.2), {
+    antialias: true,
+    depth: true,
+    stencil: false,
+    alpha: false,
+    framebufferScaleFactor: 1.2,
+  });
+});
+
+test('multiview is only tried when the address asks for it', () => {
+  assert.equal(multiviewRequested('?diagnostic&multiview'), true);
+  assert.equal(multiviewRequested('?diagnostic'), false);
 });

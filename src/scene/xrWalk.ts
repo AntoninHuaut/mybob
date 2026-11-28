@@ -1,5 +1,6 @@
 import { WebXRExperienceHelper } from '@babylonjs/core/XR/webXRExperienceHelper';
 import { WebXRManagedOutputCanvasOptions } from '@babylonjs/core/XR/webXRManagedOutputCanvas';
+import { WebXRFeatureName } from '@babylonjs/core/XR/webXRFeaturesManager';
 import {
   isTetheredHeadset,
   parseXrScale,
@@ -466,6 +467,21 @@ const READY = new Color3(0.92, 0.92, 0.88);
 const VALID = new Color3(0.35, 0.85, 0.5);
 const INVALID = new Color3(0.9, 0.35, 0.3);
 
+/** Spike (#318): `?multiview` draws both eyes in one pass through a WebXR Layers projection layer. */
+export const multiviewRequested = (search: string): boolean =>
+  new URLSearchParams(search).has('multiview');
+
+/** The headset layer: opaque and stencil-free, since nothing in the visit reads either. */
+export function headsetCanvasOptions(scale: number): XRWebGLLayerInit {
+  return {
+    antialias: true,
+    depth: true,
+    stencil: false,
+    alpha: false,
+    framebufferScaleFactor: scale,
+  };
+}
+
 export async function startImmersiveWalk(host: ImmersiveHost): Promise<ImmersiveWalk> {
   const helper = await WebXRExperienceHelper.CreateAsync(host.scene);
   // A PC-driven headset opens at the scale its last session earned (`xrScale.ts`).
@@ -479,8 +495,20 @@ export async function startImmersiveWalk(host: ImmersiveHost): Promise<Immersive
   const scale = startScale(saved, tethered);
   const walk = new ImmersiveWalk(host, helper, tethered ? new XrScaleTuner(scale) : undefined);
   try {
-    const options = WebXRManagedOutputCanvasOptions.GetDefaults(host.scene.getEngine());
-    options.canvasOptions = { ...options.canvasOptions, framebufferScaleFactor: scale };
+    const engine = host.scene.getEngine();
+    const options = WebXRManagedOutputCanvasOptions.GetDefaults(engine);
+    options.canvasOptions = headsetCanvasOptions(scale);
+    if (multiviewRequested(location.search) && engine.getCaps().multiview) {
+      await import('@babylonjs/core/XR/features/WebXRLayers');
+      helper.featuresManager.enableFeature(
+        WebXRFeatureName.LAYERS,
+        'latest',
+        { preferMultiviewOnInit: true, projectionLayerInit: { scaleFactor: scale } },
+        true,
+        false,
+      );
+      walk.multiview = true;
+    }
     await helper.enterXRAsync(
       'immersive-vr',
       'local-floor',
@@ -531,6 +559,7 @@ export class ImmersiveWalk {
   private lastFrameAt?: number;
   /** The layer's fixed foveation, null when it has none. */
   foveation: number | null = null;
+  multiview = false;
   /** Seconds the current aim has spent in the hold band (`XR_AIM_HOLD_MAX`). */
   private aimHold = 0;
   /** Seconds left of the button hint (`XR_HINT`). */
@@ -986,6 +1015,7 @@ export class ImmersiveWalk {
       scale: this.scaleTuner?.scale ?? 1,
       tethered: !!this.scaleTuner,
       foveation: this.foveation,
+      multiview: this.multiview,
       gpuClass: gpuClass(engineInfo(engine).renderer, navigator.userAgent),
       gpu: gpuName(engine),
     }).join('\n');
