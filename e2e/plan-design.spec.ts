@@ -285,3 +285,23 @@ test('a newcomer draws a room with the mouse, guided at each click, then undoes 
   await expect(hint).toContainText('Modification annulée');
   await expect(page.locator('#room-list')).not.toContainText('Pièce 1');
 });
+
+test('« Niveau » adds an upper floor walled like the ground floor, then undoes it', async ({
+  page,
+}) => {
+  await drawClearRoom(page);
+  await page.locator('#level-panel').click();
+  const inspector = page.locator('#plan-inspector');
+  await expect(inspector.getByRole('heading')).toHaveText('Niveau');
+  await inspector.getByRole('button', { name: 'Ajouter un étage au-dessus de la maison' }).click();
+  await expect(page.locator('#header-level')).toHaveText('Étage 1');
+  await expect(page.locator('#level-select option')).toHaveCount(2);
+  await expect(inspector.getByLabel('Hauteur du sol')).toHaveValue('300');
+  await inspector.getByLabel('Hauteur sous plafond').fill('240');
+  await inspector.getByLabel('Hauteur sous plafond').press('Tab');
+  await expect(inspector.getByLabel('Hauteur sous plafond')).toHaveValue('240');
+  await page.locator('#undo-plan').click();
+  await expect(inspector.getByLabel('Hauteur sous plafond')).toHaveValue('250');
+  await page.locator('#undo-plan').click();
+  await expect(page.locator('#level-select option')).toHaveCount(1);
+});

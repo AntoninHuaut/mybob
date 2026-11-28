@@ -18,7 +18,7 @@ import {
   togglePlanEditBar,
 } from './planEditBar';
 import { watchPlanHistory } from './planHistory';
-import { wirePlanSelection } from './planSelection';
+import { showLevelPanel, wirePlanSelection } from './planSelection';
 import {
   render as renderWallDraft,
   setWallType,
@@ -219,6 +219,7 @@ export function wireProjectControls() {
   el('#wall-tool').addEventListener('click', () => setPlanTool('wall'));
   el('#place-door').addEventListener('click', () => setPlanTool('door'));
   el('#place-window').addEventListener('click', () => setPlanTool('window'));
+  el('#level-panel').addEventListener('click', showLevelPanel);
   el('#opening-options').addEventListener('click', (event) => {
     const type = (event.target as HTMLElement).closest<HTMLElement>('[data-opening-type]')?.dataset
       .openingType;

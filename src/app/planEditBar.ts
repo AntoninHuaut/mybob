@@ -7,6 +7,7 @@ import { findProject, isImported } from './projectLibrary';
 import {
   placingOpening,
   placingType,
+  levelPanelOpen,
   selectedKind,
   selectionPointer,
   setPlacing,
@@ -149,6 +150,7 @@ export function syncPlanEditBar() {
   activeButton('#wall-tool', tool === 'wall');
   activeButton('#place-door', tool === 'door');
   activeButton('#place-window', tool === 'window');
+  activeButton('#level-panel', levelPanelOpen());
   el('#wall-options').hidden = tool !== 'wall';
   el('#opening-options').hidden = tool !== 'door' && tool !== 'window';
   for (const button of el('#opening-options').querySelectorAll<HTMLButtonElement>(

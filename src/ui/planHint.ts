@@ -11,7 +11,7 @@ export interface PlanHintState {
   corners: number;
   /** What a click of the wall tool would do here: close the outline or end on a wall. */
   target?: 'close' | 'join';
-  selection?: 'wall' | 'room' | 'opening';
+  selection?: 'wall' | 'room' | 'opening' | 'level';
   /** The armed opening type, with its article: « la baie vitrée ». */
   openingNoun?: string;
 }
@@ -86,6 +86,11 @@ export function planHint(state: PlanHintState): PlanHint {
     return {
       text: 'Glissez-la le long du mur pour la déplacer. Ses mesures se modifient dans le panneau.',
       keys: [['Suppr', 'Supprimer'], ESCAPE_SELECTION],
+    };
+  if (state.selection === 'level')
+    return {
+      text: 'Renommez le niveau, changez ses hauteurs, ou ajoutez un étage au-dessus de la maison.',
+      keys: [['Échap', 'Fermer']],
     };
   if (state.selection === 'room')
     return {

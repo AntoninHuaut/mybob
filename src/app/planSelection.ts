@@ -1,5 +1,6 @@
 import { userMessage } from '../errorMessage';
 import { alongWall, pointInPolygon, wallLength } from '../model/geometry';
+import { addLevelOnTop, deleteLevel, updateLevel } from '../model/levelEdit';
 import { OPENING_CATALOGUE, type OpeningType } from '../model/openingCatalogue';
 import {
   deleteOpening,
@@ -47,6 +48,8 @@ let selection: PlanSelection | undefined;
 /** Where the selected wall was clicked, in metres from its start: « Couper » cuts there. */
 let cutOffset: number | undefined;
 let inspector: PlanInspector | undefined;
+/** « Niveau » shows the displayed level in the panel until something is clicked. */
+let levelPanel = false;
 /** The opening type armed by « Porte » or « Fenêtre »: the next click on a wall places one. */
 let placing: OpeningType | undefined;
 /** Where the left button went down, in client pixels. */
@@ -58,7 +61,18 @@ let hoverPoint: Point2 | undefined;
 /** The armed tool, Porte or Fenêtre, from the type it places. */
 export const placingOpening = () => (placing ? OPENING_CATALOGUE[placing].family : undefined);
 export const placingType = () => placing;
-export const selectedKind = () => (planSelectionLive() ? selection?.kind : undefined);
+export const selectedKind = () =>
+  planSelectionLive() ? (selection?.kind ?? (levelPanel ? 'level' : undefined)) : undefined;
+
+/** « Niveau »: the panel shows the displayed level; a click on the plan leaves it. */
+export function showLevelPanel() {
+  const wasOpen = levelPanelOpen();
+  setPlanTool('select');
+  selection = undefined;
+  levelPanel = !wasOpen;
+  syncPlanEditBar();
+}
+export const levelPanelOpen = () => levelPanel && planSelectionLive();
 
 /** Arms an opening type; the edit bar stops the wall tool first. */
 export function setPlacing(type: OpeningType | undefined) {
@@ -135,6 +149,26 @@ export function wirePlanSelection() {
     onOpening: (wallId, id, change) => edit((level) => updateOpening(level, wallId, id, change)),
     onType: (wallId, id, type) => edit((level) => setOpeningType(level, wallId, id, type)),
     onDelete: removeSelection,
+    onLevel: (change) => {
+      const project = editableProject();
+      if (project) applyPlanEdit(project, updateLevel(project, app.viewer.level.id, change));
+    },
+    onAddLevel: () => {
+      const project = editableProject();
+      if (!project) return;
+      const added = addLevelOnTop(project);
+      applyPlanEdit(project, added.project, added.levelId);
+      planNotice('Étage ajouté, avec les murs extérieurs du niveau du dessous.');
+    },
+    onDeleteLevel: () => {
+      const project = editableProject();
+      if (!project) return;
+      const doomed = app.viewer.level;
+      if (!confirm(`Supprimer le niveau « ${doomed.name} » et tout ce qu’il contient ?`)) return;
+      const next = deleteLevel(project, doomed.id);
+      applyPlanEdit(project, next, next.levels[0].id);
+      planNotice('Niveau supprimé. Annuler le rétablit.');
+    },
     onSplit: () => {
       const target = selection;
       if (target?.kind !== 'wall' || cutOffset === undefined) return;
@@ -194,6 +228,7 @@ export function selectionPointer(type: PlanPointerKind, at: Point2, event: Point
       !!from &&
       Math.hypot(event.clientX - from[0], event.clientY - from[1]) <= CLICK_PIXELS;
     if (!clicked) return false;
+    if (planSelectionLive()) levelPanel = false;
   }
   if (type === 'move') {
     moveDrag(at, event, tolerance);
@@ -238,6 +273,11 @@ export function planSelectionKey(event: KeyboardEvent): boolean {
     setPlanTool('select');
     return true;
   }
+  if (levelPanel && !selection && event.key === 'Escape' && planSelectionLive()) {
+    levelPanel = false;
+    syncPlanSelection();
+    return true;
+  }
   if (!selection || !planSelectionLive()) return false;
   if (event.key === 'Escape') {
     selection = undefined;
@@ -262,9 +302,11 @@ export function syncPlanSelection() {
     selection = undefined;
     placing = undefined;
   }
+  if (!planEditBarOpen() || wallToolActive() || placing) levelPanel = false;
   scope = current;
   const live = planSelectionLive();
-  inspector.show(live ? app.viewer.level : undefined, live ? selection : undefined);
+  if (live && levelPanel && !selection) inspector.showLevel(app.viewer.level);
+  else inspector.show(live ? app.viewer.level : undefined, live ? selection : undefined);
   // The selected element may have gone with an undo.
   if (live && selection && el('#plan-inspector').hidden) selection = undefined;
   renderPlanSelection();

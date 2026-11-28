@@ -6,6 +6,7 @@ import {
   openingType,
   type OpeningType,
 } from '../model/openingCatalogue';
+import type { LevelChange } from '../model/levelEdit';
 import type { OpeningMeasurements } from '../model/openingEdit';
 import type { PlanSelection } from '../model/planEdit';
 import type { Level, Opening, Room, Wall } from '../model/types';
@@ -20,6 +21,9 @@ export interface PlanInspectorHost {
   onDelete(): void;
   /** Cuts the selected wall where it was clicked. */
   onSplit(): void;
+  onLevel(change: LevelChange): void;
+  onAddLevel(): void;
+  onDeleteLevel(): void;
 }
 
 const ROOM_KINDS: Record<Room['kind'], string> = {
@@ -53,6 +57,8 @@ export class PlanInspector {
   private reference: 'start' | 'end' = 'start';
   private level?: Level;
   private selection?: PlanSelection;
+  /** The panel shows the displayed level instead of a selected element. */
+  private levelMode = false;
 
   constructor(
     private readonly root: HTMLElement,
@@ -69,6 +75,8 @@ export class PlanInspector {
       try {
         if (action.dataset.action === 'delete') host.onDelete();
         else if (action.dataset.action === 'split') host.onSplit();
+        else if (action.dataset.action === 'add-level') host.onAddLevel();
+        else if (action.dataset.action === 'delete-level') host.onDeleteLevel();
         else this.flip(action.dataset.action);
       } catch (failure) {
         if (error) error.textContent = userMessage(failure, 'Modification impossible.');
@@ -76,7 +84,28 @@ export class PlanInspector {
     });
   }
 
+  /** « Niveau »: the displayed level's name and heights, and the levels themselves. */
+  showLevel(level: Level) {
+    this.level = level;
+    this.selection = undefined;
+    this.levelMode = true;
+    this.root.hidden = false;
+    const key = `level:${level.id}`;
+    if (key !== this.key) {
+      this.key = key;
+      this.root.innerHTML = `<form class="plan-inspector-form"><h2>Niveau</h2><label>Nom<input name="levelName" type="text" maxlength="80" value="${escapeHtml(level.name)}"></label>${cmField('ceilingHeight', 'Hauteur sous plafond', level.ceilingHeight)}${cmField('elevation', 'Hauteur du sol', level.elevation)}<button type="button" class="text-button" data-action="add-level">Ajouter un étage au-dessus de la maison</button><p role="alert" class="plan-inspector-error"></p><button type="button" class="text-button" data-action="delete-level">Supprimer ce niveau</button></form>`;
+    }
+    const set = (name: string, value: string) => {
+      const field = this.root.querySelector<HTMLInputElement>(`[name="${name}"]`);
+      if (field && field !== document.activeElement && field.value !== value) field.value = value;
+    };
+    set('levelName', level.name);
+    set('ceilingHeight', centimetres(level.ceilingHeight));
+    set('elevation', centimetres(level.elevation));
+  }
+
   show(level: Level | undefined, selection: PlanSelection | undefined) {
+    this.levelMode = false;
     this.level = level;
     this.selection = selection;
     const target = level && selection && this.find(level, selection);
@@ -233,6 +262,21 @@ export class PlanInspector {
   }
 
   private onChange(field: HTMLInputElement | HTMLSelectElement) {
+    if (this.levelMode) {
+      const error = this.root.querySelector('[role=alert]')!;
+      error.textContent = '';
+      if (field.value === '') return;
+      try {
+        this.host.onLevel(
+          field.name === 'levelName'
+            ? { name: field.value }
+            : { [field.name]: Number(field.value) / 100 },
+        );
+      } catch (failure) {
+        error.textContent = userMessage(failure, 'Modification impossible.');
+      }
+      return;
+    }
     const { level, selection } = this;
     const target = level && selection && this.find(level, selection);
     if (!target || !selection) return;

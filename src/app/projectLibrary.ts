@@ -133,15 +133,15 @@ function assertProjectsUnchanged() {
 }
 
 /** Saves a geometry edit while leaving independently stored layouts and finishes intact. */
-export function savePlanProject(before: HouseProject, after: HouseProject) {
+export function savePlanProject(before: HouseProject, after: HouseProject, showLevel?: string) {
   assertProjectsUnchanged();
   if (app.readOnlyLink || before.id !== app.current.id || !imported.includes(before))
     throw new Error('Le projet a changé. Rouvrez le plan.');
   validateProject(after);
   const previous = imported;
   const next = imported.map((project) => (project === before ? after : project));
-  const levelId = app.viewer.level.id;
-  const view = app.viewer.planView();
+  const levelId = showLevel ?? app.viewer.level.id;
+  const view = showLevel ? undefined : app.viewer.planView();
   writeProjects(next);
   imported = next;
   try {

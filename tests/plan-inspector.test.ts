@@ -73,6 +73,9 @@ function setup(t: TestContext) {
     onDelete: record('delete'),
     onSplit: record('split'),
     onType: record('type'),
+    onLevel: record('level'),
+    onAddLevel: record('add-level'),
+    onDeleteLevel: record('delete-level'),
   });
   const field = (name: string) =>
     root.querySelector(`[name="${name}"]`) as unknown as HTMLInputElement;
@@ -188,5 +191,22 @@ test('an opening is retyped from its panel, and a French window chooses its leav
   assert.deepEqual(calls, [
     ['type', 'wall-5', 'door', 'french-window'],
     ['opening', 'wall-5', 'door', { leaves: 1 }],
+  ]);
+});
+
+test('the level panel edits the name and heights in centimetres, and adds or deletes levels', (t) => {
+  const { inspector, calls, change, field, root } = setup(t);
+  inspector.showLevel(level);
+  assert.equal(root.querySelector('h2')!.textContent, 'Niveau');
+  assert.equal(field('ceilingHeight').value, '250');
+  change('levelName', 'Rez-de-jardin');
+  change('ceilingHeight', '240');
+  (root.querySelector('[data-action=add-level]') as unknown as HTMLButtonElement).click();
+  (root.querySelector('[data-action=delete-level]') as unknown as HTMLButtonElement).click();
+  assert.deepEqual(calls, [
+    ['level', { name: 'Rez-de-jardin' }],
+    ['level', { ceilingHeight: 2.4 }],
+    ['add-level'],
+    ['delete-level'],
   ]);
 });

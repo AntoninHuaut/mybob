@@ -1,0 +1,117 @@
+import { deriveRooms } from './roomDerivation';
+import type { HouseProject, Level } from './types';
+
+/** Slab between a ceiling and the floor above: about what both reference plans show. */
+export const FLOOR_DEPTH = 0.5;
+
+const sorted = (levels: Level[]) => [...levels].sort((a, b) => a.elevation - b.elevation);
+
+/** Every flight rises exactly to the level above it; a level with none above keeps none. */
+function syncStairs(levels: Level[]): Level[] {
+  const order = sorted(levels);
+  return levels.map((level) => {
+    if (!level.stairs?.length) return level;
+    const above = order[order.indexOf(level) + 1];
+    return {
+      ...level,
+      stairs: above
+        ? level.stairs.map((s) => ({ ...s, rise: above.elevation - level.elevation }))
+        : [],
+    };
+  });
+}
+
+/**
+ * Rooms an edit created get ids no other level uses: room ids are project-wide, while a level
+ * names its new rooms « room-N » on its own.
+ */
+export function withUniqueRoomIds(previous: HouseProject, next: HouseProject): HouseProject {
+  const before = new Map(previous.levels.map((l) => [l.id, new Set(l.rooms.map((r) => r.id))]));
+  const taken = new Set<string>();
+  for (const level of next.levels) for (const room of level.rooms) taken.add(room.id);
+  const counts = new Map<string, number>();
+  for (const level of next.levels)
+    for (const room of level.rooms) counts.set(room.id, (counts.get(room.id) ?? 0) + 1);
+  let changed = false;
+  const levels = next.levels.map((level) => {
+    const old = before.get(level.id);
+    const rooms = level.rooms.map((room) => {
+      if (old?.has(room.id) || counts.get(room.id) === 1) return room;
+      let id = `${level.id}-${room.id}`;
+      for (let n = 2; taken.has(id); n++) id = `${level.id}-${room.id}-${n}`;
+      taken.add(id);
+      counts.set(room.id, counts.get(room.id)! - 1);
+      changed = true;
+      return { ...room, id };
+    });
+    return rooms.some((r, i) => r !== level.rooms[i]) ? { ...level, rooms } : level;
+  });
+  return changed ? { ...next, levels } : next;
+}
+
+/**
+ * « Ajouter un étage »: a level on top of the highest one, over its slab, walled by a copy of
+ * its exterior walls (without openings) so the upper floor starts from the same outline.
+ */
+export function addLevelOnTop(project: HouseProject): { project: HouseProject; levelId: string } {
+  const top = sorted(project.levels).at(-1)!;
+  const ids = new Set(project.levels.map((l) => l.id));
+  let n = project.levels.length + 1;
+  while (ids.has(`level-${n}`)) n++;
+  const id = `level-${n}`;
+  const names = new Set(project.levels.map((l) => l.name));
+  let floor = project.levels.length;
+  while (names.has(`Étage ${floor}`)) floor++;
+  const walls = top.walls
+    .filter((w) => w.exterior)
+    .map(({ openings: _, height: __, ...w }, i) => ({ ...w, id: `${id}-wall-${i + 1}` }));
+  const rooms = deriveRooms(walls, []).map((room) => ({ ...room, id: `${id}-${room.id}` }));
+  const level: Level = {
+    id,
+    name: `Étage ${floor}`,
+    elevation: top.elevation + top.ceilingHeight + FLOOR_DEPTH,
+    ceilingHeight: 2.5,
+    outline: top.outline,
+    walls,
+    rooms,
+    lights: [],
+    spawn: { position: rooms[0]?.viewpoint ?? top.spawn.position, yaw: top.spawn.yaw },
+  };
+  return { project: { ...project, levels: [...project.levels, level] }, levelId: id };
+}
+
+export interface LevelChange {
+  name?: string;
+  elevation?: number;
+  ceilingHeight?: number;
+}
+
+/** Renames a level or changes its heights; the flights below and on it follow. */
+export function updateLevel(project: HouseProject, levelId: string, change: LevelChange) {
+  if (!project.levels.some((l) => l.id === levelId)) throw new Error('Ce niveau n’existe plus.');
+  if (change.name !== undefined && !change.name.trim()) throw new Error('Donnez un nom au niveau.');
+  if (
+    change.ceilingHeight !== undefined &&
+    !(change.ceilingHeight >= 1.8 && change.ceilingHeight <= 6)
+  )
+    throw new Error('La hauteur sous plafond doit être comprise entre 180 et 600 cm.');
+  if (change.elevation !== undefined && !Number.isFinite(change.elevation))
+    throw new Error('L’élévation doit être une hauteur.');
+  const levels = project.levels.map((l) =>
+    l.id === levelId
+      ? { ...l, ...change, ...(change.name !== undefined ? { name: change.name.trim() } : {}) }
+      : l,
+  );
+  const order = sorted(levels);
+  for (let i = 1; i < order.length; i++)
+    if (order[i].elevation < order[i - 1].elevation + order[i - 1].ceilingHeight - 0.001)
+      throw new Error('Un niveau ne peut pas commencer sous le plafond du niveau inférieur.');
+  return { ...project, levels: syncStairs(levels) };
+}
+
+/** Removes a level; the house keeps at least one, and the flights that reached it go. */
+export function deleteLevel(project: HouseProject, levelId: string): HouseProject {
+  if (project.levels.length < 2) throw new Error('La maison garde au moins un niveau.');
+  if (!project.levels.some((l) => l.id === levelId)) throw new Error('Ce niveau n’existe plus.');
+  return { ...project, levels: syncStairs(project.levels.filter((l) => l.id !== levelId)) };
+}
