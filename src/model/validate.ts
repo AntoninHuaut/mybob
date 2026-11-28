@@ -258,7 +258,7 @@ export function validateProject(
         if (!record(o)) fail(`Chaque ouverture du mur ${w.id} doit être un objet.`);
         id(o.id);
         if (
-          !['door', 'window', 'sliding', 'garage'].includes(o.kind) ||
+          !['door', 'window', 'sliding', 'garage', 'passage'].includes(o.kind) ||
           !finite(o.offset) ||
           o.offset < 0 ||
           !positive(o.width) ||

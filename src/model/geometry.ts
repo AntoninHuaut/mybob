@@ -81,7 +81,7 @@ export function alongWall(wall: Wall, offset: number, normal = 0): Point2 {
 }
 
 export function traversable(opening: Opening): boolean {
-  return opening.kind === 'door' || opening.kind === 'sliding' || opening.kind === 'garage';
+  return opening.kind !== 'window';
 }
 
 export function floorElevationAt(level: Level, point: Point2): number {

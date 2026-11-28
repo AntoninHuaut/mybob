@@ -6,7 +6,7 @@ import type { LinesMesh } from '@babylonjs/core/Meshes/linesMesh';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import type { Scene } from '@babylonjs/core/scene';
-import type { Level } from '../model/types';
+import type { Level, Opening, Point2, Wall } from '../model/types';
 import { alongWall, wallLength, wallSections } from '../model/geometry';
 
 /** The cut face sits just under the clip plane so the two never z-fight. */
@@ -22,6 +22,68 @@ export interface PlanOpenings {
     options?: { markers?: boolean; wallIds?: ReadonlySet<string>; continuous?: boolean },
   ): void;
   dispose(): void;
+}
+
+const ARC_SEGMENTS = 12;
+const DASH = 0.12;
+
+/**
+ * The conventional plan symbol of an opening, as polylines in plan coordinates: glazing lines
+ * for windows and bays, leaf and swing arc for doors, a dashed line for a garage door.
+ * `swing` 1 opens towards the wall's negative normal, as the 3D leaf does (`poseDoor`).
+ */
+export function openingSymbol(wall: Wall, opening: Opening): Point2[][] {
+  const start = opening.offset,
+    end = start + opening.width,
+    middle = (start + end) / 2;
+  const halfGap = Math.max(0.025, Math.min(0.05, wall.thickness * 0.22));
+  const at = (along: number, normal = 0) => alongWall(wall, along, normal);
+  const frame = (): Point2[][] => [
+    [at(start, -halfGap), at(end, -halfGap)],
+    [at(start, halfGap), at(end, halfGap)],
+    [at(start, -halfGap), at(start, halfGap)],
+    [at(end, -halfGap), at(end, halfGap)],
+  ];
+  switch (opening.kind) {
+    case 'window':
+      return [...frame(), [at(middle, -halfGap), at(middle, halfGap)]];
+    case 'sliding':
+      // The staggered leaf rails distinguish a sliding bay from an ordinary window.
+      return [
+        ...frame(),
+        [at(start, -halfGap / 3), at(middle, -halfGap / 3)],
+        [at(middle, halfGap / 3), at(end, halfGap / 3)],
+        [at(middle, -halfGap), at(middle, halfGap)],
+      ];
+    case 'garage': {
+      const dashes: Point2[][] = [];
+      for (let a = start; a < end - 1e-9; a += 2 * DASH)
+        dashes.push([at(a), at(Math.min(a + DASH, end))]);
+      return dashes;
+    }
+    case 'passage':
+      return [];
+    case 'door': {
+      const side = -(opening.swing ?? 1) * (wall.thickness / 2);
+      const sign = Math.sign(side);
+      const leaf = (hinge: number, toward: 1 | -1, radius: number): Point2[][] => {
+        const arc: Point2[] = [];
+        for (let i = 0; i <= ARC_SEGMENTS; i++) {
+          const t = (i / ARC_SEGMENTS) * (Math.PI / 2);
+          arc.push(at(hinge + toward * radius * Math.cos(t), side + sign * radius * Math.sin(t)));
+        }
+        return [[at(hinge, side), at(hinge, side + sign * radius)], arc];
+      };
+      const lines =
+        opening.leaves === 2
+          ? [...leaf(start, 1, opening.width / 2), ...leaf(end, -1, opening.width / 2)]
+          : opening.hinge === 'end'
+            ? leaf(end, -1, opening.width)
+            : leaf(start, 1, opening.width);
+      if (opening.glazed) lines.push([at(start), at(end)]);
+      return lines;
+    }
+  }
 }
 
 /** Architectural symbols supplement the real joinery, which remains untouched in 3D. */
@@ -88,29 +150,9 @@ export function buildPlanOpenings(scene: Scene, level: Level): PlanOpenings {
     fullCaps.push(full);
     wallCaps.push(full);
     for (const opening of wall.openings ?? []) {
-      if (opening.kind !== 'window' && opening.kind !== 'sliding') continue;
-      const start = opening.offset,
-        end = start + opening.width,
-        middle = (start + end) / 2;
-      const halfGap = Math.max(0.025, Math.min(0.05, wall.thickness * 0.22));
-      const point = (offset: number, normal: number) => {
-        const [x, z] = alongWall(wall, offset, normal);
-        return new Vector3(x, 0, z);
-      };
-      const lines: Vector3[][] = [
-        [point(start, -halfGap), point(end, -halfGap)],
-        [point(start, halfGap), point(end, halfGap)],
-        [point(start, -halfGap), point(start, halfGap)],
-        [point(end, -halfGap), point(end, halfGap)],
-      ];
-      if (opening.kind === 'sliding') {
-        // The staggered leaf rails distinguish a sliding bay from an ordinary window.
-        lines.push(
-          [point(start, -halfGap / 3), point(middle, -halfGap / 3)],
-          [point(middle, halfGap / 3), point(end, halfGap / 3)],
-          [point(middle, -halfGap), point(middle, halfGap)],
-        );
-      } else lines.push([point(middle, -halfGap), point(middle, halfGap)]);
+      const symbol = openingSymbol(wall, opening);
+      if (!symbol.length) continue;
+      const lines = symbol.map((line) => line.map(([x, z]) => new Vector3(x, 0, z)));
       const mesh = CreateLineSystem(`plan-opening:${opening.id}`, { lines }, scene);
       mesh.color = Color3.FromHexString('#0e7490');
       mesh.isPickable = false;
