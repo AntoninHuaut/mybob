@@ -1,4 +1,13 @@
-import type { HouseProject, Opening, ProjectSite, Point2, RoofDormer, Room } from './types';
+import type {
+  HouseProject,
+  Opening,
+  ProjectSite,
+  Point2,
+  QuarterTurn,
+  RoofDormer,
+  Room,
+  Stair,
+} from './types';
 import type {
   DressingConfiguration,
   DressingRun,
@@ -41,9 +50,27 @@ export interface UnpackedShare {
  * boundaries (walls, fences, hedges, gates). Revision 9: a fence's infill (mesh or slats).
  * Revision 10: room paint. Revision 11: blond parquet. Revision 12: individual wall faces.
  * Revision 13: furniture and worktop surfaces. Revision 14: bar stools. Revision 15: passages
- * (openings without a leaf).
+ * (openings without a leaf). Revision 16: quarter-turn stairs.
  */
-export const LINK_PACK_VERSION = 15;
+export const LINK_PACK_VERSION = 16;
+
+const TURN_KINDS: QuarterTurn['kind'][] = ['winders', 'landing'];
+const TURN_SIDES: QuarterTurn['side'][] = ['left', 'right'];
+const TURN_AT: QuarterTurn['at'][] = ['bottom', 'middle', 'top'];
+const QUARTER_TURN_CODES = TURN_KINDS.length * TURN_SIDES.length * TURN_AT.length;
+/** 0 for a straight flight, then one code per kind, side and corner position. */
+const quarterTurnCode = (turn: QuarterTurn | undefined) =>
+  turn
+    ? 1 +
+      (TURN_KINDS.indexOf(turn.kind) * TURN_SIDES.length + TURN_SIDES.indexOf(turn.side)) *
+        TURN_AT.length +
+      TURN_AT.indexOf(turn.at)
+    : 0;
+const quarterTurnFromCode = (code: number): QuarterTurn => ({
+  kind: TURN_KINDS[Math.floor((code - 1) / (TURN_SIDES.length * TURN_AT.length))],
+  side: TURN_SIDES[Math.floor((code - 1) / TURN_AT.length) % TURN_SIDES.length],
+  at: TURN_AT[(code - 1) % TURN_AT.length],
+});
 
 const CRC_TABLE = Array.from({ length: 256 }, (_, n) => {
   let c = n;
@@ -451,6 +478,7 @@ export function packShareDocument(document: ShareDocument): Uint8Array {
       packer.u(stair.steps);
       packer.mm(stair.rise);
       packer.optStr(stair.note);
+      packer.u(quarterTurnCode(stair.quarterTurn));
     }
     const voids = level.floorVoids ?? [];
     packer.u(voids.length);
@@ -805,7 +833,7 @@ export function unpackShareDocument(data: Uint8Array): ShareDocument {
     if (stairCount) {
       level.stairs = [];
       for (let s = 0; s < stairCount; s++) {
-        level.stairs.push({
+        const stair: Stair = {
           id: `escalier-${l}-${s}`,
           start: reader.point(),
           end: reader.point(),
@@ -813,7 +841,13 @@ export function unpackShareDocument(data: Uint8Array): ShareDocument {
           steps: reader.u(),
           rise: reader.mm(),
           note: reader.optStr(),
-        });
+        };
+        if (version >= 16) {
+          const code = reader.u();
+          if (code > QUARTER_TURN_CODES) throw new LinkPackError('Escalier illisible.');
+          if (code) stair.quarterTurn = quarterTurnFromCode(code);
+        }
+        level.stairs.push(stair);
       }
     }
     const voidCount = reader.count(20);

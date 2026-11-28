@@ -46,9 +46,20 @@ export interface Room {
   wallColor?: string;
   wallFaces?: WallFacePaint[];
 }
+/** A flight that turns a quarter, its corner square filled with winders or a landing. */
+export interface QuarterTurn {
+  kind: 'winders' | 'landing';
+  /** The way it turns for someone climbing it. */
+  side: 'left' | 'right';
+  /** Where the corner sits along the flight. */
+  at: 'bottom' | 'middle' | 'top';
+}
 export interface Stair {
   id: string;
-  /** Axis of the straight flight, from the first riser to the last. */
+  /**
+   * Axis of the flight as if it were straight, from the first riser to the last: its
+   * direction is the way it starts climbing, its length over `steps` is the going.
+   */
   start: Point2;
   end: Point2;
   /** Clear width, centred on the axis. */
@@ -57,6 +68,8 @@ export interface Stair {
   steps: number;
   /** Total rise from this level's floor to the level above, in metres. */
   rise: number;
+  /** Absent: a straight flight. */
+  quarterTurn?: QuarterTurn;
   note?: string;
 }
 /**
