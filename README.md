@@ -1,5 +1,7 @@
 # Maison — Atelier 3D (MyBob)
 
+MyBob is available under the [PolyForm Noncommercial License 1.0.0](LICENCE.md).
+
 3D house walkthrough application for desktop, built with **Babylon.js 9**, TypeScript and Vite. The engine is independent of the projects: an imported plan and the fictitious studio use exactly the same code. The interface is in French; code, documentation and tooling are in English.
 
 ## Picking up with a new agent
