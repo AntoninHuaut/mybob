@@ -123,6 +123,100 @@ export function planHint(state: PlanHintState): PlanHint {
   };
 }
 
+/** The « Modifier l’extérieur » tool that receives Plan clicks. */
+export type SiteTool = 'select' | 'plot' | 'surface' | 'boundary';
+
+export interface SiteHintState {
+  tool: SiteTool;
+  /** The house has a plot already. */
+  plot: boolean;
+  /** Points of the outline or line being drawn. */
+  points: number;
+  /** What a click would do here: close the outline or end the line. */
+  target?: 'close' | 'end';
+  selection?: 'plot' | 'surface' | 'boundary';
+  /** The armed surface or limit type, as named in the bar. */
+  typeLabel?: string;
+}
+
+const SITE_KEYS: Record<string, SiteTool> = { v: 'select', t: 'plot', g: 'surface', l: 'boundary' };
+
+/** The exterior tool a plain letter key picks: V, T, G, L (ZQSD pan the plan). */
+export function siteToolForKey(
+  event: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'altKey'>,
+): SiteTool | undefined {
+  if (event.ctrlKey || event.metaKey || event.altKey) return;
+  return SITE_KEYS[event.key.toLowerCase()];
+}
+
+/** The one-line help of « Modifier l’extérieur ». */
+export function siteHint(state: SiteHintState): PlanHint {
+  const drawing: [string, string][] = [
+    ['Entrée', 'Terminer'],
+    ['⌫', 'Retirer le point'],
+    ['Échap', 'Abandonner'],
+  ];
+  if (state.tool === 'plot' || state.tool === 'surface') {
+    const what = state.tool === 'plot' ? 'du terrain' : `de la surface (${state.typeLabel ?? ''})`;
+    if (!state.points)
+      return {
+        text:
+          state.tool === 'plot' && state.plot
+            ? 'Cliquez le premier angle du nouveau terrain : il remplacera l’actuel.'
+            : state.tool === 'plot'
+              ? 'Cliquez le premier angle du terrain, autour de la maison.'
+              : `Cliquez le premier angle ${what}. Le type se choisit dans la barre.`,
+        keys: [['Échap', 'Sélection']],
+      };
+    return {
+      text:
+        state.target === 'close'
+          ? `Cliquez ici pour fermer le contour ${what}.`
+          : `Cliquez l’angle suivant ${what}, puis revenez au premier pour fermer.`,
+      keys: drawing,
+    };
+  }
+  if (state.tool === 'boundary') {
+    if (!state.points)
+      return {
+        text: `Cliquez le point de départ : ${state.typeLabel ?? 'la limite'}. Le type se choisit dans la barre.`,
+        keys: [['Échap', 'Sélection']],
+      };
+    return {
+      text:
+        state.target === 'end'
+          ? 'Cliquez ici pour terminer la limite.'
+          : state.typeLabel === 'Portail'
+            ? 'Cliquez le second poteau du portail.'
+            : 'Cliquez le point suivant, puis à nouveau sur le dernier pour terminer.',
+      keys: drawing,
+    };
+  }
+  if (!state.plot)
+    return {
+      text: 'Pas encore de terrain. Choisissez Terrain pour dessiner la parcelle autour de la maison.',
+      keys: [['T', 'Terrain']],
+    };
+  if (state.selection === 'plot')
+    return {
+      text: 'Glissez un angle pour le déplacer. Dimensions, hauteur et couleurs de la maison se règlent dans le panneau.',
+      keys: [ESCAPE_SELECTION],
+    };
+  if (state.selection)
+    return {
+      text: 'Glissez un point pour le déplacer. Type et mesures se modifient dans le panneau.',
+      keys: [['Suppr', 'Supprimer'], ESCAPE_SELECTION],
+    };
+  return {
+    text: 'Cliquez le terrain, une surface ou une limite pour le modifier.',
+    keys: [
+      ['T', 'Terrain'],
+      ['G', 'Surfaces'],
+      ['L', 'Limites'],
+    ],
+  };
+}
+
 export function planHintHtml(hint: PlanHint, notice?: PlanNotice): string {
   if (notice) return `<span>${escapeHtml(notice.text)}</span>`;
   const keys = hint.keys

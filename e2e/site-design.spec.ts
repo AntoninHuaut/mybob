@@ -1,0 +1,110 @@
+import { readFile } from 'node:fs/promises';
+import { expect, test, type Page } from '@playwright/test';
+import { clickPlan, drawClearRoom, pagePoint } from './planDrawing';
+import { startupDone } from './startup';
+
+type Point = [number, number];
+
+async function exportedSite(page: Page) {
+  const event = page.waitForEvent('download');
+  await page.locator('#export-project').click();
+  const path = await (await event).path();
+  return JSON.parse(await readFile(path!, 'utf8')).site;
+}
+
+test.beforeEach(async ({ page }) => {
+  await page.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, (route) => route.abort());
+  await page.goto('/');
+  await startupDone(page);
+  await expect(page.locator('#project-select')).toContainText('Démonstration');
+});
+
+test('« Modifier l’extérieur » draws a plot, gravel, a hedge and a gate, then undoes', async ({
+  page,
+}) => {
+  test.slow();
+  const [x0, z0] = await drawClearRoom(page);
+  // Page points are read from the wall tool's corners before the exterior bar turns it off.
+  const at = (points: Point[]) =>
+    Promise.all(points.map(([x, z]) => pagePoint(page, [x0 + x, z0 + z])));
+  const plot = await at([
+    [-0.6, -0.6],
+    [4.8, -0.6],
+    [4.8, 3.8],
+    [-0.6, 3.8],
+  ]);
+  const gravel = await at([
+    [0.5, 2.5],
+    [2.5, 2.5],
+    [2.5, 3.6],
+    [0.5, 3.6],
+  ]);
+  const hedge = await at([
+    [0.5, -0.3],
+    [3, -0.3],
+  ]);
+  const gate = await at([
+    [-0.4, 0.8],
+    [-0.4, 1.8],
+  ]);
+  const hint = page.locator('#plan-hint');
+  const inspector = page.locator('#site-inspector');
+
+  await page.locator('#tool-site-edit').click();
+  await expect(page.locator('#site-edit-bar')).toBeVisible();
+  await expect(page.locator('#plan-edit-bar')).toBeHidden();
+  // A house without a plot opens on « Terrain ».
+  await expect(page.locator('#site-plot')).toHaveAttribute('aria-pressed', 'true');
+  await expect(hint).toContainText('premier angle du terrain');
+  for (const p of plot) await clickPlan(page, p);
+  await page.mouse.move(...plot[0], { steps: 4 });
+  await expect(page.locator('#site-draft-target')).toHaveText('Fermer le contour');
+  await clickPlan(page, plot[0]);
+  await expect(hint).toContainText('Terrain dessiné');
+  await expect(inspector.getByRole('heading', { level: 2 })).toHaveText('Terrain');
+  await expect(inspector.getByLabel('Largeur')).toHaveValue('540');
+  await expect(page.locator('#view-exterior')).toBeVisible();
+
+  await page.locator('#site-surface').click();
+  await expect(page.locator('[data-surface=gravel]')).toHaveAttribute('aria-pressed', 'true');
+  for (const p of gravel) await clickPlan(page, p);
+  await clickPlan(page, gravel[0]);
+  await expect(inspector.getByRole('heading', { level: 2 })).toHaveText('Gravier');
+
+  await page.locator('#site-boundary').click();
+  for (const p of hedge) await clickPlan(page, p);
+  await page.keyboard.press('Enter');
+  await expect(inspector.getByRole('heading', { level: 2 })).toHaveText('Haie');
+  await inspector.getByLabel('Hauteur').fill('120');
+  await inspector.getByLabel('Hauteur').press('Tab');
+  await expect(inspector.getByLabel('Hauteur')).toHaveValue('120');
+
+  // A gate ends on its second post.
+  await page.locator('[data-boundary=gate]').click();
+  for (const p of gate) await clickPlan(page, p);
+  await expect(inspector.getByRole('heading', { level: 2 })).toHaveText('Portail');
+
+  const site = await exportedSite(page);
+  expect(site.boundary).toHaveLength(4);
+  expect(site.surfaces).toMatchObject([{ kind: 'gravel' }]);
+  expect(site.boundaries).toMatchObject([
+    { kind: 'hedge', height: 1.2 },
+    {
+      kind: 'gate',
+      points: [[expect.closeTo(x0 - 0.4, 6), expect.closeTo(z0 + 0.8, 6)], expect.anything()],
+    },
+  ]);
+
+  // The plot carries the house colours; each change is one undoable edit.
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await clickPlan(page, plot[0]);
+  await expect(inspector.getByRole('heading', { level: 2 })).toHaveText('Terrain');
+  await inspector.getByLabel('Façade').fill('#aabbcc');
+  await expect(inspector.getByLabel('Façade')).toHaveValue('#aabbcc');
+  await page.locator('#undo-site').click();
+  await expect(hint).toContainText('Modification annulée');
+  await expect(inspector.getByLabel('Façade')).not.toHaveValue('#aabbcc');
+  await page.locator('#undo-site').click();
+  expect((await exportedSite(page)).boundaries).toHaveLength(1);
+});

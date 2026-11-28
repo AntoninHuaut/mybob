@@ -20,6 +20,15 @@ import {
 import { watchPlanHistory } from './planHistory';
 import { showLevelPanel, wirePlanSelection } from './planSelection';
 import {
+  chooseBoundaryType,
+  chooseSurfaceKind,
+  setSiteTool,
+  toggleSiteEdit,
+  wireSiteEditing,
+} from './siteEditing';
+import type { BoundaryType } from '../model/siteEdit';
+import type { SiteSurfaceKind } from '../model/types';
+import {
   render as renderWallDraft,
   setWallType,
   startNewHouse,
@@ -229,6 +238,19 @@ export function wireProjectControls() {
   wirePlanSelection();
   watchPlanHistory(syncPlanEditBar);
   el('#tool-plan-edit').addEventListener('click', togglePlanEditBar);
+  wireSiteEditing();
+  el('#tool-site-edit').addEventListener('click', toggleSiteEdit);
+  for (const tool of ['select', 'plot', 'surface', 'boundary'] as const)
+    el(`#site-${tool}`).addEventListener('click', () => setSiteTool(tool));
+  el('#site-edit-bar').addEventListener('click', (event) => {
+    const button = (event.target as HTMLElement).closest<HTMLElement>(
+      '[data-surface], [data-boundary]',
+    );
+    if (button?.dataset.surface) chooseSurfaceKind(button.dataset.surface as SiteSurfaceKind);
+    else if (button?.dataset.boundary) chooseBoundaryType(button.dataset.boundary as BoundaryType);
+  });
+  el('#undo-site').addEventListener('click', () => restorePlan('undo'));
+  el('#redo-site').addEventListener('click', () => restorePlan('redo'));
   el('#undo-plan').addEventListener('click', () => restorePlan('undo'));
   el('#redo-plan').addEventListener('click', () => restorePlan('redo'));
   el('#new-house').addEventListener('click', () => void startNewHouse());

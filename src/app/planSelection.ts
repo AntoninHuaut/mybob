@@ -38,6 +38,7 @@ import {
   syncPlanEditBar,
 } from './planEditBar';
 import { applyPlanEdit } from './planHistory';
+import { siteEditKey, siteEditOpen } from './siteEditing';
 import { app } from './state';
 import { wallGridOn, wallToolActive } from './wallDrawing';
 
@@ -322,6 +323,7 @@ export function selectionPointer(type: PlanPointerKind, at: Point2, event: Point
 
 /** Tool keys, Delete, Esc and plan undo/redo while the edit bar is open; true when used. */
 export function planSelectionKey(event: KeyboardEvent): boolean {
+  if (siteEditOpen()) return siteEditKey(event);
   if (!editableProject() || !planEditBarOpen()) return false;
   const shortcut = event.key.toLowerCase();
   if ((event.ctrlKey || event.metaKey) && !event.altKey && (shortcut === 'z' || shortcut === 'y')) {
