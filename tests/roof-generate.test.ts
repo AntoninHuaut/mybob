@@ -12,9 +12,11 @@ import {
   updateRoofWindow,
   type RoofSettings,
 } from '../src/model/roofGenerate';
+import { ceilingHeightAt } from '../src/model/ceiling';
+import { pointInPolygon } from '../src/model/geometry';
 import { validateProject } from '../src/model/validate';
 import { addWallChain, emptyHouse } from '../src/model/wallDraft';
-import type { HouseProject, Point2 } from '../src/model/types';
+import type { HouseProject, Point2, SiteRoof } from '../src/model/types';
 
 function house(corners: Point2[]): HouseProject {
   const project = emptyHouse('test');
@@ -43,11 +45,11 @@ const settings = (change: Partial<RoofSettings> = {}): RoofSettings => ({
   ...change,
 });
 const near = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-6, `${a} ≈ ${b}`);
+const near1 = (a: number, b: number) => Math.abs(a - b) < 1e-6;
 
 test('a rectangle gets one gabled roof along its long side, and stays valid', () => {
-  const { project, dropped, slopesKept } = buildRoof(rectangle(), settings());
+  const { project, dropped } = buildRoof(rectangle(), settings());
   assert.equal(dropped, 0);
-  assert.equal(slopesKept, false);
   validateProject(project);
   const [roof] = project.site!.roofs!;
   assert.equal(project.site!.roofs!.length, 1);
@@ -108,20 +110,96 @@ test('an L splits into a main body and a wing reaching to its ridge', () => {
   );
 });
 
-test('an L house gets valid roofs and keeps its attic slopes', () => {
-  const project = house([
+/** The roof over a plan point, as a test oracle: the highest wing, each the lowest of its faces. */
+function roofHeight(roofs: SiteRoof[], [x, z]: Point2): number {
+  let top = -Infinity;
+  for (const roof of roofs) {
+    const xs = roof.vertices.map((v) => v[0]);
+    const zs = roof.vertices.map((v) => v[2]);
+    if (x < Math.min(...xs) || x > Math.max(...xs) || z < Math.min(...zs) || z > Math.max(...zs))
+      continue;
+    let wing = Infinity;
+    for (const face of roof.faces) {
+      const [a, b, c] = face.map((i) => roof.vertices[i]);
+      const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+      const v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+      const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+      wing = Math.min(wing, a[1] - (n[0] * (x - a[0]) + n[2] * (z - a[2])) / n[1]);
+    }
+    top = Math.max(top, wing);
+  }
+  return top;
+}
+
+/** Every 20 cm over the top level, the ceiling is the flat one or the roof, whichever is lower. */
+function assertCeilingFollowsRoof(project: HouseProject) {
+  const level = project.levels.at(-1)!;
+  const roofs = project.site!.roofs!;
+  const xs = level.outline.map((p) => p[0]);
+  const zs = level.outline.map((p) => p[1]);
+  let checked = 0;
+  for (let x = Math.min(...xs) + 0.05; x < Math.max(...xs); x += 0.2)
+    for (let z = Math.min(...zs) + 0.05; z < Math.max(...zs); z += 0.2) {
+      if (!pointInPolygon([x, z], level.outline)) continue;
+      const expected = Math.min(level.ceilingHeight, roofHeight(roofs, [x, z]) - level.elevation);
+      assert.ok(
+        Math.abs(ceilingHeightAt(level, [x, z]) - expected) < 0.005,
+        `at ${x.toFixed(2)}, ${z.toFixed(2)}: ${ceilingHeightAt(level, [x, z])} ≠ ${expected}`,
+      );
+      checked++;
+    }
+  assert.ok(checked > 100);
+}
+
+test('an L house gets attic slopes under both wings, meeting along the valleys', () => {
+  const built = buildRoof(house(ell), settings({ eave: 1 }));
+  assert.equal(built.project.site!.roofs!.length, 2);
+  validateProject(built.project);
+  const level = built.project.levels[0];
+  const slopes = level.ceilingSlopes!;
+  assert.ok(slopes.every((s) => s.extent && near1(s.height, 1) && near1(s.rise, 1)));
+  // Main body, north slope: 1.1 m from the outer face of the north wall.
+  near(ceilingHeightAt(level, [8, 1]), 2.1);
+  // In the wing, the wing's west slope; the main south slope stops where the main roof does.
+  near(ceilingHeightAt(level, [1, 8]), 2.1);
+  near(ceilingHeightAt(level, [3.5, 9.9]), 1.6);
+  // Over the junction, the wing's slope goes on into the main body up to the valley...
+  near(ceilingHeightAt(level, [0.5, 5.9]), 1.6);
+  // ...beyond it the main south slope takes over, and the two meet on the valley line.
+  near(ceilingHeightAt(level, [5, 5.9]), 1.2);
+  near(ceilingHeightAt(level, [1, 5]), 2.1);
+  // No flat patch between the wings: the flat ceiling only where the roof rises above it.
+  near(ceilingHeightAt(level, [2, 5.5]), 2.5);
+  assertCeilingFollowsRoof(built.project);
+});
+
+test('hipped L, T and U houses get ceilings that follow their roofs', () => {
+  const tee: Point2[] = [
     [0, 0],
-    [10, 0],
-    [10, 6],
-    [4, 6],
+    [12, 0],
+    [12, 5],
+    [8, 5],
+    [8, 10],
+    [4, 10],
+    [4, 5],
+    [0, 5],
+  ];
+  const you: Point2[] = [
+    [0, 0],
+    [12, 0],
+    [12, 10],
+    [8, 10],
+    [8, 5],
+    [4, 5],
     [4, 10],
     [0, 10],
-  ]);
-  const built = buildRoof(project, settings({ eave: 1.5 }));
-  assert.equal(built.project.site!.roofs!.length, 2);
-  assert.equal(built.slopesKept, true);
-  assert.equal(built.project.levels[0].ceilingSlopes, undefined);
-  validateProject(built.project);
+  ];
+  for (const outline of [ell, tee, you])
+    for (const type of ['gable', 'hip'] as const) {
+      const { project } = buildRoof(house(outline), settings({ type, eave: 1, pitch: 40 }));
+      validateProject(project);
+      assertCeilingFollowsRoof(project);
+    }
 });
 
 test('settings are read back from the generated geometry', () => {

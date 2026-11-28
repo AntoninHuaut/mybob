@@ -1,4 +1,5 @@
-import { pointInPolygon, resolveRoofWindow, roofUnder } from './geometry';
+import { clip, convexDifference, type Linear } from './ceiling';
+import { pointInPolygon, polygonArea, resolveRoofWindow, roofUnder } from './geometry';
 import { addDormer, boxesOverlap, dormerOutline, dormerShape, removeDormer } from './roofDormer';
 import type {
   CeilingSlope,
@@ -302,17 +303,18 @@ export function inferRoofSettings(site: ProjectSite | undefined): RoofSettings |
 }
 
 /**
- * Ceiling slopes of the top level under a one-wing roof whose eave stands below its ceiling:
- * one per eave line, rising inwards at the roof pitch. `undefined` when the roof has wings.
+ * Ceiling slopes of the top level under a roof whose eave stands below its ceiling: one per
+ * eave line, rising inwards at the roof pitch. Under a roof with wings, each slope is limited
+ * to where its face tops the roof (`wingSlopes`).
  */
 export function deriveCeilingSlopes(
   level: Level,
   roofs: SiteRoof[],
   settings: RoofSettings,
-): CeilingSlope[] | undefined {
+): CeilingSlope[] {
   const height = settings.eave - level.elevation;
   if (height >= level.ceilingHeight - EPS) return [];
-  if (roofs.length !== 1) return undefined;
+  if (roofs.length > 1) return wingSlopes(level, roofs);
   const xs = roofs[0].vertices.map((v) => v[0]);
   const zs = roofs[0].vertices.map((v) => v[2]);
   const [x0, x1, z0, z1] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
@@ -354,12 +356,121 @@ export function deriveCeilingSlopes(
   }));
 }
 
+const SIDE_NAMES = { north: 'nord', south: 'sud', west: 'ouest', east: 'est' } as const;
+
+/**
+ * One slope per visible part of each wing's face: the face's plan footprint minus where
+ * another wing's roof stands higher. The pieces tile the roof, so the lowest slope over a
+ * point is the roof above it, and the ceiling meets itself along the valleys.
+ */
+function wingSlopes(level: Level, roofs: SiteRoof[]): CeilingSlope[] {
+  const faces = roofs.map((roof) =>
+    roof.faces.flatMap((face) => {
+      const points = face.map((i) => roof.vertices[i]);
+      const plane = facePlane(points);
+      return plane ? [{ points, plane }] : [];
+    }),
+  );
+  const footprints = roofs.map((roof): Point2[] => {
+    const xs = roof.vertices.map((v) => v[0]);
+    const zs = roof.vertices.map((v) => v[2]);
+    const [x0, x1, z0, z1] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
+    return [
+      [x0, z0],
+      [x1, z0],
+      [x1, z1],
+      [x0, z1],
+    ];
+  });
+  const slopes: CeilingSlope[] = [];
+  faces.forEach((wing, w) =>
+    wing.forEach(({ points, plane }) => {
+      let pieces: Point2[][] = [points.map((p): Point2 => [p[0], p[2]])];
+      faces.forEach((other, o) => {
+        if (o === w || !other.length) return;
+        // Where this face runs under the other wing's roof, the lowest of its faces. A tie
+        // goes to the earlier wing, so coplanar faces neither both stay nor both go.
+        const tie = o < w ? -1e-6 : 1e-6;
+        let hidden = footprints[o];
+        for (const face of other)
+          hidden = clip(hidden, {
+            c: plane.c - face.plane.c + tie,
+            cx: plane.cx - face.plane.cx,
+            cz: plane.cz - face.plane.cz,
+          });
+        if (hidden.length >= 3 && polygonArea(hidden) > 1e-6)
+          pieces = pieces.flatMap((piece) => convexDifference(piece, hidden));
+      });
+      pieces = pieces.map(tidy).filter((piece) => piece.length >= 3 && polygonArea(piece) > 1e-3);
+      if (!pieces.length) return;
+      const rise = Math.hypot(plane.cx, plane.cz);
+      const [nx, nz] = [plane.cx / rise, plane.cz / rise];
+      // The foot line is the face's lowest edge, drawn with the rising side on its left.
+      const low = Math.min(...points.map((p) => p[1]));
+      const eave = points.filter((p) => p[1] - low < 1e-6).map((p): Point2 => [p[0], p[2]]);
+      const along = (p: Point2) => -nz * p[0] + nx * p[1];
+      eave.sort((p, q) => along(p) - along(q));
+      const side =
+        Math.abs(nx) > Math.abs(nz) ? (nx > 0 ? 'west' : 'east') : nz > 0 ? 'north' : 'south';
+      const id = `rampant-${w + 1}-${SIDE_NAMES[side]}`;
+      pieces.forEach((extent, k) =>
+        slopes.push({
+          id: pieces.length > 1 ? `${id}-${k + 1}` : id,
+          start: eave[0],
+          end: eave.at(-1)!,
+          height: low - level.elevation,
+          rise,
+          extent,
+        }),
+      );
+    }),
+  );
+  return slopes;
+}
+
+/**
+ * A piece rounded to the millimetre the share link keeps, without its repeated and
+ * straight-through vertices, so it stays convex once packed.
+ */
+function tidy(piece: Point2[]): Point2[] {
+  let points = piece.map((p): Point2 => [
+    Math.round(p[0] * 1000) / 1000,
+    Math.round(p[1] * 1000) / 1000,
+  ]);
+  for (let changed = true; changed && points.length >= 3;) {
+    changed = false;
+    for (let i = 0; i < points.length; i++) {
+      const [a, b, c] = [
+        points[(i + points.length - 1) % points.length],
+        points[i],
+        points[(i + 1) % points.length],
+      ];
+      const turn = (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]);
+      if (Math.abs(turn) < 1e-4) {
+        points = points.filter((_, k) => k !== i);
+        changed = true;
+        break;
+      }
+    }
+  }
+  return points;
+}
+
+/** The height of a sloped roof face over the plan, `c + cx·x + cz·z`; none for a flat face. */
+function facePlane(points: [number, number, number][]): Linear | undefined {
+  const [a, b, c] = points;
+  const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+  const v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+  const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+  if (Math.abs(n[1]) < EPS || Math.hypot(n[0], n[2]) < EPS) return undefined;
+  const [cx, cz] = [-n[0] / n[1], -n[2] / n[1]];
+  return { c: a[1] - cx * a[0] - cz * a[2], cx, cz };
+}
+
 export interface RoofResult {
   project: HouseProject;
   /** Roof windows and dormers the new roof could not carry. */
   dropped: number;
-  /** The attic slopes were left as they were: the roof has several wings. */
-  slopesKept: boolean;
 }
 
 /** « Ajouter un toit » or a changed setting: rebuilds every roof over the top level. */
@@ -383,7 +494,7 @@ export function buildRoof(project: HouseProject, settings: RoofSettings): RoofRe
   }
   const slopes = deriveCeilingSlopes(top, roofs, settings);
   const levels = base.levels.map((level) => {
-    if (level !== top || slopes === undefined) return level;
+    if (level !== top) return level;
     const { ceilingSlopes: _, ...rest } = level;
     return slopes.length ? { ...rest, ceilingSlopes: slopes } : rest;
   });
@@ -402,7 +513,7 @@ export function buildRoof(project: HouseProject, settings: RoofSettings): RoofRe
         dropped++;
       }
     }
-  return { project: built, dropped, slopesKept: slopes === undefined };
+  return { project: built, dropped };
 }
 
 /** Without a plot, the roof needs a `site`: a plot two metres around the ground floor. */

@@ -1,4 +1,5 @@
 import type { HouseProject, Opening, ProjectSite, Point2, RoofDormer, Room } from './types';
+import { MAX_CEILING_SLOPES } from './validate';
 import type {
   DressingConfiguration,
   DressingRun,
@@ -41,9 +42,9 @@ export interface UnpackedShare {
  * boundaries (walls, fences, hedges, gates). Revision 9: a fence's infill (mesh or slats).
  * Revision 10: room paint. Revision 11: blond parquet. Revision 12: individual wall faces.
  * Revision 13: furniture and worktop surfaces. Revision 14: bar stools. Revision 15: passages
- * (openings without a leaf).
+ * (openings without a leaf). Revision 16: the extent of a sloping ceiling part.
  */
-export const LINK_PACK_VERSION = 15;
+export const LINK_PACK_VERSION = 16;
 
 const CRC_TABLE = Array.from({ length: 256 }, (_, n) => {
   let c = n;
@@ -475,6 +476,7 @@ export function packShareDocument(document: ShareDocument): Uint8Array {
         packer.mm(from);
         packer.mm(to);
       }
+      packer.polygon(slope.extent ?? []);
     }
   }
   if (project.site) {
@@ -831,7 +833,7 @@ export function unpackShareDocument(data: Uint8Array): ShareDocument {
     }
     level.spawn = { position: reader.point(), yaw: reader.angle() };
     if (version >= 5) {
-      const slopeCount = reader.count(20);
+      const slopeCount = reader.count(MAX_CEILING_SLOPES);
       if (slopeCount) {
         level.ceilingSlopes = [];
         for (let s = 0; s < slopeCount; s++) {
@@ -846,6 +848,10 @@ export function unpackShareDocument(data: Uint8Array): ShareDocument {
           if (gapCount) {
             slope.gaps = [];
             for (let g = 0; g < gapCount; g++) slope.gaps.push([reader.mm(), reader.mm()]);
+          }
+          if (version >= 16) {
+            const extent = reader.polygon();
+            if (extent.length) slope.extent = extent;
           }
           level.ceilingSlopes.push(slope);
         }

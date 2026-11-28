@@ -6,9 +6,9 @@ import { Scene } from '@babylonjs/core/scene';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Ray } from '@babylonjs/core/Culling/ray';
-import type { HouseProject } from '../src/model/types';
+import type { HouseProject, Level } from '../src/model/types';
 import { alongWall } from '../src/model/geometry';
-import { buildPlanOpenings, openingSymbol } from '../src/scene/planOpenings';
+import { buildPlanOpenings, dashPolyline, openingSymbol } from '../src/scene/planOpenings';
 import { HouseViewer } from '../src/scene/viewer';
 
 const project: HouseProject = JSON.parse(
@@ -49,6 +49,73 @@ test('every opening has a plan symbol; windows and bays sit at their exact offse
   }
   markers.dispose();
   assert.equal(scene.meshes.length, 0);
+  engine.dispose();
+});
+
+test('dashes run on across the corners of a polyline', () => {
+  const rounded = (dashes: [number, number][][]) =>
+    dashes.map((dash) => dash.map((p) => p.map((v) => Math.round(v * 1000) / 1000)));
+  assert.deepEqual(
+    rounded(
+      dashPolyline([
+        [0, 0],
+        [0.18, 0],
+        [0.18, 0.3],
+      ]),
+    ),
+    [
+      [
+        [0, 0],
+        [0.12, 0],
+      ],
+      [
+        [0.18, 0.06],
+        [0.18, 0.18],
+      ],
+    ],
+  );
+  assert.deepEqual(
+    rounded(
+      dashPolyline([
+        [0, 0],
+        [0.1, 0],
+        [0.1, 0.1],
+      ]),
+    ),
+    [
+      [
+        [0, 0],
+        [0.1, 0],
+        [0.1, 0.02],
+      ],
+    ],
+  );
+});
+
+test('under a sloping ceiling, a dashed line marks where it crosses 1.80 m', async () => {
+  const studio: HouseProject = JSON.parse(
+    await readFile(new URL('../public/projects/studio-demo.json', import.meta.url), 'utf8'),
+  );
+  // Rising south from 1.20 m at z 0.3: the ceiling reaches 1.80 m at z 0.9.
+  const level: Level = {
+    ...studio.levels[0],
+    ceilingSlopes: [{ id: 'r-n', start: [7.7, 0.3], end: [0.3, 0.3], height: 1.2, rise: 1 }],
+  };
+  const engine = new NullEngine(),
+    scene = new Scene(engine);
+  const markers = buildPlanOpenings(scene, level);
+  const lines = markers.meshes.filter((mesh) => mesh.metadata.kind === 'plan-headroom');
+  assert.deepEqual(lines.map((mesh) => mesh.metadata.id).sort(), ['studio-sdb', 'studio-vie']);
+  for (const mesh of lines) {
+    const vertices = mesh.getVerticesData('position')!;
+    for (let i = 2; i < vertices.length; i += 3) near(vertices[i], 0.9);
+    assert.equal(mesh.isEnabled(), false);
+  }
+  markers.setVisible(true, 1.2);
+  assert.ok(lines.every((mesh) => mesh.isEnabled()));
+  const flat = buildPlanOpenings(scene, studio.levels[0]);
+  assert.ok(flat.meshes.every((mesh) => mesh.metadata.kind !== 'plan-headroom'));
+  scene.dispose();
   engine.dispose();
 });
 

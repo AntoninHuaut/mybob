@@ -164,7 +164,7 @@ export function syncSelection() {
 
 function renderRooms() {
   const rooms = app.viewer.level.rooms;
-  el('#room-list').innerHTML = roomRowsHtml(rooms, app.selectedRoom?.id, icon);
+  el('#room-list').innerHTML = roomRowsHtml(app.viewer.level, app.selectedRoom?.id, icon);
   const note = document.createElement('p');
   note.className = 'room-list-note';
   note.textContent = roomListNote(rooms.some((r) => r.planArea !== undefined));
@@ -219,7 +219,7 @@ function renderRoomDetail() {
 }
 
 function renderLabels() {
-  el('#scene-labels').innerHTML = sceneLabelsHtml(app.viewer.level.rooms, app.selectedRoom?.id);
+  el('#scene-labels').innerHTML = sceneLabelsHtml(app.viewer.level, app.selectedRoom?.id);
   document
     .querySelectorAll<HTMLButtonElement>('[data-label]')
     .forEach((b) => b.addEventListener('click', () => selectRoom(b.dataset.label!)));

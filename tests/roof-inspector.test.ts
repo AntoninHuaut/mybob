@@ -49,7 +49,6 @@ test('settings typed before « Ajouter un toit » build the roof in one edit', (
     settings,
     exists: false,
     wings: 0,
-    slopesKept: false,
     place: 'window',
   });
   assert.equal(field('eave').value, '250');
@@ -67,10 +66,9 @@ test('on a built roof each setting rebuilds it; a roof window has its own panel'
     settings,
     exists: true,
     wings: 2,
-    slopesKept: true,
     place: 'window',
   });
-  assert.match(root.textContent!, /2 ailes : les rampants du dernier niveau restent tels quels/);
+  assert.match(root.textContent!, /2 ailes, raccordées par des noues/);
   change('eave', '220');
   click('delete-roof');
   inspector.show({
@@ -95,7 +93,6 @@ test('a built roof chooses what a click places; a dormer has its own panel', (t)
     settings,
     exists: true,
     wings: 1,
-    slopesKept: false,
     place: 'window',
   });
   const pressed = (action: string) =>
@@ -107,7 +104,6 @@ test('a built roof chooses what a click places; a dormer has its own panel', (t)
     settings,
     exists: true,
     wings: 1,
-    slopesKept: false,
     place: 'dormer',
   });
   assert.equal(pressed('place-dormer'), 'true');

@@ -185,26 +185,32 @@ function withGap(level: Level, wall: Wall, dormer: RoofDormer, open: boolean): L
   const at = (s: number, a: number): Point2 => (acrossZ ? [s, a] : [a, s]);
   const index = slopeUnder(level, wall, at((sides[0] + sides[1]) / 2, (nearer + back) / 2));
   if (index === undefined) return level;
-  const slope = level.ceilingSlopes![index];
-  const gap = gapUnder(slope, at(sides[0], nearer), at(sides[1], nearer));
-  let gaps = slope.gaps ?? [];
-  if (open) {
-    if (gap[1] - gap[0] < 0.1) return level;
-    // Overlapping intervals merge: validation wants them sorted and apart.
-    const merged: [number, number][] = [];
-    for (const g of [...gaps, gap].sort((p, q) => p[0] - q[0])) {
-      const last = merged.at(-1);
-      if (last && g[0] <= last[1] + EPS) last[1] = Math.max(last[1], g[1]);
-      else merged.push([g[0], g[1]]);
-    }
-    gaps = merged;
-  } else
-    gaps = gaps.filter((g) => Math.abs(g[0] - gap[0]) > 0.02 || Math.abs(g[1] - gap[1]) > 0.02);
-  const { gaps: _, ...rest } = slope;
-  const changed: CeilingSlope = gaps.length ? { ...rest, gaps } : rest;
+  const found = level.ceilingSlopes![index];
+  const gap = gapUnder(found, at(sides[0], nearer), at(sides[1], nearer));
+  if (open && gap[1] - gap[0] < 0.1) return level;
+  const near = (p: Point2, q: Point2) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 1e-6;
+  const withChange = (slope: CeilingSlope): CeilingSlope => {
+    let gaps = slope.gaps ?? [];
+    if (open) {
+      // Overlapping intervals merge: validation wants them sorted and apart.
+      const merged: [number, number][] = [];
+      for (const g of [...gaps, gap].sort((p, q) => p[0] - q[0])) {
+        const last = merged.at(-1);
+        if (last && g[0] <= last[1] + EPS) last[1] = Math.max(last[1], g[1]);
+        else merged.push([g[0], g[1]]);
+      }
+      gaps = merged;
+    } else
+      gaps = gaps.filter((g) => Math.abs(g[0] - gap[0]) > 0.02 || Math.abs(g[1] - gap[1]) > 0.02);
+    const { gaps: _, ...rest } = slope;
+    return gaps.length ? { ...rest, gaps } : rest;
+  };
+  // A wing's face may come as several pieces sharing one foot line: the dormer opens them all.
   return {
     ...level,
-    ceilingSlopes: level.ceilingSlopes!.map((s, i) => (i === index ? changed : s)),
+    ceilingSlopes: level.ceilingSlopes!.map((s) =>
+      near(s.start, found.start) && near(s.end, found.end) ? withChange(s) : s,
+    ),
   };
 }
 

@@ -11,18 +11,20 @@ import {
   ceilingProfile,
   ceilingSteps,
   ceilingTriangles,
+  headroom,
   roofWindowWells,
 } from '../src/model/ceiling';
 import { validateProject } from '../src/model/validate';
 import { polygonArea } from '../src/model/geometry';
 import {
+  crc32,
   packShareDocument,
   unpackShareDocument,
   type ShareDocument,
 } from '../src/model/linkPacker';
 import { buildHouse } from '../src/scene/buildHouse';
 import type { Materials } from '../src/scene/materials';
-import type { CeilingSlope, HouseProject, Level } from '../src/model/types';
+import type { CeilingSlope, HouseProject, Level, Point2 } from '../src/model/types';
 
 const studio = (): HouseProject =>
   JSON.parse(readFileSync('public/projects/studio-demo.json', 'utf8')) as HouseProject;
@@ -60,6 +62,48 @@ test('a gap interrupts the slope under a dormer, along the foot line', () => {
   near(ceilingHeightAt(level, [4.2, 0.5]), 2.7);
   near(ceilingHeightAt(level, [3.5, 0.5]), 1.4);
   near(ceilingHeightAt(level, [4.9, 0.5]), 1.4);
+});
+
+/** The east half of the studio. */
+const EAST: Point2[] = [
+  [4, 0],
+  [8, 0],
+  [8, 6],
+  [4, 6],
+];
+
+test('an extent limits a slope to its part of the plan', () => {
+  const level = attic([{ ...NORTH, extent: EAST }]);
+  near(ceilingHeightAt(level, [6, 1]), 1.9);
+  near(ceilingHeightAt(level, [2, 1]), 2.7);
+  // Along x, the profile steps where the extent starts (within its millimetre margin).
+  const runs = ceilingProfile(level, [2, 1], [6, 1]);
+  assert.equal(runs.length, 2);
+  near(runs[0].end, 2, 0.002);
+  near(runs[0].from, 2.7);
+  near(runs[1].from, 1.9);
+  near(runs[1].to, 1.9);
+});
+
+test('a room’s habitable area is its floor under at least 1.80 m of ceiling', () => {
+  // The bathroom spans x 0.3 to 2.3, z 0.3 to 2.6; the slope reaches 1.80 m at z 0.9.
+  const level = attic();
+  const bathroom = level.rooms.find((r) => r.id === 'studio-sdb')!;
+  const { area, lines } = headroom(level, bathroom);
+  near(area, 2 * 1.7, 1e-6);
+  assert.equal(lines.length, 1);
+  let length = 0;
+  lines[0].forEach((p, i) => {
+    near(p[1], 0.9, 1e-6);
+    if (i) length += Math.hypot(p[0] - lines[0][i - 1][0], p[1] - lines[0][i - 1][1]);
+  });
+  near(length, 2, 1e-6);
+  // A floor 20 cm lower has 1.80 m of ceiling from z 0.7.
+  near(headroom(level, { ...bathroom, floorOffset: -0.2 }).area, 2 * 1.9, 1e-6);
+  // Without slopes, the whole floor and no line.
+  const flat = headroom(studio().levels[0], bathroom);
+  near(flat.area, 2 * 2.3, 1e-9);
+  assert.deepEqual(flat.lines, []);
 });
 
 test('a partition across the slope gets a sloping run, then a flat one', () => {
@@ -106,6 +150,7 @@ test('the ceiling surface covers the outline once and lies on the ceiling', () =
       { ...NORTH, gaps: [[3, 4]] },
       { id: 'r-s', start: [0.3, 5.7], end: [7.7, 5.7], height: 1.2, rise: 1 },
     ]),
+    attic([{ ...NORTH, extent: EAST }]),
     studio().levels[0],
   ]) {
     const triangles = ceilingTriangles(level);
@@ -226,6 +271,32 @@ test('validation: a slope drawn backwards, or with unordered gaps, is refused', 
   assert.throws(validated(attic([{ ...NORTH, height: 3 }])), /Rampant invalide/);
 });
 
+test('validation: an extent must be convex and on the rising side of its slope', () => {
+  const north: Point2[] = [
+    [0, 0],
+    [8, 0],
+    [8, 3],
+    [0, 3],
+  ];
+  const slope = { ...NORTH, height: 2.4, extent: north };
+  validated(attic([slope]))();
+  const notch: Point2[] = [
+    [0, 0],
+    [8, 0],
+    [4, 1],
+    [8, 3],
+    [0, 3],
+  ];
+  assert.throws(validated(attic([{ ...slope, extent: notch }])), /Emprise de rampant invalide/);
+  const behind: Point2[] = [
+    [0, -3],
+    [8, -3],
+    [8, -1],
+    [0, -1],
+  ];
+  assert.throws(validated(attic([{ ...slope, extent: behind }])), /intérieur de son emprise/);
+});
+
 test('validation: a visit point under a low slope is refused', () => {
   // The window is in the gap; the bathroom visit point (z 1.5) is 1.70 m under the slope.
   assert.throws(
@@ -249,6 +320,33 @@ test('the share link carries the slopes and their gaps', () => {
     },
   ]);
   validateProject(structuredClone(decoded));
+});
+
+test('the share link carries a slope’s extent, and links from before extents still decode', () => {
+  const extent: Point2[] = [
+    [0, 0],
+    [8, 0],
+    [8, 3],
+    [0, 3],
+  ];
+  const withExtent = studio();
+  withExtent.levels[0].ceilingSlopes = [{ ...NORTH, height: 2.4, extent }];
+  const packed = packShareDocument(withExtent as ShareDocument);
+  assert.deepEqual(unpackShareDocument(packed).levels[0].ceilingSlopes![0].extent, extent);
+  // A revision-15 link: the same pack without the extent's point count.
+  const plain = studio();
+  plain.levels[0].ceilingSlopes = [{ ...NORTH, height: 2.4 }];
+  const body = packShareDocument(plain as ShareDocument).subarray(0, -4);
+  const at = body.findIndex((byte, i) => byte !== packed[i]);
+  assert.equal(body[at], 0);
+  const old = new Uint8Array(body.length + 3);
+  old.set(body.subarray(0, at));
+  old.set(body.subarray(at + 1), at);
+  old[0] = 15;
+  new DataView(old.buffer).setUint32(body.length - 1, crc32(old.subarray(0, body.length - 1)));
+  const [slope] = unpackShareDocument(old).levels[0].ceilingSlopes!;
+  assert.equal(slope.extent, undefined);
+  near(slope.height, 2.4);
 });
 
 function scene(level: Level) {

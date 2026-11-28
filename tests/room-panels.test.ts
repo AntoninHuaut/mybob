@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { roomSummaryHtml } from '../src/ui/roomPanels';
+import { roomDetailHtml, roomSummaryHtml, sceneLabelsHtml } from '../src/ui/roomPanels';
 import type { Level, Room } from '../src/model/types';
 
 const icon = () => '';
@@ -61,4 +61,21 @@ test('the garage is kept out of the living total', () => {
   );
   assert.match(html, /<strong>12,00<\/strong><span>m² habitables au plan/);
   assert.match(html, /Garage <span>18,00 m²/);
+});
+
+test('under a sloping ceiling, the label shows the habitable area and the card both', () => {
+  // Rising south from 1.20 m on the north side: 1.80 m is reached 60 cm in.
+  const sloped: Level = {
+    ...level([room('chambre', 'bedroom')]),
+    ceilingSlopes: [{ id: 'r', start: [4, 0], end: [0, 0], height: 1.2, rise: 1 }],
+  };
+  assert.match(sceneLabelsHtml(sloped, undefined), /<small>9,60 m²<\/small>/);
+  const card = roomDetailHtml(sloped.rooms[0], sloped, icon);
+  assert.match(card, /9,60 m² <span>habitables/);
+  assert.match(card, /Surface habitable \(plafond ≥ 1,80 m\)<\/span><strong>9,60 m²/);
+  assert.match(card, /Surface au sol<\/span><strong>12,00 m²/);
+  // Without slopes, the floor area, as before.
+  const flat = level([room('chambre', 'bedroom')]);
+  assert.match(sceneLabelsHtml(flat, undefined), /<small>12,00 m²<\/small>/);
+  assert.doesNotMatch(roomDetailHtml(flat.rooms[0], flat, icon), /Surface habitable/);
 });
