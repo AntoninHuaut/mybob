@@ -10,6 +10,7 @@ import {
   moveWall,
   pickPlan,
   placeOpening,
+  setWallExterior,
   setWallLength,
   setWallThickness,
   splitWall,
@@ -295,4 +296,41 @@ test('a stub attached only by its end grows from its free start', () => {
   const grown = next.walls.find((w) => w.id === stub.id)!;
   assert.deepEqual(grown.end, stub.end);
   assert.ok(close(grown.start[0], 3) && close(grown.start[1], 1.6));
+});
+
+test('a partition turned into a façade wall takes its openings along, and back', () => {
+  const level = house();
+  const facade = setWallExterior(level, 'wall-5', true);
+  const turned = facade.walls.find((w) => w.id === 'wall-5')!;
+  assert.equal(turned.exterior, true);
+  assert.equal(turned.openings![0].exterior, true);
+  const back = setWallExterior(facade, 'wall-5', false).walls.find((w) => w.id === 'wall-5')!;
+  assert.equal('exterior' in back, false);
+  assert.equal('exterior' in back.openings![0], false);
+  assert.deepEqual(
+    facade.rooms.map((r) => r.id),
+    level.rooms.map((r) => r.id),
+  );
+});
+
+test('walls drawn as partitions on an empty level leave the outline alone', () => {
+  const empty = emptyHouse('test').levels[0];
+  const square: [number, number][] = [
+    [0, 0],
+    [3, 0],
+    [3, 3],
+    [0, 3],
+  ];
+  const partitions = addWallChain(empty, square, true, 0.1, false);
+  assert.ok(partitions.walls.every((w) => !w.exterior));
+  assert.deepEqual(partitions.outline, empty.outline);
+  const facade = addWallChain(
+    partitions,
+    square.map(([x, z]) => [x + 5, z]),
+    true,
+    0.2,
+    true,
+  );
+  assert.ok(facade.walls.slice(4).every((w) => w.exterior));
+  assert.notDeepEqual(facade.outline, empty.outline);
 });

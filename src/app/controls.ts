@@ -231,8 +231,8 @@ export function wireProjectControls() {
   el('#redo-plan').addEventListener('click', () => restorePlan('redo'));
   el('#new-house').addEventListener('click', () => void startNewHouse());
   el('#wall-grid').addEventListener('click', toggleWallGrid);
-  for (const id of ['#wall-exterior', '#wall-partition'])
-    el(id).addEventListener('click', () => setWallType(Number(el(id).dataset.thickness)));
+  el('#wall-exterior').addEventListener('click', () => setWallType('exterior'));
+  el('#wall-partition').addEventListener('click', () => setWallType('partition'));
   el('#wall-thickness').addEventListener('input', renderWallDraft);
   el('#import-project').addEventListener('click', () =>
     el<HTMLInputElement>('#import-file').click(),

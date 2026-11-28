@@ -7,6 +7,7 @@ import {
   pickPlan,
   placeOpening,
   setOpeningType,
+  setWallExterior,
   setWallLength,
   setWallThickness,
   splitWall,
@@ -124,9 +125,11 @@ export function wirePlanSelection() {
   inspector = new PlanInspector(el('#plan-inspector'), {
     onWall: (id, change) =>
       edit((level) =>
-        change.length !== undefined
-          ? setWallLength(level, id, change.length)
-          : setWallThickness(level, id, change.thickness!),
+        change.exterior !== undefined
+          ? setWallExterior(level, id, change.exterior)
+          : change.length !== undefined
+            ? setWallLength(level, id, change.length)
+            : setWallThickness(level, id, change.thickness!),
       ),
     onRoom: (id, change) => edit((level) => updateRoom(level, id, change)),
     onOpening: (wallId, id, change) => edit((level) => updateOpening(level, wallId, id, change)),

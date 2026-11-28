@@ -189,6 +189,22 @@ export function setWallThickness(level: Level, id: string, thickness: number): L
   );
 }
 
+/** Makes a wall a façade wall or a partition; its openings follow, as does the outline. */
+export function setWallExterior(level: Level, id: string, exterior: boolean): Level {
+  findWall(level, id);
+  return withWalls(
+    level,
+    level.walls.map((w) => {
+      if (w.id !== id) return w;
+      const { exterior: _, ...wall } = w;
+      const openings = w.openings?.map(({ exterior: __, ...o }) =>
+        exterior ? { ...o, exterior } : o,
+      );
+      return { ...wall, ...(exterior ? { exterior } : {}), ...(openings ? { openings } : {}) };
+    }),
+  );
+}
+
 /**
  * Moves the wall's end corner along its axis; the walls meeting at that corner follow. A wall
  * attached only by its end (a stub drawn towards a wall) grows from its free start instead.

@@ -12,7 +12,7 @@ import type { Level, Opening, Room, Wall } from '../model/types';
 import { area, escapeHtml } from './format';
 
 export interface PlanInspectorHost {
-  onWall(id: string, change: { length?: number; thickness?: number }): void;
+  onWall(id: string, change: { length?: number; thickness?: number; exterior?: boolean }): void;
   onRoom(id: string, change: Partial<Pick<Room, 'name' | 'kind'>>): void;
   onOpening(wallId: string, id: string, change: Partial<OpeningMeasurements>): void;
   /** Turns the opening into another catalogue type. */
@@ -92,7 +92,9 @@ export class PlanInspector {
       JSON.stringify(selection) +
       (target.kind === 'opening'
         ? `:${openingType(target.opening)}:${target.opening.leaves ?? 1}`
-        : '');
+        : target.kind === 'wall'
+          ? `:${!!target.wall.exterior}`
+          : '');
     if (key !== this.key) {
       this.key = key;
       this.reference = 'start';
@@ -120,8 +122,9 @@ export class PlanInspector {
     let body: string;
     let remove = '';
     if (target.kind === 'wall') {
-      title = target.wall.exterior ? 'Mur extérieur' : 'Mur';
+      title = target.wall.exterior ? 'Mur extérieur' : 'Cloison';
       body =
+        `<label class="plan-inspector-check"><input name="exterior" type="checkbox"${target.wall.exterior ? ' checked' : ''}> Mur extérieur (façade)</label>` +
         cmField('length', 'Longueur', wallLength(target.wall)) +
         cmField('thickness', 'Épaisseur', target.wall.thickness) +
         `<button type="button" class="text-button" data-action="split" title="Coupe le mur en deux au trait marqué sur le plan, pour en déplacer une partie.">Couper le mur au trait marqué</button>`;
@@ -244,6 +247,14 @@ export class PlanInspector {
           this.host.onOpening(selection.wallId, selection.id, {
             leaves: field.value === '2' ? 2 : 1,
           });
+      } catch (failure) {
+        error.textContent = userMessage(failure, 'Modification impossible.');
+      }
+      return;
+    }
+    if (selection.kind === 'wall' && name === 'exterior') {
+      try {
+        this.host.onWall(selection.id, { exterior: (field as HTMLInputElement).checked });
       } catch (failure) {
         error.textContent = userMessage(failure, 'Modification impossible.');
       }
