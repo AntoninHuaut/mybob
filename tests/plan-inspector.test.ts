@@ -73,6 +73,10 @@ function setup(t: TestContext) {
     onDelete: record('delete'),
     onSplit: record('split'),
     onType: record('type'),
+    onStair: record('stair'),
+    onLevel: record('level'),
+    onAddLevel: record('add-level'),
+    onDeleteLevel: record('delete-level'),
   });
   const field = (name: string) =>
     root.querySelector(`[name="${name}"]`) as unknown as HTMLInputElement;
@@ -188,5 +192,40 @@ test('an opening is retyped from its panel, and a French window chooses its leav
   assert.deepEqual(calls, [
     ['type', 'wall-5', 'door', 'french-window'],
     ['opening', 'wall-5', 'door', { leaves: 1 }],
+  ]);
+});
+
+test('the level panel edits the name and heights in centimetres, and adds or deletes levels', (t) => {
+  const { inspector, calls, change, field, root } = setup(t);
+  inspector.showLevel(level);
+  assert.equal(root.querySelector('h2')!.textContent, 'Niveau');
+  assert.equal(field('ceilingHeight').value, '250');
+  change('levelName', 'Rez-de-jardin');
+  change('ceilingHeight', '240');
+  (root.querySelector('[data-action=add-level]') as unknown as HTMLButtonElement).click();
+  (root.querySelector('[data-action=delete-level]') as unknown as HTMLButtonElement).click();
+  assert.deepEqual(calls, [
+    ['level', { name: 'Rez-de-jardin' }],
+    ['level', { ceilingHeight: 2.4 }],
+    ['add-level'],
+    ['delete-level'],
+  ]);
+});
+
+test('a stair edits its width in centimetres, its steps as a count, and turns', (t) => {
+  const { inspector, calls, change, field, root } = setup(t);
+  const withStair = structuredClone(level);
+  withStair.stairs = [{ id: 's', start: [2, 1], end: [2, 2.5], width: 0.9, steps: 6, rise: 1.08 }];
+  inspector.show(withStair, { kind: 'stair', id: 's' });
+  assert.equal(root.querySelector('h2')!.textContent, 'Escalier');
+  assert.equal(field('stairWidth').value, '90');
+  assert.equal(root.querySelector('[data-value="riser"]')!.textContent, '18 cm');
+  change('stairWidth', '100');
+  change('steps', '7');
+  (root.querySelector('[data-action=quarter]') as unknown as HTMLButtonElement).click();
+  assert.deepEqual(calls, [
+    ['stair', 's', { width: 1 }],
+    ['stair', 's', { steps: 7 }],
+    ['stair', 's', { turn: 'quarter' }],
   ]);
 });

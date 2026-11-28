@@ -58,16 +58,19 @@ export const wallGridOn = () => grid;
 /** The thickness of the next walls, in metres; the field is in centimetres. */
 const wallThickness = () => el<HTMLInputElement>('#wall-thickness').valueAsNumber / 100;
 
-/** « Mur extérieur 20 cm » or « Cloison 10 cm » sets the thickness; any other value is custom. */
-export function setWallType(centimetres: number) {
-  el<HTMLInputElement>('#wall-thickness').value = String(centimetres);
+/** Whether the next walls are façade walls; the thickness field stays free for custom values. */
+let exterior = true;
+
+/** « Mur extérieur 20 cm » or « Cloison 10 cm »: the wall type and its usual thickness. */
+export function setWallType(type: 'exterior' | 'partition') {
+  exterior = type === 'exterior';
+  el<HTMLInputElement>('#wall-thickness').value = exterior ? '20' : '10';
   render();
 }
 
 function syncWallType() {
-  const value = el<HTMLInputElement>('#wall-thickness').valueAsNumber;
-  activeButton('#wall-exterior', value === 20);
-  activeButton('#wall-partition', value === 10);
+  activeButton('#wall-exterior', exterior);
+  activeButton('#wall-partition', !exterior);
 }
 
 /** What the hint needs: corners drawn, and what a click at the pointer would do. */
@@ -89,7 +92,8 @@ export function startWallTool() {
   active = true;
   points = [];
   typed = '';
-  el<HTMLInputElement>('#wall-thickness').value = app.viewer.level.walls.length ? '10' : '20';
+  exterior = !app.viewer.level.walls.length;
+  el<HTMLInputElement>('#wall-thickness').value = exterior ? '20' : '10';
   syncDisplayControls();
   render();
 }
@@ -181,13 +185,12 @@ function commit(closed: boolean) {
     const levelId = app.viewer.level.id;
     const thickness = wallThickness();
     const levels = project.levels.map((level) =>
-      level.id === levelId ? addWallChain(level, chain, closed, thickness) : level,
+      level.id === levelId ? addWallChain(level, chain, closed, thickness, exterior) : level,
     );
     applyPlanEdit(project, { ...project, levels });
-    const field = el<HTMLInputElement>('#wall-thickness');
     // After the outline come the partitions: the switch is announced, never silent.
-    const switched = field.value !== '10';
-    field.value = '10';
+    const switched = exterior;
+    if (switched) setWallType('partition');
     planNotice(
       closed && switched
         ? 'Pièce fermée. Type de mur : Cloison 10 cm. Tracez les cloisons en partant d’un mur.'

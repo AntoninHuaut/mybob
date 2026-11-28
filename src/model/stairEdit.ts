@@ -1,0 +1,129 @@
+import { pointInPolygon } from './geometry';
+import type { HouseProject, Level, Point2, Stair } from './types';
+
+/** Comfortable defaults: 18 cm risers, 25 cm going, 90 cm clear width. */
+export const STAIR_RISER = 0.18;
+export const STAIR_GOING = 0.25;
+export const STAIR_WIDTH = 0.9;
+
+const same = (a: Point2[], b: Point2[]) =>
+  a.length === b.length && a.every((p, i) => Math.hypot(p[0] - b[i][0], p[1] - b[i][1]) < 1e-6);
+
+/** The flight's outline on the plan: its axis widened by its clear width. */
+export function stairFootprint(stair: Stair): Point2[] {
+  const dx = stair.end[0] - stair.start[0],
+    dz = stair.end[1] - stair.start[1];
+  const length = Math.hypot(dx, dz);
+  const [nx, nz] = [(-dz / length) * (stair.width / 2), (dx / length) * (stair.width / 2)];
+  return [
+    [stair.start[0] + nx, stair.start[1] + nz],
+    [stair.end[0] + nx, stair.end[1] + nz],
+    [stair.end[0] - nx, stair.end[1] - nz],
+    [stair.start[0] - nx, stair.start[1] - nz],
+  ];
+}
+
+function fits(level: Level, stair: Stair) {
+  if (!stairFootprint(stair).every((p) => pointInPolygon(p, level.outline)))
+    throw new Error('L’escalier doit rester dans le contour de la maison.');
+  if (stair.rise / stair.steps > 0.25 + 1e-9)
+    throw new Error('Marches trop hautes : ajoutez des marches (25 cm au plus chacune).');
+  return stair;
+}
+
+const withStairs = (level: Level, stairs: Stair[]): Level => ({ ...level, stairs });
+
+/** A flight whose foot is at `at`, climbing `rise` towards +x with the default proportions. */
+export function placeStair(level: Level, at: Point2, rise: number, id: string): Level {
+  const steps = Math.ceil(rise / STAIR_RISER - 1e-9);
+  const stair = fits(level, {
+    id,
+    start: at,
+    end: [at[0] + steps * STAIR_GOING, at[1]],
+    width: STAIR_WIDTH,
+    steps,
+    rise,
+  });
+  return withStairs(level, [...(level.stairs ?? []), stair]);
+}
+
+export interface StairChange {
+  width?: number;
+  /** A new number of steps keeps the going: the flight lengthens or shortens from its foot. */
+  steps?: number;
+  /** A quarter turn clockwise around the foot, or the same axis climbed the other way. */
+  turn?: 'quarter' | 'reverse';
+  /** A move on the plan, in metres. */
+  by?: Point2;
+}
+
+export function updateStair(level: Level, id: string, change: StairChange): Level {
+  const stairs = level.stairs ?? [];
+  const source = stairs.find((s) => s.id === id);
+  if (!source) throw new Error('Cet escalier n’existe plus.');
+  let { start, end } = source;
+  const going: Point2 = [(end[0] - start[0]) / source.steps, (end[1] - start[1]) / source.steps];
+  let { width, steps } = source;
+  if (change.width !== undefined) {
+    if (!(change.width >= 0.5 && change.width <= 3))
+      throw new Error('La largeur doit être comprise entre 50 et 300 cm.');
+    width = change.width;
+  }
+  if (change.steps !== undefined) {
+    if (!Number.isInteger(change.steps) || change.steps < 2 || change.steps > 40)
+      throw new Error('Le nombre de marches doit être compris entre 2 et 40.');
+    steps = change.steps;
+    end = [start[0] + going[0] * steps, start[1] + going[1] * steps];
+  }
+  if (change.turn === 'reverse') [start, end] = [end, start];
+  if (change.turn === 'quarter') {
+    const [dx, dz] = [end[0] - start[0], end[1] - start[1]];
+    end = [start[0] - dz, start[1] + dx];
+  }
+  if (change.by) {
+    const [x, z] = change.by;
+    start = [start[0] + x, start[1] + z];
+    end = [end[0] + x, end[1] + z];
+  }
+  const stair = fits(level, { ...source, start, end, width, steps });
+  return withStairs(
+    level,
+    stairs.map((s) => (s.id === id ? stair : s)),
+  );
+}
+
+export function deleteStair(level: Level, id: string): Level {
+  return withStairs(
+    level,
+    (level.stairs ?? []).filter((s) => s.id !== id),
+  );
+}
+
+/** The flight under a plan point, if any. */
+export function stairAt(level: Level, at: Point2): Stair | undefined {
+  return (level.stairs ?? []).find((s) => pointInPolygon(at, stairFootprint(s)));
+}
+
+/**
+ * The level above each flight carries its stairwell: a flight added, moved, resized or
+ * removed takes its void along, and voids drawn by hand stay as they are.
+ */
+export function withStairVoids(previous: HouseProject, next: HouseProject): HouseProject {
+  const order = [...next.levels].sort((a, b) => a.elevation - b.elevation);
+  const footprints = (project: HouseProject, levelId: string) =>
+    (project.levels.find((l) => l.id === levelId)?.stairs ?? []).map(stairFootprint);
+  let changed = false;
+  const levels = next.levels.map((level) => {
+    const below = order[order.indexOf(level) - 1];
+    if (!below) return level;
+    const before = footprints(previous, below.id);
+    const after = footprints(next, below.id);
+    const kept = (level.floorVoids ?? []).filter((v) => !before.some((f) => same(f, v)));
+    const voids = [...kept, ...after.filter((f) => !kept.some((v) => same(f, v)))];
+    const current = level.floorVoids ?? [];
+    if (voids.length === current.length && voids.every((v, i) => same(v, current[i]))) return level;
+    changed = true;
+    return { ...level, floorVoids: voids };
+  });
+  return changed ? { ...next, levels } : next;
+}

@@ -18,7 +18,7 @@ import {
   togglePlanEditBar,
 } from './planEditBar';
 import { watchPlanHistory } from './planHistory';
-import { wirePlanSelection } from './planSelection';
+import { showLevelPanel, wirePlanSelection } from './planSelection';
 import {
   render as renderWallDraft,
   setWallType,
@@ -219,6 +219,8 @@ export function wireProjectControls() {
   el('#wall-tool').addEventListener('click', () => setPlanTool('wall'));
   el('#place-door').addEventListener('click', () => setPlanTool('door'));
   el('#place-window').addEventListener('click', () => setPlanTool('window'));
+  el('#level-panel').addEventListener('click', showLevelPanel);
+  el('#place-stair').addEventListener('click', () => setPlanTool('stair'));
   el('#opening-options').addEventListener('click', (event) => {
     const type = (event.target as HTMLElement).closest<HTMLElement>('[data-opening-type]')?.dataset
       .openingType;
@@ -231,8 +233,8 @@ export function wireProjectControls() {
   el('#redo-plan').addEventListener('click', () => restorePlan('redo'));
   el('#new-house').addEventListener('click', () => void startNewHouse());
   el('#wall-grid').addEventListener('click', toggleWallGrid);
-  for (const id of ['#wall-exterior', '#wall-partition'])
-    el(id).addEventListener('click', () => setWallType(Number(el(id).dataset.thickness)));
+  el('#wall-exterior').addEventListener('click', () => setWallType('exterior'));
+  el('#wall-partition').addEventListener('click', () => setWallType('partition'));
   el('#wall-thickness').addEventListener('input', renderWallDraft);
   el('#import-project').addEventListener('click', () =>
     el<HTMLInputElement>('#import-file').click(),

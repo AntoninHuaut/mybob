@@ -6,13 +6,15 @@ import {
   openingType,
   type OpeningType,
 } from '../model/openingCatalogue';
+import type { LevelChange } from '../model/levelEdit';
 import type { OpeningMeasurements } from '../model/openingEdit';
+import type { StairChange } from '../model/stairEdit';
 import type { PlanSelection } from '../model/planEdit';
 import type { Level, Opening, Room, Wall } from '../model/types';
 import { area, escapeHtml } from './format';
 
 export interface PlanInspectorHost {
-  onWall(id: string, change: { length?: number; thickness?: number }): void;
+  onWall(id: string, change: { length?: number; thickness?: number; exterior?: boolean }): void;
   onRoom(id: string, change: Partial<Pick<Room, 'name' | 'kind'>>): void;
   onOpening(wallId: string, id: string, change: Partial<OpeningMeasurements>): void;
   /** Turns the opening into another catalogue type. */
@@ -20,6 +22,10 @@ export interface PlanInspectorHost {
   onDelete(): void;
   /** Cuts the selected wall where it was clicked. */
   onSplit(): void;
+  onStair(id: string, change: StairChange): void;
+  onLevel(change: LevelChange): void;
+  onAddLevel(): void;
+  onDeleteLevel(): void;
 }
 
 const ROOM_KINDS: Record<Room['kind'], string> = {
@@ -53,6 +59,8 @@ export class PlanInspector {
   private reference: 'start' | 'end' = 'start';
   private level?: Level;
   private selection?: PlanSelection;
+  /** The panel shows the displayed level instead of a selected element. */
+  private levelMode = false;
 
   constructor(
     private readonly root: HTMLElement,
@@ -69,6 +77,11 @@ export class PlanInspector {
       try {
         if (action.dataset.action === 'delete') host.onDelete();
         else if (action.dataset.action === 'split') host.onSplit();
+        else if (action.dataset.action === 'quarter' || action.dataset.action === 'reverse') {
+          if (this.selection?.kind === 'stair')
+            host.onStair(this.selection.id, { turn: action.dataset.action });
+        } else if (action.dataset.action === 'add-level') host.onAddLevel();
+        else if (action.dataset.action === 'delete-level') host.onDeleteLevel();
         else this.flip(action.dataset.action);
       } catch (failure) {
         if (error) error.textContent = userMessage(failure, 'Modification impossible.');
@@ -76,7 +89,28 @@ export class PlanInspector {
     });
   }
 
+  /** « Niveau »: the displayed level's name and heights, and the levels themselves. */
+  showLevel(level: Level) {
+    this.level = level;
+    this.selection = undefined;
+    this.levelMode = true;
+    this.root.hidden = false;
+    const key = `level:${level.id}`;
+    if (key !== this.key) {
+      this.key = key;
+      this.root.innerHTML = `<form class="plan-inspector-form"><h2>Niveau</h2><label>Nom<input name="levelName" type="text" maxlength="80" value="${escapeHtml(level.name)}"></label>${cmField('ceilingHeight', 'Hauteur sous plafond', level.ceilingHeight)}${cmField('elevation', 'Hauteur du sol', level.elevation)}<button type="button" class="text-button" data-action="add-level">Ajouter un étage au-dessus de la maison</button><p role="alert" class="plan-inspector-error"></p><button type="button" class="text-button" data-action="delete-level">Supprimer ce niveau</button></form>`;
+    }
+    const set = (name: string, value: string) => {
+      const field = this.root.querySelector<HTMLInputElement>(`[name="${name}"]`);
+      if (field && field !== document.activeElement && field.value !== value) field.value = value;
+    };
+    set('levelName', level.name);
+    set('ceilingHeight', centimetres(level.ceilingHeight));
+    set('elevation', centimetres(level.elevation));
+  }
+
   show(level: Level | undefined, selection: PlanSelection | undefined) {
+    this.levelMode = false;
     this.level = level;
     this.selection = selection;
     const target = level && selection && this.find(level, selection);
@@ -92,7 +126,9 @@ export class PlanInspector {
       JSON.stringify(selection) +
       (target.kind === 'opening'
         ? `:${openingType(target.opening)}:${target.opening.leaves ?? 1}`
-        : '');
+        : target.kind === 'wall'
+          ? `:${!!target.wall.exterior}`
+          : '');
     if (key !== this.key) {
       this.key = key;
       this.reference = 'start';
@@ -105,6 +141,10 @@ export class PlanInspector {
     if (selection.kind === 'room') {
       const room = level.rooms.find((r) => r.id === selection.id);
       return room && { kind: 'room' as const, room };
+    }
+    if (selection.kind === 'stair') {
+      const stair = level.stairs?.find((s) => s.id === selection.id);
+      return stair && { kind: 'stair' as const, stair };
     }
     const wall = level.walls.find(
       (w) => w.id === (selection.kind === 'wall' ? selection.id : selection.wallId),
@@ -120,12 +160,23 @@ export class PlanInspector {
     let body: string;
     let remove = '';
     if (target.kind === 'wall') {
-      title = target.wall.exterior ? 'Mur extérieur' : 'Mur';
+      title = target.wall.exterior ? 'Mur extérieur' : 'Cloison';
       body =
+        `<label class="plan-inspector-check"><input name="exterior" type="checkbox"${target.wall.exterior ? ' checked' : ''}> Mur extérieur (façade)</label>` +
         cmField('length', 'Longueur', wallLength(target.wall)) +
         cmField('thickness', 'Épaisseur', target.wall.thickness) +
         `<button type="button" class="text-button" data-action="split" title="Coupe le mur en deux au trait marqué sur le plan, pour en déplacer une partie.">Couper le mur au trait marqué</button>`;
       remove = 'Supprimer le mur (Suppr)';
+    } else if (target.kind === 'stair') {
+      const { stair } = target;
+      title = 'Escalier';
+      body =
+        cmField('stairWidth', 'Largeur', stair.width) +
+        `<label>Marches<input name="steps" type="number" min="2" max="40" step="1" value="${stair.steps}"></label>` +
+        `<p class="plan-inspector-value">Hauteur de marche <strong data-value="riser"></strong></p>` +
+        `<p class="plan-inspector-value">Longueur <strong data-value="run"></strong></p>` +
+        `<div class="plan-inspector-actions"><button type="button" class="text-button" data-action="quarter">Tourner d’un quart de tour</button><button type="button" class="text-button" data-action="reverse">Monter dans l’autre sens</button></div>`;
+      remove = 'Supprimer l’escalier (Suppr)';
     } else if (target.kind === 'room') {
       const { room } = target;
       title = 'Pièce';
@@ -189,6 +240,19 @@ export class PlanInspector {
     if (target.kind === 'wall') {
       set('length', centimetres(wallLength(target.wall)));
       set('thickness', centimetres(target.wall.thickness));
+    } else if (target.kind === 'stair') {
+      const { stair } = target;
+      set('stairWidth', centimetres(stair.width));
+      set('steps', String(stair.steps));
+      const write = (name: string, text: string) => {
+        const node = this.root.querySelector(`[data-value="${name}"]`);
+        if (node && node.textContent !== text) node.textContent = text;
+      };
+      write('riser', `${centimetres(stair.rise / stair.steps)} cm`);
+      write(
+        'run',
+        `${centimetres(Math.hypot(stair.end[0] - stair.start[0], stair.end[1] - stair.start[1]))} cm`,
+      );
     } else if (target.kind === 'room') {
       set('name', target.room.name);
       set('kind', target.room.kind);
@@ -230,6 +294,21 @@ export class PlanInspector {
   }
 
   private onChange(field: HTMLInputElement | HTMLSelectElement) {
+    if (this.levelMode) {
+      const error = this.root.querySelector('[role=alert]')!;
+      error.textContent = '';
+      if (field.value === '') return;
+      try {
+        this.host.onLevel(
+          field.name === 'levelName'
+            ? { name: field.value }
+            : { [field.name]: Number(field.value) / 100 },
+        );
+      } catch (failure) {
+        error.textContent = userMessage(failure, 'Modification impossible.');
+      }
+      return;
+    }
     const { level, selection } = this;
     const target = level && selection && this.find(level, selection);
     if (!target || !selection) return;
@@ -249,6 +328,14 @@ export class PlanInspector {
       }
       return;
     }
+    if (selection.kind === 'wall' && name === 'exterior') {
+      try {
+        this.host.onWall(selection.id, { exterior: (field as HTMLInputElement).checked });
+      } catch (failure) {
+        error.textContent = userMessage(failure, 'Modification impossible.');
+      }
+      return;
+    }
     if (name === 'reference') {
       this.reference = field.value as 'start' | 'end';
       this.refresh(target);
@@ -258,7 +345,12 @@ export class PlanInspector {
     const value = Number(field.value) / 100;
     if (field.type === 'number' && field.value === '') return;
     try {
-      if (selection.kind === 'wall') this.host.onWall(selection.id, { [name]: value });
+      if (selection.kind === 'stair')
+        this.host.onStair(
+          selection.id,
+          name === 'steps' ? { steps: Number(field.value) } : { width: value },
+        );
+      else if (selection.kind === 'wall') this.host.onWall(selection.id, { [name]: value });
       else if (selection.kind === 'room') this.host.onRoom(selection.id, { [name]: field.value });
       else if (name === 'distance')
         this.host.onOpening(selection.wallId, selection.id, {

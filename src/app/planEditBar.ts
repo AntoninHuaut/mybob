@@ -6,10 +6,13 @@ import { planHistory, restorePlanEdit } from './planHistory';
 import { findProject, isImported } from './projectLibrary';
 import {
   placingOpening,
+  placingStairOn,
   placingType,
+  levelPanelOpen,
   selectedKind,
   selectionPointer,
   setPlacing,
+  setStairTool,
   syncPlanSelection,
 } from './planSelection';
 import { app } from './state';
@@ -57,18 +60,20 @@ export function togglePlanEditBar() {
 }
 
 export const planTool = (): PlanTool =>
-  wallToolActive() ? 'wall' : (placingOpening() ?? 'select');
+  wallToolActive() ? 'wall' : placingStairOn() ? 'stair' : (placingOpening() ?? 'select');
 
 /** One tool at a time takes the Plan clicks; Sélection is the resting one. */
 export function setPlanTool(tool: PlanTool) {
   if (!editableProject()) return;
   notice = undefined;
+  setStairTool(false);
   if (tool === 'wall') {
     setPlacing(undefined);
     if (!wallToolActive()) startWallTool();
   } else {
     stopWallTool();
-    setPlacing(tool === 'select' ? undefined : lastType[tool]);
+    setPlacing(tool === 'select' || tool === 'stair' ? undefined : lastType[tool]);
+    if (tool === 'stair') setStairTool(true);
   }
   syncPlanEditBar();
 }
@@ -149,6 +154,8 @@ export function syncPlanEditBar() {
   activeButton('#wall-tool', tool === 'wall');
   activeButton('#place-door', tool === 'door');
   activeButton('#place-window', tool === 'window');
+  activeButton('#level-panel', levelPanelOpen());
+  activeButton('#place-stair', tool === 'stair');
   el('#wall-options').hidden = tool !== 'wall';
   el('#opening-options').hidden = tool !== 'door' && tool !== 'window';
   for (const button of el('#opening-options').querySelectorAll<HTMLButtonElement>(
@@ -167,7 +174,7 @@ export function syncPlanEditBar() {
   if (!project) return;
   const { walls } = app.viewer.level;
   const history = planHistory(project);
-  for (const kind of ['door', 'window'] as const)
+  for (const kind of ['door', 'window', 'stair'] as const)
     el<HTMLButtonElement>(`#place-${kind}`).disabled = !walls.length;
   el<HTMLButtonElement>('#undo-plan').disabled = !history.undo.length;
   el<HTMLButtonElement>('#redo-plan').disabled = !history.redo.length;

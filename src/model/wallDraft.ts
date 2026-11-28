@@ -100,16 +100,18 @@ function closestCrossing(
 /**
  * Adds a chain of walls to `level` as one edit, then derives its rooms again. A corner landing
  * partway along an existing wall joins it there without splitting it, as long as it clears its
- * openings. The level's first closed chain is its exterior: it sets the outline and the start.
+ * openings. `exterior` marks the walls as façade walls (by default on an empty level); the first
+ * closed exterior chain sets the outline and the start.
  */
 export function addWallChain(
   level: Level,
   points: Point2[],
   closed: boolean,
   thickness: number,
+  exterior = level.walls.length === 0,
 ): Level {
   if (points.length < 2 || !(thickness > 0)) throw new Error('Tracez au moins un mur.');
-  const first = level.walls.length === 0;
+  const first = exterior && closed && !level.walls.some((w) => w.exterior);
   const ids = new Set(level.walls.map((w) => w.id));
   const fresh = () => {
     let n = ids.size + 1;
@@ -124,7 +126,7 @@ export function addWallChain(
     start,
     end,
     thickness,
-    ...(first ? { exterior: true } : {}),
+    ...(exterior ? { exterior: true } : {}),
   }));
   for (const wall of added)
     for (const end of [wall.start, wall.end])
@@ -134,10 +136,9 @@ export function addWallChain(
       }
   const walls = [...level.walls, ...added];
   const rooms = deriveRooms(walls, level.rooms);
-  const outline = first && closed ? enclosure(points, thickness).outline : level.outline;
+  const outline = first ? enclosure(points, thickness).outline : level.outline;
   const spawn =
-    rooms.length &&
-    ((first && closed) || !rooms.some((r) => pointInPolygon(level.spawn.position, r.polygon)))
+    rooms.length && (first || !rooms.some((r) => pointInPolygon(level.spawn.position, r.polygon)))
       ? { position: rooms[0].viewpoint, yaw: level.spawn.yaw }
       : level.spawn;
   return { ...level, walls, rooms, outline, spawn };
