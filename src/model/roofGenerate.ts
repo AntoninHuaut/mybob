@@ -1,10 +1,5 @@
-import {
-  pointInOrOnPolygon,
-  pointInPolygon,
-  resolveRoofWindow,
-  roofFaceHeightAt,
-  roofFacePlanOutline,
-} from './geometry';
+import { pointInPolygon, resolveRoofWindow, roofUnder } from './geometry';
+import { addDormer, boxesOverlap, dormerOutline, dormerShape, removeDormer } from './roofDormer';
 import type {
   CeilingSlope,
   HouseProject,
@@ -369,12 +364,17 @@ export interface RoofResult {
 
 /** « Ajouter un toit » or a changed setting: rebuilds every roof over the top level. */
 export function buildRoof(project: HouseProject, settings: RoofSettings): RoofResult {
-  const top = topLevel(project);
+  // Dormers come off with their back walls, then go back on wherever the new roof carries them.
+  const dormers = (project.site?.roofs ?? [])
+    .flatMap((r) => r.dormers ?? [])
+    .map((d) => ({ id: d.id, shape: dormerShape(project, d) }));
+  const base = dormers.reduce((p, d) => removeDormer(p, d.id), project);
+  const top = topLevel(base);
   if (settings.eave < top.elevation + 0.5)
     throw new Error('L’égout doit rester au moins 50 cm au-dessus du sol du dernier niveau.');
   const roofs = generateRoofs(top.outline, settings);
-  const previous = project.site?.roofs ?? [];
-  let dropped = previous.reduce((n, r) => n + (r.dormers?.length ?? 0), 0);
+  const previous = base.site?.roofs ?? [];
+  let dropped = 0;
   for (const window of previous.flatMap((r) => r.windows ?? [])) {
     const host = roofUnder(roofs, window.center);
     if (host && !resolveRoofWindow(host.vertices, host.faces, window).error)
@@ -382,15 +382,27 @@ export function buildRoof(project: HouseProject, settings: RoofSettings): RoofRe
     else dropped++;
   }
   const slopes = deriveCeilingSlopes(top, roofs, settings);
-  const levels = project.levels.map((level) => {
+  const levels = base.levels.map((level) => {
     if (level !== top || slopes === undefined) return level;
     const { ceilingSlopes: _, ...rest } = level;
     return slopes.length ? { ...rest, ceilingSlopes: slopes } : rest;
   });
-  const site: ProjectSite = project.site
-    ? { ...project.site, roofs }
-    : { boundary: houseBoundary(project), elevation: 0, notes: [], roofs };
-  return { project: { ...project, levels, site }, dropped, slopesKept: slopes === undefined };
+  const site: ProjectSite = base.site
+    ? { ...base.site, roofs }
+    : { boundary: houseBoundary(base), elevation: 0, notes: [], roofs };
+  let built: HouseProject = { ...base, levels, site };
+  for (const { id, shape } of dormers)
+    try {
+      built = addDormer(built, shape, id);
+    } catch {
+      // A new pitch or eave may call for another depth or wall height: the defaults fit it.
+      try {
+        built = addDormer(built, { ...shape, depth: undefined, height: undefined }, id);
+      } catch {
+        dropped++;
+      }
+    }
+  return { project: built, dropped, slopesKept: slopes === undefined };
 }
 
 /** Without a plot, the roof needs a `site`: a plot two metres around the ground floor. */
@@ -417,19 +429,6 @@ export function deleteRoof(project: HouseProject): HouseProject {
   return { ...project, site };
 }
 
-/** The visible roof at a plan point: the one whose sloped face stands highest there. */
-export function roofUnder(roofs: SiteRoof[], at: Point2): SiteRoof | undefined {
-  let best: SiteRoof | undefined;
-  let height = -Infinity;
-  for (const roof of roofs)
-    for (const face of roof.faces) {
-      if (!pointInOrOnPolygon(at, roofFacePlanOutline(roof.vertices, face))) continue;
-      const y = roofFaceHeightAt(roof.vertices, face, at[0], at[1]);
-      if (Number.isFinite(y) && y > height) [best, height] = [roof, y];
-    }
-  return best;
-}
-
 function withWindow(project: HouseProject, window: RoofWindow, without?: string): HouseProject {
   const roofs = (project.site?.roofs ?? []).map((r) => ({
     ...r,
@@ -444,6 +443,12 @@ function withWindow(project: HouseProject, window: RoofWindow, without?: string)
         ? 'La fenêtre de toit doit rester sur un seul pan, à distance de ses arêtes.'
         : resolved.error,
     );
+  const outline = resolved.frame!.corners.map((c) => [c[0], c[2]] as Point2);
+  for (const dormer of roofs.flatMap((r) => r.dormers ?? [])) {
+    const taken = dormerOutline(project, dormer);
+    if (taken && boxesOverlap(outline, taken))
+      throw new Error('La fenêtre de toit chevauche une lucarne.');
+  }
   host.windows = [...(host.windows ?? []), window];
   const cleaned = roofs.map((r) => {
     if (r.windows?.length) return r;

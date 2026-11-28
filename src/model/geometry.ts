@@ -6,6 +6,7 @@ import type {
   ProjectSite,
   RoofDormer,
   RoofWindow,
+  SiteRoof,
   Wall,
 } from './types';
 
@@ -257,6 +258,19 @@ export function roofFacePlanOutline(
   face: number[],
 ): Point2[] {
   return face.map((index) => [vertices[index][0], vertices[index][2]] as Point2);
+}
+
+/** The visible roof at a plan point: the one whose sloped face stands highest there. */
+export function roofUnder(roofs: SiteRoof[], at: Point2): SiteRoof | undefined {
+  let best: SiteRoof | undefined;
+  let height = -Infinity;
+  for (const roof of roofs)
+    for (const face of roof.faces) {
+      if (!pointInOrOnPolygon(at, roofFacePlanOutline(roof.vertices, face))) continue;
+      const y = roofFaceHeightAt(roof.vertices, face, at[0], at[1]);
+      if (Number.isFinite(y) && y > height) [best, height] = [roof, y];
+    }
+  return best;
 }
 
 /** Piercing frame of a resolved dormer, in the level plan coordinates. */

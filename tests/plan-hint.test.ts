@@ -6,6 +6,7 @@ import {
   planToolForKey,
   siteHint,
   siteToolForKey,
+  type PlanHintState,
 } from '../src/ui/planHint';
 
 test('an empty house points to the wall tool first', () => {
@@ -74,12 +75,14 @@ test('tool keys ignore modifiers and unrelated letters', () => {
   assert.equal(key('r'), 'roof');
 });
 
-test('« Toit » asks for its settings first, then places roof windows', () => {
-  const hint = (roof: 'none' | 'roof' | 'window') =>
+test('« Toit » asks for its settings first, then places roof windows or dormers', () => {
+  const hint = (roof: NonNullable<PlanHintState['roof']>) =>
     planHint({ tool: 'roof', walls: 4, corners: 0, roof }).text;
   assert.match(hint('none'), /Ajouter un toit/);
   assert.match(hint('roof'), /fenêtre de toit/);
   assert.match(hint('window'), /Glissez la fenêtre de toit/);
+  assert.match(hint('dormer-mode'), /placer une lucarne/);
+  assert.match(hint('dormer'), /Glissez la lucarne/);
 });
 
 test('« Modifier l’extérieur » starts from the plot, then guides each drawing', () => {

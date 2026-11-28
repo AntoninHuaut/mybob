@@ -27,6 +27,9 @@ function setup(t: TestContext) {
     onDeleteRoof: record('delete-roof'),
     onWindow: record('window'),
     onDeleteWindow: record('delete-window'),
+    onPlace: record('place'),
+    onDormer: record('dormer'),
+    onDeleteDormer: record('delete-dormer'),
   });
   const field = (name: string) =>
     root.querySelector(`[name="${name}"]`) as unknown as HTMLInputElement;
@@ -41,7 +44,14 @@ function setup(t: TestContext) {
 
 test('settings typed before « Ajouter un toit » build the roof in one edit', (t) => {
   const { inspector, calls, field, change, click } = setup(t);
-  inspector.show({ kind: 'roof', settings, exists: false, wings: 0, slopesKept: false });
+  inspector.show({
+    kind: 'roof',
+    settings,
+    exists: false,
+    wings: 0,
+    slopesKept: false,
+    place: 'window',
+  });
   assert.equal(field('eave').value, '250');
   change('pitch', '35');
   change('type', 'hip');
@@ -52,7 +62,14 @@ test('settings typed before « Ajouter un toit » build the roof in one edit', (
 
 test('on a built roof each setting rebuilds it; a roof window has its own panel', (t) => {
   const { root, inspector, calls, field, change, click } = setup(t);
-  inspector.show({ kind: 'roof', settings, exists: true, wings: 2, slopesKept: true });
+  inspector.show({
+    kind: 'roof',
+    settings,
+    exists: true,
+    wings: 2,
+    slopesKept: true,
+    place: 'window',
+  });
   assert.match(root.textContent!, /2 ailes : les rampants du dernier niveau restent tels quels/);
   change('eave', '220');
   click('delete-roof');
@@ -68,5 +85,55 @@ test('on a built roof each setting rebuilds it; a roof window has its own panel'
     ['delete-roof'],
     ['window', 'velux', { height: 1.18 }],
     ['delete-window'],
+  ]);
+});
+
+test('a built roof chooses what a click places; a dormer has its own panel', (t) => {
+  const { root, inspector, calls, field, change, click } = setup(t);
+  inspector.show({
+    kind: 'roof',
+    settings,
+    exists: true,
+    wings: 1,
+    slopesKept: false,
+    place: 'window',
+  });
+  const pressed = (action: string) =>
+    root.querySelector(`[data-action=${action}]`)!.getAttribute('aria-pressed');
+  assert.equal(pressed('place-window'), 'true');
+  click('place-dormer');
+  inspector.show({
+    kind: 'roof',
+    settings,
+    exists: true,
+    wings: 1,
+    slopesKept: false,
+    place: 'dormer',
+  });
+  assert.equal(pressed('place-dormer'), 'true');
+  assert.equal(pressed('place-window'), 'false');
+  inspector.show({
+    kind: 'dormer',
+    dormer: { id: 'lucarne', width: 1.2, depth: 1.35, window: true },
+  });
+  assert.equal(root.querySelector('h2')!.textContent, 'Lucarne');
+  assert.equal(field('depth').value, '135');
+  assert.equal(field('pitch').value, '');
+  assert.equal(field('window').checked, true);
+  change('width', '150');
+  change('pitch', '45');
+  change('pitch', '');
+  field('window').checked = false;
+  change('window', '');
+  click('delete-dormer');
+  assert.equal(calls.length, 6);
+  assert.deepEqual(calls[0], ['place', 'dormer']);
+  assert.deepEqual(calls[1], ['dormer', 'lucarne', { width: 1.5 }]);
+  const [, , pitched] = calls[2] as [string, string, { slope: number }];
+  assert.ok(Math.abs(pitched.slope - 1) < 1e-9);
+  assert.deepEqual(calls.slice(3), [
+    ['dormer', 'lucarne', { slope: null }],
+    ['dormer', 'lucarne', { window: false }],
+    ['delete-dormer'],
   ]);
 });
