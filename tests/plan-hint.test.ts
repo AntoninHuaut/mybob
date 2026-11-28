@@ -65,4 +65,13 @@ test('tool keys ignore modifiers and unrelated letters', () => {
   assert.equal(key('f'), 'window');
   assert.equal(key('v', { ctrlKey: true }), undefined);
   assert.equal(key('z'), undefined);
+  assert.equal(key('r'), 'roof');
+});
+
+test('« Toit » asks for its settings first, then places roof windows', () => {
+  const hint = (roof: 'none' | 'roof' | 'window') =>
+    planHint({ tool: 'roof', walls: 4, corners: 0, roof }).text;
+  assert.match(hint('none'), /Ajouter un toit/);
+  assert.match(hint('roof'), /fenêtre de toit/);
+  assert.match(hint('window'), /Glissez la fenêtre de toit/);
 });

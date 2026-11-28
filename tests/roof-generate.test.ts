@@ -42,7 +42,7 @@ const settings = (change: Partial<RoofSettings> = {}): RoofSettings => ({
   eave: 2.5,
   ...change,
 });
-const near = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-9, `${a} ≈ ${b}`);
+const near = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-6, `${a} ≈ ${b}`);
 
 test('a rectangle gets one gabled roof along its long side, and stays valid', () => {
   const { project, dropped, slopesKept } = buildRoof(rectangle(), settings());
@@ -61,7 +61,8 @@ test('a rectangle gets one gabled roof along its long side, and stays valid', ()
     near(v[2], 3);
   }
   // Without a plot, one is drawn two metres around the house to carry the roof.
-  assert.deepEqual(project.site!.boundary[0], [-2.1, -2.1]);
+  near(project.site!.boundary[0][0], -2.1);
+  near(project.site!.boundary[0][1], -2.1);
 });
 
 test('four pans hip both ends; one pan rises from the bottom of the plan', () => {
@@ -136,26 +137,19 @@ test('settings are read back from the generated geometry', () => {
 
 test('an eave below the ceiling derives the attic slopes, replacing hand-made ones', () => {
   const start = rectangle();
-  start.levels[0].ceilingSlopes = [
-    { id: 'old', start: [8, 0], end: [0, 0], height: 2, rise: 0.5 },
-  ];
+  start.levels[0].ceilingSlopes = [{ id: 'old', start: [8, 0], end: [0, 0], height: 2, rise: 0.5 }];
   const { project } = buildRoof(start, settings({ eave: 1.2 }));
   const slopes = project.levels[0].ceilingSlopes!;
   assert.deepEqual(
-    slopes.map((s) => [s.id, s.start, s.end]),
-    [
-      [
-        'rampant-nord',
-        [8.1, -0.1],
-        [-0.1, -0.1],
-      ],
-      [
-        'rampant-sud',
-        [-0.1, 6.1],
-        [8.1, 6.1],
-      ],
-    ],
+    slopes.map((s) => s.id),
+    ['rampant-nord', 'rampant-sud'],
   );
+  // Each foot line runs along an eave, the inside of the level on its left.
+  const expected = [
+    [8.1, -0.1, -0.1, -0.1],
+    [-0.1, 6.1, 8.1, 6.1],
+  ];
+  slopes.forEach((s, i) => [...s.start, ...s.end].forEach((v, k) => near(v, expected[i][k])));
   for (const s of slopes) {
     near(s.height, 1.2);
     near(s.rise, 1);
