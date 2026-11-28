@@ -61,7 +61,7 @@ test('« Modifier l’extérieur » draws a plot, gravel, a hedge and a gate, th
   await expect(page.locator('#site-draft-target')).toHaveText('Fermer le contour');
   await clickPlan(page, plot[0]);
   await expect(hint).toContainText('Terrain dessiné');
-  await expect(inspector.getByRole('heading')).toHaveText('Terrain');
+  await expect(inspector.getByRole('heading', { level: 2 })).toHaveText('Terrain');
   await expect(inspector.getByLabel('Largeur')).toHaveValue('540');
   await expect(page.locator('#view-exterior')).toBeVisible();
 
@@ -69,12 +69,12 @@ test('« Modifier l’extérieur » draws a plot, gravel, a hedge and a gate, th
   await expect(page.locator('[data-surface=gravel]')).toHaveAttribute('aria-pressed', 'true');
   for (const p of gravel) await clickPlan(page, p);
   await clickPlan(page, gravel[0]);
-  await expect(inspector.getByRole('heading')).toHaveText('Gravier');
+  await expect(inspector.getByRole('heading', { level: 2 })).toHaveText('Gravier');
 
   await page.locator('#site-boundary').click();
   for (const p of hedge) await clickPlan(page, p);
   await page.keyboard.press('Enter');
-  await expect(inspector.getByRole('heading')).toHaveText('Haie');
+  await expect(inspector.getByRole('heading', { level: 2 })).toHaveText('Haie');
   await inspector.getByLabel('Hauteur').fill('120');
   await inspector.getByLabel('Hauteur').press('Tab');
   await expect(inspector.getByLabel('Hauteur')).toHaveValue('120');
@@ -82,7 +82,7 @@ test('« Modifier l’extérieur » draws a plot, gravel, a hedge and a gate, th
   // A gate ends on its second post.
   await page.locator('[data-boundary=gate]').click();
   for (const p of gate) await clickPlan(page, p);
-  await expect(inspector.getByRole('heading')).toHaveText('Portail');
+  await expect(inspector.getByRole('heading', { level: 2 })).toHaveText('Portail');
 
   const site = await exportedSite(page);
   expect(site.boundary).toHaveLength(4);
@@ -99,7 +99,7 @@ test('« Modifier l’extérieur » draws a plot, gravel, a hedge and a gate, th
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
   await clickPlan(page, plot[0]);
-  await expect(inspector.getByRole('heading')).toHaveText('Terrain');
+  await expect(inspector.getByRole('heading', { level: 2 })).toHaveText('Terrain');
   await inspector.getByLabel('Façade').fill('#aabbcc');
   await expect(inspector.getByLabel('Façade')).toHaveValue('#aabbcc');
   await page.locator('#undo-site').click();
