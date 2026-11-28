@@ -471,17 +471,6 @@ const INVALID = new Color3(0.9, 0.35, 0.3);
 export const multiviewRequested = (search: string): boolean =>
   new URLSearchParams(search).has('multiview');
 
-/** The headset layer: opaque and stencil-free, since nothing in the visit reads either. */
-export function headsetCanvasOptions(scale: number): XRWebGLLayerInit {
-  return {
-    antialias: true,
-    depth: true,
-    stencil: false,
-    alpha: false,
-    framebufferScaleFactor: scale,
-  };
-}
-
 export async function startImmersiveWalk(host: ImmersiveHost): Promise<ImmersiveWalk> {
   const helper = await WebXRExperienceHelper.CreateAsync(host.scene);
   // A PC-driven headset opens at the scale its last session earned (`xrScale.ts`).
@@ -497,7 +486,7 @@ export async function startImmersiveWalk(host: ImmersiveHost): Promise<Immersive
   try {
     const engine = host.scene.getEngine();
     const options = WebXRManagedOutputCanvasOptions.GetDefaults(engine);
-    options.canvasOptions = headsetCanvasOptions(scale);
+    options.canvasOptions = { ...options.canvasOptions, framebufferScaleFactor: scale };
     if (multiviewRequested(location.search) && engine.getCaps().multiview) {
       await import('@babylonjs/core/XR/features/WebXRLayers');
       helper.featuresManager.enableFeature(
