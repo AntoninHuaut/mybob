@@ -4,6 +4,7 @@ import {
   FLOOR_DEPTH,
   addLevelOnTop,
   deleteLevel,
+  updateFinishes,
   updateLevel,
   withUniqueRoomIds,
 } from '../src/model/levelEdit';
@@ -70,4 +71,16 @@ test('rooms created on one level never reuse another level’s room ids', () => 
   const ids = fixed.levels.flatMap((l) => l.rooms.map((r) => r.id));
   assert.equal(new Set(ids).size, ids.length);
   assert.equal(fixed.levels[0].rooms[0].id, project.levels[0].rooms[0].id);
+});
+
+test('finishes take colours and the blond parquet, and an empty value is the default again', () => {
+  const project = house();
+  const painted = updateFinishes(project, {
+    joineryColor: '#112233',
+    floorFinish: 'blond-parquet',
+  });
+  assert.deepEqual(painted.finishes, { joineryColor: '#112233', floorFinish: 'blond-parquet' });
+  const cleared = updateFinishes(painted, { joineryColor: '', floorFinish: '' as never });
+  assert.equal('finishes' in cleared, false);
+  assert.throws(() => updateFinishes(project, { wallColor: 'rouge' }), /Couleur/);
 });

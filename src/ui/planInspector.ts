@@ -6,7 +6,8 @@ import {
   openingType,
   type OpeningType,
 } from '../model/openingCatalogue';
-import type { LevelChange } from '../model/levelEdit';
+import type { Finishes, LevelChange } from '../model/levelEdit';
+import { DEFAULT_PLASTER_COLOR } from '../model/paint';
 import type { OpeningMeasurements } from '../model/openingEdit';
 import type { StairChange } from '../model/stairEdit';
 import type { PlanSelection } from '../model/planEdit';
@@ -14,8 +15,13 @@ import type { Level, Opening, Room, Wall } from '../model/types';
 import { area, escapeHtml } from './format';
 
 export interface PlanInspectorHost {
-  onWall(id: string, change: { length?: number; thickness?: number; exterior?: boolean }): void;
-  onRoom(id: string, change: Partial<Pick<Room, 'name' | 'kind'>>): void;
+  /** `height: null` gives the wall the level's ceiling height again. */
+  onWall(
+    id: string,
+    change: { length?: number; thickness?: number; exterior?: boolean; height?: number | null },
+  ): void;
+  onRoom(id: string, change: Partial<Pick<Room, 'name' | 'kind' | 'floorOffset'>>): void;
+  onFinishes(change: Partial<Finishes>): void;
   onOpening(wallId: string, id: string, change: Partial<OpeningMeasurements>): void;
   /** Turns the opening into another catalogue type. */
   onType(wallId: string, id: string, type: OpeningType): void;
@@ -45,6 +51,8 @@ const TYPE_OPTIONS = OPENING_TYPES.map((type): [string, string] => [
 const centimetres = (metres: number) => String(Number((metres * 100).toFixed(1)));
 const cmField = (name: string, label: string, metres: number) =>
   `<label>${label}<span class="plan-inspector-unit"><input name="${name}" type="number" min="0" step="1" value="${centimetres(metres)}"><span>cm</span></span></label>`;
+const colorField = (name: string, label: string, value: string) =>
+  `<label>${label}<input name="${name}" type="color" value="${value}"></label>`;
 const options = (entries: [string, string][], current: string) =>
   entries
     .map(
@@ -90,7 +98,7 @@ export class PlanInspector {
   }
 
   /** « Niveau »: the displayed level's name and heights, and the levels themselves. */
-  showLevel(level: Level) {
+  showLevel(level: Level, finishes: Finishes = {}) {
     this.level = level;
     this.selection = undefined;
     this.levelMode = true;
@@ -98,7 +106,13 @@ export class PlanInspector {
     const key = `level:${level.id}`;
     if (key !== this.key) {
       this.key = key;
-      this.root.innerHTML = `<form class="plan-inspector-form"><h2>Niveau</h2><label>Nom<input name="levelName" type="text" maxlength="80" value="${escapeHtml(level.name)}"></label>${cmField('ceilingHeight', 'Hauteur sous plafond', level.ceilingHeight)}${cmField('elevation', 'Hauteur du sol', level.elevation)}<button type="button" class="text-button" data-action="add-level">Ajouter un étage au-dessus de la maison</button><p role="alert" class="plan-inspector-error"></p><button type="button" class="text-button" data-action="delete-level">Supprimer ce niveau</button></form>`;
+      this.root.innerHTML = `<form class="plan-inspector-form"><h2>Niveau</h2><label>Nom<input name="levelName" type="text" maxlength="80" value="${escapeHtml(level.name)}"></label>${cmField('ceilingHeight', 'Hauteur sous plafond', level.ceilingHeight)}${cmField('elevation', 'Hauteur du sol', level.elevation)}<button type="button" class="text-button" data-action="add-level">Ajouter un étage au-dessus de la maison</button><p role="alert" class="plan-inspector-error"></p><button type="button" class="text-button" data-action="delete-level">Supprimer ce niveau</button><h3>Finitions de toute la maison</h3>${colorField('wallColor', 'Murs intérieurs', finishes.wallColor ?? DEFAULT_PLASTER_COLOR)}${colorField('floorTint', 'Teinte du parquet', finishes.floorTint ?? '#ffffff')}<label>Parquet<select name="floorFinish">${options(
+        [
+          ['', 'Chêne naturel'],
+          ['blond-parquet', 'Parquet blond'],
+        ],
+        finishes.floorFinish ?? '',
+      )}</select></label>${colorField('joineryColor', 'Menuiseries', finishes.joineryColor ?? '#f3f2ec')}${colorField('garageColor', 'Sol du garage', finishes.garageColor ?? '#bcbdb6')}</form>`;
     }
     const set = (name: string, value: string) => {
       const field = this.root.querySelector<HTMLInputElement>(`[name="${name}"]`);
@@ -165,6 +179,7 @@ export class PlanInspector {
         `<label class="plan-inspector-check"><input name="exterior" type="checkbox"${target.wall.exterior ? ' checked' : ''}> Mur extérieur (façade)</label>` +
         cmField('length', 'Longueur', wallLength(target.wall)) +
         cmField('thickness', 'Épaisseur', target.wall.thickness) +
+        `<label>Hauteur<span class="plan-inspector-unit"><input name="wallHeight" type="number" min="50" max="1000" step="1" placeholder="${centimetres(this.level?.ceilingHeight ?? 2.5)}" value="${target.wall.height === undefined ? '' : centimetres(target.wall.height)}"><span>cm</span></span></label>` +
         `<button type="button" class="text-button" data-action="split" title="Coupe le mur en deux au trait marqué sur le plan, pour en déplacer une partie.">Couper le mur au trait marqué</button>`;
       remove = 'Supprimer le mur (Suppr)';
     } else if (target.kind === 'stair') {
@@ -183,6 +198,7 @@ export class PlanInspector {
       body =
         `<label>Nom<input name="name" type="text" maxlength="80" value="${escapeHtml(room.name)}"></label>` +
         `<label>Type<select name="kind">${options(Object.entries(ROOM_KINDS), room.kind)}</select></label>` +
+        `<label>Niveau du sol<span class="plan-inspector-unit"><input name="floorOffset" type="number" min="-100" max="0" step="1" value="${centimetres(room.floorOffset ?? 0)}"><span>cm</span></span></label>` +
         `<p class="plan-inspector-value">Surface finie <strong data-value="area"></strong></p>` +
         (room.planArea !== undefined
           ? `<p class="plan-inspector-value">Surface indiquée sur le plan <strong data-value="plan-area"></strong></p>`
@@ -297,6 +313,14 @@ export class PlanInspector {
     if (this.levelMode) {
       const error = this.root.querySelector('[role=alert]')!;
       error.textContent = '';
+      if (field.type === 'color' || field.name === 'floorFinish') {
+        try {
+          this.host.onFinishes({ [field.name]: field.value });
+        } catch (failure) {
+          error.textContent = userMessage(failure, 'Modification impossible.');
+        }
+        return;
+      }
       if (field.value === '') return;
       try {
         this.host.onLevel(
@@ -343,6 +367,14 @@ export class PlanInspector {
     }
     // Dividing keeps 15 cm as the nearest double to 0.15 m.
     const value = Number(field.value) / 100;
+    if (name === 'wallHeight' && selection.kind === 'wall') {
+      try {
+        this.host.onWall(selection.id, { height: field.value === '' ? null : value });
+      } catch (failure) {
+        error.textContent = userMessage(failure, 'Modification impossible.');
+      }
+      return;
+    }
     if (field.type === 'number' && field.value === '') return;
     try {
       if (selection.kind === 'stair')
@@ -351,7 +383,8 @@ export class PlanInspector {
           name === 'steps' ? { steps: Number(field.value) } : { width: value },
         );
       else if (selection.kind === 'wall') this.host.onWall(selection.id, { [name]: value });
-      else if (selection.kind === 'room') this.host.onRoom(selection.id, { [name]: field.value });
+      else if (selection.kind === 'room')
+        this.host.onRoom(selection.id, { [name]: name === 'floorOffset' ? value : field.value });
       else if (name === 'distance')
         this.host.onOpening(selection.wallId, selection.id, {
           reference: this.reference,

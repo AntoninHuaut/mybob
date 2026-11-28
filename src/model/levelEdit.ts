@@ -115,3 +115,22 @@ export function deleteLevel(project: HouseProject, levelId: string): HouseProjec
   if (!project.levels.some((l) => l.id === levelId)) throw new Error('Ce niveau n’existe plus.');
   return { ...project, levels: syncStairs(project.levels.filter((l) => l.id !== levelId)) };
 }
+
+export type Finishes = NonNullable<HouseProject['finishes']>;
+
+/** Interior finishes of the whole house; an empty value goes back to the default. */
+export function updateFinishes(project: HouseProject, change: Partial<Finishes>): HouseProject {
+  const finishes: Finishes = { ...project.finishes };
+  for (const [key, value] of Object.entries(change) as [keyof Finishes, string | undefined][]) {
+    if (value === undefined || value === '') delete finishes[key];
+    else if (key === 'floorFinish') {
+      if (value !== 'blond-parquet') throw new Error('Finition de sol inconnue.');
+      finishes.floorFinish = value;
+    } else {
+      if (!/^#[0-9a-fA-F]{6}$/.test(value)) throw new Error('Couleur invalide.');
+      finishes[key] = value;
+    }
+  }
+  const { finishes: _, ...rest } = project;
+  return Object.keys(finishes).length ? { ...rest, finishes } : rest;
+}

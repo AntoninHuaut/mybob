@@ -1,6 +1,6 @@
 import { userMessage } from '../errorMessage';
 import { alongWall, pointInPolygon, wallLength } from '../model/geometry';
-import { addLevelOnTop, deleteLevel, updateLevel } from '../model/levelEdit';
+import { addLevelOnTop, deleteLevel, updateFinishes, updateLevel } from '../model/levelEdit';
 import { OPENING_CATALOGUE, type OpeningType } from '../model/openingCatalogue';
 import { deleteStair, placeStair, stairFootprint, updateStair } from '../model/stairEdit';
 import {
@@ -10,6 +10,7 @@ import {
   placeOpening,
   setOpeningType,
   setWallExterior,
+  setWallHeight,
   setWallLength,
   setWallThickness,
   splitWall,
@@ -183,11 +184,13 @@ export function wirePlanSelection() {
   inspector = new PlanInspector(el('#plan-inspector'), {
     onWall: (id, change) =>
       edit((level) =>
-        change.exterior !== undefined
-          ? setWallExterior(level, id, change.exterior)
-          : change.length !== undefined
-            ? setWallLength(level, id, change.length)
-            : setWallThickness(level, id, change.thickness!),
+        change.height !== undefined
+          ? setWallHeight(level, id, change.height ?? undefined)
+          : change.exterior !== undefined
+            ? setWallExterior(level, id, change.exterior)
+            : change.length !== undefined
+              ? setWallLength(level, id, change.length)
+              : setWallThickness(level, id, change.thickness!),
       ),
     onRoom: (id, change) => edit((level) => updateRoom(level, id, change)),
     onOpening: (wallId, id, change) => edit((level) => updateOpening(level, wallId, id, change)),
@@ -196,6 +199,10 @@ export function wirePlanSelection() {
     onLevel: (change) => {
       const project = editableProject();
       if (project) applyPlanEdit(project, updateLevel(project, app.viewer.level.id, change));
+    },
+    onFinishes: (change) => {
+      const project = editableProject();
+      if (project) applyPlanEdit(project, updateFinishes(project, change));
     },
     onAddLevel: () => {
       const project = editableProject();
@@ -363,7 +370,8 @@ export function syncPlanSelection() {
   if (!planEditBarOpen() || wallToolActive() || placing) levelPanel = false;
   scope = current;
   const live = planSelectionLive();
-  if (live && levelPanel && !selection) inspector.showLevel(app.viewer.level);
+  if (live && levelPanel && !selection)
+    inspector.showLevel(app.viewer.level, editableProject()?.finishes);
   else inspector.show(live ? app.viewer.level : undefined, live ? selection : undefined);
   // The selected element may have gone with an undo.
   if (live && selection && el('#plan-inspector').hidden) selection = undefined;
