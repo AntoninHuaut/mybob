@@ -69,7 +69,10 @@ export function interiorViewpoint(polygon: Point2[]) {
   const viewpoint = candidates.find(
     (p) => pointInPolygon(p, polygon) && distanceToPolygonBoundary(p, polygon) > VISITOR_CLEARANCE,
   );
-  if (!viewpoint) throw new Error('Le contour ne permet pas de placer le point de visite.');
+  if (!viewpoint)
+    throw new Error(
+      `Cette modification laisse une pièce trop étroite pour y passer (moins de ${Math.round(VISITOR_CLEARANCE * 200)} cm de large).`,
+    );
   return viewpoint;
 }
 

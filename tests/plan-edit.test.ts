@@ -147,7 +147,10 @@ test('a dragged outer wall stretches its neighbours and the partitions meeting i
 });
 
 test('a drag that leaves a room too narrow to walk is refused', () => {
-  assert.throws(() => moveWall(house(), 'wall-5', 1.35), /point de visite/);
+  assert.throws(
+    () => moveWall(house(), 'wall-5', 1.35),
+    /pièce trop étroite pour y passer \(moins de 39 cm/,
+  );
   assert.throws(() => moveWall(house(), 'wall-5', 5));
 });
 
