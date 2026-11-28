@@ -9,7 +9,14 @@ import { number } from '../ui/format';
 import { activeButton, closeDialog, el, openDialog, toast } from './dom';
 import { app } from './state';
 import { setFurnitureCirculation } from './furnitureController';
-import { restorePlan, setPlanTool, syncPlanEditBar, togglePlanEditBar } from './planEditBar';
+import type { OpeningType } from '../model/openingCatalogue';
+import {
+  chooseOpeningType,
+  restorePlan,
+  setPlanTool,
+  syncPlanEditBar,
+  togglePlanEditBar,
+} from './planEditBar';
 import { watchPlanHistory } from './planHistory';
 import { wirePlanSelection } from './planSelection';
 import {
@@ -212,6 +219,11 @@ export function wireProjectControls() {
   el('#wall-tool').addEventListener('click', () => setPlanTool('wall'));
   el('#place-door').addEventListener('click', () => setPlanTool('door'));
   el('#place-window').addEventListener('click', () => setPlanTool('window'));
+  el('#opening-options').addEventListener('click', (event) => {
+    const type = (event.target as HTMLElement).closest<HTMLElement>('[data-opening-type]')?.dataset
+      .openingType;
+    if (type) chooseOpeningType(type as OpeningType);
+  });
   wirePlanSelection();
   watchPlanHistory(syncPlanEditBar);
   el('#tool-plan-edit').addEventListener('click', togglePlanEditBar);

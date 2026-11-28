@@ -1,10 +1,12 @@
 import { userMessage } from '../errorMessage';
+import { OPENING_CATALOGUE, type OpeningFamily, type OpeningType } from '../model/openingCatalogue';
 import { planHint, planHintHtml, type PlanNotice, type PlanTool } from '../ui/planHint';
 import { activeButton, el, toast } from './dom';
 import { planHistory, restorePlanEdit } from './planHistory';
 import { findProject, isImported } from './projectLibrary';
 import {
   placingOpening,
+  placingType,
   selectedKind,
   selectionPointer,
   setPlacing,
@@ -25,6 +27,8 @@ let open = false;
 let notice: PlanNotice | undefined;
 let noticeTimer: ReturnType<typeof setTimeout> | undefined;
 let hintHtml = '';
+/** Each tool reopens on the type last chosen in it. */
+const lastType: Record<OpeningFamily, OpeningType> = { door: 'door', window: 'window' };
 
 /** Only the visitor's own local projects are editable, and only in Plan. */
 export function editableProject() {
@@ -64,9 +68,16 @@ export function setPlanTool(tool: PlanTool) {
     if (!wallToolActive()) startWallTool();
   } else {
     stopWallTool();
-    setPlacing(tool === 'select' ? undefined : tool);
+    setPlacing(tool === 'select' ? undefined : lastType[tool]);
   }
   syncPlanEditBar();
+}
+
+/** A type button under Porte or Fenêtre: arms that tool with this type. */
+export function chooseOpeningType(type: OpeningType) {
+  const { family } = OPENING_CATALOGUE[type];
+  lastType[family] = type;
+  setPlanTool(family);
 }
 
 let cursorSet = false;
@@ -114,6 +125,7 @@ export function renderPlanHint() {
       tool: planTool(),
       walls: app.viewer.level.walls.length,
       selection: selectedKind(),
+      openingNoun: placingType() && OPENING_CATALOGUE[placingType()!].noun,
       ...wallDraftState(),
     }),
     notice,
@@ -138,6 +150,13 @@ export function syncPlanEditBar() {
   activeButton('#place-door', tool === 'door');
   activeButton('#place-window', tool === 'window');
   el('#wall-options').hidden = tool !== 'wall';
+  el('#opening-options').hidden = tool !== 'door' && tool !== 'window';
+  for (const button of el('#opening-options').querySelectorAll<HTMLButtonElement>(
+    '[data-opening-type]',
+  )) {
+    button.hidden = button.dataset.family !== tool;
+    button.setAttribute('aria-pressed', String(button.dataset.openingType === placingType()));
+  }
   activeButton('#wall-grid', wallGridOn());
   app.viewer.planPointer =
     !project || !open ? undefined : tool === 'wall' ? wallPointer : selectionPointer;

@@ -10,6 +10,8 @@ export interface OpeningMeasurements {
   sill?: number;
   hinge?: Opening['hinge'];
   swing?: Opening['swing'];
+  glazed?: Opening['glazed'];
+  leaves?: Opening['leaves'];
 }
 
 export function editOpening(wall: Wall, id: string, measurements: OpeningMeasurements): Opening {

@@ -82,7 +82,7 @@ test('design two rooms in Plan, then walk through their door in Visite', async (
 
   // A door placed by click, centred 1.2 m along the partition, then dragged to 1.65 m.
   await page.locator('#place-door').click();
-  await expect(page.locator('#plan-hint')).toContainText('placer une porte');
+  await expect(page.locator('#plan-hint')).toContainText('placer la porte');
   // The door shows under the pointer, with its distances, before the click places it.
   await page.mouse.move(...doorClick, { steps: 4 });
   await expect(layer.locator('.plan-ghost')).toHaveCount(1);
@@ -170,10 +170,21 @@ test('design two rooms in Plan, then walk through their door in Visite', async (
   expect(renamed.rooms[0].name).toBe('Entrée');
 
   // A window dragged onto the door turns red and goes back to where it was placed.
+  // « Fenêtre » offers its types; the last one chosen is what the next click places.
   await page.locator('#place-window').click();
+  await page.locator('[data-opening-type="bay"]').click();
+  await expect(page.locator('#plan-hint')).toContainText('placer la baie vitrée');
+  await expect(page.locator('[data-opening-type="door"]')).toBeHidden();
+  await page.locator('[data-opening-type="window"]').click();
   await clickPlan(page, onPartition);
   await expect(inspector.getByLabel('Hauteur d’allège')).toHaveValue('90');
   await page.keyboard.press('Escape');
+  // Retyped from its panel, in place, then undone.
+  await inspector.getByLabel('Type').selectOption('bay');
+  await expect(inspector.getByRole('heading')).toHaveText('Baie vitrée');
+  await expect(inspector.getByLabel('Hauteur d’allège')).toHaveValue('0');
+  await page.locator('#undo-plan').click();
+  await expect(inspector.getByRole('heading')).toHaveText('Fenêtre');
   const windowed = await exportedLevel(page);
   await page.mouse.move(...onPartition);
   await page.mouse.down();
