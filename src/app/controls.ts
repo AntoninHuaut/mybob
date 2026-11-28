@@ -19,6 +19,7 @@ import {
 } from './planEditBar';
 import { watchPlanHistory } from './planHistory';
 import { showLevelPanel, wirePlanSelection } from './planSelection';
+import { wireRoofEditing } from './roofEditing';
 import {
   render as renderWallDraft,
   setWallType,
@@ -221,12 +222,14 @@ export function wireProjectControls() {
   el('#place-window').addEventListener('click', () => setPlanTool('window'));
   el('#level-panel').addEventListener('click', showLevelPanel);
   el('#place-stair').addEventListener('click', () => setPlanTool('stair'));
+  el('#roof-tool').addEventListener('click', () => setPlanTool('roof'));
   el('#opening-options').addEventListener('click', (event) => {
     const type = (event.target as HTMLElement).closest<HTMLElement>('[data-opening-type]')?.dataset
       .openingType;
     if (type) chooseOpeningType(type as OpeningType);
   });
   wirePlanSelection();
+  wireRoofEditing();
   watchPlanHistory(syncPlanEditBar);
   el('#tool-plan-edit').addEventListener('click', togglePlanEditBar);
   el('#undo-plan').addEventListener('click', () => restorePlan('undo'));

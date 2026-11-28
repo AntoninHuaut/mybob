@@ -1,0 +1,495 @@
+import {
+  pointInOrOnPolygon,
+  pointInPolygon,
+  resolveRoofWindow,
+  roofFaceHeightAt,
+  roofFacePlanOutline,
+} from './geometry';
+import type {
+  CeilingSlope,
+  HouseProject,
+  Level,
+  Point2,
+  ProjectSite,
+  RoofWindow,
+  SiteRoof,
+} from './types';
+
+export type RoofType = 'gable' | 'hip' | 'shed';
+export type RidgeAxis = 'x' | 'z';
+
+export const ROOF_TYPES: Record<RoofType, string> = {
+  gable: '2 pans',
+  hip: '4 pans',
+  shed: '1 pan',
+};
+
+export interface RoofSettings {
+  type: RoofType;
+  /** Pitch of every slope, in degrees. */
+  pitch: number;
+  /** Ridge of the main wing; `auto` follows its long side, or the side its first wing joins. */
+  ridge: RidgeAxis | 'auto';
+  /** Eave height above the ground floor, in metres. */
+  eave: number;
+}
+
+/** A common roof window, 78 × 98 cm. */
+export const ROOF_WINDOW_SIZE = { width: 0.78, height: 0.98 };
+/** Generated roofs are named after this prefix, one per wing. */
+const ROOF_ID = 'toit';
+
+interface Rect {
+  x0: number;
+  x1: number;
+  z0: number;
+  z1: number;
+}
+type End = 'gable' | 'hip' | 'open';
+
+const EPS = 1e-6;
+const area = (r: Rect) => (r.x1 - r.x0) * (r.z1 - r.z0);
+const topLevel = (project: HouseProject) =>
+  [...project.levels].sort((a, b) => a.elevation - b.elevation).at(-1)!;
+
+/** Eave on the top level's walls: its floor plus its ceiling height. */
+export function defaultEave(project: HouseProject) {
+  const top = topLevel(project);
+  return top.elevation + top.ceilingHeight;
+}
+
+/**
+ * Splits a rectilinear outline into disjoint rectangles, largest first: the main body,
+ * then its wings. Refuses an outline with a slanted side.
+ */
+export function splitIntoRectangles(outline: Point2[]): Rect[] {
+  for (let i = 0; i < outline.length; i++) {
+    const [a, b] = [outline[i], outline[(i + 1) % outline.length]];
+    if (Math.abs(a[0] - b[0]) > EPS && Math.abs(a[1] - b[1]) > EPS)
+      throw new Error(
+        'Le toit se génère sur un contour à angles droits, aligné sur le plan : un mur en biais l’en empêche.',
+      );
+  }
+  const unique = (values: number[]) =>
+    [...values].sort((a, b) => a - b).filter((v, i, all) => i === 0 || v - all[i - 1] > EPS);
+  const xs = unique(outline.map((p) => p[0]));
+  const zs = unique(outline.map((p) => p[1]));
+  const [nx, nz] = [xs.length - 1, zs.length - 1];
+  if (nx * nz > 900) throw new Error('Ce contour a trop d’angles pour générer un toit.');
+  const free = Array.from({ length: nx }, (_, i) =>
+    Array.from({ length: nz }, (_, j) =>
+      pointInPolygon([(xs[i] + xs[i + 1]) / 2, (zs[j] + zs[j + 1]) / 2], outline),
+    ),
+  );
+  const rects: Rect[] = [];
+  for (;;) {
+    let best: [number, number, number, number] | undefined;
+    let bestArea = 0;
+    for (let i0 = 0; i0 < nx; i0++)
+      for (let j0 = 0; j0 < nz; j0++) {
+        if (!free[i0][j0]) continue;
+        let j1Max = nz;
+        for (let i1 = i0; i1 < nx && free[i1][j0]; i1++) {
+          let j1 = j0;
+          while (j1 < j1Max && free[i1][j1]) j1++;
+          j1Max = j1;
+          const a = (xs[i1 + 1] - xs[i0]) * (zs[j1Max] - zs[j0]);
+          if (a > bestArea + EPS) [best, bestArea] = [[i0, i1, j0, j1Max - 1], a];
+        }
+      }
+    if (!best) break;
+    const [i0, i1, j0, j1] = best;
+    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) free[i][j] = false;
+    rects.push({ x0: xs[i0], x1: xs[i1 + 1], z0: zs[j0], z1: zs[j1 + 1] });
+  }
+  return rects;
+}
+
+/** The edge two rectangles share, if any: its axis and its span. */
+function sharedEdge(
+  a: Rect,
+  b: Rect,
+): { axis: RidgeAxis; at: number; from: number; to: number } | undefined {
+  const overlap = (p0: number, p1: number, q0: number, q1: number) =>
+    [Math.max(p0, q0), Math.min(p1, q1)] as const;
+  for (const [ea, eb] of [
+    [a.x1, b.x0],
+    [a.x0, b.x1],
+  ])
+    if (Math.abs(ea - eb) < EPS) {
+      const [from, to] = overlap(a.z0, a.z1, b.z0, b.z1);
+      if (to - from > EPS) return { axis: 'z', at: ea, from, to };
+    }
+  for (const [ea, eb] of [
+    [a.z1, b.z0],
+    [a.z0, b.z1],
+  ])
+    if (Math.abs(ea - eb) < EPS) {
+      const [from, to] = overlap(a.x0, a.x1, b.x0, b.x1);
+      if (to - from > EPS) return { axis: 'x', at: ea, from, to };
+    }
+  return undefined;
+}
+
+/**
+ * One wing's roof: the ridge along `axis`, at `top` over the middle of the wing, each end
+ * gabled, hipped, or left open where it hides inside a bigger roof.
+ */
+function wingRoof(
+  id: string,
+  r: Rect,
+  axis: RidgeAxis,
+  type: RoofType,
+  slope: number,
+  eave: number,
+  ends: [End, End],
+): SiteRoof {
+  const [u0, u1, v0, v1] = axis === 'x' ? [r.x0, r.x1, r.z0, r.z1] : [r.z0, r.z1, r.x0, r.x1];
+  const point = (u: number, v: number, y: number): [number, number, number] =>
+    axis === 'x' ? [u, y, v] : [v, y, u];
+  const vertices: [number, number, number][] = [];
+  const at = (u: number, v: number, y: number) => {
+    const p = point(u, v, y);
+    const found = vertices.findIndex(
+      (q) =>
+        Math.abs(q[0] - p[0]) < EPS && Math.abs(q[1] - p[1]) < EPS && Math.abs(q[2] - p[2]) < EPS,
+    );
+    if (found >= 0) return found;
+    vertices.push(p);
+    return vertices.length - 1;
+  };
+  const faces: number[][] = [];
+  const gables: number[][] = [];
+  if (type === 'shed') {
+    // The high side is the top or left side of the plan.
+    const top = eave + (v1 - v0) * slope;
+    const [a, b, c, d] = [at(u0, v0, top), at(u1, v0, top), at(u1, v1, eave), at(u0, v1, eave)];
+    const [a0, b0] = [at(u0, v0, eave), at(u1, v0, eave)];
+    faces.push([a, b, c, d]);
+    gables.push([a0, b0, b, a], [d, a0, a], [c, b, b0]);
+    return { id, vertices, faces, gables };
+  }
+  const half = (v1 - v0) / 2;
+  const vm = (v0 + v1) / 2;
+  const top = eave + half * slope;
+  const r0 = ends[0] === 'hip' ? u0 + half : u0;
+  const r1 = ends[1] === 'hip' ? u1 - half : u1;
+  if (r1 < r0 - EPS) throw new Error('Cette aile est trop courte pour un toit à 4 pans.');
+  const [a, b, c, d] = [at(u0, v0, eave), at(u1, v0, eave), at(u1, v1, eave), at(u0, v1, eave)];
+  const [p, q] = [at(r0, vm, top), at(r1, vm, top)];
+  const strip = (face: number[]) => face.filter((v, i) => face.indexOf(v) === i);
+  faces.push(strip([a, b, q, p]), strip([c, d, p, q]));
+  for (const [end, face] of [
+    [ends[0], [d, a, p]],
+    [ends[1], [b, c, q]],
+  ] as const)
+    if (end === 'hip') faces.push([...face]);
+    else if (end === 'gable') gables.push([...face]);
+  return { id, vertices, faces, gables };
+}
+
+/**
+ * Roofs over an outline: one per rectangular wing. A wing joining the long side of a bigger
+ * one runs its ridge across that side and reaches into it up to its ridge line, so the
+ * bigger roof hides its inner end and the two meet in valleys.
+ */
+export function generateRoofs(outline: Point2[], settings: RoofSettings): SiteRoof[] {
+  if (!(settings.pitch >= 5 && settings.pitch <= 60))
+    throw new Error('La pente doit être comprise entre 5 et 60°.');
+  if (!(settings.eave > 0)) throw new Error('La hauteur de l’égout doit être positive.');
+  const slope = Math.tan((settings.pitch * Math.PI) / 180);
+  const rects = splitIntoRectangles(outline);
+  if (settings.type === 'shed' && rects.length > 1)
+    throw new Error('Un toit à 1 pan se pose sur un contour rectangulaire.');
+  const [main] = rects;
+  const longAxis = (r: Rect): RidgeAxis => (r.x1 - r.x0 >= r.z1 - r.z0 - EPS ? 'x' : 'z');
+  // Visit the wings from the main body outwards, the biggest neighbour first.
+  const order = [0];
+  const parent = new Map<number, number>();
+  while (order.length < rects.length) {
+    let next: [number, number] | undefined;
+    for (let i = 0; i < rects.length; i++) {
+      if (order.includes(i)) continue;
+      const host = order
+        .filter((j) => sharedEdge(rects[i], rects[j]))
+        .sort((p, q) => area(rects[q]) - area(rects[p]))[0];
+      if (host !== undefined && (!next || area(rects[i]) > area(rects[next[0]]))) next = [i, host];
+    }
+    if (!next) throw new Error('Ce contour ne forme pas un seul bâtiment.');
+    order.push(next[0]);
+    parent.set(next[0], next[1]);
+  }
+  const firstWing = order[1] !== undefined ? sharedEdge(rects[order[1]], main) : undefined;
+  const axes = new Map<number, RidgeAxis>();
+  axes.set(
+    0,
+    settings.ridge !== 'auto' ? settings.ridge : firstWing ? firstWing.axis : longAxis(main),
+  );
+  const roofs: SiteRoof[] = [];
+  const extended = new Map<number, Rect>();
+  const ends = new Map<number, [End, End]>();
+  const closed: End = settings.type === 'hip' ? 'hip' : 'gable';
+  ends.set(0, [closed, closed]);
+  extended.set(0, main);
+  for (const i of order.slice(1)) {
+    const wing = rects[i];
+    const host = rects[parent.get(i)!];
+    const edge = sharedEdge(wing, host)!;
+    // The wing's ridge runs across the edge it shares with its host.
+    const axis: RidgeAxis = edge.axis === 'x' ? 'z' : 'x';
+    axes.set(i, axis);
+    const hostAxis = axes.get(parent.get(i)!)!;
+    const [w0, w1] = edge.axis === 'x' ? [wing.x0, wing.x1] : [wing.z0, wing.z1];
+    const [h0, h1] = edge.axis === 'x' ? [host.x0, host.x1] : [host.z0, host.z1];
+    const hostWidth = hostAxis === 'x' ? host.z1 - host.z0 : host.x1 - host.x0;
+    const joins =
+      hostAxis === edge.axis && w0 >= h0 - EPS && w1 <= h1 + EPS && w1 - w0 <= hostWidth + EPS;
+    // The end of the wing at the edge: its low or high side along the ridge.
+    const innerAtStart =
+      axis === 'x' ? Math.abs(wing.x0 - edge.at) < EPS : Math.abs(wing.z0 - edge.at) < EPS;
+    let reach = { ...wing };
+    if (joins) {
+      const ridge = hostAxis === 'x' ? (host.z0 + host.z1) / 2 : (host.x0 + host.x1) / 2;
+      if (axis === 'x') reach = innerAtStart ? { ...wing, x0: ridge } : { ...wing, x1: ridge };
+      else reach = innerAtStart ? { ...wing, z0: ridge } : { ...wing, z1: ridge };
+    }
+    extended.set(i, reach);
+    const inner: End = joins ? 'open' : closed;
+    ends.set(i, innerAtStart ? [inner, closed] : [closed, inner]);
+  }
+  for (const [n, i] of order.entries()) {
+    let wingEnds = ends.get(i)!;
+    const r = extended.get(i)!;
+    const axis = axes.get(i)!;
+    const length = axis === 'x' ? r.x1 - r.x0 : r.z1 - r.z0;
+    const width = axis === 'x' ? r.z1 - r.z0 : r.x1 - r.x0;
+    // A wing too short for its hips keeps gables.
+    const hips = wingEnds.filter((e) => e === 'hip').length;
+    if (hips && length < (hips * width) / 2 - EPS)
+      wingEnds = wingEnds.map((e) => (e === 'hip' ? 'gable' : e)) as [End, End];
+    roofs.push(
+      wingRoof(`${ROOF_ID}-${n + 1}`, r, axis, settings.type, slope, settings.eave, wingEnds),
+    );
+  }
+  return roofs;
+}
+
+/** The settings a roof was built with, read back from its geometry. */
+export function inferRoofSettings(site: ProjectSite | undefined): RoofSettings | undefined {
+  const roofs = site?.roofs ?? [];
+  if (!roofs.length) return;
+  const eave = Math.min(...roofs.flatMap((r) => r.vertices.map((v) => v[1])));
+  const footprint = (r: SiteRoof) => {
+    const xs = r.vertices.map((v) => v[0]);
+    const zs = r.vertices.map((v) => v[2]);
+    return (Math.max(...xs) - Math.min(...xs)) * (Math.max(...zs) - Math.min(...zs));
+  };
+  const main = [...roofs].sort((a, b) => footprint(b) - footprint(a))[0];
+  let pitch = 45;
+  const sloped: number[][] = [];
+  for (const face of main.faces) {
+    const [a, b, c] = face.map((i) => main.vertices[i]);
+    const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+    const v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+    const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+    const horizontal = Math.hypot(n[0], n[2]);
+    if (Math.abs(n[1]) < 1e-6 || horizontal < 1e-6) continue;
+    if (!sloped.length) pitch = (Math.atan2(horizontal, Math.abs(n[1])) * 180) / Math.PI;
+    sloped.push(face);
+  }
+  const type: RoofType =
+    sloped.length === 1 ? 'shed' : sloped.some((f) => f.length === 3) ? 'hip' : 'gable';
+  const peak = Math.max(...main.vertices.map((v) => v[1]));
+  const high = main.vertices.filter((v) => peak - v[1] < 1e-3);
+  const [first, last] = [high[0], high.at(-1)!];
+  const ridge: RidgeAxis = Math.abs(last[0] - first[0]) >= Math.abs(last[2] - first[2]) ? 'x' : 'z';
+  return { type, pitch: Math.round(pitch * 10) / 10, ridge, eave };
+}
+
+/**
+ * Ceiling slopes of the top level under a one-wing roof whose eave stands below its ceiling:
+ * one per eave line, rising inwards at the roof pitch. `undefined` when the roof has wings.
+ */
+export function deriveCeilingSlopes(
+  level: Level,
+  roofs: SiteRoof[],
+  settings: RoofSettings,
+): CeilingSlope[] | undefined {
+  const height = settings.eave - level.elevation;
+  if (height >= level.ceilingHeight - EPS) return [];
+  if (roofs.length !== 1) return undefined;
+  const xs = roofs[0].vertices.map((v) => v[0]);
+  const zs = roofs[0].vertices.map((v) => v[2]);
+  const [x0, x1, z0, z1] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
+  const rise = Math.tan((settings.pitch * Math.PI) / 180);
+  // Each foot line runs with the inside of the level on its left (z downwards).
+  const lines: Record<string, [Point2, Point2]> = {
+    north: [
+      [x1, z0],
+      [x0, z0],
+    ],
+    south: [
+      [x0, z1],
+      [x1, z1],
+    ],
+    west: [
+      [x0, z0],
+      [x0, z1],
+    ],
+    east: [
+      [x1, z1],
+      [x1, z0],
+    ],
+  };
+  const axis = inferRoofSettings({ boundary: [], elevation: 0, notes: [], roofs })!.ridge;
+  const sides =
+    settings.type === 'hip'
+      ? ['north', 'south', 'west', 'east']
+      : settings.type === 'shed'
+        ? [axis === 'x' ? 'south' : 'east']
+        : axis === 'x'
+          ? ['north', 'south']
+          : ['west', 'east'];
+  return sides.map((side) => ({
+    id: `rampant-${side === 'north' ? 'nord' : side === 'south' ? 'sud' : side === 'west' ? 'ouest' : 'est'}`,
+    start: lines[side][0],
+    end: lines[side][1],
+    height,
+    rise,
+  }));
+}
+
+export interface RoofResult {
+  project: HouseProject;
+  /** Roof windows and dormers the new roof could not carry. */
+  dropped: number;
+  /** The attic slopes were left as they were: the roof has several wings. */
+  slopesKept: boolean;
+}
+
+/** « Ajouter un toit » or a changed setting: rebuilds every roof over the top level. */
+export function buildRoof(project: HouseProject, settings: RoofSettings): RoofResult {
+  const top = topLevel(project);
+  if (settings.eave < top.elevation + 0.5)
+    throw new Error('L’égout doit rester au moins 50 cm au-dessus du sol du dernier niveau.');
+  const roofs = generateRoofs(top.outline, settings);
+  const previous = project.site?.roofs ?? [];
+  let dropped = previous.reduce((n, r) => n + (r.dormers?.length ?? 0), 0);
+  for (const window of previous.flatMap((r) => r.windows ?? [])) {
+    const host = roofUnder(roofs, window.center);
+    if (host && !resolveRoofWindow(host.vertices, host.faces, window).error)
+      host.windows = [...(host.windows ?? []), window];
+    else dropped++;
+  }
+  const slopes = deriveCeilingSlopes(top, roofs, settings);
+  const levels = project.levels.map((level) => {
+    if (level !== top || slopes === undefined) return level;
+    const { ceilingSlopes: _, ...rest } = level;
+    return slopes.length ? { ...rest, ceilingSlopes: slopes } : rest;
+  });
+  const site: ProjectSite = project.site
+    ? { ...project.site, roofs }
+    : { boundary: houseBoundary(project), elevation: 0, notes: [], roofs };
+  return { project: { ...project, levels, site }, dropped, slopesKept: slopes === undefined };
+}
+
+/** Without a plot, the roof needs a `site`: a plot two metres around the ground floor. */
+function houseBoundary(project: HouseProject): Point2[] {
+  const xs = project.levels[0].outline.map((p) => p[0]);
+  const zs = project.levels[0].outline.map((p) => p[1]);
+  const [x0, x1, z0, z1] = [
+    Math.min(...xs) - 2,
+    Math.max(...xs) + 2,
+    Math.min(...zs) - 2,
+    Math.max(...zs) + 2,
+  ];
+  return [
+    [x0, z0],
+    [x1, z0],
+    [x1, z1],
+    [x0, z1],
+  ];
+}
+
+export function deleteRoof(project: HouseProject): HouseProject {
+  if (!project.site?.roofs) return project;
+  const { roofs: _, ...site } = project.site;
+  return { ...project, site };
+}
+
+/** The visible roof at a plan point: the one whose sloped face stands highest there. */
+export function roofUnder(roofs: SiteRoof[], at: Point2): SiteRoof | undefined {
+  let best: SiteRoof | undefined;
+  let height = -Infinity;
+  for (const roof of roofs)
+    for (const face of roof.faces) {
+      if (!pointInOrOnPolygon(at, roofFacePlanOutline(roof.vertices, face))) continue;
+      const y = roofFaceHeightAt(roof.vertices, face, at[0], at[1]);
+      if (Number.isFinite(y) && y > height) [best, height] = [roof, y];
+    }
+  return best;
+}
+
+function withWindow(project: HouseProject, window: RoofWindow, without?: string): HouseProject {
+  const roofs = (project.site?.roofs ?? []).map((r) => ({
+    ...r,
+    windows: (r.windows ?? []).filter((w) => w.id !== without),
+  }));
+  const host = roofUnder(roofs, window.center);
+  if (!host) throw new Error('Placez la fenêtre de toit sur un pan du toit.');
+  const resolved = resolveRoofWindow(host.vertices, host.faces, window);
+  if (resolved.error)
+    throw new Error(
+      resolved.error.includes('déborde')
+        ? 'La fenêtre de toit doit rester sur un seul pan, à distance de ses arêtes.'
+        : resolved.error,
+    );
+  host.windows = [...(host.windows ?? []), window];
+  const cleaned = roofs.map((r) => {
+    if (r.windows?.length) return r;
+    const { windows: _, ...rest } = r;
+    return rest;
+  });
+  return { ...project, site: { ...project.site!, roofs: cleaned } };
+}
+
+export function placeRoofWindow(project: HouseProject, center: Point2, id: string): HouseProject {
+  if (!project.site?.roofs?.length) throw new Error('Ajoutez d’abord un toit.');
+  return withWindow(project, { id, center, ...ROOF_WINDOW_SIZE });
+}
+
+export const findRoofWindow = (project: HouseProject, id: string) =>
+  project.site?.roofs?.flatMap((r) => r.windows ?? []).find((w) => w.id === id);
+
+export function updateRoofWindow(
+  project: HouseProject,
+  id: string,
+  change: Partial<Pick<RoofWindow, 'center' | 'width' | 'height'>>,
+): HouseProject {
+  const window = findRoofWindow(project, id);
+  if (!window) throw new Error('Cette fenêtre de toit n’existe plus.');
+  for (const size of [change.width, change.height])
+    if (size !== undefined && !(size >= 0.1 && size <= 5))
+      throw new Error('La fenêtre de toit mesure entre 10 et 500 cm.');
+  return withWindow(project, { ...window, ...change }, id);
+}
+
+export function deleteRoofWindow(project: HouseProject, id: string): HouseProject {
+  if (!findRoofWindow(project, id)) throw new Error('Cette fenêtre de toit n’existe plus.');
+  const roofs = project.site!.roofs!.map((r) => {
+    const windows = (r.windows ?? []).filter((w) => w.id !== id);
+    const { windows: _, ...rest } = r;
+    return windows.length ? { ...rest, windows } : rest;
+  });
+  return { ...project, site: { ...project.site!, roofs } };
+}
+
+/** The four plan corners of a roof window, for drawing and picking. */
+export function roofWindowOutline(roofs: SiteRoof[], window: RoofWindow): Point2[] | undefined {
+  for (const roof of roofs) {
+    if (!roof.windows?.some((w) => w.id === window.id)) continue;
+    const resolved = resolveRoofWindow(roof.vertices, roof.faces, window);
+    return resolved.frame?.corners.map((c) => [c[0], c[2]] as Point2);
+  }
+  return undefined;
+}

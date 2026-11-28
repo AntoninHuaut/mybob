@@ -1,7 +1,7 @@
 import { escapeHtml } from './format';
 
 /** The « Modifier le plan » tool that receives Plan clicks. */
-export type PlanTool = 'select' | 'wall' | 'door' | 'window' | 'stair';
+export type PlanTool = 'select' | 'wall' | 'door' | 'window' | 'stair' | 'roof';
 
 export interface PlanHintState {
   tool: PlanTool;
@@ -14,6 +14,8 @@ export interface PlanHintState {
   selection?: 'wall' | 'room' | 'opening' | 'level' | 'stair';
   /** The armed opening type, with its article: « la baie vitrée ». */
   openingNoun?: string;
+  /** With « Toit »: no roof yet, the roof, or a selected roof window. */
+  roof?: 'none' | 'roof' | 'window';
 }
 
 export interface PlanHint {
@@ -33,6 +35,7 @@ const TOOL_KEYS: Record<string, PlanTool> = {
   p: 'door',
   f: 'window',
   e: 'stair',
+  r: 'roof',
 };
 
 /** The tool a plain letter key picks: V, M, P, F. */
@@ -78,6 +81,21 @@ export function planHint(state: PlanHintState): PlanHint {
       text: 'Cliquez où commence la première marche : l’escalier monte vers la droite jusqu’à l’étage du dessus. Tournez-le ensuite dans le panneau.',
       keys: [['Échap', 'Sélection']],
     };
+  if (state.tool === 'roof')
+    return state.roof === 'window'
+      ? {
+          text: 'Glissez la fenêtre de toit pour la déplacer sur son pan. Sa taille se règle dans le panneau.',
+          keys: [['Suppr', 'Supprimer'], ESCAPE_SELECTION],
+        }
+      : state.roof === 'roof'
+        ? {
+            text: 'Cliquez un pan pour y placer une fenêtre de toit. Type, pente, faîtage et égout se règlent dans le panneau.',
+            keys: [['Échap', 'Sélection']],
+          }
+        : {
+            text: 'Choisissez le type, la pente et le faîtage dans le panneau, puis Ajouter un toit. L’égout part du sol du rez-de-chaussée.',
+            keys: [['Échap', 'Sélection']],
+          };
   if (state.tool === 'door' || state.tool === 'window')
     return {
       text: `Cliquez sur un mur pour y placer ${state.openingNoun ?? (state.tool === 'door' ? 'la porte' : 'la fenêtre')}. Placez-en plusieurs à la suite ; le type se choisit dans la barre.`,
