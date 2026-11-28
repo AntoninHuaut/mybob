@@ -333,7 +333,7 @@ test('the share link carries a slope’s extent, and links from before extents s
   withExtent.levels[0].ceilingSlopes = [{ ...NORTH, height: 2.4, extent }];
   const packed = packShareDocument(withExtent as ShareDocument);
   assert.deepEqual(unpackShareDocument(packed).levels[0].ceilingSlopes![0].extent, extent);
-  // A revision-15 link: the same pack without the extent's point count.
+  // A revision-16 link: the same pack without the extent's point count.
   const plain = studio();
   plain.levels[0].ceilingSlopes = [{ ...NORTH, height: 2.4 }];
   const body = packShareDocument(plain as ShareDocument).subarray(0, -4);
@@ -342,7 +342,7 @@ test('the share link carries a slope’s extent, and links from before extents s
   const old = new Uint8Array(body.length + 3);
   old.set(body.subarray(0, at));
   old.set(body.subarray(at + 1), at);
-  old[0] = 15;
+  old[0] = 16;
   new DataView(old.buffer).setUint32(body.length - 1, crc32(old.subarray(0, body.length - 1)));
   const [slope] = unpackShareDocument(old).levels[0].ceilingSlopes!;
   assert.equal(slope.extent, undefined);

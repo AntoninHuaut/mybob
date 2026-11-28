@@ -347,6 +347,49 @@ test('import accepts a straight flight and a stairwell opening', () => {
   assert.doesNotThrow(() => validateProject(valid));
 });
 
+test('import accepts a quarter turn by its folded top, and rejects an unknown or cramped one', () => {
+  const valid = structuredClone(original);
+  // Straight, this axis would end at z 7, past the 6 m outline; folded, it leaves at 4.25, 4.25.
+  valid.levels[0].stairs = [
+    {
+      id: 'tournant',
+      start: [1, 1],
+      end: [1, 7],
+      width: 0.9,
+      steps: 15,
+      rise: 2.8,
+      quarterTurn: { kind: 'landing', side: 'left', at: 'middle' },
+    },
+  ];
+  assert.doesNotThrow(() => validateProject(valid));
+  expectInvalid((p) => {
+    p.levels[0].stairs = [
+      {
+        id: 'spirale',
+        start: [1, 1],
+        end: [1, 4],
+        width: 0.9,
+        steps: 15,
+        rise: 2.8,
+        quarterTurn: { kind: 'spiral', side: 'left', at: 'top' } as never,
+      },
+    ];
+  }, /Quart tournant invalide/);
+  expectInvalid((p) => {
+    p.levels[0].stairs = [
+      {
+        id: 'court',
+        start: [1, 1],
+        end: [1, 2],
+        width: 0.9,
+        steps: 4,
+        rise: 0.8,
+        quarterTurn: { kind: 'winders', side: 'left', at: 'top' },
+      },
+    ];
+  }, /Pas assez de marches/);
+});
+
 test('import rejects a flight that cannot be climbed', () => {
   expectInvalid((p) => {
     p.levels[0].stairs = [

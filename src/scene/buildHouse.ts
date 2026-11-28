@@ -16,7 +16,8 @@ import type { Level, Opening, Point2, Stair, Wall } from '../model/types';
 import { alongWall, pointInPolygon, wallLength, wallSections } from '../model/geometry';
 import type { Materials } from './materials';
 import { buildWallPaint, type WallPiece } from './wallPaint';
-import { beveledBox, facetsData, slopedPrismFacets } from './beveledBox';
+import { beveledBox, facetsData, slopedPrismFacets, type Facet } from './beveledBox';
+import { stairLayout } from '../model/stairGeometry';
 import {
   ceilingHeightAt,
   ceilingProfile,
@@ -184,6 +185,42 @@ export function slopedCeilingMesh(
   });
   const mesh = new Mesh('ceiling', scene);
   facetsData([...facets, ...ceilingSteps(level), ...wells.reveals]).applyToMesh(mesh);
+  return mesh;
+}
+
+/** A convex plan polygon raised from `bottom` to `top`: a tread, rectangular or winder. */
+export function prism(
+  name: string,
+  polygon: Point2[],
+  bottom: number,
+  top: number,
+  scene: Scene,
+): Mesh {
+  const cx = polygon.reduce((sum, p) => sum + p[0], 0) / polygon.length;
+  const cz = polygon.reduce((sum, p) => sum + p[1], 0) / polygon.length;
+  const facets: Facet[] = [
+    { points: polygon.map(([x, z]) => [x, top, z]), normal: [0, 1, 0] },
+    { points: polygon.map(([x, z]) => [x, bottom, z]), normal: [0, -1, 0] },
+  ];
+  polygon.forEach((a, i) => {
+    const b = polygon[(i + 1) % polygon.length];
+    const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (length < 1e-9) return;
+    let normal: [number, number, number] = [(b[1] - a[1]) / length, 0, -(b[0] - a[0]) / length];
+    // Outwards: away from the centre of the convex polygon.
+    if (normal[0] * (a[0] - cx) + normal[2] * (a[1] - cz) < 0) normal = [-normal[0], 0, -normal[2]];
+    facets.push({
+      points: [
+        [a[0], bottom, a[1]],
+        [b[0], bottom, b[1]],
+        [b[0], top, b[1]],
+        [a[0], top, a[1]],
+      ],
+      normal,
+    });
+  });
+  const mesh = new Mesh(name, scene);
+  facetsData(facets).applyToMesh(mesh);
   return mesh;
 }
 
@@ -362,38 +399,26 @@ export function buildHouse(
   }
 
   // A tread names its stair and the way it leads: the visit takes it (`stairPassage`).
-  const flight = (stair: Stair, base: number, direction: 'up' | 'down', collision: boolean) => {
-    const dx = stair.end[0] - stair.start[0];
-    const dz = stair.end[1] - stair.start[1];
-    const run = Math.hypot(dx, dz);
-    const angle = -Math.atan2(dz, dx);
-    const riser = stair.rise / stair.steps;
-    const tread = run / stair.steps;
-    const steps: Mesh[] = [];
-    for (let i = 0; i < stair.steps; i++) {
-      const height = riser * (i + 1);
-      const along = tread * (i + 0.5);
-      const step = box(
+  const flight = (stair: Stair, base: number, direction: 'up' | 'down', collision: boolean) =>
+    stairLayout(stair).treads.map(({ polygon, top }, i) => {
+      const step = prism(
         `stair${direction === 'down' ? '-down' : ''}:${stair.id}:${i}`,
-        tread,
-        height,
-        stair.width,
-        stair.start[0] + (dx / run) * along,
-        base + height / 2,
-        stair.start[1] + (dz / run) * along,
-        // Structural tone: a wood flight would be indistinguishable from the
-        // floor in the orthographic plan view, where every tread top face is
-        // lit identically.
-        materials.slab,
-        root,
-        collision,
+        polygon,
+        base,
+        base + top,
+        scene,
       );
-      step.rotation.y = angle;
+      step.parent = root;
+      // Structural tone: a wood flight would be indistinguishable from the
+      // floor in the orthographic plan view, where every tread top face is
+      // lit identically.
+      step.material = materials.slab;
+      step.checkCollisions = collision;
+      step.receiveShadows = true;
+      if (shadow && top > 0.12) shadow.addShadowCaster(step);
       step.metadata = { kind: 'stair', id: stair.id, direction };
-      steps.push(step);
-    }
-    return steps;
-  };
+      return step;
+    });
   for (const stair of level.stairs ?? []) flight(stair, 0, 'up', true);
   // Built below this floor, inside its void; never collided, the visitor does not walk it.
   const stairsDown = flightsBelow.flatMap(({ stair, base }) =>

@@ -1,5 +1,8 @@
 import { pointInPolygon } from './geometry';
-import type { HouseProject, Level, Point2, Stair } from './types';
+import { minStairSteps, stairFootprint, stairLayout } from './stairGeometry';
+import type { HouseProject, Level, Point2, QuarterTurn, Stair } from './types';
+
+export { stairFootprint };
 
 /** Comfortable defaults: 18 cm risers, 25 cm going, 90 cm clear width. */
 export const STAIR_RISER = 0.18;
@@ -9,21 +12,9 @@ export const STAIR_WIDTH = 0.9;
 const same = (a: Point2[], b: Point2[]) =>
   a.length === b.length && a.every((p, i) => Math.hypot(p[0] - b[i][0], p[1] - b[i][1]) < 1e-6);
 
-/** The flight's outline on the plan: its axis widened by its clear width. */
-export function stairFootprint(stair: Stair): Point2[] {
-  const dx = stair.end[0] - stair.start[0],
-    dz = stair.end[1] - stair.start[1];
-  const length = Math.hypot(dx, dz);
-  const [nx, nz] = [(-dz / length) * (stair.width / 2), (dx / length) * (stair.width / 2)];
-  return [
-    [stair.start[0] + nx, stair.start[1] + nz],
-    [stair.end[0] + nx, stair.end[1] + nz],
-    [stair.end[0] - nx, stair.end[1] - nz],
-    [stair.start[0] - nx, stair.start[1] - nz],
-  ];
-}
-
 function fits(level: Level, stair: Stair) {
+  if (stair.steps < minStairSteps(stair.quarterTurn))
+    throw new Error(`Ce tournant demande au moins ${minStairSteps(stair.quarterTurn)} marches.`);
   if (!stairFootprint(stair).every((p) => pointInPolygon(p, level.outline)))
     throw new Error('L’escalier doit rester dans le contour de la maison.');
   if (stair.rise / stair.steps > 0.25 + 1e-9)
@@ -55,12 +46,22 @@ export interface StairChange {
   turn?: 'quarter' | 'reverse';
   /** A move on the plan, in metres. */
   by?: Point2;
+  /** The flight's shape: `null` makes it straight again, from the same foot. */
+  quarterTurn?: QuarterTurn | null;
 }
+
+const FLIPPED_AT: Record<QuarterTurn['at'], QuarterTurn['at']> = {
+  bottom: 'top',
+  middle: 'middle',
+  top: 'bottom',
+};
 
 export function updateStair(level: Level, id: string, change: StairChange): Level {
   const stairs = level.stairs ?? [];
   const source = stairs.find((s) => s.id === id);
   if (!source) throw new Error('Cet escalier n’existe plus.');
+  const { quarterTurn: sourceTurn, ...rest } = source;
+  let quarterTurn = change.quarterTurn === undefined ? sourceTurn : change.quarterTurn;
   let { start, end } = source;
   const going: Point2 = [(end[0] - start[0]) / source.steps, (end[1] - start[1]) / source.steps];
   let { width, steps } = source;
@@ -75,7 +76,20 @@ export function updateStair(level: Level, id: string, change: StairChange): Leve
     steps = change.steps;
     end = [start[0] + going[0] * steps, start[1] + going[1] * steps];
   }
-  if (change.turn === 'reverse') [start, end] = [end, start];
+  if (change.turn === 'reverse' && quarterTurn) {
+    // The same footprint climbed from its top: it turns the other way, its corner flipped.
+    const line = stairLayout({ ...rest, start, end, width, steps, quarterTurn }).line;
+    const [from, top] = line.slice(-2);
+    const run = Math.hypot(end[0] - start[0], end[1] - start[1]);
+    const back = Math.hypot(from[0] - top[0], from[1] - top[1]);
+    start = top;
+    end = [top[0] + ((from[0] - top[0]) / back) * run, top[1] + ((from[1] - top[1]) / back) * run];
+    quarterTurn = {
+      ...quarterTurn,
+      side: quarterTurn.side === 'left' ? 'right' : 'left',
+      at: FLIPPED_AT[quarterTurn.at],
+    };
+  } else if (change.turn === 'reverse') [start, end] = [end, start];
   if (change.turn === 'quarter') {
     const [dx, dz] = [end[0] - start[0], end[1] - start[1]];
     end = [start[0] - dz, start[1] + dx];
@@ -85,7 +99,14 @@ export function updateStair(level: Level, id: string, change: StairChange): Leve
     start = [start[0] + x, start[1] + z];
     end = [end[0] + x, end[1] + z];
   }
-  const stair = fits(level, { ...source, start, end, width, steps });
+  const stair = fits(level, {
+    ...rest,
+    start,
+    end,
+    width,
+    steps,
+    ...(quarterTurn ? { quarterTurn } : {}),
+  });
   return withStairs(
     level,
     stairs.map((s) => (s.id === id ? stair : s)),
