@@ -147,7 +147,10 @@ test('a dragged outer wall stretches its neighbours and the partitions meeting i
 });
 
 test('a drag that leaves a room too narrow to walk is refused', () => {
-  assert.throws(() => moveWall(house(), 'wall-5', 1.35), /point de visite/);
+  assert.throws(
+    () => moveWall(house(), 'wall-5', 1.35),
+    /pièce trop étroite pour y passer \(moins de 39 cm/,
+  );
   assert.throws(() => moveWall(house(), 'wall-5', 5));
 });
 
@@ -275,4 +278,21 @@ test('a moved wall may not cross another wall', () => {
     0.1,
   );
   assert.throws(() => moveCorner(both, [3, 0.5], [1.8, 0.5]), /croise/);
+});
+
+test('a stub attached only by its end grows from its free start', () => {
+  const level = addWallChain(
+    house(),
+    [
+      [3, 2],
+      [3, 3.1],
+    ],
+    false,
+    0.1,
+  );
+  const stub = level.walls[level.walls.length - 1];
+  const next = setWallLength(level, stub.id, 1.5);
+  const grown = next.walls.find((w) => w.id === stub.id)!;
+  assert.deepEqual(grown.end, stub.end);
+  assert.ok(close(grown.start[0], 3) && close(grown.start[1], 1.6));
 });

@@ -188,19 +188,28 @@ export function setWallThickness(level: Level, id: string, thickness: number): L
   );
 }
 
-/** Moves the wall's end corner along its axis; the walls meeting at that corner follow it. */
+/**
+ * Moves the wall's end corner along its axis; the walls meeting at that corner follow. A wall
+ * attached only by its end (a stub drawn towards a wall) grows from its free start instead.
+ */
 export function setWallLength(level: Level, id: string, length: number): Level {
   const wall = findWall(level, id);
   if (!(length > 0)) throw new Error('La longueur doit être positive.');
   const current = wallLength(wall);
-  const old = wall.end;
-  const end: Point2 = [
-    wall.start[0] + ((old[0] - wall.start[0]) * length) / current,
-    wall.start[1] + ((old[1] - wall.start[1]) * length) / current,
+  const attached = (p: Point2) =>
+    level.walls.some(
+      (w) =>
+        w !== wall && (same(w.start, p) || same(w.end, p) || interiorOffset(w, p) !== undefined),
+    );
+  const fromEnd = attached(wall.end) && !attached(wall.start);
+  const [fixed, old] = fromEnd ? [wall.end, wall.start] : [wall.start, wall.end];
+  const target: Point2 = [
+    fixed[0] + ((old[0] - fixed[0]) * length) / current,
+    fixed[1] + ((old[1] - fixed[1]) * length) / current,
   ];
   const moves: EndMoves = new Map();
   for (const w of level.walls)
-    if (same(w.start, old) || same(w.end, old)) moveEnd(moves, w, old, end);
+    if (same(w.start, old) || same(w.end, old)) moveEnd(moves, w, old, target);
   return relocate(level, moves);
 }
 
