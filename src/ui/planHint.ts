@@ -133,7 +133,7 @@ export function planHint(state: PlanHintState): PlanHint {
     };
   if (state.selection === 'stair')
     return {
-      text: 'Glissez l’escalier pour le déplacer. Largeur, marches et sens se règlent dans le panneau.',
+      text: 'Glissez l’escalier pour le déplacer. Forme, largeur, marches et sens se règlent dans le panneau.',
       keys: [['Suppr', 'Supprimer'], ESCAPE_SELECTION],
     };
   if (state.selection === 'level')
