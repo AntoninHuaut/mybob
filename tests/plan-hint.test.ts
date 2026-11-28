@@ -27,6 +27,10 @@ test('door and window tools ask for a wall and stay armed until Échap', () => {
   assert.match(door.text, /à la suite/);
   assert.deepEqual(door.keys, [['Échap', 'Sélection']]);
   assert.match(planHint({ tool: 'window', walls: 4, corners: 0 }).text, /fenêtre/);
+  assert.match(
+    planHint({ tool: 'window', walls: 4, corners: 0, openingNoun: 'la baie vitrée' }).text,
+    /placer la baie vitrée/,
+  );
 });
 
 test('the selection tool explains what a click and a drag do', () => {

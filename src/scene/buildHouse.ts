@@ -555,6 +555,8 @@ export function buildHouse(
         parent,
       ),
     );
+    // A passage is its casing alone: no leaf, nothing to open.
+    if (o.kind === 'passage') return;
     if (o.kind === 'window' || o.kind === 'sliding')
       openingMeshes.push(
         box(

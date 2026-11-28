@@ -1,5 +1,6 @@
 export type Point2 = [number, number];
-export type OpeningKind = 'door' | 'window' | 'sliding' | 'garage';
+/** `passage`: a bay with a casing and no leaf. */
+export type OpeningKind = 'door' | 'window' | 'sliding' | 'garage' | 'passage';
 export interface Opening {
   id: string;
   kind: OpeningKind;

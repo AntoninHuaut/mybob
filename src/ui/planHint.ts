@@ -12,6 +12,8 @@ export interface PlanHintState {
   /** What a click of the wall tool would do here: close the outline or end on a wall. */
   target?: 'close' | 'join';
   selection?: 'wall' | 'room' | 'opening';
+  /** The armed opening type, with its article: « la baie vitrée ». */
+  openingNoun?: string;
 }
 
 export interface PlanHint {
@@ -67,10 +69,7 @@ export function planHint(state: PlanHintState): PlanHint {
   }
   if (state.tool === 'door' || state.tool === 'window')
     return {
-      text:
-        state.tool === 'door'
-          ? 'Cliquez sur un mur pour y placer une porte. Placez-en plusieurs à la suite.'
-          : 'Cliquez sur un mur pour y placer une fenêtre. Placez-en plusieurs à la suite.',
+      text: `Cliquez sur un mur pour y placer ${state.openingNoun ?? (state.tool === 'door' ? 'la porte' : 'la fenêtre')}. Placez-en plusieurs à la suite ; le type se choisit dans la barre.`,
       keys: [['Échap', 'Sélection']],
     };
   if (!state.walls)

@@ -1,4 +1,5 @@
 import { pointInPolygon, wallLength } from './geometry';
+import { OPENING_CATALOGUE, retypeOpening, type OpeningType } from './openingCatalogue';
 import { editOpening, type OpeningMeasurements } from './openingEdit';
 import { deriveRooms, exteriorOutline } from './roomDerivation';
 import { checkJunctionOpening } from './roomPartition';
@@ -324,12 +325,6 @@ export function updateRoom(
   };
 }
 
-/** Measurements of a newly placed opening, before the inspector adjusts them. */
-const NEW_OPENINGS = {
-  door: { width: 0.9, height: 2.05, hinge: 'start', swing: 1 },
-  window: { width: 1.2, height: 1.2, sill: 0.9 },
-} as const;
-
 /**
  * Places a door or a window centred `at` metres along a wall, kept inside its ends; with a
  * `step`, its distance from the wall start is rounded to it.
@@ -337,13 +332,13 @@ const NEW_OPENINGS = {
 export function addOpening(
   level: Level,
   wallId: string,
-  kind: 'door' | 'window',
+  type: OpeningType,
   at: number,
   id: string,
   step?: number,
 ): Level {
   const wall = findWall(level, wallId);
-  const measurements = NEW_OPENINGS[kind];
+  const measurements = OPENING_CATALOGUE[type].template;
   const length = wallLength(wall);
   if (measurements.width > length + 0.001)
     throw new Error('Le mur est trop court pour cette ouverture.');
@@ -353,7 +348,6 @@ export function addOpening(
   const distance = Math.min(Math.max(rounded, 0), length - measurements.width);
   const opening = editOpening(wall, id, {
     ...measurements,
-    kind,
     reference: 'start',
     distance: Math.max(0, distance),
   });
@@ -374,7 +368,7 @@ export type OpeningPlacement =
  */
 export function placeOpening(
   level: Level,
-  kind: 'door' | 'window',
+  type: OpeningType,
   at: Point2,
   tolerance: number,
   id: string,
@@ -385,13 +379,10 @@ export function placeOpening(
   const wall = level.walls.find((w) => w.id === wallId);
   if (!wall)
     return {
-      error:
-        kind === 'door'
-          ? 'Ici, il n’y a pas de mur. Cliquez sur un mur pour y placer la porte.'
-          : 'Ici, il n’y a pas de mur. Cliquez sur un mur pour y placer la fenêtre.',
+      error: `Ici, il n’y a pas de mur. Cliquez sur un mur pour y placer ${OPENING_CATALOGUE[type].noun}.`,
     };
   try {
-    const next = addOpening(level, wall.id, kind, project(wall, at).along, id, step);
+    const next = addOpening(level, wall.id, type, project(wall, at).along, id, step);
     const opening = findWall(next, wall.id).openings!.find((o) => o.id === id)!;
     return { wallId: wall.id, level: next, opening };
   } catch (error) {
@@ -432,6 +423,20 @@ export function updateOpening(
     ...level,
     walls: level.walls.map((w) =>
       w.id === wallId ? { ...w, openings: w.openings!.map((o) => (o.id === id ? opening : o)) } : w,
+    ),
+  };
+}
+
+/** Turns an opening into another catalogue type, in place (`retypeOpening`). */
+export function setOpeningType(level: Level, wallId: string, id: string, type: OpeningType): Level {
+  const wall = findWall(level, wallId);
+  if (!wall.openings?.some((o) => o.id === id)) throw new Error('Cette ouverture n’existe plus.');
+  return {
+    ...level,
+    walls: level.walls.map((w) =>
+      w.id === wallId
+        ? { ...w, openings: w.openings!.map((o) => (o.id === id ? retypeOpening(o, type) : o)) }
+        : w,
     ),
   };
 }

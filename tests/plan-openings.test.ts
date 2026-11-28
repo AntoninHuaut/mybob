@@ -8,7 +8,7 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Ray } from '@babylonjs/core/Culling/ray';
 import type { HouseProject } from '../src/model/types';
 import { alongWall } from '../src/model/geometry';
-import { buildPlanOpenings } from '../src/scene/planOpenings';
+import { buildPlanOpenings, openingSymbol } from '../src/scene/planOpenings';
 import { HouseViewer } from '../src/scene/viewer';
 
 const project: HouseProject = JSON.parse(
@@ -16,7 +16,7 @@ const project: HouseProject = JSON.parse(
 );
 const near = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-6, `${a} != ${b}`);
 
-test('every window and sliding bay has a plan symbol at its exact source offset and width', () => {
+test('every opening has a plan symbol; windows and bays sit at their exact offset and width', () => {
   const engine = new NullEngine(),
     scene = new Scene(engine);
   const level = project.levels[0];
@@ -26,7 +26,10 @@ test('every window and sliding bay has a plan symbol at its exact source offset 
       .filter((opening) => ['window', 'sliding'].includes(opening.kind))
       .map((opening) => ({ wall, opening })),
   );
-  assert.equal(markers.meshes.length, expected.length);
+  assert.equal(
+    markers.meshes.length,
+    level.walls.reduce((n, wall) => n + (wall.openings?.length ?? 0), 0),
+  );
   assert.ok(expected.some(({ opening }) => opening.kind === 'sliding'));
   for (const { wall, opening } of expected) {
     const mesh = markers.meshes.find((mesh) => mesh.metadata.id === opening.id)!;
@@ -216,4 +219,33 @@ test('section surfaces use the built wall datum for a lowered garage opening', (
   );
   scene.dispose();
   engine.dispose();
+});
+
+const straight = {
+  id: 'w',
+  start: [0, 0] as [number, number],
+  end: [4, 0] as [number, number],
+  thickness: 0.2,
+};
+
+test('a door shows its open leaf and swing arc on the side it swings to', () => {
+  const door = { id: 'd', kind: 'door' as const, offset: 1, width: 0.9, height: 2.05 };
+  const [leaf, arc] = openingSymbol(straight, { ...door, hinge: 'start', swing: 1 });
+  near(leaf[0][0], 1);
+  near(leaf[1][1], -1);
+  near(arc[0][0], 1.9);
+  near(arc[arc.length - 1][1], -1);
+  const [flipped] = openingSymbol(straight, { ...door, hinge: 'end', swing: -1 });
+  near(flipped[0][0], 1.9);
+  near(flipped[1][1], 1);
+});
+
+test('double doors, French windows, garage doors and passages get their own symbols', () => {
+  const door = { id: 'd', kind: 'door' as const, offset: 1, width: 1.6, height: 2.15 };
+  assert.equal(openingSymbol(straight, { ...door, leaves: 2 }).length, 4);
+  assert.equal(openingSymbol(straight, { ...door, glazed: true }).length, 3);
+  const garage = openingSymbol(straight, { ...door, kind: 'garage', width: 2.4 });
+  assert.equal(garage.length, 10);
+  assert.ok(garage.every((dash) => near(dash[0][1], 0) === undefined));
+  assert.deepEqual(openingSymbol(straight, { ...door, kind: 'passage' }), []);
 });

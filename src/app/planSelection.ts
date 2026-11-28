@@ -1,10 +1,12 @@
 import { userMessage } from '../errorMessage';
 import { alongWall, pointInPolygon, wallLength } from '../model/geometry';
+import { OPENING_CATALOGUE, type OpeningType } from '../model/openingCatalogue';
 import {
   deleteOpening,
   deleteWall,
   pickPlan,
   placeOpening,
+  setOpeningType,
   setWallLength,
   setWallThickness,
   splitWall,
@@ -44,41 +46,44 @@ let selection: PlanSelection | undefined;
 /** Where the selected wall was clicked, in metres from its start: « Couper » cuts there. */
 let cutOffset: number | undefined;
 let inspector: PlanInspector | undefined;
-/** « Porte » or « Fenêtre » armed: the next click on a wall places one there. */
-let placing: 'door' | 'window' | undefined;
+/** The opening type armed by « Porte » or « Fenêtre »: the next click on a wall places one. */
+let placing: OpeningType | undefined;
 /** Where the left button went down, in client pixels. */
 let pressed: [number, number] | undefined;
 /** What « Porte » / « Fenêtre » would do at the pointer, drawn before the click. */
 let hover: OpeningPlacement | undefined;
 let hoverPoint: Point2 | undefined;
 
-export const placingOpening = () => placing;
+/** The armed tool, Porte or Fenêtre, from the type it places. */
+export const placingOpening = () => (placing ? OPENING_CATALOGUE[placing].family : undefined);
+export const placingType = () => placing;
 export const selectedKind = () => (planSelectionLive() ? selection?.kind : undefined);
 
-/** Arms « Porte » or « Fenêtre »; the edit bar stops the wall tool first. */
-export function setPlacing(kind: 'door' | 'window' | undefined) {
-  placing = kind;
+/** Arms an opening type; the edit bar stops the wall tool first. */
+export function setPlacing(type: OpeningType | undefined) {
+  placing = type;
 }
 
 const openingStep = () => (wallGridOn() ? 1 / GRID_STEPS_PER_METRE : undefined);
 
-function place(kind: 'door' | 'window', at: Point2, tolerance: number) {
+function place(type: OpeningType, at: Point2, tolerance: number) {
   const id = crypto.randomUUID();
   hover = undefined;
   try {
     let wallId = '';
     edit((level) => {
-      const placed = placeOpening(level, kind, at, tolerance, id, openingStep());
+      const placed = placeOpening(level, type, at, tolerance, id, openingStep());
       if ('error' in placed) throw new Error(placed.error);
       wallId = placed.wallId;
       return placed.level;
     });
     // The tool stays armed to place several in a row; its panel shows the last one.
     selection = { kind: 'opening', wallId, id };
+    const { label } = OPENING_CATALOGUE[type];
     planNotice(
-      kind === 'door'
-        ? 'Porte placée. Cliquez un autre mur pour en placer une autre, ou Échap pour la déplacer.'
-        : 'Fenêtre placée. Cliquez un autre mur pour en placer une autre, ou Échap pour la déplacer.',
+      type === 'passage'
+        ? 'Passage placé. Cliquez un autre mur pour en placer un autre, ou Échap pour le déplacer.'
+        : `${label} placée. Cliquez un autre mur pour en placer une autre, ou Échap pour la déplacer.`,
     );
   } catch (error) {
     planNotice(userMessage(error, 'Ouverture impossible ici.'), 'error');
@@ -125,6 +130,7 @@ export function wirePlanSelection() {
       ),
     onRoom: (id, change) => edit((level) => updateRoom(level, id, change)),
     onOpening: (wallId, id, change) => edit((level) => updateOpening(level, wallId, id, change)),
+    onType: (wallId, id, type) => edit((level) => setOpeningType(level, wallId, id, type)),
     onDelete: removeSelection,
     onSplit: () => {
       const target = selection;

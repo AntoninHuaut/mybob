@@ -1,5 +1,11 @@
 import { userMessage } from '../errorMessage';
 import { polygonArea, wallLength } from '../model/geometry';
+import {
+  OPENING_CATALOGUE,
+  OPENING_TYPES,
+  openingType,
+  type OpeningType,
+} from '../model/openingCatalogue';
 import type { OpeningMeasurements } from '../model/openingEdit';
 import type { PlanSelection } from '../model/planEdit';
 import type { Level, Opening, Room, Wall } from '../model/types';
@@ -9,6 +15,8 @@ export interface PlanInspectorHost {
   onWall(id: string, change: { length?: number; thickness?: number }): void;
   onRoom(id: string, change: Partial<Pick<Room, 'name' | 'kind'>>): void;
   onOpening(wallId: string, id: string, change: Partial<OpeningMeasurements>): void;
+  /** Turns the opening into another catalogue type. */
+  onType(wallId: string, id: string, type: OpeningType): void;
   onDelete(): void;
   /** Cuts the selected wall where it was clicked. */
   onSplit(): void;
@@ -22,12 +30,10 @@ const ROOM_KINDS: Record<Room['kind'], string> = {
   garage: 'Garage',
   storage: 'Rangement',
 };
-const OPENING_KINDS: Record<Opening['kind'], string> = {
-  door: 'Porte',
-  window: 'Fenêtre',
-  sliding: 'Baie coulissante',
-  garage: 'Porte de garage',
-};
+const TYPE_OPTIONS = OPENING_TYPES.map((type): [string, string] => [
+  type,
+  OPENING_CATALOGUE[type].label,
+]);
 
 /** Centimetres to the millimetre, as in furniture; the stored metres stay exact until edited. */
 const centimetres = (metres: number) => String(Number((metres * 100).toFixed(1)));
@@ -81,7 +87,12 @@ export class PlanInspector {
       return;
     }
     this.root.hidden = false;
-    const key = JSON.stringify(selection);
+    // A retyped opening keeps its selection but needs other fields.
+    const key =
+      JSON.stringify(selection) +
+      (target.kind === 'opening'
+        ? `:${openingType(target.opening)}:${target.opening.leaves ?? 1}`
+        : '');
     if (key !== this.key) {
       this.key = key;
       this.reference = 'start';
@@ -127,15 +138,30 @@ export class PlanInspector {
           : '');
     } else {
       const { opening } = target;
-      title = OPENING_KINDS[opening.kind];
+      const type = openingType(opening);
+      title = OPENING_CATALOGUE[type].label;
       body =
+        `<label>Type<select name="type">${options(TYPE_OPTIONS, type)}</select></label>` +
+        (type === 'french-window'
+          ? `<label>Vantaux<select name="leaves">${options(
+              [
+                ['1', 'Un vantail'],
+                ['2', 'Deux vantaux'],
+              ],
+              String(opening.leaves ?? 1),
+            )}</select></label>`
+          : '') +
         cmField('width', 'Largeur', opening.width) +
         cmField('height', 'Hauteur', opening.height) +
         (opening.kind === 'window' || opening.kind === 'sliding'
           ? cmField('sill', 'Hauteur d’allège', opening.sill ?? 0)
           : '') +
         (opening.kind === 'door'
-          ? `<div class="plan-inspector-actions"><button type="button" class="text-button" data-action="swing">Ouvrir de l’autre côté du mur</button><button type="button" class="text-button" data-action="hinge">Changer la charnière de côté</button></div>`
+          ? `<div class="plan-inspector-actions"><button type="button" class="text-button" data-action="swing">Ouvrir de l’autre côté du mur</button>${
+              opening.leaves === 2
+                ? ''
+                : `<button type="button" class="text-button" data-action="hinge">Changer la charnière de côté</button>`
+            }</div>`
           : '') +
         `<label>Mesurer depuis<select name="reference">${options(
           [
@@ -210,6 +236,19 @@ export class PlanInspector {
     const error = this.root.querySelector('[role=alert]')!;
     error.textContent = '';
     const name = field.name;
+    if (selection.kind === 'opening' && (name === 'type' || name === 'leaves')) {
+      try {
+        if (name === 'type')
+          this.host.onType(selection.wallId, selection.id, field.value as OpeningType);
+        else
+          this.host.onOpening(selection.wallId, selection.id, {
+            leaves: field.value === '2' ? 2 : 1,
+          });
+      } catch (failure) {
+        error.textContent = userMessage(failure, 'Modification impossible.');
+      }
+      return;
+    }
     if (name === 'reference') {
       this.reference = field.value as 'start' | 'end';
       this.refresh(target);

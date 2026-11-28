@@ -40,9 +40,10 @@ export interface UnpackedShare {
  * microwave. Revision 8: terrace and lawn surfaces, a terrace's slab height, and garden
  * boundaries (walls, fences, hedges, gates). Revision 9: a fence's infill (mesh or slats).
  * Revision 10: room paint. Revision 11: blond parquet. Revision 12: individual wall faces.
- * Revision 13: furniture and worktop surfaces. Revision 14: bar stools.
+ * Revision 13: furniture and worktop surfaces. Revision 14: bar stools. Revision 15: passages
+ * (openings without a leaf).
  */
-export const LINK_PACK_VERSION = 14;
+export const LINK_PACK_VERSION = 15;
 
 const CRC_TABLE = Array.from({ length: 256 }, (_, n) => {
   let c = n;
@@ -56,9 +57,10 @@ export function crc32(data: Uint8Array): number {
   return (crc ^ 0xffffffff) >>> 0;
 }
 
-type OpeningKind = 'door' | 'window' | 'sliding' | 'garage';
+type OpeningKind = 'door' | 'window' | 'sliding' | 'garage' | 'passage';
 type RoomKind = 'living' | 'bedroom' | 'bathroom' | 'circulation' | 'garage' | 'storage';
-const OPENING_KINDS: OpeningKind[] = ['door', 'window', 'sliding', 'garage'];
+// Append only: a link stores the index.
+const OPENING_KINDS: OpeningKind[] = ['door', 'window', 'sliding', 'garage', 'passage'];
 const ROOM_KINDS: RoomKind[] = [
   'living',
   'bedroom',

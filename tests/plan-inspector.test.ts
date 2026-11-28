@@ -72,6 +72,7 @@ function setup(t: TestContext) {
     onOpening: record('opening'),
     onDelete: record('delete'),
     onSplit: record('split'),
+    onType: record('type'),
   });
   const field = (name: string) =>
     root.querySelector(`[name="${name}"]`) as unknown as HTMLInputElement;
@@ -168,5 +169,24 @@ test('a door flips its swing or its hinge with one button each', (t) => {
   assert.deepEqual(calls, [
     ['opening', 'wall-5', 'door', { swing: -1 }],
     ['opening', 'wall-5', 'door', { hinge: 'end' }],
+  ]);
+});
+
+test('an opening is retyped from its panel, and a French window chooses its leaves', (t) => {
+  const { inspector, calls, change, field, root } = setup(t);
+  inspector.show(level, { kind: 'opening', wallId: 'wall-5', id: 'door' });
+  assert.equal(root.querySelector('h2')!.textContent, 'Porte');
+  assert.equal(field('type').value, 'door');
+  change('type', 'french-window');
+  const french = structuredClone(level);
+  Object.assign(french.walls[0].openings![0], { glazed: true, leaves: 2 });
+  inspector.show(french, { kind: 'opening', wallId: 'wall-5', id: 'door' });
+  assert.equal(root.querySelector('h2')!.textContent, 'Porte-fenêtre');
+  assert.equal(field('leaves').value, '2');
+  assert.equal(root.querySelector('[data-action=hinge]'), null);
+  change('leaves', '1');
+  assert.deepEqual(calls, [
+    ['type', 'wall-5', 'door', 'french-window'],
+    ['opening', 'wall-5', 'door', { leaves: 1 }],
   ]);
 });
