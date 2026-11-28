@@ -231,6 +231,29 @@ test('a stair edits its width in centimetres, its steps as a count, and turns', 
   ]);
 });
 
+test('a stair picks its shape, then the way and the place a quarter turn turns', (t) => {
+  const { inspector, calls, change, field } = setup(t);
+  const withStair = structuredClone(level);
+  withStair.stairs = [{ id: 's', start: [2, 1], end: [2, 2.5], width: 0.9, steps: 6, rise: 1.08 }];
+  inspector.show(withStair, { kind: 'stair', id: 's' });
+  assert.equal(field('stairShape').value, '');
+  assert.equal(field('stairSide'), null);
+  change('stairShape', 'landing');
+  withStair.stairs[0].quarterTurn = { kind: 'landing', side: 'left', at: 'top' };
+  inspector.show(withStair, { kind: 'stair', id: 's' });
+  assert.equal(field('stairSide').value, 'left');
+  assert.equal(field('stairTurnAt').value, 'top');
+  change('stairSide', 'right');
+  change('stairTurnAt', 'bottom');
+  change('stairShape', '');
+  assert.deepEqual(calls, [
+    ['stair', 's', { quarterTurn: { kind: 'landing', side: 'left', at: 'top' } }],
+    ['stair', 's', { quarterTurn: { kind: 'landing', side: 'right', at: 'top' } }],
+    ['stair', 's', { quarterTurn: { kind: 'landing', side: 'left', at: 'bottom' } }],
+    ['stair', 's', { quarterTurn: null }],
+  ]);
+});
+
 test('a room lowers its floor, a wall takes its own height, and the house its finishes', (t) => {
   const { inspector, calls, change, field } = setup(t);
   inspector.show(level, { kind: 'room', id: 'room-1' });

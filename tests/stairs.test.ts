@@ -82,6 +82,45 @@ test('going down lands before the first riser, facing away from the flight', () 
   near(passage.arrival[1], 1 - STAIR_CLEARANCE);
 });
 
+test('a quarter turn lands past its second flight, facing the way it leaves', () => {
+  const project = twoLevels();
+  // 15 goings of 20 cm: 11 treads south, three winders, one tread east, out at x 1.65.
+  project.levels[0].stairs![0].quarterTurn = { kind: 'winders', side: 'left', at: 'top' };
+  const passage = stairPassage(project, project.levels[0], 'flight', 'up');
+  assert.ok(passage);
+  assert.deepEqual(passage.heading, [1, 0]);
+  near(passage.arrival[0], 1.65 + STAIR_CLEARANCE);
+  near(passage.arrival[1], 3.65);
+  const down = stairPassage(project, project.levels[1], 'flight', 'down');
+  assert.deepEqual(down?.heading, [-0, -1]);
+});
+
+test('a quarter turn builds every tread, winders included, the top one at the floor above', () => {
+  const project = twoLevels();
+  project.levels[0].stairs![0].quarterTurn = { kind: 'winders', side: 'right', at: 'middle' };
+  const engine = new NullEngine();
+  const scene = new Scene(engine);
+  scene.useRightHandedSystem = true;
+  const material = new StandardMaterial('test', scene);
+  const materials = new Proxy({}, { get: () => material }) as unknown as Materials;
+  try {
+    const ground = buildHouse(project.levels[0], scene, materials);
+    const treads = ground.root.getChildMeshes().filter((mesh) => mesh.metadata?.kind === 'stair');
+    assert.equal(treads.length, 15);
+    assert.ok(treads.every((tread) => tread.checkCollisions));
+    const tops = treads.map((tread) => {
+      tread.computeWorldMatrix(true);
+      return tread.getBoundingInfo().boundingBox.maximumWorld.y;
+    });
+    // Vertex positions are 32-bit floats.
+    const top = Math.max(...tops) - project.levels[0].elevation;
+    assert.ok(Math.abs(top - 2.7) < 1e-4, `top tread at ${top}`);
+  } finally {
+    scene.dispose();
+    engine.dispose();
+  }
+});
+
 test('a flight whose rise misses the level above leads nowhere', () => {
   const project = twoLevels();
   project.levels[0].stairs![0].rise = 2.2;

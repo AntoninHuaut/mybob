@@ -11,7 +11,8 @@ import { DEFAULT_PLASTER_COLOR } from '../model/paint';
 import type { OpeningMeasurements } from '../model/openingEdit';
 import type { StairChange } from '../model/stairEdit';
 import type { PlanSelection } from '../model/planEdit';
-import type { Level, Opening, Room, Wall } from '../model/types';
+import { stairWalkLength } from '../model/stairGeometry';
+import type { Level, Opening, QuarterTurn, Room, Wall } from '../model/types';
 import { area, escapeHtml } from './format';
 
 export interface PlanInspectorHost {
@@ -42,6 +43,20 @@ const ROOM_KINDS: Record<Room['kind'], string> = {
   garage: 'Garage',
   storage: 'Rangement',
 };
+const STAIR_SHAPES: [string, string][] = [
+  ['', 'Droit'],
+  ['winders', 'Quart tournant balancé'],
+  ['landing', 'Quart tournant avec palier'],
+];
+const STAIR_SIDES: [QuarterTurn['side'], string][] = [
+  ['left', 'Gauche'],
+  ['right', 'Droite'],
+];
+const STAIR_TURN_AT: [QuarterTurn['at'], string][] = [
+  ['bottom', 'En bas'],
+  ['middle', 'Au milieu'],
+  ['top', 'En haut'],
+];
 const TYPE_OPTIONS = OPENING_TYPES.map((type): [string, string] => [
   type,
   OPENING_CATALOGUE[type].label,
@@ -142,7 +157,9 @@ export class PlanInspector {
         ? `:${openingType(target.opening)}:${target.opening.leaves ?? 1}`
         : target.kind === 'wall'
           ? `:${!!target.wall.exterior}`
-          : '');
+          : target.kind === 'stair'
+            ? `:${!!target.stair.quarterTurn}`
+            : '');
     if (key !== this.key) {
       this.key = key;
       this.reference = 'start';
@@ -184,8 +201,14 @@ export class PlanInspector {
       remove = 'Supprimer le mur (Suppr)';
     } else if (target.kind === 'stair') {
       const { stair } = target;
+      const turn = stair.quarterTurn;
       title = 'Escalier';
       body =
+        `<label>Forme<select name="stairShape">${options(STAIR_SHAPES, turn?.kind ?? '')}</select></label>` +
+        (turn
+          ? `<label>Sens<select name="stairSide">${options(STAIR_SIDES, turn.side)}</select></label>` +
+            `<label>Tournant<select name="stairTurnAt">${options(STAIR_TURN_AT, turn.at)}</select></label>`
+          : '') +
         cmField('stairWidth', 'Largeur', stair.width) +
         `<label>Marches<input name="steps" type="number" min="2" max="40" step="1" value="${stair.steps}"></label>` +
         `<p class="plan-inspector-value">Hauteur de marche <strong data-value="riser"></strong></p>` +
@@ -258,6 +281,11 @@ export class PlanInspector {
       set('thickness', centimetres(target.wall.thickness));
     } else if (target.kind === 'stair') {
       const { stair } = target;
+      set('stairShape', stair.quarterTurn?.kind ?? '');
+      if (stair.quarterTurn) {
+        set('stairSide', stair.quarterTurn.side);
+        set('stairTurnAt', stair.quarterTurn.at);
+      }
       set('stairWidth', centimetres(stair.width));
       set('steps', String(stair.steps));
       const write = (name: string, text: string) => {
@@ -265,10 +293,7 @@ export class PlanInspector {
         if (node && node.textContent !== text) node.textContent = text;
       };
       write('riser', `${centimetres(stair.rise / stair.steps)} cm`);
-      write(
-        'run',
-        `${centimetres(Math.hypot(stair.end[0] - stair.start[0], stair.end[1] - stair.start[1]))} cm`,
-      );
+      write('run', `${centimetres(stairWalkLength(stair))} cm`);
     } else if (target.kind === 'room') {
       set('name', target.room.name);
       set('kind', target.room.kind);
@@ -356,6 +381,36 @@ export class PlanInspector {
       try {
         this.host.onWall(selection.id, { exterior: (field as HTMLInputElement).checked });
       } catch (failure) {
+        error.textContent = userMessage(failure, 'Modification impossible.');
+      }
+      return;
+    }
+    if (target.kind === 'stair' && name.startsWith('stair') && name !== 'stairWidth') {
+      // From « Droit », a quarter turn first turns left at the top: it best fits the flight's room.
+      const turn: QuarterTurn = target.stair.quarterTurn ?? {
+        kind: 'winders',
+        side: 'left',
+        at: 'top',
+      };
+      try {
+        this.host.onStair(target.stair.id, {
+          quarterTurn:
+            name === 'stairShape'
+              ? field.value === ''
+                ? null
+                : { ...turn, kind: field.value as QuarterTurn['kind'] }
+              : name === 'stairSide'
+                ? { ...turn, side: field.value as QuarterTurn['side'] }
+                : { ...turn, at: field.value as QuarterTurn['at'] },
+        });
+      } catch (failure) {
+        // A refused shape leaves the select showing the stair as it still is.
+        field.value =
+          name === 'stairShape'
+            ? (target.stair.quarterTurn?.kind ?? '')
+            : name === 'stairSide'
+              ? turn.side
+              : turn.at;
         error.textContent = userMessage(failure, 'Modification impossible.');
       }
       return;

@@ -1,4 +1,5 @@
 import { pointInPolygon } from './geometry';
+import { stairLayout } from './stairGeometry';
 import type { HouseProject, Level, Point2, Stair } from './types';
 
 /**
@@ -52,11 +53,21 @@ export function stairsDown(project: HouseProject, level: Level): { stair: Stair;
     .map((stair) => ({ stair, base: below }));
 }
 
-function axis(stair: Stair): Point2 | undefined {
-  const dx = stair.end[0] - stair.start[0];
-  const dz = stair.end[1] - stair.start[1];
-  const run = Math.hypot(dx, dz);
-  return run > 1e-6 ? [dx / run, dz / run] : undefined;
+/** The walking line's ends, and the way it is walked at each: a quarter turn changes it. */
+function ends(stair: Stair) {
+  if (Math.hypot(stair.end[0] - stair.start[0], stair.end[1] - stair.start[1]) <= 1e-6) return;
+  const line = stairLayout(stair).line;
+  const direction = (a: Point2, b: Point2): Point2 => {
+    const run = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    return [(b[0] - a[0]) / run, (b[1] - a[1]) / run];
+  };
+  const [beforeTop, top] = line.slice(-2);
+  return {
+    foot: line[0],
+    up: direction(line[0], line[1]),
+    top,
+    out: direction(beforeTop, top),
+  };
 }
 
 /** Steps away from `from` along `direction` until the point leaves every floor void. */
@@ -82,25 +93,25 @@ export function stairPassage(
   if (direction === 'up') {
     const stair = level.stairs?.find((candidate) => candidate.id === stairId);
     const above = levelAbove(project, level);
-    const along = stair && axis(stair);
-    if (!stair || !above || !along || !landsOn(level, stair, above)) return undefined;
+    const line = stair && ends(stair);
+    if (!stair || !above || !line || !landsOn(level, stair, above)) return undefined;
     return {
       stairId,
       direction,
       levelId: above.id,
-      arrival: clearOfVoids(above, stair.end, along),
-      heading: along,
+      arrival: clearOfVoids(above, line.top, line.out),
+      heading: line.out,
     };
   }
   const flight = stairsDown(project, level).find(({ stair }) => stair.id === stairId);
-  const along = flight && axis(flight.stair);
-  if (!flight || !along) return undefined;
-  const back: Point2 = [-along[0], -along[1]];
+  const line = flight && ends(flight.stair);
+  if (!flight || !line) return undefined;
+  const back: Point2 = [-line.up[0], -line.up[1]];
   return {
     stairId,
     direction,
     levelId: flight.base.id,
-    arrival: clearOfVoids(flight.base, flight.stair.start, back),
+    arrival: clearOfVoids(flight.base, line.foot, back),
     heading: back,
   };
 }

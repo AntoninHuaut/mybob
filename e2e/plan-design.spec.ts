@@ -327,11 +327,29 @@ test('« Escalier » climbs to the floor above and opens its stairwell there', a
   await expect(inspector.getByRole('heading')).toHaveText('Escalier');
   await expect(inspector.getByLabel('Marches')).toHaveValue('15');
   await expect(inspector.locator('[data-value="riser"]')).toHaveText('18 cm');
+  // Winders turning left at the top: the stairwell above takes the L.
+  await inspector.locator('[name="stairShape"]').selectOption({ label: 'Quart tournant balancé' });
+  await expect(inspector.locator('[name="stairSide"]')).toHaveValue('left');
+  await expect(inspector.locator('[name="stairTurnAt"]')).toHaveValue('top');
+  await expect(inspector.locator('[role=alert]')).toHaveText('');
+  const turnedEvent = page.waitForEvent('download');
+  await page.locator('#export-project').click();
+  const turned = JSON.parse(await readFile((await (await turnedEvent).path())!, 'utf8'));
+  expect(turned.levels[0].stairs[0].quarterTurn).toEqual({
+    kind: 'winders',
+    side: 'left',
+    at: 'top',
+  });
+  expect(turned.levels[1].floorVoids[0]).toHaveLength(6);
+  await inspector.locator('[name="stairShape"]').selectOption({ label: 'Droit' });
+  await expect(inspector.locator('[name="stairSide"]')).toHaveCount(0);
   await page.locator('#level-select').selectOption({ label: 'Étage 1' });
   await expect(page.locator('#header-level')).toHaveText('Étage 1');
   const event = page.waitForEvent('download');
   await page.locator('#export-project').click();
   const exported = JSON.parse(await readFile((await (await event).path())!, 'utf8'));
   expect(exported.levels[1].floorVoids).toHaveLength(1);
+  expect(exported.levels[1].floorVoids[0]).toHaveLength(4);
   expect(exported.levels[0].stairs[0]).toMatchObject({ steps: 15, width: 0.9 });
+  expect(exported.levels[0].stairs[0].quarterTurn).toBeUndefined();
 });

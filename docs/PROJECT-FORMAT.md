@@ -146,11 +146,15 @@ A roof generated in the app derives these slopes for a one-wing roof, with a gap
 
 ## Stairs and floor openings
 
-A level may declare `stairs`, a list of straight flights rising to the level above. Each flight carries `start` and `end` (the axis, from the first to the last nosing), `width` (clear width, centred on the axis), `steps` (number of steps) and `rise` (total height climbed, from this level's floor to the floor of the level above). The going is the axis length divided by `steps`. Validation rejects a going under 15 cm, a step over 25 cm, and a flight with an end outside the level outline.
+A level may declare `stairs`, a list of flights rising to the level above. Each flight carries `start` and `end` (the axis as if the flight were straight, from the first to the last nosing), `width` (clear width, centred on the axis), `steps` (number of steps) and `rise` (total height climbed, from this level's floor to the floor of the level above). The going is the axis length divided by `steps`.
+
+An optional `quarterTurn` folds the flight a quarter turn; without it the flight is straight. It carries `kind` (`winders`: three winders fanned around the inner corner; `landing`: one square landing tread), `side` (`left` or `right`, for someone climbing) and `at` (`bottom`, `middle` or `top`: one tread before the corner, half of the others, or one tread after it). The first flight climbs from `start` along the axis, the corner square is as wide as the flight, and the second flight leaves it on the turning side; every tread keeps the going (`src/model/stairGeometry.ts`). A quarter turn needs at least one tread on each side of its corner: 5 steps with winders, 3 with a landing. Share links carry it from pack revision 16.
+
+Validation rejects a going under 15 cm, a step over 25 cm, and a flight whose foot or top lies outside the level outline.
 
 `floorVoids` declares the openings in this level's floor, as simple polygons inside the outline. A void pierces the floor, the slab and the ceiling of the level below: the upper level carries it, since it belongs to its floor.
 
-The schema only describes straight flights. A winder, spiral or landing staircase is broken down into several straight flights: an approximation of the winders, to be declared as such. Balustrades, stringers and soffits are not modelled, and the walk camera does not climb the steps.
+The schema describes straight and quarter-turn flights. A half-turn or spiral staircase is broken down into several flights: an approximation, to be declared as such. Balustrades, stringers and soffits are not modelled, and the walk camera does not climb the steps.
 
 ## Adding and saving
 

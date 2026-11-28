@@ -1,4 +1,5 @@
 import type { HouseProject, Level, Point2, Stair } from '../model/types';
+import { stairMidpoint } from '../model/stairGeometry';
 import {
   levelAbove,
   levelBelow,
@@ -69,7 +70,7 @@ export class StairNavigation {
       add(
         target,
         direction,
-        [(stair.start[0] + stair.end[0]) / 2, (stair.start[1] + stair.end[1]) / 2],
+        stairMidpoint(stair),
         direction === 'up' ? stair.rise / 2 + 0.12 : 0.12,
         true,
       );

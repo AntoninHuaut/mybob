@@ -12,6 +12,7 @@ import {
   wallLength,
 } from './geometry';
 import { isFacePaint } from './paint';
+import { minStairSteps, stairLayout } from './stairGeometry';
 import { validateSolarSettings } from './solarSettings';
 
 export class ProjectValidationError extends Error {}
@@ -390,7 +391,20 @@ export function validateProject(
           fail(`Giron inférieur à 15 cm : l’escalier n’est pas franchissable : ${stair.id}`);
         if (stair.rise / stair.steps > 0.25)
           fail(`Hauteur de marche supérieure à 25 cm : ${stair.id}`);
-        if (!pointInPolygon(stair.start, l.outline) || !pointInPolygon(stair.end, l.outline))
+        const turn: unknown = stair.quarterTurn;
+        if (turn !== undefined) {
+          if (
+            !record(turn) ||
+            !['winders', 'landing'].includes(turn.kind as string) ||
+            !['left', 'right'].includes(turn.side as string) ||
+            !['bottom', 'middle', 'top'].includes(turn.at as string)
+          )
+            fail(`Quart tournant invalide : ${stair.id}`);
+          if (stair.steps < minStairSteps(stair.quarterTurn))
+            fail(`Pas assez de marches pour ce quart tournant : ${stair.id}`);
+        }
+        const line = stairLayout(stair).line;
+        if (!pointInPolygon(line[0], l.outline) || !pointInPolygon(line.at(-1)!, l.outline))
           fail(`L’escalier doit rester dans le contour du niveau : ${stair.id}`);
         if (stair.note !== undefined && typeof stair.note !== 'string')
           fail(`La note d’escalier doit être un texte : ${stair.id}`);

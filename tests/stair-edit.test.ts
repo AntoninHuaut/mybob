@@ -10,9 +10,10 @@ import {
   updateStair,
   withStairVoids,
 } from '../src/model/stairEdit';
+import { stairLayout } from '../src/model/stairGeometry';
 import { validateProject } from '../src/model/validate';
 import { addWallChain, emptyHouse } from '../src/model/wallDraft';
-import type { HouseProject, Level } from '../src/model/types';
+import type { HouseProject, Level, Point2 } from '../src/model/types';
 
 function twoLevels(): HouseProject {
   const project = emptyHouse('test');
@@ -69,4 +70,116 @@ test('steps keep the going, a reverse swaps the ends, and a move shifts both', (
   const moved = updateStair(level, 's', { by: [0.5, 2] }).stairs![0];
   assert.deepEqual(moved.start, [1.5, 3]);
   assert.throws(() => updateStair(level, 's', { steps: 11 }), /trop hautes/);
+});
+
+const closeTo = (actual: Point2[], expected: Point2[]) => {
+  assert.equal(actual.length, expected.length, JSON.stringify(actual));
+  actual.forEach((p, i) =>
+    assert.ok(
+      Math.hypot(p[0] - expected[i][0], p[1] - expected[i][1]) < 1e-9,
+      `${JSON.stringify(actual)} != ${JSON.stringify(expected)}`,
+    ),
+  );
+};
+
+test('winders turning left at the top: an L footprint, three winders in the corner', () => {
+  const project = twoLevels();
+  // 17 risers of 3 m: 13 treads, three winders, then the tread level with the floor above.
+  const placed = placeStair(ground(project), [1, 3], 3, 's');
+  const level = updateStair(placed, 's', {
+    quarterTurn: { kind: 'winders', side: 'left', at: 'top' },
+  });
+  const stair = level.stairs![0];
+  assert.deepEqual(stair.end, placed.stairs![0].end);
+  closeTo(stairFootprint(stair), [
+    [1, 3.45],
+    [5.15, 3.45],
+    [5.15, 2.3],
+    [4.25, 2.3],
+    [4.25, 2.55],
+    [1, 2.55],
+  ]);
+  const { treads, line } = stairLayout(stair);
+  assert.equal(treads.length, 17);
+  assert.deepEqual(
+    treads.map((t) => t.polygon.length),
+    [...Array(13).fill(4), 3, 4, 3, 4],
+  );
+  assert.ok(Math.abs(treads.at(-1)!.top - 3) < 1e-9);
+  closeTo([line.at(-1)!], [[4.7, 2.3]]);
+  assert.equal(stairAt(level, [4.5, 2.4])?.id, 's');
+  assert.equal(stairAt(level, [2, 2.4]), undefined);
+});
+
+test('a landing turning right at the bottom: one square tread, then the second flight', () => {
+  const project = twoLevels();
+  const level = updateStair(placeStair(ground(project), [1, 1], 3, 's'), 's', {
+    quarterTurn: { kind: 'landing', side: 'right', at: 'bottom' },
+  });
+  const stair = level.stairs![0];
+  closeTo(stairFootprint(stair), [
+    [1, 0.55],
+    [2.15, 0.55],
+    [2.15, 5.2],
+    [1.25, 5.2],
+    [1.25, 1.45],
+    [1, 1.45],
+  ]);
+  const { treads } = stairLayout(stair);
+  assert.equal(treads.length, 17);
+  closeTo(treads[1].polygon, [
+    [1.25, 1.45],
+    [1.25, 0.55],
+    [2.15, 0.55],
+    [2.15, 1.45],
+  ]);
+});
+
+test('the stairwell above takes the L, a reverse keeps it, and « Droit » restores the flight', () => {
+  const project = twoLevels();
+  const placed = withGround(project, placeStair(ground(project), [1, 1], 3, 's'));
+  const straight = placed.levels[0].stairs![0];
+  const turned = withStairVoids(
+    placed,
+    withGround(
+      placed,
+      updateStair(ground(placed), 's', {
+        quarterTurn: { kind: 'winders', side: 'right', at: 'bottom' },
+      }),
+    ),
+  );
+  const footprint = stairFootprint(turned.levels[0].stairs![0]);
+  assert.equal(footprint.length, 6);
+  assert.deepEqual(turned.levels[1].floorVoids, [footprint]);
+  assert.doesNotThrow(() => validateProject(turned));
+
+  const reversed = updateStair(ground(turned), 's', { turn: 'reverse' }).stairs![0];
+  assert.deepEqual(reversed.quarterTurn, { kind: 'winders', side: 'left', at: 'top' });
+  const corners = stairFootprint(reversed);
+  assert.equal(corners.length, footprint.length);
+  for (const p of footprint)
+    assert.ok(corners.some((c) => Math.hypot(c[0] - p[0], c[1] - p[1]) < 1e-9));
+
+  const back = updateStair(ground(turned), 's', { quarterTurn: null }).stairs![0];
+  assert.deepEqual(back, straight);
+});
+
+test('a quarter turn needs a tread on each side of its corner, and stays in the outline', () => {
+  const project = twoLevels();
+  const level = placeStair(ground(project), [1, 1], 0.7, 's');
+  assert.equal(level.stairs![0].steps, 4);
+  assert.throws(
+    () =>
+      updateStair(level, 's', { quarterTurn: { kind: 'winders', side: 'right', at: 'middle' } }),
+    /au moins 5 marches/,
+  );
+  assert.doesNotThrow(() =>
+    updateStair(level, 's', { quarterTurn: { kind: 'landing', side: 'right', at: 'middle' } }),
+  );
+  // Turning left from a foot 1 m from the wall sends the second flight through it.
+  const tall = placeStair(ground(project), [1, 1], 3, 't');
+  assert.throws(
+    () => updateStair(tall, 't', { quarterTurn: { kind: 'landing', side: 'left', at: 'bottom' } }),
+    /contour/,
+  );
 });
