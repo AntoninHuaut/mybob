@@ -38,6 +38,7 @@ import {
   syncPlanEditBar,
 } from './planEditBar';
 import { applyPlanEdit } from './planHistory';
+import { roofKey, roofToolActive } from './roofEditing';
 import { siteEditKey, siteEditOpen } from './siteEditing';
 import { app } from './state';
 import { wallGridOn, wallToolActive } from './wallDrawing';
@@ -179,7 +180,11 @@ function hoverAt(at: Point2, tolerance: number) {
 
 /** Selecting is on in Plan with the edit bar open, unless a drawing tool takes the clicks. */
 export const planSelectionLive = () =>
-  !!editableProject() && planEditBarOpen() && !wallToolActive() && !app.viewer.measureMode;
+  !!editableProject() &&
+  planEditBarOpen() &&
+  !wallToolActive() &&
+  !roofToolActive() &&
+  !app.viewer.measureMode;
 
 export function wirePlanSelection() {
   inspector = new PlanInspector(el('#plan-inspector'), {
@@ -335,6 +340,7 @@ export function planSelectionKey(event: KeyboardEvent): boolean {
     if (!event.repeat) setPlanTool(tool);
     return true;
   }
+  if (roofKey(event)) return true;
   if ((placing || placingStair) && event.key === 'Escape') {
     setPlanTool('select');
     return true;
@@ -369,7 +375,7 @@ export function syncPlanSelection() {
     placing = undefined;
     placingStair = false;
   }
-  if (!planEditBarOpen() || wallToolActive() || placing) levelPanel = false;
+  if (!planEditBarOpen() || wallToolActive() || roofToolActive() || placing) levelPanel = false;
   scope = current;
   const live = planSelectionLive();
   if (live && levelPanel && !selection)

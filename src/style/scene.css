@@ -862,6 +862,22 @@
   stroke-width: 1.5;
   stroke-dasharray: 4 3;
 }
+/* « Toit »: Plan hides the roof, so the overlay draws its slopes from above. */
+.roof-face {
+  fill: #41484b26;
+  stroke: #41484b;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+.roof-window {
+  fill: #9cc3dd99;
+  stroke: #2d5a78;
+  stroke-width: 1.5;
+}
+.roof-window.selected {
+  stroke: #2f6b3d;
+  stroke-width: 3;
+}
 /* « Modifier l’extérieur »: Plan hides the 3D terrain, so the overlay draws it. */
 .site-plot {
   fill: #8fb26b1f;

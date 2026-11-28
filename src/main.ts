@@ -59,6 +59,7 @@ import { canChangeMode, setSidebar, syncViewChrome } from './app/viewChrome';
 import { render as renderWallDraft, wallToolActive } from './app/wallDrawing';
 import { wireNavigationControls, wireProjectControls, wireViewportControls } from './app/controls';
 import { renderPlanSelection } from './app/planSelection';
+import { renderRoofEditing, roofToolActive } from './app/roofEditing';
 import { renderSiteEdit, siteEditOpen } from './app/siteEditing';
 
 /*
@@ -218,6 +219,7 @@ function wireViewer(viewer: HouseViewer) {
     stairNavigation.update(app.current, viewer, frame.cameraMoved !== false);
     if (frame.cameraMoved !== false) renderPlanSelection();
     if (wallToolActive() && frame.cameraMoved !== false) renderWallDraft();
+    if (roofToolActive() && frame.cameraMoved !== false) renderRoofEditing();
     if (siteEditOpen() && frame.cameraMoved !== false) renderSiteEdit();
   };
 }

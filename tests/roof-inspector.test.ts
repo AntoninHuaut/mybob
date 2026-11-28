@@ -1,0 +1,72 @@
+import assert from 'node:assert/strict';
+import test, { type TestContext } from 'node:test';
+import { Window } from 'happy-dom';
+import { RoofInspector } from '../src/ui/roofInspector';
+import type { RoofSettings } from '../src/model/roofGenerate';
+
+const settings: RoofSettings = { type: 'gable', pitch: 40, ridge: 'auto', eave: 2.5 };
+
+function setup(t: TestContext) {
+  const window = new Window({ url: 'http://localhost' });
+  const prior = Object.getOwnPropertyDescriptor(globalThis, 'document');
+  t.after(() => {
+    window.close();
+    if (prior) Object.defineProperty(globalThis, 'document', prior);
+    else Reflect.deleteProperty(globalThis, 'document');
+  });
+  Object.defineProperty(globalThis, 'document', { configurable: true, value: window.document });
+  const root = window.document.createElement('aside');
+  window.document.body.append(root);
+  const calls: unknown[][] = [];
+  const record =
+    (name: string) =>
+    (...args: unknown[]) =>
+      calls.push([name, ...args]);
+  const inspector = new RoofInspector(root as unknown as HTMLElement, {
+    onSettings: record('settings'),
+    onDeleteRoof: record('delete-roof'),
+    onWindow: record('window'),
+    onDeleteWindow: record('delete-window'),
+  });
+  const field = (name: string) =>
+    root.querySelector(`[name="${name}"]`) as unknown as HTMLInputElement;
+  const change = (name: string, value: string) => {
+    field(name).value = value;
+    field(name).dispatchEvent(new window.Event('change', { bubbles: true }) as unknown as Event);
+  };
+  const click = (action: string) =>
+    (root.querySelector(`[data-action=${action}]`) as unknown as HTMLButtonElement).click();
+  return { root, inspector, calls, field, change, click };
+}
+
+test('settings typed before « Ajouter un toit » build the roof in one edit', (t) => {
+  const { inspector, calls, field, change, click } = setup(t);
+  inspector.show({ kind: 'roof', settings, exists: false, wings: 0, slopesKept: false });
+  assert.equal(field('eave').value, '250');
+  change('pitch', '35');
+  change('type', 'hip');
+  assert.deepEqual(calls, []);
+  click('add-roof');
+  assert.deepEqual(calls, [['settings', { ...settings, pitch: 35, type: 'hip' }]]);
+});
+
+test('on a built roof each setting rebuilds it; a roof window has its own panel', (t) => {
+  const { root, inspector, calls, field, change, click } = setup(t);
+  inspector.show({ kind: 'roof', settings, exists: true, wings: 2, slopesKept: true });
+  assert.match(root.textContent!, /2 ailes : les rampants du dernier niveau restent tels quels/);
+  change('eave', '220');
+  click('delete-roof');
+  inspector.show({
+    kind: 'window',
+    window: { id: 'velux', center: [1, 1], width: 0.78, height: 0.98 },
+  });
+  assert.equal(field('width').value, '78');
+  change('height', '118');
+  click('delete-window');
+  assert.deepEqual(calls, [
+    ['settings', { ...settings, eave: 2.2 }],
+    ['delete-roof'],
+    ['window', 'velux', { height: 1.18 }],
+    ['delete-window'],
+  ]);
+});
