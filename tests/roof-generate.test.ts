@@ -152,10 +152,13 @@ function assertCeilingFollowsRoof(project: HouseProject) {
 }
 
 test('an L house gets attic slopes under both wings, meeting along the valleys', () => {
-  const built = buildRoof(house(ell), settings({ eave: 1 }));
+  const original = house(ell);
+  const built = buildRoof(original, settings({ eave: 1 }));
   assert.equal(built.project.site!.roofs!.length, 2);
   validateProject(built.project);
   const level = built.project.levels[0];
+  assert.notDeepEqual(level.rooms[0].viewpoint, original.levels[0].rooms[0].viewpoint);
+  assert.ok(ceilingHeightAt(level, level.rooms[0].viewpoint) >= 1.8);
   const slopes = level.ceilingSlopes!;
   assert.ok(slopes.every((s) => s.extent && near1(s.height, 1) && near1(s.rise, 1)));
   // Main body, north slope: 1.1 m from the outer face of the north wall.
@@ -171,6 +174,13 @@ test('an L house gets attic slopes under both wings, meeting along the valleys',
   // No flat patch between the wings: the flat ceiling only where the roof rises above it.
   near(ceilingHeightAt(level, [2, 5.5]), 2.5);
   assertCeilingFollowsRoof(built.project);
+});
+
+test('building a roof preserves a room viewpoint that keeps enough headroom', () => {
+  const original = rectangle();
+  const { project } = buildRoof(original, settings({ eave: 1 }));
+  assert.deepEqual(project.levels[0].rooms[0].viewpoint, original.levels[0].rooms[0].viewpoint);
+  validateProject(project);
 });
 
 test('hipped L, T and U houses get ceilings that follow their roofs', () => {

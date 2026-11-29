@@ -1,6 +1,20 @@
-import { clip, convexDifference, type Linear } from './ceiling';
-import { pointInPolygon, polygonArea, resolveRoofWindow, roofUnder } from './geometry';
+import {
+  ceilingHeightAt,
+  ceilingTriangles,
+  clip,
+  convexDifference,
+  HABITABLE_HEIGHT,
+  type Linear,
+} from './ceiling';
+import {
+  distanceToPolygonBoundary,
+  pointInPolygon,
+  polygonArea,
+  resolveRoofWindow,
+  roofUnder,
+} from './geometry';
 import { addDormer, boxesOverlap, dormerOutline, dormerShape, removeDormer } from './roofDormer';
+import { VISITOR_CLEARANCE } from './visitor';
 import type {
   CeilingSlope,
   HouseProject,
@@ -513,6 +527,46 @@ export function buildRoof(project: HouseProject, settings: RoofSettings): RoofRe
         dropped++;
       }
     }
+  const upper = topLevel(built);
+  const rooms = upper.rooms.map((room) => {
+    const enoughHeight = (point: Point2) =>
+      ceilingHeightAt(upper, point) - (room.floorOffset ?? 0) >= HABITABLE_HEIGHT;
+    if (enoughHeight(room.viewpoint)) return room;
+    const candidates: Point2[] = [];
+    const limit = HABITABLE_HEIGHT + (room.floorOffset ?? 0) + 0.001;
+    for (const triangle of ceilingTriangles(upper, room.polygon)) {
+      const high: Point2[] = [];
+      for (let i = 0; i < 3; i++) {
+        const a = triangle[i];
+        const b = triangle[(i + 1) % 3];
+        if (a[1] >= limit) high.push([a[0], a[2]]);
+        if ((a[1] < limit && b[1] > limit) || (a[1] > limit && b[1] < limit)) {
+          const t = (limit - a[1]) / (b[1] - a[1]);
+          high.push([a[0] + t * (b[0] - a[0]), a[2] + t * (b[2] - a[2])]);
+        }
+      }
+      if (high.length >= 3)
+        candidates.push([
+          high.reduce((sum, point) => sum + point[0], 0) / high.length,
+          high.reduce((sum, point) => sum + point[1], 0) / high.length,
+        ]);
+    }
+    const viewpoint = candidates.find(
+      (point) =>
+        pointInPolygon(point, room.polygon) &&
+        distanceToPolygonBoundary(point, room.polygon) > VISITOR_CLEARANCE &&
+        enoughHeight(point),
+    );
+    if (!viewpoint)
+      throw new Error(
+        `Le toit ne laisse aucun point de visite accessible dans la pièce « ${room.name} ».`,
+      );
+    return { ...room, viewpoint };
+  });
+  built = {
+    ...built,
+    levels: built.levels.map((level) => (level === upper ? { ...level, rooms } : level)),
+  };
   return { project: built, dropped };
 }
 
