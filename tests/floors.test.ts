@@ -227,7 +227,7 @@ test('walking stops before a low attic slope and can retreat towards higher head
   try {
     level.ceilingSlopes = [{ id: 'slope', start: [0, 0], end: [0, 8], height: 1, rise: 0.5 }];
     const camera = createWalkCamera(scene, level);
-    camera.position.set(1.5, EYE_HEIGHT, 1);
+    camera.position.set(1.5, EYE_HEIGHT, 4);
     const towardsEave = new Vector3(-0.25, 0, 0);
     prepareWalkStep(camera, level, towardsEave);
     near(towardsEave.x, 0);
