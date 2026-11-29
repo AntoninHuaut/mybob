@@ -222,6 +222,24 @@ test('threshold assistance preserves closed-door collisions and restores gravity
   engine.dispose();
 });
 
+test('walking stops before a low attic slope and can retreat towards higher headroom', () => {
+  const { engine, scene, level } = garageScene();
+  try {
+    level.ceilingSlopes = [{ id: 'slope', start: [0, 0], end: [0, 8], height: 1, rise: 0.5 }];
+    const camera = createWalkCamera(scene, level);
+    camera.position.set(1.5, EYE_HEIGHT, 1);
+    const towardsEave = new Vector3(-0.25, 0, 0);
+    prepareWalkStep(camera, level, towardsEave);
+    near(towardsEave.x, 0);
+    const towardsRidge = new Vector3(0.25, 0, 0);
+    prepareWalkStep(camera, level, towardsRidge);
+    near(towardsRidge.x, 0.25);
+  } finally {
+    scene.dispose();
+    engine.dispose();
+  }
+});
+
 test('a merged frozen doorway passes the 34 cm visitor while its adjacent solid wall blocks', () => {
   const { engine, scene, level, house } = garageScene();
   try {
