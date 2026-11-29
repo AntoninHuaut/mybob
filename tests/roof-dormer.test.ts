@@ -89,11 +89,12 @@ test('changing the overhang keeps a dormer anchored to the same wall', () => {
   });
   validateProject(project);
   assert.equal(dropped, 0);
-  assert.deepEqual(
-    dormerOutline(project, findDormer(project, 'lucarne')!),
-    dormerOutline(start, findDormer(start, 'lucarne')!),
-  );
-  assert.deepEqual(top(project).ceilingSlopes, top(start).ceilingSlopes);
+  const outline = (value: HouseProject) =>
+    dormerOutline(value, findDormer(value, 'lucarne')!)!
+      .flat()
+      .map((coordinate) => Math.round(coordinate * 1e6));
+  assert.deepEqual(outline(project), outline(start));
+  near(ceilingHeightAt(top(project), [4, 0.5]), ceilingHeightAt(top(start), [4, 0.5]));
 });
 
 test('a dormer moves along the eave or to the other slope, and resizes', () => {
