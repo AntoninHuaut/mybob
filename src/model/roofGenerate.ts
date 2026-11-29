@@ -564,6 +564,11 @@ export function buildRoof(project: HouseProject, settings: RoofSettings): RoofRe
       (point) =>
         pointInPolygon(point, room.polygon) &&
         distanceToPolygonBoundary(point, room.polygon) > VISITOR_CLEARANCE &&
+        upper.walls.every(
+          (wall) =>
+            distanceToPolygonBoundary(point, [wall.start, wall.end]) >
+            wall.thickness / 2 + VISITOR_CLEARANCE,
+        ) &&
         upper.walls.every((wall) =>
           (wall.openings ?? []).every((opening) => {
             if (opening.kind !== 'door') return true;
@@ -607,11 +612,10 @@ export function buildRoof(project: HouseProject, settings: RoofSettings): RoofRe
   const oldSpawnRoom = upper.rooms.find((room) =>
     pointInPolygon(upper.spawn.position, room.polygon),
   );
-  const spawnRoom = rooms.find((room) => room.id === oldSpawnRoom?.id);
+  const spawnRoom = rooms.find((room) => room.id === oldSpawnRoom?.id) ?? rooms[0];
   const moveSpawn =
-    oldSpawnRoom &&
-    ceilingHeightAt(upper, upper.spawn.position) - (oldSpawnRoom.floorOffset ?? 0) <
-      HABITABLE_HEIGHT;
+    ceilingHeightAt(upper, upper.spawn.position) - (oldSpawnRoom?.floorOffset ?? 0) <
+    HABITABLE_HEIGHT;
   built = {
     ...built,
     levels: built.levels.map((level) =>
