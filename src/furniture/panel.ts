@@ -79,6 +79,9 @@ const KINDS: Record<FurnitureItem['kind'], string> = {
   shower: 'Douche',
   bathtub: 'Baignoire',
   vanity: 'Meuble vasque',
+  'wood-stove': 'Poêle à bois',
+  'pellet-stove': 'Poêle à granulés',
+  fireplace: 'Cheminée / insert',
 };
 const cm = (meters: number) => Math.round(meters * 1000) / 10;
 const degrees = (radians: number) =>
