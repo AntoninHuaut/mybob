@@ -546,11 +546,19 @@ export function buildRoof(project: HouseProject, settings: RoofSettings): RoofRe
           high.push([a[0] + t * (b[0] - a[0]), a[2] + t * (b[2] - a[2])]);
         }
       }
-      if (high.length >= 3)
-        candidates.push([
+      if (high.length >= 3) {
+        const centre: Point2 = [
           high.reduce((sum, point) => sum + point[0], 0) / high.length,
           high.reduce((sum, point) => sum + point[1], 0) / high.length,
-        ]);
+        ];
+        candidates.push(centre);
+        for (const vertex of high)
+          for (const fraction of [0.25, 0.5, 0.75])
+            candidates.push([
+              centre[0] + fraction * (vertex[0] - centre[0]),
+              centre[1] + fraction * (vertex[1] - centre[1]),
+            ]);
+      }
     }
     const viewpoint = candidates.find(
       (point) =>
@@ -561,12 +569,30 @@ export function buildRoof(project: HouseProject, settings: RoofSettings): RoofRe
             if (opening.kind !== 'door') return true;
             const hinges =
               opening.leaves === 2
-                ? [opening.offset, opening.offset + opening.width]
-                : [opening.offset + (opening.hinge === 'end' ? opening.width : 0)];
+                ? [
+                    { offset: opening.offset, toward: 1 },
+                    { offset: opening.offset + opening.width, toward: -1 },
+                  ]
+                : opening.hinge === 'end'
+                  ? [{ offset: opening.offset + opening.width, toward: -1 }]
+                  : [{ offset: opening.offset, toward: 1 }];
             const radius = opening.width / (opening.leaves === 2 ? 2 : 1) + VISITOR_CLEARANCE;
             return hinges.every((hinge) => {
-              const position = alongWall(wall, hinge);
-              return Math.hypot(point[0] - position[0], point[1] - position[1]) > radius;
+              const position = alongWall(
+                wall,
+                hinge.offset,
+                (-(opening.swing ?? 1) * wall.thickness) / 2,
+              );
+              const dx = wall.end[0] - wall.start[0];
+              const dz = wall.end[1] - wall.start[1];
+              const length = Math.hypot(dx, dz);
+              const x = point[0] - position[0];
+              const z = point[1] - position[1];
+              const along = ((x * dx + z * dz) / length) * hinge.toward;
+              const side = ((-x * dz + z * dx) / length) * -(opening.swing ?? 1);
+              return (
+                along < -VISITOR_CLEARANCE || side < -VISITOR_CLEARANCE || Math.hypot(x, z) > radius
+              );
             });
           }),
         ) &&
@@ -578,14 +604,14 @@ export function buildRoof(project: HouseProject, settings: RoofSettings): RoofRe
       );
     return { ...room, viewpoint };
   });
-  const oldSpawnRoom = upper.rooms.find(
-    (room) =>
-      Math.hypot(
-        room.viewpoint[0] - upper.spawn.position[0],
-        room.viewpoint[1] - upper.spawn.position[1],
-      ) < 1e-6,
+  const oldSpawnRoom = upper.rooms.find((room) =>
+    pointInPolygon(upper.spawn.position, room.polygon),
   );
   const spawnRoom = rooms.find((room) => room.id === oldSpawnRoom?.id);
+  const moveSpawn =
+    oldSpawnRoom &&
+    ceilingHeightAt(upper, upper.spawn.position) - (oldSpawnRoom.floorOffset ?? 0) <
+      HABITABLE_HEIGHT;
   built = {
     ...built,
     levels: built.levels.map((level) =>
@@ -593,7 +619,10 @@ export function buildRoof(project: HouseProject, settings: RoofSettings): RoofRe
         ? {
             ...level,
             rooms,
-            spawn: spawnRoom ? { ...level.spawn, position: spawnRoom.viewpoint } : level.spawn,
+            spawn:
+              moveSpawn && spawnRoom
+                ? { ...level.spawn, position: spawnRoom.viewpoint }
+                : level.spawn,
           }
         : level,
     ),

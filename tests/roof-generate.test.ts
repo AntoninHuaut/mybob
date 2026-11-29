@@ -185,6 +185,14 @@ test('a valid 1.80 m flat ceiling can accommodate a relocated viewpoint', () => 
   assert.ok(ceilingHeightAt(project.levels[0], project.levels[0].rooms[0].viewpoint) >= 1.8);
 });
 
+test('a low independent walk spawn moves to its room viewpoint', () => {
+  const original = rectangle();
+  original.levels[0].spawn.position = [2, 0.3];
+  const { project } = buildRoof(original, settings({ eave: 1 }));
+  assert.deepEqual(project.levels[0].spawn.position, project.levels[0].rooms[0].viewpoint);
+  validateProject(project);
+});
+
 test('building a roof preserves a room viewpoint that keeps enough headroom', () => {
   const original = rectangle();
   const { project } = buildRoof(original, settings({ eave: 1 }));
