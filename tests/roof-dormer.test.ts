@@ -77,6 +77,25 @@ test('a dormer is refused where it cannot stand', () => {
   assert.throws(() => updateDormer(placed, 'lucarne', { width: 9 }), /entre 30 et 600 cm/);
 });
 
+test('changing the overhang keeps a dormer anchored to the same wall', () => {
+  const start = placeDormer(roofed(), [4, 1], 'lucarne');
+  const { project, dropped } = buildRoof(start, {
+    type: 'gable',
+    pitch: 45,
+    ridge: 'auto',
+    eave: 1.2,
+    eaveOverhang: 0.4,
+    gableOverhang: 0.2,
+  });
+  validateProject(project);
+  assert.equal(dropped, 0);
+  assert.deepEqual(
+    dormerOutline(project, findDormer(project, 'lucarne')!),
+    dormerOutline(start, findDormer(start, 'lucarne')!),
+  );
+  assert.deepEqual(top(project).ceilingSlopes, top(start).ceilingSlopes);
+});
+
 test('a dormer moves along the eave or to the other slope, and resizes', () => {
   let project = placeDormer(roofed(), [4, 1], 'lucarne');
   project = updateDormer(project, 'lucarne', { move: [1, 0] });

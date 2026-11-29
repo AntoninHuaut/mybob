@@ -47,6 +47,35 @@ const settings = (change: Partial<RoofSettings> = {}): RoofSettings => ({
 const near = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-6, `${a} ≈ ${b}`);
 const near1 = (a: number, b: number) => Math.abs(a - b) < 1e-6;
 
+test('overhang extends the covering and leaves the gables, attic and roof window in place', () => {
+  const base = settings({ eave: 1.2 });
+  const { project } = buildRoof(rectangle(), base);
+  const withWindow = placeRoofWindow(project, [4, 1.5], 'window');
+  const { project: extended, dropped } = buildRoof(withWindow, {
+    ...base,
+    eaveOverhang: 0.4,
+    gableOverhang: 0.2,
+  });
+  validateProject(extended);
+  const [roof] = extended.site!.roofs!;
+  const cover = roof.faces.flatMap((face) => face.map((i) => roof.vertices[i]));
+  near(Math.min(...cover.map((v) => v[0])), -0.3);
+  near(Math.min(...cover.map((v) => v[2])), -0.5);
+  near(Math.min(...cover.map((v) => v[1])), 0.8);
+  near(Math.min(...roof.gables!.flatMap((face) => face.map((i) => roof.vertices[i][0]))), -0.1);
+  assert.equal(dropped, 0);
+  assert.deepEqual(roof.windows, withWindow.site!.roofs![0].windows);
+  assert.deepEqual(extended.levels[0].ceilingSlopes, project.levels[0].ceilingSlopes);
+  const read = inferRoofSettings(extended.site, extended.levels[0].outline)!;
+  near(read.eave, 1.2);
+  near(read.eaveOverhang!, 0.4);
+  near(read.gableOverhang!, 0.2);
+  assert.deepEqual(
+    buildRoof(extended, { ...read, eaveOverhang: 0, gableOverhang: 0 }).project.site!.roofs,
+    withWindow.site!.roofs,
+  );
+});
+
 test('a rectangle gets one gabled roof along its long side, and stays valid', () => {
   const { project, dropped } = buildRoof(rectangle(), settings());
   assert.equal(dropped, 0);
