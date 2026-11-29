@@ -51,7 +51,9 @@ test('place a flue and add a wood stove from the furniture catalogue', async ({ 
   await inspector.getByLabel('Largeur de la souche').fill('60');
   await inspector.getByLabel('Largeur de la souche').press('Tab');
   await expect(inspector.getByLabel('Largeur de la souche')).toHaveValue('60');
-  await page.keyboard.press('Escape');
+  await page.locator('#select-tool').click();
+  await expect(inspector).toBeHidden();
+  await expect(page.locator('#flue-draft circle')).toBeVisible();
   const menu = page.locator('#toggle-sidebar');
   if ((await menu.getAttribute('aria-expanded')) !== 'true') await menu.click();
   await page.getByRole('tab', { name: /Meubles/ }).click();
@@ -327,7 +329,7 @@ test('« Niveau » adds an upper floor walled like the ground floor, then undoes
   await expect(inspector.getByRole('heading', { level: 2 })).toHaveText('Niveau');
   await inspector.getByRole('button', { name: 'Ajouter un étage au-dessus de la maison' }).click();
   await expect(page.locator('#header-level')).toHaveText('Étage 1');
-  await expect(page.locator('#level-select option')).toHaveCount(2);
+  await expect(page.locator('[data-floor-direction=down]')).toBeVisible();
   await expect(inspector.getByLabel('Hauteur du sol')).toHaveValue('300');
   await inspector.getByLabel('Hauteur sous plafond').fill('240');
   await inspector.getByLabel('Hauteur sous plafond').press('Tab');
@@ -335,7 +337,7 @@ test('« Niveau » adds an upper floor walled like the ground floor, then undoes
   await page.locator('#undo-plan').click();
   await expect(inspector.getByLabel('Hauteur sous plafond')).toHaveValue('250');
   await page.locator('#undo-plan').click();
-  await expect(page.locator('#level-select option')).toHaveCount(1);
+  await expect(page.locator('#floor-navigation')).toBeHidden();
 });
 
 test('« Escalier » climbs to the floor above and opens its stairwell there', async ({ page }) => {
@@ -348,7 +350,7 @@ test('« Escalier » climbs to the floor above and opens its stairwell there', a
   await inspector.getByLabel('Hauteur du sol').fill('270');
   await inspector.getByLabel('Hauteur du sol').press('Tab');
   await expect(inspector.getByLabel('Hauteur du sol')).toHaveValue('270');
-  await page.locator('#level-select').selectOption('level-1');
+  await page.locator('[data-floor-direction=down]').click();
   await expect(page.locator('#header-level')).toHaveText('Rez-de-chaussée');
   // Page points are read from the wall tool's corners.
   await page.locator('#wall-tool').click();
@@ -398,7 +400,7 @@ test('« Escalier » climbs to the floor above and opens its stairwell there', a
   expect(turned.levels[1].floorVoids[0]).toHaveLength(6);
   await inspector.locator('[name="stairShape"]').selectOption({ label: 'Droit' });
   await expect(inspector.locator('[name="stairSide"]')).toHaveCount(0);
-  await page.locator('#level-select').selectOption({ label: 'Étage 1' });
+  await page.locator('[data-floor-direction=up]').click();
   await expect(page.locator('#header-level')).toHaveText('Étage 1');
   const event = page.waitForEvent('download');
   await page.locator('#export-project').click();

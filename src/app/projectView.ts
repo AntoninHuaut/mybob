@@ -1,7 +1,7 @@
 import type { HouseProject } from '../model/types';
 import type { ViewMode } from '../scene/viewer';
 import type { WallDisplay } from '../scene/wallCutaway';
-import { escapeHtml as esc, number } from '../ui/format';
+import { number } from '../ui/format';
 import { icon } from '../ui/icons';
 import { minimap } from '../ui/minimap';
 import {
@@ -88,9 +88,6 @@ export function loadProject(
   el('#received-banner').hidden = !received;
   applyNavigationPreferences();
   applyQuality();
-  el<HTMLSelectElement>('#level-select').innerHTML = p.levels
-    .map((l) => `<option value="${esc(l.id)}">${esc(l.name)}</option>`)
-    .join('');
   const removable = isImported(p.id);
   el<HTMLButtonElement>('#remove-project').disabled = !removable;
   el('#remove-project').title = removable
@@ -136,7 +133,6 @@ export function handleStairLevelChange() {
 function renderLevelChrome() {
   const level = app.viewer.level;
   el<HTMLInputElement>('#section-height').max = String(level.ceilingHeight);
-  el<HTMLSelectElement>('#level-select').value = level.id;
   el('#header-level').textContent = level.name;
   el('#room-count').textContent = String(level.rooms.length).padStart(2, '0');
   renderRooms();

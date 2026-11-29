@@ -501,6 +501,9 @@ dialog p {
     right: 66px;
     top: 13px;
   }
+  .view-controls {
+    width: min(100%, 440px);
+  }
   .view-switch {
     width: 100%;
     max-width: 440px;

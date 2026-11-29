@@ -37,7 +37,7 @@ import {
   wallToolKey,
 } from './wallDrawing';
 import { downloadProject, importProject, openRemoveProject } from './projectLibrary';
-import { loadLevel, loadProject } from './projectView';
+import { loadProject } from './projectView';
 import { chooseQuality, dismissStartCard, updateNavigationPreferences } from './preferences';
 import { adoptReceived, copyShareLink } from './shareLinkSync';
 import {
@@ -215,9 +215,6 @@ export function wireProjectControls() {
   });
   el<HTMLSelectElement>('#project-select').addEventListener('change', (event) =>
     loadProject((event.target as HTMLSelectElement).value),
-  );
-  el<HTMLSelectElement>('#level-select').addEventListener('change', (event) =>
-    loadLevel((event.target as HTMLSelectElement).value),
   );
   el('#export-project').addEventListener('click', downloadProject);
   el('#copy-link').addEventListener('click', () => void copyShareLink());

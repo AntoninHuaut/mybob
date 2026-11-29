@@ -54,16 +54,18 @@ test('a level change keeps the view, a project change resets it', async ({ page 
   await importHouse(page);
   await page.locator('[data-view=walk]').click();
   await expect(page.locator('#view-title')).toHaveText('Visite intérieure');
-  for (const level of ['upper-test', 'atelier-rdc', 'upper-test']) {
-    await page.locator('#level-select').selectOption(level);
-    await expect(page.locator('#level-select')).toHaveValue(level);
+  for (const direction of ['up', 'down', 'up']) {
+    await page.locator(`[data-floor-direction=${direction}]`).click();
+    await expect(page.locator('#header-level')).toHaveText(
+      direction === 'up' ? 'Upper test level' : 'Rez-de-chaussée',
+    );
     await expect(page.locator('#view-title')).toHaveText('Visite intérieure');
     await expect(page.locator('#viewport')).toHaveClass(/walking/);
     await expect(page.locator('[data-view=walk]')).toHaveAttribute('aria-pressed', 'true');
   }
   await page.locator('#view-exterior').click();
   await expect(page.locator('#view-title')).toHaveText('Extérieur');
-  await page.locator('#level-select').selectOption('atelier-rdc');
+  await page.locator('[data-floor-direction=down]').click();
   await expect(page.locator('#view-title')).toHaveText('Extérieur');
   await expect(page.locator('#view-exterior')).toHaveAttribute('aria-pressed', 'true');
   await page.locator('#project-select').selectOption('studio-demo');
