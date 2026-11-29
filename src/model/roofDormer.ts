@@ -157,15 +157,22 @@ function slopeUnder(level: Level, wall: Wall, inside: Point2, a: Point2, b: Poin
     (wall.end[1] - wall.start[1]) / wallLength(wall),
   ];
   const middle: Point2 = [(wall.start[0] + wall.end[0]) / 2, (wall.start[1] + wall.end[1]) / 2];
-  let best: { index: number; distance: number } | undefined;
+  let best: { index: number; distance: number; overlap: number } | undefined;
   (level.ceilingSlopes ?? []).forEach((slope, index) => {
     const length = Math.hypot(slope.end[0] - slope.start[0], slope.end[1] - slope.start[1]);
     const v = [(slope.end[0] - slope.start[0]) / length, (slope.end[1] - slope.start[1]) / length];
     if (Math.abs(u[0] * v[1] - u[1] * v[0]) > 1e-6 || slopeDistance(slope, inside) <= 0) return;
     const [from, to] = gapUnder(slope, a, b);
-    if (to - from < 0.1) return;
+    const overlap = to - from;
+    if (overlap < 0.1) return;
     const distance = Math.abs(slopeDistance(slope, middle));
-    if (distance < 1 && (!best || distance < best.distance)) best = { index, distance };
+    if (
+      distance < 1 &&
+      (!best ||
+        distance < best.distance - EPS ||
+        (Math.abs(distance - best.distance) <= EPS && overlap > best.overlap + EPS))
+    )
+      best = { index, distance, overlap };
   });
   return best?.index;
 }
