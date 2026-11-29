@@ -94,16 +94,25 @@ const along = (pan: Pan, p: Point2) => (pan.acrossZ ? p[0] : p[1]);
 const point = (pan: Pan, alongAt: number, acrossAt: number): Point2 =>
   pan.acrossZ ? [alongAt, acrossAt] : [acrossAt, alongAt];
 
-/** The top level's exterior wall whose outer face runs on the eave, under `alongAt`. */
+/** The first exterior wall facing the eave, under `alongAt`. */
 function eaveWall(level: Level, pan: Pan, alongAt: number, taken: Set<string>) {
-  return level.walls.find((w) => {
+  let nearest: { wall: Wall; setback: number } | undefined;
+  const generated = /^toit-\d+$/.test(pan.roof.id);
+  for (const w of level.walls) {
     if (!w.exterior || taken.has(w.id) || Math.abs(across(pan, w.start) - across(pan, w.end)) > EPS)
-      return false;
-    if (Math.abs(across(pan, w.start) + (pan.down * w.thickness) / 2 - pan.eave) > 0.01)
-      return false;
+      continue;
+    const front = across(pan, w.start) + (pan.down * w.thickness) / 2;
+    const setback = (pan.eave - front) * pan.down;
     const [lo, hi] = [along(pan, w.start), along(pan, w.end)].sort((a, b) => a - b);
-    return alongAt >= lo - EPS && alongAt <= hi + EPS;
-  });
+    if (alongAt < lo - EPS || alongAt > hi + EPS || setback < -0.01) continue;
+    if (setback > 0.01) {
+      if (!generated || (front - pan.ridge) * pan.down <= EPS) continue;
+      const sample = Math.max(lo + EPS, Math.min(hi - EPS, alongAt));
+      if (pointInOrOnPolygon(point(pan, sample, front + pan.down * 0.02), level.outline)) continue;
+    }
+    if (!nearest || setback < nearest.setback) nearest = { wall: w, setback };
+  }
+  return nearest?.wall;
 }
 
 const findWall = (project: HouseProject, id: string) =>
@@ -264,7 +273,8 @@ export function addDormer(project: HouseProject, shape: DormerShape, id: string)
     const p = point(pan, along(pan, shape.at), a);
     return roofFaceHeightAt(pan.roof.vertices, pan.face, p[0], p[1]);
   };
-  const frontHeight = heightAt(pan.eave);
+  const front = across(pan, wall.start) + (pan.down * t) / 2;
+  const frontHeight = heightAt(front);
   const ceiling = top.elevation + top.ceilingHeight;
   if (frontHeight > ceiling - 0.3)
     throw new Error(
@@ -292,7 +302,7 @@ export function addDormer(project: HouseProject, shape: DormerShape, id: string)
     throw new Error('Une ouverture du mur occupe la place de la lucarne : déplacez-la d’abord.');
 
   // Across: from the wall's inner face towards the ridge, until the roof clears the ceiling.
-  const inner = pan.eave - pan.down * t;
+  const inner = front - pan.down * t;
   const deepest = Math.abs(pan.ridge - inner) - 0.05;
   const shallowest = (ceiling - frontHeight) / pan.rise - t;
   if (shallowest > deepest)
@@ -310,7 +320,7 @@ export function addDormer(project: HouseProject, shape: DormerShape, id: string)
       `La lucarne doit être assez profonde pour que le toit passe au-dessus du plafond : au moins ${Math.ceil(Math.max(shallowest, MIN_DEPTH) * 100 - 1e-6)} cm.`,
     );
 
-  const outline = [point(pan, from, pan.eave), point(pan, to, inner - pan.down * depth)];
+  const outline = [point(pan, from, front), point(pan, to, inner - pan.down * depth)];
   for (const other of roofs.flatMap((r) => r.dormers ?? [])) {
     const taken = dormerOutline(project, other);
     if (taken && boxesOverlap(outline, taken))

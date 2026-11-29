@@ -14,6 +14,7 @@ import {
   deleteRoof,
   deleteRoofWindow,
   findRoofWindow,
+  DEFAULT_ROOF_OVERHANG,
   inferRoofSettings,
   placeRoofWindow,
   roofWindowOutline,
@@ -274,7 +275,8 @@ export function syncRoofEditing() {
   const window = selected ? findRoofWindow(project, selected) : undefined;
   const dormer = selected && !window ? dormerFields(project, selected) : undefined;
   if (!window && !dormer) selected = undefined;
-  const settings = inferRoofSettings(project.site);
+  const top = project.levels.reduce((a, b) => (a.elevation > b.elevation ? a : b));
+  const settings = inferRoofSettings(project.site, top.outline);
   const roofs = project.site?.roofs ?? [];
   inspector?.show(
     window
@@ -289,6 +291,7 @@ export function syncRoofEditing() {
               pitch: 40,
               ridge: 'auto',
               eave: defaultEave(project),
+              ...DEFAULT_ROOF_OVERHANG,
             },
             wings: roofs.length,
             place,

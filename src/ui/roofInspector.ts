@@ -124,6 +124,8 @@ export class RoofInspector {
       set('pitch', String(settings.pitch));
       set('ridge', settings.ridge);
       set('eave', centimetres(settings.eave));
+      set('eaveOverhang', centimetres(settings.eaveOverhang ?? 0));
+      set('gableOverhang', centimetres(settings.gableOverhang ?? 0));
       for (const place of ['window', 'dormer'])
         this.root
           .querySelector(`[data-action="place-${place}"]`)
@@ -168,8 +170,8 @@ export class RoofInspector {
       const change: Partial<RoofSettings> =
         name === 'pitch'
           ? { pitch: Number(value) }
-          : name === 'eave'
-            ? { eave: Number(value) / 100 }
+          : name === 'eave' || name === 'eaveOverhang' || name === 'gableOverhang'
+            ? { [name]: Number(value) / 100 }
             : { [name]: value };
       if (!panel.exists) this.draft = { ...this.draft!, ...change };
       else this.host.onSettings({ ...panel.settings, ...change });
@@ -190,7 +192,7 @@ function html(panel: RoofPanel) {
   const place = panel.exists
     ? `<p class="plan-inspector-value">Un clic sur un pan place :</p><div class="plan-inspector-choice" role="group" aria-label="Un clic sur un pan place"><button type="button" data-action="place-window" aria-pressed="${panel.place === 'window'}">Fenêtre de toit</button><button type="button" data-action="place-dormer" aria-pressed="${panel.place === 'dormer'}">Lucarne</button></div>`
     : '';
-  return `<form class="plan-inspector-form"><h2>Toit</h2>${place}<label>Type<select name="type">${options(Object.entries(ROOF_TYPES), panel.settings.type)}</select></label><label>Pente<span class="plan-inspector-unit"><input name="pitch" type="number" min="5" max="60" step="1"><span>°</span></span></label><label>Faîtage<select name="ridge">${options(RIDGES, panel.settings.ridge)}</select></label><label>Hauteur de l’égout<span class="plan-inspector-unit"><input name="eave" type="number" min="50" step="1"><span>cm</span></span></label>${note}<p role="alert" class="plan-inspector-error"></p>${
+  return `<form class="plan-inspector-form"><h2>Toit</h2>${place}<label>Type<select name="type">${options(Object.entries(ROOF_TYPES), panel.settings.type)}</select></label><label>Pente<span class="plan-inspector-unit"><input name="pitch" type="number" min="5" max="60" step="1"><span>°</span></span></label><label>Faîtage<select name="ridge">${options(RIDGES, panel.settings.ridge)}</select></label><label>Hauteur de l’égout<span class="plan-inspector-unit"><input name="eave" type="number" min="50" step="1"><span>cm</span></span></label><label>Débord côté gouttière<span class="plan-inspector-unit"><input name="eaveOverhang" type="number" min="0" step="1"><span>cm</span></span></label><label>Débord sur pignons<span class="plan-inspector-unit"><input name="gableOverhang" type="number" min="0" step="1"><span>cm</span></span></label>${note}<p role="alert" class="plan-inspector-error"></p>${
     panel.exists
       ? `<button type="button" class="text-button" data-action="delete-roof">Supprimer le toit</button>`
       : `<button type="button" class="primary-button" data-action="add-roof">Ajouter un toit</button>`

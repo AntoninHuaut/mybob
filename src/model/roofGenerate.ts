@@ -43,7 +43,11 @@ export interface RoofSettings {
   ridge: RidgeAxis | 'auto';
   /** Eave height above the ground floor, in metres. */
   eave: number;
+  eaveOverhang?: number;
+  gableOverhang?: number;
 }
+
+export const DEFAULT_ROOF_OVERHANG = { eaveOverhang: 0.4, gableOverhang: 0.2 };
 
 /** A common roof window, 78 × 98 cm. */
 export const ROOF_WINDOW_SIZE = { width: 0.78, height: 0.98 };
@@ -154,6 +158,8 @@ function wingRoof(
   slope: number,
   eave: number,
   ends: [End, End],
+  eaveOverhang: number,
+  endOverhang: [number, number],
 ): SiteRoof {
   const [u0, u1, v0, v1] = axis === 'x' ? [r.x0, r.x1, r.z0, r.z1] : [r.z0, r.z1, r.x0, r.x1];
   const point = (u: number, v: number, y: number): [number, number, number] =>
@@ -171,12 +177,21 @@ function wingRoof(
   };
   const faces: number[][] = [];
   const gables: number[][] = [];
+  const [coverStart, coverEnd] = [u0 - endOverhang[0], u1 + endOverhang[1]];
+  const [near, far] = [v0 - eaveOverhang, v1 + eaveOverhang];
+  const low = eave - eaveOverhang * slope;
   if (type === 'shed') {
     // The high side is the top or left side of the plan.
     const top = eave + (v1 - v0) * slope;
     const [a, b, c, d] = [at(u0, v0, top), at(u1, v0, top), at(u1, v1, eave), at(u0, v1, eave)];
     const [a0, b0] = [at(u0, v0, eave), at(u1, v0, eave)];
-    faces.push([a, b, c, d]);
+    const high = top + eaveOverhang * slope;
+    faces.push([
+      at(coverStart, near, high),
+      at(coverEnd, near, high),
+      at(coverEnd, far, low),
+      at(coverStart, far, low),
+    ]);
     gables.push([a0, b0, b, a], [d, a0, a], [c, b, b0]);
     return { id, vertices, faces, gables };
   }
@@ -188,14 +203,20 @@ function wingRoof(
   if (r1 < r0 - EPS) throw new Error('Cette aile est trop courte pour un toit à 4 pans.');
   const [a, b, c, d] = [at(u0, v0, eave), at(u1, v0, eave), at(u1, v1, eave), at(u0, v1, eave)];
   const [p, q] = [at(r0, vm, top), at(r1, vm, top)];
+  const [aa, bb, cc, dd] = [
+    at(coverStart, near, low),
+    at(coverEnd, near, low),
+    at(coverEnd, far, low),
+    at(coverStart, far, low),
+  ];
+  const pp = ends[0] === 'gable' ? at(coverStart, vm, top) : p;
+  const qq = ends[1] === 'gable' ? at(coverEnd, vm, top) : q;
   const strip = (face: number[]) => face.filter((v, i) => face.indexOf(v) === i);
-  faces.push(strip([a, b, q, p]), strip([c, d, p, q]));
-  for (const [end, face] of [
-    [ends[0], [d, a, p]],
-    [ends[1], [b, c, q]],
-  ] as const)
-    if (end === 'hip') faces.push([...face]);
-    else if (end === 'gable') gables.push([...face]);
+  faces.push(strip([aa, bb, qq, pp]), strip([cc, dd, pp, qq]));
+  if (ends[0] === 'hip') faces.push([dd, aa, p]);
+  else if (ends[0] === 'gable') gables.push([d, a, p]);
+  if (ends[1] === 'hip') faces.push([bb, cc, q]);
+  else if (ends[1] === 'gable') gables.push([b, c, q]);
   return { id, vertices, faces, gables };
 }
 
@@ -208,7 +229,12 @@ export function generateRoofs(outline: Point2[], settings: RoofSettings): SiteRo
   if (!(settings.pitch >= 5 && settings.pitch <= 60))
     throw new Error('La pente doit être comprise entre 5 et 60°.');
   if (!(settings.eave > 0)) throw new Error('La hauteur de l’égout doit être positive.');
+  const { eaveOverhang = 0, gableOverhang = 0 } = settings;
+  if (![eaveOverhang, gableOverhang].every((size) => Number.isFinite(size) && size >= 0))
+    throw new Error('Le débord de toit doit être positif ou nul.');
   const slope = Math.tan((settings.pitch * Math.PI) / 180);
+  if (eaveOverhang * slope > settings.eave)
+    throw new Error('Le débord côté gouttière doit rester au-dessus du sol.');
   const rects = splitIntoRectangles(outline);
   if (settings.type === 'shed' && rects.length > 1)
     throw new Error('Un toit à 1 pan se pose sur un contour rectangulaire.');
@@ -278,24 +304,41 @@ export function generateRoofs(outline: Point2[], settings: RoofSettings): SiteRo
     const hips = wingEnds.filter((e) => e === 'hip').length;
     if (hips && length < (hips * width) / 2 - EPS)
       wingEnds = wingEnds.map((e) => (e === 'hip' ? 'gable' : e)) as [End, End];
+    const endOverhang = wingEnds.map((end) =>
+      end === 'open' ? 0 : end === 'hip' ? eaveOverhang : gableOverhang,
+    ) as [number, number];
     roofs.push(
-      wingRoof(`${ROOF_ID}-${n + 1}`, r, axis, settings.type, slope, settings.eave, wingEnds),
+      wingRoof(
+        `${ROOF_ID}-${n + 1}`,
+        r,
+        axis,
+        settings.type,
+        slope,
+        settings.eave,
+        wingEnds,
+        eaveOverhang,
+        endOverhang,
+      ),
     );
   }
   return roofs;
 }
 
 /** The settings a roof was built with, read back from its geometry. */
-export function inferRoofSettings(site: ProjectSite | undefined): RoofSettings | undefined {
+export function inferRoofSettings(
+  site: ProjectSite | undefined,
+  outline?: Point2[],
+): RoofSettings | undefined {
   const roofs = site?.roofs ?? [];
   if (!roofs.length) return;
-  const eave = Math.min(...roofs.flatMap((r) => r.vertices.map((v) => v[1])));
+  let eave = Math.min(...roofs.flatMap((r) => r.vertices.map((v) => v[1])));
   const footprint = (r: SiteRoof) => {
     const xs = r.vertices.map((v) => v[0]);
     const zs = r.vertices.map((v) => v[2]);
     return (Math.max(...xs) - Math.min(...xs)) * (Math.max(...zs) - Math.min(...zs));
   };
-  const main = [...roofs].sort((a, b) => footprint(b) - footprint(a))[0];
+  const generated = roofs[0].id === `${ROOF_ID}-1`;
+  const main = generated ? roofs[0] : [...roofs].sort((a, b) => footprint(b) - footprint(a))[0];
   let pitch = 45;
   const sloped: number[][] = [];
   for (const face of main.faces) {
@@ -313,8 +356,42 @@ export function inferRoofSettings(site: ProjectSite | undefined): RoofSettings |
   const peak = Math.max(...main.vertices.map((v) => v[1]));
   const high = main.vertices.filter((v) => peak - v[1] < 1e-3);
   const [first, last] = [high[0], high.at(-1)!];
-  const ridge: RidgeAxis = Math.abs(last[0] - first[0]) >= Math.abs(last[2] - first[2]) ? 'x' : 'z';
-  return { type, pitch: Math.round(pitch * 10) / 10, ridge, eave };
+  const plane = sloped[0] && facePlane(sloped[0].map((i) => main.vertices[i]));
+  const ridge: RidgeAxis =
+    generated && plane
+      ? Math.abs(plane.cz) > Math.abs(plane.cx)
+        ? 'x'
+        : 'z'
+      : Math.abs(last[0] - first[0]) >= Math.abs(last[2] - first[2])
+        ? 'x'
+        : 'z';
+  let eaveOverhang = 0;
+  let gableOverhang = 0;
+  const round = (value: number) => Math.round(value * 1e9) / 1e9;
+  if (generated && outline) {
+    // An edited outline can stop matching a roof that was generated before the edit.
+    let rect: Rect | undefined;
+    try {
+      [rect] = splitIntoRectangles(outline);
+    } catch {
+      return { type, pitch: round(pitch), ridge, eave, eaveOverhang, gableOverhang };
+    }
+    if (!rect) return { type, pitch: round(pitch), ridge, eave, eaveOverhang, gableOverhang };
+    const { x0, x1, z0, z1 } = rect;
+    const excess = (axis: RidgeAxis) => {
+      const coords = main.faces.flatMap((face) =>
+        face.map((i) => main.vertices[i][axis === 'x' ? 0 : 2]),
+      );
+      const [lo, hi] = axis === 'x' ? [x0, x1] : [z0, z1];
+      const before = lo - Math.min(...coords);
+      const after = Math.max(...coords) - hi;
+      return Math.abs(before - after) < 0.002 ? Math.max(0, round((before + after) / 2)) : 0;
+    };
+    eaveOverhang = excess(ridge === 'x' ? 'z' : 'x');
+    if (type !== 'hip') gableOverhang = excess(ridge);
+    eave = round(eave + eaveOverhang * Math.tan((pitch * Math.PI) / 180));
+  }
+  return { type, pitch: round(pitch), ridge, eave, eaveOverhang, gableOverhang };
 }
 
 /**
@@ -507,7 +584,11 @@ export function buildRoof(project: HouseProject, settings: RoofSettings): RoofRe
       host.windows = [...(host.windows ?? []), window];
     else dropped++;
   }
-  const slopes = deriveCeilingSlopes(top, roofs, settings);
+  const structuralRoofs =
+    settings.eaveOverhang || settings.gableOverhang
+      ? generateRoofs(top.outline, { ...settings, eaveOverhang: 0, gableOverhang: 0 })
+      : roofs;
+  const slopes = deriveCeilingSlopes(top, structuralRoofs, settings);
   const levels = base.levels.map((level) => {
     if (level !== top) return level;
     const { ceilingSlopes: _, ...rest } = level;
