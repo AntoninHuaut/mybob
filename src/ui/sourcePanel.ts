@@ -1,14 +1,14 @@
-import type { HouseProject, Room } from '../model/types';
-import { polygonArea } from '../model/geometry';
+import type { HouseProject, Level, Room } from '../model/types';
+import { headroom } from '../model/ceiling';
 import { area, escapeHtml as esc } from './format';
 
 /** A gap under this threshold is not significant at the scale of a plan. */
 export const AREA_GAP_TOLERANCE = 0.1;
 
 /** Gap between the reconstructed area and the one stated on the plan, in square metres. */
-export function areaGap(room: Room): number | undefined {
+export function areaGap(room: Room, reconstructed: number): number | undefined {
   if (room.planArea === undefined) return undefined;
-  return polygonArea(room.polygon) - room.planArea;
+  return reconstructed - room.planArea;
 }
 
 /** « équivalent » rather than a noisy figure when the gap fits within the tolerance. */
@@ -18,16 +18,18 @@ export function gapLabel(gap: number | undefined): string {
   return `${gap > 0 ? '+' : '−'}${area(Math.abs(gap))}`;
 }
 
-function areaTableHtml(rooms: Room[]): string {
+function areaTableHtml(level: Level): string {
+  const rooms = level.rooms;
   const compared = rooms.some((room) => room.planArea !== undefined);
   const head = compared
     ? '<tr><th>Pièce</th><th>Au plan</th><th>Reconstruite</th><th>Écart</th></tr>'
     : '<tr><th>Pièce</th><th>Reconstruite</th></tr>';
   const rows = rooms
     .map((room) => {
-      const reconstructed = area(polygonArea(room.polygon));
+      const measured = headroom(level, room).area;
+      const reconstructed = area(measured);
       if (!compared) return `<tr><td>${esc(room.name)}</td><td>${reconstructed}</td></tr>`;
-      const gap = areaGap(room);
+      const gap = areaGap(room, measured);
       const differs = gap !== undefined && Math.abs(gap) > AREA_GAP_TOLERANCE;
       const declared = room.planArea === undefined ? '—' : area(room.planArea);
       return `<tr><td>${esc(room.name)}</td><td>${declared}</td><td>${reconstructed}</td><td class="area-gap${differs ? ' differs' : ''}">${gapLabel(gap)}</td></tr>`;
@@ -40,13 +42,16 @@ function areaTableHtml(rooms: Room[]): string {
  * Content of « Plans et précision ». Areas come first: that is what you come to
  * check, and the document notes stay available below.
  */
-export function sourceDialogHtml(project: HouseProject, rooms: Room[]): string {
-  const compared = rooms.some((room) => room.planArea !== undefined);
+export function sourceDialogHtml(project: HouseProject, level: Level): string {
+  const compared = level.rooms.some((room) => room.planArea !== undefined);
+  const headroomNote = level.ceilingSlopes?.length
+    ? ' Surface reconstruite sous au moins 1,80 m de plafond.'
+    : '';
   const caveat = compared
     ? 'Écart = reconstruite moins annoncée au plan. Contours enregistrés, pas un relevé sur chantier.'
     : 'Ce projet n’annonce pas de surface au plan : seule la surface reconstruite est affichée.';
   const site = project.site
     ? `<h3>Terrain et extérieur</h3><ul class="source-notes">${project.site.notes.map((note) => `<li>${esc(note)}</li>`).join('')}</ul>`
     : '';
-  return `<h2>Les dimensions d’abord.</h2><p class="source-title">${esc(project.source.title)}${project.source.date ? ` · ${esc(project.source.date)}` : ''}</p><span class="status-pill">${esc(project.source.status)}</span><h3>Surfaces : plan et reconstruction</h3>${areaTableHtml(rooms)}<p class="area-note">${caveat}</p><h3>Ce que dit le document</h3><ul class="source-notes">${project.source.notes.map((note) => `<li>${esc(note)}</li>`).join('')}</ul>${site}`;
+  return `<h2>Les dimensions d’abord.</h2><p class="source-title">${esc(project.source.title)}${project.source.date ? ` · ${esc(project.source.date)}` : ''}</p><span class="status-pill">${esc(project.source.status)}</span><h3>Surfaces : plan et reconstruction</h3>${areaTableHtml(level)}<p class="area-note">${caveat}${headroomNote}</p><h3>Ce que dit le document</h3><ul class="source-notes">${project.source.notes.map((note) => `<li>${esc(note)}</li>`).join('')}</ul>${site}`;
 }

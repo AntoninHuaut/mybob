@@ -153,6 +153,15 @@ test('on an L, a dormer opens every piece of the slope it stands on', () => {
   );
   const settings: RoofSettings = { type: 'gable', pitch: 45, ridge: 'auto', eave: 1.2 };
   const start = buildRoof({ ...project, levels: [ground] }, settings).project;
+  const level = top(start);
+  const parallel = level.ceilingSlopes!.find((s) => s.id.startsWith('rampant-1-sud'))!;
+  level.ceilingSlopes!.unshift({
+    ...parallel,
+    id: 'other-eave',
+    start: [parallel.start[0] - 20, parallel.start[1]],
+    end: [parallel.end[0] - 20, parallel.end[1]],
+    extent: parallel.extent!.map(([x, z]) => [x - 20, z]),
+  });
   const placed = placeDormer(start, [7, 5], 'lucarne');
   validateProject(placed);
   // The main south face comes as two pieces, beside the wing and away from it.

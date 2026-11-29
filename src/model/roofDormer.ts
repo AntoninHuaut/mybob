@@ -151,7 +151,7 @@ export function boxesOverlap(a: Point2[], b: Point2[]) {
 }
 
 /** The level's slope under a dormer: parallel to its back wall, rising over it, the nearest. */
-function slopeUnder(level: Level, wall: Wall, inside: Point2) {
+function slopeUnder(level: Level, wall: Wall, inside: Point2, a: Point2, b: Point2) {
   const u: Point2 = [
     (wall.end[0] - wall.start[0]) / wallLength(wall),
     (wall.end[1] - wall.start[1]) / wallLength(wall),
@@ -162,6 +162,8 @@ function slopeUnder(level: Level, wall: Wall, inside: Point2) {
     const length = Math.hypot(slope.end[0] - slope.start[0], slope.end[1] - slope.start[1]);
     const v = [(slope.end[0] - slope.start[0]) / length, (slope.end[1] - slope.start[1]) / length];
     if (Math.abs(u[0] * v[1] - u[1] * v[0]) > 1e-6 || slopeDistance(slope, inside) <= 0) return;
+    const [from, to] = gapUnder(slope, a, b);
+    if (to - from < 0.1) return;
     const distance = Math.abs(slopeDistance(slope, middle));
     if (distance < 1 && (!best || distance < best.distance)) best = { index, distance };
   });
@@ -183,11 +185,12 @@ function gapUnder(slope: CeilingSlope, a: Point2, b: Point2): [number, number] {
 function withGap(level: Level, wall: Wall, dormer: RoofDormer, open: boolean): Level {
   const { acrossZ, nearer, back, sides } = dormerFrame(wall, dormer);
   const at = (s: number, a: number): Point2 => (acrossZ ? [s, a] : [a, s]);
-  const index = slopeUnder(level, wall, at((sides[0] + sides[1]) / 2, (nearer + back) / 2));
+  const a = at(sides[0], nearer);
+  const b = at(sides[1], nearer);
+  const index = slopeUnder(level, wall, at((sides[0] + sides[1]) / 2, (nearer + back) / 2), a, b);
   if (index === undefined) return level;
   const found = level.ceilingSlopes![index];
-  const gap = gapUnder(found, at(sides[0], nearer), at(sides[1], nearer));
-  if (open && gap[1] - gap[0] < 0.1) return level;
+  const gap = gapUnder(found, a, b);
   const near = (p: Point2, q: Point2) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 1e-6;
   const withChange = (slope: CeilingSlope): CeilingSlope => {
     let gaps = slope.gaps ?? [];

@@ -286,6 +286,14 @@ function lowerBy(piece: CeilingPiece, slope: CeilingSlope): CeilingPiece[] {
       continue;
     }
     const difference = minus(plane, piece.plane);
+    if (
+      Math.abs(difference.c) < 1e-10 &&
+      Math.abs(difference.cx) < 1e-10 &&
+      Math.abs(difference.cz) < 1e-10
+    ) {
+      result.push({ polygon: strip.polygon, plane: piece.plane });
+      continue;
+    }
     const lower = clip(strip.polygon, difference);
     const upper = clip(strip.polygon, negate(difference));
     if (lower.length >= 3 && Math.abs(area(lower)) > 1e-10) result.push({ polygon: lower, plane });

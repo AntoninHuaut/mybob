@@ -339,7 +339,7 @@ export function wireViewportControls() {
   });
   el('#close-start-card').addEventListener('click', dismissStartCard);
   el('#source-info').addEventListener('click', () => {
-    openDialog('PLANS & PRÉCISION', sourceDialogHtml(app.current, viewer.level.rooms));
+    openDialog('PLANS & PRÉCISION', sourceDialogHtml(app.current, viewer.level));
   });
   const dialog = el<HTMLDialogElement>('#info-dialog');
   el('#close-dialog').addEventListener('click', () => dialog.close());
