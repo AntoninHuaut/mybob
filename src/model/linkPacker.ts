@@ -122,11 +122,11 @@ const FURNITURE_KIND_ORDER: FurnitureKind[] = [
   'shower',
   'bathtub',
   'vanity',
+  'kitchen',
+  'stool',
   'wood-stove',
   'pellet-stove',
   'fireplace',
-  'kitchen',
-  'stool',
 ];
 
 const enumInt = <T extends string>(list: readonly T[], value: T): number => {

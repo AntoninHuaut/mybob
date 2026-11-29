@@ -19,7 +19,7 @@ import { app } from './state';
 let active = false;
 let selected: string | undefined;
 let pressed: Point2 | undefined;
-let panelKey = '';
+let panelId: string | undefined;
 
 export const flueToolActive = () => active;
 export function setFlueTool(enabled: boolean) {
@@ -100,9 +100,8 @@ export function syncFlueEditing() {
   const flue =
     project && fluesThrough(project, app.viewer.level).find((item) => item.id === selected);
   panel.hidden = !flue;
-  const key = JSON.stringify(flue) ?? '';
-  if (key !== panelKey) {
-    panelKey = key;
+  if (flue?.id !== panelId) {
+    panelId = flue?.id;
     panel.innerHTML = flue
       ? `<div class="plan-inspector-form"><h2>Conduit</h2>${Object.entries(FLUE_FIELDS)
           .map(
@@ -116,12 +115,17 @@ export function syncFlueEditing() {
         input.onchange = () => {
           const field = input.name as FlueField;
           edit((current) => updateFlue(current, flue.id, field, input.valueAsNumber / 100));
-          if (input.isConnected) input.value = String(flue[field] * 100);
+          const saved = currentProject()?.flues?.find((item) => item.id === flue.id);
+          if (saved && input.isConnected) input.value = String(saved[field] * 100);
         };
       panel.querySelector('button')!.onclick = () =>
         edit((current) => removeFlue(current, flue.id));
     }
   }
+  if (flue)
+    for (const input of panel.querySelectorAll('input'))
+      if (input !== document.activeElement)
+        input.value = String(flue[input.name as FlueField] * 100);
   renderFlueEditing();
 }
 
