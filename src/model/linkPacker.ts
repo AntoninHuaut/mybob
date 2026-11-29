@@ -54,7 +54,7 @@ export interface UnpackedShare {
  * (openings without a leaf). Revision 16: quarter-turn stairs. Revision 17: the extent of a
  * sloping ceiling part.
  */
-export const LINK_PACK_VERSION = 17;
+export const LINK_PACK_VERSION = 18;
 
 const TURN_KINDS: QuarterTurn['kind'][] = ['winders', 'landing'];
 const TURN_SIDES: QuarterTurn['side'][] = ['left', 'right'];
@@ -122,6 +122,9 @@ const FURNITURE_KIND_ORDER: FurnitureKind[] = [
   'shower',
   'bathtub',
   'vanity',
+  'wood-stove',
+  'pellet-stove',
+  'fireplace',
   'kitchen',
   'stool',
 ];
@@ -586,6 +589,16 @@ export function packShareDocument(document: ShareDocument): Uint8Array {
     );
     if (activeIndex < 0) throw new LinkPackError('Variante active introuvable.');
     packer.u(activeIndex);
+  }
+  packer.u(document.flues?.length ?? 0);
+  for (const flue of document.flues ?? []) {
+    packer.str(flue.id);
+    packer.str(flue.levelId);
+    packer.point(flue.position);
+    packer.mm(flue.diameter);
+    packer.mm(flue.casing);
+    packer.mm(flue.stack);
+    packer.mm(flue.aboveRidge);
   }
   const body = packer.bytes();
   const sealed = new Uint8Array(body.length + 4);
@@ -1141,6 +1154,19 @@ export function unpackShareDocument(data: Uint8Array): ShareDocument {
       levels: structuredClone(variants[activeIndex].levels),
       variants: { version: 1, activeId: variants[activeIndex].id, variants },
     };
+  }
+  if (version >= 18) {
+    const count = reader.count(20);
+    if (count)
+      project.flues = Array.from({ length: count }, () => ({
+        id: reader.str(),
+        levelId: reader.str(),
+        position: reader.point(),
+        diameter: reader.mm(),
+        casing: reader.mm(),
+        stack: reader.mm(),
+        aboveRidge: reader.mm(),
+      }));
   }
   reader.end();
   return project;

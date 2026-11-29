@@ -231,6 +231,7 @@ export function wireProjectControls() {
   el('#place-window').addEventListener('click', () => setPlanTool('window'));
   el('#level-panel').addEventListener('click', showLevelPanel);
   el('#place-stair').addEventListener('click', () => setPlanTool('stair'));
+  el('#flue-tool').addEventListener('click', () => setPlanTool('flue'));
   el('#roof-tool').addEventListener('click', () => setPlanTool('roof'));
   el('#opening-options').addEventListener('click', (event) => {
     const type = (event.target as HTMLElement).closest<HTMLElement>('[data-opening-type]')?.dataset

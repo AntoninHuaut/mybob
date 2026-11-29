@@ -211,6 +211,16 @@ export interface SolarSettings {
   /** Optional selected solar instant, serialized by Date.toISOString(). */
   instant?: string;
 }
+export interface Flue {
+  id: string;
+  levelId: string;
+  position: Point2;
+  diameter: number;
+  casing: number;
+  stack: number;
+  aboveRidge: number;
+}
+
 export interface HouseProject {
   schemaVersion: 1;
   id: string;
@@ -218,6 +228,7 @@ export interface HouseProject {
   description: string;
   units: 'm';
   site?: ProjectSite;
+  flues?: Flue[];
   /** User-supplied geographic/orientation settings; absent unless configured. */
   solar?: SolarSettings;
   finishes?: {

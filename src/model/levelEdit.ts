@@ -150,7 +150,13 @@ export function updateLevel(project: HouseProject, levelId: string, change: Leve
 export function deleteLevel(project: HouseProject, levelId: string): HouseProject {
   if (project.levels.length < 2) throw new Error('La maison garde au moins un niveau.');
   if (!project.levels.some((l) => l.id === levelId)) throw new Error('Ce niveau n’existe plus.');
-  return { ...project, levels: syncStairs(project.levels.filter((l) => l.id !== levelId)) };
+  const { flues, ...rest } = project;
+  const remaining = flues?.filter((flue) => flue.levelId !== levelId);
+  return {
+    ...rest,
+    levels: syncStairs(project.levels.filter((l) => l.id !== levelId)),
+    ...(remaining?.length ? { flues: remaining } : {}),
+  };
 }
 
 export type Finishes = NonNullable<HouseProject['finishes']>;

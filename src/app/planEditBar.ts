@@ -2,6 +2,7 @@ import { userMessage } from '../errorMessage';
 import { OPENING_CATALOGUE, type OpeningFamily, type OpeningType } from '../model/openingCatalogue';
 import { planHint, planHintHtml, siteHint, type PlanNotice, type PlanTool } from '../ui/planHint';
 import { activeButton, el, toast } from './dom';
+import { fluePointer, flueToolActive, setFlueTool, syncFlueEditing } from './flueEditing';
 import { planHistory, restorePlanEdit } from './planHistory';
 import { findProject, isImported } from './projectLibrary';
 import {
@@ -83,19 +84,22 @@ export function togglePlanEditBar() {
 }
 
 export const planTool = (): PlanTool =>
-  wallToolActive()
-    ? 'wall'
-    : roofToolActive()
-      ? 'roof'
-      : placingStairOn()
-        ? 'stair'
-        : (placingOpening() ?? 'select');
+  flueToolActive()
+    ? 'flue'
+    : wallToolActive()
+      ? 'wall'
+      : roofToolActive()
+        ? 'roof'
+        : placingStairOn()
+          ? 'stair'
+          : (placingOpening() ?? 'select');
 
 /** One tool at a time takes the Plan clicks; Sélection is the resting one. */
 export function setPlanTool(tool: PlanTool) {
   if (!editableProject()) return;
   notice = undefined;
   setStairTool(false);
+  setFlueTool(tool === 'flue');
   setRoofTool(tool === 'roof');
   if (tool === 'wall') {
     setPlacing(undefined);
@@ -189,6 +193,7 @@ export function syncPlanEditBar() {
   activeButton('#place-window', tool === 'window');
   activeButton('#level-panel', levelPanelOpen());
   activeButton('#place-stair', tool === 'stair');
+  activeButton('#flue-tool', tool === 'flue');
   activeButton('#roof-tool', tool === 'roof');
   el('#wall-options').hidden = tool !== 'wall';
   el('#opening-options').hidden = tool !== 'door' && tool !== 'window';
@@ -206,7 +211,9 @@ export function syncPlanEditBar() {
         ? wallPointer
         : tool === 'roof'
           ? roofPointer
-          : selectionPointer
+          : tool === 'flue'
+            ? fluePointer
+            : selectionPointer
       : siteEditOpen()
         ? sitePointer
         : undefined;
@@ -215,6 +222,7 @@ export function syncPlanEditBar() {
   renderWallDraft();
   syncPlanSelection();
   syncRoofEditing();
+  syncFlueEditing();
   renderPlanHint();
   if (!project) return;
   const { walls } = app.viewer.level;
@@ -222,6 +230,7 @@ export function syncPlanEditBar() {
   for (const kind of ['door', 'window', 'stair'] as const)
     el<HTMLButtonElement>(`#place-${kind}`).disabled = !walls.length;
   el<HTMLButtonElement>('#roof-tool').disabled = !walls.length;
+  el<HTMLButtonElement>('#flue-tool').disabled = !walls.length;
   el<HTMLButtonElement>('#undo-plan').disabled = !history.undo.length;
   el<HTMLButtonElement>('#redo-plan').disabled = !history.redo.length;
 }

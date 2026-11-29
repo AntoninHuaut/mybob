@@ -533,6 +533,8 @@ export class HouseViewer {
       levelAbove(project, level)?.floorVoids ?? [],
       roofWindowWells(project, level),
       stairsDown(project, level),
+      true,
+      project,
     );
   }
 
@@ -1238,6 +1240,7 @@ export class HouseViewer {
         roofWindowWells(project, other),
         stairsDown(project, other),
         false,
+        project,
       );
       for (const mesh of house.root.getChildMeshes()) {
         mesh.isPickable = false;

@@ -1,7 +1,7 @@
 import { escapeHtml } from './format';
 
 /** The « Modifier le plan » tool that receives Plan clicks. */
-export type PlanTool = 'select' | 'wall' | 'door' | 'window' | 'stair' | 'roof';
+export type PlanTool = 'select' | 'wall' | 'door' | 'window' | 'stair' | 'roof' | 'flue';
 
 export interface PlanHintState {
   tool: PlanTool;
@@ -79,6 +79,11 @@ export function planHint(state: PlanHintState): PlanHint {
       ],
     };
   }
+  if (state.tool === 'flue')
+    return {
+      text: 'Cliquez pour placer un conduit ou sélectionner un conduit existant.',
+      keys: [['Échap', 'Sélection']],
+    };
   if (state.tool === 'stair')
     return {
       text: 'Cliquez où commence la première marche : l’escalier monte vers la droite jusqu’à l’étage du dessus. Tournez-le ensuite dans le panneau.',
