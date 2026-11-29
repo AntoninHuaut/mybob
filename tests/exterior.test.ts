@@ -932,6 +932,9 @@ test('face UVs are metres along the eave and up the slope, whatever the face', (
   near(along[1], eave[1]);
   near(ridge[1] - eave[1], 4 / Math.cos(Math.PI / 6));
   near(ridge[0], eave[0]);
+  // Courses on equal-pitch faces meet at a roof seam, even away from the origin.
+  const seam: [number, number, number] = [7, 4, 2];
+  near(planeUv(seam, normal)[1], planeUv(seam, [normal[2], normal[1], 0])[1]);
   // The opposite normal gives the same slope: the winding of a face does not matter.
   const flipped = planeUv(
     [2, 3 + Math.tan(Math.PI / 6) * 4, 4],
