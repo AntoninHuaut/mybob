@@ -2,6 +2,7 @@ import { UniversalCamera } from '@babylonjs/core/Cameras/universalCamera';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Scene } from '@babylonjs/core/scene';
 import type { Level, ProjectSite } from '../model/types';
+import { ceilingHeightAt } from '../model/ceiling';
 import { floorElevationAt, groundElevationAt } from '../model/geometry';
 import { cameraYaw, walkMovement } from './coordinates';
 import { pointInPolygon } from '../model/geometry';
@@ -42,6 +43,20 @@ export function prepareWalkStep(
 ) {
   camera.applyGravity = true;
   if (movement.lengthSquared() < 0.0000001) return;
+  if (level.ceilingSlopes?.length) {
+    const current: [number, number] = [camera.position.x, camera.position.z];
+    const target: [number, number] = [current[0] + movement.x, current[1] + movement.z];
+    if (pointInPolygon(target, level.outline)) {
+      const eyeHeight = camera.metadata?.eyeHeight ?? EYE_HEIGHT;
+      const clearance = (at: [number, number]) =>
+        level.elevation + ceilingHeightAt(level, at) - groundElevationAt(level, site, at);
+      const targetClearance = clearance(target);
+      if (targetClearance < eyeHeight + camera.minZ && targetClearance < clearance(current)) {
+        movement.setAll(0);
+        return;
+      }
+    }
+  }
   const direction = movement.clone();
   direction.y = 0;
   direction.normalize();
