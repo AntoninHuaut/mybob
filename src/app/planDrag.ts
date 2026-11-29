@@ -1,10 +1,11 @@
 import { getBuildingPlacementIssues } from '../furniture/placement';
 import { footprint } from '../furniture/model';
 import { userMessage } from '../errorMessage';
-import { alongWall, polygonArea, wallLength } from '../model/geometry';
+import { alongWall, polygonArea, polygonInsidePolygon, wallLength } from '../model/geometry';
 import { moveCorner, moveOpening, moveWall, pickPlan, type PlanSelection } from '../model/planEdit';
 import { updateStair } from '../model/stairEdit';
 import { stairFootprint } from '../model/stairGeometry';
+import { levelAbove } from '../model/stairs';
 import type { Level, Point2, Stair, Wall } from '../model/types';
 import { GRID_STEPS_PER_METRE, snapDraftPoint } from '../model/wallDraft';
 import { area, centimetres, escapeHtml } from '../ui/format';
@@ -144,6 +145,9 @@ export function moveDrag(at: Point2, event: PointerEvent, tolerance: number) {
   }
   try {
     const next = apply(level);
+    const upper = stair && levelAbove(app.current, level);
+    if (stair && upper && !polygonInsidePolygon(stairFootprint(stair), upper.outline))
+      throw new Error('La trémie doit rester dans le contour du niveau supérieur.');
     const furniture = opening ? none() : blockedFurniture(next);
     preview = { level: next, apply, walls, opening, stair, furniture };
   } catch (error) {
