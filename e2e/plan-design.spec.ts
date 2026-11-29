@@ -322,9 +322,9 @@ test('« Escalier » climbs to the floor above and opens its stairwell there', a
   // Page points are read from the wall tool's corners.
   await page.locator('#wall-tool').click();
   const foot = await pagePoint(page, [x0 + 0.3, z0 + 1.6]);
-  const stairMiddle = await pagePoint(page, [x0 + 2, z0 + 1.6]);
-  const stairShift = await pagePoint(page, [x0 + 2, z0 + 1.8]);
-  const outside = await pagePoint(page, [x0 + 2, z0 + 2.95]);
+  const stairMiddle = await pagePoint(page, [x0 + 1.1, z0 + 1.6]);
+  const stairShift = await pagePoint(page, [x0 + 1.1, z0 + 1.8]);
+  const outside = await pagePoint(page, [x0 + 1.1, z0 + 2.95]);
   await page.locator('#place-stair').click();
   await expect(page.locator('#plan-hint')).toContainText('première marche');
   await clickPlan(page, foot);
