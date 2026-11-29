@@ -342,7 +342,7 @@ test('the share link carries a slope’s extent, and links from before extents s
   // A revision-16 link: the same pack without the extent's point count.
   const plain = studio();
   plain.levels[0].ceilingSlopes = [{ ...NORTH, height: 2.4 }];
-  const body = packShareDocument(plain as ShareDocument).subarray(0, -4);
+  const body = packShareDocument(plain as ShareDocument).subarray(0, -5);
   const at = body.findIndex((byte, i) => byte !== packed[i]);
   assert.equal(body[at], 0);
   const old = new Uint8Array(body.length + 3);

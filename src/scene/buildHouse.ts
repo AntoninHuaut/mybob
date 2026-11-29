@@ -12,8 +12,16 @@ import type { Material } from '@babylonjs/core/Materials/material';
 import type { Scene } from '@babylonjs/core/scene';
 import type { ShadowGenerator } from '@babylonjs/core/Lights/Shadows/shadowGenerator';
 import earcut from 'earcut';
-import type { Level, Opening, Point2, Stair, Wall } from '../model/types';
-import { alongWall, pointInPolygon, wallLength, wallSections } from '../model/geometry';
+import type { HouseProject, Level, Opening, Point2, Stair, Wall } from '../model/types';
+import {
+  alongWall,
+  floorElevationAt,
+  pointInPolygon,
+  polygonInsidePolygon,
+  wallLength,
+  wallSections,
+} from '../model/geometry';
+import { flueCeilingVoids, flueFloorVoids, flueRoofSpan, fluesThrough } from '../model/flue';
 import type { Materials } from './materials';
 import { buildWallPaint, type WallPiece } from './wallPaint';
 import { beveledBox, facetsData, slopedPrismFacets, type Facet } from './beveledBox';
@@ -269,6 +277,7 @@ export function buildHouse(
   flightsBelow: { stair: Stair; base: Level }[] = [],
   /** False for a level shown only stacked (Vue 3D, Extérieur): no fixtures, no lights. */
   fixtureLights = true,
+  project?: HouseProject,
 ): HouseScene {
   const root = new TransformNode(`level:${level.id}`, scene);
   root.position.y = level.elevation;
@@ -325,9 +334,15 @@ export function buildHouse(
   const separateFloorRooms = level.rooms.filter(
     (room) => room.kind === 'garage' || (room.floorOffset ?? 0) !== 0,
   );
+  const flueHoles = project ? flueFloorVoids(project, level) : [];
+  const flueHolesIn = (room: (typeof separateFloorRooms)[number]) =>
+    flueHoles.filter((hole) => polygonInsidePolygon(hole, room.polygon));
   const floor = polygonMesh('finished-floor', level.outline, 0, scene, [
     ...separateFloorRooms.map((room) => room.polygon),
     ...(level.floorVoids ?? []),
+    ...flueHoles.filter(
+      (hole) => !separateFloorRooms.some((room) => polygonInsidePolygon(hole, room.polygon)),
+    ),
   ]);
   floor.parent = root;
   floor.material = materials.wood;
@@ -335,13 +350,10 @@ export function buildHouse(
   floor.checkCollisions = true;
   floor.metadata = { kind: 'floor' };
   const slabBottom = Math.min(0, ...level.rooms.map((room) => room.floorOffset ?? 0)) - 0.17;
-  const bottom = polygonMesh(
-    'slab-bottom',
-    level.outline,
-    slabBottom,
-    scene,
-    level.floorVoids ?? [],
-  );
+  const bottom = polygonMesh('slab-bottom', level.outline, slabBottom, scene, [
+    ...(level.floorVoids ?? []),
+    ...flueHoles,
+  ]);
   bottom.parent = root;
   bottom.material = materials.slab;
   for (let i = 0; i < level.outline.length; i++) {
@@ -366,7 +378,13 @@ export function buildHouse(
   for (const room of level.rooms) {
     const floorOffset = room.floorOffset ?? 0;
     if (room.kind === 'garage' || floorOffset !== 0) {
-      const surface = polygonMesh(`floor:${room.id}`, room.polygon, floorOffset, scene);
+      const surface = polygonMesh(
+        `floor:${room.id}`,
+        room.polygon,
+        floorOffset,
+        scene,
+        flueHolesIn(room),
+      );
       surface.parent = root;
       surface.material = room.kind === 'garage' ? materials.concrete : materials.wood;
       surface.receiveShadows = true;
@@ -856,14 +874,17 @@ export function buildHouse(
     poseDoor(instance);
   }
 
+  const ceilingHoles = project
+    ? [...ceilingVoids, ...flueCeilingVoids(project, level)]
+    : ceilingVoids;
   const ceiling = sloped
-    ? slopedCeilingMesh(level, scene, ceilingVoids, wells)
+    ? slopedCeilingMesh(level, scene, ceilingHoles, wells)
     : polygonMesh(
         'ceiling',
         level.outline,
         level.ceilingHeight,
         scene,
-        ceilingVoids,
+        ceilingHoles,
         -1,
         // The ceiling is plaster, so it takes the plaster grain, not the parquet tile.
         [1, 1],
@@ -874,6 +895,39 @@ export function buildHouse(
   // Double sided ceiling for an interior view from below.
   materials.plaster.backFaceCulling = false;
   ceiling.setEnabled(false);
+
+  if (project) {
+    for (const flue of fluesThrough(project, level)) {
+      const startsHere = flue.levelId === level.id;
+      const [x, z] = flue.position;
+      const width = startsHere ? flue.diameter : flue.casing;
+      const bottom = startsHere
+        ? floorElevationAt(level, flue.position) - level.elevation + 0.75
+        : -0.18;
+      const top = ceilingHeightAt(level, flue.position);
+      const roof = flueRoofSpan(project, flue);
+      const end =
+        roof && !project.levels.some((candidate) => candidate.elevation > level.elevation)
+          ? Math.max(top, roof.base - level.elevation)
+          : top;
+      const height = end - bottom;
+      if (height <= 0) continue;
+      const mesh = startsHere
+        ? CreateCylinder(
+            `flue-pipe:${flue.id}`,
+            { height, diameter: width, tessellation: 24 },
+            scene,
+          )
+        : CreateBox(`flue-casing:${flue.id}`, { height, width, depth: width }, scene);
+      mesh.parent = root;
+      mesh.position.set(x, bottom + height / 2, z);
+      mesh.material = startsHere ? materials.metal : materials.plaster;
+      mesh.isPickable = false;
+      mesh.checkCollisions = !startsHere;
+      mesh.receiveShadows = true;
+      shadow?.addShadowCaster(mesh);
+    }
+  }
 
   const pointLights: PointLight[] = [];
   const fixtures: Mesh[] = [];

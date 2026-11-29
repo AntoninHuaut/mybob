@@ -23,7 +23,10 @@ export type FurnitureKind =
   | 'toilet'
   | 'shower'
   | 'bathtub'
-  | 'vanity';
+  | 'vanity'
+  | 'wood-stove'
+  | 'pellet-stove'
+  | 'fireplace';
 export interface SofaConfiguration {
   shape: 'corner' | 'chaise';
   /** Side viewed from the front: left is local negative X. */
@@ -153,6 +156,9 @@ export const FURNITURE_PRESETS: Record<
   shower: { name: 'Douche', width: 0.9, depth: 0.9, height: 2 },
   bathtub: { name: 'Baignoire', width: 1.7, depth: 0.75, height: 0.58 },
   vanity: { name: 'Meuble vasque', width: 0.8, depth: 0.5, height: 0.85 },
+  'wood-stove': { name: 'Poêle à bois', width: 0.55, depth: 0.48, height: 0.92 },
+  'pellet-stove': { name: 'Poêle à granulés', width: 0.52, depth: 0.55, height: 1.05 },
+  fireplace: { name: 'Cheminée / insert', width: 1.05, depth: 0.55, height: 1.1 },
 };
 
 /** Menu order. Every kind must appear exactly once; the panel renders these groups. */
@@ -167,6 +173,7 @@ export const FURNITURE_CATEGORIES: { title: string; kinds: FurnitureKind[] }[] =
   { title: 'Dressing', kinds: ['dressing'] },
   { title: 'Bureau', kinds: ['desk'] },
   { title: 'Salle de bain', kinds: ['toilet', 'shower', 'bathtub', 'vanity'] },
+  { title: 'Chauffage', kinds: ['wood-stove', 'pellet-stove', 'fireplace'] },
   { title: 'Autre', kinds: ['custom'] },
 ];
 

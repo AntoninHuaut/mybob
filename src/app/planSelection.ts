@@ -38,6 +38,7 @@ import {
   syncPlanEditBar,
 } from './planEditBar';
 import { applyPlanEdit } from './planHistory';
+import { flueKey, flueToolActive } from './flueEditing';
 import { roofKey, roofToolActive } from './roofEditing';
 import { siteEditKey, siteEditOpen } from './siteEditing';
 import { app } from './state';
@@ -183,6 +184,7 @@ export const planSelectionLive = () =>
   !!editableProject() &&
   planEditBarOpen() &&
   !wallToolActive() &&
+  !flueToolActive() &&
   !roofToolActive() &&
   !app.viewer.measureMode;
 
@@ -340,7 +342,7 @@ export function planSelectionKey(event: KeyboardEvent): boolean {
     if (!event.repeat) setPlanTool(tool);
     return true;
   }
-  if (roofKey(event)) return true;
+  if (roofKey(event) || flueKey(event)) return true;
   if ((placing || placingStair) && event.key === 'Escape') {
     setPlanTool('select');
     return true;

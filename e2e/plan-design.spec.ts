@@ -40,6 +40,37 @@ test.beforeEach(async ({ page }) => {
   await expect(page.locator('#project-select')).toContainText('Démonstration');
 });
 
+test('place a flue and add a wood stove from the furniture catalogue', async ({ page }) => {
+  const [x, z] = await drawClearRoom(page);
+  const point = await pagePoint(page, [x + 1, z + 1]);
+  await page.locator('#flue-tool').click();
+  await clickPlan(page, point);
+  const inspector = page.locator('#flue-inspector');
+  await expect(inspector.getByLabel('Diamètre du tuyau')).toHaveValue('15');
+  await expect(inspector.getByLabel('Largeur du coffrage')).toHaveValue('40');
+  await inspector.getByLabel('Largeur de la souche').fill('60');
+  await inspector.getByLabel('Largeur de la souche').press('Tab');
+  await expect(inspector.getByLabel('Largeur de la souche')).toHaveValue('60');
+  await page.keyboard.press('Escape');
+  const menu = page.locator('#toggle-sidebar');
+  if ((await menu.getAttribute('aria-expanded')) !== 'true') await menu.click();
+  await page.getByRole('tab', { name: /Meubles/ }).click();
+  await page.getByRole('button', { name: 'Ajouter un meuble', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Ajouter un meuble', exact: true });
+  await dialog.getByLabel('Type de meuble').selectOption('wood-stove');
+  await dialog.getByRole('button', { name: 'Ajouter dans la maison' }).click();
+  await expect(dialog).not.toBeVisible();
+  const event = page.waitForEvent('download');
+  await page.locator('#export-project').click();
+  const exported = JSON.parse(await readFile((await (await event).path())!, 'utf8'));
+  expect(exported.flues).toEqual([
+    expect.objectContaining({ diameter: 0.15, casing: 0.4, stack: 0.6 }),
+  ]);
+  expect(exported.furnishing.levels[exported.levels[0].id]).toEqual([
+    expect.objectContaining({ kind: 'wood-stove' }),
+  ]);
+});
+
 test('design two rooms in Plan, then walk through their door in Visite', async ({ page }) => {
   // A drawing, several drags, a reload and a software-rendered walk on CI.
   test.slow();

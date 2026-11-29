@@ -14,6 +14,7 @@ import {
 import { isFacePaint } from './paint';
 import { minStairSteps, stairLayout } from './stairGeometry';
 import { validateSolarSettings } from './solarSettings';
+import { checkFlue, MAX_FLUES } from './flue';
 
 export class ProjectValidationError extends Error {}
 const fail = (message: string): never => {
@@ -605,6 +606,18 @@ export function validateProject(
             if (resolved.error) fail(resolved.error);
           }
         }
+      }
+    }
+  }
+  if (p.flues !== undefined) {
+    if (!Array.isArray(p.flues) || p.flues.length > MAX_FLUES) fail('Conduits invalides.');
+    for (const flue of p.flues) {
+      if (!record(flue) || !text(flue.levelId) || !point(flue.position)) fail('Conduit invalide.');
+      id(flue.id);
+      try {
+        checkFlue(p, flue);
+      } catch (error) {
+        fail(error instanceof Error ? error.message : 'Conduit invalide.');
       }
     }
   }

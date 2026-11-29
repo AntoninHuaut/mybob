@@ -10,6 +10,7 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Scene } from '@babylonjs/core/scene';
 import earcut from 'earcut';
 import type { HouseProject, Level, Point2, SiteBoundary, SiteRoof, Wall } from '../model/types';
+import { flueRoofSpan } from '../model/flue';
 import { DEFAULT_FACADE_COLOR, DEFAULT_ROOF_COLOR } from '../model/siteEdit';
 import {
   alongWall,
@@ -494,6 +495,8 @@ export function buildExterior(project: HouseProject, level: Level, scene: Scene)
     return m;
   });
   const plaster = material('exterior-render', site.facadeColor ?? DEFAULT_FACADE_COLOR);
+  const masonry =
+    (project.flues?.length ?? 0) > 0 ? material('chimney-masonry', '#966957') : undefined;
   // The interior plaster grain at twice its tile: a render is coarser than paint.
   plaster.bumpTexture = tiled(textures.renderNormal, 1);
   const roof = material('slate-roof', site.roofColor ?? DEFAULT_ROOF_COLOR);
@@ -1080,6 +1083,25 @@ export function buildExterior(project: HouseProject, level: Level, scene: Scene)
       upper.top - upper.bottom,
       (across, up, depth) => upper.point(middle + across, centre + up, depth - 0.03),
     );
+  }
+  for (const flue of project.flues ?? []) {
+    const span = flueRoofSpan(project, flue);
+    if (!span || !masonry) continue;
+    const height = span.top - span.stackBase;
+    const stack = add(
+      metricBox(
+        CreateBox(
+          `chimney-stack:${flue.id}`,
+          { width: flue.stack, depth: flue.stack, height },
+          scene,
+        ),
+      ),
+      masonry,
+      'roof',
+    );
+    stack.position.set(flue.position[0], span.top - height / 2, flue.position[1]);
+    roofMeshes.push(stack);
+    result.height = Math.max(result.height, span.top);
   }
   roofMeshes.forEach((mesh) => mesh.setEnabled(false));
   for (const mesh of meshes) mesh.freezeWorldMatrix();
