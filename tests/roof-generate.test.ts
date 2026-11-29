@@ -159,6 +159,7 @@ test('an L house gets attic slopes under both wings, meeting along the valleys',
   const level = built.project.levels[0];
   assert.notDeepEqual(level.rooms[0].viewpoint, original.levels[0].rooms[0].viewpoint);
   assert.ok(ceilingHeightAt(level, level.rooms[0].viewpoint) >= 1.8);
+  assert.deepEqual(level.spawn.position, level.rooms[0].viewpoint);
   const slopes = level.ceilingSlopes!;
   assert.ok(slopes.every((s) => s.extent && near1(s.height, 1) && near1(s.rise, 1)));
   // Main body, north slope: 1.1 m from the outer face of the north wall.
@@ -174,6 +175,14 @@ test('an L house gets attic slopes under both wings, meeting along the valleys',
   // No flat patch between the wings: the flat ceiling only where the roof rises above it.
   near(ceilingHeightAt(level, [2, 5.5]), 2.5);
   assertCeilingFollowsRoof(built.project);
+});
+
+test('a valid 1.80 m flat ceiling can accommodate a relocated viewpoint', () => {
+  const original = house(ell);
+  original.levels[0].ceilingHeight = 1.8;
+  const { project } = buildRoof(original, settings({ eave: 1 }));
+  validateProject(project);
+  assert.ok(ceilingHeightAt(project.levels[0], project.levels[0].rooms[0].viewpoint) >= 1.8);
 });
 
 test('building a roof preserves a room viewpoint that keeps enough headroom', () => {

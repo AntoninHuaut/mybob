@@ -80,7 +80,7 @@ export function sceneLabelsHtml(level: Level, selectedId: string | undefined): s
   return level.rooms
     .map(
       (r) =>
-        `<button class="scene-label${r.id === selectedId ? ' selected' : ''}" data-label="${esc(r.id)}"><span>${esc(r.name)}</span><small>${area(roomArea(r, level))}</small></button>`,
+        `<button class="scene-label${r.id === selectedId ? ' selected' : ''}" data-label="${esc(r.id)}"><span>${esc(r.name)}</span><small>${area(level.ceilingSlopes?.length ? habitableArea(r, level) : roomArea(r, level))}</small></button>`,
     )
     .join('');
 }

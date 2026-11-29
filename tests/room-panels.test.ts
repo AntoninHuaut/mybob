@@ -70,6 +70,9 @@ test('under a sloping ceiling, the label shows the habitable area and the card b
     ceilingSlopes: [{ id: 'r', start: [4, 0], end: [0, 0], height: 1.2, rise: 1 }],
   };
   assert.match(sceneLabelsHtml(sloped, undefined), /<small>9,60 m²<\/small>/);
+  const withPlanArea = { ...sloped, rooms: [room('chambre', 'bedroom', 11)] };
+  assert.match(sceneLabelsHtml(withPlanArea, undefined), /<small>9,60 m²<\/small>/);
+  assert.match(roomDetailHtml(withPlanArea.rooms[0], withPlanArea, icon), /11,00 m² <span>au plan/);
   const card = roomDetailHtml(sloped.rooms[0], sloped, icon);
   assert.match(card, /9,60 m² <span>habitables/);
   assert.match(card, /Surface habitable \(plafond ≥ 1,80 m\)<\/span><strong>9,60 m²/);

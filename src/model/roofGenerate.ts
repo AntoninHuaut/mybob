@@ -7,6 +7,7 @@ import {
   type Linear,
 } from './ceiling';
 import {
+  alongWall,
   distanceToPolygonBoundary,
   pointInPolygon,
   polygonArea,
@@ -533,7 +534,7 @@ export function buildRoof(project: HouseProject, settings: RoofSettings): RoofRe
       ceilingHeightAt(upper, point) - (room.floorOffset ?? 0) >= HABITABLE_HEIGHT;
     if (enoughHeight(room.viewpoint)) return room;
     const candidates: Point2[] = [];
-    const limit = HABITABLE_HEIGHT + (room.floorOffset ?? 0) + 0.001;
+    const limit = HABITABLE_HEIGHT + (room.floorOffset ?? 0);
     for (const triangle of ceilingTriangles(upper, room.polygon)) {
       const high: Point2[] = [];
       for (let i = 0; i < 3; i++) {
@@ -555,17 +556,47 @@ export function buildRoof(project: HouseProject, settings: RoofSettings): RoofRe
       (point) =>
         pointInPolygon(point, room.polygon) &&
         distanceToPolygonBoundary(point, room.polygon) > VISITOR_CLEARANCE &&
+        upper.walls.every((wall) =>
+          (wall.openings ?? []).every((opening) => {
+            if (opening.kind !== 'door') return true;
+            const hinges =
+              opening.leaves === 2
+                ? [opening.offset, opening.offset + opening.width]
+                : [opening.offset + (opening.hinge === 'end' ? opening.width : 0)];
+            const radius = opening.width / (opening.leaves === 2 ? 2 : 1) + VISITOR_CLEARANCE;
+            return hinges.every((hinge) => {
+              const position = alongWall(wall, hinge);
+              return Math.hypot(point[0] - position[0], point[1] - position[1]) > radius;
+            });
+          }),
+        ) &&
         enoughHeight(point),
     );
     if (!viewpoint)
       throw new Error(
-        `Le toit ne laisse aucun point de visite accessible dans la pièce « ${room.name} ».`,
+        `Impossible de trouver un point de visite accessible dans la pièce « ${room.name} » sous ce toit.`,
       );
     return { ...room, viewpoint };
   });
+  const oldSpawnRoom = upper.rooms.find(
+    (room) =>
+      Math.hypot(
+        room.viewpoint[0] - upper.spawn.position[0],
+        room.viewpoint[1] - upper.spawn.position[1],
+      ) < 1e-6,
+  );
+  const spawnRoom = rooms.find((room) => room.id === oldSpawnRoom?.id);
   built = {
     ...built,
-    levels: built.levels.map((level) => (level === upper ? { ...level, rooms } : level)),
+    levels: built.levels.map((level) =>
+      level === upper
+        ? {
+            ...level,
+            rooms,
+            spawn: spawnRoom ? { ...level.spawn, position: spawnRoom.viewpoint } : level.spawn,
+          }
+        : level,
+    ),
   };
   return { project: built, dropped };
 }
