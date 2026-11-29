@@ -136,6 +136,32 @@ test('rebuilding the roof keeps its dormers and gaps, and refits them to a new p
   validateProject(high.project);
 });
 
+test('on an L, a dormer opens every piece of the slope it stands on', () => {
+  const project = emptyHouse('test');
+  const ground = addWallChain(
+    project.levels[0],
+    [
+      [0, 0],
+      [10, 0],
+      [10, 6],
+      [4, 6],
+      [4, 10],
+      [0, 10],
+    ],
+    true,
+    0.2,
+  );
+  const settings: RoofSettings = { type: 'gable', pitch: 45, ridge: 'auto', eave: 1.2 };
+  const start = buildRoof({ ...project, levels: [ground] }, settings).project;
+  const placed = placeDormer(start, [7, 5], 'lucarne');
+  validateProject(placed);
+  // The main south face comes as two pieces, beside the wing and away from it.
+  const south = top(placed).ceilingSlopes!.filter((s) => s.id.startsWith('rampant-1-sud'));
+  assert.ok(south.length > 1);
+  assert.ok(south.every((s) => s.gaps?.length === 1));
+  near(ceilingHeightAt(top(placed), [7, 5.8]), 2.5);
+});
+
 test('on an upper level, the cut wall pieces get ids no other level uses', () => {
   const project = emptyHouse('test');
   const ground = addWallChain(

@@ -1,5 +1,5 @@
 import earcut from 'earcut';
-import type { CeilingSlope, HouseProject, Level, Point2 } from './types';
+import type { CeilingSlope, HouseProject, Level, Point2, Room } from './types';
 import { resolveRoofWindow, roofFaceHeightAt } from './geometry';
 
 /**
@@ -10,7 +10,7 @@ import { resolveRoofWindow, roofFaceHeightAt } from './geometry';
  */
 
 /** A height that varies linearly in plan: `c + cx·x + cz·z`. */
-interface Linear {
+export interface Linear {
   c: number;
   cx: number;
   cz: number;
@@ -45,6 +45,33 @@ function inGap(slope: CeilingSlope, along: number): boolean {
   return (slope.gaps ?? []).some(([from, to]) => along > from + EPS && along < to - EPS);
 }
 
+const extentCache = new WeakMap<Point2[], Linear[]>();
+/**
+ * The inside half-planes of a slope's extent, in metres, pushed out by a millimetre:
+ * extents rounded to the millimetre then overlap instead of leaving flat slivers between them.
+ */
+function extentPlanes(extent: Point2[]): Linear[] {
+  let planes = extentCache.get(extent);
+  if (!planes) {
+    planes = halfPlanes(extent).map((fn) => {
+      const norm = Math.hypot(fn.cx, fn.cz) || 1;
+      return { c: fn.c / norm - 0.001, cx: fn.cx / norm, cz: fn.cz / norm };
+    });
+    extentCache.set(extent, planes);
+  }
+  return planes;
+}
+
+/** Whether a slope applies at a point: inside its extent, or anywhere without one. */
+function inExtent(slope: CeilingSlope, point: Point2): boolean {
+  if (!slope.extent) return true;
+  return extentPlanes(slope.extent).every((fn) => evaluate(fn, point[0], point[1]) <= 1e-9);
+}
+
+/** Whether a slope applies at a point: inside its extent and outside its gaps. */
+const applies = (slope: CeilingSlope, point: Point2) =>
+  inExtent(slope, point) && !inGap(slope, slopeAlong(slope, point));
+
 function slopeLinear(slope: CeilingSlope): Linear {
   const f = slopeFrame(slope);
   const cx = slope.rise * f.nx;
@@ -54,9 +81,9 @@ function slopeLinear(slope: CeilingSlope): Linear {
 
 const evaluate = (fn: Linear, x: number, z: number) => fn.c + fn.cx * x + fn.cz * z;
 
-/** Height of one slope at a point; infinite where a gap interrupts it. */
+/** Height of one slope at a point; infinite where a gap interrupts it or outside its extent. */
 export function slopeHeightAt(slope: CeilingSlope, point: Point2): number {
-  if (inGap(slope, slopeAlong(slope, point))) return Infinity;
+  if (!applies(slope, point)) return Infinity;
   return slope.height + slope.rise * slopeDistance(slope, point);
 }
 
@@ -122,6 +149,10 @@ export function ceilingProfile(
     const rate = ux * f.ux + uz * f.uz;
     if (Math.abs(rate) > EPS)
       for (const edge of (slope.gaps ?? []).flat()) cuts.add((edge - along0) / rate);
+    for (const fn of slope.extent ? extentPlanes(slope.extent) : []) {
+      const k = fn.cx * ux + fn.cz * uz;
+      if (Math.abs(k) > EPS) cuts.add(-evaluate(fn, a[0], a[1]) / k);
+    }
   });
   for (let i = 0; i < lines.length; i++)
     for (let j = i + 1; j < lines.length; j++) {
@@ -140,7 +171,7 @@ export function ceilingProfile(
     let bestHeight = cap;
     const tm = (t0 + t1) / 2;
     slopes.forEach((slope, s) => {
-      if (inGap(slope, slopeAlong(slope, middle))) return;
+      if (!applies(slope, middle)) return;
       const height = lines[s + 1].h0 + lines[s + 1].k * tm;
       if (height < bestHeight) {
         bestHeight = height;
@@ -168,7 +199,7 @@ export function ceilingProfile(
 type Polygon = Point2[];
 
 /** Keeps the part of a convex polygon where `fn ≤ 0`. */
-function clip(polygon: Polygon, fn: Linear): Polygon {
+export function clip(polygon: Polygon, fn: Linear): Polygon {
   const result: Polygon = [];
   for (let i = 0; i < polygon.length; i++) {
     const p = polygon[i];
@@ -229,6 +260,23 @@ function lowerBy(piece: CeilingPiece, slope: CeilingSlope): CeilingPiece[] {
     rest = clip(after, negate(along(to)));
   }
   strips.push({ polygon: rest, applies: true });
+  if (slope.extent) {
+    // Outside its extent the slope does not apply either.
+    const planes = extentPlanes(slope.extent);
+    for (const strip of strips.splice(0)) {
+      if (!strip.applies) {
+        strips.push(strip);
+        continue;
+      }
+      let inside = strip.polygon;
+      for (const fn of planes) {
+        if (inside.length < 3) break;
+        strips.push({ polygon: clip(inside, negate(fn)), applies: false });
+        inside = clip(inside, fn);
+      }
+      strips.push({ polygon: inside, applies: true });
+    }
+  }
   const plane = slopeLinear(slope);
   const result: CeilingPiece[] = [];
   for (const strip of strips) {
@@ -273,6 +321,11 @@ function cutAway(piece: CeilingPiece, cutout: Polygon): CeilingPiece[] {
     rest = clip(rest, plane);
   }
   return result;
+}
+
+/** The parts of a convex polygon outside a convex cutout, each convex. */
+export function convexDifference(polygon: Point2[], cutout: Point2[]): Point2[][] {
+  return cutAway({ polygon, plane: { c: 0, cx: 0, cz: 0 } }, cutout).map((p) => p.polygon);
 }
 
 /** A triangle of the ceiling surface, its vertices as [x, height, z]. */
@@ -324,6 +377,83 @@ export function ceilingTriangles(
       }
   }
   return triangles;
+}
+
+/** Ceiling height above which a room's floor counts as habitable, in metres. */
+export const HABITABLE_HEIGHT = 1.8;
+
+/** The part of a room's floor under at least 1.80 m of ceiling. */
+export interface Headroom {
+  area: number;
+  /** Where the ceiling crosses 1.80 m, as polylines in plan. */
+  lines: Point2[][];
+}
+
+/** A room's habitable part, measured from its own floor. Without slopes: the whole room. */
+export function headroom(level: Level, room: Room): Headroom {
+  if (!level.ceilingSlopes?.length) return { area: Math.abs(area(room.polygon)), lines: [] };
+  const limit = HABITABLE_HEIGHT + (room.floorOffset ?? 0);
+  const tolerance = 1e-9;
+  let total = 0;
+  const segments: [Point2, Point2][] = [];
+  for (const triangle of ceilingTriangles(level, room.polygon)) {
+    // Each piece is planar, so the height varies linearly across the triangle.
+    const values = triangle.map((v) => limit - v[1]);
+    const points = triangle.map((v): Point2 => [v[0], v[2]]);
+    const cross = (i: number, j: number): Point2 => {
+      const t = values[i] / (values[i] - values[j]);
+      return [
+        points[i][0] + (points[j][0] - points[i][0]) * t,
+        points[i][1] + (points[j][1] - points[i][1]) * t,
+      ];
+    };
+    const kept: Point2[] = [];
+    const line: Point2[] = [];
+    for (let i = 0; i < 3; i++) {
+      const j = (i + 1) % 3;
+      const [vi, vj] = [values[i], values[j]];
+      if (vi <= 0) kept.push(points[i]);
+      if ((vi < 0 && vj > 0) || (vi > 0 && vj < 0)) kept.push(cross(i, j));
+      if (Math.abs(vi) <= tolerance) line.push(points[i]);
+      else if ((vi < -tolerance && vj > tolerance) || (vi > tolerance && vj < -tolerance))
+        line.push(cross(i, j));
+    }
+    if (kept.length >= 3) total += Math.abs(area(kept));
+    // An edge lying on the line belongs to both its triangles: keep it on the low side only.
+    if (
+      line.length === 2 &&
+      values.some((v) => v > tolerance) &&
+      Math.hypot(line[1][0] - line[0][0], line[1][1] - line[0][1]) > 1e-6
+    )
+      segments.push([line[0], line[1]]);
+  }
+  return { area: total, lines: chainSegments(segments) };
+}
+
+/** Joins segments that share their ends into polylines. */
+function chainSegments(segments: [Point2, Point2][]): Point2[][] {
+  const same = (p: Point2, q: Point2) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 1e-6;
+  const left = [...segments];
+  const lines: Point2[][] = [];
+  while (left.length) {
+    const line: Point2[] = [...left.pop()!];
+    for (let grown = true; grown;) {
+      grown = false;
+      for (let i = 0; i < left.length; i++) {
+        const [a, b] = left[i];
+        if (same(a, line.at(-1)!)) line.push(b);
+        else if (same(b, line.at(-1)!)) line.push(a);
+        else if (same(b, line[0])) line.unshift(a);
+        else if (same(a, line[0])) line.unshift(b);
+        else continue;
+        left.splice(i, 1);
+        grown = true;
+        break;
+      }
+    }
+    lines.push(line);
+  }
+  return lines;
 }
 
 /** Height of a profile at `t`, the runs covering it in order. */
@@ -390,9 +520,14 @@ export function ceilingSteps(
   const faces: { points: [number, number, number][]; normal: [number, number, number] }[] = [];
   const box = level.outline.reduce((r, [x, z]) => Math.max(r, Math.abs(x), Math.abs(z)), 0);
   const reach = 4 * box + 10;
+  // The pieces of one roof face share their foot line and gaps: one step per gap edge.
+  const done = new Set<string>();
   for (const slope of level.ceilingSlopes ?? []) {
     const f = slopeFrame(slope);
-    for (const [from, to] of slope.gaps ?? [])
+    for (const [from, to] of slope.gaps ?? []) {
+      const key = [...slope.start, ...slope.end, from, to].join('|');
+      if (done.has(key)) continue;
+      done.add(key);
       for (const [edge, inward] of [
         [from, 1],
         [to, -1],
@@ -438,6 +573,7 @@ export function ceilingSteps(
           }
         }
       }
+    }
   }
   return faces;
 }

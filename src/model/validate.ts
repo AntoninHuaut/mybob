@@ -100,13 +100,31 @@ function validRoofFace(face: unknown, vertices: [number, number, number][]): boo
   );
 }
 
+/** A convex polygon, its turns all one way, tolerant of millimetre rounding. */
+function convexPolygon(points: Point2[]): boolean {
+  if (!simplePolygon(points) || polygonArea(points) < 1e-4) return false;
+  let sign = 0;
+  for (let i = 0; i < points.length; i++) {
+    const [a, b, c] = [points[i], points[(i + 1) % points.length], points[(i + 2) % points.length]];
+    const turn = (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]);
+    if (Math.abs(turn) < 1e-4) continue;
+    if (sign && Math.sign(turn) !== sign) return false;
+    sign = Math.sign(turn);
+  }
+  return true;
+}
+
+/** Most sloping parts on one level: a roof with wings splits its faces into pieces. */
+export const MAX_CEILING_SLOPES = 60;
+
 /**
  * Sloping ceiling parts of a level: a foot line, a height under the flat ceiling,
- * a rise towards the inside of the level, and ordered gaps along the foot line.
+ * a rise towards the inside of the level, ordered gaps along the foot line, and an
+ * optional convex extent.
  */
 function validateCeilingSlopes(l: Level, id: (value: unknown) => void) {
   if (l.ceilingSlopes === undefined) return;
-  if (!Array.isArray(l.ceilingSlopes) || l.ceilingSlopes.length > 20)
+  if (!Array.isArray(l.ceilingSlopes) || l.ceilingSlopes.length > MAX_CEILING_SLOPES)
     fail(`Rampants invalides : ${l.id}`);
   const box = bounds(l.outline);
   const centre: Point2 = [(box.minX + box.maxX) / 2, (box.minZ + box.maxZ) / 2];
@@ -141,6 +159,25 @@ function validateCeilingSlopes(l: Level, id: (value: unknown) => void) {
           fail(`Interruptions de rampant invalides : ${s.id}`);
         previous = (gap as [number, number])[1];
       }
+    }
+    if (s.extent !== undefined) {
+      if (
+        !Array.isArray(s.extent) ||
+        s.extent.length < 3 ||
+        s.extent.length > 20 ||
+        !s.extent.every(point) ||
+        !convexPolygon(s.extent)
+      )
+        fail(`Emprise de rampant invalide : ${s.id}`);
+      const centre: Point2 = [
+        s.extent.reduce((sum, p) => sum + p[0], 0) / s.extent.length,
+        s.extent.reduce((sum, p) => sum + p[1], 0) / s.extent.length,
+      ];
+      if (slopeDistance(s, centre) <= 0)
+        fail(
+          `Un rampant doit monter vers l’intérieur de son emprise, à gauche de son tracé : ${s.id}`,
+        );
+      continue;
     }
     // A concave floor's bounding-box centre can lie outside the floor altogether.
     // For a slope restricted to one wing by gaps, check the active floor vertices

@@ -77,7 +77,8 @@ export interface Stair {
  * ceiling stands `height` above the level floor, and it rises by `rise` metres per
  * metre on the left of `start → end` as drawn on the plan (x to the right, z
  * downwards), until it meets the flat `ceilingHeight`. The slope runs the whole
- * length of the level; `gaps` interrupt it where a dormer opens the roof.
+ * length of the level unless `extent` limits it; `gaps` interrupt it where a dormer
+ * opens the roof.
  */
 export interface CeilingSlope {
   id: string;
@@ -92,6 +93,11 @@ export interface CeilingSlope {
    * apply: under a dormer the ceiling stays at the flat height.
    */
   gaps?: [number, number][];
+  /**
+   * Convex plan polygon the slope is limited to, such as the part of a wing's roof face
+   * that tops the roof; outside it the slope does not apply. Absent: the whole level.
+   */
+  extent?: Point2[];
 }
 export interface Level {
   id: string;

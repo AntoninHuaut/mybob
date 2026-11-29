@@ -82,7 +82,6 @@ function rebuild(settings: RoofSettings) {
     hadRoof ? 'Toit mis à jour.' : 'Toit ajouté.',
     !hadSite ? 'Un terrain de 2 m autour de la maison le porte.' : '',
     result.dropped ? `${result.dropped} fenêtre(s) de toit ou lucarne(s) retirée(s).` : '',
-    result.slopesKept ? 'Toit en plusieurs ailes : ajustez les rampants à la main.' : '',
     !hadRoof ? 'Cliquez un pan pour y placer une fenêtre de toit, ou choisissez Lucarne.' : '',
   ];
   planNotice(notes.filter(Boolean).join(' '));
@@ -292,9 +291,6 @@ export function syncRoofEditing() {
               eave: defaultEave(project),
             },
             wings: roofs.length,
-            // The attic slopes are only derived under a one-wing roof.
-            slopesKept:
-              !!settings && roofs.length > 1 && settings.eave < defaultEave(project) - 1e-6,
             place,
           },
   );
