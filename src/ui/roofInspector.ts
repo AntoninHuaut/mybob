@@ -34,7 +34,6 @@ export type RoofPanel =
       settings: RoofSettings;
       exists: boolean;
       wings: number;
-      slopesKept: boolean;
       place: RoofPlace;
     }
   | { kind: 'window'; window: RoofWindow }
@@ -100,7 +99,7 @@ export class RoofInspector {
         ? `window:${panel.window.id}`
         : panel.kind === 'dormer'
           ? `dormer:${panel.dormer.id}`
-          : `roof:${panel.exists}:${panel.wings}:${panel.slopesKept}`;
+          : `roof:${panel.exists}:${panel.wings}`;
     if (key !== this.key) {
       this.key = key;
       if (panel.kind === 'roof' && !panel.exists) this.draft = { ...panel.settings };
@@ -185,11 +184,9 @@ function html(panel: RoofPanel) {
     return `<form class="plan-inspector-form"><h2>Lucarne</h2><label>Largeur<span class="plan-inspector-unit"><input name="width" type="number" min="30" max="600" step="1"><span>cm</span></span></label><label>Profondeur<span class="plan-inspector-unit"><input name="depth" type="number" min="30" step="1"><span>cm</span></span></label><label>Pente de son toit<span class="plan-inspector-unit"><input name="pitch" type="number" min="0" max="80" step="1" placeholder="au fond"><span>°</span></span></label><p class="plan-inspector-value">Laissée vide, son toit rejoint le pan au fond de la lucarne.</p><label class="plan-inspector-check"><input name="window" type="checkbox"> Fenêtre dans sa façade</label><p role="alert" class="plan-inspector-error"></p><button type="button" class="text-button" data-action="delete-dormer">Supprimer la lucarne (Suppr)</button></form>`;
   const note = !panel.exists
     ? ''
-    : panel.slopesKept
-      ? `<p class="plan-inspector-value">Toit en ${panel.wings} ailes : les rampants du dernier niveau restent tels quels.</p>`
-      : panel.wings > 1
-        ? `<p class="plan-inspector-value">Toit en ${panel.wings} ailes, raccordées par des noues.</p>`
-        : '';
+    : panel.wings > 1
+      ? `<p class="plan-inspector-value">Toit en ${panel.wings} ailes, raccordées par des noues.</p>`
+      : '';
   const place = panel.exists
     ? `<p class="plan-inspector-value">Un clic sur un pan place :</p><div class="plan-inspector-choice" role="group" aria-label="Un clic sur un pan place"><button type="button" data-action="place-window" aria-pressed="${panel.place === 'window'}">Fenêtre de toit</button><button type="button" data-action="place-dormer" aria-pressed="${panel.place === 'dormer'}">Lucarne</button></div>`
     : '';

@@ -1,4 +1,5 @@
 import { userMessage } from '../errorMessage';
+import { headroom } from '../model/ceiling';
 import { polygonArea, wallLength } from '../model/geometry';
 import {
   OPENING_CATALOGUE,
@@ -223,6 +224,9 @@ export class PlanInspector {
         `<label>Type<select name="kind">${options(Object.entries(ROOM_KINDS), room.kind)}</select></label>` +
         `<label>Niveau du sol<span class="plan-inspector-unit"><input name="floorOffset" type="number" min="-100" max="0" step="1" value="${centimetres(room.floorOffset ?? 0)}"><span>cm</span></span></label>` +
         `<p class="plan-inspector-value">Surface finie <strong data-value="area"></strong></p>` +
+        (this.level?.ceilingSlopes?.length
+          ? `<p class="plan-inspector-value">Surface habitable (plafond ≥ 1,80 m) <strong data-value="habitable"></strong></p>`
+          : '') +
         (room.planArea !== undefined
           ? `<p class="plan-inspector-value">Surface indiquée sur le plan <strong data-value="plan-area"></strong></p>`
           : '');
@@ -302,6 +306,8 @@ export class PlanInspector {
         if (node && node.textContent !== text) node.textContent = text;
       };
       write('area', area(polygonArea(target.room.polygon)));
+      if (this.level?.ceilingSlopes?.length)
+        write('habitable', area(headroom(this.level, target.room).area));
       if (target.room.planArea !== undefined) write('plan-area', area(target.room.planArea));
     } else {
       const { opening } = target;

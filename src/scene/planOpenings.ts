@@ -7,6 +7,7 @@ import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import type { Scene } from '@babylonjs/core/scene';
 import type { Level, Opening, Point2, Wall } from '../model/types';
+import { headroom } from '../model/ceiling';
 import { alongWall, wallLength, wallSections } from '../model/geometry';
 
 /** The cut face sits just under the clip plane so the two never z-fight. */
@@ -84,6 +85,36 @@ export function openingSymbol(wall: Wall, opening: Opening): Point2[][] {
       return lines;
     }
   }
+}
+
+/** A polyline cut into dashes of `DASH` metres, the pattern running on across its corners. */
+export function dashPolyline(points: Point2[]): Point2[][] {
+  const dashes: Point2[][] = [];
+  let current: Point2[] | undefined;
+  // Distance travelled within the current dash-and-space period.
+  let phase = 0;
+  for (let i = 0; i + 1 < points.length; i++) {
+    const [a, b] = [points[i], points[i + 1]];
+    const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const at = (t: number): Point2 => [
+      a[0] + ((b[0] - a[0]) * t) / length,
+      a[1] + ((b[1] - a[1]) * t) / length,
+    ];
+    let t = 0;
+    while (t < length - 1e-9) {
+      const drawing = phase < DASH;
+      const step = Math.min(length - t, (drawing ? DASH : 2 * DASH) - phase);
+      if (drawing) {
+        if (!current) dashes.push((current = [at(t)]));
+        current.push(at(t + step));
+      }
+      t += step;
+      phase += step;
+      if (phase >= DASH - 1e-9 && drawing) current = undefined;
+      if (phase >= 2 * DASH - 1e-9) phase = 0;
+    }
+  }
+  return dashes;
 }
 
 /** Architectural symbols supplement the real joinery, which remains untouched in 3D. */
@@ -166,6 +197,19 @@ export function buildPlanOpenings(scene: Scene, level: Level): PlanOpenings {
       mesh.setEnabled(false);
       meshes.push(mesh);
     }
+  }
+  // Under sloping ceilings, a dashed line marks where the ceiling crosses 1.80 m.
+  for (const room of level.rooms) {
+    const dashes = headroom(level, room).lines.flatMap(dashPolyline);
+    if (!dashes.length) continue;
+    const lines = dashes.map((line) => line.map(([x, z]) => new Vector3(x, 0, z)));
+    const mesh = CreateLineSystem(`plan-headroom:${room.id}`, { lines }, scene);
+    mesh.color = Color3.FromHexString('#64748b');
+    mesh.isPickable = false;
+    mesh.checkCollisions = false;
+    mesh.metadata = { kind: 'plan-headroom', id: room.id };
+    mesh.setEnabled(false);
+    meshes.push(mesh);
   }
   return {
     meshes,
