@@ -657,6 +657,9 @@
   max-width: calc(100% - 110px);
   pointer-events: none;
 }
+.viewport:has(#floor-navigation:not([hidden])) .plan-edit-stack {
+  top: 122px;
+}
 .plan-edit-stack > * {
   pointer-events: auto;
 }
