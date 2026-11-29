@@ -13,6 +13,7 @@ interface ExportedLevel {
     openings?: { kind: string; offset: number; width: number; swing?: number }[];
   }[];
   rooms: { id: string; name: string; polygon: Point[] }[];
+  stairs?: { start: Point }[];
 }
 
 const area = (polygon: Point[]) =>
@@ -346,7 +347,9 @@ test('« Escalier » climbs to the floor above and opens its stairwell there', a
     'points',
     shiftedOutline!,
   );
+  await page.mouse.move(...stairShift, { steps: 4 });
   await page.mouse.up();
+  expect((await exportedLevel(page)).stairs![0].start[1]).toBeCloseTo(z0 + 1.8, 6);
   // Winders turning left at the top: the stairwell above takes the L.
   await inspector.locator('[name="stairShape"]').selectOption({ label: 'Quart tournant balancé' });
   await expect(inspector.locator('[name="stairSide"]')).toHaveValue('left');
