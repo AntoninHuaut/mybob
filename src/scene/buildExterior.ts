@@ -82,21 +82,15 @@ function metricBox(mesh: Mesh): Mesh {
  * Metric UVs in the plane of a face: `u` runs horizontally along it and `v` up
  * its slope (straight up on a wall), so slate courses follow the eave and a
  * render keeps one grain size on every face. A level face falls back to plan
- * axes. The sign of the normal does not matter.
+ * axes. Equal-pitch faces share a vertical datum so the courses meet at seams.
  */
 export function planeUv(point: [number, number, number], normal: number[]): [number, number] {
   const length = Math.hypot(normal[0], normal[1], normal[2]) || 1;
   const [nx, ny, nz] = normal.map((value) => value / length);
   if (Math.abs(ny) > 0.999) return [point[0], point[2]];
-  // Up projected onto the plane, then the horizontal direction across it.
-  const up = [-nx * ny, 1 - ny * ny, -nz * ny];
-  const upLength = Math.hypot(up[0], up[1], up[2]);
   const along = [nz, 0, -nx];
   const alongLength = Math.hypot(along[0], along[2]);
-  return [
-    (point[0] * along[0] + point[2] * along[2]) / alongLength,
-    (point[0] * up[0] + point[1] * up[1] + point[2] * up[2]) / upLength,
-  ];
+  return [(point[0] * along[0] + point[2] * along[2]) / alongLength, point[1] / alongLength];
 }
 
 /**
