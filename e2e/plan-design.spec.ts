@@ -327,6 +327,16 @@ test('« Escalier » climbs to the floor above and opens its stairwell there', a
   await expect(inspector.getByRole('heading')).toHaveText('Escalier');
   await expect(inspector.getByLabel('Marches')).toHaveValue('15');
   await expect(inspector.locator('[data-value="riser"]')).toHaveText('18 cm');
+  await page.keyboard.press('Escape');
+  const stairMiddle = await pagePoint(page, [x0 + 2, z0 + 1.6]);
+  const stairShift = await pagePoint(page, [x0 + 2, z0 + 1.8]);
+  await page.mouse.move(...stairMiddle);
+  await page.mouse.down();
+  await page.mouse.move(...stairShift, { steps: 4 });
+  await expect(page.locator('#plan-selection .plan-drag-stair')).toHaveCount(1);
+  await expect(page.locator('#plan-selection')).toHaveAttribute('data-drag-state', 'valid');
+  await page.mouse.move(...stairMiddle, { steps: 4 });
+  await page.mouse.up();
   // Winders turning left at the top: the stairwell above takes the L.
   await inspector.locator('[name="stairShape"]').selectOption({ label: 'Quart tournant balancé' });
   await expect(inspector.locator('[name="stairSide"]')).toHaveValue('left');

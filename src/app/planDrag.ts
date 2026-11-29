@@ -4,7 +4,8 @@ import { userMessage } from '../errorMessage';
 import { alongWall, polygonArea, wallLength } from '../model/geometry';
 import { moveCorner, moveOpening, moveWall, pickPlan, type PlanSelection } from '../model/planEdit';
 import { updateStair } from '../model/stairEdit';
-import type { Level, Point2, Wall } from '../model/types';
+import { stairFootprint } from '../model/stairGeometry';
+import type { Level, Point2, Stair, Wall } from '../model/types';
 import { GRID_STEPS_PER_METRE, snapDraftPoint } from '../model/wallDraft';
 import { area, centimetres, escapeHtml } from '../ui/format';
 import { committedFurniture } from './furnitureController';
@@ -25,6 +26,7 @@ interface Preview {
   /** What the pointer asks for, drawn in red when refused. */
   walls: Wall[];
   opening?: { wall: Wall; offset: number; width: number };
+  stair?: Stair;
   error?: string;
   furniture: { names: string[]; outlines: Point2[][] };
 }
@@ -90,11 +92,19 @@ export function moveDrag(at: Point2, event: PointerEvent, tolerance: number) {
   let apply: (level: Level) => Level;
   let walls: Wall[] = [];
   let opening: Preview['opening'];
+  let stair: Stair | undefined;
   const snap = (value: number) =>
     wallGridOn() ? Math.round(value * GRID_STEPS_PER_METRE) / GRID_STEPS_PER_METRE : value;
   if (drag.kind === 'stair') {
     const { id, origin } = drag;
     const by: Point2 = [snap(at[0] - origin[0]), snap(at[1] - origin[1])];
+    const source = level.stairs?.find((item) => item.id === id);
+    if (source)
+      stair = {
+        ...source,
+        start: [source.start[0] + by[0], source.start[1] + by[1]],
+        end: [source.end[0] + by[0], source.end[1] + by[1]],
+      };
     apply = (l) => updateStair(l, id, { by });
   } else if (drag.kind === 'opening') {
     const { wallId, id, origin } = drag;
@@ -135,10 +145,10 @@ export function moveDrag(at: Point2, event: PointerEvent, tolerance: number) {
   try {
     const next = apply(level);
     const furniture = opening ? none() : blockedFurniture(next);
-    preview = { level: next, apply, walls, opening, furniture };
+    preview = { level: next, apply, walls, opening, stair, furniture };
   } catch (error) {
     const message = userMessage(error, 'Déplacement impossible.');
-    preview = { walls, opening, error: message, furniture: none() };
+    preview = { walls, opening, stair, error: message, furniture: none() };
   }
   const svg = document.querySelector<SVGSVGElement>('#plan-selection');
   if (svg) {
@@ -206,6 +216,8 @@ function dragSvg() {
   }
   for (const outline of preview.furniture.outlines)
     html += `<polygon class="plan-drag-furniture" points="${points(outline)}"/>`;
+  if (preview.stair)
+    html += `<polygon class="plan-drag-wall plan-drag-stair${valid ? '' : ' invalid'}" points="${points(stairFootprint(preview.stair))}"/>`;
   for (const wall of preview.walls) {
     const length = wallLength(wall);
     if (!(length > 0)) continue;
