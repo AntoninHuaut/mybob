@@ -13,6 +13,7 @@ interface ExportedLevel {
     openings?: { kind: string; offset: number; width: number; swing?: number }[];
   }[];
   rooms: { id: string; name: string; polygon: Point[] }[];
+  stairs?: { start: Point }[];
 }
 
 const area = (polygon: Point[]) =>
@@ -321,12 +322,35 @@ test('« Escalier » climbs to the floor above and opens its stairwell there', a
   // Page points are read from the wall tool's corners.
   await page.locator('#wall-tool').click();
   const foot = await pagePoint(page, [x0 + 0.3, z0 + 1.6]);
+  const stairMiddle = await pagePoint(page, [x0 + 1.1, z0 + 1.6]);
+  const stairShift = await pagePoint(page, [x0 + 1.1, z0 + 1.8]);
+  const outside = await pagePoint(page, [x0 + 1.1, z0 + 2.95]);
   await page.locator('#place-stair').click();
   await expect(page.locator('#plan-hint')).toContainText('première marche');
   await clickPlan(page, foot);
   await expect(inspector.getByRole('heading')).toHaveText('Escalier');
   await expect(inspector.getByLabel('Marches')).toHaveValue('15');
   await expect(inspector.locator('[data-value="riser"]')).toHaveText('18 cm');
+  await clickPlan(page, stairMiddle);
+  await page.mouse.move(...stairMiddle);
+  await page.mouse.down();
+  await page.mouse.move(...stairShift, { steps: 4 });
+  await expect(page.locator('#plan-selection .plan-drag-stair')).toHaveCount(1);
+  await expect(page.locator('#plan-selection')).toHaveAttribute('data-drag-state', 'valid');
+  const shiftedOutline = await page
+    .locator('#plan-selection .plan-drag-stair')
+    .getAttribute('points');
+  await page.mouse.move(...outside, { steps: 4 });
+  await expect(page.locator('#plan-selection')).toHaveAttribute('data-drag-state', 'invalid');
+  await expect(page.locator('#plan-selection .plan-drag-stair.invalid')).toHaveCount(1);
+  await page.mouse.move(...stairMiddle, { steps: 4 });
+  await expect(page.locator('#plan-selection .plan-drag-stair')).not.toHaveAttribute(
+    'points',
+    shiftedOutline!,
+  );
+  await page.mouse.move(...stairShift, { steps: 4 });
+  await page.mouse.up();
+  expect((await exportedLevel(page)).stairs![0].start[1]).toBeCloseTo(z0 + 1.8, 6);
   // Winders turning left at the top: the stairwell above takes the L.
   await inspector.locator('[name="stairShape"]').selectOption({ label: 'Quart tournant balancé' });
   await expect(inspector.locator('[name="stairSide"]')).toHaveValue('left');
