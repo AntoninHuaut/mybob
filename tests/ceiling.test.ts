@@ -106,6 +106,12 @@ test('a room’s habitable area is its floor under at least 1.80 m of ceiling', 
   assert.deepEqual(flat.lines, []);
 });
 
+test('overlapping pieces of one ceiling plane count their common area once', () => {
+  const level = attic([NORTH, { ...NORTH, id: 'adjacent', extent: EAST }]);
+  const room = { ...level.rooms[0], polygon: level.outline };
+  near(headroom(level, room).area, headroom(attic(), room).area);
+});
+
 test('a partition across the slope gets a sloping run, then a flat one', () => {
   const runs = ceilingProfile(attic(), [2.35, 0.3], [2.35, 2.65]);
   assert.equal(runs.length, 2);

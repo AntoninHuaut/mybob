@@ -44,10 +44,10 @@ const project = (rooms: Room[], withSite = false): HouseProject => ({
 });
 
 test('the gap compares the reconstructed area with the one stated on the plan', () => {
-  assert.equal(areaGap(room('sans-plan')), undefined);
-  assert.equal(areaGap(room('egal', 12)), 0);
-  assert.equal(areaGap(room('plus-petit', 12.5)), -0.5);
-  assert.equal(areaGap(room('plus-grand', 11.5)), 0.5);
+  assert.equal(areaGap(room('sans-plan'), 12), undefined);
+  assert.equal(areaGap(room('egal', 12), 12), 0);
+  assert.equal(areaGap(room('plus-petit', 12.5), 12), -0.5);
+  assert.equal(areaGap(room('plus-grand', 11.5), 12), 0.5);
 });
 
 test('a gap within tolerance reads « équivalent » rather than a noisy figure', () => {
@@ -60,7 +60,10 @@ test('a gap within tolerance reads « équivalent » rather than a noisy fig
 });
 
 test('areas come before the document notes', () => {
-  const html = sourceDialogHtml(project([room('Espace de vie', 12)]), [room('Espace de vie', 12)]);
+  const html = sourceDialogHtml(
+    project([room('Espace de vie', 12)]),
+    level([room('Espace de vie', 12)]),
+  );
   const table = html.indexOf('area-table');
   const notes = html.indexOf('Ce que dit le document');
   assert.ok(table > 0 && notes > 0, 'la table et les notes sont présentes');
@@ -68,25 +71,38 @@ test('areas come before the document notes', () => {
 });
 
 test('the Écart column appears as soon as a room states its area on the plan', () => {
-  const compared = sourceDialogHtml(project([room('Espace de vie', 12)]), [
-    room('Espace de vie', 12),
-  ]);
+  const compared = sourceDialogHtml(
+    project([room('Espace de vie', 12)]),
+    level([room('Espace de vie', 12)]),
+  );
   assert.match(compared, /<th>Écart<\/th>/);
   assert.match(compared, /équivalent/);
   assert.doesNotMatch(compared, /n’annonce pas de surface au plan/);
 
-  const bare = sourceDialogHtml(project([room('Espace de vie')]), [room('Espace de vie')]);
+  const bare = sourceDialogHtml(project([room('Espace de vie')]), level([room('Espace de vie')]));
   assert.doesNotMatch(bare, /<th>Écart<\/th>/);
   assert.match(bare, /n’annonce pas de surface au plan/);
 });
 
 test('a significant gap is flagged in its cell', () => {
-  const html = sourceDialogHtml(project([room('Salle d’eau', 11.5)]), [room('Salle d’eau', 11.5)]);
+  const html = sourceDialogHtml(
+    project([room('Salle d’eau', 11.5)]),
+    level([room('Salle d’eau', 11.5)]),
+  );
   assert.match(html, /class="area-gap differs">\+0,50 m²/);
+});
+
+test('an attic compares habitable area with the area stated on the plan', () => {
+  const house = project([room('Combles', 8)]);
+  const attic = house.levels[0];
+  attic.ceilingSlopes = [{ id: 'north', start: [4, 0], end: [0, 0], height: 0.8, rise: 1 }];
+  const html = sourceDialogHtml(house, attic);
+  assert.match(html, /<td>Combles<\/td><td>8,00 m²<\/td><td>8,00 m²<\/td>/);
+  assert.match(html, /équivalent/);
 });
 
 test('the terrain only appears if the project declares one', () => {
   const rooms = [room('Espace de vie', 12)];
-  assert.doesNotMatch(sourceDialogHtml(project(rooms), rooms), /Terrain et extérieur/);
-  assert.match(sourceDialogHtml(project(rooms, true), rooms), /Terrain et extérieur/);
+  assert.doesNotMatch(sourceDialogHtml(project(rooms), level(rooms)), /Terrain et extérieur/);
+  assert.match(sourceDialogHtml(project(rooms, true), level(rooms)), /Terrain et extérieur/);
 });
