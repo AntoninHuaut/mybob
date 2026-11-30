@@ -1,4 +1,4 @@
-import { pointInPolygon } from './geometry';
+import { pointInPolygon, polygonInsidePolygon } from './geometry';
 import { minStairSteps, stairFootprint, stairLayout } from './stairGeometry';
 import type { HouseProject, Level, Point2, QuarterTurn, Stair } from './types';
 
@@ -125,6 +125,12 @@ export function stairAt(level: Level, at: Point2): Stair | undefined {
   return (level.stairs ?? []).find((s) => pointInPolygon(at, stairFootprint(s)));
 }
 
+/** The stairwell a flight cuts in `above` must stay inside that level's outline. */
+export function checkStairwell(above: Level, stair: Stair) {
+  if (!polygonInsidePolygon(stairFootprint(stair), above.outline))
+    throw new Error('La trémie doit rester dans le contour du niveau supérieur.');
+}
+
 /**
  * The level above each flight carries its stairwell: a flight added, moved, resized or
  * removed takes its void along, and voids drawn by hand stay as they are.
@@ -138,6 +144,8 @@ export function withStairVoids(previous: HouseProject, next: HouseProject): Hous
     const below = order[order.indexOf(level) - 1];
     if (!below) return level;
     const before = footprints(previous, below.id);
+    for (const stair of next.levels.find((l) => l.id === below.id)?.stairs ?? [])
+      checkStairwell(level, stair);
     const after = footprints(next, below.id);
     const kept = (level.floorVoids ?? []).filter((v) => !before.some((f) => same(f, v)));
     const voids = [...kept, ...after.filter((f) => !kept.some((v) => same(f, v)))];

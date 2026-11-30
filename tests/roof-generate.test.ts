@@ -309,3 +309,12 @@ test('roof windows go on the visible slope, move, resize and survive a new pitch
   assert.equal(rebuilt.project.site!.roofs![0].windows!.length, 1);
   assert.equal(deleteRoofWindow(project, 'velux').site!.roofs![0].windows, undefined);
 });
+
+test('a hip roof too short for its hips reads back its gable overhang', () => {
+  const chosen = settings({ type: 'hip', ridge: 'z', eaveOverhang: 0.4, gableOverhang: 0.3 });
+  const { project } = buildRoof(rectangle(), chosen);
+  assert.ok(project.site!.roofs![0].gables!.length);
+  const read = inferRoofSettings(project.site, project.levels[0].outline)!;
+  near(read.eaveOverhang!, 0.4);
+  near(read.gableOverhang!, 0.3);
+});
