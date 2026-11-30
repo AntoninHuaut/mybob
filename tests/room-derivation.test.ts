@@ -4,9 +4,9 @@ import test from 'node:test';
 import { ceilingHeightAt, headroom } from '../src/model/ceiling';
 import { pointInPolygon, polygonArea } from '../src/model/geometry';
 import { packShareDocument, unpackShareDocument } from '../src/model/linkPacker';
-import { deriveRooms } from '../src/model/roomDerivation';
+import { deriveRooms, exteriorOutline } from '../src/model/roomDerivation';
 import { withRoomViewpoints } from '../src/model/roomViewpoint';
-import { validateProject } from '../src/model/validate';
+import { simplePolygon, validateProject } from '../src/model/validate';
 import { enclosure } from '../src/model/wallChain';
 import { addWallChain, emptyHouse } from '../src/model/wallDraft';
 import type { HouseProject, Point2, Room, Wall } from '../src/model/types';
@@ -89,6 +89,28 @@ test('an angled chain gives the same finished outline as the drawing tool', () =
   }));
   const [room] = deriveRooms(walls, []);
   assert.ok(Math.abs(area(room) - polygonArea(enclosure(axes, 0.2).polygon)) < 1e-9);
+});
+
+test('a step between flush façades shorter than its wall is thick keeps a simple outline', () => {
+  // Outer faces flush at z = 5 over two thicknesses: their axes step 6 cm at x = 3.
+  const axes: [Point2, number][] = [
+    [[0.17, 4.83], 0.34],
+    [[0.17, 0.11], 0.22],
+    [[5.89, 0.11], 0.22],
+    [[5.89, 4.89], 0.22],
+    [[3, 4.89], 0.34],
+    [[3, 4.83], 0.34],
+  ];
+  const walls = axes.map(([start, thickness], i) => ({
+    id: `w${i}`,
+    start,
+    end: axes[(i + 1) % axes.length][0],
+    thickness,
+    exterior: true,
+  }));
+  const outline = exteriorOutline(walls)!;
+  assert.ok(simplePolygon(outline), JSON.stringify(outline));
+  assert.ok(Math.abs(polygonArea(outline) - 30) < 1e-9, JSON.stringify(outline));
 });
 
 test('walls that close no loop give no room', () => {
