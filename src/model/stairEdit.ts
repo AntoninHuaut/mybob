@@ -1,5 +1,7 @@
 import {
   alongWall,
+  clipToOutline,
+  polygonArea,
   pointInPolygon,
   polygonInsidePolygon,
   polygonsOverlap,
@@ -44,9 +46,12 @@ function crossesInteriorWall(level: Level, stair: Stair) {
         alongWall(wall, length, half),
         alongWall(wall, 0, half),
       ];
-      return treads.some((tread) => polygonsOverlap(tread, body));
+      return treads.some((tread) => polygonsOverlap(tread, body, WALL_GRAZE));
     });
 }
+
+/** Penetration under 3 cm is a plan drawn to the centimetre, not a flight through a wall. */
+const WALL_GRAZE = 0.03;
 
 /** How far a rotated flight may slide to find room, in metres. */
 const NUDGE_REACH = 1;
@@ -67,17 +72,33 @@ export function placeStair(
   rise: number,
   id: string,
   shape: StairShape = 'straight',
+  /** The level above: a foot that does not fit slides to a place whose stairwell fits too. */
+  above?: Level,
+  reach = NUDGE_REACH,
 ): Level {
   const steps = Math.ceil(rise / STAIR_RISER - 1e-9);
-  const stair = fits(level, {
-    id,
-    start: at,
-    end: [at[0] + steps * STAIR_GOING, at[1]],
-    width: STAIR_WIDTH,
-    steps,
-    rise,
-    ...(shape === 'quarter' ? { quarterTurn: { ...DEFAULT_QUARTER_TURN } } : {}),
-  });
+  const flight = (by: Point2 = [0, 0]) =>
+    fits(level, {
+      id,
+      start: [at[0] + by[0], at[1] + by[1]],
+      end: [at[0] + by[0] + steps * STAIR_GOING, at[1] + by[1]],
+      width: STAIR_WIDTH,
+      steps,
+      rise,
+      ...(shape === 'quarter' ? { quarterTurn: { ...DEFAULT_QUARTER_TURN } } : {}),
+    });
+  let stair: Stair;
+  try {
+    stair = flight();
+  } catch (error) {
+    const slid = slide(reach, (by) => {
+      const next = flight(by);
+      if (above) checkStairwell(above, next);
+      return next;
+    });
+    if (!slid) throw error;
+    stair = slid;
+  }
   return withStairs(level, [...(level.stairs ?? []), stair]);
 }
 
@@ -115,23 +136,30 @@ export function updateStair(level: Level, id: string, change: StairChange, above
 }
 
 function nudged(level: Level, id: string, change: StairChange, above?: Level) {
-  const steps = Math.round(NUDGE_REACH / NUDGE_STEP);
+  return slide(NUDGE_REACH, (by) => {
+    const next = reshapeStair(level, id, { ...change, by });
+    if (above)
+      checkStairwell(
+        above,
+        next.stairs!.find((s) => s.id === id)!,
+      );
+    return next;
+  });
+}
+
+/** The first result `attempt` gives for a translation, nearest first, within `reach` metres. */
+function slide<T>(reach: number, attempt: (by: Point2) => T): T | undefined {
+  const steps = Math.round(reach / NUDGE_STEP);
   const offsets: Point2[] = [];
   for (let i = -steps; i <= steps; i++)
     for (let j = -steps; j <= steps; j++) {
       const by: Point2 = [i * NUDGE_STEP, j * NUDGE_STEP];
-      if (i || j) if (Math.hypot(...by) <= NUDGE_REACH + 1e-9) offsets.push(by);
+      if ((i || j) && Math.hypot(...by) <= reach + 1e-9) offsets.push(by);
     }
   offsets.sort((a, b) => Math.hypot(...a) - Math.hypot(...b) || a[0] - b[0] || a[1] - b[1]);
   for (const by of offsets)
     try {
-      const next = reshapeStair(level, id, { ...change, by });
-      if (above)
-        checkStairwell(
-          above,
-          next.stairs!.find((s) => s.id === id)!,
-        );
-      return next;
+      return attempt(by);
     } catch {
       // Not a valid place: try the next candidate.
     }
@@ -207,9 +235,26 @@ export function stairAt(level: Level, at: Point2): Stair | undefined {
   return (level.stairs ?? []).find((s) => pointInPolygon(at, stairFootprint(s)));
 }
 
+/** A flight poking out of the level above by less than this share still gets its stairwell, cut. */
+const MIN_STAIRWELL_SHARE = 0.75;
+
+/** The opening a flight cuts in `above`: its footprint, cut at that level's outline, or nothing. */
+export function stairwell(above: Level, stair: Stair): Point2[] | undefined {
+  const footprint = stairFootprint(stair);
+  if (polygonInsidePolygon(footprint, above.outline)) return footprint;
+  const cut = clipToOutline(footprint, above.outline);
+  if (
+    cut.length >= 3 &&
+    Math.abs(polygonArea(cut)) >= MIN_STAIRWELL_SHARE * Math.abs(polygonArea(footprint)) &&
+    polygonInsidePolygon(cut, above.outline)
+  )
+    return cut;
+  return undefined;
+}
+
 /** The stairwell a flight cuts in `above` must stay inside that level's outline. */
 export function checkStairwell(above: Level, stair: Stair) {
-  if (!polygonInsidePolygon(stairFootprint(stair), above.outline))
+  if (!stairwell(above, stair))
     throw new Error('La trémie doit rester dans le contour du niveau supérieur.');
 }
 
@@ -219,16 +264,21 @@ export function checkStairwell(above: Level, stair: Stair) {
  */
 export function withStairVoids(previous: HouseProject, next: HouseProject): HouseProject {
   const order = [...next.levels].sort((a, b) => a.elevation - b.elevation);
-  const footprints = (project: HouseProject, levelId: string) =>
-    (project.levels.find((l) => l.id === levelId)?.stairs ?? []).map(stairFootprint);
+  const wells = (project: HouseProject, upperId: string, lowerId: string) => {
+    const upper = project.levels.find((l) => l.id === upperId);
+    return (project.levels.find((l) => l.id === lowerId)?.stairs ?? []).flatMap((stair) => {
+      const well = upper && stairwell(upper, stair);
+      return well ? [well] : [];
+    });
+  };
   let changed = false;
   const levels = next.levels.map((level) => {
     const below = order[order.indexOf(level) - 1];
     if (!below) return level;
-    const before = footprints(previous, below.id);
+    const before = wells(previous, level.id, below.id);
     for (const stair of next.levels.find((l) => l.id === below.id)?.stairs ?? [])
       checkStairwell(level, stair);
-    const after = footprints(next, below.id);
+    const after = wells(next, level.id, below.id);
     const kept = (level.floorVoids ?? []).filter((v) => !before.some((f) => same(f, v)));
     const voids = [...kept, ...after.filter((f) => !kept.some((v) => same(f, v)))];
     const current = level.floorVoids ?? [];

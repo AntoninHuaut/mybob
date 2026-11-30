@@ -129,7 +129,7 @@ function placeStairAt(at: Point2) {
     ? [Math.round(at[0] / snap) * snap, Math.round(at[1] / snap) * snap]
     : at;
   try {
-    edit((level) => placeStair(level, foot, rise, id, stairShape));
+    edit((level) => placeStair(level, foot, rise, id, stairShape, levelAbove(app.current, level)));
     setPlanTool('select');
     selection = { kind: 'stair', id };
     syncPlanEditBar();

@@ -263,3 +263,59 @@ test('a nudge never moves the stairwell out of the level above', () => {
   const turned = updateStair(level, 's', { turn: 'quarter' }, roomy);
   assert.ok(stairFootprint(turned.stairs![0]).every(([x]) => x <= 2.5 + 1e-6));
 });
+
+test('a stairwell poking out of the level above is cut at its outline, not refused', () => {
+  const project = twoLevels();
+  project.levels[1] = {
+    ...project.levels[1],
+    outline: [
+      [0, 0],
+      [8, 0],
+      [8, 4.5],
+      [0, 4.5],
+    ],
+  };
+  // The flight runs z 1 → 4.75 at x 1: its top 25 cm pokes out of the attic.
+  const placed = placeStair(ground(project), [1, 1], 2.7, 's', 'straight');
+  const rotated = updateStair(placed, 's', { turn: 'quarter' }, project.levels[1]);
+  const next = withStairVoids(project, withGround(project, rotated));
+  const [hole] = next.levels[1].floorVoids!;
+  assert.ok(
+    hole.every(([, z]) => z <= 4.5 + 1e-6),
+    'cut at the outline',
+  );
+  assert.ok(hole.some(([, z]) => Math.abs(z - 4.5) < 1e-6));
+  // Editing again replaces the cut hole instead of stacking a second one.
+  const again = withStairVoids(next, withGround(next, updateStair(rotated, 's', { width: 1 })));
+  assert.equal(again.levels[1].floorVoids!.length, 1);
+});
+
+test('a stairwell mostly outside the level above is still refused', () => {
+  const project = twoLevels();
+  project.levels[1] = {
+    ...project.levels[1],
+    outline: [
+      [0, 0],
+      [2, 0],
+      [2, 6],
+      [0, 6],
+    ],
+  };
+  const placed = withGround(project, placeStair(ground(project), [1, 1], 2.7, 's'));
+  assert.throws(() => withStairVoids(project, placed), /contour du niveau supérieur/);
+});
+
+test('a flight placed against a wall slides to the nearest free place', () => {
+  const project = twoLevels();
+  const walled = partition(ground(project), [3, 0.5], [3, 1.4]);
+  assert.throws(() => placeStair(walled, [1.2, 1], 2.7, 's', 'straight', undefined, 0), /mur/);
+  const [stair] = placeStair(walled, [1.2, 1], 2.7, 's').stairs!;
+  assert.ok(Math.hypot(stair.start[0] - 1.2, stair.start[1] - 1) <= 1, 'moved at most 1 m');
+  assert.ok(stairFootprint(stair).every(([x, z]) => x < 2.95 || x > 3.05 || z > 1.45));
+});
+
+test('a wall grazing a flight by a few centimetres does not refuse it', () => {
+  const project = twoLevels();
+  const walled = partition(ground(project), [0, 4.48], [8, 4.48]);
+  assert.doesNotThrow(() => placeStair(walled, [1, 4], 2.7, 's'));
+});

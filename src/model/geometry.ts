@@ -660,3 +660,42 @@ export function polygonsOverlap(a: Point2[], b: Point2[], epsilon = 0.002): bool
     }
   return true;
 }
+
+/**
+ * `subject` cut at the outline edges it crosses, each keeping the side of the outline's
+ * interior (Sutherland–Hodgman, one edge at a time): right for a flight poking out of one
+ * wall of a level, not a general intersection. Empty when nothing is left.
+ */
+export function clipToOutline(subject: Point2[], outline: Point2[]): Point2[] {
+  const side = Math.sign(polygonArea(outline)) || 1;
+  let result = subject;
+  for (let i = 0; i < outline.length && result.length >= 3; i++) {
+    const a = outline[i],
+      b = outline[(i + 1) % outline.length];
+    const edge: Point2 = [b[0] - a[0], b[1] - a[1]];
+    const depth = (p: Point2) =>
+      (cross2(edge, [p[0] - a[0], p[1] - a[1]]) * side) / Math.hypot(...edge);
+    if (!result.some((p) => depth(p) < -CONTAINMENT_TOLERANCE)) continue;
+    // Only an edge that actually cuts the subject clips it; one beyond it leaves it whole.
+    const crosses = result.some((p, j) => segmentsCross(a, b, p, result[(j + 1) % result.length]));
+    if (!crosses) continue;
+    const kept: Point2[] = [];
+    result.forEach((p, j) => {
+      const q = result[(j + 1) % result.length];
+      const [dp, dq] = [depth(p), depth(q)];
+      if (dp >= 0) kept.push(p);
+      if (dp >= 0 !== dq >= 0) {
+        const t = dp / (dp - dq);
+        kept.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]);
+      }
+    });
+    result = kept;
+  }
+  return result.length >= 3 ? result : [];
+}
+
+function segmentsCross(a: Point2, b: Point2, c: Point2, d: Point2): boolean {
+  const o = (p: Point2, q: Point2, r: Point2) =>
+    cross2([q[0] - p[0], q[1] - p[1]], [r[0] - p[0], r[1] - p[1]]);
+  return o(a, b, c) * o(a, b, d) < 0 && o(c, d, a) * o(c, d, b) < 0;
+}
