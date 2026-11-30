@@ -1,7 +1,7 @@
 import { UniversalCamera } from '@babylonjs/core/Cameras/universalCamera';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Scene } from '@babylonjs/core/scene';
-import type { Level, ProjectSite } from '../model/types';
+import type { Level, ProjectSite, Stair } from '../model/types';
 import { floorElevationAt, groundElevationAt } from '../model/geometry';
 import { cameraYaw, walkMovement } from './coordinates';
 import { pointInPolygon } from '../model/geometry';
@@ -44,6 +44,8 @@ export function prepareWalkStep(
   level: Level,
   movement: Vector3,
   site?: ProjectSite,
+  /** Flights of the level below climbing into this one (`stairsDown`): walked down. */
+  flightsBelow: Stair[] = [],
 ) {
   camera.applyGravity = true;
   if (movement.lengthSquared() < 0.0000001) return;
@@ -54,6 +56,7 @@ export function prepareWalkStep(
     from,
     headroomStep(level, site, from, [movement.x, movement.z], walkEyeHeight(camera)),
     feet,
+    flightsBelow,
   );
   movement.x = dx;
   movement.z = dz;

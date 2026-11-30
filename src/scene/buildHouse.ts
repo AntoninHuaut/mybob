@@ -447,9 +447,9 @@ export function buildHouse(
       return step;
     });
   for (const stair of level.stairs ?? []) flight(stair, 0, 'up', true);
-  // Built below this floor, inside its void; never collided, the visitor does not walk it.
+  // Built below this floor, inside its void, and walked down in the visit (shown there only).
   const stairsDown = flightsBelow.flatMap(({ stair, base }) =>
-    flight(stair, base.elevation - level.elevation, 'down', false),
+    flight(stair, base.elevation - level.elevation, 'down', true),
   );
 
   const doors: DoorInstance[] = [];

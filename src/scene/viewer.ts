@@ -22,7 +22,7 @@ import type { GreasedLineMesh } from '@babylonjs/core/Meshes/GreasedLine/greased
 import '@babylonjs/core/Culling/ray';
 import '@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent';
 import '@babylonjs/core/Collisions/collisionCoordinator';
-import type { HouseProject, Level, Point2, ProjectSite } from '../model/types';
+import type { HouseProject, Level, Point2, ProjectSite, Stair } from '../model/types';
 import {
   levelAbove,
   levelBelow,
@@ -238,6 +238,8 @@ export class HouseViewer {
   private loadedProject?: HouseProject;
   /** A stair reached on foot waits for the end of the image to be taken. */
   private stairPending = false;
+  /** Flights of the level below climbing into the displayed one: walked down in the visit. */
+  private flightsBelow: Stair[] = [];
   private materials?: Materials;
   private shadow?: ShadowGenerator;
   /** The headset session started (true) or ended (false, with its frame report). */
@@ -555,6 +557,7 @@ export class HouseViewer {
     const materials = this.materials!;
     this.otherLevels = [];
     this.levelsPending = false;
+    this.flightsBelow = stairsDown(project, level).map(({ stair }) => stair);
     // The level above owns the stairwell opening: it also pierces this ceiling.
     this.house = buildHouse(
       level,
@@ -1075,16 +1078,18 @@ export class HouseViewer {
   /**
    * The visit takes a stair: the arrival level replaces the displayed one inside the same
    * scene (a headset session belongs to the scene and survives), and the visitor lands past
-   * the flight, facing the way it was walked. False when the stair leads nowhere modelled.
+   * the flight, facing the way it was walked. A flight `walked` on screen changes the floor
+   * under the visitor, who keeps place, heading and held keys. False when the stair leads
+   * nowhere modelled.
    */
-  takeStair(stairId: string, direction: StairDirection): boolean {
+  takeStair(stairId: string, direction: StairDirection, walked = false): boolean {
     const project = this.loadedProject;
     if (!project || !this.scene || this.mode !== 'walk') return false;
     const passage = stairPassage(project, this.level, stairId, direction);
     const next = passage && project.levels.find((level) => level.id === passage.levelId);
     if (!passage || !next) return false;
     this.cancelOrbitTour();
-    this.clearKeys();
+    if (!walked) this.clearKeys();
     // A floor already drawn beside the visitor brings its shaders along: no preparation to wait for.
     const preloaded = this.otherLevels.some((built) => built.level.id === next.id);
     this.releaseLevels();
@@ -1102,6 +1107,9 @@ export class HouseViewer {
     if (immersive) {
       immersive.arrive(arrival, yaw);
       this.refreshDisplayedLevel();
+    } else if (walked) {
+      if (!preloaded) this.warmth.reset();
+      this.refreshDisplayedLevel();
     } else {
       // A level never drawn is a new set of shaders: the walk is prepared again behind the overlay.
       if (!preloaded) this.warmth.reset();
@@ -1113,7 +1121,7 @@ export class HouseViewer {
     return true;
   }
 
-  /** Walking up to the top of a flight, or onto the top of one going down, takes it. */
+  /** Walking up to the top of a flight, or half way down one going down, takes it. */
   private walkedOntoStair() {
     const project = this.loadedProject;
     if (!project || this.stairPending) return;
@@ -1128,7 +1136,7 @@ export class HouseViewer {
       this.stairPending = false;
       try {
         if (this.scene && this.mode === 'walk' && this.level === from)
-          this.takeStair(passage.stairId, passage.direction);
+          this.takeStair(passage.stairId, passage.direction, true);
       } catch (error) {
         console.error('[visite] escalier impossible', error);
       }
@@ -2028,11 +2036,11 @@ export class HouseViewer {
     }
     if (this.mode === 'walk') {
       const p = this.walk.position;
-      if (outsideVisit(this.level, this.site, p)) this.reset();
+      if (outsideVisit(this.level, this.site, p, this.flightsBelow)) this.reset();
       const active =
         document.activeElement === this.canvas || document.pointerLockElement === this.canvas;
       const axes = !this.paused && active ? this.keys.axes() : undefined;
-      stepWalk(this.walk, this.level, this.site, axes, this.walkSpeed, dt);
+      stepWalk(this.walk, this.level, this.site, axes, this.walkSpeed, dt, this.flightsBelow);
       if (!this.paused) this.walkedOntoStair();
       const room = this.level.rooms.find((r) => pointInPolygon([p.x, p.z], r.polygon));
       const aim = this.aim.update(this.scene, this.walk, cameraMoved || doorsMoved);

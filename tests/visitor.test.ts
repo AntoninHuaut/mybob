@@ -140,3 +140,23 @@ test('a flight over the stairwell of the one below is not a hole; beside it stil
   ];
   assert.deepEqual(stairStep(level, [1 - VISITOR_RADIUS - 0.01, 2], [0.05, 0], 0), [0, 0]);
 });
+
+test('upstairs, the flight from below is walked down; lowered on it, the visitor stays on it', () => {
+  const level = stairLevel();
+  const below = level.stairs![0];
+  level.stairs = [];
+  level.floorVoids = [
+    [
+      [2, 1.5],
+      [6, 1.5],
+      [6, 2.5],
+      [2, 2.5],
+    ],
+  ];
+  const landing: [number, number] = [6 + VISITOR_RADIUS + 0.01, 2];
+  assert.deepEqual(stairStep(level, landing, [-0.05, 0], 0), [0, 0], 'a hole without it');
+  assert.deepEqual(stairStep(level, landing, [-0.05, 0], 0, [below]), [-0.05, 0]);
+  const side: [number, number] = [4, 2.5 - VISITOR_RADIUS - 0.01];
+  assert.deepEqual(stairStep(level, side, [0, 0.05], -1.5, [below]), [0, 0]);
+  assert.deepEqual(stairStep(level, side, [-0.05, 0], -1.5, [below]), [-0.05, 0]);
+});
