@@ -81,6 +81,28 @@ export function alongWall(wall: Wall, offset: number, normal = 0): Point2 {
   return [wall.start[0] + dx * offset - dz * normal, wall.start[1] + dz * offset + dx * normal];
 }
 
+/**
+ * A window or a bay with `swing` naming its inner side: a casement opens into the house,
+ * and a bay's plan arrow is drawn there. Between two rooms both sides are inside, and the
+ * stored `swing` stands (1 without one). Any other opening is returned as it is.
+ */
+export function facingInside(
+  level: Pick<Level, 'rooms' | 'outline'>,
+  wall: Wall,
+  opening: Opening,
+): Opening {
+  if (opening.kind !== 'window' && opening.kind !== 'sliding') return opening;
+  const middle = opening.offset + opening.width / 2;
+  const sides = (holds: (point: Point2) => boolean) =>
+    // `swing` 1 turns towards the wall's negative normal, as for a door.
+    ([1, -1] as const).filter((swing) =>
+      holds(alongWall(wall, middle, -swing * (wall.thickness / 2 + 0.06))),
+    );
+  let inner = sides((p) => level.rooms.some((room) => pointInPolygon(p, room.polygon)));
+  if (!inner.length) inner = sides((p) => pointInPolygon(p, level.outline));
+  return { ...opening, swing: inner.length === 1 ? inner[0] : (opening.swing ?? 1) };
+}
+
 export function traversable(opening: Opening): boolean {
   return opening.kind !== 'window';
 }

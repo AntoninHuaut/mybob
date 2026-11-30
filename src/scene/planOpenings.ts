@@ -8,7 +8,7 @@ import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import type { Scene } from '@babylonjs/core/scene';
 import type { Level, Opening, Point2, Stair, Wall } from '../model/types';
 import { headroom } from '../model/ceiling';
-import { alongWall, wallLength, wallSections } from '../model/geometry';
+import { alongWall, facingInside, wallLength, wallSections } from '../model/geometry';
 import { stairLayout } from '../model/stairGeometry';
 
 /** The cut face sits just under the clip plane so the two never z-fight. */
@@ -27,12 +27,29 @@ export interface PlanOpenings {
 }
 
 const ARC_SEGMENTS = 12;
+/** Length of an arrow's barbs, along its shaft, in metres. */
+const ARROW = 0.2;
+/** How far from the wall's face a bay's sliding arrow runs. */
+const ARROW_CLEARANCE = 0.12;
 const DASH = 0.12;
 
+/** An arrowhead at `tip`, its barbs trailing back along the way from `from`. */
+function arrowHead(from: Point2, tip: Point2, size: number): Point2[] {
+  const length = Math.hypot(tip[0] - from[0], tip[1] - from[1]);
+  const d: Point2 = [(tip[0] - from[0]) / length, (tip[1] - from[1]) / length];
+  const barb = (side: 1 | -1): Point2 => [
+    tip[0] - d[0] * size - side * d[1] * size * 0.55,
+    tip[1] - d[1] * size + side * d[0] * size * 0.55,
+  ];
+  return [barb(1), tip, barb(-1)];
+}
+
 /**
- * The conventional plan symbol of an opening, as polylines in plan coordinates: glazing lines
- * for windows and bays, leaf and swing arc for doors, a dashed line for a garage door.
- * `swing` 1 opens towards the wall's negative normal, as the 3D leaf does (`poseDoor`).
+ * The conventional plan symbol of an opening, as polylines in plan coordinates: glazing
+ * lines for windows and bays, leaf and swing arc for doors and casement windows, an arrow
+ * beside a bay's moving leaf, a dashed line for a garage door. `swing` 1 opens towards the
+ * wall's negative normal, as the 3D leaf does (`poseDoor`): for a window or a bay, give the
+ * opening `facingInside` returns.
  */
 export function openingSymbol(wall: Wall, opening: Opening): Point2[][] {
   const start = opening.offset,
@@ -46,17 +63,48 @@ export function openingSymbol(wall: Wall, opening: Opening): Point2[][] {
     [at(start, -halfGap), at(start, halfGap)],
     [at(end, -halfGap), at(end, halfGap)],
   ];
+  const side = -(opening.swing ?? 1) * (wall.thickness / 2);
+  /** A leaf open at a right angle from its jamb, and the arc it sweeps. */
+  const leaf = (hinge: number, toward: 1 | -1, radius: number): Point2[][] => {
+    const sign = Math.sign(side);
+    const arc: Point2[] = [];
+    for (let i = 0; i <= ARC_SEGMENTS; i++) {
+      const t = (i / ARC_SEGMENTS) * (Math.PI / 2);
+      arc.push(at(hinge + toward * radius * Math.cos(t), side + sign * radius * Math.sin(t)));
+    }
+    return [[at(hinge, side), at(hinge, side + sign * radius)], arc];
+  };
+  const oneLeaf = () =>
+    opening.hinge === 'end' ? leaf(end, -1, opening.width) : leaf(start, 1, opening.width);
   switch (opening.kind) {
     case 'window':
-      return [...frame(), [at(middle, -halfGap), at(middle, halfGap)]];
-    case 'sliding':
+      return [...frame(), ...oneLeaf()];
+    case 'sliding': {
+      // The moving leaf rests on the hinge side and slides towards the other.
+      const toward = opening.hinge === 'end' ? -1 : 1;
+      const half = opening.width / 2;
+      const centre = middle - (toward * half) / 2;
+      const rail = (from: number, to: number, normal: number): Point2[] => [
+        at(from, normal),
+        at(to, normal),
+      ];
+      const moving: [number, number] = toward === 1 ? [start, middle] : [middle, end];
+      const fixed: [number, number] = toward === 1 ? [middle, end] : [start, middle];
+      const clear = side + Math.sign(side) * ARROW_CLEARANCE;
+      const [tail, tip] = [
+        at(centre - toward * half * 0.25, clear),
+        at(centre + toward * half * 0.25, clear),
+      ];
       // The staggered leaf rails distinguish a sliding bay from an ordinary window.
       return [
         ...frame(),
-        [at(start, -halfGap / 3), at(middle, -halfGap / 3)],
-        [at(middle, halfGap / 3), at(end, halfGap / 3)],
+        rail(...moving, -halfGap / 3),
+        rail(...fixed, halfGap / 3),
         [at(middle, -halfGap), at(middle, halfGap)],
+        [tail, tip],
+        arrowHead(tail, tip, Math.min(ARROW, half / 4)),
       ];
+    }
     case 'garage': {
       const dashes: Point2[][] = [];
       for (let a = start; a < end - 1e-9; a += 2 * DASH)
@@ -66,30 +114,16 @@ export function openingSymbol(wall: Wall, opening: Opening): Point2[][] {
     case 'passage':
       return [];
     case 'door': {
-      const side = -(opening.swing ?? 1) * (wall.thickness / 2);
-      const sign = Math.sign(side);
-      const leaf = (hinge: number, toward: 1 | -1, radius: number): Point2[][] => {
-        const arc: Point2[] = [];
-        for (let i = 0; i <= ARC_SEGMENTS; i++) {
-          const t = (i / ARC_SEGMENTS) * (Math.PI / 2);
-          arc.push(at(hinge + toward * radius * Math.cos(t), side + sign * radius * Math.sin(t)));
-        }
-        return [[at(hinge, side), at(hinge, side + sign * radius)], arc];
-      };
       const lines =
         opening.leaves === 2
           ? [...leaf(start, 1, opening.width / 2), ...leaf(end, -1, opening.width / 2)]
-          : opening.hinge === 'end'
-            ? leaf(end, -1, opening.width)
-            : leaf(start, 1, opening.width);
+          : oneLeaf();
       if (opening.glazed) lines.push([at(start), at(end)]);
       return lines;
     }
   }
 }
 
-/** Length of the arrow's barbs, along the walking line, in metres. */
-const ARROW = 0.2;
 /** How far behind the foot « Monte » stands, clear of the first tread. */
 const FOOT_LABEL = 0.25;
 
@@ -99,21 +133,16 @@ const FOOT_LABEL = 0.25;
  */
 export function stairMarker(stair: Stair): { lines: Point2[][]; label: Point2 } {
   const { line } = stairLayout(stair);
-  const unit = (a: Point2, b: Point2): [Point2, number] => {
-    const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    return [[(b[0] - a[0]) / length, (b[1] - a[1]) / length], length];
-  };
-  const tip = line[line.length - 1];
-  const [d, length] = unit(line[line.length - 2], tip);
-  const size = Math.min(ARROW, length / 2);
-  const barb = (side: 1 | -1): Point2 => [
-    tip[0] - d[0] * size - side * d[1] * size * 0.55,
-    tip[1] - d[1] * size + side * d[0] * size * 0.55,
-  ];
-  const [first] = unit(line[0], line[1]);
+  const lengthOf = (a: Point2, b: Point2) => Math.hypot(b[0] - a[0], b[1] - a[1]);
+  const [beforeTip, tip] = line.slice(-2);
+  const [foot, next] = line;
+  const first = lengthOf(foot, next);
   return {
-    lines: [line, [barb(1), tip, barb(-1)]],
-    label: [line[0][0] - first[0] * FOOT_LABEL, line[0][1] - first[1] * FOOT_LABEL],
+    lines: [line, arrowHead(beforeTip, tip, Math.min(ARROW, lengthOf(beforeTip, tip) / 2))],
+    label: [
+      foot[0] - ((next[0] - foot[0]) / first) * FOOT_LABEL,
+      foot[1] - ((next[1] - foot[1]) / first) * FOOT_LABEL,
+    ],
   };
 }
 
@@ -211,7 +240,7 @@ export function buildPlanOpenings(scene: Scene, level: Level): PlanOpenings {
     fullCaps.push(full);
     wallCaps.push(full);
     for (const opening of wall.openings ?? []) {
-      const symbol = openingSymbol(wall, opening);
+      const symbol = openingSymbol(wall, facingInside(level, wall, opening));
       if (!symbol.length) continue;
       const lines = symbol.map((line) => line.map(([x, z]) => new Vector3(x, 0, z)));
       const mesh = CreateLineSystem(`plan-opening:${opening.id}`, { lines }, scene);

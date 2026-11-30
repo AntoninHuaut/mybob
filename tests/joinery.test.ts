@@ -185,3 +185,83 @@ test('a two-leaf French window hangs on both jambs and swings mirrored', () => {
   scene.dispose();
   engine.dispose();
 });
+
+const facadeWith = (opening: NonNullable<Level['walls'][number]['openings']>[number]) =>
+  sceneFor([
+    {
+      id: 'nord',
+      start: [0, 0.15],
+      end: [8, 0.15],
+      thickness: 0.3,
+      exterior: true,
+      openings: [opening],
+    },
+  ]);
+/** The world bounds of every mesh a door instance moves. */
+function leafBounds(door: ReturnType<typeof sceneFor>['house']['doors'][number]) {
+  const boxes = door.leaves.map((mesh) => {
+    mesh.computeWorldMatrix(true);
+    return mesh.getBoundingInfo().boundingBox;
+  });
+  return {
+    minX: Math.min(...boxes.map((b) => b.minimumWorld.x)),
+    maxX: Math.max(...boxes.map((b) => b.maximumWorld.x)),
+    maxZ: Math.max(...boxes.map((b) => b.maximumWorld.z)),
+  };
+}
+
+test('a window is a casement: closed at first, it swings into the house from its hinge', () => {
+  for (const hinge of ['start', 'end'] as const) {
+    const { engine, scene, house } = facadeWith({
+      id: 'fenetre',
+      kind: 'window',
+      offset: 2,
+      width: 1.2,
+      height: 1.2,
+      sill: 0.9,
+      hinge,
+    });
+    const door = house.doors.find((d) => d.id === 'fenetre')!;
+    assert.ok(door, 'a window opens like a door');
+    assert.deepEqual([door.open, door.progress], [false, 0]);
+    const pane = scene.getMeshByName('glass:fenetre')!;
+    assert.deepEqual(pane.metadata, { kind: 'door', id: 'fenetre' }, 'E, click and trigger');
+    assert.ok(door.leaves.includes(pane as (typeof door.leaves)[number]) && pane.checkCollisions);
+    const closed = leafBounds(door);
+    assert.ok(closed.maxZ < 0.3, 'closed, the leaf stays within the wall');
+    door.progress = 1;
+    poseDoor(door);
+    scene.meshes.forEach((mesh) => mesh.computeWorldMatrix(true));
+    const open = leafBounds(door);
+    assert.ok(open.maxZ > 1.2, `open, it reaches into the room: ${open.maxZ}`);
+    const jamb = hinge === 'start' ? 2 : 3.2;
+    near((open.minX + open.maxX) / 2, jamb, 0.12);
+    scene.dispose();
+    engine.dispose();
+  }
+});
+
+test('a bay slides its leaf from the side its hinge names', () => {
+  const { engine, scene, house } = facadeWith({
+    id: 'baie',
+    kind: 'sliding',
+    offset: 2,
+    width: 2.05,
+    height: 2.15,
+    sill: 0,
+    hinge: 'end',
+    // Closed at first, unlike an interior bay.
+    exterior: true,
+  });
+  const door = house.doors.find((d) => d.id === 'baie')!;
+  const panel = scene.getMeshByName('sliding-panel:baie')!;
+  const fixed = scene.getMeshByName('sliding-fixed:baie')!;
+  near(panel.position.x, 1.5);
+  near(fixed.position.x, 0.5);
+  door.progress = 1;
+  poseDoor(door);
+  near(panel.position.x, 0.5);
+  near(door.leaves[1].position.x, 0);
+  scene.dispose();
+  engine.dispose();
+});

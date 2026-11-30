@@ -163,7 +163,7 @@ test('Babylon builds and disposes both models with finite geometry and real coll
     assert.ok(scene.meshes.length > 20);
     assert.equal(
       house.doors.length,
-      project.levels[0].walls.flatMap((w) => w.openings ?? []).filter((o) => o.kind !== 'window')
+      project.levels[0].walls.flatMap((w) => w.openings ?? []).filter((o) => o.kind !== 'passage')
         .length,
     );
     for (const mesh of scene.meshes) {

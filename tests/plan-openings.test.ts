@@ -7,8 +7,14 @@ import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Ray } from '@babylonjs/core/Culling/ray';
 import type { HouseProject, Level } from '../src/model/types';
-import { alongWall } from '../src/model/geometry';
-import { buildPlanOpenings, dashPolyline, openingSymbol } from '../src/scene/planOpenings';
+import { alongWall, facingInside } from '../src/model/geometry';
+import { stairLayout } from '../src/model/stairGeometry';
+import {
+  buildPlanOpenings,
+  dashPolyline,
+  openingSymbol,
+  stairMarker,
+} from '../src/scene/planOpenings';
 import { HouseViewer } from '../src/scene/viewer';
 
 const project: HouseProject = JSON.parse(
@@ -45,7 +51,8 @@ test('every opening has a plan symbol; windows and bays sit at their exact offse
     assert.equal(mesh.isPickable, false);
     assert.equal(mesh.checkCollisions, false);
     assert.equal(mesh.isEnabled(), false);
-    assert.equal(vertices.length, opening.kind === 'sliding' ? 42 : 30);
+    // Sliding: frame, two rails, a middle tick and the arrow. Casement: frame, leaf, arc.
+    assert.equal(vertices.length, opening.kind === 'sliding' ? 57 : 69);
   }
   markers.dispose();
   assert.equal(scene.meshes.length, 0);
@@ -315,4 +322,187 @@ test('double doors, French windows, garage doors and passages get their own symb
   assert.equal(garage.length, 10);
   assert.ok(garage.every((dash) => near(dash[0][1], 0) === undefined));
   assert.deepEqual(openingSymbol(straight, { ...door, kind: 'passage' }), []);
+});
+
+// A façade along the north side of a room: the house is at +z.
+const facade = {
+  id: 'nord',
+  start: [0, 0.1] as [number, number],
+  end: [6, 0.1] as [number, number],
+  thickness: 0.2,
+  exterior: true,
+};
+const inside: Level = {
+  ...project.levels[0],
+  outline: [
+    [0, 0],
+    [6, 0],
+    [6, 4],
+    [0, 4],
+  ],
+  walls: [facade],
+  rooms: [
+    {
+      id: 'room',
+      name: 'Pièce',
+      kind: 'living',
+      polygon: [
+        [0.2, 0.2],
+        [5.8, 0.2],
+        [5.8, 3.8],
+        [0.2, 3.8],
+      ],
+      label: [3, 2],
+      viewpoint: [3, 2],
+    },
+  ],
+};
+
+test('a casement opens into the house, whichever way its wall is drawn', () => {
+  const window = { id: 'f', kind: 'window' as const, offset: 1, width: 1.2, height: 1.2 };
+  const reversed = { ...facade, start: facade.end, end: facade.start };
+  // `swing` 1 turns towards the negative normal: +z only for the wall drawn westwards.
+  assert.equal(facingInside(inside, facade, window).swing, -1);
+  assert.equal(facingInside(inside, reversed, window).swing, 1);
+  // A stored swing never turns a façade window outwards; between two rooms it stands.
+  assert.equal(facingInside(inside, facade, { ...window, swing: 1 }).swing, -1);
+  const twoSided = {
+    ...inside,
+    rooms: [
+      ...inside.rooms,
+      {
+        ...inside.rooms[0],
+        id: 'dehors',
+        polygon: [
+          [0, -3],
+          [6, -3],
+          [6, 0],
+          [0, 0],
+        ] as [number, number][],
+      },
+    ],
+  };
+  assert.equal(facingInside(twoSided, facade, window).swing, 1);
+  assert.equal(facingInside(twoSided, facade, { ...window, swing: -1 }).swing, -1);
+  const door = { ...window, kind: 'door' as const, swing: 1 as const };
+  assert.equal(facingInside(inside, facade, door), door, 'a door keeps the side chosen for it');
+});
+
+test('a window shows its glazing, its leaf and the swing arc from its hinge', () => {
+  const window = { id: 'f', kind: 'window' as const, offset: 1, width: 1.2, height: 1.2 };
+  const leafOf = (hinge: 'start' | 'end') => {
+    const lines = openingSymbol(facade, facingInside(inside, facade, { ...window, hinge }));
+    assert.equal(lines.length, 6, 'four glazing lines, the leaf and its arc');
+    return rounded(lines.slice(4));
+  };
+  const [startLeaf, startArc] = leafOf('start');
+  // Hung on x = 1, open 1.2 m into the room from the wall's inner face at z = 0.2.
+  assert.deepEqual(startLeaf, [
+    [1, 0.2],
+    [1, 1.4],
+  ]);
+  assert.deepEqual([startArc[0], startArc.at(-1)], [[2.2, 0.2], startLeaf[1]]);
+  const [endLeaf] = leafOf('end');
+  assert.deepEqual(endLeaf, [
+    [2.2, 0.2],
+    [2.2, 1.4],
+  ]);
+});
+
+test('a bay’s moving leaf and its arrow change sides with the hinge', () => {
+  const bay = { id: 'b', kind: 'sliding' as const, offset: 1, width: 2, height: 2.15 };
+  const parts = (hinge: 'start' | 'end') => {
+    const lines = openingSymbol(facade, facingInside(inside, facade, { ...bay, hinge }));
+    const [moving, fixed] = lines.slice(4, 6);
+    const [shaft, head] = lines.slice(-2);
+    return {
+      moving: moving.map(([x]) => Math.round(x * 100) / 100),
+      fixed: fixed.map(([x]) => Math.round(x * 100) / 100),
+      from: shaft[0][0],
+      to: shaft[1][0],
+      tip: head[1],
+      z: shaft[0][1],
+    };
+  };
+  const start = parts('start');
+  assert.deepEqual(
+    [start.moving, start.fixed],
+    [
+      [1, 2],
+      [2, 3],
+    ],
+  );
+  assert.ok(start.from < start.to && start.to < 2, 'on the moving leaf, towards the far side');
+  assert.equal(start.tip[0], start.to);
+  assert.ok(start.z > 0.2, 'drawn inside the room, clear of the wall');
+  const end = parts('end');
+  assert.deepEqual(
+    [end.moving, end.fixed],
+    [
+      [2, 3],
+      [1, 2],
+    ],
+  );
+  assert.ok(end.from > end.to && end.to > 2);
+});
+
+const rounded = (lines: [number, number][][]) =>
+  lines.map((line) => line.map((p) => p.map((v) => Math.round(v * 1000) / 1000)));
+const flight = {
+  id: 'escalier',
+  start: [1, 2] as [number, number],
+  end: [4, 2] as [number, number],
+  width: 0.9,
+  rise: 2.7,
+  steps: 12,
+};
+
+test('a stair shows its walking line, an arrow at the top and « Monte » behind the foot', () => {
+  const marker = stairMarker(flight);
+  assert.deepEqual(rounded(marker.lines), [
+    [
+      [1, 2],
+      [4, 2],
+    ],
+    // Both barbs trail the tip: the arrow points up the flight.
+    [
+      [3.8, 2.11],
+      [4, 2],
+      [3.8, 1.89],
+    ],
+  ]);
+  assert.deepEqual(rounded([[marker.label]]), [[[0.75, 2]]]);
+});
+
+test('a quarter turn bends the line through its corner and aims the arrow up the last flight', () => {
+  const turned = {
+    ...flight,
+    quarterTurn: { side: 'right' as const, at: 'middle' as const, kind: 'winders' as const },
+  };
+  const { line } = stairLayout(turned);
+  const [walk, arrow] = stairMarker(turned).lines;
+  assert.equal(line.length, 3);
+  assert.deepEqual(walk, line);
+  const tip = line[2];
+  assert.deepEqual(arrow[1], tip);
+  // Turning right off an eastward flight climbs south (z downwards): the barbs trail north.
+  assert.ok(arrow[0][1] < tip[1] && arrow[2][1] < tip[1]);
+  assert.ok(Math.abs((arrow[0][0] + arrow[2][0]) / 2 - tip[0]) < 1e-9);
+});
+
+test('Plan draws one stair symbol per flight of the level, under the cut with the openings', () => {
+  const engine = new NullEngine(),
+    scene = new Scene(engine);
+  const level: Level = { ...project.levels[0], stairs: [flight] };
+  const markers = buildPlanOpenings(scene, level);
+  const mesh = markers.meshes.find((mesh) => mesh.metadata.kind === 'plan-stair')!;
+  assert.equal(mesh.metadata.id, 'escalier');
+  assert.equal(mesh.isPickable, false);
+  markers.setVisible(true, 1.2);
+  assert.equal(mesh.isEnabled(), true);
+  assert.ok(Math.abs(mesh.position.y - (level.elevation + 1.188)) < 1e-9);
+  markers.setVisible(true, 1.2, { markers: false });
+  assert.equal(mesh.isEnabled(), false);
+  markers.dispose();
+  engine.dispose();
 });

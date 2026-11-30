@@ -6,7 +6,10 @@ import {
   openingType,
   retypeOpening,
 } from '../src/model/openingCatalogue';
+import { packShareDocument, unpackShareDocument } from '../src/model/linkPacker';
 import type { Opening } from '../src/model/types';
+import { validateProject } from '../src/model/validate';
+import { addWallChain, emptyHouse } from '../src/model/wallDraft';
 
 test('every catalogue type reads back as itself', () => {
   for (const type of OPENING_TYPES) {
@@ -66,4 +69,49 @@ test('retyping keeps id, place, width and side, and takes the new type’s other
     width: 0.8,
     height: 2.05,
   });
+});
+
+test('the hinge side follows an opening between door, window and bay', () => {
+  const window: Opening = {
+    id: 'w',
+    kind: 'window',
+    offset: 1,
+    width: 1.2,
+    height: 1.2,
+    sill: 0.9,
+    hinge: 'end',
+  };
+  const bay = retypeOpening(window, 'bay');
+  assert.equal(bay.hinge, 'end', 'the leaf slides from the side the casement hung on');
+  assert.equal(retypeOpening(bay, 'door').hinge, 'end');
+  assert.equal(retypeOpening(retypeOpening(bay, 'french-window'), 'window').hinge, 'end');
+  assert.equal(retypeOpening(window, 'double-door').hinge, undefined);
+  assert.equal(retypeOpening(window, 'passage').hinge, undefined);
+  assert.equal(retypeOpening(window, 'garage').hinge, undefined);
+});
+
+test('a window’s and a bay’s hinge survive export, import and a share link', () => {
+  const project = emptyHouse('vitrages');
+  project.levels[0] = addWallChain(
+    project.levels[0],
+    [
+      [1, 1],
+      [7, 1],
+      [7, 5],
+      [1, 5],
+    ],
+    true,
+    0.2,
+  );
+  project.levels[0].walls[0].openings = [
+    { id: 'f', kind: 'window', offset: 0.5, width: 1.2, height: 1.2, sill: 0.9, hinge: 'end' },
+    { id: 'b', kind: 'sliding', offset: 2.5, width: 2.4, height: 2.15, sill: 0, hinge: 'end' },
+  ];
+  const exported = validateProject(JSON.parse(JSON.stringify(project)));
+  const linked = validateProject(unpackShareDocument(packShareDocument(project)));
+  for (const read of [exported, linked])
+    assert.deepEqual(
+      read.levels[0].walls[0].openings!.map((o) => o.hinge),
+      ['end', 'end'],
+    );
 });

@@ -78,6 +78,22 @@ const options = (entries: [string, string][], current: string) =>
     .join('');
 
 /** Non-modal side panel of the Plan selection: each changed field is one edit. */
+/** The one-button side changes an opening offers: where it swings, hangs or slides from. */
+function sideButtons(opening: Opening) {
+  const button = (action: string, label: string) =>
+    `<button type="button" class="text-button" data-action="${action}">${label}</button>`;
+  const buttons =
+    opening.kind === 'door'
+      ? button('swing', 'Ouvrir de l’autre côté du mur') +
+        (opening.leaves === 2 ? '' : button('hinge', 'Changer la charnière de côté'))
+      : opening.kind === 'window'
+        ? button('hinge', 'Changer la charnière de côté')
+        : opening.kind === 'sliding'
+          ? button('hinge', 'Changer le côté coulissant')
+          : '';
+  return buttons && `<div class="plan-inspector-actions">${buttons}</div>`;
+}
+
 export class PlanInspector {
   private key = '';
   private reference: 'start' | 'end' = 'start';
@@ -250,13 +266,7 @@ export class PlanInspector {
         (opening.kind === 'window' || opening.kind === 'sliding'
           ? cmField('sill', 'Hauteur d’allège', opening.sill ?? 0)
           : '') +
-        (opening.kind === 'door'
-          ? `<div class="plan-inspector-actions"><button type="button" class="text-button" data-action="swing">Ouvrir de l’autre côté du mur</button>${
-              opening.leaves === 2
-                ? ''
-                : `<button type="button" class="text-button" data-action="hinge">Changer la charnière de côté</button>`
-            }</div>`
-          : '') +
+        sideButtons(opening) +
         `<label>Mesurer depuis<select name="reference">${options(
           [
             ['start', 'Le début du mur'],
@@ -318,7 +328,7 @@ export class PlanInspector {
     }
   }
 
-  /** A door's swing or hinge, each turned to its other side as one edit. */
+  /** A door's swing or an opening's hinge, each turned to its other side as one edit. */
   private flip(action: string | undefined) {
     const { level, selection } = this;
     const target = level && selection && this.find(level, selection);

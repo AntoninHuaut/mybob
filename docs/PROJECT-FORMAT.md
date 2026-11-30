@@ -107,7 +107,15 @@ Walls may be oriented freely. Corners are not joined by a boolean operation: the
 
 For a hinged door, `hinge` is `start` or `end` and `swing` is `1` or `-1`. Rotation happens around the local vertical axis. The direction must be checked in 3D after interpreting the plan symbol. The nominal height is that of the clear passage, before the small visual joinery profiles.
 
-Windows are fixed in this version. Sliding bays have one moving panel and one fixed panel; a non-zero sill makes it a sliding window set on a sill wall. A hinged door may carry `glazed: true` for a glazed leaf (French window) that opens like a door, and `leaves: 2` for one leaf per jamb, meeting in the middle of the opening; `hinge` then no longer says which side the door opens from. The garage door is a sectional shutter: panels follow a vertical track, a quarter turn at the lintel, then a horizontal plane under the ceiling, without modelling the tracks themselves.
+`hinge` names a side of the opening, `start` (the default) or `end` as measured along the wall, and reads by `kind`:
+
+| `kind`    | `hinge` is                                                           |
+| --------- | -------------------------------------------------------------------- |
+| `door`    | the jamb the leaf hangs on                                           |
+| `window`  | the jamb the casement hangs on                                       |
+| `sliding` | the sliding side: where the moving panel rests, sliding to the other |
+
+A window is a casement with one leaf, opening **inward**: towards the side where a room is, whatever `swing` says. Between two rooms both sides are inside, and `swing` chooses as for a door. It starts closed and opens like a door in the visit and the headset. Outward and tilt-and-turn windows are not modelled. Sliding bays have one moving panel and one fixed panel; a non-zero sill makes it a sliding window set on a sill wall. A hinged door may carry `glazed: true` for a glazed leaf (French window) that opens like a door, and `leaves: 2` for one leaf per jamb, meeting in the middle of the opening; `hinge` then no longer says which side the door opens from. The garage door is a sectional shutter: panels follow a vertical track, a quarter turn at the lintel, then a horizontal plane under the ceiling, without modelling the tracks themselves.
 
 ## Rooms
 
