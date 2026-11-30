@@ -164,6 +164,46 @@ test('a floor lowered farther than the nominal slab thickness remains visible ab
   engine.dispose();
 });
 
+test('the slab of an upper floor reaches down to the ceiling below, stairwell sides included', () => {
+  const engine = new NullEngine(),
+    scene = new Scene(engine);
+  const outline: [number, number][] = [
+    [0, 0],
+    [6, 0],
+    [6, 5],
+    [0, 5],
+  ];
+  const well: [number, number][] = [
+    [1, 1],
+    [2, 1],
+    [2, 4],
+    [1, 4],
+  ];
+  const ground = { id: 'ground', elevation: 0, ceilingHeight: 2.5 } as Level;
+  const upper = {
+    id: 'upper',
+    elevation: 3,
+    ceilingHeight: 2.5,
+    outline,
+    rooms: [],
+    walls: [],
+    openings: [],
+    floorVoids: [well],
+  } as unknown as Level;
+  const material = new StandardMaterial('m', scene);
+  const materials = new Proxy({}, { get: () => material }) as Materials;
+  buildHouse(upper, scene, materials, undefined, [], undefined, [], false, {
+    levels: [ground, upper],
+  } as unknown as HouseProject);
+  scene.meshes.forEach((mesh) => mesh.computeWorldMatrix(true));
+  near(scene.getMeshByName('slab-bottom')!.getBoundingInfo().boundingBox.minimumWorld.y, 2.5);
+  const sides = scene.meshes.filter((mesh) => mesh.name.startsWith('slab-edge-'));
+  assert.equal(sides.length, 8);
+  for (const side of sides) near(side.getBoundingInfo().boundingBox.minimumWorld.y, 2.5);
+  scene.dispose();
+  engine.dispose();
+});
+
 test('the actual visitor crosses the 12 cm service threshold at different frame rates', () => {
   const { engine, scene, level } = garageScene();
   for (const step of [0.008, 0.0175, 0.035, 0.07]) {

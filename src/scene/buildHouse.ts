@@ -27,6 +27,7 @@ import type { Materials } from './materials';
 import { buildWallPaint, type WallPiece } from './wallPaint';
 import { beveledBox, facetsData, slopedPrismFacets, type Facet } from './beveledBox';
 import { stairLayout } from '../model/stairGeometry';
+import { levelBelow } from '../model/stairs';
 import {
   ceilingHeightAt,
   ceilingProfile,
@@ -350,16 +351,23 @@ export function buildHouse(
   floor.receiveShadows = true;
   floor.checkCollisions = true;
   floor.metadata = { kind: 'floor' };
-  const slabBottom = Math.min(0, ...level.rooms.map((room) => room.floorOffset ?? 0)) - 0.17;
+  const below = project && levelBelow(project, level);
+  // The slab reaches down to the ceiling below: no open gap between two storeys.
+  const slabBottom = Math.min(
+    Math.min(0, ...level.rooms.map((room) => room.floorOffset ?? 0)) - 0.17,
+    below ? below.elevation + below.ceilingHeight - level.elevation : 0,
+  );
   const bottom = polygonMesh('slab-bottom', level.outline, slabBottom, scene, [
     ...(level.floorVoids ?? []),
     ...flueHoles,
   ]);
   bottom.parent = root;
   bottom.material = materials.slab;
-  for (let i = 0; i < level.outline.length; i++) {
-    const a = level.outline[i],
-      b = level.outline[(i + 1) % level.outline.length];
+  // The outline's edge, and the sides of the stairwells through the slab.
+  const slabEdges = [level.outline, ...(level.floorVoids ?? [])].flatMap((polygon) =>
+    polygon.map((a, i) => [a, polygon[(i + 1) % polygon.length]] as const),
+  );
+  slabEdges.forEach(([a, b], i) => {
     const side = box(
       `slab-edge-${i}`,
       Math.hypot(b[0] - a[0], b[1] - a[1]),
@@ -373,7 +381,7 @@ export function buildHouse(
       false,
     );
     side.rotation.y = -Math.atan2(b[1] - a[1], b[0] - a[0]);
-  }
+  });
 
   const highlights = new Map<string, Mesh>();
   for (const room of level.rooms) {
