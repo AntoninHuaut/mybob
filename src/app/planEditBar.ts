@@ -211,6 +211,8 @@ const PANEL_WIDTH = 260;
 /** Room for a two-line hint, measured at opening while the hint may still be one line. */
 const HINT_BAND = 60;
 const CLEARANCE = 12;
+/** Gap between the bar and the hint, `.plan-edit-stack` in `scene.css`. */
+const STACK_GAP = 6;
 let planReserved = false;
 
 /**
@@ -232,7 +234,9 @@ function syncPlanReserve(editing: boolean) {
   const hintHeight = hint.hidden ? 0 : hint.getBoundingClientRect().height;
   const panelLeft = stack.right - Math.min(PANEL_WIDTH, stack.width);
   app.viewer.setPlanReserve({
-    top: Math.round(bar.bottom - canvas.top + 6 + Math.max(hintHeight, HINT_BAND) + CLEARANCE),
+    top: Math.round(
+      bar.bottom - canvas.top + STACK_GAP + Math.max(hintHeight, HINT_BAND) + CLEARANCE,
+    ),
     right: Math.round(canvas.right - panelLeft + CLEARANCE),
   });
 }

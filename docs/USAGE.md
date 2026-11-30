@@ -40,7 +40,7 @@ application. The code names behind them are listed in [CONTEXT](CONTEXT.md#vocab
 
 ## Finishes and furniture
 
-- A room card’s **Peinture des murs** applies smooth matte paint to the room. For an accent wall, select **Peindre un mur**, choose a colour and click its face in **Vue 3D**. To reuse an existing paint, choose **Prélever une teinte**, click the source wall, then click the destination face in the selected room. Right-click or press Escape to finish. See [room finishes](docs/PROJECT-FORMAT.md#rooms).
+- A room card’s **Peinture des murs** applies smooth matte paint to the room. For an accent wall, select **Peindre un mur**, choose a colour and click its face in **Vue 3D**. To reuse an existing paint, choose **Prélever une teinte**, click the source wall, then click the destination face in the selected room. Right-click or press Escape to finish. See [room finishes](PROJECT-FORMAT.md#rooms).
 - **Furniture actions**: edit, rotate, duplicate, place against a wall and remove are available in the selection bar. Clicking elsewhere in the scene or pressing Escape deselects. Ctrl Z undoes the last change even with no selection or with a button focused; text fields and edit dialogs keep their native behaviour.
 - **Variantes**: in Meubles, duplicate and name several arrangements, then switch between them with the same camera; each variant shows a plan preview of the current level. The JSON export keeps every variant and every level.
 - **Repeating furniture**: Ctrl C then Ctrl V copies the selected piece; each copy is independent and undoable. On a table, **Chaises** distributes the requested number around the top, with adjustable dimensions and optional linking.
