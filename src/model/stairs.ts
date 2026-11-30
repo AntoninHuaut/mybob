@@ -122,10 +122,10 @@ const TOP_REACH = 0.1;
 const DOWN_ZONE = { behind: 0.25, ahead: 0.4 };
 
 /**
- * The stair a walking visitor has just reached, if any: the top of a flight climbed on the
- * floor (`feet`, height above the floor, known on screen), the first tread stepped on when
- * the body stays on the floor (a headset, `feet` omitted), or the top edge of a flight going
- * down from this level, reached from the landing.
+ * The stair a walking visitor has just reached, if any. On screen (`feet`, height above the
+ * floor), the top of a flight climbed, or half way down a flight going down from this level.
+ * In a headset (`feet` omitted), the body stays on the floor: the first tread stepped on, or
+ * the top edge of a flight going down, reached from the landing.
  */
 export function stairTrigger(
   project: HouseProject,
@@ -141,6 +141,11 @@ export function stairTrigger(
     if (reached) return stairPassage(project, level, stair.id, 'up');
   }
   for (const { stair } of stairsDown(project, level)) {
+    if (feet !== undefined) {
+      if (feet <= -stair.rise / 2 && pointInPolygon(point, stairLayout(stair).footprint))
+        return stairPassage(project, level, stair.id, 'down');
+      continue;
+    }
     const line = ends(stair);
     if (!line) continue;
     const [x, z] = [point[0] - line.top[0], point[1] - line.top[1]];

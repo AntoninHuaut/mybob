@@ -177,7 +177,7 @@ with a migration.
   other levels (`otherLevels`) have no fixtures or lights (`buildHouse(..., false)`, which
   leaves the displayed level's `FixtureLights` in place) and are never picked nor collided:
   Vue 3D shows the levels under the displayed one, Extérieur shows them all (seen through
-  the windows), Plan and Visite hide them (`updateOtherLevels`). Each is built the first
+  the windows), Plan hides them and Visite draws the floors directly above and below the visitor, so a climb never meets an empty storey and a stair taken to a floor already drawn skips the preparation overlay (`shows`, `updateOtherLevels`). Each is built the first
   time a view shows it, at the start of that view's next image (`buildPendingLevels`, behind
   the preparation overlay when the view is cold), so a house opened in Plan or Visite builds
   only its displayed level.
@@ -188,21 +188,22 @@ with a migration.
   every level house and the level overlays (plan openings, cutaway, dimensions), keeping the
   shared materials, sun, exterior, sky and cameras; `buildLevels` rebuilds them around the
   arrival level, then `onLevelChange` lets `handleStairLevelChange` re-mount the furniture and the level
-  chrome before the landing (`stairPassage`, checked by `findVisitDestination`) is chosen. On
-  screen the walk is prepared again behind the overlay, the mouse staying captured (`setMode`
+  chrome before the landing (`stairPassage`, checked by `findVisitDestination`) is chosen. A
+  flight walked on screen (`takeStair(…, walked)`) keeps the visitor's place, heading and held
+  keys instead of landing. Otherwise, on screen the walk is prepared again behind the overlay, the mouse staying captured (`setMode`
   releases it only on leaving the visit); in a headset the loading veil comes back
   (`ImmersiveWalk.arrive`).
 - Treads carry `{ kind: 'stair', id, direction }`. A flight belongs to its lower level; the
   level it lands on also builds it, hanging in its floor void (`HouseScene.stairsDown`, shown
-  in the visit only, never collided), so the visitor sees it and goes down. E or a click on a
+  in the visit only, collided there), so the visitor sees it and walks down it. E or a click on a
   tread within 2.4 m takes it on screen; a click only if the mouse was already captured when
   pressed (`pressCaptured`), so the click that captures it never changes floor. Walking does
   too, through `stairTrigger` (`model/stairs.ts`): on screen the treads collide and are climbed
-  smoothly, and the feet reaching the top tread (`viewer.walkedOntoStair`) takes the flight up;
-  upstairs, `stairStep` stops the visitor at the stairwell's edge, and walking onto the strip
-  before the top of a flight going down takes it down, landing at its foot (a cut, not a
-  descent). `stairStep` also keeps a visitor raised more than 25 cm on a flight inside its
-  footprint. In a headset the body stays on the floor, so the trigger is the first tread
+  smoothly, and the feet reaching the top tread (`viewer.walkedOntoStair`) takes the flight up, once the image is drawn (the rebuild never runs inside a frame);
+  upstairs, `stairStep` stops the visitor at the stairwell's edge except onto a flight going
+  down, walked down until half way (`stairTrigger`), where the level below takes over in place;
+  `outsideVisit` counts its treads as ground. `stairStep` also keeps a visitor raised more than
+  25 cm on a flight, or lowered more than 25 cm on one going down, inside its footprint. In a headset the body stays on the floor, so the trigger is the first tread
   stepped on, or the same strip upstairs (`ImmersiveWalk.stepOntoStair`, edge-triggered so an
   arrival never retakes the stair), both behind the loading veil; the teleport aimed at a tread
   takes it too, its marker labelled « Étage supérieur » or « Étage inférieur » (`XrFloorLabel`).

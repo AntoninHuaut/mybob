@@ -130,7 +130,12 @@ async function visit(t: test.TestContext, levelIndex: number, project = house())
     const p = viewer.walk.position;
     return [p.x, p.y - viewer.level.elevation, p.z].map((v) => Math.round(v * 100) / 100);
   };
-  return { viewer, resets, stand, walkTo, draw, where };
+  /** Eye height above the ground floor: upstairs, the flight from below can be walked down. */
+  const aboveGround = () =>
+    Math.round((viewer.walk.position.y - project.levels[0].elevation) * 100) / 100;
+  /** Lets the stair taken on foot run: it waits for the end of the image. */
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 5));
+  return { viewer, resets, stand, walkTo, draw, where, aboveGround, settle };
 }
 
 const ROUTES: Record<string, [Point2, Point2]> = {
@@ -162,12 +167,12 @@ for (const [level, name] of [
 ] as const)
   for (const [route, [from, to]] of Object.entries(ROUTES))
     test(`${name}: walking ${route} never sends the visitor to the start`, async (t) => {
-      const { resets, stand, walkTo, where } = await visit(t, level);
+      const { resets, stand, walkTo, aboveGround } = await visit(t, level);
       stand(from);
       walkTo(to, 6);
       assert.deepEqual(resets, []);
-      // Never below the floor walked: nothing is there to land on.
-      assert.ok(where()[1] > 1.5, `eyes at ${where()[1]} m`);
+      // Never below the ground floor: nothing is there to land on.
+      assert.ok(aboveGround() > 1.5, `eyes at ${aboveGround()} m`);
     });
 
 for (const [level, name] of [
@@ -175,7 +180,7 @@ for (const [level, name] of [
   [1, 'upper floor'],
 ] as const)
   test(`${name}: a minute of walking around and onto the flight never goes back to the start`, async (t) => {
-    const { resets, walkTo, where } = await visit(t, level);
+    const { resets, walkTo, aboveGround } = await visit(t, level);
     // A fixed pseudo-random tour of points in and around the flight.
     let seed = 7;
     const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
@@ -188,28 +193,42 @@ for (const [level, name] of [
           : [0.5 + random() * 7, 0.5 + random() * 5];
       walkTo(target, 2.5);
       walked += 2.5;
-      lowest.push(where()[1]);
+      lowest.push(aboveGround());
     }
     assert.deepEqual(resets.slice(0, 3), []);
-    // Never below the floor of the level walked: nothing is there to land on.
+    // Never below the ground floor: nothing is there to land on.
     assert.ok(Math.min(...lowest) > 1.5, `eyes went down to ${Math.min(...lowest)} m`);
   });
 
 test('walking up to the top of the flight changes floor with no key and no reset', async (t) => {
-  const { viewer, resets, stand, walkTo, where } = await visit(t, 0);
+  const { viewer, resets, stand, walkTo, where, settle } = await visit(t, 0);
   stand([0.8, 3]);
   walkTo([7.5, 3], 8);
+  // The rebuild never runs inside an image: in a browser, one begun there stopped half way.
+  assert.equal(viewer.level.id, house().levels[0].id, 'changed inside a frame');
+  await settle();
   assert.equal(viewer.level.id, house().levels[1].id);
   assert.ok(where()[1] < 1.75, `standing on the upper floor, eyes at ${where()[1]}`);
+  // Where the climb stopped, on the top tread: no jump past the flight.
+  const top = house().levels[0].stairs![0].end[0];
+  assert.ok(where()[0] <= top + 0.05, `at x ${where()[0]}, the top edge is at ${top}`);
   assert.deepEqual(resets, []);
 });
 
-test('walking onto the top of the flight upstairs goes down to the first tread', async (t) => {
-  const { viewer, resets, stand, walkTo } = await visit(t, 1);
-  const top = house().levels[0].stairs![0].end[0];
-  stand([top + 1, 3]);
-  walkTo([top, 3], 6);
+test('walking down the flight upstairs changes floor half way down, in place', async (t) => {
+  const { viewer, resets, stand, walkTo, where, settle } = await visit(t, 1);
+  const flight = house().levels[0].stairs![0];
+  stand([flight.end[0] + 1, 3]);
+  walkTo([flight.end[0], 3], 6);
+  await settle();
+  assert.equal(viewer.level.id, house().levels[1].id, 'still upstairs at the top edge');
+  const below = flight.start[0] + (flight.end[0] - flight.start[0]) * 0.3;
+  walkTo([below, 3], 8);
+  await settle();
   assert.equal(viewer.level.id, house().levels[0].id);
+  // Down the treads where the walk stopped: no jump to the foot or the floor.
+  assert.ok(Math.abs(where()[0] - below) < 0.3, `at x ${where()[0]}`);
+  assert.ok(where()[1] > 2, `eyes ${where()[1]} m above the ground floor`);
   assert.deepEqual(resets, []);
 });
 
@@ -227,9 +246,10 @@ test('stopping anywhere on the first treads, the visitor walks straight back dow
 });
 
 test('a flight standing over the stairwell of the one below is climbed like any other', async (t) => {
-  const { viewer, resets, stand, walkTo } = await visit(t, 1, stackedHouse());
+  const { viewer, resets, stand, walkTo, settle } = await visit(t, 1, stackedHouse());
   stand([0.8, 3]);
   walkTo([7.5, 3], 8);
+  await settle();
   assert.equal(viewer.level.id, stackedHouse().levels[2].id);
   assert.deepEqual(resets, []);
 });
@@ -248,11 +268,12 @@ for (const kind of ['winders', 'landing'] as const)
       };
       const turned = { ...base, levels: [{ ...ground, stairs: [stair] }, upper] };
       const project = validateProject(withStairVoids(base, turned));
-      const { viewer, resets, stand, walkTo } = await visit(t, 0, project);
+      const { viewer, resets, stand, walkTo, settle } = await visit(t, 0, project);
       const [, corner, exit] = stairLayout(stair).line;
       stand([0.8, 1]);
       walkTo(corner, 6);
       walkTo(exit, 6);
+      await settle();
       assert.equal(viewer.level.id, upper.id);
       assert.deepEqual(resets, []);
     });
@@ -346,4 +367,26 @@ test('taking a stair keeps the mouse captured; only leaving the visit releases i
   assert.deepEqual([locked, releases], [true, 0], 'still captured back downstairs');
   viewer.setMode('overview');
   assert.deepEqual([locked, releases], [false, 1]);
+});
+
+test('the visit draws the floors above and below, so a climb never meets an empty storey', async (t) => {
+  const project = stackedHouse();
+  const [ground, middle, top] = project.levels;
+  const { viewer, draw, stand, walkTo, settle } = await visit(t, 1, project);
+  const drawn = (id: string) => viewer.scene.getTransformNodeByName(`level:${id}`)?.isEnabled();
+  draw(2);
+  assert.ok(drawn(ground.id) && drawn(top.id), 'both neighbours are drawn from the start');
+  assert.equal(drawn(middle.id), true);
+  const ceiling = viewer.scene
+    .getTransformNodeByName(`level:${top.id}`)!
+    .getChildMeshes()
+    .find((mesh) => mesh.name === 'ceiling')!;
+  assert.ok(ceiling.isEnabled(), 'the floor above has its ceiling');
+  // Climbing to the top floor: its neighbour below stays drawn, nothing is left out.
+  stand([0.8, 3]);
+  walkTo([7.5, 3], 8);
+  await settle();
+  draw(2);
+  assert.equal(viewer.level.id, top.id);
+  assert.ok(drawn(middle.id), 'the floor just left is still drawn');
 });
