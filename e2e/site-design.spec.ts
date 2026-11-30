@@ -12,6 +12,10 @@ async function exportedSite(page: Page) {
   return JSON.parse(await readFile(path!, 'utf8')).site;
 }
 
+// Clicks land on the 5 cm grid and the plot is checked to the centimetre: the plan needs more
+// than 40 px per metre, which 1280 × 720 no longer leaves under the edit stack and its row.
+test.use({ viewport: { width: 1440, height: 900 } });
+
 test.beforeEach(async ({ page }) => {
   await page.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, (route) => route.abort());
   await page.goto('/');
