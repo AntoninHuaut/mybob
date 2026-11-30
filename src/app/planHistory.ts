@@ -1,6 +1,7 @@
 import type { HouseProject } from '../model/types';
 import { withUniqueRoomIds, withUniqueWallIds } from '../model/levelEdit';
 import { withStairVoids } from '../model/stairEdit';
+import { withRoomViewpoints } from '../model/roomViewpoint';
 import { savePlanProject } from './projectLibrary';
 
 interface History {
@@ -22,7 +23,14 @@ export function planHistory(project: HouseProject) {
 /** Saves one undoable plan edit; `levelId` shows another level afterwards (a new or remaining one). */
 export function applyPlanEdit(current: HouseProject, edited: HouseProject, levelId?: string) {
   const unique = withUniqueWallIds(current, withUniqueRoomIds(current, edited));
-  const next = withStairVoids(current, unique);
+  const voided = withStairVoids(current, unique);
+  // A new ceiling or height changes where each room can be visited from.
+  const next = {
+    ...voided,
+    levels: voided.levels.map((level) =>
+      current.levels.includes(level) ? level : withRoomViewpoints(level),
+    ),
+  };
   savePlanProject(current, next, levelId);
   rememberPlanEdit(current, next);
 }

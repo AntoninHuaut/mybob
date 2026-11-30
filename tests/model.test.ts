@@ -66,7 +66,7 @@ test('all viewpoints and spawn points are inside their modeled spaces', () => {
     for (const l of project.levels) {
       assert.ok(pointInPolygon(l.spawn.position, l.outline));
       for (const r of l.rooms) {
-        assert.ok(pointInPolygon(r.viewpoint, r.polygon), r.id);
+        assert.ok(pointInPolygon(r.viewpoint!, r.polygon), r.id);
         assert.ok(pointInPolygon(r.label, r.polygon), r.id);
       }
     }
@@ -313,8 +313,8 @@ test('every room is reachable from the living room with a 34 cm wide visitor', (
     }
   }
   for (const room of level.rooms) {
-    const x = Math.round(room.viewpoint[0] / step),
-      z = Math.round(room.viewpoint[1] / step);
+    const x = Math.round(room.viewpoint![0] / step),
+      z = Math.round(room.viewpoint![1] / step);
     assert.equal(seen[z * cols + x], 1, `unreachable: ${room.id}`);
   }
   scene.dispose();

@@ -383,7 +383,7 @@ export function auditPlan(project: HouseProject) {
     }
     for (const { id, point } of [
       { id: 'spawn', point: level.spawn.position },
-      ...level.rooms.map((r) => ({ id: r.id, point: r.viewpoint })),
+      ...level.rooms.flatMap((r) => (r.viewpoint ? [{ id: r.id, point: r.viewpoint }] : [])),
     ]) {
       for (const { wall, solids } of walls) {
         const clearance = Math.min(...solids.map((solid) => distanceToPolygon(point, solid)));

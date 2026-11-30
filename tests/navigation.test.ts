@@ -6,7 +6,7 @@ import { Scene } from '@babylonjs/core/scene';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import '@babylonjs/core/Collisions/collisionCoordinator';
-import type { HouseProject, ProjectSite } from '../src/model/types';
+import type { HouseProject, Level, ProjectSite } from '../src/model/types';
 import {
   applyLookSensitivity,
   createWalkCamera,
@@ -80,8 +80,8 @@ test('seated and standing viewpoints keep the collision body on the lowered gara
   const scene = new Scene(engine);
   const camera = createWalkCamera(scene, level);
   const garage = level.rooms.find((room) => room.id === 'garage')!;
-  camera.position.x = garage.viewpoint[0];
-  camera.position.z = garage.viewpoint[1];
+  camera.position.x = garage.viewpoint![0];
+  camera.position.z = garage.viewpoint![1];
   const floor = level.elevation + (garage.floorOffset ?? 0);
   for (const height of [1.1, 1.65, 1.8]) {
     assert.equal(applyEyeHeight(camera, level, height), height);
@@ -133,12 +133,12 @@ test('the visit walks out onto the parcel but never past it', () => {
 test('the visitor stands on the room floor inside and on the parcel ground outside', () => {
   const site = project.site!;
   const garage = level.rooms.find((room) => room.id === 'garage')!;
-  assert.equal(groundElevationAt(level, site, garage.viewpoint), level.elevation - 0.12);
+  assert.equal(groundElevationAt(level, site, garage.viewpoint!), level.elevation - 0.12);
   assert.equal(groundElevationAt(level, site, [3, -1.5]), level.elevation);
   const lowered: ProjectSite = { ...site, elevation: -0.4 };
   assert.equal(groundElevationAt(level, lowered, [3, -1.5]), level.elevation - 0.4);
   assert.equal(
-    groundElevationAt(level, lowered, garage.viewpoint),
+    groundElevationAt(level, lowered, garage.viewpoint!),
     level.elevation - 0.12,
     'a lowered parcel never moves the floor of a room',
   );
@@ -217,4 +217,39 @@ test('a seated visitor stays on the floor and cutaway-hidden walls still stop co
   assert.ok(camera.position.x < x + 0.45, 'hidden wall must keep its physical collision');
   scene.dispose();
   engine.dispose();
+});
+
+test('no visit targets a room without viewpoint', () => {
+  const level = {
+    outline: [
+      [0, 0],
+      [4, 0],
+      [4, 4],
+      [0, 4],
+    ],
+    walls: [],
+    rooms: [
+      {
+        id: 'strip',
+        polygon: [
+          [0, 0],
+          [4, 0],
+          [4, 1],
+          [0, 1],
+        ],
+      },
+      {
+        id: 'room',
+        viewpoint: [2, 3],
+        polygon: [
+          [0, 1],
+          [4, 1],
+          [4, 4],
+          [0, 4],
+        ],
+      },
+    ],
+  } as unknown as Level;
+  assert.equal(isVisitDestination(level, [2, 0.5]), false);
+  assert.equal(isVisitDestination(level, [2, 3]), true);
 });

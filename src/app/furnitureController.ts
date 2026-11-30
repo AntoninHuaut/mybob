@@ -468,7 +468,8 @@ function createFurniturePanel() {
     getItems: currentFurniture,
     getSelectedId: () => selectedFurnitureId,
     getLevel: () => app.viewer.level,
-    getAddPosition: () => app.selectedRoom?.viewpoint ?? app.viewer.level.spawn.position,
+    getAddPosition: () =>
+      app.selectedRoom?.viewpoint ?? app.selectedRoom?.label ?? app.viewer.level.spawn.position,
     getAddRoomName: () =>
       app.selectedRoom?.name ??
       app.viewer.level.rooms.find((room) =>

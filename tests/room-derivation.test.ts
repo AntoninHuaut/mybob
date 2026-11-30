@@ -1,9 +1,14 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { polygonArea } from '../src/model/geometry';
+import { ceilingHeightAt, headroom } from '../src/model/ceiling';
+import { pointInPolygon, polygonArea } from '../src/model/geometry';
+import { packShareDocument, unpackShareDocument } from '../src/model/linkPacker';
 import { deriveRooms } from '../src/model/roomDerivation';
+import { withRoomViewpoints } from '../src/model/roomViewpoint';
+import { validateProject } from '../src/model/validate';
 import { enclosure } from '../src/model/wallChain';
+import { addWallChain, emptyHouse } from '../src/model/wallDraft';
 import type { HouseProject, Point2, Room, Wall } from '../src/model/types';
 
 // 4 × 3 m clear inside 0.20 m walls: axes 0.10 m outside the finished faces.
@@ -117,4 +122,114 @@ test('the rooms of the bundled demonstrations derive from their walls', () => {
       }
     }
   }
+});
+
+/**
+ * A 6 × 4 m clear attic under a slope rising from 1.00 m on the north façade, 70 cm per
+ * metre: the ceiling reaches 1.80 m 1.14 m in, 94 cm past the north wall's inner face.
+ */
+function attic(): HouseProject {
+  const house = emptyHouse('combles');
+  const level = addWallChain(
+    house.levels[0],
+    [
+      [1, 1],
+      [7.2, 1],
+      [7.2, 5.2],
+      [1, 5.2],
+    ],
+    true,
+    0.2,
+  );
+  return validateProject({
+    ...house,
+    levels: [
+      {
+        ...level,
+        ceilingSlopes: [{ id: 'pan', start: [7.3, 0.9], end: [0.9, 0.9], height: 1, rise: 0.7 }],
+        // The middle of the room, where the ceiling is high.
+        rooms: level.rooms.map((r) => ({ ...r, viewpoint: [4, 3.5], label: [4, 3.5] })),
+        spawn: { position: [4, 3.5], yaw: 0 },
+      },
+    ],
+  });
+}
+const knee = (project: HouseProject, z: number): HouseProject => ({
+  ...project,
+  levels: [
+    addWallChain(
+      project.levels[0],
+      [
+        [1, z],
+        [7.2, z],
+      ],
+      false,
+      0.1,
+    ),
+  ],
+});
+
+test('a partition closing a strip entirely under 1.80 m gives a room without viewpoint', () => {
+  // 55 cm wide, then 30 cm: too narrow to walk, which a strip nobody visits may be.
+  for (const z of [1.7, 1.45]) {
+    const project = validateProject(knee(attic(), z));
+    const level = project.levels[0];
+    const [room, strip] = level.rooms;
+    assert.equal(level.rooms.length, 2);
+    assert.deepEqual(room.viewpoint, [4, 3.5]);
+    assert.equal(strip.viewpoint, undefined);
+    assert.ok(pointInPolygon(strip.label, strip.polygon));
+    assert.equal(headroom(level, strip).area, 0);
+  }
+});
+
+test('the strip survives export and import, as JSON and in a share link', () => {
+  const project = validateProject(knee(attic(), 1.7));
+  const exported = validateProject(JSON.parse(JSON.stringify(project)));
+  assert.equal('viewpoint' in exported.levels[0].rooms[1], false);
+  const linked = validateProject(unpackShareDocument(packShareDocument(project)));
+  assert.equal(linked.levels[0].rooms[1].viewpoint, undefined);
+  assert.deepEqual(linked.levels[0].rooms[0].viewpoint, [4, 3.5]);
+});
+
+test('a room with some floor at 1.80 m still needs its viewpoint there', () => {
+  const project = validateProject(knee(attic(), 1.7));
+  const edit = (index: number, viewpoint: Point2 | undefined) => {
+    const next = structuredClone(project);
+    const room = next.levels[0].rooms[index];
+    if (viewpoint) room.viewpoint = viewpoint;
+    else delete room.viewpoint;
+    return next;
+  };
+  assert.throws(() => validateProject(edit(0, undefined)), /au moins 1,80 m de plafond/);
+  assert.throws(() => validateProject(edit(0, [4, 1.9])), /au moins 1,80 m de plafond/);
+  assert.throws(
+    () => validateProject(edit(1, [4, 1.35])),
+    /entièrement sous 1,80 m.*pas de point de visite/,
+  );
+});
+
+test('a new room reaching 1.80 m gets its viewpoint on the high side', () => {
+  // The north part now stretches past 1.80 m, but its middle stays under it.
+  const level = knee(attic(), 2.45).levels[0];
+  const [, north] = level.rooms;
+  assert.ok(headroom(level, north).area > 0);
+  assert.ok(ceilingHeightAt(level, north.viewpoint!) >= 1.8);
+  assert.doesNotThrow(() => validateProject(knee(attic(), 2.45)));
+});
+
+test('viewpoints follow the headroom when the ceiling changes, and the visit starts upright', () => {
+  const project = validateProject(knee(attic(), 1.7));
+  const level = project.levels[0];
+  assert.equal(withRoomViewpoints(level), level, 'nothing to change keeps the level');
+  const flat = withRoomViewpoints({ ...level, ceilingSlopes: undefined });
+  assert.ok(flat.rooms[1].viewpoint, 'the strip can be visited under a flat ceiling');
+  // Starting in the strip, back under the slope: the visit starts in the first room instead.
+  const back = withRoomViewpoints({
+    ...flat,
+    ceilingSlopes: level.ceilingSlopes,
+    spawn: { position: flat.rooms[1].viewpoint!, yaw: 0 },
+  });
+  assert.equal(back.rooms[1].viewpoint, undefined);
+  assert.deepEqual(back.spawn.position, back.rooms[0].viewpoint);
 });

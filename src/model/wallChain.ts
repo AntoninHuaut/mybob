@@ -1,3 +1,4 @@
+import earcut from 'earcut';
 import { distanceToPolygonBoundary, pointInPolygon, polygonInsidePolygon } from './geometry';
 import type { Point2 } from './types';
 import { simplePolygon } from './validate';
@@ -47,7 +48,8 @@ export function enclosure(axes: Point2[], thickness: number) {
   return { polygon, outline, viewpoint: interiorViewpoint(polygon) };
 }
 
-export function interiorViewpoint(polygon: Point2[]) {
+/** Points that tend to lie well inside a polygon: its centre, then each corner's incentre. */
+function innerCandidates(polygon: Point2[]) {
   const candidates: Point2[] = [
     polygon.reduce<Point2>(
       (sum, p) => [sum[0] + p[0] / polygon.length, sum[1] + p[1] / polygon.length],
@@ -66,7 +68,30 @@ export function interiorViewpoint(polygon: Point2[]) {
       (a[1] * wa + b[1] * wb + c[1] * wc) / (wa + wb + wc),
     ]);
   }
-  const viewpoint = candidates.find(
+  return candidates;
+}
+
+/** A point inside a polygon however narrow it is, for a room's name. */
+export function interiorPoint(polygon: Point2[]): Point2 {
+  const triangles = earcut(polygon.flat());
+  const centres: Point2[] = [];
+  for (let i = 0; i < triangles.length; i += 3) {
+    const corners = triangles.slice(i, i + 3).map((k) => polygon[k]);
+    centres.push([
+      (corners[0][0] + corners[1][0] + corners[2][0]) / 3,
+      (corners[0][1] + corners[1][1] + corners[2][1]) / 3,
+    ]);
+  }
+  // The furthest from the sides.
+  const inside = [...innerCandidates(polygon), ...centres]
+    .filter((p) => pointInPolygon(p, polygon))
+    .map((p) => ({ p, clearance: distanceToPolygonBoundary(p, polygon) }))
+    .sort((a, b) => b.clearance - a.clearance);
+  return inside[0]?.p ?? centres[0] ?? polygon[0];
+}
+
+export function interiorViewpoint(polygon: Point2[]) {
+  const viewpoint = innerCandidates(polygon).find(
     (p) => pointInPolygon(p, polygon) && distanceToPolygonBoundary(p, polygon) > VISITOR_CLEARANCE,
   );
   if (!viewpoint)

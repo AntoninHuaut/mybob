@@ -1,5 +1,11 @@
 import type { CeilingSlope, HouseProject, Level, Room, Point2, ProjectSite } from './types';
-import { ceilingHeightAt, ceilingProfile, slopeDistance, slopeHeightAt } from './ceiling';
+import {
+  ceilingHeightAt,
+  ceilingProfile,
+  isWalkableRoom,
+  slopeDistance,
+  slopeHeightAt,
+} from './ceiling';
 import {
   alongWall,
   bounds,
@@ -360,16 +366,16 @@ export function validateProject(
         polygonArea(r.polygon) < 0.01 ||
         !simplePolygon(r.polygon) ||
         !point(r.label) ||
-        !point(r.viewpoint) ||
+        (r.viewpoint !== undefined && !point(r.viewpoint)) ||
         !pointInPolygon(r.label, r.polygon) ||
-        !pointInPolygon(r.viewpoint, r.polygon) ||
+        (r.viewpoint !== undefined && !pointInPolygon(r.viewpoint, r.polygon)) ||
         (r.planArea !== undefined && !positive(r.planArea))
       )
         fail(`Pièce invalide : ${r.id}`);
       if (
         !polygonInsidePolygon(r.polygon, l.outline) ||
         !pointInPolygon(r.label, l.outline) ||
-        !pointInPolygon(r.viewpoint, l.outline)
+        (r.viewpoint !== undefined && !pointInPolygon(r.viewpoint, l.outline))
       )
         fail(
           `La pièce, son repère et son point de visite doivent rester dans le contour du niveau : ${r.id}`,
@@ -394,10 +400,6 @@ export function validateProject(
           seen.add(key);
         }
       }
-      if (ceilingHeightAt(l, r.viewpoint) - (r.floorOffset ?? 0) < MIN_CEILING_HEIGHT)
-        fail(
-          `Le point de visite doit être sous au moins 1,80 m de plafond, hors du rampant : ${r.id}`,
-        );
       const floorOffset = r.floorOffset;
       if (floorOffset !== undefined) {
         if (!finite(floorOffset) || floorOffset < -1 || floorOffset > 0)
@@ -405,6 +407,18 @@ export function validateProject(
         if (l.ceilingHeight - floorOffset < MIN_CEILING_HEIGHT)
           fail(`La hauteur libre de la pièce doit être d’au moins 1,80 m : ${r.id}`);
       }
+      // A room whose whole floor is under 1.80 m, such as a strip under the eaves, is
+      // never visited: it has no viewpoint. Every other room needs an upright one.
+      if (!isWalkableRoom(l, r)) {
+        if (r.viewpoint !== undefined)
+          fail(`Une pièce entièrement sous 1,80 m de plafond n’a pas de point de visite : ${r.id}`);
+      } else if (
+        r.viewpoint === undefined ||
+        ceilingHeightAt(l, r.viewpoint) - (r.floorOffset ?? 0) < MIN_CEILING_HEIGHT
+      )
+        fail(
+          `Le point de visite doit être sous au moins 1,80 m de plafond, hors du rampant : ${r.id}`,
+        );
     }
     if (!allowRoomOverlap) rejectOverlappingRooms(l.rooms);
     if (l.stairs !== undefined) {

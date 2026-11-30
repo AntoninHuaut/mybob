@@ -1,11 +1,12 @@
 import {
   ceilingHeightAt,
-  ceilingTriangles,
   clip,
   convexDifference,
   HABITABLE_HEIGHT,
+  isWalkableRoom,
   type Linear,
 } from './ceiling';
+import { headroomCandidates, standsUpright } from './roomViewpoint';
 import {
   alongWall,
   distanceToPolygonBoundary,
@@ -23,6 +24,7 @@ import type {
   Point2,
   ProjectSite,
   RoofWindow,
+  Room,
   SiteRoof,
 } from './types';
 
@@ -614,38 +616,15 @@ export function buildRoof(project: HouseProject, settings: RoofSettings): RoofRe
       }
     }
   const upper = topLevel(built);
-  const rooms = upper.rooms.map((room) => {
-    const enoughHeight = (point: Point2) =>
-      ceilingHeightAt(upper, point) - (room.floorOffset ?? 0) >= HABITABLE_HEIGHT;
-    if (enoughHeight(room.viewpoint)) return room;
-    const candidates: Point2[] = [];
-    const limit = HABITABLE_HEIGHT + (room.floorOffset ?? 0);
-    for (const triangle of ceilingTriangles(upper, room.polygon)) {
-      const high: Point2[] = [];
-      for (let i = 0; i < 3; i++) {
-        const a = triangle[i];
-        const b = triangle[(i + 1) % 3];
-        if (a[1] >= limit) high.push([a[0], a[2]]);
-        if ((a[1] < limit && b[1] > limit) || (a[1] > limit && b[1] < limit)) {
-          const t = (limit - a[1]) / (b[1] - a[1]);
-          high.push([a[0] + t * (b[0] - a[0]), a[2] + t * (b[2] - a[2])]);
-        }
-      }
-      if (high.length >= 3) {
-        const centre: Point2 = [
-          high.reduce((sum, point) => sum + point[0], 0) / high.length,
-          high.reduce((sum, point) => sum + point[1], 0) / high.length,
-        ];
-        candidates.push(centre);
-        for (const vertex of high)
-          for (const fraction of [0.25, 0.5, 0.75])
-            candidates.push([
-              centre[0] + fraction * (vertex[0] - centre[0]),
-              centre[1] + fraction * (vertex[1] - centre[1]),
-            ]);
-      }
+  const rooms = upper.rooms.map((room): Room => {
+    // A room the new roof leaves entirely under 1.80 m keeps no viewpoint.
+    if (!isWalkableRoom(upper, room)) {
+      const { viewpoint: _, ...unvisited } = room;
+      return unvisited;
     }
-    const viewpoint = candidates.find(
+    const enoughHeight = (point: Point2) => standsUpright(upper, room, point);
+    if (room.viewpoint && enoughHeight(room.viewpoint)) return room;
+    const viewpoint = headroomCandidates(upper, room).find(
       (point) =>
         pointInPolygon(point, room.polygon) &&
         distanceToPolygonBoundary(point, room.polygon) > VISITOR_CLEARANCE &&
@@ -697,7 +676,9 @@ export function buildRoof(project: HouseProject, settings: RoofSettings): RoofRe
   const oldSpawnRoom = upper.rooms.find((room) =>
     pointInPolygon(upper.spawn.position, room.polygon),
   );
-  const spawnRoom = rooms.find((room) => room.id === oldSpawnRoom?.id) ?? rooms[0];
+  const spawnRoom =
+    rooms.find((room) => room.id === oldSpawnRoom?.id && room.viewpoint) ??
+    rooms.find((room) => room.viewpoint);
   const moveSpawn =
     ceilingHeightAt(upper, upper.spawn.position) - (oldSpawnRoom?.floorOffset ?? 0) <
     HABITABLE_HEIGHT;
@@ -709,7 +690,7 @@ export function buildRoof(project: HouseProject, settings: RoofSettings): RoofRe
             ...level,
             rooms,
             spawn:
-              moveSpawn && spawnRoom
+              moveSpawn && spawnRoom?.viewpoint
                 ? { ...level.spawn, position: spawnRoom.viewpoint }
                 : level.spawn,
           }

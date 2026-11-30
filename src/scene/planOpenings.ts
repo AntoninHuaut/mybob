@@ -229,7 +229,9 @@ export function buildPlanOpenings(scene: Scene, level: Level): PlanOpenings {
     }
   }
   for (const stair of level.stairs ?? []) {
-    const lines = stairMarker(stair).lines.map((line) => line.map(([x, z]) => new Vector3(x, 0, z)));
+    const lines = stairMarker(stair).lines.map((line) =>
+      line.map(([x, z]) => new Vector3(x, 0, z)),
+    );
     const mesh = CreateLineSystem(`plan-stair:${stair.id}`, { lines }, scene);
     mesh.color = Color3.FromHexString('#1f3a2b');
     mesh.isPickable = false;

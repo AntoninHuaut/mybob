@@ -755,8 +755,9 @@ Extending the schema is a separate implementation decision, not an undocumented 
 `validateProject` rejects these cases before any geometric check; handle them at entry rather
 than discovering them one by one:
 
-- every room needs a `label` and a `viewpoint` inside its polygon (the visitor needs about
-  0.17 m of clearance);
+- every room needs a `label` inside its polygon, and a `viewpoint` there (the visitor needs
+  about 0.17 m of clearance) unless its whole floor is under 1.80 m of ceiling, in which case
+  it must have none ([rooms](../../../docs/PROJECT-FORMAT.md#rooms));
 - every level needs a `lights` array and a positive `ceilingHeight`, even under a sloping roof
   (document the chosen value);
 - identifiers are unique across the whole project: prefix by level (`wc`, `wc-etage`);

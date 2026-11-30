@@ -187,7 +187,7 @@ test('an L house gets attic slopes under both wings, meeting along the valleys',
   validateProject(built.project);
   const level = built.project.levels[0];
   assert.notDeepEqual(level.rooms[0].viewpoint, original.levels[0].rooms[0].viewpoint);
-  assert.ok(ceilingHeightAt(level, level.rooms[0].viewpoint) >= 1.8);
+  assert.ok(ceilingHeightAt(level, level.rooms[0].viewpoint!) >= 1.8);
   assert.deepEqual(level.spawn.position, level.rooms[0].viewpoint);
   const slopes = level.ceilingSlopes!;
   assert.ok(slopes.every((s) => s.extent && near1(s.height, 1) && near1(s.rise, 1)));
@@ -211,7 +211,7 @@ test('a valid 1.80 m flat ceiling can accommodate a relocated viewpoint', () => 
   original.levels[0].ceilingHeight = 1.8;
   const { project } = buildRoof(original, settings({ eave: 1 }));
   validateProject(project);
-  assert.ok(ceilingHeightAt(project.levels[0], project.levels[0].rooms[0].viewpoint) >= 1.8);
+  assert.ok(ceilingHeightAt(project.levels[0], project.levels[0].rooms[0].viewpoint!) >= 1.8);
 });
 
 test('a low independent walk spawn moves to its room viewpoint', () => {

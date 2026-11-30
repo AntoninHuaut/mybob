@@ -1,7 +1,8 @@
 import { polygonArea } from './geometry';
 import { withRoomPolygon } from './roomPartition';
-import type { Point2, Room, Wall } from './types';
-import { interiorViewpoint } from './wallChain';
+import { roomWithViewpoint } from './roomViewpoint';
+import type { Level, Point2, Room, Wall } from './types';
+import { interiorPoint } from './wallChain';
 
 /** Wall axes closer than this meet: drawn plans are entered to the millimetre at best. */
 const SNAP = 1e-4;
@@ -22,9 +23,10 @@ const signedArea = (polygon: Point2[]) =>
  * The rooms enclosed by `walls`: one per bounded face of the graph of wall axes, on the
  * finished faces (each side offset by half its wall's thickness). Previous rooms keep their
  * identity, names and finishes on the face they overlap most; other faces become « Pièce N ».
- * Walls closing no loop, such as a stub partition, do not shape a room.
+ * Walls closing no loop, such as a stub partition, do not shape a room. `level` gives the
+ * ceiling the viewpoints stand under (flat without one).
  */
-export function deriveRooms(walls: Wall[], previous: Room[]): Room[] {
+export function deriveRooms(walls: Wall[], previous: Room[], level?: Level): Room[] {
   const polygons = faces(walls).map(finishedPolygon);
   const wallIds = new Set(walls.map((w) => w.id));
   const pairs = polygons.flatMap((polygon, face) =>
@@ -46,7 +48,7 @@ export function deriveRooms(walls: Wall[], previous: Room[]): Room[] {
       added.push(polygon);
       return;
     }
-    const room = withRoomPolygon(previous[index], polygon);
+    const room = withRoomPolygon(previous[index], polygon, level);
     if (room.wallFaces) room.wallFaces = room.wallFaces.filter((f) => wallIds.has(f.wallId));
     kept.push({ index, room });
   });
@@ -57,15 +59,14 @@ export function deriveRooms(walls: Wall[], previous: Room[]): Room[] {
   for (const polygon of added) {
     do n++;
     while (names.has(`Pièce ${n}`) || ids.has(`room-${n}`));
-    const viewpoint = interiorViewpoint(polygon);
-    const room: Room = {
+    const placed = roomWithViewpoint(level, {
       id: `room-${n}`,
       name: `Pièce ${n}`,
       kind: 'living',
       polygon,
-      label: viewpoint,
-      viewpoint,
-    };
+      label: polygon[0],
+    });
+    const room: Room = { ...placed, label: placed.viewpoint ?? interiorPoint(polygon) };
     ids.add(room.id);
     names.add(room.name);
     rooms.push(room);

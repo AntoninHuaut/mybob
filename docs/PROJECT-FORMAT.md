@@ -115,7 +115,9 @@ A room is a finished interior outline independent of the walls. `polygon` is use
 
 `planArea` is optional and keeps the area stated in the reference document. Plans et précision compares it with the reconstructed floor area on levels without slopes and with the habitable area on levels with slopes. Never change the outline only to force an area: linear dimensions and geometry take precedence.
 
-`label` and `viewpoint` are positions inside the room. The walk point must leave a margin of at least 17 cm around the visitor, and must not lie in a door's swing.
+`label` and `viewpoint` are positions inside the room. The walk point must leave a margin of at least 17 cm around the visitor, must not lie in a door's swing, and must stand under at least 1.80 m of ceiling, measured from the room's own floor.
+
+A room whose **whole** floor is under 1.80 m, such as a strip a partition cuts off under the eaves, is not walkable: it has **no `viewpoint`**, and validation refuses one. The room is listed, labelled and measured like any other, but neither Visite nor the headset ever takes the visitor there. A room with any floor at 1.80 m or more keeps the rule above. Plan edits add and remove viewpoints as the ceiling changes. Share links carry a room without viewpoint from pack revision 19.
 
 Categories are `living`, `bedroom`, `bathroom`, `circulation`, `garage`, `storage`. The garage gets a grey floor; the other rooms use the wood-effect tiling. The project may provide an optional `finishes` object with the hexadecimal colours `wallColor`, `floorTint`, `garageColor` and `joineryColor`. Set `finishes.floorFinish` to `"blond-parquet"` for pale golden wood strips with fine joints across all wood-effect floors. The nominal boards are 80 × 10 cm and run along the project x axis. The floor tint still multiplies the wood colour. Share links preserve this finish from pack revision 11.
 

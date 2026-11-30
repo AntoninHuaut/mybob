@@ -50,12 +50,12 @@ function distanceToWall(point: Point2, wall: Pick<Wall, 'start' | 'end'>) {
 
 /** Inside a plan polygon, or closer to it than a visitor's clearance. */
 const touches = (point: Point2, polygon: Point2[]) =>
-  pointInPolygon(point, polygon) ||
-  distanceToPolygonBoundary(point, polygon) <= VISITOR_CLEARANCE;
+  pointInPolygon(point, polygon) || distanceToPolygonBoundary(point, polygon) <= VISITOR_CLEARANCE;
 
 /**
  * Pick a clear floor location, never the footprint of a wall or a doorway, nor a stairwell
- * (nothing to stand on) or a flight (inside its treads).
+ * (nothing to stand on), a flight (inside its treads) or a room without viewpoint (under
+ * 1.80 m everywhere).
  */
 export function isVisitDestination(level: Level, point: Point2) {
   return (
@@ -63,7 +63,7 @@ export function isVisitDestination(level: Level, point: Point2) {
     !(level.floorVoids ?? []).some((hole) => touches(point, hole)) &&
     !(level.stairs ?? []).some((stair) => touches(point, stairFootprint(stair))) &&
     pointInPolygon(point, level.outline) &&
-    level.rooms.some((room) => pointInPolygon(point, room.polygon)) &&
+    level.rooms.some((room) => room.viewpoint && pointInPolygon(point, room.polygon)) &&
     level.walls.every(
       (wall) => distanceToWall(point, wall) > wall.thickness / 2 + VISITOR_CLEARANCE,
     )

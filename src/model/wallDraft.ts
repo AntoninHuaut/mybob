@@ -138,11 +138,13 @@ export function addWallChain(
         if (offset !== undefined) checkJunctionOpening(host, offset, wall);
       }
   const walls = [...level.walls, ...added];
-  const rooms = deriveRooms(walls, level.rooms);
+  const rooms = deriveRooms(walls, level.rooms, level);
   const outline = first ? enclosure(points, thickness).outline : level.outline;
+  const upright = rooms.find((r) => r.viewpoint)?.viewpoint;
   const spawn =
-    rooms.length && (first || !rooms.some((r) => pointInPolygon(level.spawn.position, r.polygon)))
-      ? { position: rooms[0].viewpoint, yaw: level.spawn.yaw }
+    upright &&
+    (first || !rooms.some((r) => r.viewpoint && pointInPolygon(level.spawn.position, r.polygon)))
+      ? { position: upright, yaw: level.spawn.yaw }
       : level.spawn;
   return { ...level, walls, rooms, outline, spawn };
 }

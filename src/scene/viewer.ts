@@ -954,7 +954,8 @@ export class HouseViewer {
     const room = this.level.rooms.find((r) => r.id === id);
     if (!room) return;
     if (enter || this.mode === 'walk') {
-      const point = findVisitDestination(this.scene, this.level, room.viewpoint);
+      // A room without viewpoint is never a destination, not even through a neighbour.
+      const point = room.viewpoint && findVisitDestination(this.scene, this.level, room.viewpoint);
       if (!point) {
         this.onDestinationRejected?.();
         return;
@@ -1057,8 +1058,7 @@ export class HouseViewer {
     const hit = this.scene.pickWithRay(this.walk.getForwardRay(WALK_REACH));
     const metadata = hit?.pickedMesh?.metadata;
     if (metadata?.kind === 'door') this.toggleDoor(metadata.id);
-    else if (stairs && metadata?.kind === 'stair')
-      this.takeStair(metadata.id, metadata.direction);
+    else if (stairs && metadata?.kind === 'stair') this.takeStair(metadata.id, metadata.direction);
   }
 
   /**

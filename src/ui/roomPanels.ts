@@ -62,6 +62,11 @@ export function roomSummaryHtml(
   return `<div class="eyebrow">LE PROJET EN UN REGARD</div><div class="project-stats"><div><strong>${number(living)}</strong><span>m² habitables${options.areasFromPlan ? ' au plan' : ''}</span></div><div><strong>${number(level.ceilingHeight)}</strong><span>m sous plafond</span></div></div>${garage ? `<div class="garage-stat">${options.icon('door', 15)} Garage <span>${area(garage)}</span></div>` : ''}<p class="detail-hint">Sélectionnez une pièce pour la découvrir.</p>`;
 }
 
+const visitButton = (room: Room, icon: PanelIcon) =>
+  room.viewpoint
+    ? `<button id="visit-room" class="visit-room">Visiter cette pièce ${icon('arrow', 16)}</button>`
+    : `<button id="visit-room" class="visit-room" disabled>Pas de visite : moins de 1,80 m de plafond partout</button>`;
+
 export function roomDetailHtml(room: Room, level: Level, icon: PanelIcon): string {
   const floor = polygonArea(room.polygon);
   const sloped = !!level.ceilingSlopes?.length;
@@ -72,7 +77,7 @@ export function roomDetailHtml(room: Room, level: Level, icon: PanelIcon): strin
   const surfaces = sloped
     ? data('Surface habitable (plafond ≥ 1,80 m)', habitable) + data('Surface au sol', floor)
     : data('Surface reconstruite', floor);
-  return `<div class="eyebrow">Pièce sélectionnée <button id="clear-room" aria-label="Désélectionner la pièce">${icon('close', 14)}</button></div><h2>${esc(room.name)}</h2><div class="room-detail-area">${area(room.planArea ?? habitable)} <span>${room.planArea !== undefined ? 'au plan' : sloped ? 'habitables' : 'calculés'}</span></div>${surfaces}${difference ? '<p class="precision-note">Raccords à vérifier : les deux surfaces diffèrent.</p>' : ''}<p class="room-note">${esc(room.note ?? 'Dimensions en mètres, entre les faces intérieures des murs finis.')}</p><button id="visit-room" class="visit-room">Visiter cette pièce ${icon('arrow', 16)}</button>`;
+  return `<div class="eyebrow">Pièce sélectionnée <button id="clear-room" aria-label="Désélectionner la pièce">${icon('close', 14)}</button></div><h2>${esc(room.name)}</h2><div class="room-detail-area">${area(room.planArea ?? habitable)} <span>${room.planArea !== undefined ? 'au plan' : sloped ? 'habitables' : 'calculés'}</span></div>${surfaces}${difference ? '<p class="precision-note">Raccords à vérifier : les deux surfaces diffèrent.</p>' : ''}<p class="room-note">${esc(room.note ?? 'Dimensions en mètres, entre les faces intérieures des murs finis.')}</p>${visitButton(room, icon)}`;
 }
 
 export function roomHeightHtml(room: Room, level: Level): string {

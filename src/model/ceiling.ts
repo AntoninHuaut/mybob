@@ -438,6 +438,13 @@ export function headroom(level: Level, room: Room): Headroom {
   return { area: total, lines: chainSegments(segments) };
 }
 
+/** Less habitable floor than this, in m², is a rounding residue along the 1.80 m line. */
+const MIN_STANDING_AREA = 1e-4;
+
+/** Whether the visit goes into a room: some of its floor is under at least 1.80 m. */
+export const isWalkableRoom = (level: Level, room: Room) =>
+  headroom(level, room).area > MIN_STANDING_AREA;
+
 /** Joins segments that share their ends into polylines. */
 function chainSegments(segments: [Point2, Point2][]): Point2[][] {
   const same = (p: Point2, q: Point2) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 1e-6;
