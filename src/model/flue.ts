@@ -26,6 +26,11 @@ export function flueSquare([x, z]: Point2, width: number): Point2[] {
   ];
 }
 
+/** Width of the flue on `level`: the pipe where it starts, the casing above. */
+export function flueWidthOn(flue: Flue, level: Level): number {
+  return flue.levelId === level.id ? flue.diameter : flue.casing;
+}
+
 export function flueStart(project: HouseProject, flue: Flue) {
   return project.levels.find((level) => level.id === flue.levelId);
 }
@@ -45,7 +50,7 @@ export function flueFloorVoids(project: HouseProject, level: Level): Point2[][] 
 
 export function flueCeilingVoids(project: HouseProject, level: Level): Point2[][] {
   return fluesThrough(project, level).map((flue) =>
-    flueSquare(flue.position, flue.levelId === level.id ? flue.diameter : flue.casing),
+    flueSquare(flue.position, flueWidthOn(flue, level)),
   );
 }
 
@@ -83,7 +88,7 @@ export function checkFlue(project: HouseProject, flue: Flue) {
   }
   for (const level of project.levels) {
     if (level.elevation < start.elevation) continue;
-    const width = level.id === start.id ? flue.diameter : flue.casing;
+    const width = flueWidthOn(flue, level);
     if (!polygonInsidePolygon(flueSquare(flue.position, width), level.outline))
       throw new Error(`Le conduit doit rester dans le contour du niveau « ${level.name} ».`);
     const radius = width / Math.SQRT2;
@@ -105,7 +110,7 @@ export function checkFlue(project: HouseProject, flue: Flue) {
       throw new Error(`Le conduit rencontre une trémie du niveau « ${level.name} ».`);
     for (const other of fluesThrough(project, level)) {
       if (other.id === flue.id) continue;
-      const otherWidth = other.levelId === level.id ? other.diameter : other.casing;
+      const otherWidth = flueWidthOn(other, level);
       const clearance = (width + otherWidth) / 2 + 0.002;
       if (
         Math.abs(other.position[0] - flue.position[0]) < clearance &&
