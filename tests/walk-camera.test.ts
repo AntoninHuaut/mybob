@@ -204,6 +204,8 @@ test('walking up to the top of the flight changes floor with no key and no reset
   const { viewer, resets, stand, walkTo, where, settle } = await visit(t, 0);
   stand([0.8, 3]);
   walkTo([7.5, 3], 8);
+  // The rebuild never runs inside an image: in a browser, one begun there stopped half way.
+  assert.equal(viewer.level.id, house().levels[0].id, 'changed inside a frame');
   await settle();
   assert.equal(viewer.level.id, house().levels[1].id);
   assert.ok(where()[1] < 1.75, `standing on the upper floor, eyes at ${where()[1]}`);

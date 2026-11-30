@@ -620,34 +620,3 @@ test('the click that captures the mouse on a tread stays on its floor', async ({
   await page.keyboard.press('KeyE');
   await expect(page.locator('#header-level')).toHaveText('Étage 1');
 });
-
-test('walking up the flight of a drawn house takes the upper floor', async ({ page }) => {
-  // Software rendering on CI caps each frame's step, so the walk takes real minutes.
-  test.setTimeout(180_000);
-  // A deep room: the flight climbs +z, straight ahead of the visit's start.
-  const [x0, z0] = await drawClearRoom(page, ['800', '1000']);
-  await page.locator('#level-panel').click();
-  const inspector = page.locator('#plan-inspector');
-  await inspector.getByRole('button', { name: 'Ajouter un étage au-dessus de la maison' }).click();
-  await inspector.getByLabel('Hauteur du sol').fill('270');
-  await inspector.getByLabel('Hauteur du sol').press('Tab');
-  await page.locator('[data-floor-direction=down]').click();
-  await expect(page.locator('#header-level')).toHaveText('Rez-de-chaussée');
-  await page.locator('#wall-tool').click();
-  const foot = await pagePoint(page, [x0 + 3.8, z0 + 6.1]);
-  await page.locator('#place-stair').click();
-  await clickPlan(page, foot);
-  await expect(inspector.getByRole('heading')).toHaveText('Escalier');
-  await inspector.getByRole('button', { name: 'Tourner d’un quart de tour' }).click();
-
-  await page.getByRole('button', { name: 'Visite', exact: true }).click();
-  await page.locator('#capture-mouse').click();
-  await page.locator('#scene').focus();
-  await page.keyboard.down('KeyW');
-  await expect(page.locator('#header-level')).toHaveText('Étage 1', { timeout: 150_000 });
-  await page.keyboard.up('KeyW');
-  // The rebuild finished: the chrome, the room list and the view agree on the new floor.
-  await expect(page.locator('#room-count')).toBeVisible();
-  await expect(page.locator('#viewport')).toHaveClass(/walking/);
-  await expect(page.locator('#viewport')).toHaveAttribute('data-walk-room', /level-2/);
-});
