@@ -4,10 +4,13 @@ import {
   floorElevationAt,
   pointInPolygon,
   polygonInsidePolygon,
+  polygonsOverlap,
   wallSections,
 } from '../model/geometry';
 import { footprint, footprintParts, localToWorld, type FurnitureItem } from './model';
 import { lowestCeiling } from '../model/ceiling';
+
+export { polygonsOverlap };
 
 export interface FurnitureIssue {
   itemId: string;
@@ -28,26 +31,6 @@ const itemBase = (item: FurnitureItem, level: Level) =>
 const verticalOverlap = (a: FurnitureItem, b: FurnitureItem, level: Level) =>
   Math.min(itemBase(a, level) + a.height, itemBase(b, level) + b.height) >
   Math.max(itemBase(a, level), itemBase(b, level)) + EPS;
-
-/** SAT on convex footprints. Mere contact is allowed; penetration is not. */
-export function polygonsOverlap(a: Point2[], b: Point2[], epsilon = EPS): boolean {
-  for (const polygon of [a, b])
-    for (let i = 0; i < polygon.length; i++) {
-      const p = polygon[i],
-        q = polygon[(i + 1) % polygon.length];
-      const length = Math.hypot(q[0] - p[0], q[1] - p[1]);
-      if (length < 0.000001) continue;
-      const axis: Point2 = [-(q[1] - p[1]) / length, (q[0] - p[0]) / length];
-      const ap = a.map((v) => dot(v, axis)),
-        bp = b.map((v) => dot(v, axis));
-      if (
-        Math.min(Math.max(...ap), Math.max(...bp)) - Math.max(Math.min(...ap), Math.min(...bp)) <=
-        epsilon
-      )
-        return false;
-    }
-  return true;
-}
 
 function wallRectangle(wall: Wall, start: number, end: number, extra = 0): Point2[] {
   const half = wall.thickness / 2 + extra;

@@ -25,6 +25,7 @@ import {
   type OpeningPlacement,
   type PlanSelection,
 } from '../model/planEdit';
+import { levelAbove } from '../model/stairs';
 import type { Level, Opening, Point2, Wall } from '../model/types';
 import { GRID_STEPS_PER_METRE } from '../model/wallDraft';
 import type { PlanPointerKind } from '../scene/viewer';
@@ -241,7 +242,8 @@ export function wirePlanSelection() {
       applyPlanEdit(project, next, next.levels[0].id);
       planNotice('Niveau supprimé. Annuler le rétablit.');
     },
-    onStair: (id, change) => edit((level) => updateStair(level, id, change)),
+    onStair: (id, change) =>
+      edit((level) => updateStair(level, id, change, levelAbove(app.current, level))),
     onSplit: () => {
       const target = selection;
       if (target?.kind !== 'wall' || cutOffset === undefined) return;

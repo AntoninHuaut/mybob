@@ -1,4 +1,10 @@
-import { pointInPolygon, polygonInsidePolygon } from './geometry';
+import {
+  alongWall,
+  pointInPolygon,
+  polygonInsidePolygon,
+  polygonsOverlap,
+  wallLength,
+} from './geometry';
 import { minStairSteps, stairFootprint, stairLayout } from './stairGeometry';
 import type { HouseProject, Level, Point2, QuarterTurn, Stair } from './types';
 
@@ -19,8 +25,32 @@ function fits(level: Level, stair: Stair) {
     throw new Error('L’escalier doit rester dans le contour de la maison.');
   if (stair.rise / stair.steps > 0.25 + 1e-9)
     throw new Error('Marches trop hautes : ajoutez des marches (25 cm au plus chacune).');
+  if (crossesInteriorWall(level, stair))
+    throw new Error('L’escalier ne peut pas traverser un mur.');
   return stair;
 }
+
+/** Façade walls bound the outline already; partitions are checked tread by tread. */
+function crossesInteriorWall(level: Level, stair: Stair) {
+  const treads = stairLayout(stair).treads.map((t) => t.polygon);
+  return level.walls
+    .filter((w) => !w.exterior)
+    .some((wall) => {
+      const half = wall.thickness / 2;
+      const length = wallLength(wall);
+      const body = [
+        alongWall(wall, 0, -half),
+        alongWall(wall, length, -half),
+        alongWall(wall, length, half),
+        alongWall(wall, 0, half),
+      ];
+      return treads.some((tread) => polygonsOverlap(tread, body));
+    });
+}
+
+/** How far a rotated flight may slide to find room, in metres. */
+const NUDGE_REACH = 1;
+const NUDGE_STEP = 0.05;
 
 const withStairs = (level: Level, stairs: Stair[]): Level => ({ ...level, stairs });
 
@@ -69,7 +99,46 @@ const FLIPPED_AT: Record<QuarterTurn['at'], QuarterTurn['at']> = {
   top: 'bottom',
 };
 
-export function updateStair(level: Level, id: string, change: StairChange): Level {
+/**
+ * Applies `change` to a flight. A rotation that does not fit slides the flight to the nearest
+ * valid place within 1 m; `above` adds the stairwell check to that search.
+ */
+export function updateStair(level: Level, id: string, change: StairChange, above?: Level): Level {
+  try {
+    return reshapeStair(level, id, change);
+  } catch (error) {
+    if (!change.turn || change.by) throw error;
+    const slid = nudged(level, id, change, above);
+    if (!slid) throw error;
+    return slid;
+  }
+}
+
+function nudged(level: Level, id: string, change: StairChange, above?: Level) {
+  const steps = Math.round(NUDGE_REACH / NUDGE_STEP);
+  const offsets: Point2[] = [];
+  for (let i = -steps; i <= steps; i++)
+    for (let j = -steps; j <= steps; j++) {
+      const by: Point2 = [i * NUDGE_STEP, j * NUDGE_STEP];
+      if (i || j) if (Math.hypot(...by) <= NUDGE_REACH + 1e-9) offsets.push(by);
+    }
+  offsets.sort((a, b) => Math.hypot(...a) - Math.hypot(...b) || a[0] - b[0] || a[1] - b[1]);
+  for (const by of offsets)
+    try {
+      const next = reshapeStair(level, id, { ...change, by });
+      if (above)
+        checkStairwell(
+          above,
+          next.stairs!.find((s) => s.id === id)!,
+        );
+      return next;
+    } catch {
+      // Not a valid place: try the next candidate.
+    }
+  return undefined;
+}
+
+function reshapeStair(level: Level, id: string, change: StairChange): Level {
   const stairs = level.stairs ?? [];
   const source = stairs.find((s) => s.id === id);
   if (!source) throw new Error('Cet escalier n’existe plus.');
