@@ -353,3 +353,20 @@ test('taking a stair keeps the mouse captured; only leaving the visit releases i
   viewer.setMode('overview');
   assert.deepEqual([locked, releases], [false, 1]);
 });
+
+test('the visit draws the floors above and below, so a climb never meets an empty storey', async (t) => {
+  const project = stackedHouse();
+  const [ground, middle, top] = project.levels;
+  const { viewer, draw, stand, walkTo, settle } = await visit(t, 1, project);
+  const drawn = (id: string) => viewer.scene.getTransformNodeByName(`level:${id}`)?.isEnabled();
+  draw(2);
+  assert.ok(drawn(ground.id) && drawn(top.id), 'both neighbours are drawn from the start');
+  assert.equal(drawn(middle.id), true);
+  // Climbing to the top floor: its neighbour below stays drawn, nothing is left out.
+  stand([0.8, 3]);
+  walkTo([7.5, 3], 8);
+  await settle();
+  draw(2);
+  assert.equal(viewer.level.id, top.id);
+  assert.ok(drawn(middle.id), 'the floor just left is still drawn');
+});

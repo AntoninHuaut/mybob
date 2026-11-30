@@ -25,6 +25,7 @@ import '@babylonjs/core/Collisions/collisionCoordinator';
 import type { HouseProject, Level, Point2, ProjectSite } from '../model/types';
 import {
   levelAbove,
+  levelBelow,
   stairPassage,
   stairsDown,
   stairTrigger,
@@ -1084,6 +1085,8 @@ export class HouseViewer {
     if (!passage || !next) return false;
     this.cancelOrbitTour();
     this.clearKeys();
+    // A floor already drawn beside the visitor brings its shaders along: no preparation to wait for.
+    const preloaded = this.otherLevels.some((built) => built.level.id === next.id);
     this.releaseLevels();
     this.level = next;
     this.buildLevels(project, next);
@@ -1100,8 +1103,8 @@ export class HouseViewer {
       immersive.arrive(arrival, yaw);
       this.refreshDisplayedLevel();
     } else {
-      // A new level is a new set of shaders: the walk is prepared again behind the overlay.
-      this.warmth.reset();
+      // A level never drawn is a new set of shaders: the walk is prepared again behind the overlay.
+      if (!preloaded) this.warmth.reset();
       this.walk.rotation.set(0, yaw, 0);
       this.walk.cameraDirection.setAll(0);
       this.setMode('walk', false, arrival);
@@ -1285,6 +1288,15 @@ export class HouseViewer {
 
   /** Whether the view shows another level stacked with the displayed one. */
   private shows(level: Level): boolean {
+    // The visit keeps the floors above and below built, so a climb never meets an empty storey.
+    if (this.mode === 'walk') {
+      const project = this.loadedProject;
+      return (
+        !!project &&
+        (levelAbove(project, this.level)?.id === level.id ||
+          levelBelow(project, this.level)?.id === level.id)
+      );
+    }
     return (
       this.mode === 'overview' && (this.exteriorView || level.elevation < this.level.elevation)
     );

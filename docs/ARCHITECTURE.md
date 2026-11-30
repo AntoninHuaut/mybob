@@ -177,7 +177,7 @@ with a migration.
   other levels (`otherLevels`) have no fixtures or lights (`buildHouse(..., false)`, which
   leaves the displayed level's `FixtureLights` in place) and are never picked nor collided:
   Vue 3D shows the levels under the displayed one, Extérieur shows them all (seen through
-  the windows), Plan and Visite hide them (`updateOtherLevels`). Each is built the first
+  the windows), Plan hides them and Visite draws the floors directly above and below the visitor, so a climb never meets an empty storey and a stair taken to a floor already drawn skips the preparation overlay (`shows`, `updateOtherLevels`). Each is built the first
   time a view shows it, at the start of that view's next image (`buildPendingLevels`, behind
   the preparation overlay when the view is cold), so a house opened in Plan or Visite builds
   only its displayed level.
