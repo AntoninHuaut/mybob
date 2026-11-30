@@ -76,7 +76,7 @@ test('place a flue and add a wood stove from the furniture catalogue', async ({ 
 
 test('design two rooms in Plan, then walk through their door in Visite', async ({ page }) => {
   // A drawing, several drags, a reload and a software-rendered walk on CI.
-  test.slow();
+  test.setTimeout(180_000);
   const [x0, z0] = await drawClearRoom(page);
   await expect(page.locator('#plan-edit-bar')).toBeVisible();
   const first = await exportedLevel(page);
