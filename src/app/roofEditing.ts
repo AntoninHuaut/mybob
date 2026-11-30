@@ -24,7 +24,8 @@ import {
 import type { HouseProject, Point2 } from '../model/types';
 import { GRID_STEPS_PER_METRE } from '../model/wallDraft';
 import type { PlanPointerKind } from '../scene/viewer';
-import { RoofInspector, type DormerFields, type RoofPlace } from '../ui/roofInspector';
+import type { RoofPlace } from '../ui/planToolOptions';
+import { RoofInspector, type DormerFields } from '../ui/roofInspector';
 import { el } from './dom';
 import {
   editableProject,
@@ -49,6 +50,14 @@ let drag: { id: string; origin: Point2; to?: Point2 } | undefined;
 let inspector: RoofInspector | undefined;
 
 export const roofToolActive = () => active;
+export const hasRoof = (project: HouseProject | undefined): project is HouseProject =>
+  !!project?.site?.roofs?.length;
+/** What a click on a slope places: the « Toit » choice in the row under the bar. */
+export const roofPlace = () => place;
+export function setRoofPlace(next: RoofPlace) {
+  place = next;
+  syncPlanEditBar();
+}
 const live = () => active && planEditBarOpen() && !!editableProject() && !app.viewer.measureMode;
 
 /** Called by `setPlanTool`: « Toit » takes the Plan clicks while it is on. */
@@ -61,7 +70,7 @@ export function setRoofTool(on: boolean) {
 
 export function roofHintState(): 'none' | 'roof' | 'dormer-mode' | 'window' | 'dormer' {
   const project = editableProject();
-  if (!project?.site?.roofs?.length) return 'none';
+  if (!hasRoof(project)) return 'none';
   if (selected && findRoofWindow(project, selected)) return 'window';
   if (selected && findDormer(project, selected)) return 'dormer';
   return place === 'dormer' ? 'dormer-mode' : 'roof';
@@ -75,7 +84,7 @@ function edit(change: (project: HouseProject) => HouseProject) {
 function rebuild(settings: RoofSettings) {
   const project = editableProject();
   if (!project) return;
-  const hadRoof = !!project.site?.roofs?.length;
+  const hadRoof = hasRoof(project);
   const hadSite = !!project.site;
   const result = buildRoof(project, settings);
   applyPlanEdit(project, result.project);
@@ -83,7 +92,9 @@ function rebuild(settings: RoofSettings) {
     hadRoof ? 'Toit mis à jour.' : 'Toit ajouté.',
     !hadSite ? 'Un terrain de 2 m autour de la maison le porte.' : '',
     result.dropped ? `${result.dropped} fenêtre(s) de toit ou lucarne(s) retirée(s).` : '',
-    !hadRoof ? 'Cliquez un pan pour y placer une fenêtre de toit, ou choisissez Lucarne.' : '',
+    !hadRoof
+      ? 'Cliquez un pan pour y placer une fenêtre de toit, ou choisissez Lucarne sous la barre.'
+      : '',
   ];
   planNotice(notes.filter(Boolean).join(' '));
 }
@@ -98,10 +109,6 @@ export function wireRoofEditing() {
     },
     onWindow: (id, change) => edit((p) => updateRoofWindow(p, id, change)),
     onDeleteWindow: removeSelected,
-    onPlace: (next) => {
-      place = next;
-      syncPlanEditBar();
-    },
     onDormer: (id, change) => edit((p) => updateDormer(p, id, change)),
     onDeleteDormer: removeSelected,
   });
@@ -204,7 +211,7 @@ export function roofPointer(type: PlanPointerKind, at: Point2, event: PointerEve
   if (!clicked) return false;
   const hit = itemAt(project, at);
   if (hit) selected = hit.id;
-  else if (project.site?.roofs?.length) {
+  else if (hasRoof(project)) {
     const id = crypto.randomUUID();
     try {
       if (place === 'dormer') {
@@ -295,7 +302,6 @@ export function syncRoofEditing() {
               ...DEFAULT_ROOF_OVERHANG,
             },
             wings: roofs.length,
-            place,
           },
   );
   renderRoofEditing();

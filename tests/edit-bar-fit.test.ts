@@ -41,7 +41,6 @@ test('a compact bar moves each label to title and aria-label, a wide one restore
   const wall = bar.querySelector<HTMLButtonElement>('#wall-tool')!;
   const flue = bar.querySelector<HTMLButtonElement>('#flue-tool')!;
   const undo = bar.querySelector<HTMLButtonElement>('#undo-plan')!;
-  const partition = bar.querySelector<HTMLButtonElement>('#wall-partition')!;
   const wideTitle = wall.title;
   setEditBarCompact(bar, true);
   assert.ok(bar.classList.contains('compact'));
@@ -52,15 +51,29 @@ test('a compact bar moves each label to title and aria-label, a wide one restore
   // A button that already names itself keeps its own accessible name.
   assert.equal(undo.getAttribute('aria-label'), 'Annuler la modification du plan');
   assert.equal(undo.title, 'Annuler (Ctrl+Z)');
-  // An option keeps its full name while it shows a shorter word.
-  assert.equal(partition.getAttribute('aria-label'), 'Cloison 10 cm');
-  assert.equal(partition.title, 'Cloison 10 cm');
   setEditBarCompact(bar, false);
   assert.ok(!bar.classList.contains('compact'));
   assert.equal(wall.title, wideTitle);
   assert.equal(wall.hasAttribute('aria-label'), false);
-  assert.equal(partition.hasAttribute('title'), false);
   assert.equal(undo.getAttribute('aria-label'), 'Annuler la modification du plan');
+});
+
+test('an inline option of a compact bar shows a shorter word and keeps its full name', () => {
+  const document = render();
+  const bar = document.querySelector<HTMLElement>('#site-edit-bar')!;
+  const fence = bar.querySelector<HTMLButtonElement>('[data-boundary="fence"]')!;
+  setEditBarCompact(bar, true);
+  assert.equal(fence.getAttribute('aria-label'), 'Clôture grillage');
+  assert.equal(fence.title, 'Clôture grillage');
+  assert.equal(fence.querySelector('.plan-edit-short')?.textContent, 'Grillage');
+  setEditBarCompact(bar, false);
+  assert.equal(fence.hasAttribute('title'), false);
+});
+
+test('the plan options row is never fitted: it keeps its text labels', () => {
+  const document = render();
+  const row = document.querySelector('#plan-tool-options')!;
+  assert.equal(row.querySelector('.plan-edit-label, .plan-edit-short'), null);
 });
 
 test('the bar turns compact only when its labels overflow the room it has', () => {

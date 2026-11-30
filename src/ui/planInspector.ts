@@ -9,7 +9,7 @@ import {
 import type { Finishes, LevelChange } from '../model/levelEdit';
 import { DEFAULT_PLASTER_COLOR } from '../model/paint';
 import type { OpeningMeasurements } from '../model/openingEdit';
-import type { StairChange } from '../model/stairEdit';
+import { DEFAULT_QUARTER_TURN, type StairChange } from '../model/stairEdit';
 import type { PlanSelection } from '../model/planEdit';
 import { stairWalkLength } from '../model/stairGeometry';
 import type { Level, Opening, QuarterTurn, Room, Wall } from '../model/types';
@@ -405,12 +405,8 @@ export class PlanInspector {
       return;
     }
     if (target.kind === 'stair' && name.startsWith('stair') && name !== 'stairWidth') {
-      // From « Droit », a quarter turn first turns left at the top: it best fits the flight's room.
-      const turn: QuarterTurn = target.stair.quarterTurn ?? {
-        kind: 'winders',
-        side: 'left',
-        at: 'top',
-      };
+      // From « Droit », a quarter turn takes the default turn of a new flight.
+      const turn: QuarterTurn = target.stair.quarterTurn ?? DEFAULT_QUARTER_TURN;
       try {
         this.host.onStair(target.stair.id, {
           quarterTurn:

@@ -776,6 +776,27 @@
   background: white;
   font: inherit;
 }
+/* The plan tool's choices (`ui/planToolOptions.ts`): a second row as wide as the bar, with
+   text labels even when the bar shows icons; it wraps rather than scrolls. */
+.plan-tool-options {
+  align-self: stretch;
+  flex-wrap: wrap;
+  overflow-x: visible;
+}
+.plan-tool-options .plan-edit-options {
+  flex-wrap: wrap;
+  padding-left: 0;
+  border-left: 0;
+}
+.plan-tool-options .plan-wall-types {
+  flex-wrap: wrap;
+}
+.plan-edit-lead {
+  padding: 0 4px 0 6px;
+  color: #5b7461;
+  font-size: 13px;
+  white-space: nowrap;
+}
 /* What a click, a drag or a key does now, right under the tool that decides it. */
 .plan-edit-stack > .plan-hint {
   pointer-events: none;
@@ -894,23 +915,6 @@
 .plan-inspector-form .plan-inspector-check input {
   width: auto;
   height: auto;
-}
-.plan-inspector-choice {
-  display: flex;
-  gap: 4px;
-}
-.plan-inspector-choice button {
-  flex: 1;
-  min-height: 32px;
-  border: 1px solid #cdd8cc;
-  border-radius: 5px;
-  background: white;
-  font: inherit;
-}
-.plan-inspector-choice button[aria-pressed='true'] {
-  border-color: #6f9877;
-  background: #e2eed6;
-  color: #396b30;
 }
 .plan-inspector-form .text-button {
   min-height: 34px;
