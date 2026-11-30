@@ -2,13 +2,12 @@ import { UniversalCamera } from '@babylonjs/core/Cameras/universalCamera';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Scene } from '@babylonjs/core/scene';
 import type { Level, ProjectSite } from '../model/types';
-import { ceilingHeightAt } from '../model/ceiling';
 import { floorElevationAt, groundElevationAt } from '../model/geometry';
 import { cameraYaw, walkMovement } from './coordinates';
 import { pointInPolygon } from '../model/geometry';
 import { Ray } from '@babylonjs/core/Culling/ray';
 
-import { VISITOR_RADIUS } from '../model/visitor';
+import { headroomStep, VISITOR_RADIUS } from '../model/visitor';
 
 export const EYE_HEIGHT = 1.65;
 export { VISITOR_RADIUS };
@@ -34,7 +33,12 @@ export function applyLookSensitivity(camera: UniversalCamera, multiplier: number
   return value;
 }
 
-/** Lift over a small, unobstructed threshold; keep mesh collisions for walls and doors. */
+/** Eye height the walk camera carries, or the default one. */
+export function walkEyeHeight(camera: UniversalCamera): number {
+  return typeof camera.metadata?.eyeHeight === 'number' ? camera.metadata.eyeHeight : EYE_HEIGHT;
+}
+
+/** Stop under low sloping ceilings, then lift over a small, unobstructed threshold; keep mesh collisions for walls and doors. */
 export function prepareWalkStep(
   camera: UniversalCamera,
   level: Level,
@@ -43,20 +47,16 @@ export function prepareWalkStep(
 ) {
   camera.applyGravity = true;
   if (movement.lengthSquared() < 0.0000001) return;
-  if (level.ceilingSlopes?.length) {
-    const current: [number, number] = [camera.position.x, camera.position.z];
-    const target: [number, number] = [current[0] + movement.x, current[1] + movement.z];
-    if (pointInPolygon(target, level.outline)) {
-      const eyeHeight = camera.metadata?.eyeHeight ?? EYE_HEIGHT;
-      const clearance = (at: [number, number]) =>
-        level.elevation + ceilingHeightAt(level, at) - groundElevationAt(level, site, at);
-      const targetClearance = clearance(target);
-      if (targetClearance < eyeHeight + camera.minZ && targetClearance < clearance(current)) {
-        movement.setAll(0);
-        return;
-      }
-    }
-  }
+  const [dx, dz] = headroomStep(
+    level,
+    site,
+    [camera.position.x, camera.position.z],
+    [movement.x, movement.z],
+    walkEyeHeight(camera),
+  );
+  movement.x = dx;
+  movement.z = dz;
+  if (movement.lengthSquared() < 0.0000001) return;
   const direction = movement.clone();
   direction.y = 0;
   direction.normalize();
@@ -82,9 +82,7 @@ export function prepareWalkStep(
     .getScene()
     .pickWithRay(ray, (mesh) => mesh.checkCollisions && mesh.isEnabled());
   if (obstruction?.hit) return;
-  const eyeHeight =
-    typeof camera.metadata?.eyeHeight === 'number' ? camera.metadata.eyeHeight : EYE_HEIGHT;
-  camera.position.y = Math.max(camera.position.y, nextFloor + eyeHeight + 0.008);
+  camera.position.y = Math.max(camera.position.y, nextFloor + walkEyeHeight(camera) + 0.008);
   camera.applyGravity = false;
 }
 

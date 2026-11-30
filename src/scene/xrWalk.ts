@@ -28,6 +28,7 @@ import type { StairDirection } from '../model/stairs';
 import { groundElevationAt } from '../model/geometry';
 import { isVisitArea } from './navigation';
 import { VISITOR_RADIUS } from './walkCamera';
+import { HEAD_CLEARANCE, headroomAt, headroomStep } from '../model/visitor';
 import { PreparationProgress } from './shaderWarmup';
 import {
   FrameCounter,
@@ -844,7 +845,17 @@ export class ImmersiveWalk {
    * so walls and doors stop the visitor and a 20 cm step does not.
    */
   walk(displacement: Vector3) {
-    this.rig.position.addInPlace(this.collide(this.head(), displacement));
+    const head = this.head();
+    const moved = this.collide(head, displacement);
+    // Low sloping ceilings stop the glide like a wall; never a smooth push back.
+    const [dx, dz] = headroomStep(
+      this.host.level,
+      this.host.site,
+      [head.x, head.z],
+      [moved.x, moved.z],
+      this.host.eyeHeight,
+    );
+    this.rig.position.addInPlaceFromFloats(dx, 0, dz);
     this.lastHead = this.head();
   }
 
@@ -878,6 +889,14 @@ export class ImmersiveWalk {
     const rotation = Quaternion.RotationAxis(Vector3.Up(), angle);
     this.rig.rotationQuaternion = rotation.multiply(
       this.rig.rotationQuaternion ?? Quaternion.Identity(),
+    );
+  }
+
+  /** A teleport landing where the ceiling stays above the eyes. */
+  private hasHeadroom(point: Point2): boolean {
+    const { level, site, eyeHeight } = this.host;
+    return (
+      !level.ceilingSlopes?.length || headroomAt(level, site, point) >= eyeHeight + HEAD_CLEARANCE
     );
   }
 
@@ -1057,7 +1076,10 @@ export class ImmersiveWalk {
         point && metadata?.kind === 'stair'
           ? { id: metadata.id, direction: metadata.direction }
           : undefined;
-      this.target = point && (this.stair || this.host.isDestination(point)) ? point : undefined;
+      this.target =
+        point && (this.stair || (this.host.isDestination(point) && this.hasHeadroom(point)))
+          ? point
+          : undefined;
       this.material.emissiveColor = this.target ? VALID : INVALID;
       this.marker.setEnabled(!!point);
       if (hit?.pickedPoint)
