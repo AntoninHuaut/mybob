@@ -23,7 +23,13 @@ import '@babylonjs/core/Culling/ray';
 import '@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent';
 import '@babylonjs/core/Collisions/collisionCoordinator';
 import type { HouseProject, Level, Point2, ProjectSite } from '../model/types';
-import { levelAbove, stairPassage, stairsDown, type StairDirection } from '../model/stairs';
+import {
+  levelAbove,
+  stairPassage,
+  stairsDown,
+  stairTrigger,
+  type StairDirection,
+} from '../model/stairs';
 import { bounds, floorElevationAt, groundElevationAt, pointInPolygon } from '../model/geometry';
 import { buildHouse, type HouseScene } from './buildHouse';
 import { createMaterials, type Materials } from './materials';
@@ -33,6 +39,7 @@ import {
   createWalkCamera,
   DEFAULT_WALK_SPEED,
   EYE_HEIGHT,
+  walkEyeHeight,
 } from './walkCamera';
 import {
   builtOutline,
@@ -1101,6 +1108,16 @@ export class HouseViewer {
     return true;
   }
 
+  /** Walking up to the top of a flight, or onto the top of one going down, takes it. */
+  private walkedOntoStair() {
+    const project = this.loadedProject;
+    if (!project) return false;
+    const { x, z, y } = this.walk.position;
+    const feet = y - walkEyeHeight(this.walk) - groundElevationAt(this.level, this.site, [x, z]);
+    const passage = stairTrigger(project, this.level, [x, z], feet);
+    return !!passage && this.takeStair(passage.stairId, passage.direction);
+  }
+
   /** What `setMode` would redo for the displayed level, without leaving the headset. */
   private refreshDisplayedLevel() {
     this.updateRoofVisibility();
@@ -1610,6 +1627,10 @@ export class HouseViewer {
         isParcelDestination(this.level, this.site, point),
       toggleDoor: (id) => this.toggleDoor(id),
       takeStair: (id, direction) => this.takeStair(id, direction),
+      stairAt: (point) => {
+        const passage = this.loadedProject && stairTrigger(this.loadedProject, this.level, point);
+        return passage ? { id: passage.stairId, direction: passage.direction } : undefined;
+      },
       // A project load or a mode change may happen while the session starts.
       isCurrent: () => this.scene === scene && this.mode === 'walk',
       onEnd: (ended) => this.leaveImmersive(ended),
@@ -1986,6 +2007,7 @@ export class HouseViewer {
         document.activeElement === this.canvas || document.pointerLockElement === this.canvas;
       const axes = !this.paused && active ? this.keys.axes() : undefined;
       stepWalk(this.walk, this.level, this.site, axes, this.walkSpeed, dt);
+      if (!this.paused && this.walkedOntoStair()) return;
       const room = this.level.rooms.find((r) => pointInPolygon([p.x, p.z], r.polygon));
       const aim = this.aim.update(this.scene, this.walk, cameraMoved || doorsMoved);
       this.emitFrame(() => ({

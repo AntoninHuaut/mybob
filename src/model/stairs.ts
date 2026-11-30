@@ -115,3 +115,39 @@ export function stairPassage(
     heading: back,
   };
 }
+
+/** Feet this close to the top tread's height, on a flight, are at its top. */
+const TOP_REACH = 0.1;
+/** The strip before a flight's top edge, upstairs, where walking on takes it down. */
+const DOWN_ZONE = { behind: 0.25, ahead: 0.4 };
+
+/**
+ * The stair a walking visitor has just reached, if any: the top of a flight climbed on the
+ * floor (`feet`, height above the floor, known on screen), the first tread stepped on when
+ * the body stays on the floor (a headset, `feet` omitted), or the top edge of a flight going
+ * down from this level, reached from the landing.
+ */
+export function stairTrigger(
+  project: HouseProject,
+  level: Level,
+  point: Point2,
+  feet?: number,
+): StairPassage | undefined {
+  for (const stair of level.stairs ?? []) {
+    const reached =
+      feet === undefined
+        ? pointInPolygon(point, stairLayout(stair).treads[0].polygon)
+        : feet >= stair.rise - TOP_REACH && pointInPolygon(point, stairLayout(stair).footprint);
+    if (reached) return stairPassage(project, level, stair.id, 'up');
+  }
+  for (const { stair } of stairsDown(project, level)) {
+    const line = ends(stair);
+    if (!line) continue;
+    const [x, z] = [point[0] - line.top[0], point[1] - line.top[1]];
+    const along = x * line.out[0] + z * line.out[1];
+    const across = Math.abs(x * line.out[1] - z * line.out[0]);
+    if (along >= -DOWN_ZONE.behind && along <= DOWN_ZONE.ahead && across <= stair.width / 2)
+      return stairPassage(project, level, stair.id, 'down');
+  }
+  return undefined;
+}

@@ -195,6 +195,59 @@ const VEIL_TEXTURE_HEIGHT = 128;
  * while the house is drawn behind it, so its shaders link out of sight. The house only enters
  * the camera's layers once the veil itself is on screen.
  */
+/** The floor a stair teleport leads to, written over its target marker. */
+export class XrFloorLabel {
+  private readonly plane: Mesh;
+  private readonly texture?: DynamicTexture;
+  private shown = '';
+
+  constructor(scene: Scene) {
+    const material = new StandardMaterial('xr-floor-label', scene);
+    material.disableLighting = true;
+    material.emissiveColor = Color3.White();
+    material.backFaceCulling = false;
+    material.depthFunction = Constants.ALWAYS;
+    material.disableDepthWrite = true;
+    if (typeof document !== 'undefined') {
+      this.texture = new DynamicTexture('xr-floor-label', { width: 512, height: 96 }, scene, false);
+      this.texture.hasAlpha = true;
+      material.diffuseTexture = this.texture;
+      material.useAlphaFromDiffuseTexture = true;
+    }
+    this.plane = CreatePlane('xr-floor-label', { width: 0.5, height: 0.094 }, scene);
+    this.plane.material = material;
+    this.plane.billboardMode = 7;
+    this.plane.renderingGroupId = 1;
+    this.plane.isPickable = false;
+    this.plane.alwaysSelectAsActiveMesh = true;
+    this.plane.setEnabled(false);
+  }
+
+  show(text: string, x: number, y: number, z: number) {
+    this.plane.position.set(x, y + 0.35, z);
+    this.plane.setEnabled(true);
+    if (text === this.shown || !this.texture) return;
+    this.shown = text;
+    const context = this.texture.getContext();
+    context.clearRect(0, 0, 512, 96);
+    context.fillStyle = 'rgba(16, 16, 16, 0.72)';
+    context.fillRect(0, 0, 512, 96);
+    context.fillStyle = '#ffffff';
+    context.font = 'bold 52px sans-serif';
+    context.fillText(text, (512 - context.measureText(text).width) / 2, 66);
+    this.texture.update();
+  }
+
+  hide() {
+    this.plane.setEnabled(false);
+  }
+
+  dispose() {
+    this.plane.material?.dispose(true, true);
+    this.plane.dispose();
+  }
+}
+
 export class XrVeil {
   private readonly sphere: Mesh;
   private readonly label: Mesh;

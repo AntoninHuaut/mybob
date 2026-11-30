@@ -36,6 +36,7 @@ import {
   XR_DEFAULT_LAYERS,
   XR_VEIL_LAYER,
   XrBlink,
+  XrFloorLabel,
   XrHud,
   XrVeil,
   XrVignette,
@@ -51,7 +52,7 @@ import {
  * - room-scale steps (the headset itself moving) meet the same walls;
  * - right stick sideways: smooth turn; pushed forward then released: teleport along an arc;
  *   aimed at a stair tread, the teleport takes the stair to the next level, behind the
- *   loading veil;
+ *   loading veil, and its marker names the floor; stepping onto a flight does the same;
  * - trigger, either hand: open or close the aimed door, or take the aimed stair;
  * - A: seated mode on or off (the eyes raised to the walk's eye height);
  * - X: frame counter shown or hidden;
@@ -425,6 +426,8 @@ export interface ImmersiveHost {
   toggleDoor(id: string): void;
   /** Changes the displayed level and calls `arrive`; false if the stair leads nowhere. */
   takeStair(id: string, direction: StairDirection): boolean;
+  /** The stair a visitor standing at `point` on the floor steps onto, if any. */
+  stairAt?(point: Point2): { id: string; direction: StairDirection } | undefined;
   /** Every visible mesh can be drawn; asking starts the links of those that cannot yet. */
   isReady(): boolean;
   /** Share of the visible meshes ready to draw at the last `isReady`, 0 to 1. */
@@ -510,6 +513,9 @@ export class ImmersiveWalk {
   private readonly pickRay = new Ray(Vector3.Zero(), Vector3.Forward(true), 1);
   private readonly material: StandardMaterial;
   private readonly marker: Mesh;
+  private readonly floorLabel: XrFloorLabel;
+  /** Standing on a stair already taken or arrived on: stepping on it again is needed to retake it. */
+  private onStair = true;
   /** Dots along the teleport arc, one thin instance per sample. */
   private readonly arc: Mesh;
   private readonly arcMatrices = new Float32Array(16 * (XR_ARC_SEGMENTS + 1));
@@ -576,6 +582,7 @@ export class ImmersiveWalk {
     this.marker.material = this.material;
     this.marker.isPickable = false;
     this.marker.setEnabled(false);
+    this.floorLabel = new XrFloorLabel(scene);
     this.arc = CreateSphere('xr-arc', { diameter: 0.025, segments: 4 }, scene);
     this.arc.material = this.material;
     this.arc.isPickable = false;
@@ -728,7 +735,19 @@ export class ImmersiveWalk {
       this.moveHeadTo(this.lastValid);
     }
     this.followFloor();
+    this.stepOntoStair(point);
     this.lastHead = this.head();
+  }
+
+  /** A physical step onto the first tread, or onto the top of a flight upstairs, cuts to the other floor. */
+  private stepOntoStair(point: Point2) {
+    const stair = this.host.stairAt?.(point);
+    if (!stair) this.onStair = false;
+    else if (!this.onStair) {
+      this.onStair = true;
+      this.cancelAim();
+      this.host.takeStair(stair.id, stair.direction);
+    }
   }
 
   /**
@@ -780,6 +799,7 @@ export class ImmersiveWalk {
     this.lastValid = point;
     this.followFloor();
     this.lastHead = undefined;
+    this.onStair = true;
     this.showVeil();
   }
 
@@ -821,6 +841,7 @@ export class ImmersiveWalk {
     for (const pointer of this.pointers.values()) pointer.root.dispose();
     this.pointers.clear();
     this.marker.dispose();
+    this.floorLabel.dispose();
     this.arc.dispose();
     this.material.dispose();
     this.hud.dispose();
@@ -1041,6 +1062,7 @@ export class ImmersiveWalk {
     this.target = undefined;
     this.stair = undefined;
     this.marker.setEnabled(false);
+    this.floorLabel.hide();
     this.arc.setEnabled(false);
     this.material.emissiveColor = READY;
   }
@@ -1084,6 +1106,14 @@ export class ImmersiveWalk {
       this.marker.setEnabled(!!point);
       if (hit?.pickedPoint)
         this.marker.position.copyFrom(hit.pickedPoint).addInPlaceFromFloats(0, 0.01, 0);
+      if (this.stair && hit?.pickedPoint)
+        this.floorLabel.show(
+          this.stair.direction === 'up' ? 'Étage supérieur' : 'Étage inférieur',
+          hit.pickedPoint.x,
+          hit.pickedPoint.y,
+          hit.pickedPoint.z,
+        );
+      else this.floorLabel.hide();
       return;
     }
     // Stick released: jump if the last aimed point was valid.

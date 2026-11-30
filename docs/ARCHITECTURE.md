@@ -196,11 +196,16 @@ with a migration.
   level it lands on also builds it, hanging in its floor void (`HouseScene.stairsDown`, shown
   in the visit only, never collided), so the visitor sees it and goes down. E or a click on a
   tread within 2.4 m takes it on screen; a click only if the mouse was already captured when
-  pressed (`pressCaptured`), so the click that captures it never changes floor. Walking never
-  does: on screen, `stairStep` refuses a step into a floor void, and keeps a visitor raised
-  more than 25 cm on a flight inside its footprint. The treads collide, so they can be
-  climbed to the top and back down. (with an `E Monter / Descendre` prompt); in a headset,
-  the teleport aimed at a tread does.
+  pressed (`pressCaptured`), so the click that captures it never changes floor. Walking does
+  too, through `stairTrigger` (`model/stairs.ts`): on screen the treads collide and are climbed
+  smoothly, and the feet reaching the top tread (`viewer.walkedOntoStair`) takes the flight up;
+  upstairs, `stairStep` stops the visitor at the stairwell's edge, and walking onto the strip
+  before the top of a flight going down takes it down, landing at its foot (a cut, not a
+  descent). `stairStep` also keeps a visitor raised more than 25 cm on a flight inside its
+  footprint. In a headset the body stays on the floor, so the trigger is the first tread
+  stepped on, or the same strip upstairs (`ImmersiveWalk.stepOntoStair`, edge-triggered so an
+  arrival never retakes the stair), both behind the loading veil; the teleport aimed at a tread
+  takes it too, its marker labelled « Étage supérieur » or « Étage inférieur » (`XrFloorLabel`).
 - After applying the camera, roof, section, cutaway and ambience, the viewer calls
   `onViewChange`. `app/viewChrome.syncViewChrome` derives buttons, titles, help and furniture policy
   from the accepted state. It never requests another transition. Ambience failures still

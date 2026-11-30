@@ -49,6 +49,7 @@ export interface HeadsetHost {
   isDestination(point: Point2): boolean;
   toggleDoor(id: string): void;
   takeStair(id: string, direction: StairDirection): boolean;
+  stairAt?(point: Point2): { id: string; direction: StairDirection } | undefined;
   /** False once the viewer replaced the scene or left the walk. */
   isCurrent(): boolean;
   onEnd(walk: ImmersiveWalk): void;
