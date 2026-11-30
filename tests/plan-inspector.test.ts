@@ -299,3 +299,28 @@ test('a window flips its hinge and a bay its sliding side, neither its side of t
     ['opening', 'wall-5', 'o', { hinge: 'start' }],
   ]);
 });
+
+test('a room’s area lines follow its type and ceiling without replacing its fields', (t) => {
+  const { inspector, field, root } = setup(t);
+  const lines = () =>
+    [...root.querySelectorAll('[data-areas] p')].map((line) => line.textContent!.trim());
+  const show = (kind: 'living' | 'garage', sloped: boolean) => {
+    const next = structuredClone(level);
+    next.rooms[0].kind = kind;
+    if (sloped)
+      next.ceilingSlopes = [{ id: 's', start: [4, 0], end: [0, 0], height: 1.2, rise: 1 }];
+    inspector.show(next, { kind: 'room', id: 'room-1' });
+  };
+  show('living', false);
+  const select = field('kind');
+  assert.deepEqual(lines(), ['Surface habitable 4,50 m²']);
+  show('living', true);
+  assert.deepEqual(lines(), [
+    'Surface habitable (≥ 1,80 m) 3,60 m²',
+    'Sous 1,80 m 0,90 m²',
+    'Surface au sol 4,50 m²',
+  ]);
+  show('garage', true);
+  assert.deepEqual(lines(), ['Surface au sol 4,50 m²']);
+  assert.equal(field('kind'), select, 'the focused select is never replaced');
+});

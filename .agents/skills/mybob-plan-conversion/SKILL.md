@@ -811,10 +811,7 @@ ceiling the two coincide; under a slope or a staircase, they do not. When the pl
 beside `SH`, the script takes the `SU` — on plan B the hall prints `SH 5,19` and `SU 6,97`,
 and comparing with the SH would have shown a false 1.78 m² error. When the floor is only
 printed in two parts (`SH` plus an annex area), the script takes one of them, so compare their
-sum by hand. Corollary: the floor area is what goes in `planArea`, on every level, attics
-included. The app compares it with the drawn floor and shows « contour à vérifier » (outline
-to check) when they differ; it computes the habitable part itself. Nothing is deducted from a
-floor, stairwell included, as on the builders' plans.
+sum by hand. Corollary: the floor area is what goes in `planArea`, on every level, attics included; anything else shows « contour à vérifier » (outline to check) on a correct room. What the figure includes: [rooms](../../../docs/PROJECT-FORMAT.md#rooms).
 
 Measured state on plan A's ground floor (page 8, 1/75), tolerance 0.05 m²:
 

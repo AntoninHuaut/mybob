@@ -39,13 +39,17 @@ const hasSurfaceDifference = (room: Room) =>
   room.planArea !== undefined &&
   Math.abs(polygonArea(room.polygon) - room.planArea) > AREA_GAP_TOLERANCE;
 
-/** Habitable and floor totals of one level, or of the whole house. */
+/**
+ * Habitable and floor totals of one level, or of the whole house. A flat level adds the
+ * figures its rooms show; under slopes the habitable part is computed, so the floor is
+ * measured on the drawing too, as on the room cards, and the two stay comparable.
+ */
 export function areaTotals(levels: Level[]) {
   let habitable = 0;
   let floor = 0;
   for (const level of levels)
     for (const room of level.rooms) {
-      floor += floorArea(room);
+      floor += level.ceilingSlopes?.length ? polygonArea(room.polygon) : floorArea(room);
       if (isHabitableKind(room)) habitable += roomArea(room, level);
     }
   return { habitable, floor };
@@ -105,17 +109,18 @@ export function roomSummaryHtml(
   },
 ): string {
   const { habitable, floor } = areaTotals([level]);
-  const fromPlan = options.areasFromPlan ? ' au plan' : '';
+  // Under sloping ceilings the totals are computed, never read off the plan.
+  const fromPlan = options.areasFromPlan && !level.ceilingSlopes?.length ? ' au plan' : '';
   const garage = level.rooms
     .filter((r) => r.kind === 'garage')
     .reduce((sum, r) => sum + floorArea(r), 0);
   const stat = (value: number, label: string) =>
     `<div><strong>${number(value)}</strong><span>${label}</span></div>`;
   const house = options.house && options.house.length > 1 ? areaTotals(options.house) : undefined;
-  return `<div class="eyebrow">LE PROJET EN UN REGARD</div><div class="project-stats">${
-    // Under sloping ceilings the habitable total is computed, never read off the plan.
-    stat(habitable, `m² habitables${level.ceilingSlopes?.length ? '' : fromPlan}`)
-  }${stat(floor, `m² au sol${fromPlan}`)}${stat(level.ceilingHeight, 'm sous plafond')}</div>${garage ? `<div class="garage-stat">${options.icon('door', 15)} Garage <span>${area(garage)}</span></div>` : ''}${house ? `<div class="garage-stat">${options.icon('house', 15)} Toute la maison<span>habitables ${area(house.habitable)} · au sol ${area(house.floor)}</span></div>` : ''}<p class="detail-hint">Sélectionnez une pièce pour la découvrir.</p>`;
+  return `<div class="eyebrow">LE PROJET EN UN REGARD</div><div class="project-stats">${stat(
+    habitable,
+    `m² habitables${fromPlan}`,
+  )}${stat(floor, `m² au sol${fromPlan}`)}${stat(level.ceilingHeight, 'm sous plafond')}</div>${garage ? `<div class="garage-stat">${options.icon('door', 15)} Garage <span>${area(garage)}</span></div>` : ''}${house ? `<div class="garage-stat">${options.icon('house', 15)} Toute la maison<span>habitables ${area(house.habitable)} · au sol ${area(house.floor)}</span></div>` : ''}<p class="detail-hint">Sélectionnez une pièce pour la découvrir.</p>`;
 }
 
 const visitButton = (room: Room, icon: PanelIcon) =>

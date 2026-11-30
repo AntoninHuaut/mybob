@@ -4,6 +4,7 @@ import { Window } from 'happy-dom';
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import { addLevelOnTop } from '../src/model/levelEdit';
 import { placeStair, withStairVoids } from '../src/model/stairEdit';
+import { stairLayout } from '../src/model/stairGeometry';
 import { validateProject } from '../src/model/validate';
 import { addWallChain, emptyHouse } from '../src/model/wallDraft';
 import type { HouseProject, Point2 } from '../src/model/types';
@@ -31,8 +32,17 @@ function house(): HouseProject {
 /** Under the 45 ms the viewer caps a frame at, and half the images of a 60 Hz screen. */
 const FRAME_MS = 32;
 
+/** Three storeys, one flight directly above the other: each upper foot stands over a hole. */
+function stackedHouse(): HouseProject {
+  const two = house();
+  const three = addLevelOnTop(two).project;
+  const [ground, middle, top] = three.levels;
+  const stair = placeStair(middle, [2, 3], top.elevation - middle.elevation, 'escalier-2');
+  return validateProject(withStairVoids(three, { ...three, levels: [ground, stair, top] }));
+}
+
 /** The real viewer walking the real collision meshes, one image at a time. */
-async function visit(t: test.TestContext, levelIndex: number) {
+async function visit(t: test.TestContext, levelIndex: number, project = house()) {
   const window = new Window({ url: 'http://localhost' });
   const globals = {
     window,
@@ -76,7 +86,6 @@ async function visit(t: test.TestContext, levelIndex: number) {
       else Reflect.deleteProperty(globalThis, name);
     }
   });
-  const project = house();
   viewer.load(project, project.levels[levelIndex].id);
   assert.ok(viewer.setMode('walk'));
   canvas.focus();
@@ -197,6 +206,56 @@ test('the flight climbs to its top and back down, past the room’s ceiling', as
   assert.deepEqual(resets, []);
   assert.ok(where()[0] < 1 && where()[1] < 1.75, `back on the floor, at ${where()}`);
 });
+
+test('stopping anywhere on the first treads, the visitor walks straight back down', async (t) => {
+  const { resets, stand, walkTo, where } = await visit(t, 0);
+  const stuck: string[] = [];
+  for (let stop = 2.1; stop < 3.4; stop += 0.09) {
+    stand([0.8, 3]);
+    walkTo([stop, 3], 6);
+    walkTo([0.8, 3], 6);
+    if (where()[0] > 1) stuck.push(`stopped at ${stop.toFixed(2)}, held at ${where()}`);
+  }
+  assert.deepEqual(stuck, []);
+  assert.deepEqual(resets, []);
+});
+
+test('a flight standing over the stairwell of the one below is walked like any other', async (t) => {
+  const { resets, stand, walkTo, where } = await visit(t, 1, stackedHouse());
+  stand([0.8, 3]);
+  walkTo([7.5, 3], 6);
+  assert.ok(where()[0] > 5.8 && where()[1] > 4.4, `climbed to ${where()}`);
+  walkTo([0.8, 3], 8);
+  assert.ok(where()[0] < 1 && where()[1] < 1.75, `back on the floor, at ${where()}`);
+  assert.deepEqual(resets, []);
+});
+
+for (const kind of ['winders', 'landing'] as const)
+  for (const at of ['bottom', 'middle', 'top'] as const)
+    test(`a quarter turn with ${kind} at the ${at} is climbed along its line and back`, async (t) => {
+      const base = house();
+      const [ground, upper] = base.levels;
+      // Turning right off an eastward flight climbs south: start it high enough to fit.
+      const stair = {
+        ...ground.stairs![0],
+        start: [2, 1] as Point2,
+        end: [2 + ground.stairs![0].steps * 0.25, 1] as Point2,
+        quarterTurn: { kind, at, side: 'right' as const },
+      };
+      const turned = { ...base, levels: [{ ...ground, stairs: [stair] }, upper] };
+      const project = validateProject(withStairVoids(base, turned));
+      const { resets, stand, walkTo, where } = await visit(t, 0, project);
+      const [foot, corner, exit] = stairLayout(stair).line;
+      stand([0.8, 1]);
+      walkTo(corner, 6);
+      walkTo(exit, 6);
+      assert.ok(where()[1] > 3.8, `climbed to ${where()}`);
+      walkTo(corner, 6);
+      walkTo(foot, 6);
+      walkTo([0.8, 1], 6);
+      assert.ok(where()[0] < 1.05 && where()[1] < 1.75, `back on the floor, at ${where()}`);
+      assert.deepEqual(resets, []);
+    });
 
 /** Aims from the foot of the flight at its treads, in reach of E and of a click. */
 function aimAtTread(viewer: Awaited<ReturnType<typeof visit>>['viewer']) {

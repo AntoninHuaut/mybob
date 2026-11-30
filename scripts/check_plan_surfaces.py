@@ -262,7 +262,7 @@ def reference(surfaces):
     """Reference area of a room: SU if the plan prints it, otherwise SH, otherwise SA.
 
     A room polygon is a floor. When the plan prints both, it is the usable area
-    (SU) that compares to the floor: the living area (SH) excludes the part under
+    (SU) that compares to the floor: the habitable area (SH) excludes the part under
     1.80 m of headroom, so it is smaller without anything being wrong. Comparing a
     floor to an SH produces a gap that does not exist.
     """

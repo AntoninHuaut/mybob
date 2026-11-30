@@ -138,12 +138,20 @@ test('each level totals its habitable and floor areas, and the house adds them u
   const above = attic();
   const summary = roomSummaryHtml(above, { areasFromPlan: true, icon, house: [ground, above] });
   assert.match(summary, /<strong>9,60<\/strong><span>m² habitables</);
-  assert.match(summary, /<strong>12,00<\/strong><span>m² au sol au plan</);
+  assert.match(summary, /<strong>12,00<\/strong><span>m² au sol</);
   assert.match(summary, /Toute la maison<span>habitables 21,60 m² · au sol 29,00 m²<\/span>/);
   const alone = roomSummaryHtml(ground, { areasFromPlan: true, icon, house: [ground] });
   assert.match(alone, /<strong>12,00<\/strong><span>m² habitables au plan</);
   assert.match(alone, /<strong>17,00<\/strong><span>m² au sol au plan</);
   assert.doesNotMatch(alone, /Toute la maison/);
+});
+
+test('under a slope both totals are measured on the drawing, as the room cards are', () => {
+  // The plan prints 12.50 m² where 12.00 m² are drawn: the totals must still add up.
+  const house = attic([room('chambre', 'bedroom', 12.5)]);
+  assert.deepEqual(areaTotals([house]), { habitable: 9.6, floor: 12 });
+  const flat = level([room('chambre', 'bedroom', 12.5)]);
+  assert.deepEqual(areaTotals([flat]), { habitable: 12.5, floor: 12.5 });
 });
 
 test('the list, the plan labels and the PNG export show the same habitable figure', async (t) => {

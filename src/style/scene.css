@@ -866,6 +866,10 @@
   align-items: center;
   gap: 5px;
 }
+.plan-inspector-areas {
+  display: grid;
+  gap: 8px;
+}
 .plan-inspector-value {
   display: flex;
   justify-content: space-between;

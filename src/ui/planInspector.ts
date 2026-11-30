@@ -77,7 +77,6 @@ const options = (entries: [string, string][], current: string) =>
     )
     .join('');
 
-/** Non-modal side panel of the Plan selection: each changed field is one edit. */
 /** The one-button side changes an opening offers: where it swings, hangs or slides from. */
 function sideButtons(opening: Opening) {
   const button = (action: string, label: string) =>
@@ -94,6 +93,7 @@ function sideButtons(opening: Opening) {
   return buttons && `<div class="plan-inspector-actions">${buttons}</div>`;
 }
 
+/** Non-modal side panel of the Plan selection: each changed field is one edit. */
 export class PlanInspector {
   private key = '';
   private reference: 'start' | 'end' = 'start';
@@ -239,12 +239,8 @@ export class PlanInspector {
         `<label>Nom<input name="name" type="text" maxlength="80" value="${escapeHtml(room.name)}"></label>` +
         `<label>Type<select name="kind">${options(Object.entries(ROOM_KINDS), room.kind)}</select></label>` +
         `<label>Niveau du sol<span class="plan-inspector-unit"><input name="floorOffset" type="number" min="-100" max="0" step="1" value="${centimetres(room.floorOffset ?? 0)}"><span>cm</span></span></label>` +
-        (this.level ? surfaceRows(room, this.level) : [])
-          .map(
-            ([label], i) =>
-              `<p class="plan-inspector-value">${label} <strong data-value="area-${i}"></strong></p>`,
-          )
-          .join('') +
+        // Filled by `refresh`: the lines change with the room's type and its ceiling.
+        '<div class="plan-inspector-areas" data-areas></div>' +
         (room.planArea !== undefined
           ? `<p class="plan-inspector-value">Surface au sol sur le plan <strong data-value="plan-area"></strong></p>`
           : '');
@@ -317,10 +313,14 @@ export class PlanInspector {
         const node = this.root.querySelector(`[data-value="${name}"]`);
         if (node && node.textContent !== text) node.textContent = text;
       };
-      if (this.level)
-        surfaceRows(target.room, this.level).forEach(([, value], i) =>
-          write(`area-${i}`, area(value)),
-        );
+      const areas = this.root.querySelector('[data-areas]');
+      const lines = (this.level ? surfaceRows(target.room, this.level) : [])
+        .map(
+          ([label, value]) =>
+            `<p class="plan-inspector-value">${label} <strong>${area(value)}</strong></p>`,
+        )
+        .join('');
+      if (areas && areas.innerHTML !== lines) areas.innerHTML = lines;
       if (target.room.planArea !== undefined) write('plan-area', area(target.room.planArea));
     } else {
       const { opening } = target;

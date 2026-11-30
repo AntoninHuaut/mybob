@@ -112,3 +112,31 @@ test('a point is on a flight over its treads or within a body’s width of them'
   assert.equal(onFlight(level, [4, 2.5 + VISITOR_RADIUS - 0.01]), true);
   assert.equal(onFlight(level, [4, 2.5 + VISITOR_RADIUS + 0.01]), false);
 });
+
+test('raised just above the first treads, the visitor can still step back off the foot', () => {
+  // The collider rests on the next tread's edge: 36 cm up, a hand's width from the foot.
+  const level = stairLevel();
+  assert.deepEqual(stairStep(level, [2.26, 2], [-0.09, 0], 0.36), [-0.09, 0]);
+});
+
+test('a flight over the stairwell of the one below is not a hole; beside it still is', () => {
+  // The level's own flight lies exactly over the void the lower one leaves in its floor.
+  const level = stairLevel();
+  level.floorVoids = [
+    [
+      [2, 1.5],
+      [6, 1.5],
+      [6, 2.5],
+      [2, 2.5],
+    ],
+  ];
+  assert.deepEqual(stairStep(level, [2 - VISITOR_RADIUS - 0.01, 2], [0.05, 0], 0), [0.05, 0]);
+  assert.deepEqual(stairStep(level, [4, 2], [0.05, 0], 1.5), [0.05, 0]);
+  level.floorVoids[0] = [
+    [1, 1.5],
+    [6, 1.5],
+    [6, 2.5],
+    [1, 2.5],
+  ];
+  assert.deepEqual(stairStep(level, [1 - VISITOR_RADIUS - 0.01, 2], [0.05, 0], 0), [0, 0]);
+});
