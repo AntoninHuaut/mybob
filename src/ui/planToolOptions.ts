@@ -59,6 +59,34 @@ export function toolOptionsHtml(): string {
   );
 }
 
+const GROUPS = ['wall-options', 'opening-options', 'stair-options', 'roof-options'];
+
+/**
+ * Height of the tallest group as the row would show it, in pixels: each is shown alone and
+ * measured, then the row is put back, all before the next paint. A narrow window wraps a
+ * group onto two lines; the plan reserve keeps room for that.
+ */
+export function tallestToolOptions(root: ParentNode): number {
+  const row = root.querySelector<HTMLElement>('#plan-tool-options')!;
+  const groups = GROUPS.map((id) => root.querySelector<HTMLElement>(`#${id}`)!);
+  const was = { row: row.hidden, groups: groups.map((group) => group.hidden) };
+  const openings = [...root.querySelectorAll<HTMLElement>('[data-opening-type]')];
+  const openingsWere = openings.map((button) => button.hidden);
+  row.hidden = false;
+  let tallest = 0;
+  for (const shown of groups) {
+    for (const group of groups) group.hidden = group !== shown;
+    // Porte shows the most types: measure the opening group with all of them.
+    if (shown.id === 'opening-options')
+      for (const button of openings) button.hidden = button.dataset.family !== 'door';
+    tallest = Math.max(tallest, row.getBoundingClientRect().height);
+  }
+  row.hidden = was.row;
+  groups.forEach((group, i) => (group.hidden = was.groups[i]));
+  openings.forEach((button, i) => (button.hidden = openingsWere[i]));
+  return tallest;
+}
+
 const pressed = (button: Element, on: boolean) => button.setAttribute('aria-pressed', String(on));
 
 /** Shows the active tool's group, or hides the row for a tool with nothing to choose. */

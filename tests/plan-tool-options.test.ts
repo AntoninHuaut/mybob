@@ -11,7 +11,7 @@ registerHooks({
   },
 });
 const { appTemplate } = await import('../src/ui/appTemplate');
-const { showToolOptions } = await import('../src/ui/planToolOptions');
+const { showToolOptions, tallestToolOptions } = await import('../src/ui/planToolOptions');
 
 function render() {
   const window = new Window({ url: 'http://localhost' });
@@ -45,7 +45,8 @@ test('the options row sits right under the plan bar, outside it', () => {
   assert.equal(bar.querySelector('.plan-edit-options'), null, 'no option inside the first row');
 });
 
-test('Sélection, Conduit and Niveau have no options row', () => {
+// « Niveau » opens its panel on Sélection: it has no tool of its own, so no row either.
+test('Sélection and Conduit have no options row', () => {
   const document = render();
   const row = document.querySelector<HTMLElement>('#plan-tool-options')!;
   for (const tool of ['select', 'flue'] as const) {
@@ -104,4 +105,20 @@ test('Toit offers Fenêtre de toit and Lucarne, disabled until a roof exists', (
   showToolOptions(document, { ...BASE, tool: 'roof', roofExists: false });
   assert.equal(button('window').disabled, true);
   assert.equal(button('dormer').disabled, true);
+});
+
+test('the reserve measures the tallest group, wrapped, and leaves the row as it was', () => {
+  const document = render();
+  const row = document.querySelector<HTMLElement>('#plan-tool-options')!;
+  showToolOptions(document, { ...BASE, tool: 'stair' });
+  // Porte's five types wrap onto two lines in a narrow window; every other group fits one.
+  row.getBoundingClientRect = () => {
+    const doors = [...row.querySelectorAll<HTMLElement>('[data-family="door"]')];
+    const twoLines =
+      !row.querySelector<HTMLElement>('#opening-options')!.hidden &&
+      doors.every((button) => !button.hidden);
+    return { height: twoLines ? 96 : 52 } as DOMRect;
+  };
+  assert.equal(tallestToolOptions(document), 96);
+  assert.deepEqual(visibleOptions(document), ['Droit', 'Quart tournant']);
 });

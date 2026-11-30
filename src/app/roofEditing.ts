@@ -50,6 +50,8 @@ let drag: { id: string; origin: Point2; to?: Point2 } | undefined;
 let inspector: RoofInspector | undefined;
 
 export const roofToolActive = () => active;
+export const hasRoof = (project: HouseProject | undefined): project is HouseProject =>
+  !!project?.site?.roofs?.length;
 /** What a click on a slope places: the « Toit » choice in the row under the bar. */
 export const roofPlace = () => place;
 export function setRoofPlace(next: RoofPlace) {
@@ -68,7 +70,7 @@ export function setRoofTool(on: boolean) {
 
 export function roofHintState(): 'none' | 'roof' | 'dormer-mode' | 'window' | 'dormer' {
   const project = editableProject();
-  if (!project?.site?.roofs?.length) return 'none';
+  if (!hasRoof(project)) return 'none';
   if (selected && findRoofWindow(project, selected)) return 'window';
   if (selected && findDormer(project, selected)) return 'dormer';
   return place === 'dormer' ? 'dormer-mode' : 'roof';
@@ -82,7 +84,7 @@ function edit(change: (project: HouseProject) => HouseProject) {
 function rebuild(settings: RoofSettings) {
   const project = editableProject();
   if (!project) return;
-  const hadRoof = !!project.site?.roofs?.length;
+  const hadRoof = hasRoof(project);
   const hadSite = !!project.site;
   const result = buildRoof(project, settings);
   applyPlanEdit(project, result.project);
@@ -209,7 +211,7 @@ export function roofPointer(type: PlanPointerKind, at: Point2, event: PointerEve
   if (!clicked) return false;
   const hit = itemAt(project, at);
   if (hit) selected = hit.id;
-  else if (project.site?.roofs?.length) {
+  else if (hasRoof(project)) {
     const id = crypto.randomUUID();
     try {
       if (place === 'dormer') {

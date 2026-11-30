@@ -1,7 +1,7 @@
 import { userMessage } from '../errorMessage';
 import { OPENING_CATALOGUE, type OpeningFamily, type OpeningType } from '../model/openingCatalogue';
 import { fitEditBar } from '../ui/editBarFit';
-import { showToolOptions } from '../ui/planToolOptions';
+import { showToolOptions, tallestToolOptions } from '../ui/planToolOptions';
 import { planHint, planHintHtml, siteHint, type PlanNotice, type PlanTool } from '../ui/planHint';
 import { activeButton, el, toast } from './dom';
 import { fluePointer, flueToolActive, setFlueTool, syncFlueEditing } from './flueEditing';
@@ -21,6 +21,7 @@ import {
 } from './planSelection';
 import {
   roofHintState,
+  hasRoof,
   roofPlace,
   roofPointer,
   roofToolActive,
@@ -216,9 +217,10 @@ const HINT_BAND = 60;
 const CLEARANCE = 12;
 /** Gap between the stack's rows, `.plan-edit-stack` in `scene.css`. */
 const STACK_GAP = 6;
-/** Height of the plan bar's options row, `.plan-tool-options`: reserved while it is hidden. */
-const OPTIONS_BAND = 52;
-let planReserved = false;
+/** One row of 40 px option buttons in `.plan-tool-options`: the least band kept for it. */
+const OPTIONS_ROW_MIN = 52;
+/** The bar the reservation was measured for: plan and exterior bars differ in height. */
+let planReserved: 'plan' | 'site' | undefined;
 
 /**
  * The plan is framed clear of the edit stack once, when an edit bar opens or closes: never
@@ -226,7 +228,7 @@ let planReserved = false;
  * reservation is the band of the bar, its options row and its hint, and the column of the
  * side panel below it.
  */
-function syncPlanReserve(editing: boolean) {
+function syncPlanReserve(editing: 'plan' | 'site' | undefined) {
   if (editing === planReserved) return;
   planReserved = editing;
   if (!editing) {
@@ -235,16 +237,13 @@ function syncPlanReserve(editing: boolean) {
   }
   const canvas = el('#scene').getBoundingClientRect();
   const stack = el('.plan-edit-stack').getBoundingClientRect();
-  const bar = el(siteEditOpen() ? '#site-edit-bar' : '#plan-edit-bar').getBoundingClientRect();
+  const bar = el(editing === 'site' ? '#site-edit-bar' : '#plan-edit-bar').getBoundingClientRect();
   const hint = el('#plan-hint');
   const hintHeight = hint.hidden ? 0 : hint.getBoundingClientRect().height;
-  // The plan bar's tools show a row of options or not: the band is kept for it either way,
-  // so switching tools never reframes the plan.
-  const options = el('#plan-tool-options');
-  const optionsBand = siteEditOpen()
-    ? 0
-    : STACK_GAP +
-      Math.max(options.hidden ? 0 : options.getBoundingClientRect().height, OPTIONS_BAND);
+  // The plan bar's tools show a row of options or not: the band of the tallest one, wrapped
+  // in a narrow window, is kept either way, so switching tools never reframes the plan.
+  const optionsBand =
+    editing === 'site' ? 0 : STACK_GAP + Math.max(tallestToolOptions(document), OPTIONS_ROW_MIN);
   const panelLeft = stack.right - Math.min(PANEL_WIDTH, stack.width);
   app.viewer.setPlanReserve({
     top: Math.round(
@@ -281,7 +280,7 @@ export function syncPlanEditBar() {
       openingType: placingType(),
       stairShape: placingStairShape(),
       roofPlace: roofPlace(),
-      roofExists: !!project.site?.roofs?.length,
+      roofExists: hasRoof(project),
     });
   activeButton('#wall-grid', wallGridOn());
   app.viewer.planPointer = !project
@@ -305,7 +304,7 @@ export function syncPlanEditBar() {
   syncRoofEditing();
   syncFlueEditing();
   renderPlanHint();
-  syncPlanReserve(!!project && (open || siteEditOpen()));
+  syncPlanReserve(!project ? undefined : open ? 'plan' : siteEditOpen() ? 'site' : undefined);
   if (!project) return;
   const { walls } = app.viewer.level;
   const history = planHistory(project);

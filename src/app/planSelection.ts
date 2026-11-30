@@ -77,7 +77,7 @@ export const placingStairOn = () => placingStair;
 export const placingStairShape = () => stairShape;
 export function setStairShape(shape: StairShape) {
   stairShape = shape;
-  setPlanTool('stair');
+  syncPlanEditBar();
 }
 export function setStairTool(on: boolean) {
   placingStair = on;
