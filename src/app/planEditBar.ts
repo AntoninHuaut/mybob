@@ -1,6 +1,7 @@
 import { userMessage } from '../errorMessage';
 import { OPENING_CATALOGUE, type OpeningFamily, type OpeningType } from '../model/openingCatalogue';
 import { fitEditBar } from '../ui/editBarFit';
+import { showToolOptions } from '../ui/planToolOptions';
 import { planHint, planHintHtml, siteHint, type PlanNotice, type PlanTool } from '../ui/planHint';
 import { activeButton, el, toast } from './dom';
 import { fluePointer, flueToolActive, setFlueTool, syncFlueEditing } from './flueEditing';
@@ -9,6 +10,7 @@ import { findProject, isImported } from './projectLibrary';
 import {
   placingOpening,
   placingStairOn,
+  placingStairShape,
   placingType,
   levelPanelOpen,
   selectedKind,
@@ -19,6 +21,7 @@ import {
 } from './planSelection';
 import {
   roofHintState,
+  roofPlace,
   roofPointer,
   roofToolActive,
   setRoofTool,
@@ -211,14 +214,17 @@ const PANEL_WIDTH = 260;
 /** Room for a two-line hint, measured at opening while the hint may still be one line. */
 const HINT_BAND = 60;
 const CLEARANCE = 12;
-/** Gap between the bar and the hint, `.plan-edit-stack` in `scene.css`. */
+/** Gap between the stack's rows, `.plan-edit-stack` in `scene.css`. */
 const STACK_GAP = 6;
+/** Height of the plan bar's options row, `.plan-tool-options`: reserved while it is hidden. */
+const OPTIONS_BAND = 52;
 let planReserved = false;
 
 /**
  * The plan is framed clear of the edit stack once, when an edit bar opens or closes: never
- * when a panel opens, so the camera does not jump on every selection. The reservation is the
- * band of the bar and its hint, and the column of the side panel below it.
+ * when a panel opens or a tool changes, so the camera does not jump on every selection. The
+ * reservation is the band of the bar, its options row and its hint, and the column of the
+ * side panel below it.
  */
 function syncPlanReserve(editing: boolean) {
   if (editing === planReserved) return;
@@ -232,10 +238,22 @@ function syncPlanReserve(editing: boolean) {
   const bar = el(siteEditOpen() ? '#site-edit-bar' : '#plan-edit-bar').getBoundingClientRect();
   const hint = el('#plan-hint');
   const hintHeight = hint.hidden ? 0 : hint.getBoundingClientRect().height;
+  // The plan bar's tools show a row of options or not: the band is kept for it either way,
+  // so switching tools never reframes the plan.
+  const options = el('#plan-tool-options');
+  const optionsBand = siteEditOpen()
+    ? 0
+    : STACK_GAP +
+      Math.max(options.hidden ? 0 : options.getBoundingClientRect().height, OPTIONS_BAND);
   const panelLeft = stack.right - Math.min(PANEL_WIDTH, stack.width);
   app.viewer.setPlanReserve({
     top: Math.round(
-      bar.bottom - canvas.top + STACK_GAP + Math.max(hintHeight, HINT_BAND) + CLEARANCE,
+      bar.bottom -
+        canvas.top +
+        optionsBand +
+        STACK_GAP +
+        Math.max(hintHeight, HINT_BAND) +
+        CLEARANCE,
     ),
     right: Math.round(canvas.right - panelLeft + CLEARANCE),
   });
@@ -256,14 +274,15 @@ export function syncPlanEditBar() {
   activeButton('#place-stair', tool === 'stair');
   activeButton('#flue-tool', tool === 'flue');
   activeButton('#roof-tool', tool === 'roof');
-  el('#wall-options').hidden = tool !== 'wall';
-  el('#opening-options').hidden = tool !== 'door' && tool !== 'window';
-  for (const button of el('#opening-options').querySelectorAll<HTMLButtonElement>(
-    '[data-opening-type]',
-  )) {
-    button.hidden = button.dataset.family !== tool;
-    button.setAttribute('aria-pressed', String(button.dataset.openingType === placingType()));
-  }
+  el('#plan-tool-options').hidden = !project || !open;
+  if (project && open)
+    showToolOptions(document, {
+      tool,
+      openingType: placingType(),
+      stairShape: placingStairShape(),
+      roofPlace: roofPlace(),
+      roofExists: !!project.site?.roofs?.length,
+    });
   activeButton('#wall-grid', wallGridOn());
   app.viewer.planPointer = !project
     ? undefined

@@ -360,6 +360,11 @@ test('« Escalier » climbs to the floor above and opens its stairwell there', a
   const outside = await pagePoint(page, [x0 + 1.1, z0 + 2.95]);
   await page.locator('#place-stair').click();
   await expect(page.locator('#plan-hint')).toContainText('première marche');
+  // Its shape is chosen in the row under the bar; a straight flight is the default.
+  await expect(page.locator('#plan-tool-options [data-stair-shape="straight"]')).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
   await clickPlan(page, foot);
   await expect(inspector.getByRole('heading')).toHaveText('Escalier');
   await expect(inspector.getByLabel('Marches')).toHaveValue('15');

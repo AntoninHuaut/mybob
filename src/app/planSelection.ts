@@ -2,7 +2,13 @@ import { userMessage } from '../errorMessage';
 import { alongWall, pointInPolygon, wallLength } from '../model/geometry';
 import { addLevelOnTop, deleteLevel, updateFinishes, updateLevel } from '../model/levelEdit';
 import { OPENING_CATALOGUE, type OpeningType } from '../model/openingCatalogue';
-import { deleteStair, placeStair, stairFootprint, updateStair } from '../model/stairEdit';
+import {
+  deleteStair,
+  placeStair,
+  stairFootprint,
+  updateStair,
+  type StairShape,
+} from '../model/stairEdit';
 import {
   deleteOpening,
   deleteWall,
@@ -65,7 +71,14 @@ let hoverPoint: Point2 | undefined;
 
 /** « Escalier » armed: the next click places a flight's foot there. */
 let placingStair = false;
+/** The shape « Escalier » places, chosen in the row under the bar; kept between uses. */
+let stairShape: StairShape = 'straight';
 export const placingStairOn = () => placingStair;
+export const placingStairShape = () => stairShape;
+export function setStairShape(shape: StairShape) {
+  stairShape = shape;
+  setPlanTool('stair');
+}
 export function setStairTool(on: boolean) {
   placingStair = on;
   if (on) placing = undefined;
@@ -115,7 +128,7 @@ function placeStairAt(at: Point2) {
     ? [Math.round(at[0] / snap) * snap, Math.round(at[1] / snap) * snap]
     : at;
   try {
-    edit((level) => placeStair(level, foot, rise, id));
+    edit((level) => placeStair(level, foot, rise, id, stairShape));
     setPlanTool('select');
     selection = { kind: 'stair', id };
     syncPlanEditBar();

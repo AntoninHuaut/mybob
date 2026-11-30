@@ -18,8 +18,10 @@ import {
   togglePlanEditBar,
 } from './planEditBar';
 import { watchPlanHistory } from './planHistory';
-import { showLevelPanel, wirePlanSelection } from './planSelection';
-import { wireRoofEditing } from './roofEditing';
+import { setStairShape, showLevelPanel, wirePlanSelection } from './planSelection';
+import { setRoofPlace, wireRoofEditing } from './roofEditing';
+import type { StairShape } from '../model/stairEdit';
+import type { RoofPlace } from '../ui/planToolOptions';
 import {
   chooseBoundaryType,
   chooseSurfaceKind,
@@ -230,10 +232,14 @@ export function wireProjectControls() {
   el('#place-stair').addEventListener('click', () => setPlanTool('stair'));
   el('#flue-tool').addEventListener('click', () => setPlanTool('flue'));
   el('#roof-tool').addEventListener('click', () => setPlanTool('roof'));
-  el('#opening-options').addEventListener('click', (event) => {
-    const type = (event.target as HTMLElement).closest<HTMLElement>('[data-opening-type]')?.dataset
-      .openingType;
-    if (type) chooseOpeningType(type as OpeningType);
+  // The active tool's choices, in the row under the bar.
+  el('#plan-tool-options').addEventListener('click', (event) => {
+    const button = (event.target as HTMLElement).closest<HTMLElement>(
+      '[data-opening-type], [data-stair-shape], [data-roof-place]',
+    );
+    if (button?.dataset.openingType) chooseOpeningType(button.dataset.openingType as OpeningType);
+    else if (button?.dataset.stairShape) setStairShape(button.dataset.stairShape as StairShape);
+    else if (button?.dataset.roofPlace) setRoofPlace(button.dataset.roofPlace as RoofPlace);
   });
   wirePlanSelection();
   wireRoofEditing();

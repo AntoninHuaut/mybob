@@ -24,8 +24,20 @@ function fits(level: Level, stair: Stair) {
 
 const withStairs = (level: Level, stairs: Stair[]): Level => ({ ...level, stairs });
 
+/** What « Escalier » places: a straight flight, or one turning a quarter on balanced treads. */
+export type StairShape = 'straight' | 'quarter';
+
+/** The quarter turn a new flight takes: turning left at the top best fits the flight's room. */
+export const DEFAULT_QUARTER_TURN: QuarterTurn = { kind: 'winders', side: 'left', at: 'top' };
+
 /** A flight whose foot is at `at`, climbing `rise` towards +x with the default proportions. */
-export function placeStair(level: Level, at: Point2, rise: number, id: string): Level {
+export function placeStair(
+  level: Level,
+  at: Point2,
+  rise: number,
+  id: string,
+  shape: StairShape = 'straight',
+): Level {
   const steps = Math.ceil(rise / STAIR_RISER - 1e-9);
   const stair = fits(level, {
     id,
@@ -34,6 +46,7 @@ export function placeStair(level: Level, at: Point2, rise: number, id: string): 
     width: STAIR_WIDTH,
     steps,
     rise,
+    ...(shape === 'quarter' ? { quarterTurn: { ...DEFAULT_QUARTER_TURN } } : {}),
   });
   return withStairs(level, [...(level.stairs ?? []), stair]);
 }
