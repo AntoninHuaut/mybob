@@ -34,7 +34,15 @@ import {
   DEFAULT_WALK_SPEED,
   EYE_HEIGHT,
 } from './walkCamera';
-import { builtOutline, exteriorOverview, fitOverview, fitPlan, siteOverviewLevel } from './framing';
+import {
+  builtOutline,
+  exteriorOverview,
+  fitOverview,
+  fitPlan,
+  planFraming,
+  siteOverviewLevel,
+  type PlanReserve,
+} from './framing';
 import { panOrbitWithKeys } from './orbitNavigation';
 import {
   anySwinging,
@@ -303,6 +311,10 @@ export class HouseViewer {
   private paused = false;
   private capturing = false;
   private planZoom = 1;
+  /** What an open edit bar covers; the default Plan framing avoids it. */
+  private planReserve?: PlanReserve;
+  /** The target of the last default Plan framing, to tell it from a view the visitor moved. */
+  private planDefaultTarget?: Vector3;
   private resizeObserver: ResizeObserver;
   private pointerLockError = () => this.onPointerLockError?.();
   private captureRetry: number | undefined;
@@ -716,9 +728,7 @@ export class HouseViewer {
       this.orbit.attachControl(this.canvas, true);
       this.orbit.mode = mode === 'plan' ? Camera.ORTHOGRAPHIC_CAMERA : Camera.PERSPECTIVE_CAMERA;
       if (mode === 'plan') {
-        this.planZoom = 1;
-        setPlanView(this.orbit, this.level);
-        this.setOrthoSize();
+        this.framePlan();
       } else {
         this.orbit.lowerAlphaLimit = this.orbit.upperAlphaLimit = null;
         this.orbit.lowerBetaLimit = 0.03;
@@ -1010,8 +1020,7 @@ export class HouseViewer {
     );
     this.orbit.radius = Math.max(extent.width, extent.depth) * 1.9;
     if (this.mode === 'plan') {
-      this.planZoom = 1;
-      this.setOrthoSize();
+      this.framePlan();
     } else if (this.mode === 'overview') {
       this.orbit.alpha = Math.PI * 0.66;
       this.orbit.beta = 0.66;
@@ -1639,7 +1648,63 @@ export class HouseViewer {
       this.canvas.clientWidth,
       this.canvas.clientHeight,
       this.planZoom,
+      this.planReserve,
     );
+  }
+
+  /** The default Plan framing (and « Recentrer »): the level centred in the free area. */
+  private framePlan() {
+    setPlanView(this.orbit, this.level);
+    const { target } = planFraming(
+      this.level,
+      this.canvas.clientWidth,
+      this.canvas.clientHeight,
+      this.planReserve,
+    );
+    this.orbit.setTarget(
+      new Vector3(target[0], this.level.elevation, target[1]),
+      false,
+      true,
+      true,
+    );
+    this.planDefaultTarget = this.orbit.target.clone();
+    this.planZoom = 1;
+    this.setOrthoSize();
+  }
+
+  /** True while the visitor has neither zoomed nor panned since the default framing. */
+  private planAtDefault() {
+    return (
+      this.planZoom === 1 &&
+      !!this.planDefaultTarget &&
+      this.orbit.target.equalsWithEpsilon(this.planDefaultTarget, 1e-6)
+    );
+  }
+
+  /**
+   * Screen space an open edit bar covers. The default framing moves into the space left free,
+   * once per change; a view the visitor zoomed or panned keeps its target and scale.
+   */
+  setPlanReserve(reserve: PlanReserve | undefined) {
+    const same = (a?: PlanReserve, b?: PlanReserve) =>
+      a === b ||
+      (!!a &&
+        !!b &&
+        (['top', 'right', 'bottom', 'left'] as const).every((side) => a[side] === b[side]));
+    if (same(reserve, this.planReserve)) return;
+    const atDefault = this.mode === 'plan' && this.planAtDefault();
+    this.planReserve = reserve;
+    if (this.mode !== 'plan') return;
+    if (atDefault) this.framePlan();
+    else {
+      // Keep the half height: the zoom is relative to the default framing, which just changed.
+      const halfHeight = this.orbit.orthoTop!;
+      this.planZoom = 1;
+      this.setOrthoSize();
+      this.planZoom = halfHeight / this.orbit.orthoTop!;
+      this.setOrthoSize();
+    }
+    this.requestRender();
   }
 
   /** Asks for images until the scene is still again; the loop skips them otherwise. */
@@ -1848,8 +1913,10 @@ export class HouseViewer {
   private resize() {
     this.requestRender();
     this.engine.resize();
-    if (this.mode === 'plan' && this.level) this.setOrthoSize();
-    else if (this.mode === 'overview' && this.level && this.orbit) this.fitOverview();
+    if (this.mode === 'plan' && this.level) {
+      if (this.planAtDefault()) this.framePlan();
+      else this.setOrthoSize();
+    } else if (this.mode === 'overview' && this.level && this.orbit) this.fitOverview();
   }
 
   private beforeFrame() {

@@ -5,8 +5,8 @@
 1. [docs/CONTEXT.md](docs/CONTEXT.md) — what not to read, and how UI words map to code names.
 2. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — the code map: modules, data flow, the three
    view modes, invariants, verification recipes, known traps.
-3. The one doc for the area you touch: [PROJECT-FORMAT](docs/PROJECT-FORMAT.md),
-   [FURNITURE](docs/FURNITURE.md), [EXTERIOR](docs/EXTERIOR.md),
+3. The one doc for the area you touch: [USAGE](docs/USAGE.md),
+   [PROJECT-FORMAT](docs/PROJECT-FORMAT.md), [FURNITURE](docs/FURNITURE.md), [EXTERIOR](docs/EXTERIOR.md),
    [UI-REFINEMENT](docs/UI-REFINEMENT.md), [DEPLOYMENT](docs/DEPLOYMENT.md),
    [E2E](docs/E2E.md), [BRAND](docs/BRAND.md).
 4. Then only the files that map names. Do not re-read all of `src/` to "get oriented": the map
@@ -99,8 +99,9 @@ Stop only your own browser runs. Recipes live in [E2E](docs/E2E.md).
 
 Agent-created visual evidence must stay local and ignored: never commit images or
 image-reference reports, or upload browser captures, HTML reports or traces to PRs, Actions
-or external services. Only `studio-demo` may be used for public-facing visual validation;
-never publish captures of other house fixtures. Text evidence must omit private identifying
+or external services. One exception, on the owner's request: the README screenshots in
+`docs/images/`, captured from `studio-demo` only, are committed. Only `studio-demo` may be
+used for public-facing visual validation; never publish captures of other house fixtures. Text evidence must omit private identifying
 information and encoded image attachments. CI keeps its browser tests but uploads no browser
 image/report/trace artifacts; the verified public-build artifact exchange is preserved.
 

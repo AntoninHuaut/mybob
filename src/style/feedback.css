@@ -547,7 +547,7 @@ dialog p {
     font-size: 12px;
   }
   .plan-edit-bar kbd,
-  .plan-edit-label {
+  .plan-edit-bar > button > .plan-edit-label {
     display: none;
   }
   .tool-button {

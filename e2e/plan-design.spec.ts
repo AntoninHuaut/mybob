@@ -410,3 +410,97 @@ test('« Escalier » climbs to the floor above and opens its stairwell there', a
   expect(exported.levels[0].stairs[0]).toMatchObject({ steps: 15, width: 0.9 });
   expect(exported.levels[0].stairs[0].quarterTurn).toBeUndefined();
 });
+
+type Box = { x: number; y: number; width: number; height: number };
+const overlaps = (a: Box, b: Box) =>
+  a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+
+for (const [width, height] of [
+  [1280, 800],
+  [1440, 900],
+]) {
+  test(`at ${width} × ${height}, the default framing keeps the house clear of the edit panels`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    const [x0, z0] = await drawClearRoom(page);
+    // « Murs » stays armed: its corner marks give the page positions of plan points.
+    await page.locator('#tool-reset').click();
+    // The level outline: the outer faces of the 20 cm walls around the 4 × 3 m room axes.
+    const corners: Point[] = [];
+    for (const corner of [
+      [x0 - 0.1, z0 - 0.1],
+      [x0 + 4.3, z0 + 3.3],
+    ] as Point[])
+      corners.push(await pagePoint(page, corner));
+    const outline: Box = {
+      x: corners[0][0],
+      y: corners[0][1],
+      width: corners[1][0] - corners[0][0],
+      height: corners[1][1] - corners[0][1],
+    };
+    const flue = await pagePoint(page, [x0 + 1, z0 + 1]);
+    await page.locator('#flue-tool').click();
+    await clickPlan(page, flue);
+    await expect(page.locator('#flue-inspector')).toBeVisible();
+    for (const selector of ['#plan-edit-bar', '#plan-hint', '#flue-inspector']) {
+      const box = (await page.locator(selector).boundingBox())!;
+      expect(overlaps(box, outline), `${selector} over the level outline`).toBe(false);
+    }
+    // The exterior bar takes over without moving the plan.
+    await page.locator('#tool-site-edit').click();
+    await expect(page.locator('#site-edit-bar')).toBeVisible();
+    for (const selector of ['#site-edit-bar', '#plan-hint']) {
+      const box = (await page.locator(selector).boundingBox())!;
+      expect(overlaps(box, outline), `${selector} over the level outline`).toBe(false);
+    }
+  });
+}
+
+/** Every visible button of the bar is on screen, left of the tool column, with no scrolling. */
+async function expectBarFits(page: Page, bar: string) {
+  const layout = await page.evaluate((selector) => {
+    const element = document.querySelector<HTMLElement>(selector)!;
+    const column = document.querySelector('.floating-tools')!.getBoundingClientRect();
+    return {
+      scrollWidth: element.scrollWidth,
+      clientWidth: element.clientWidth,
+      column: column.left,
+      buttons: [...element.querySelectorAll('button')]
+        .filter((button) => button.getClientRects().length)
+        .map((button) => {
+          const box = button.getBoundingClientRect();
+          return { id: button.id || button.textContent, left: box.left, right: box.right };
+        }),
+    };
+  }, bar);
+  expect(layout.scrollWidth, `${bar} scrolls`).toBe(layout.clientWidth);
+  for (const button of layout.buttons) {
+    expect(button.left, `${button.id} on screen`).toBeGreaterThanOrEqual(0);
+    expect(button.right, `${button.id} left of the tool column`).toBeLessThanOrEqual(layout.column);
+  }
+}
+
+for (const width of [1280, 1440])
+  for (const sidebar of [true, false])
+    test(`at ${width} px, sidebar ${sidebar ? 'open' : 'closed'}, every edit-bar button fits`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 860 });
+      await drawClearRoom(page);
+      const menu = page.locator('#toggle-sidebar');
+      if (((await menu.getAttribute('aria-expanded')) === 'true') !== sidebar) await menu.click();
+      // « Murs » shows its options: the widest bar.
+      await page.locator('#wall-tool').click();
+      await expect(page.locator('#wall-options')).toBeVisible();
+      await expectBarFits(page, '#plan-edit-bar');
+      await page.locator('#place-door').click();
+      await expectBarFits(page, '#plan-edit-bar');
+      await page.locator('#select-tool').click();
+      await expectBarFits(page, '#plan-edit-bar');
+      const labels = page.locator('#plan-edit-bar #select-tool .plan-edit-label');
+      if (width === 1440 && !sidebar) await expect(labels).toBeVisible();
+      await page.locator('#tool-site-edit').click();
+      await page.locator('#site-plot').click();
+      await expectBarFits(page, '#site-edit-bar');
+    });

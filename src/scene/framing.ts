@@ -1,7 +1,7 @@
 import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Viewport } from '@babylonjs/core/Maths/math.viewport';
 import type { ArcRotateCamera } from '@babylonjs/core/Cameras/arcRotateCamera';
-import type { Level, ProjectSite } from '../model/types';
+import type { Level, Point2, ProjectSite } from '../model/types';
 import { bounds } from '../model/geometry';
 
 export function frameInsets(width: number, height: number) {
@@ -13,24 +13,76 @@ export function frameInsets(width: number, height: number) {
   };
 }
 
+/**
+ * Canvas pixels an open interface covers on each side. Plan editing reserves the toolbar and
+ * hint band at the top and the side panel column on the right.
+ */
+export interface PlanReserve {
+  top?: number;
+  right?: number;
+  bottom?: number;
+  left?: number;
+}
+
+/** Margin around the outline in the Plan framing, in metres on each side. */
+const PLAN_MARGIN = 0.7;
+
+/**
+ * Default Plan framing: the half height of the orthographic view and the target that centres
+ * the level in the free area. Without a reservation the level is centred on screen, inside
+ * symmetric insets; with one, it is centred in the rectangle the reservation leaves free.
+ */
+export function planFraming(
+  level: Level,
+  width: number,
+  height: number,
+  reserve?: PlanReserve,
+): { halfHeight: number; target: Point2 } {
+  width = Math.max(1, width);
+  height = Math.max(1, height);
+  const b = bounds(level.outline),
+    inset = frameInsets(width, height);
+  let free: { left: number; right: number; top: number; bottom: number };
+  if (reserve) {
+    free = {
+      left: Math.max(inset.left, reserve.left ?? 0),
+      right: width - Math.max(inset.right, reserve.right ?? 0),
+      top: Math.max(inset.top, reserve.top ?? 0),
+      bottom: height - Math.max(inset.bottom, reserve.bottom ?? 0),
+    };
+  } else {
+    const side = Math.max(inset.left, inset.right),
+      edge = Math.max(inset.top, inset.bottom);
+    free = { left: side, right: width - side, top: edge, bottom: height - edge };
+  }
+  // A window too small for the reservation still shows the level, if partly covered.
+  const freeWidth = Math.max(free.right - free.left, width * 0.2),
+    freeHeight = Math.max(free.bottom - free.top, height * 0.2);
+  const halfHeight =
+    Math.max(
+      ((b.depth + 2 * PLAN_MARGIN) * height) / freeHeight,
+      ((b.width + 2 * PLAN_MARGIN) * height) / freeWidth,
+    ) / 2;
+  if (!reserve) return { halfHeight, target: b.center };
+  // Plan coordinates: x to the right, z down the screen (`setPlanView`).
+  const metresPerPixel = (2 * halfHeight) / height;
+  const shiftX = ((free.left + free.right) / 2 - width / 2) * metresPerPixel,
+    shiftZ = ((free.top + free.bottom) / 2 - height / 2) * metresPerPixel;
+  return { halfHeight, target: [b.center[0] - shiftX, b.center[1] - shiftZ] };
+}
+
+/** Size of the orthographic Plan view: the default framing's, divided by the zoom. */
 export function fitPlan(
   camera: ArcRotateCamera,
   level: Level,
   width: number,
   height: number,
   zoom = 1,
+  reserve?: PlanReserve,
 ) {
   width = Math.max(1, width);
   height = Math.max(1, height);
-  const b = bounds(level.outline),
-    inset = frameInsets(width, height);
-  const halfHeight =
-    (Math.max(
-      ((b.depth + 1.4) * height) / (height - 2 * Math.max(inset.top, inset.bottom)),
-      ((b.width + 1.4) * height) / (width - 2 * Math.max(inset.left, inset.right)),
-    ) /
-      2) *
-    zoom;
+  const halfHeight = planFraming(level, width, height, reserve).halfHeight * zoom;
   camera.orthoTop = halfHeight;
   camera.orthoBottom = -halfHeight;
   camera.orthoLeft = (-halfHeight * width) / height;

@@ -1,0 +1,85 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { registerHooks } from 'node:module';
+import { Window } from 'happy-dom';
+
+registerHooks({
+  load(url, context, nextLoad) {
+    if (/\.(css|png|svg)$/.test(url))
+      return { format: 'module', source: 'export default "";', shortCircuit: true };
+    return nextLoad(url, context);
+  },
+});
+const { appTemplate } = await import('../src/ui/appTemplate');
+const { fitEditBar, setEditBarCompact } = await import('../src/ui/editBarFit');
+
+function render() {
+  const window = new Window({ url: 'http://localhost' });
+  window.document.body.innerHTML = appTemplate();
+  return window.document as unknown as Document;
+}
+
+const TOOLS = '#plan-edit-bar > button, #site-edit-bar > button';
+
+test('every edit-bar tool has an icon and a label the compact bar can hide', () => {
+  const document = render();
+  for (const button of document.querySelectorAll(TOOLS)) {
+    assert.ok(button.querySelector('svg'), `${button.id} has an icon`);
+    assert.ok(button.querySelector('.plan-edit-label')?.textContent?.trim(), `${button.id} label`);
+  }
+  // Every tool but « Niveau » has a key chip, « Conduit » included.
+  const withoutKey = [...document.querySelectorAll(TOOLS)]
+    .filter((button) => !button.querySelector('kbd') && !/^(undo|redo)-/.test(button.id))
+    .map((button) => button.id);
+  assert.deepEqual(withoutKey, ['level-panel']);
+  assert.equal(document.querySelector('#flue-tool kbd')?.textContent, 'C');
+});
+
+test('a compact bar moves each label to title and aria-label, a wide one restores them', () => {
+  const document = render();
+  const bar = document.querySelector<HTMLElement>('#plan-edit-bar')!;
+  const wall = bar.querySelector<HTMLButtonElement>('#wall-tool')!;
+  const flue = bar.querySelector<HTMLButtonElement>('#flue-tool')!;
+  const undo = bar.querySelector<HTMLButtonElement>('#undo-plan')!;
+  const partition = bar.querySelector<HTMLButtonElement>('#wall-partition')!;
+  const wideTitle = wall.title;
+  setEditBarCompact(bar, true);
+  assert.ok(bar.classList.contains('compact'));
+  assert.equal(wall.getAttribute('aria-label'), 'Murs');
+  assert.match(wall.title, /^Murs/);
+  assert.match(wall.title, /\(M\)/);
+  assert.equal(flue.getAttribute('aria-label'), 'Conduit');
+  // A button that already names itself keeps its own accessible name.
+  assert.equal(undo.getAttribute('aria-label'), 'Annuler la modification du plan');
+  assert.equal(undo.title, 'Annuler (Ctrl+Z)');
+  // An option keeps its full name while it shows a shorter word.
+  assert.equal(partition.getAttribute('aria-label'), 'Cloison 10 cm');
+  assert.equal(partition.title, 'Cloison 10 cm');
+  setEditBarCompact(bar, false);
+  assert.ok(!bar.classList.contains('compact'));
+  assert.equal(wall.title, wideTitle);
+  assert.equal(wall.hasAttribute('aria-label'), false);
+  assert.equal(partition.hasAttribute('title'), false);
+  assert.equal(undo.getAttribute('aria-label'), 'Annuler la modification du plan');
+});
+
+test('the bar turns compact only when its labels overflow the room it has', () => {
+  const document = render();
+  const bar = document.querySelector<HTMLElement>('#plan-edit-bar')!;
+  bar.hidden = false;
+  let labelled = 1010;
+  let room = 1100;
+  Object.defineProperty(bar, 'clientWidth', { get: () => room });
+  Object.defineProperty(bar, 'scrollWidth', {
+    get: () => (bar.classList.contains('compact') ? Math.min(560, room) : Math.max(labelled, room)),
+  });
+  fitEditBar(bar);
+  assert.equal(bar.classList.contains('compact'), false);
+  room = 900;
+  fitEditBar(bar);
+  assert.equal(bar.classList.contains('compact'), true);
+  room = 1300;
+  labelled = 1010;
+  fitEditBar(bar);
+  assert.equal(bar.classList.contains('compact'), false, 'labels come back once they fit');
+});

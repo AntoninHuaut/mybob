@@ -1,5 +1,6 @@
 import { userMessage } from '../errorMessage';
 import { OPENING_CATALOGUE, type OpeningFamily, type OpeningType } from '../model/openingCatalogue';
+import { fitEditBar } from '../ui/editBarFit';
 import { planHint, planHintHtml, siteHint, type PlanNotice, type PlanTool } from '../ui/planHint';
 import { activeButton, el, toast } from './dom';
 import { fluePointer, flueToolActive, setFlueTool, syncFlueEditing } from './flueEditing';
@@ -180,6 +181,66 @@ export function renderPlanHint() {
   hint.setAttribute('role', notice?.tone === 'error' ? 'alert' : 'status');
 }
 
+const fittedBars = new WeakMap<HTMLElement, string>();
+let barWidthWatch: ResizeObserver | undefined;
+
+/**
+ * Labels or icons, from the room each open bar has: refitted when the viewport resizes (the
+ * window, the sidebar) or when a tool shows or hides its options, not on every sync.
+ */
+function fitEditBars() {
+  const viewport = el('#viewport');
+  if (!barWidthWatch && typeof ResizeObserver !== 'undefined') {
+    barWidthWatch = new ResizeObserver(() => fitEditBars());
+    barWidthWatch.observe(viewport);
+  }
+  const width = viewport.clientWidth;
+  for (const bar of [el('#plan-edit-bar'), el('#site-edit-bar')]) {
+    const shown = [...bar.querySelectorAll<HTMLElement>('button, .plan-edit-options')]
+      .map((item) => (item.hidden ? 0 : 1))
+      .join('');
+    const key = `${width}|${bar.hidden}|${shown}`;
+    if (fittedBars.get(bar) === key) continue;
+    fittedBars.set(bar, key);
+    fitEditBar(bar);
+  }
+}
+
+/** Width of a side panel, `.plan-inspector` in `scene.css`: the column the plan keeps clear. */
+const PANEL_WIDTH = 260;
+/** Room for a two-line hint, measured at opening while the hint may still be one line. */
+const HINT_BAND = 60;
+const CLEARANCE = 12;
+/** Gap between the bar and the hint, `.plan-edit-stack` in `scene.css`. */
+const STACK_GAP = 6;
+let planReserved = false;
+
+/**
+ * The plan is framed clear of the edit stack once, when an edit bar opens or closes: never
+ * when a panel opens, so the camera does not jump on every selection. The reservation is the
+ * band of the bar and its hint, and the column of the side panel below it.
+ */
+function syncPlanReserve(editing: boolean) {
+  if (editing === planReserved) return;
+  planReserved = editing;
+  if (!editing) {
+    app.viewer.setPlanReserve(undefined);
+    return;
+  }
+  const canvas = el('#scene').getBoundingClientRect();
+  const stack = el('.plan-edit-stack').getBoundingClientRect();
+  const bar = el(siteEditOpen() ? '#site-edit-bar' : '#plan-edit-bar').getBoundingClientRect();
+  const hint = el('#plan-hint');
+  const hintHeight = hint.hidden ? 0 : hint.getBoundingClientRect().height;
+  const panelLeft = stack.right - Math.min(PANEL_WIDTH, stack.width);
+  app.viewer.setPlanReserve({
+    top: Math.round(
+      bar.bottom - canvas.top + STACK_GAP + Math.max(hintHeight, HINT_BAND) + CLEARANCE,
+    ),
+    right: Math.round(canvas.right - panelLeft + CLEARANCE),
+  });
+}
+
 export function syncPlanEditBar() {
   const project = editableProject();
   el('#tool-plan-edit').hidden = app.viewer.mode !== 'plan';
@@ -219,11 +280,13 @@ export function syncPlanEditBar() {
         : undefined;
   if (!project || (!open && !siteEditOpen())) setPlanCursor('');
   syncSiteEdit();
+  fitEditBars();
   renderWallDraft();
   syncPlanSelection();
   syncRoofEditing();
   syncFlueEditing();
   renderPlanHint();
+  syncPlanReserve(!!project && (open || siteEditOpen()));
   if (!project) return;
   const { walls } = app.viewer.level;
   const history = planHistory(project);
