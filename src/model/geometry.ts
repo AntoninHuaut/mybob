@@ -640,3 +640,23 @@ function isFinitePoint(point: Point2): boolean {
     point.every((component) => Number.isFinite(component))
   );
 }
+
+/** SAT on convex footprints. Mere contact is allowed; penetration is not. */
+export function polygonsOverlap(a: Point2[], b: Point2[], epsilon = 0.002): boolean {
+  for (const polygon of [a, b])
+    for (let i = 0; i < polygon.length; i++) {
+      const p = polygon[i],
+        q = polygon[(i + 1) % polygon.length];
+      const length = Math.hypot(q[0] - p[0], q[1] - p[1]);
+      if (length < 0.000001) continue;
+      const axis: Point2 = [-(q[1] - p[1]) / length, (q[0] - p[0]) / length];
+      const ap = a.map((v) => v[0] * axis[0] + v[1] * axis[1]),
+        bp = b.map((v) => v[0] * axis[0] + v[1] * axis[1]);
+      if (
+        Math.min(Math.max(...ap), Math.max(...bp)) - Math.max(Math.min(...ap), Math.min(...bp)) <=
+        epsilon
+      )
+        return false;
+    }
+  return true;
+}

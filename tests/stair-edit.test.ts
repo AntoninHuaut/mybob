@@ -211,3 +211,55 @@ test('a flight whose stairwell would leave the level above is refused with its r
   const placed = withGround(project, placeStair(ground(project), [1, 1], 3, 's'));
   assert.throws(() => withStairVoids(project, placed), /contour du niveau supérieur/);
 });
+
+const partition = (level: Level, a: Point2, b: Point2) => addWallChain(level, [a, b], false, 0.1);
+
+test('a flight cannot overlap an interior wall, placed or dragged', () => {
+  const project = twoLevels();
+  const walled = partition(ground(project), [2, 0.5], [2, 3]);
+  assert.throws(() => placeStair(walled, [1, 1], 2.7, 's'), /mur/);
+  const placed = placeStair(walled, [1, 4], 2.7, 's');
+  assert.throws(() => updateStair(placed, 's', { by: [0, -3] }), /mur/);
+  assert.doesNotThrow(() => updateStair(placed, 's', { by: [0, 1] }));
+});
+
+test('a rotation that hits a wall moves the flight to the nearest free place in one edit', () => {
+  const project = twoLevels();
+  const walled = partition(ground(project), [0, 3.2], [1, 3.2]);
+  const level = placeStair(walled, [1, 1], 2.7, 's');
+  const turned = updateStair(level, 's', { turn: 'quarter' });
+  const [before, after] = [level.stairs![0], turned.stairs![0]];
+  const moved = Math.hypot(after.start[0] - before.start[0], after.start[1] - before.start[1]);
+  assert.ok(moved > 0 && moved <= 1, `moved ${moved} m`);
+  assert.ok(Math.abs(after.end[0] - after.start[0]) < 1e-9, 'the flight now climbs along z');
+  assert.ok(
+    stairFootprint(after).every(([x]) => x >= 1 - 1e-6),
+    'clear of the wall end',
+  );
+});
+
+test('a rotation with no free place within 1 m is refused with the reason', () => {
+  const project = twoLevels();
+  const walled = partition(ground(project), [0, 3.2], [8, 3.2]);
+  const level = placeStair(walled, [1, 1], 2.7, 's');
+  assert.throws(() => updateStair(level, 's', { turn: 'quarter' }), /mur/);
+});
+
+test('a nudge never moves the stairwell out of the level above', () => {
+  const project = twoLevels();
+  const walled = partition(ground(project), [0, 3.2], [1, 3.2]);
+  const level = placeStair(walled, [1, 1], 2.7, 's');
+  const above = {
+    ...project.levels[1],
+    outline: [
+      [0, 0],
+      [1.6, 0],
+      [1.6, 6],
+      [0, 6],
+    ] as Point2[],
+  };
+  assert.throws(() => updateStair(level, 's', { turn: 'quarter' }, above), /mur/);
+  const roomy = { ...above, outline: above.outline.map(([x, z]): Point2 => [x ? 2.5 : 0, z]) };
+  const turned = updateStair(level, 's', { turn: 'quarter' }, roomy);
+  assert.ok(stairFootprint(turned.stairs![0]).every(([x]) => x <= 2.5 + 1e-6));
+});
