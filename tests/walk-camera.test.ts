@@ -375,6 +375,11 @@ test('the visit draws the floors above and below, so a climb never meets an empt
   draw(2);
   assert.ok(drawn(ground.id) && drawn(top.id), 'both neighbours are drawn from the start');
   assert.equal(drawn(middle.id), true);
+  const ceiling = viewer.scene
+    .getTransformNodeByName(`level:${top.id}`)!
+    .getChildMeshes()
+    .find((mesh) => mesh.name === 'ceiling')!;
+  assert.ok(ceiling.isEnabled(), 'the floor above has its ceiling');
   // Climbing to the top floor: its neighbour below stays drawn, nothing is left out.
   stand([0.8, 3]);
   walkTo([7.5, 3], 8);

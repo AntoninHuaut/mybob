@@ -1282,7 +1282,11 @@ export class HouseViewer {
    */
   private updateOtherLevels() {
     this.house?.stairsDown?.forEach((step) => step.setEnabled(this.mode === 'walk'));
-    for (const { level, house } of this.otherLevels ?? []) house.root.setEnabled(this.shows(level));
+    for (const { level, house } of this.otherLevels ?? []) {
+      house.root.setEnabled(this.shows(level));
+      // In the visit, the floor above is seen up the stairwell: it is a room with its ceiling.
+      house.ceiling.setEnabled(this.mode === 'walk');
+    }
     this.levelsPending = Boolean(
       this.loadedProject?.levels.some(
         (level) =>
