@@ -76,7 +76,7 @@ test('place a flue and add a wood stove from the furniture catalogue', async ({ 
 
 test('design two rooms in Plan, then walk through their door in Visite', async ({ page }) => {
   // A drawing, several drags, a reload and a software-rendered walk on CI.
-  test.setTimeout(180_000);
+  test.slow();
   const [x0, z0] = await drawClearRoom(page);
   await expect(page.locator('#plan-edit-bar')).toBeVisible();
   const first = await exportedLevel(page);
@@ -622,6 +622,8 @@ test('the click that captures the mouse on a tread stays on its floor', async ({
 });
 
 test('walking up the flight of a drawn house takes the upper floor', async ({ page }) => {
+  // Software rendering on CI caps each frame's step, so the walk takes real minutes.
+  test.setTimeout(180_000);
   // A deep room: the flight climbs +z, straight ahead of the visit's start.
   const [x0, z0] = await drawClearRoom(page, ['800', '1000']);
   await page.locator('#level-panel').click();
@@ -642,7 +644,7 @@ test('walking up the flight of a drawn house takes the upper floor', async ({ pa
   await page.locator('#capture-mouse').click();
   await page.locator('#scene').focus();
   await page.keyboard.down('KeyW');
-  await expect(page.locator('#header-level')).toHaveText('Étage 1', { timeout: 30_000 });
+  await expect(page.locator('#header-level')).toHaveText('Étage 1', { timeout: 150_000 });
   await page.keyboard.up('KeyW');
   // The rebuild finished: the chrome, the room list and the view agree on the new floor.
   await expect(page.locator('#room-count')).toBeVisible();
