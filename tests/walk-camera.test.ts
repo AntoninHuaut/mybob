@@ -314,3 +314,36 @@ test('the click that captures the mouse never changes floor; E and a captured cl
   globalThis.window.dispatchEvent(new globalThis.window.KeyboardEvent('keydown', { code: 'KeyE' }));
   assert.notEqual(viewer.level.id, ground, 'E takes it without the mouse');
 });
+
+test('taking a stair keeps the mouse captured; only leaving the visit releases it', async (t) => {
+  const { viewer, stand } = await visit(t, 0);
+  let locked = false;
+  Object.defineProperty(document, 'pointerLockElement', {
+    configurable: true,
+    get: () => (locked ? viewer.canvas : null),
+  });
+  let releases = 0;
+  Object.defineProperty(document, 'exitPointerLock', {
+    configurable: true,
+    value: () => {
+      releases++;
+      locked = false;
+    },
+  });
+  const pressE = () =>
+    globalThis.window.dispatchEvent(
+      new globalThis.window.KeyboardEvent('keydown', { code: 'KeyE' }),
+    );
+  const ground = viewer.level.id;
+  stand([1.2, 3]);
+  aimAtTread(viewer);
+  locked = true;
+  pressE();
+  assert.notEqual(viewer.level.id, ground, 'E took the stair up');
+  assert.deepEqual([locked, releases], [true, 0], 'still captured upstairs');
+  assert.ok(viewer.takeStair('escalier', 'down'));
+  assert.equal(viewer.level.id, ground);
+  assert.deepEqual([locked, releases], [true, 0], 'still captured back downstairs');
+  viewer.setMode('overview');
+  assert.deepEqual([locked, releases], [false, 1]);
+});

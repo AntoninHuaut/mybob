@@ -718,7 +718,8 @@ export class HouseViewer {
     this.clearKeys();
     this.cancelCaptureRetry();
     stopOrbit(this.orbit);
-    if (document.pointerLockElement === this.canvas) document.exitPointerLock();
+    // Only leaving the visit frees the mouse: a stair re-enters it, still captured.
+    if (mode !== 'walk' && document.pointerLockElement === this.canvas) document.exitPointerLock();
     this.orbit.detachControl();
     this.walk.detachControl();
     this.currentMode = mode;

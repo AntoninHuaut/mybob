@@ -189,8 +189,9 @@ with a migration.
   shared materials, sun, exterior, sky and cameras; `buildLevels` rebuilds them around the
   arrival level, then `onLevelChange` lets `handleStairLevelChange` re-mount the furniture and the level
   chrome before the landing (`stairPassage`, checked by `findVisitDestination`) is chosen. On
-  screen the walk is prepared again behind the overlay; in a headset the loading veil comes
-  back (`ImmersiveWalk.arrive`).
+  screen the walk is prepared again behind the overlay, the mouse staying captured (`setMode`
+  releases it only on leaving the visit); in a headset the loading veil comes back
+  (`ImmersiveWalk.arrive`).
 - Treads carry `{ kind: 'stair', id, direction }`. A flight belongs to its lower level; the
   level it lands on also builds it, hanging in its floor void (`HouseScene.stairsDown`, shown
   in the visit only, never collided), so the visitor sees it and goes down. E or a click on a
