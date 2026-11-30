@@ -1139,7 +1139,8 @@ polyline.site-selection {
 /* Labels do not fit (`ui/editBarFit.ts`): icon and key chip, shorter option words. */
 .plan-edit-bar.compact > button {
   gap: 3px;
-  padding: 6px;
+  min-width: 36px;
+  padding: 6px 4px;
 }
 .plan-edit-bar.compact > button > .plan-edit-label,
 .plan-edit-bar.compact button:has(.plan-edit-short) > .plan-edit-label {
@@ -1149,7 +1150,7 @@ polyline.site-selection {
   display: inline;
 }
 .plan-edit-bar.compact .plan-edit-options button {
-  padding: 6px 7px;
+  padding: 6px 5px;
 }
 /* The field keeps its name for assistive technology. */
 .plan-edit-bar.compact label > .plan-edit-label {
