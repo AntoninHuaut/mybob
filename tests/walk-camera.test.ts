@@ -195,16 +195,22 @@ for (const [level, name] of [
     assert.ok(Math.min(...lowest) > 1.5, `eyes went down to ${Math.min(...lowest)} m`);
   });
 
-test('the flight climbs to its top and back down, past the room’s ceiling', async (t) => {
-  const { resets, stand, walkTo, where } = await visit(t, 0);
+test('walking up to the top of the flight changes floor with no key and no reset', async (t) => {
+  const { viewer, resets, stand, walkTo, where } = await visit(t, 0);
   stand([0.8, 3]);
-  walkTo([7.5, 3], 6);
-  const [top, height] = where();
-  assert.ok(top > 5.8 && top < 6.25, `held at the top end, at x = ${top}`);
-  assert.ok(height > 4.4, `eyes at ${height} m`);
-  walkTo([0.8, 3], 8);
+  walkTo([7.5, 3], 8);
+  assert.equal(viewer.level.id, house().levels[1].id);
+  assert.ok(where()[1] < 1.75, `standing on the upper floor, eyes at ${where()[1]}`);
   assert.deepEqual(resets, []);
-  assert.ok(where()[0] < 1 && where()[1] < 1.75, `back on the floor, at ${where()}`);
+});
+
+test('walking onto the top of the flight upstairs goes down to the first tread', async (t) => {
+  const { viewer, resets, stand, walkTo } = await visit(t, 1);
+  const top = house().levels[0].stairs![0].end[0];
+  stand([top + 1, 3]);
+  walkTo([top, 3], 6);
+  assert.equal(viewer.level.id, house().levels[0].id);
+  assert.deepEqual(resets, []);
 });
 
 test('stopping anywhere on the first treads, the visitor walks straight back down', async (t) => {
@@ -220,19 +226,17 @@ test('stopping anywhere on the first treads, the visitor walks straight back dow
   assert.deepEqual(resets, []);
 });
 
-test('a flight standing over the stairwell of the one below is walked like any other', async (t) => {
-  const { resets, stand, walkTo, where } = await visit(t, 1, stackedHouse());
+test('a flight standing over the stairwell of the one below is climbed like any other', async (t) => {
+  const { viewer, resets, stand, walkTo } = await visit(t, 1, stackedHouse());
   stand([0.8, 3]);
-  walkTo([7.5, 3], 6);
-  assert.ok(where()[0] > 5.8 && where()[1] > 4.4, `climbed to ${where()}`);
-  walkTo([0.8, 3], 8);
-  assert.ok(where()[0] < 1 && where()[1] < 1.75, `back on the floor, at ${where()}`);
+  walkTo([7.5, 3], 8);
+  assert.equal(viewer.level.id, stackedHouse().levels[2].id);
   assert.deepEqual(resets, []);
 });
 
 for (const kind of ['winders', 'landing'] as const)
   for (const at of ['bottom', 'middle', 'top'] as const)
-    test(`a quarter turn with ${kind} at the ${at} is climbed along its line and back`, async (t) => {
+    test(`a quarter turn with ${kind} at the ${at} is climbed along its line to the upper floor`, async (t) => {
       const base = house();
       const [ground, upper] = base.levels;
       // Turning right off an eastward flight climbs south: start it high enough to fit.
@@ -244,16 +248,12 @@ for (const kind of ['winders', 'landing'] as const)
       };
       const turned = { ...base, levels: [{ ...ground, stairs: [stair] }, upper] };
       const project = validateProject(withStairVoids(base, turned));
-      const { resets, stand, walkTo, where } = await visit(t, 0, project);
-      const [foot, corner, exit] = stairLayout(stair).line;
+      const { viewer, resets, stand, walkTo } = await visit(t, 0, project);
+      const [, corner, exit] = stairLayout(stair).line;
       stand([0.8, 1]);
       walkTo(corner, 6);
       walkTo(exit, 6);
-      assert.ok(where()[1] > 3.8, `climbed to ${where()}`);
-      walkTo(corner, 6);
-      walkTo(foot, 6);
-      walkTo([0.8, 1], 6);
-      assert.ok(where()[0] < 1.05 && where()[1] < 1.75, `back on the floor, at ${where()}`);
+      assert.equal(viewer.level.id, upper.id);
       assert.deepEqual(resets, []);
     });
 
