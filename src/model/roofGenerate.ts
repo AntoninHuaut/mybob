@@ -388,7 +388,8 @@ export function inferRoofSettings(
       return Math.abs(before - after) < 0.002 ? Math.max(0, round((before + after) / 2)) : 0;
     };
     eaveOverhang = excess(ridge === 'x' ? 'z' : 'x');
-    if (type !== 'hip') gableOverhang = excess(ridge);
+    // A hip roof too short for its hips keeps gables, and their overhang.
+    if (type !== 'hip' || main.gables?.length) gableOverhang = excess(ridge);
     eave = round(eave + eaveOverhang * Math.tan((pitch * Math.PI) / 180));
   }
   return { type, pitch: round(pitch), ridge, eave, eaveOverhang, gableOverhang };

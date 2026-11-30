@@ -183,3 +183,18 @@ test('a quarter turn needs a tread on each side of its corner, and stays in the 
     /contour/,
   );
 });
+
+test('a flight whose stairwell would leave the level above is refused with its reason', () => {
+  const project = twoLevels();
+  project.levels[1] = {
+    ...project.levels[1],
+    outline: [
+      [4, 0],
+      [8, 0],
+      [8, 6],
+      [4, 6],
+    ],
+  };
+  const placed = withGround(project, placeStair(ground(project), [1, 1], 3, 's'));
+  assert.throws(() => withStairVoids(project, placed), /contour du niveau supérieur/);
+});

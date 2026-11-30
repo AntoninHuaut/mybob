@@ -2,6 +2,7 @@ import { userMessage } from '../errorMessage';
 import {
   FLUE_FIELDS,
   flueSquare,
+  flueWidthOn,
   fluesThrough,
   placeFlue,
   removeFlue,
@@ -15,6 +16,9 @@ import { el } from './dom';
 import { editableProject, planEditBarOpen, planNotice, setPlanTool } from './planEditBar';
 import { applyPlanEdit } from './planHistory';
 import { app } from './state';
+
+/** Metres shown in centimetres, to the field's 0.1 cm step without float noise. */
+const cm = (metres: number) => String(Math.round(metres * 1000) / 10);
 
 let active = false;
 let selected: string | undefined;
@@ -58,10 +62,7 @@ export function fluePointer(type: PlanPointerKind, at: Point2, event: PointerEve
     return false;
   const level = app.viewer.level;
   const hit = fluesThrough(project, level).find((flue) =>
-    pointInOrOnPolygon(
-      at,
-      flueSquare(flue.position, flue.levelId === level.id ? flue.diameter : flue.casing),
-    ),
+    pointInOrOnPolygon(at, flueSquare(flue.position, flueWidthOn(flue, level))),
   );
   if (hit) {
     selected = hit.id;
@@ -106,7 +107,7 @@ export function syncFlueEditing() {
       ? `<div class="plan-inspector-form"><h2>Conduit</h2>${Object.entries(FLUE_FIELDS)
           .map(
             ([field, { label, min, max }]) =>
-              `<label>${label}<span class="plan-inspector-unit"><input type="number" name="${field}" min="${min * 100}" max="${max * 100}" step="0.1" value="${flue[field as FlueField] * 100}"> cm</span></label>`,
+              `<label>${label}<span class="plan-inspector-unit"><input type="number" name="${field}" min="${min * 100}" max="${max * 100}" step="0.1" value="${cm(flue[field as FlueField])}"> cm</span></label>`,
           )
           .join('')}<button type="button" class="text-button">Supprimer le conduit</button></div>`
       : '';
@@ -116,7 +117,7 @@ export function syncFlueEditing() {
           const field = input.name as FlueField;
           edit((current) => updateFlue(current, flue.id, field, input.valueAsNumber / 100));
           const saved = currentProject()?.flues?.find((item) => item.id === flue.id);
-          if (saved && input.isConnected) input.value = String(saved[field] * 100);
+          if (saved && input.isConnected) input.value = cm(saved[field]);
         };
       panel.querySelector('button')!.onclick = () =>
         edit((current) => removeFlue(current, flue.id));
@@ -124,8 +125,7 @@ export function syncFlueEditing() {
   }
   if (flue)
     for (const input of panel.querySelectorAll('input'))
-      if (input !== document.activeElement)
-        input.value = String(flue[input.name as FlueField] * 100);
+      if (input !== document.activeElement) input.value = cm(flue[input.name as FlueField]);
   renderFlueEditing();
 }
 
@@ -138,10 +138,7 @@ export function renderFlueEditing() {
   const projectPoint = app.viewer.projector();
   svg.innerHTML = fluesThrough(project, level)
     .map((flue) => {
-      const points = flueSquare(
-        flue.position,
-        flue.levelId === level.id ? flue.diameter : flue.casing,
-      )
+      const points = flueSquare(flue.position, flueWidthOn(flue, level))
         .map((point) => {
           const { x, y } = projectPoint(point, 0);
           return `${x},${y}`;
