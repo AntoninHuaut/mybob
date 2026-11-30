@@ -801,3 +801,13 @@ test('#259: terraces, lawn, garden walls, fences and hedges survive a share link
   assert.equal(decoded.document.site!.boundaries![2].infill, 'slats');
   assert.equal(decoded.document.site!.boundaries![1].thickness, undefined);
 });
+
+test('room boundaries travel in the link', () => {
+  const project = readPlan('public/projects/studio-demo.json');
+  const [x, z] = project.levels[0].rooms[0].label!;
+  project.levels[0].roomBoundaries = [{ id: 'b', start: [x, z], end: [x + 0.5, z] }];
+  const linked = validateProject(unpackShareDocument(packShareDocument(project)));
+  assert.equal(linked.levels[0].roomBoundaries?.length, 1);
+  const [boundary] = linked.levels[0].roomBoundaries!;
+  assert.ok(Math.abs(boundary.start[0] - x) < 1e-3 && Math.abs(boundary.end[0] - x - 0.5) < 1e-3);
+});

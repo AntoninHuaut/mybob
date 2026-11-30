@@ -166,6 +166,8 @@ An optional `quarterTurn` folds the flight a quarter turn; without it the flight
 
 Validation rejects a going under 15 cm, a step over 25 cm, and a flight whose foot or top lies outside the level outline.
 
+`roomBoundaries` (optional) lists the level's room boundaries, each `{ id, start, end }` in plan metres: lines that divide rooms where no wall stands. Room derivation treats them as walls without thickness; nothing is built for them in 3D and they block nothing.
+
 `floorVoids` declares the openings in this level's floor, as simple polygons inside the outline. A void pierces the floor, the slab and the ceiling of the level below: the upper level carries it, since it belongs to its floor.
 
 The schema describes straight and quarter-turn flights. A half-turn or spiral staircase is broken down into several flights: an approximation, to be declared as such. Balustrades, stringers and soffits are not modelled, and the walk camera does not climb the steps.

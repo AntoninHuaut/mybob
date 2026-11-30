@@ -29,6 +29,7 @@ Requests arrive with the interface's (French) words. The code name is the one to
 | Mesurer                          | `measure`, `scene/measurement.ts`, `ui/measureBar.ts`         |
 | Cotes (dimensions)               | `tool-dimensions`                                             |
 | Circulation                      | `furniture/circulation.ts`                                    |
+| Séparation (room boundary)       | `level.roomBoundaries`, `addRoomBoundary` in `wallDraft.ts`   |
 | Lien (share link, `#p1:` in URL) | `model/shareLink.ts`, `model/linkPacker.ts`                   |
 | Premiers pas, aide               | `ui/firstSteps.ts`, `ui/onboarding.ts`                        |
 | Image (PNG export)               | `ui/imageExport.ts`                                           |

@@ -282,6 +282,19 @@ export function buildPlanOpenings(scene: Scene, level: Level): PlanOpenings {
     mesh.setEnabled(false);
     meshes.push(mesh);
   }
+  // A room boundary has no wall to draw: a dashed line shows where one room ends.
+  for (const boundary of level.roomBoundaries ?? []) {
+    const lines = dashPolyline([boundary.start, boundary.end]).map((line) =>
+      line.map(([x, z]) => new Vector3(x, 0, z)),
+    );
+    const mesh = CreateLineSystem(`plan-boundary:${boundary.id}`, { lines }, scene);
+    mesh.color = Color3.FromHexString('#1f3a2b');
+    mesh.isPickable = false;
+    mesh.checkCollisions = false;
+    mesh.metadata = { kind: 'plan-boundary', id: boundary.id };
+    mesh.setEnabled(false);
+    meshes.push(mesh);
+  }
   return {
     meshes,
     wallCaps,

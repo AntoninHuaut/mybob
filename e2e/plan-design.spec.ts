@@ -585,6 +585,34 @@ test('a double-click ends a chain of walls without closing it', async ({ page })
   await expect(page.locator('#plan-hint')).toContainText('Terminer sans fermer');
 });
 
+test('a room boundary splits an open room without a wall, and its deletion joins it', async ({
+  page,
+}) => {
+  const [x0, z0] = await drawClearRoom(page);
+  await page.locator('#wall-boundary').click();
+  await expect(page.locator('#wall-thickness')).toBeDisabled();
+  // From the north wall to the south wall: no wall drawn, two rooms.
+  await clickPlan(page, await pagePoint(page, [x0 + 1.5, z0]));
+  await clickPlan(page, await pagePoint(page, [x0 + 1.5, z0 + 3.2]));
+  await expect(page.locator('#plan-hint')).toContainText('Séparation ajoutée');
+  const split = await exportedLevel(page);
+  expect(split.walls).toHaveLength(4);
+  // Clear widths 1.40 + 2.60 m: a boundary takes no room.
+  expect(split.rooms.map((r) => area(r.polygon)).sort((a, b) => a - b)).toEqual([
+    expect.closeTo(1.4 * 3, 6),
+    expect.closeTo(2.6 * 3, 6),
+  ]);
+
+  const onBoundary = await pagePoint(page, [x0 + 1.5, z0 + 0.6]);
+  await page.getByRole('button', { name: 'Sélection' }).click();
+  await clickPlan(page, onBoundary);
+  const inspector = page.locator('#plan-inspector');
+  await expect(inspector.getByRole('heading')).toHaveText('Séparation de pièces');
+  await page.keyboard.press('Delete');
+  await expect(page.locator('#plan-hint')).toContainText('Séparation supprimée');
+  expect((await exportedLevel(page)).rooms).toHaveLength(1);
+});
+
 test('a partition starts at a distance typed from the corner under the pointer', async ({
   page,
 }) => {

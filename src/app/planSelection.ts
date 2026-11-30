@@ -27,7 +27,7 @@ import {
 } from '../model/planEdit';
 import { levelAbove } from '../model/stairs';
 import type { Level, Opening, Point2, Wall } from '../model/types';
-import { GRID_STEPS_PER_METRE } from '../model/wallDraft';
+import { GRID_STEPS_PER_METRE, removeRoomBoundary } from '../model/wallDraft';
 import type { PlanPointerKind } from '../scene/viewer';
 import { centimetres, escapeHtml } from '../ui/format';
 import { planToolForKey, type PlanTool } from '../ui/planHint';
@@ -273,7 +273,9 @@ function removeSelection() {
         ? deleteWall(level, target.id)
         : target.kind === 'stair'
           ? deleteStair(level, target.id)
-          : deleteOpening(level, target.wallId, target.id),
+          : target.kind === 'boundary'
+            ? removeRoomBoundary(level, target.id)
+            : deleteOpening(level, target.wallId, target.id),
     );
     selection = undefined;
     syncPlanSelection();
@@ -282,7 +284,9 @@ function removeSelection() {
         ? 'Mur supprimé.'
         : target.kind === 'stair'
           ? 'Escalier supprimé, avec sa trémie.'
-          : 'Ouverture supprimée.',
+          : target.kind === 'boundary'
+            ? 'Séparation supprimée : les deux pièces n’en font plus qu’une.'
+            : 'Ouverture supprimée.',
     );
   } catch (error) {
     planNotice(userMessage(error, 'Suppression impossible.'), 'error');
@@ -539,6 +543,18 @@ function selectionOutline(level: Level, target: PlanSelection): Point2[] | undef
   if (target.kind === 'stair') {
     const stair = level.stairs?.find((s) => s.id === target.id);
     return stair && stairFootprint(stair);
+  }
+  if (target.kind === 'boundary') {
+    const boundary = level.roomBoundaries?.find((b) => b.id === target.id);
+    if (!boundary) return;
+    const line = { ...boundary, thickness: 0.04 };
+    const half = line.thickness / 2;
+    return [
+      alongWall(line, 0, -half),
+      alongWall(line, wallLength(line), -half),
+      alongWall(line, wallLength(line), half),
+      alongWall(line, 0, half),
+    ];
   }
   const wall = level.walls.find(
     (w) => w.id === (target.kind === 'wall' ? target.id : target.wallId),

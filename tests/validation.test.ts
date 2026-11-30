@@ -433,3 +433,18 @@ test('import rejects overlapping rooms but accepts rooms that only touch', () =>
   }, /se chevauchent/);
   assert.doesNotThrow(() => validateProject(structuredClone(original)));
 });
+
+test('import rejects malformed room boundaries', () => {
+  expectInvalid((p) => {
+    p.levels[0].roomBoundaries = [{ id: 'b', start: [1, 1], end: [1, 1] }];
+  }, /Séparation de pièces invalide/);
+  expectInvalid((p) => {
+    p.levels[0].roomBoundaries = [{ id: 'b', start: [1, 1], end: ['x', 2] as never }];
+  }, /Séparation de pièces invalide/);
+  expectInvalid((p) => {
+    p.levels[0].roomBoundaries = [
+      { id: 'b', start: [1, 1], end: [1, 2] },
+      { id: 'b', start: [2, 1], end: [2, 2] },
+    ];
+  }, /Identifiant/);
+});

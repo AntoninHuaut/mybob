@@ -56,12 +56,13 @@ test('Sélection and Conduit have no options row', () => {
   }
 });
 
-test('Murs offers Mur and Cloison, its thickness and the grid', () => {
+test('Murs offers Mur, Cloison and Séparation, its thickness and the grid', () => {
   const document = render();
   showToolOptions(document, { ...BASE, tool: 'wall' });
   assert.deepEqual(visibleOptions(document), [
     'Mur extérieur 20 cm',
     'Cloison 10 cm',
+    'Séparation',
     'Grille 5 cm',
   ]);
   assert.ok(document.querySelector('#plan-tool-options #wall-thickness'));

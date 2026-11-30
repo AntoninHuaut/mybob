@@ -3,7 +3,13 @@ import test from 'node:test';
 import { polygonArea } from '../src/model/geometry';
 import type { Level, Point2 } from '../src/model/types';
 import { validateProject } from '../src/model/validate';
-import { addWallChain, emptyHouse, snapDraftPoint } from '../src/model/wallDraft';
+import {
+  addRoomBoundary,
+  addWallChain,
+  emptyHouse,
+  removeRoomBoundary,
+  snapDraftPoint,
+} from '../src/model/wallDraft';
 
 const empty: Level = {
   id: 'level-1',
@@ -154,4 +160,43 @@ test('a chain ended open leaves a stub partition and no new room', () => {
     level.rooms.map((r) => r.id),
     house.rooms.map((r) => r.id),
   );
+});
+
+test('a room boundary divides a room without a wall, and its removal joins it again', () => {
+  const house = addWallChain(empty, box, true, 0.2);
+  house.rooms[0] = { ...house.rooms[0], id: 'sejour', name: 'Séjour' };
+  // From the north wall's axis to the south wall's axis, across the clear room.
+  const level = addRoomBoundary(house, [
+    [2.1, 1],
+    [2.1, 4.2],
+  ]);
+  assert.deepEqual(level.walls, house.walls, 'no wall is added');
+  assert.equal(level.roomBoundaries?.length, 1);
+  const areas = level.rooms.map((r) => polygonArea(r.polygon)).sort((a, b) => a - b);
+  // A boundary has no thickness: the parts add up to the room, 1 + 3 m wide.
+  assert.ok(Math.abs(areas[0] - 3) < 1e-9 && Math.abs(areas[1] - 9) < 1e-9, String(areas));
+  assert.equal(level.rooms.find((r) => r.id === 'sejour')?.name, 'Séjour', 'the larger part');
+  validateProject({ ...emptyHouse('p'), levels: [level] });
+
+  const joined = removeRoomBoundary(level, level.roomBoundaries![0].id);
+  assert.equal(joined.roomBoundaries?.length ?? 0, 0);
+  assert.equal(joined.rooms.length, 1);
+  assert.ok(Math.abs(polygonArea(joined.rooms[0].polygon) - 12) < 1e-9);
+});
+
+test('a wall edit keeps the rooms a boundary divides', () => {
+  const divided = addRoomBoundary(addWallChain(empty, box, true, 0.2), [
+    [2.1, 1],
+    [2.1, 4.2],
+  ]);
+  const level = addWallChain(
+    divided,
+    [
+      [4, 1],
+      [4, 4.2],
+    ],
+    false,
+    0.1,
+  );
+  assert.equal(level.rooms.length, 3);
 });

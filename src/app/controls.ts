@@ -265,6 +265,7 @@ export function wireProjectControls() {
   el('#wall-grid').addEventListener('click', toggleWallGrid);
   el('#wall-exterior').addEventListener('click', () => setWallType('exterior'));
   el('#wall-partition').addEventListener('click', () => setWallType('partition'));
+  el('#wall-boundary').addEventListener('click', () => setWallType('boundary'));
   el('#wall-thickness').addEventListener('input', renderWallDraft);
   el('#import-project').addEventListener('click', () =>
     el<HTMLInputElement>('#import-file').click(),

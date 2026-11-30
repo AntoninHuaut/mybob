@@ -345,11 +345,18 @@ test('the share link carries a slope’s extent, and links from before extents s
   const body = packShareDocument(plain as ShareDocument).subarray(0, -5);
   const at = body.findIndex((byte, i) => byte !== packed[i]);
   assert.equal(body[at], 0);
-  const old = new Uint8Array(body.length + 3);
-  old.set(body.subarray(0, at));
-  old.set(body.subarray(at + 1), at);
+  // Nor the room boundaries' count, added later: found where a boundary changes the pack.
+  const bounded = studio();
+  bounded.levels[0].ceilingSlopes = plain.levels[0].ceilingSlopes;
+  bounded.levels[0].roomBoundaries = [{ id: 'b', start: [1, 1], end: [2, 1] }];
+  const withBoundary = packShareDocument(bounded as ShareDocument);
+  const gap = body.findIndex((byte, i) => byte !== withBoundary[i]);
+  assert.equal(body[gap], 0);
+  const kept = body.filter((_, i) => i !== at && i !== gap);
+  const old = new Uint8Array(kept.length + 4);
+  old.set(kept);
   old[0] = 16;
-  new DataView(old.buffer).setUint32(body.length - 1, crc32(old.subarray(0, body.length - 1)));
+  new DataView(old.buffer).setUint32(kept.length, crc32(old.subarray(0, kept.length)));
   const [slope] = unpackShareDocument(old).levels[0].ceilingSlopes!;
   assert.equal(slope.extent, undefined);
   near(slope.height, 2.4);
