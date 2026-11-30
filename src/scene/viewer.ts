@@ -55,6 +55,7 @@ import {
   WalkAim,
 } from './frameMotion';
 import { buildPlanOpenings, type PlanOpenings } from './planOpenings';
+import { HeldFrame } from './heldFrame';
 import { ShadowRefresh } from './shadowRefresh';
 import { furnitureRevision, furnitureObstaclesRevision } from '../furniture/layer';
 import { RenderScheduler, WAKE_EVENTS, wakesScene } from './renderScheduler';
@@ -256,6 +257,7 @@ export class HouseViewer {
   private readonly refresh = new RefreshRateEstimator();
   private readonly warmth = new ViewWarmth();
   private preparing = false;
+  private heldFrame?: HeldFrame;
   /** How long the last `load` spent on each part of the scene, for the start-up report. */
   loadTimings?: { materialsMs: number; levelsMs: number; exteriorMs: number; totalMs: number };
   /**
@@ -319,8 +321,12 @@ export class HouseViewer {
   private pointerLockError = () => this.onPointerLockError?.();
   private captureRetry: number | undefined;
   private orbitTour: { from: number; to: number; start: number; duration: number } | undefined;
+  /** The press under way began with the mouse already captured: its click may take a stair. */
+  private pressCaptured = false;
   private orbitPointerDown = (event: PointerEvent) => {
     this.cancelOrbitTour();
+    // Read at the press: the capture it may ask for arrives before the click is delivered.
+    this.pressCaptured = document.pointerLockElement === this.canvas;
     // In walk mode without a locked pointer, a click in the view must take the
     // capture back: the toast after a failed capture sends the user here.
     if (
@@ -384,6 +390,7 @@ export class HouseViewer {
       const render =
         !!this.immersive ||
         this.renderingHolds > 0 ||
+        !!this.heldFrame?.active ||
         this.renderScheduler.shouldRender(
           now,
           this.cameraSignature(),
@@ -396,6 +403,8 @@ export class HouseViewer {
       if (render) {
         this.scene.render();
         this.updateOrbitBloom();
+        // Same task as the image: the held picture goes in the paint that shows this one.
+        if (this.heldFrame?.active) this.heldFrame.drawn(this.engine.areAllEffectsReady());
       }
       this.refresh.tick(now, render);
       this.lastRenderAt = render ? now : undefined;
@@ -613,7 +622,7 @@ export class HouseViewer {
       )
         return;
       if (this.mode === 'walk') {
-        this.useAhead();
+        this.useAhead(this.pressCaptured);
         return;
       }
       if (this.measureMode) {
@@ -709,7 +718,8 @@ export class HouseViewer {
     this.clearKeys();
     this.cancelCaptureRetry();
     stopOrbit(this.orbit);
-    if (document.pointerLockElement === this.canvas) document.exitPointerLock();
+    // Only leaving the visit frees the mouse: a stair re-enters it, still captured.
+    if (mode !== 'walk' && document.pointerLockElement === this.canvas) document.exitPointerLock();
     this.orbit.detachControl();
     this.walk.detachControl();
     this.currentMode = mode;
@@ -779,7 +789,8 @@ export class HouseViewer {
     shaderLog.markView(key, 'start', pluginSummary(scene.materials));
     const progress = new PreparationProgress();
     this.onPreparingProgress?.(0);
-    this.onPreparing?.(true, first);
+    // A held picture already covers the images drawn while linking: no overlay over it.
+    if (!this.heldFrame?.active) this.onPreparing?.(true, first);
     // Programs that existed before this preparation are not its work.
     const effects = () =>
       (this.engine as unknown as { _compiledEffects?: Record<string, { isReady(): boolean }> })
@@ -867,6 +878,16 @@ export class HouseViewer {
     }
   }
 
+  /**
+   * Keeps the picture on screen across a scene rebuild, until the new scene has drawn it
+   * complete; `done` then drops what was held over it. Returns the early release.
+   */
+  holdImage(done: () => void): () => void {
+    this.scene.render();
+    this.heldFrame ??= new HeldFrame(this.canvas);
+    return this.heldFrame.hold(done);
+  }
+
   /** Resolves once the current view is drawn for real; gives up after `timeoutMs`. */
   async whenReady(timeoutMs = 20000): Promise<void> {
     const end = performance.now() + timeoutMs;
@@ -934,7 +955,8 @@ export class HouseViewer {
     const room = this.level.rooms.find((r) => r.id === id);
     if (!room) return;
     if (enter || this.mode === 'walk') {
-      const point = findVisitDestination(this.scene, this.level, room.viewpoint);
+      // A room without viewpoint is never a destination, not even through a neighbour.
+      const point = room.viewpoint && findVisitDestination(this.scene, this.level, room.viewpoint);
       if (!point) {
         this.onDestinationRejected?.();
         return;
@@ -1029,12 +1051,15 @@ export class HouseViewer {
     this.clearKeys();
   }
 
-  /** E or a click in the visit: the door ahead opens or closes, the stair ahead is taken. */
-  private useAhead() {
+  /**
+   * E or a click in the visit: the door ahead opens or closes, the stair ahead is taken.
+   * A click that is not made with a captured mouse never changes floor.
+   */
+  private useAhead(stairs: boolean) {
     const hit = this.scene.pickWithRay(this.walk.getForwardRay(WALK_REACH));
     const metadata = hit?.pickedMesh?.metadata;
     if (metadata?.kind === 'door') this.toggleDoor(metadata.id);
-    else if (metadata?.kind === 'stair') this.takeStair(metadata.id, metadata.direction);
+    else if (stairs && metadata?.kind === 'stair') this.takeStair(metadata.id, metadata.direction);
   }
 
   /**
@@ -2010,7 +2035,7 @@ export class HouseViewer {
       return;
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(event.code))
       event.preventDefault();
-    if (this.mode === 'walk' && event.code === 'KeyE' && !event.repeat) this.useAhead();
+    if (this.mode === 'walk' && event.code === 'KeyE' && !event.repeat) this.useAhead(true);
     if (this.mode === 'walk' && event.code === 'KeyF') {
       if (!event.repeat) {
         const id = findEditableFurniture(this.walk, this.scene);
@@ -2134,6 +2159,7 @@ export class HouseViewer {
     document.removeEventListener('pointerlockerror', this.pointerLockError);
     this.canvas.removeEventListener('blur', this.clearKeys);
     this.resizeObserver.disconnect();
+    this.heldFrame?.release();
     this.engine.dispose();
     this.canvas.removeEventListener('wheel', this.planWheel);
     this.canvas.removeEventListener('pointerdown', this.orbitPointerDown, true);

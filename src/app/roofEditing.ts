@@ -293,6 +293,7 @@ export function syncRoofEditing() {
         : {
             kind: 'roof',
             exists: !!settings,
+            ceiling: defaultEave(project),
             settings: settings ?? {
               type: 'gable',
               pitch: 40,

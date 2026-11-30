@@ -24,7 +24,7 @@ the repository is public; the town, however, is allowed by the owner (see house 
 The plans themselves live in `reference-documents/`, ignored by git.
 
 Plans are French architect drawings: their printed vocabulary (RDC = ground floor, combles =
-attic, cloison = partition, allège = sill, trémie = floor opening, SH = living area, cartouche
+attic, cloison = partition, allège = sill, trémie = floor opening, SH = habitable area (ceiling at least 1.80 m), cartouche
 = title block) is quoted as printed.
 
 ## The rule: a script measures, the AI decides
@@ -755,8 +755,9 @@ Extending the schema is a separate implementation decision, not an undocumented 
 `validateProject` rejects these cases before any geometric check; handle them at entry rather
 than discovering them one by one:
 
-- every room needs a `label` and a `viewpoint` inside its polygon (the visitor needs about
-  0.17 m of clearance);
+- every room needs a `label` inside its polygon, and a `viewpoint` there (the visitor needs
+  about 0.17 m of clearance) unless its whole floor is under 1.80 m of ceiling, in which case
+  it must have none ([rooms](../../../docs/PROJECT-FORMAT.md#rooms));
 - every level needs a `lights` array and a positive `ceilingHeight`, even under a sloping roof
   (document the chosen value);
 - identifiers are unique across the whole project: prefix by level (`wc`, `wc-etage`);
@@ -769,13 +770,14 @@ than discovering them one by one:
   room's area silently grows. Compute each face as `axis ± thickness / 2` and use it on both
   sides of every partition. This single error explains most of the defects found in three
   distinct reconstructions; check it before reading any area residual;
-- `planArea` is optional and positive; it is the printed value, never a target to reach by
-  moving walls. Record **which** printed value it is: a room polygon is a floor, so it compares
-  to the usable area (SU), not to the living area (SH). Plans often print both, and their
-  difference is the part under a slope or a staircase below 1.80 m of headroom. Comparing a
-  floor to an SH produces a residual that reads as a geometry error: a hall printed
-  `SH 5.19 / SU 6.97` showed +2.08 against the SH and +0.30 against the SU, with nothing wrong
-  in the model.
+- `planArea` is optional and positive; it is the **printed floor area**, never the habitable
+  one, and never a target to reach by moving walls
+  ([rooms](../../../docs/PROJECT-FORMAT.md#rooms)). A room polygon is a floor. Plans often
+  print two figures per room, and their difference is the part under a slope or a staircase
+  below 1.80 m of headroom: the floor is the one labelled `SU`, or the sum of `SH` and the
+  annex area when the plan splits them that way. Comparing a floor to an `SH` produces a
+  residual that reads as a geometry error: a hall printed `SH 5.19 / SU 6.97` showed +2.08
+  against the SH and +0.30 against the floor figure, with nothing wrong in the model.
 - a polygon sized so that its area lands on the printed value is not evidence: on plan B the
   WC (0.74 × 1.62) and the hall were both exact on their table area and both wrong against the
   printed dimensions (the WC is 0.80 × 1.50, the "80" and the `1.30 | 18 | 2` chain). Read
@@ -803,12 +805,13 @@ The script pairs each label with the room containing it, computes the polygon's 
 reports the gap. Tolerance: **0.05 m²**. As long as a room is out of tolerance, the plan is not
 finished.
 
-**Which area to compare.** A room polygon is a **floor**, hence an SU. The SH is the floor minus
-what is below 1.80 m of headroom. On a level with a flat ceiling the two coincide; under a slope
-or a staircase, they do not. When the plan prints both, the script takes the **SU** — on plan B
-the hall prints `SH 5,19` and `SU 6,97`, and comparing with the SH would have shown a false
-1.78 m² error. Corollary: the SU is what must be stored in `planArea`, otherwise the app shows
-« contour à vérifier » (outline to check) on a correct room.
+**Which area to compare.** A room polygon is a **floor**: compare it with the printed **floor
+area**. The `SH` is that floor minus what is below 1.80 m of headroom. On a level with a flat
+ceiling the two coincide; under a slope or a staircase, they do not. When the plan prints `SU`
+beside `SH`, the script takes the `SU` — on plan B the hall prints `SH 5,19` and `SU 6,97`,
+and comparing with the SH would have shown a false 1.78 m² error. When the floor is only
+printed in two parts (`SH` plus an annex area), the script takes one of them, so compare their
+sum by hand. Corollary: the floor area is what goes in `planArea`, on every level, attics included; anything else shows « contour à vérifier » (outline to check) on a correct room. What the figure includes: [rooms](../../../docs/PROJECT-FORMAT.md#rooms).
 
 Measured state on plan A's ground floor (page 8, 1/75), tolerance 0.05 m²:
 
@@ -864,7 +867,7 @@ only its hatching, and a room was cut in two for nothing. Filter by cumulative l
 and confirm on the render before concluding.
 
 **The page prints three tables, not one.** `SURFACES HABITABLES`, `SURFACES ANNEXES`,
-`SURFACES GARAGE`. A room's area is **SH + annex** — it is the floor, hence the SU. On plan B:
+`SURFACES GARAGE`. A room's floor area is **SH + annex**, and that sum is its `planArea`. On plan B:
 dressing 5.51 + 1.61 = 7.12, bathroom 7.67 + 1.71 = 9.38. Taking the SH alone shows a false
 error on every room.
 

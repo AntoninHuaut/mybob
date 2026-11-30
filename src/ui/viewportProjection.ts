@@ -1,6 +1,7 @@
 import type { Level, Point2 } from '../model/types';
 import { bounds, floorElevationAt, pointInPolygon, polygonArea } from '../model/geometry';
 import type { HouseViewer, FrameInfo } from '../scene/viewer';
+import { stairMarker } from '../scene/planOpenings';
 import { number } from './format';
 import { layoutLabels, type LabelBox, type LabelRect } from './labelLayout';
 import type { MeasureBar } from './measureBar';
@@ -72,6 +73,21 @@ export class ViewportProjection {
     return found;
   }
 
+  /** « Monte » at the foot of each flight's walking line: part of the plan symbol, Plan only. */
+  private placeStairMarks(viewer: ProjectedView, project: Project) {
+    const shown: { element: HTMLElement; x: number; y: number }[] = [];
+    for (const element of this.viewport.querySelectorAll<HTMLElement>('[data-stair-mark]')) {
+      const stair = viewer.level.stairs?.find((s) => s.id === element.dataset.stairMark);
+      const p = stair && viewer.mode === 'plan' && project(stairMarker(stair).label, 0.04);
+      setHidden(element, !p || !p.visible);
+      if (!p || !p.visible) continue;
+      element.style.left = `${p.x}px`;
+      element.style.top = `${p.y}px`;
+      shown.push({ element, x: p.x, y: p.y });
+    }
+    return shown;
+  }
+
   update(viewer: ProjectedView, frame: FrameInfo, preferences: ProjectionPreferences): void {
     const el = this.element;
     const { showLabels, showDimensions, selectedRoomId, northAngleDeg } = preferences;
@@ -111,6 +127,7 @@ export class ViewportProjection {
       // One camera transform and one canvas size for the whole frame (`projector`).
       const project: Project =
         viewer.projector?.() ?? ((point, height) => viewer.project(point, height));
+      const stairMarks = this.placeStairMarks(viewer, project);
       const planLabels: {
         id: string;
         label: HTMLElement;
@@ -163,6 +180,10 @@ export class ViewportProjection {
         const viewport = this.viewport;
         const origin = viewport.getBoundingClientRect();
         const obstacles = this.getFurnitureObstacles(project);
+        for (const mark of stairMarks) {
+          const { offsetWidth: width, offsetHeight: height } = mark.element;
+          obstacles.push({ x: mark.x - width / 2, y: mark.y - height / 2, width, height });
+        }
         for (const selector of [
           '.viewport-top',
           '.floating-tools',

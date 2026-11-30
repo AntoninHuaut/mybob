@@ -37,7 +37,8 @@ export interface Room {
   kind: 'living' | 'bedroom' | 'bathroom' | 'circulation' | 'garage' | 'storage';
   polygon: Point2[];
   label: Point2;
-  viewpoint: Point2;
+  /** Where the visit stands. Absent for a room whose whole floor is under 1.80 m of ceiling. */
+  viewpoint?: Point2;
   /** Finished floor elevation relative to the level datum (metres). */
   floorOffset?: number;
   planArea?: number;

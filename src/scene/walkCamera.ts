@@ -7,7 +7,7 @@ import { cameraYaw, walkMovement } from './coordinates';
 import { pointInPolygon } from '../model/geometry';
 import { Ray } from '@babylonjs/core/Culling/ray';
 
-import { headroomStep, VISITOR_RADIUS } from '../model/visitor';
+import { headroomStep, stairStep, VISITOR_RADIUS } from '../model/visitor';
 
 export const EYE_HEIGHT = 1.65;
 export { VISITOR_RADIUS };
@@ -38,7 +38,7 @@ export function walkEyeHeight(camera: UniversalCamera): number {
   return typeof camera.metadata?.eyeHeight === 'number' ? camera.metadata.eyeHeight : EYE_HEIGHT;
 }
 
-/** Stop under low sloping ceilings, then lift over a small, unobstructed threshold; keep mesh collisions for walls and doors. */
+/** Stop under low sloping ceilings and at falls around stairs, then lift over a small, unobstructed threshold; keep mesh collisions for walls and doors. */
 export function prepareWalkStep(
   camera: UniversalCamera,
   level: Level,
@@ -47,12 +47,13 @@ export function prepareWalkStep(
 ) {
   camera.applyGravity = true;
   if (movement.lengthSquared() < 0.0000001) return;
-  const [dx, dz] = headroomStep(
+  const from: [number, number] = [camera.position.x, camera.position.z];
+  const feet = camera.position.y - walkEyeHeight(camera) - groundElevationAt(level, site, from);
+  const [dx, dz] = stairStep(
     level,
-    site,
-    [camera.position.x, camera.position.z],
-    [movement.x, movement.z],
-    walkEyeHeight(camera),
+    from,
+    headroomStep(level, site, from, [movement.x, movement.z], walkEyeHeight(camera)),
+    feet,
   );
   movement.x = dx;
   movement.z = dz;

@@ -215,7 +215,7 @@ test('import rejects a room translated outside the level even if its own label a
     const room = p.levels[0].rooms[0];
     room.polygon = room.polygon.map(([x, z]) => [x + 100, z + 100]);
     room.label = [room.label[0] + 100, room.label[1] + 100];
-    room.viewpoint = [room.viewpoint[0] + 100, room.viewpoint[1] + 100];
+    room.viewpoint = [room.viewpoint![0] + 100, room.viewpoint![1] + 100];
   }, /contour du niveau/);
 });
 

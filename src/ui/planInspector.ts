@@ -1,6 +1,5 @@
 import { userMessage } from '../errorMessage';
-import { headroom } from '../model/ceiling';
-import { polygonArea, wallLength } from '../model/geometry';
+import { wallLength } from '../model/geometry';
 import {
   OPENING_CATALOGUE,
   OPENING_TYPES,
@@ -15,6 +14,7 @@ import type { PlanSelection } from '../model/planEdit';
 import { stairWalkLength } from '../model/stairGeometry';
 import type { Level, Opening, QuarterTurn, Room, Wall } from '../model/types';
 import { area, escapeHtml } from './format';
+import { surfaceRows } from './roomPanels';
 
 export interface PlanInspectorHost {
   /** `height: null` gives the wall the level's ceiling height again. */
@@ -76,6 +76,22 @@ const options = (entries: [string, string][], current: string) =>
         `<option value="${escapeHtml(value)}"${value === current ? ' selected' : ''}>${escapeHtml(label)}</option>`,
     )
     .join('');
+
+/** The one-button side changes an opening offers: where it swings, hangs or slides from. */
+function sideButtons(opening: Opening) {
+  const button = (action: string, label: string) =>
+    `<button type="button" class="text-button" data-action="${action}">${label}</button>`;
+  const buttons =
+    opening.kind === 'door'
+      ? button('swing', 'Ouvrir de l’autre côté du mur') +
+        (opening.leaves === 2 ? '' : button('hinge', 'Changer la charnière de côté'))
+      : opening.kind === 'window'
+        ? button('hinge', 'Changer la charnière de côté')
+        : opening.kind === 'sliding'
+          ? button('hinge', 'Changer le côté coulissant')
+          : '';
+  return buttons && `<div class="plan-inspector-actions">${buttons}</div>`;
+}
 
 /** Non-modal side panel of the Plan selection: each changed field is one edit. */
 export class PlanInspector {
@@ -223,12 +239,10 @@ export class PlanInspector {
         `<label>Nom<input name="name" type="text" maxlength="80" value="${escapeHtml(room.name)}"></label>` +
         `<label>Type<select name="kind">${options(Object.entries(ROOM_KINDS), room.kind)}</select></label>` +
         `<label>Niveau du sol<span class="plan-inspector-unit"><input name="floorOffset" type="number" min="-100" max="0" step="1" value="${centimetres(room.floorOffset ?? 0)}"><span>cm</span></span></label>` +
-        `<p class="plan-inspector-value">Surface finie <strong data-value="area"></strong></p>` +
-        (this.level?.ceilingSlopes?.length
-          ? `<p class="plan-inspector-value">Surface habitable (plafond ≥ 1,80 m) <strong data-value="habitable"></strong></p>`
-          : '') +
+        // Filled by `refresh`: the lines change with the room's type and its ceiling.
+        '<div class="plan-inspector-areas" data-areas></div>' +
         (room.planArea !== undefined
-          ? `<p class="plan-inspector-value">Surface indiquée sur le plan <strong data-value="plan-area"></strong></p>`
+          ? `<p class="plan-inspector-value">Surface au sol sur le plan <strong data-value="plan-area"></strong></p>`
           : '');
     } else {
       const { opening } = target;
@@ -250,13 +264,7 @@ export class PlanInspector {
         (opening.kind === 'window' || opening.kind === 'sliding'
           ? cmField('sill', 'Hauteur d’allège', opening.sill ?? 0)
           : '') +
-        (opening.kind === 'door'
-          ? `<div class="plan-inspector-actions"><button type="button" class="text-button" data-action="swing">Ouvrir de l’autre côté du mur</button>${
-              opening.leaves === 2
-                ? ''
-                : `<button type="button" class="text-button" data-action="hinge">Changer la charnière de côté</button>`
-            }</div>`
-          : '') +
+        sideButtons(opening) +
         `<label>Mesurer depuis<select name="reference">${options(
           [
             ['start', 'Le début du mur'],
@@ -305,9 +313,14 @@ export class PlanInspector {
         const node = this.root.querySelector(`[data-value="${name}"]`);
         if (node && node.textContent !== text) node.textContent = text;
       };
-      write('area', area(polygonArea(target.room.polygon)));
-      if (this.level?.ceilingSlopes?.length)
-        write('habitable', area(headroom(this.level, target.room).area));
+      const areas = this.root.querySelector('[data-areas]');
+      const lines = (this.level ? surfaceRows(target.room, this.level) : [])
+        .map(
+          ([label, value]) =>
+            `<p class="plan-inspector-value">${label} <strong>${area(value)}</strong></p>`,
+        )
+        .join('');
+      if (areas && areas.innerHTML !== lines) areas.innerHTML = lines;
       if (target.room.planArea !== undefined) write('plan-area', area(target.room.planArea));
     } else {
       const { opening } = target;
@@ -318,7 +331,7 @@ export class PlanInspector {
     }
   }
 
-  /** A door's swing or hinge, each turned to its other side as one edit. */
+  /** A door's swing or an opening's hinge, each turned to its other side as one edit. */
   private flip(action: string | undefined) {
     const { level, selection } = this;
     const target = level && selection && this.find(level, selection);

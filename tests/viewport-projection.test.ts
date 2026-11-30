@@ -198,3 +198,27 @@ test('a still frame drawn again writes nothing to the page, in Vue 3D or in the 
     assert.equal(records.length, 0, `${mode}: no DOM write for an unchanged frame`);
   }
 });
+
+test('each flight reads « Monte » behind its foot, in Plan only, and room names avoid it', () => {
+  const { projection, view, el } = setup();
+  const stairs = [
+    { id: 'escalier', start: [1, 1], end: [3, 1], width: 0.9, rise: 2.7, steps: 12 },
+  ] as Level['stairs'];
+  Object.assign(view, {
+    level: { ...level, stairs },
+    project: ([x, z]: [number, number]) => ({ x: x * 100, y: z * 100, visible: true }),
+  });
+  el('#scene-labels').insertAdjacentHTML(
+    'beforeend',
+    '<span data-stair-mark="escalier" hidden></span>',
+  );
+  const mark = el('[data-stair-mark]');
+  projection.update(view, frame, preferences);
+  assert.equal(mark.hidden, true, 'Vue 3D shows the flight itself');
+  Object.assign(view, { mode: 'plan' });
+  projection.update(view, frame, { ...preferences, showLabels: false });
+  assert.deepEqual([mark.hidden, mark.style.left, mark.style.top], [false, '75px', '100px']);
+  Object.assign(view, { mode: 'walk' });
+  projection.update(view, frame, preferences);
+  assert.equal(mark.hidden, true);
+});

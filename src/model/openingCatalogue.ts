@@ -80,9 +80,13 @@ export function openingType(opening: Opening): OpeningType {
   }
 }
 
+/** Kinds whose `hinge` names a side: a leaf's jamb, or where a bay's leaf slides from. */
+const HINGED: Opening['kind'][] = ['door', 'window', 'sliding'];
+
 /**
- * The opening turned into another type: its id, place, width and exterior side are kept; the
- * rest comes from the type, except a height that still suits it (a door's height for a door).
+ * The opening turned into another type: its id, place, width and exterior side are kept, and
+ * its hinge side between door, window and bay; the rest comes from the type, except a height
+ * that still suits it (a door's height for a door).
  */
 export function retypeOpening(opening: Opening, type: OpeningType): Opening {
   const { template } = OPENING_CATALOGUE[type];
@@ -97,9 +101,14 @@ export function retypeOpening(opening: Opening, type: OpeningType): Opening {
   if (opening.exterior !== undefined) next.exterior = opening.exterior;
   if (sameKind && template.sill !== undefined && opening.sill !== undefined)
     next.sill = opening.sill;
-  if (template.kind === 'door' && opening.kind === 'door') {
-    if (opening.swing !== undefined) next.swing = opening.swing;
-    if (opening.hinge !== undefined && next.leaves !== 2) next.hinge = opening.hinge;
-  }
+  if (template.kind === 'door' && opening.kind === 'door' && opening.swing !== undefined)
+    next.swing = opening.swing;
+  if (
+    opening.hinge !== undefined &&
+    HINGED.includes(opening.kind) &&
+    HINGED.includes(next.kind) &&
+    next.leaves !== 2
+  )
+    next.hinge = opening.hinge;
   return next;
 }

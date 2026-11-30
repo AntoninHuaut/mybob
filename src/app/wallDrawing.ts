@@ -74,18 +74,22 @@ function syncWallType() {
 }
 
 /** What the hint needs: corners drawn, and what a click at the pointer would do. */
-export function wallDraftState(): { corners: number; target?: 'close' | 'join' } {
-  if (!wallToolLive() || !points.length || !cursor || typed) return { corners: points.length };
+export function wallDraftState(): {
+  corners: number;
+  target?: 'close' | 'join';
+  typing?: boolean;
+} {
+  if (typed) return { corners: points.length, typing: true };
+  if (!wallToolLive() || !points.length || !cursor) return { corners: points.length };
   if (closes(cursor.point)) return { corners: points.length, target: 'close' };
   if (cursor.kind === 'corner' || cursor.kind === 'wall')
     return { corners: points.length, target: 'join' };
   return { corners: points.length };
 }
 
-const closes = (p: Point2) => {
-  const first = points[0];
-  return points.length >= 3 && !!first && Math.hypot(p[0] - first[0], p[1] - first[1]) < 1e-9;
-};
+const samePoint = (a: Point2, b: Point2) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 1e-9;
+
+const closes = (p: Point2) => points.length >= 3 && samePoint(p, points[0]);
 
 export function startWallTool() {
   if (!editableProject()) return;
@@ -159,11 +163,22 @@ function addCorner(target: DraftSnap) {
     return;
   }
   const last = points.at(-1);
-  if (last && Math.hypot(p[0] - last[0], p[1] - last[1]) < 1e-9) return;
+  if (last && samePoint(p, last)) return;
   points.push(p);
   typed = '';
   // Reaching an existing wall ends a partition there.
   if (points.length >= 2 && onExistingWall(p)) commit(false);
+}
+
+/**
+ * A double-click on the last corner ends the chain there, without closing it. Its two clicks
+ * have already reached `wallPointer`, which left the pointer on that corner.
+ */
+export function wallDoubleClick() {
+  const last = points.at(-1);
+  if (!wallToolLive() || typed || points.length < 2 || !last || !cursor) return;
+  if (!samePoint(cursor.point, last)) return;
+  commit(false);
 }
 
 function onExistingWall(p: Point2) {

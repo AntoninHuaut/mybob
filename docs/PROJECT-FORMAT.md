@@ -107,15 +107,27 @@ Walls may be oriented freely. Corners are not joined by a boolean operation: the
 
 For a hinged door, `hinge` is `start` or `end` and `swing` is `1` or `-1`. Rotation happens around the local vertical axis. The direction must be checked in 3D after interpreting the plan symbol. The nominal height is that of the clear passage, before the small visual joinery profiles.
 
-Windows are fixed in this version. Sliding bays have one moving panel and one fixed panel; a non-zero sill makes it a sliding window set on a sill wall. A hinged door may carry `glazed: true` for a glazed leaf (French window) that opens like a door, and `leaves: 2` for one leaf per jamb, meeting in the middle of the opening; `hinge` then no longer says which side the door opens from. The garage door is a sectional shutter: panels follow a vertical track, a quarter turn at the lintel, then a horizontal plane under the ceiling, without modelling the tracks themselves.
+`hinge` names a side of the opening, `start` (the default) or `end` as measured along the wall, and reads by `kind`:
+
+| `kind`    | `hinge` is                                                           |
+| --------- | -------------------------------------------------------------------- |
+| `door`    | the jamb the leaf hangs on                                           |
+| `window`  | the jamb the casement hangs on                                       |
+| `sliding` | the sliding side: where the moving panel rests, sliding to the other |
+
+A window is a casement with one leaf, opening **inward**: towards the side where a room is, whatever `swing` says. Between two rooms both sides are inside, and `swing` chooses as for a door. It starts closed and opens like a door in the visit and the headset. Outward and tilt-and-turn windows are not modelled. Sliding bays have one moving panel and one fixed panel; a non-zero sill makes it a sliding window set on a sill wall. A hinged door may carry `glazed: true` for a glazed leaf (French window) that opens like a door, and `leaves: 2` for one leaf per jamb, meeting in the middle of the opening; `hinge` then no longer says which side the door opens from. The garage door is a sectional shutter: panels follow a vertical track, a quarter turn at the lintel, then a horizontal plane under the ceiling, without modelling the tracks themselves.
 
 ## Rooms
 
 A room is a finished interior outline independent of the walls. `polygon` is used for area computation, selection and location. Both must therefore be updated when the plan changes. Import refuses two rooms whose overlap exceeds 1 % of the smaller one. Format validation otherwise does not guarantee architectural conformity: a wall crossing a room is not checked (the plan audit reports it).
 
-`planArea` is optional and keeps the area stated in the reference document. Plans et précision compares it with the reconstructed floor area on levels without slopes and with the habitable area on levels with slopes. Never change the outline only to force an area: linear dimensions and geometry take precedence.
+`planArea` is optional and keeps the **floor area** printed in the reference document: the whole floor, including any part under 1.80 m of ceiling. When a plan splits a room into a habitable and an annex figure, it is their sum, never the habitable one alone. On every level, Plans et précision and the room card compare it with the reconstructed floor area (and flag a gap over 0.1 m²). Never change the outline only to force an area: linear dimensions and geometry take precedence.
 
-`label` and `viewpoint` are positions inside the room. The walk point must leave a margin of at least 17 cm around the visitor, and must not lie in a door's swing.
+**Nothing is deducted** from a floor area — stairwell, stair footprint and flues stay in it. This is the builders' convention, which their plans follow, not a strict R156-1 habitable area. The habitable area the app computes is that floor minus the part under 1.80 m, measured from the room's own floor; garages and storage rooms (`kind`) are left out of habitable totals and counted in floor totals.
+
+`label` and `viewpoint` are positions inside the room. The walk point must leave a margin of at least 17 cm around the visitor, must not lie in a door's swing, and must stand under at least 1.80 m of ceiling, measured from the room's own floor.
+
+A room whose **whole** floor is under 1.80 m, such as a strip a partition cuts off under the eaves, is not walkable: it has **no `viewpoint`**, and validation refuses one. The room is listed, labelled and measured like any other, but neither Visite nor the headset ever takes the visitor there. A room with any floor at 1.80 m or more keeps the rule above. Plan edits add and remove viewpoints as the ceiling changes. Share links carry a room without viewpoint from pack revision 19.
 
 Categories are `living`, `bedroom`, `bathroom`, `circulation`, `garage`, `storage`. The garage gets a grey floor; the other rooms use the wood-effect tiling. The project may provide an optional `finishes` object with the hexadecimal colours `wallColor`, `floorTint`, `garageColor` and `joineryColor`. Set `finishes.floorFinish` to `"blond-parquet"` for pale golden wood strips with fine joints across all wood-effect floors. The nominal boards are 80 × 10 cm and run along the project x axis. The floor tint still multiplies the wood colour. Share links preserve this finish from pack revision 11.
 

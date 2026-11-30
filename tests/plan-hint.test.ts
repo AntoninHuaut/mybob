@@ -28,6 +28,16 @@ test('the wall tool says how to start, continue, close and stop', () => {
   assert.match(planHint({ tool: 'wall', walls: 4, corners: 1, target: 'join' }).text, /terminer/i);
 });
 
+test('the wall tool says Entrée ends a chain without closing it, once it has two corners', () => {
+  const enter = (state: Partial<PlanHintState>) =>
+    planHint({ tool: 'wall', walls: 4, corners: 2, ...state }).keys.find(
+      ([key]) => key === 'Entrée',
+    );
+  assert.deepEqual(enter({}), ['Entrée', 'Terminer sans fermer']);
+  assert.deepEqual(enter({ corners: 1 }), ['Entrée', 'Valider']);
+  assert.deepEqual(enter({ typing: true }), ['Entrée', 'Valider'], 'it places the typed length');
+});
+
 test('door and window tools ask for a wall and stay armed until Échap', () => {
   const door = planHint({ tool: 'door', walls: 4, corners: 0 });
   assert.match(door.text, /porte/);

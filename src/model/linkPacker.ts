@@ -52,9 +52,9 @@ export interface UnpackedShare {
  * Revision 10: room paint. Revision 11: blond parquet. Revision 12: individual wall faces.
  * Revision 13: furniture and worktop surfaces. Revision 14: bar stools. Revision 15: passages
  * (openings without a leaf). Revision 16: quarter-turn stairs. Revision 17: the extent of a
- * sloping ceiling part.
+ * sloping ceiling part. Revision 19: rooms without viewpoint (entirely under 1.80 m).
  */
-export const LINK_PACK_VERSION = 18;
+export const LINK_PACK_VERSION = 19;
 
 const TURN_KINDS: QuarterTurn['kind'][] = ['winders', 'landing'];
 const TURN_SIDES: QuarterTurn['side'][] = ['left', 'right'];
@@ -461,7 +461,8 @@ export function packShareDocument(document: ShareDocument): Uint8Array {
       packer.u(enumInt(ROOM_KINDS, room.kind));
       packer.polygon(room.polygon);
       packer.point(room.label);
-      packer.point(room.viewpoint);
+      packer.u(room.viewpoint ? 1 : 0);
+      if (room.viewpoint) packer.point(room.viewpoint);
       packer.optMM(room.floorOffset);
       packer.optArea(room.planArea);
       packer.optStr(room.note);
@@ -824,7 +825,7 @@ export function unpackShareDocument(data: Uint8Array): ShareDocument {
         kind: enumValue(ROOM_KINDS, reader.u()),
         polygon: reader.polygon(),
         label: reader.point(),
-        viewpoint: reader.point(),
+        ...(version >= 19 && reader.u() === 0 ? {} : { viewpoint: reader.point() }),
         floorOffset: reader.optMM(),
         planArea: reader.optArea(),
         note: reader.optStr(),

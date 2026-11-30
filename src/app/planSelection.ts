@@ -32,7 +32,7 @@ import { centimetres, escapeHtml } from '../ui/format';
 import { planToolForKey, type PlanTool } from '../ui/planHint';
 import { PlanInspector } from '../ui/planInspector';
 import { el } from './dom';
-import { endDrag, moveDrag, renderDrag, startDrag } from './planDrag';
+import { endDrag, holdDragPreview, moveDrag, renderDrag, startDrag } from './planDrag';
 import {
   editableProject,
   planEditBarOpen,
@@ -294,11 +294,13 @@ export function selectionPointer(type: PlanPointerKind, at: Point2, event: Point
   if (type === 'up') {
     const from = pressed;
     pressed = undefined;
+    const release = holdDragPreview(renderPlanSelection);
     const apply = endDrag();
     if (apply) {
       try {
         edit(apply);
       } catch (error) {
+        release();
         planNotice(userMessage(error, 'Déplacement impossible.'), 'error');
       }
       syncPlanSelection();
@@ -423,6 +425,7 @@ export function renderPlanSelection() {
   const dragged = renderDrag();
   if (dragged !== undefined) {
     svg.innerHTML = dragged;
+    svg.removeAttribute('hidden');
     return;
   }
   delete svg.dataset.dragState;

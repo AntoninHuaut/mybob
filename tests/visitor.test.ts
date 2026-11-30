@@ -1,6 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { HEAD_CLEARANCE, headroomAt, headroomStep, VISITOR_RADIUS } from '../src/model/visitor';
+import {
+  HEAD_CLEARANCE,
+  headroomAt,
+  headroomStep,
+  onFlight,
+  stairStep,
+  VISITOR_RADIUS,
+} from '../src/model/visitor';
 import type { Level } from '../src/model/types';
 
 const EYE = 1.65;
@@ -59,4 +66,77 @@ test('steps outside the outline or without slopes are untouched', () => {
   assert.deepEqual(headroomStep(level, undefined, [0.1, 4], [-0.5, 0], EYE), [-0.5, 0]);
   delete level.ceilingSlopes;
   assert.deepEqual(headroomStep(level, undefined, [1, 4], [-0.05, 0], EYE), [-0.05, 0]);
+});
+
+/** A level with a straight flight from x = 2 to x = 6 and, apart from it, a floor void. */
+function stairLevel(): Level {
+  const level = atticLevel();
+  delete level.ceilingSlopes;
+  return {
+    ...level,
+    stairs: [{ id: 's', start: [2, 2], end: [6, 2], width: 1, rise: 3, steps: 16 }],
+    floorVoids: [
+      [
+        [2, 5],
+        [6, 5],
+        [6, 6],
+        [2, 6],
+      ],
+    ],
+  };
+}
+
+test('no step leads into a floor void; it slides along the edge, and one inside gets out', () => {
+  const level = stairLevel();
+  const edge: [number, number] = [4, 5 - VISITOR_RADIUS - 0.01];
+  assert.deepEqual(stairStep(level, edge, [0, 0.05], 0), [0, 0]);
+  assert.deepEqual(stairStep(level, edge, [0.05, 0.05], 0), [0.05, 0]);
+  assert.deepEqual(stairStep(level, edge, [0, -0.05], 0), [0, -0.05]);
+  assert.deepEqual(stairStep(level, [4, 5.1], [0, -0.05], 0), [0, -0.05]);
+});
+
+test('raised on a flight, the visitor cannot step off it; near the floor they can', () => {
+  const level = stairLevel();
+  const side: [number, number] = [4, 2.5 - VISITOR_RADIUS - 0.01];
+  assert.deepEqual(stairStep(level, side, [0, 0.05], 1.5), [0, 0]);
+  assert.deepEqual(stairStep(level, side, [0.05, 0.05], 1.5), [0.05, 0]);
+  assert.deepEqual(stairStep(level, side, [0, 0.05], 0.18), [0, 0.05]);
+  const top: [number, number] = [6 - VISITOR_RADIUS - 0.01, 2];
+  assert.deepEqual(stairStep(level, top, [0.05, 0], 2.8), [0, 0]);
+  assert.deepEqual(stairStep(level, top, [-0.05, 0], 2.8), [-0.05, 0]);
+});
+
+test('a point is on a flight over its treads or within a body’s width of them', () => {
+  const level = stairLevel();
+  assert.equal(onFlight(level, [4, 2]), true);
+  assert.equal(onFlight(level, [4, 2.5 + VISITOR_RADIUS - 0.01]), true);
+  assert.equal(onFlight(level, [4, 2.5 + VISITOR_RADIUS + 0.01]), false);
+});
+
+test('raised just above the first treads, the visitor can still step back off the foot', () => {
+  // The collider rests on the next tread's edge: 36 cm up, a hand's width from the foot.
+  const level = stairLevel();
+  assert.deepEqual(stairStep(level, [2.26, 2], [-0.09, 0], 0.36), [-0.09, 0]);
+});
+
+test('a flight over the stairwell of the one below is not a hole; beside it still is', () => {
+  // The level's own flight lies exactly over the void the lower one leaves in its floor.
+  const level = stairLevel();
+  level.floorVoids = [
+    [
+      [2, 1.5],
+      [6, 1.5],
+      [6, 2.5],
+      [2, 2.5],
+    ],
+  ];
+  assert.deepEqual(stairStep(level, [2 - VISITOR_RADIUS - 0.01, 2], [0.05, 0], 0), [0.05, 0]);
+  assert.deepEqual(stairStep(level, [4, 2], [0.05, 0], 1.5), [0.05, 0]);
+  level.floorVoids[0] = [
+    [1, 1.5],
+    [6, 1.5],
+    [6, 2.5],
+    [1, 2.5],
+  ];
+  assert.deepEqual(stairStep(level, [1 - VISITOR_RADIUS - 0.01, 2], [0.05, 0], 0), [0, 0]);
 });

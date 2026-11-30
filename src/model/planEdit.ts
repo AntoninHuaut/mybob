@@ -47,11 +47,13 @@ export function pickPlan(level: Level, p: Point2, tolerance: number): PlanSelect
 }
 
 function withWalls(level: Level, walls: Wall[]): Level {
-  const rooms = deriveRooms(walls, level.rooms);
-  // The visit starts in a room: an edit that leaves the start outside moves it into the first.
+  const rooms = deriveRooms(walls, level.rooms, level);
+  // The visit starts in a room it walks: an edit that leaves the start outside moves it into
+  // the first.
+  const upright = rooms.find((r) => r.viewpoint)?.viewpoint;
   const spawn =
-    rooms.length && !rooms.some((r) => pointInPolygon(level.spawn.position, r.polygon))
-      ? { ...level.spawn, position: rooms[0].viewpoint }
+    upright && !rooms.some((r) => r.viewpoint && pointInPolygon(level.spawn.position, r.polygon))
+      ? { ...level.spawn, position: upright }
       : level.spawn;
   // The outline follows the exterior walls' outer faces once they change and close a loop.
   const exterior = walls.filter((w) => w.exterior);

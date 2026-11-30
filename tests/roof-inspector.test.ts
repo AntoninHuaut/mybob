@@ -45,6 +45,7 @@ test('settings typed before « Ajouter un toit » build the roof in one edit', (
   const { inspector, calls, field, change, click } = setup(t);
   inspector.show({
     kind: 'roof',
+    ceiling: 2.5,
     settings,
     exists: false,
     wings: 0,
@@ -61,6 +62,7 @@ test('on a built roof each setting rebuilds it; a roof window has its own panel'
   const { root, inspector, calls, field, change, click } = setup(t);
   inspector.show({
     kind: 'roof',
+    ceiling: 2.5,
     settings,
     exists: true,
     wings: 2,
@@ -85,7 +87,7 @@ test('on a built roof each setting rebuilds it; a roof window has its own panel'
 
 test('the roof panel shows only the roof; a dormer has its own panel', (t) => {
   const { root, inspector, calls, field, change, click } = setup(t);
-  inspector.show({ kind: 'roof', settings, exists: true, wings: 1 });
+  inspector.show({ kind: 'roof', ceiling: 2.5, settings, exists: true, wings: 1 });
   // What a click places is the « Toit » tool's choice, in the row under the bar.
   assert.equal(root.querySelector('[data-action^="place-"]'), null);
   assert.doesNotMatch(root.textContent!, /Un clic sur un pan/);
@@ -112,4 +114,33 @@ test('the roof panel shows only the roof; a dormer has its own panel', (t) => {
     ['dormer', 'lucarne', { window: false }],
     ['delete-dormer'],
   ]);
+});
+
+test('an eave at the top ceiling says why there is no interior slope', (t) => {
+  const { root, inspector, change } = setup(t);
+  const line = () => {
+    const found = root.querySelector('[data-no-slope]') as unknown as HTMLElement;
+    return found.hidden ? '' : found.textContent;
+  };
+  const none = 'Pas de rampant intérieur : égout au niveau du plafond';
+  const show = (exists: boolean, eave: number) =>
+    inspector.show({
+      kind: 'roof',
+      ceiling: 2.5,
+      settings: { ...settings, eave },
+      exists,
+      wings: exists ? 1 : 0,
+    });
+  show(false, 2.5);
+  assert.match(root.textContent!, /Hauteur de l’égout \(bas du toit\)/);
+  assert.equal(line(), none);
+  // Before « Ajouter un toit », the typed eave decides.
+  change('eave', '180');
+  assert.equal(line(), '');
+  change('eave', '260');
+  assert.equal(line(), none);
+  show(true, 2.5);
+  assert.equal(line(), none);
+  show(true, 1.8);
+  assert.equal(line(), '');
 });

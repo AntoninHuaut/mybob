@@ -15,6 +15,7 @@ import earcut from 'earcut';
 import type { HouseProject, Level, Opening, Point2, Stair, Wall } from '../model/types';
 import {
   alongWall,
+  facingInside,
   floorElevationAt,
   pointInPolygon,
   polygonInsidePolygon,
@@ -615,55 +616,14 @@ export function buildHouse(
         ),
       );
 
-    if (o.kind === 'window') {
-      const pane = box(
-        `glass:${o.id}`,
-        o.width - 0.08,
-        o.height - 0.08,
-        0.012,
-        x,
-        sill + o.height / 2,
-        0,
-        materials.glass,
-        parent,
-        true,
-      );
-      box(
-        `mullion:${o.id}`,
-        0.045,
-        o.height - 0.06,
-        0.07,
-        x,
-        sill + o.height / 2,
-        0,
-        materials.frame,
-        parent,
-      );
-      if ((o.sill ?? 0) === 0 && o.height > 1.8)
-        for (const side of [-1, 1]) {
-          box(
-            `french-door-handle:${o.id}:${side}`,
-            0.02,
-            0.12,
-            0.035,
-            x + side * 0.065,
-            openingBase + 1.05,
-            -0.065,
-            materials.metal,
-            parent,
-            false,
-          );
-        }
-      pane.receiveShadows = false;
-      return;
-    }
-
     const pivot = new TransformNode(`hinge:${o.id}`, scene);
     pivot.parent = parent;
     const hingeEnd = o.hinge === 'end';
     pivot.position.set(o.offset + (hingeEnd ? o.width - 0.025 : 0.025), openingBase, -0.025);
     const direction = hingeEnd ? -1 : 1;
     const width = o.width - 0.05;
+    // What the leaf is posed from: a casement's `swing` is the side the house is on.
+    const posed = o.kind === 'window' ? facingInside(level, wall, o) : o;
     // Local z towards the rooms behind the wall: a folding garage curtain rolls inside.
     const fold: 1 | -1 =
       ([1, -1] as const).find((sign) =>
@@ -678,12 +638,16 @@ export function buildHouse(
       // Two glazed panels. One translates behind the other when opened.
       // A sill above zero gives a sliding window on an apron wall.
       pivot.position.set(o.offset + 0.025, sill, 0);
+      // The moving half rests on the hinge side; the fixed half takes the other.
+      const [movingAt, fixedAt] = hingeEnd
+        ? [(3 * width) / 4, width / 4]
+        : [width / 4, (3 * width) / 4];
       leaf = box(
         `sliding-panel:${o.id}`,
         width / 2,
         o.height - 0.07,
         0.018,
-        width / 4,
+        movingAt,
         o.height / 2,
         -0.035,
         o.exterior ? materials.glass : materials.frame,
@@ -695,7 +659,7 @@ export function buildHouse(
         width / 2,
         o.height - 0.07,
         0.018,
-        (3 * width) / 4,
+        fixedAt,
         o.height / 2,
         0.035,
         o.exterior ? materials.glass : materials.frame,
@@ -756,6 +720,65 @@ export function buildHouse(
             materials.frame,
             pivot,
           ),
+        );
+      }
+    } else if (o.kind === 'window') {
+      // A casement: one glazed leaf on the hinge jamb, opening into the house.
+      const inward = -(posed.swing ?? 1);
+      const jamb = frameThickness;
+      const clear = o.width - 2 * jamb;
+      const tall = o.height - 2 * frameThickness;
+      pivot.position.set(o.offset + (hingeEnd ? o.width - jamb : jamb), sill, inward * 0.025);
+      const stile = Math.min(0.05, clear / 4);
+      leaf = box(
+        `glass:${o.id}`,
+        clear - 2 * stile,
+        tall - 2 * stile,
+        0.012,
+        (direction * clear) / 2,
+        o.height / 2,
+        0,
+        materials.glass,
+        pivot,
+        true,
+      );
+      leaf.receiveShadows = false;
+      // The profiles in one mesh: a window must not cost six draw calls. The handle is on
+      // the free stile, on the side the house is on; it joins the frame, except on a French
+      // window, whose steel handle is at a door's height.
+      const french = (o.sill ?? 0) === 0 && o.height > 1.8;
+      const handleBox: number[] = [
+        0.018,
+        0.12,
+        0.025,
+        clear - stile / 2,
+        french ? 1.05 : o.height / 2,
+        inward * 0.032,
+      ];
+      const profiles = [
+        [stile, tall, 0.04, stile / 2, o.height / 2, 0],
+        [stile, tall, 0.04, clear - stile / 2, o.height / 2, 0],
+        [clear - 2 * stile, stile, 0.04, clear / 2, o.height / 2 + (tall - stile) / 2, 0],
+        [clear - 2 * stile, stile, 0.04, clear / 2, o.height / 2 - (tall - stile) / 2, 0],
+        ...(french ? [] : [handleBox]),
+      ].map(([w, h, d, x, y, z]) => {
+        const part = CreateBox('casement-profile', { width: w, height: h, depth: d }, scene);
+        part.position.set(direction * x, y, z);
+        return part;
+      });
+      const surround = Mesh.MergeMeshes(profiles, true, true)!;
+      surround.name = `casement:${o.id}`;
+      worldScaleUvs(surround);
+      surround.parent = pivot;
+      surround.material = materials.frame;
+      surround.checkCollisions = true;
+      surround.receiveShadows = true;
+      shadow?.addShadowCaster(surround);
+      leaves.push(leaf, surround);
+      if (french) {
+        const [w, h, d, x, y, z] = handleBox;
+        leaves.push(
+          box(`window-handle:${o.id}`, w, h, d, direction * x, y, z, materials.metal, pivot, false),
         );
       }
     } else {
@@ -854,7 +877,8 @@ export function buildHouse(
     }
     for (const m of [...openingMeshes, ...leaves]) m.metadata = { kind: 'door', id: o.id };
     const center = alongWall(wall, x);
-    const open = !o.exterior;
+    // Interior doors start open; a window starts closed wherever it is.
+    const open = o.kind !== 'window' && !o.exterior;
     const instance: DoorInstance = {
       id: o.id,
       exterior: !!o.exterior,
@@ -862,7 +886,7 @@ export function buildHouse(
       pivotB,
       leaf,
       leaves,
-      opening: o,
+      opening: posed,
       baseElevation: openingBase,
       center: new Vector3(center[0], openingBase + 1, center[1]),
       open,
@@ -969,8 +993,7 @@ export function buildHouse(
     const groups = new Map<string, Mesh[]>();
     for (const mesh of wall.getChildMeshes() as Mesh[]) {
       const shell = mesh.name.startsWith(`${wall.name}:`);
-      if (isMoving(mesh) || (!shell && !/^(skirting|jamb|lintel|sill|mullion):/.test(mesh.name)))
-        continue;
+      if (isMoving(mesh) || (!shell && !/^(skirting|jamb|lintel|sill):/.test(mesh.name))) continue;
       const key = `${shell}:${mesh.material?.uniqueId}:${mesh.checkCollisions}:${mesh.isPickable}`;
       const group = groups.get(key) ?? [];
       group.push(mesh);
@@ -1022,8 +1045,10 @@ export function poseDoor(door: DoorInstance) {
   const kind = door.opening.kind;
   if (kind === 'sliding') {
     const width = door.opening.width - 0.05;
-    door.leaf.position.x = width / 4 + (progress * width) / 2;
-    if (door.leaves[1]) door.leaves[1].position.x = width / 2 + (progress * width) / 2;
+    const fromEnd = door.opening.hinge === 'end';
+    const travel = ((fromEnd ? -1 : 1) * progress * width) / 2;
+    door.leaf.position.x = (fromEnd ? (3 * width) / 4 : width / 4) + travel;
+    if (door.leaves[1]) door.leaves[1].position.x = width / 2 + travel;
   } else if (kind === 'garage') {
     // Sectional track: straight up the door plane, a quarter-turn of radius
     // GARAGE_TRACK_RADIUS at the lintel, then horizontal under the ceiling.

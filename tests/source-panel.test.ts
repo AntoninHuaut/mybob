@@ -92,13 +92,15 @@ test('a significant gap is flagged in its cell', () => {
   assert.match(html, /class="area-gap differs">\+0,50 m²/);
 });
 
-test('an attic compares habitable area with the area stated on the plan', () => {
-  const house = project([room('Combles', 8)]);
+test('an attic too compares the floor area with the area stated on the plan', () => {
+  // Its plan states the floor, 12 m²; only 8 m² of it stand under 1.80 m or more.
+  const house = project([room('Combles', 12)]);
   const attic = house.levels[0];
   attic.ceilingSlopes = [{ id: 'north', start: [4, 0], end: [0, 0], height: 0.8, rise: 1 }];
   const html = sourceDialogHtml(house, attic);
-  assert.match(html, /<td>Combles<\/td><td>8,00 m²<\/td><td>8,00 m²<\/td>/);
+  assert.match(html, /<td>Combles<\/td><td>12,00 m²<\/td><td>12,00 m²<\/td>/);
   assert.match(html, /équivalent/);
+  assert.doesNotMatch(html, /sous au moins 1,80 m/);
 });
 
 test('the terrain only appears if the project declares one', () => {

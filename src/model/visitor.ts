@@ -1,6 +1,7 @@
 import { ceilingHeightAt } from './ceiling';
-import { groundElevationAt, pointInPolygon } from './geometry';
-import type { Level, Point2, ProjectSite } from './types';
+import { distanceToPolygonBoundary, groundElevationAt, pointInPolygon } from './geometry';
+import { stairFootprint, stairLayout } from './stairGeometry';
+import type { Level, Point2, ProjectSite, Stair } from './types';
 
 export const VISITOR_RADIUS = 0.17;
 export const VISITOR_CLEARANCE = VISITOR_RADIUS + 0.025;
@@ -46,8 +47,70 @@ export function headroomStep(
     ]);
     return clearance >= here - CLEARANCE_EPSILON;
   };
+  return slide(step, allowed);
+}
+
+/** The whole step if allowed, else the one of its axes that is: along an edge, not into it. */
+function slide(step: Point2, allowed: (dx: number, dz: number) => boolean): Point2 {
   if (allowed(step[0], step[1])) return step;
   if (step[0] && allowed(step[0], 0)) return [step[0], 0];
   if (step[1] && allowed(0, step[1])) return [0, step[1]];
   return [0, 0];
+}
+
+/** Feet higher than this above the floor, on a flight: leaving its side would be a fall. */
+const RAISED = 0.25;
+
+/** Over a flight of the level, or leaning on its edge. */
+export function onFlight(level: Level, point: Point2) {
+  return (level.stairs ?? []).some((stair) => {
+    const footprint = stairFootprint(stair);
+    return (
+      pointInPolygon(point, footprint) ||
+      distanceToPolygonBoundary(point, footprint) <= VISITOR_RADIUS
+    );
+  });
+}
+
+/** Behind the foot of a flight, across its width: where it is walked on and off. */
+function behindFoot(stair: Stair, point: Point2) {
+  const [foot, next] = stairLayout(stair).line;
+  const length = Math.hypot(next[0] - foot[0], next[1] - foot[1]);
+  const d: Point2 = [(next[0] - foot[0]) / length, (next[1] - foot[1]) / length];
+  const [x, z] = [point[0] - foot[0], point[1] - foot[1]];
+  return x * d[0] + z * d[1] <= 0 && Math.abs(x * d[1] - z * d[0]) <= stair.width / 2;
+}
+
+/**
+ * The part of a horizontal step that cannot end in a fall around stairs: nobody walks into
+ * a hole (a floor void with none of the level's own treads over it, such as a stairwell),
+ * and a visitor raised on a flight stays on it until back near the floor, or steps off
+ * behind its foot: the collider rests on the next tread's edge there. `feet` is their height
+ * above the floor. The body's leading edge is sampled along the step and along each of its
+ * axes (the collider can turn a step into either one); a visitor already over a hole can
+ * leave it.
+ */
+export function stairStep(level: Level, from: Point2, step: Point2, feet: number): Point2 {
+  const flights = (level.stairs ?? []).map((stair) => ({
+    stair,
+    footprint: stairFootprint(stair),
+  }));
+  const onTreads = (point: Point2) => flights.some((f) => pointInPolygon(point, f.footprint));
+  const hole = (point: Point2) =>
+    (level.floorVoids ?? []).some((polygon) => pointInPolygon(point, polygon)) && !onTreads(point);
+  const guardHoles = !!level.floorVoids?.length && !hole(from);
+  const raisedOn = feet > RAISED ? flights.filter((f) => pointInPolygon(from, f.footprint)) : [];
+  if (!guardHoles && !raisedOn.length) return step;
+  const clear = (dx: number, dz: number) => {
+    const length = Math.hypot(dx, dz);
+    if (length < 1e-9) return true;
+    const reach = (length + VISITOR_RADIUS) / length;
+    const target: Point2 = [from[0] + dx * reach, from[1] + dz * reach];
+    return (
+      !(guardHoles && hole(target)) &&
+      (!raisedOn.length ||
+        raisedOn.some((f) => pointInPolygon(target, f.footprint) || behindFoot(f.stair, target)))
+    );
+  };
+  return slide(step, (dx, dz) => clear(dx, dz) && clear(dx, 0) && clear(0, dz));
 }

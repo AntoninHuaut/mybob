@@ -5,6 +5,7 @@ import type { Scene } from '@babylonjs/core/scene';
 import type { Level, ProjectSite } from '../model/types';
 import { groundElevationAt } from '../model/geometry';
 import type { StairDirection } from '../model/stairs';
+import { onFlight } from '../model/visitor';
 import { poseDoor, type DoorInstance } from './buildHouse';
 import { poseGate, type GateInstance } from './buildExterior';
 import { isVisitArea } from './navigation';
@@ -76,13 +77,14 @@ export function stepSwings(dt: number, doors: DoorInstance[], gates: GateInstanc
 
 /**
  * The visit may leave the house onto the parcel, but never the modelled ground: outside
- * the parcel, under the floor, or above the ceiling.
+ * the parcel, under the floor, or above the ceiling — except on a flight, which climbs
+ * past it.
  */
 export function outsideVisit(level: Level, site: ProjectSite | undefined, p: Vector3) {
   return (
     !isVisitArea(level, site, [p.x, p.z]) ||
     p.y < groundElevationAt(level, site, [p.x, p.z]) + 0.7 ||
-    p.y > level.elevation + level.ceilingHeight + 1
+    (p.y > level.elevation + level.ceilingHeight + 1 && !onFlight(level, [p.x, p.z]))
   );
 }
 

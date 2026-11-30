@@ -605,6 +605,11 @@ button svg {
 .visit-room:hover {
   background: #dfeccf;
 }
+.visit-room:disabled {
+  color: #6b7566;
+  background: #eef0eb;
+  cursor: default;
+}
 canvas.painting {
   cursor: crosshair;
 }

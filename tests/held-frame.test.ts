@@ -1,0 +1,57 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { Window } from 'happy-dom';
+import { HeldFrame } from '../src/scene/heldFrame';
+
+function setup() {
+  const window = new Window();
+  window.document.body.innerHTML = '<div><canvas id="scene"></canvas><svg></svg></div>';
+  const canvas = window.document.querySelector('canvas') as unknown as HTMLCanvasElement;
+  let now = 0;
+  const held = new HeldFrame(canvas, () => now);
+  const copies = () => window.document.querySelectorAll('.held-frame').length;
+  const next = () => window.document.querySelector('#scene')!.nextElementSibling!.className;
+  return { held, copies, next, wait: (ms: number) => (now += ms) };
+}
+
+test('the copy covers the canvas until two complete images in a row', () => {
+  const { held, copies, next } = setup();
+  let done = 0;
+  held.hold(() => done++);
+  assert.equal(copies(), 1);
+  assert.equal(next(), 'held-frame', 'right above the canvas, under the overlays');
+  held.drawn(true);
+  // A shader still linking leaves meshes out of the image: the count starts over.
+  held.drawn(false);
+  held.drawn(true);
+  assert.deepEqual([held.active, copies(), done], [true, 1, 0]);
+  held.drawn(true);
+  assert.deepEqual([held.active, copies(), done], [false, 0, 1]);
+  held.drawn(true);
+  assert.equal(done, 1);
+});
+
+test('a refused edit drops it at once, and a later hold is left alone', () => {
+  const { held, copies } = setup();
+  const done: string[] = [];
+  const release = held.hold(() => done.push('first'));
+  release();
+  assert.deepEqual([copies(), done], [0, ['first']]);
+  held.hold(() => done.push('second'));
+  release();
+  assert.deepEqual([held.active, copies()], [true, 1]);
+  // Holding again replaces the earlier copy.
+  held.hold(() => done.push('third'));
+  assert.deepEqual([copies(), done], [1, ['first', 'second']]);
+});
+
+test('an image that never completes is shown after twenty seconds', () => {
+  const { held, copies, wait } = setup();
+  held.hold(() => {});
+  wait(19000);
+  held.drawn(false);
+  assert.equal(copies(), 1);
+  wait(1001);
+  held.drawn(false);
+  assert.equal(copies(), 0);
+});

@@ -276,3 +276,51 @@ test('a room lowers its floor, a wall takes its own height, and the house its fi
     ['finishes', { floorFinish: 'blond-parquet' }],
   ]);
 });
+
+test('a window flips its hinge and a bay its sliding side, neither its side of the wall', (t) => {
+  const { inspector, calls, root } = setup(t);
+  const button = (action: string) =>
+    root.querySelector(`[data-action=${action}]`) as unknown as HTMLButtonElement | null;
+  for (const [kind, label] of [
+    ['window', 'Changer la charnière de côté'],
+    ['sliding', 'Changer le côté coulissant'],
+  ] as const) {
+    const glazed = structuredClone(level);
+    glazed.walls[0].openings = [
+      { id: 'o', kind, offset: 1, width: 1.2, height: 1.2, sill: 0.9, hinge: 'end' },
+    ];
+    inspector.show(glazed, { kind: 'opening', wallId: 'wall-5', id: 'o' });
+    assert.equal(button('hinge')!.textContent, label);
+    assert.equal(button('swing'), null);
+    button('hinge')!.click();
+  }
+  assert.deepEqual(calls, [
+    ['opening', 'wall-5', 'o', { hinge: 'start' }],
+    ['opening', 'wall-5', 'o', { hinge: 'start' }],
+  ]);
+});
+
+test('a room’s area lines follow its type and ceiling without replacing its fields', (t) => {
+  const { inspector, field, root } = setup(t);
+  const lines = () =>
+    [...root.querySelectorAll('[data-areas] p')].map((line) => line.textContent!.trim());
+  const show = (kind: 'living' | 'garage', sloped: boolean) => {
+    const next = structuredClone(level);
+    next.rooms[0].kind = kind;
+    if (sloped)
+      next.ceilingSlopes = [{ id: 's', start: [4, 0], end: [0, 0], height: 1.2, rise: 1 }];
+    inspector.show(next, { kind: 'room', id: 'room-1' });
+  };
+  show('living', false);
+  const select = field('kind');
+  assert.deepEqual(lines(), ['Surface habitable 4,50 m²']);
+  show('living', true);
+  assert.deepEqual(lines(), [
+    'Surface habitable (≥ 1,80 m) 3,60 m²',
+    'Sous 1,80 m 0,90 m²',
+    'Surface au sol 4,50 m²',
+  ]);
+  show('garage', true);
+  assert.deepEqual(lines(), ['Surface au sol 4,50 m²']);
+  assert.equal(field('kind'), select, 'the focused select is never replaced');
+});
