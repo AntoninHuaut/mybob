@@ -37,6 +37,9 @@ export function snapDraftPoint(walls: Wall[], pointer: Point2, options: SnapOpti
   }
   if (best) return { point: best, kind: 'corner' };
   const { last } = options;
+  // A click on the corner just placed stays on it: the 45° and grid steps would add a sliver.
+  if (last && Math.hypot(last[0] - pointer[0], last[1] - pointer[1]) <= options.tolerance)
+    return { point: last, kind: 'free' };
   if (last && options.angle) {
     const ray = nextCorner(last, pointer);
     if (!ray) return { point: last, kind: 'free' };

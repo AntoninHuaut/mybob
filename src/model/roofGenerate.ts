@@ -395,6 +395,9 @@ export function inferRoofSettings(
   return { type, pitch: round(pitch), ridge, eave, eaveOverhang, gableOverhang };
 }
 
+/** An eave below the top level's ceiling slopes that ceiling; at or above it, it stays flat. */
+export const eaveSlopesCeiling = (eave: number, ceiling: number) => eave < ceiling - EPS;
+
 /**
  * Ceiling slopes of the top level under a roof whose eave stands below its ceiling: one per
  * eave line, rising inwards at the roof pitch. Under a roof with wings, each slope is limited
@@ -405,8 +408,8 @@ export function deriveCeilingSlopes(
   roofs: SiteRoof[],
   settings: RoofSettings,
 ): CeilingSlope[] {
+  if (!eaveSlopesCeiling(settings.eave, level.elevation + level.ceilingHeight)) return [];
   const height = settings.eave - level.elevation;
-  if (height >= level.ceilingHeight - EPS) return [];
   if (roofs.length > 1) return wingSlopes(level, roofs);
   const xs = roofs[0].vertices.map((v) => v[0]);
   const zs = roofs[0].vertices.map((v) => v[2]);

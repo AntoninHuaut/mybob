@@ -340,6 +340,52 @@ test('« Niveau » adds an upper floor walled like the ground floor, then undoes
   await expect(page.locator('#floor-navigation')).toBeHidden();
 });
 
+/**
+ * Resolves when the dragged stair's preview leaves the page, with what was there at that very
+ * moment. Call before releasing the pointer.
+ */
+async function watchDrop(page: Page) {
+  await page.evaluate(() => {
+    const host = window as unknown as { drop: Promise<unknown> };
+    let frames = 0;
+    let settled = false;
+    addEventListener(
+      'pointerup',
+      () => {
+        const count = () => {
+          frames++;
+          if (!settled) requestAnimationFrame(count);
+        };
+        requestAnimationFrame(count);
+      },
+      { capture: true, once: true },
+    );
+    host.drop = new Promise((resolve) => {
+      new MutationObserver((_, observer) => {
+        if (document.querySelector('.plan-drag-stair')) return;
+        observer.disconnect();
+        settled = true;
+        resolve({
+          framesAfterRelease: frames,
+          heldPicture: !!document.querySelector('.held-frame'),
+          newStair: !!document.querySelector('.plan-selection-outline.stair'),
+          upMark: document.querySelector('[data-stair-mark]:not([hidden])')?.textContent,
+        });
+      }).observe(document.querySelector('#viewport')!, { childList: true, subtree: true });
+    });
+  });
+}
+
+interface Drop {
+  framesAfterRelease: number;
+  heldPicture: boolean;
+  newStair: boolean;
+  upMark?: string;
+}
+
+const dropped = (page: Page) =>
+  page.evaluate(() => (window as unknown as { drop: Promise<Drop> }).drop);
+
 test('« Escalier » climbs to the floor above and opens its stairwell there', async ({ page }) => {
   const [x0, z0] = await drawClearRoom(page);
   await page.locator('#level-panel').click();
@@ -382,7 +428,12 @@ test('« Escalier » climbs to the floor above and opens its stairwell there', a
     shiftedOutline!,
   );
   await page.mouse.move(...stairShift, { steps: 4 });
+  await watchDrop(page);
   await page.mouse.up();
+  // The preview outlives the rebuild: it goes only once the new stair is on screen.
+  const atRemoval = await dropped(page);
+  expect(atRemoval.framesAfterRelease).toBeGreaterThan(0);
+  expect(atRemoval).toMatchObject({ heldPicture: false, newStair: true, upMark: 'Monte' });
   expect((await exportedLevel(page)).stairs![0].start[1]).toBeCloseTo(z0 + 1.8, 6);
   // Winders turning left at the top: the stairwell above takes the L.
   await inspector.locator('[name="stairShape"]').selectOption({ label: 'Quart tournant balancé' });
@@ -504,3 +555,62 @@ for (const width of [1280, 1440])
       await page.locator('#site-plot').click();
       await expectBarFits(page, '#site-edit-bar');
     });
+
+test('a double-click ends a chain of walls without closing it', async ({ page }) => {
+  const [x0, z0] = await drawClearRoom(page);
+  // Clear of the room's name, which sits in its middle.
+  const onWall = await pagePoint(page, [x0 + 3.2, z0]);
+  const end = await pagePoint(page, [x0 + 3.2, z0 + 0.8]);
+  await clickPlan(page, onWall);
+  await page.mouse.move(...end, { steps: 4 });
+  await page.mouse.dblclick(...end);
+  await expect(page.locator('#plan-hint')).toContainText('Murs ajoutés');
+  const level = await exportedLevel(page);
+  expect(level.walls).toHaveLength(5);
+  expect(level.rooms).toHaveLength(1);
+  expect(partition(level).end[1]).toBeCloseTo(z0 + 0.8, 6);
+  // While a chain is under way, the hint says how to end it there.
+  const [from, to] = [
+    await pagePoint(page, [x0 + 1, z0]),
+    await pagePoint(page, [x0 + 1, z0 + 0.8]),
+  ];
+  await clickPlan(page, from);
+  await clickPlan(page, to);
+  await expect(page.locator('#plan-hint')).toContainText('Terminer sans fermer');
+});
+
+test('the click that captures the mouse on a tread stays on its floor', async ({ page }) => {
+  const [x0, z0] = await drawClearRoom(page);
+  await page.locator('#level-panel').click();
+  const inspector = page.locator('#plan-inspector');
+  await inspector.getByRole('button', { name: 'Ajouter un étage au-dessus de la maison' }).click();
+  await inspector.getByLabel('Hauteur du sol').fill('270');
+  await inspector.getByLabel('Hauteur du sol').press('Tab');
+  await expect(inspector.getByLabel('Hauteur du sol')).toHaveValue('270');
+  await page.locator('[data-floor-direction=down]').click();
+  await expect(page.locator('#header-level')).toHaveText('Rez-de-chaussée');
+  // A flight across the room, ahead of the visit's start, which faces +z.
+  await page.locator('#wall-tool').click();
+  const foot = await pagePoint(page, [x0 + 0.3, z0 + 2.4]);
+  await page.locator('#place-stair').click();
+  await clickPlan(page, foot);
+  await expect(inspector.getByRole('heading')).toHaveText('Escalier');
+
+  // Seated eyes: the level gaze meets the treads ahead.
+  await page.locator('#tool-navigation').click();
+  await page.locator('#eye-height').selectOption('1.15');
+  await page.locator('#close-navigation').click();
+  await page.getByRole('button', { name: 'Visite', exact: true }).click();
+  await page.locator('#capture-mouse').click();
+  await expect(page.locator('#stair-prompt')).toBeVisible();
+  // Whatever that button obtained, the next press starts with a free mouse.
+  await page.evaluate(() => document.exitPointerLock());
+  await expect.poll(() => page.evaluate(() => !document.pointerLockElement)).toBe(true);
+  const box = (await page.locator('#scene').boundingBox())!;
+  await clickPlan(page, [box.x + box.width * 0.3, box.y + box.height * 0.35]);
+  await expect(page.locator('#header-level')).toHaveText('Rez-de-chaussée');
+  // The aim was on the flight all along: E takes it.
+  await page.locator('#scene').focus();
+  await page.keyboard.press('KeyE');
+  await expect(page.locator('#header-level')).toHaveText('Étage 1');
+});

@@ -127,3 +127,31 @@ test('the first closed chain moves the start into its room even around the place
   const level = addWallChain(empty, around, true, 0.2);
   assert.deepEqual(level.spawn.position, level.rooms[0].viewpoint);
 });
+
+test('the last corner attracts the pointer, so a double-click on it adds no sliver of wall', () => {
+  const options = { angle: true, grid: true, tolerance: 0.15 };
+  // Without it, the 45° and 5 cm steps would put a new corner 5 to 10 cm away.
+  assert.deepEqual(snapDraftPoint([], [2.08, 1.04], { ...options, last: [2, 1] }), {
+    point: [2, 1],
+    kind: 'free',
+  });
+  assert.deepEqual(snapDraftPoint([], [2.4, 1], { ...options, last: [2, 1] }).point, [2.4, 1]);
+});
+
+test('a chain ended open leaves a stub partition and no new room', () => {
+  const house = addWallChain(empty, box, true, 0.2);
+  const level = addWallChain(
+    house,
+    [
+      [2.65, 1],
+      [2.65, 2.4],
+    ],
+    false,
+    0.1,
+  );
+  assert.equal(level.walls.length, house.walls.length + 1);
+  assert.deepEqual(
+    level.rooms.map((r) => r.id),
+    house.rooms.map((r) => r.id),
+  );
+});

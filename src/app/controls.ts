@@ -34,6 +34,7 @@ import {
   setWallType,
   startNewHouse,
   toggleWallGrid,
+  wallDoubleClick,
   wallToolKey,
 } from './wallDrawing';
 import { downloadProject, importProject, openRemoveProject } from './projectLibrary';
@@ -354,6 +355,7 @@ export function wireViewportControls() {
         dialog.close();
     }
   });
+  viewer.canvas.addEventListener('dblclick', wallDoubleClick);
   document.addEventListener(
     'keydown',
     (event) => {

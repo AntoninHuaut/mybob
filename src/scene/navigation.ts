@@ -2,7 +2,13 @@ import { VISITOR_CLEARANCE } from '../model/visitor';
 import { Plane } from '@babylonjs/core/Maths/math.plane';
 import type { UniversalCamera } from '@babylonjs/core/Cameras/universalCamera';
 import type { Level, Point2, ProjectSite, Wall } from '../model/types';
-import { bounds, floorElevationAt, pointInPolygon } from '../model/geometry';
+import {
+  bounds,
+  distanceToPolygonBoundary,
+  floorElevationAt,
+  pointInPolygon,
+} from '../model/geometry';
+import { stairFootprint } from '../model/stairGeometry';
 import { ELLIPSOID_HALF_HEIGHT } from './walkCamera';
 import type { Scene } from '@babylonjs/core/scene';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
@@ -42,10 +48,20 @@ function distanceToWall(point: Point2, wall: Pick<Wall, 'start' | 'end'>) {
   return Math.hypot(point[0] - wall.start[0] - t * dx, point[1] - wall.start[1] - t * dz);
 }
 
-/** Pick a clear floor location, never the footprint of a wall or a doorway. */
+/** Inside a plan polygon, or closer to it than a visitor's clearance. */
+const touches = (point: Point2, polygon: Point2[]) =>
+  pointInPolygon(point, polygon) ||
+  distanceToPolygonBoundary(point, polygon) <= VISITOR_CLEARANCE;
+
+/**
+ * Pick a clear floor location, never the footprint of a wall or a doorway, nor a stairwell
+ * (nothing to stand on) or a flight (inside its treads).
+ */
 export function isVisitDestination(level: Level, point: Point2) {
   return (
     point.every(Number.isFinite) &&
+    !(level.floorVoids ?? []).some((hole) => touches(point, hole)) &&
+    !(level.stairs ?? []).some((stair) => touches(point, stairFootprint(stair))) &&
     pointInPolygon(point, level.outline) &&
     level.rooms.some((room) => pointInPolygon(point, room.polygon)) &&
     level.walls.every(

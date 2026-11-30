@@ -210,3 +210,34 @@ test('the overview asks for every cutaway state’s programs before the first on
   linked = true;
   await viewer.whenReady();
 });
+
+test('a held picture survives a rebuild: no overlay, dropped once the new scene is drawn', async (t) => {
+  const { viewer, loop } = await setup(t);
+  const { validateProject } = await import('../src/model/validate');
+  const project = validateProject(
+    JSON.parse(
+      await readFile(new URL('../public/projects/studio-demo.json', import.meta.url), 'utf8'),
+    ),
+  );
+  const overlay: boolean[] = [];
+  viewer.onPreparing = (active) => overlay.push(active);
+  const copies = () => document.querySelectorAll('.held-frame').length;
+  let dropped = 0;
+  viewer.holdImage(() => dropped++);
+  viewer.load(project);
+  const rebuilt = viewer.scene;
+  let drawn = 0;
+  rebuilt.onAfterRenderObservable.add(() => drawn++);
+  // The first turn of the loop starts the preparation, whose images stay under the copy.
+  loop();
+  assert.deepEqual([copies(), dropped], [1, 0]);
+  await viewer.whenReady();
+  assert.deepEqual([copies(), dropped], [1, 0], 'warm-up images do not count');
+  assert.ok(!overlay.includes(true), 'the opaque overlay would hide the held picture');
+  const warmUp = drawn;
+  loop();
+  assert.deepEqual([copies(), dropped], [1, 0]);
+  loop();
+  assert.equal(drawn, warmUp + 2);
+  assert.deepEqual([copies(), dropped], [0, 1]);
+});

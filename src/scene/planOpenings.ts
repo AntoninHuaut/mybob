@@ -6,9 +6,10 @@ import type { LinesMesh } from '@babylonjs/core/Meshes/linesMesh';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import type { Scene } from '@babylonjs/core/scene';
-import type { Level, Opening, Point2, Wall } from '../model/types';
+import type { Level, Opening, Point2, Stair, Wall } from '../model/types';
 import { headroom } from '../model/ceiling';
 import { alongWall, wallLength, wallSections } from '../model/geometry';
+import { stairLayout } from '../model/stairGeometry';
 
 /** The cut face sits just under the clip plane so the two never z-fight. */
 export const CAP_TOP_INSET = 0.018;
@@ -85,6 +86,35 @@ export function openingSymbol(wall: Wall, opening: Opening): Point2[][] {
       return lines;
     }
   }
+}
+
+/** Length of the arrow's barbs, along the walking line, in metres. */
+const ARROW = 0.2;
+/** How far behind the foot « Monte » stands, clear of the first tread. */
+const FOOT_LABEL = 0.25;
+
+/**
+ * The conventional plan symbol of a flight: its walking line with an arrow pointing up the
+ * climb, and where « Monte » stands behind the foot.
+ */
+export function stairMarker(stair: Stair): { lines: Point2[][]; label: Point2 } {
+  const { line } = stairLayout(stair);
+  const unit = (a: Point2, b: Point2): [Point2, number] => {
+    const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    return [[(b[0] - a[0]) / length, (b[1] - a[1]) / length], length];
+  };
+  const tip = line[line.length - 1];
+  const [d, length] = unit(line[line.length - 2], tip);
+  const size = Math.min(ARROW, length / 2);
+  const barb = (side: 1 | -1): Point2 => [
+    tip[0] - d[0] * size - side * d[1] * size * 0.55,
+    tip[1] - d[1] * size + side * d[0] * size * 0.55,
+  ];
+  const [first] = unit(line[0], line[1]);
+  return {
+    lines: [line, [barb(1), tip, barb(-1)]],
+    label: [line[0][0] - first[0] * FOOT_LABEL, line[0][1] - first[1] * FOOT_LABEL],
+  };
 }
 
 /** A polyline cut into dashes of `DASH` metres, the pattern running on across its corners. */
@@ -197,6 +227,16 @@ export function buildPlanOpenings(scene: Scene, level: Level): PlanOpenings {
       mesh.setEnabled(false);
       meshes.push(mesh);
     }
+  }
+  for (const stair of level.stairs ?? []) {
+    const lines = stairMarker(stair).lines.map((line) => line.map(([x, z]) => new Vector3(x, 0, z)));
+    const mesh = CreateLineSystem(`plan-stair:${stair.id}`, { lines }, scene);
+    mesh.color = Color3.FromHexString('#1f3a2b');
+    mesh.isPickable = false;
+    mesh.checkCollisions = false;
+    mesh.metadata = { kind: 'plan-stair', id: stair.id };
+    mesh.setEnabled(false);
+    meshes.push(mesh);
   }
   // Under sloping ceilings, a dashed line marks where the ceiling crosses 1.80 m.
   for (const room of level.rooms) {

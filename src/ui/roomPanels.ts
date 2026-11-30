@@ -26,6 +26,9 @@ export const roomArea = (room: Room, level: Level) => room.planArea ?? habitable
 export const hasSurfaceDifference = (room: Room, level: Level) =>
   room.planArea !== undefined && Math.abs(habitableArea(room, level) - room.planArea) > 0.1;
 
+/** What the plan writes at the foot of a flight. */
+export const STAIR_UP = 'Monte';
+
 export function roomRowsHtml(
   level: Level,
   selectedId: string | undefined,
@@ -77,12 +80,17 @@ export function roomHeightHtml(room: Room, level: Level): string {
 }
 
 export function sceneLabelsHtml(level: Level, selectedId: string | undefined): string {
-  return level.rooms
+  const rooms = level.rooms
     .map(
       (r) =>
         `<button class="scene-label${r.id === selectedId ? ' selected' : ''}" data-label="${esc(r.id)}"><span>${esc(r.name)}</span><small>${area(level.ceilingSlopes?.length ? habitableArea(r, level) : roomArea(r, level))}</small></button>`,
     )
     .join('');
+  // The foot of each flight's walking line, shown in Plan only.
+  const stairs = (level.stairs ?? [])
+    .map((s) => `<span class="stair-mark" data-stair-mark="${esc(s.id)}" hidden>${STAIR_UP}</span>`)
+    .join('');
+  return rooms + stairs;
 }
 
 /**

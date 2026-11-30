@@ -11,6 +11,8 @@ export interface PlanHintState {
   corners: number;
   /** What a click of the wall tool would do here: close the outline or end on a wall. */
   target?: 'close' | 'join';
+  /** A wall length is being typed: Enter places it. */
+  typing?: boolean;
   selection?: 'wall' | 'room' | 'opening' | 'level' | 'stair';
   /** The armed opening type, with its article: « la baie vitrée ». */
   openingNoun?: string;
@@ -73,7 +75,7 @@ export function planHint(state: PlanHintState): PlanHint {
     return {
       text: `Cliquez l’angle suivant ou tapez une longueur en centimètres. ${ending}`,
       keys: [
-        ['Entrée', 'Valider'],
+        ['Entrée', state.corners >= 2 && !state.typing ? 'Terminer sans fermer' : 'Valider'],
         ['Maj', 'Angle libre'],
         ['⌫', 'Retirer l’angle'],
         ['Échap', 'Abandonner'],

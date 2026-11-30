@@ -1,6 +1,6 @@
 import { userMessage } from '../errorMessage';
 import type { DormerChange } from '../model/roofDormer';
-import { ROOF_TYPES, type RoofSettings } from '../model/roofGenerate';
+import { eaveSlopesCeiling, ROOF_TYPES, type RoofSettings } from '../model/roofGenerate';
 import type { RoofWindow } from '../model/types';
 import { escapeHtml } from './format';
 
@@ -32,6 +32,8 @@ export type RoofPanel =
   | {
       kind: 'roof';
       settings: RoofSettings;
+      /** Height of the top level's ceiling above the ground floor, in metres. */
+      ceiling: number;
       exists: boolean;
       wings: number;
       place: RoofPlace;
@@ -120,6 +122,7 @@ export class RoofInspector {
       if (window) window.checked = panel.dormer.window;
     } else {
       const settings = panel.exists ? panel.settings : this.draft!;
+      this.showNoSlope(panel, settings);
       set('type', settings.type);
       set('pitch', String(settings.pitch));
       set('ridge', settings.ridge);
@@ -131,6 +134,11 @@ export class RoofInspector {
           .querySelector(`[data-action="place-${place}"]`)
           ?.setAttribute('aria-pressed', String(panel.place === place));
     }
+  }
+
+  private showNoSlope(panel: { ceiling: number }, settings: RoofSettings) {
+    const line = this.root.querySelector<HTMLElement>('[data-no-slope]');
+    if (line) line.hidden = eaveSlopesCeiling(settings.eave, panel.ceiling);
   }
 
   private attempt(action: () => void) {
@@ -173,8 +181,10 @@ export class RoofInspector {
           : name === 'eave' || name === 'eaveOverhang' || name === 'gableOverhang'
             ? { [name]: Number(value) / 100 }
             : { [name]: value };
-      if (!panel.exists) this.draft = { ...this.draft!, ...change };
-      else this.host.onSettings({ ...panel.settings, ...change });
+      if (!panel.exists) {
+        this.draft = { ...this.draft!, ...change };
+        this.showNoSlope(panel, this.draft);
+      } else this.host.onSettings({ ...panel.settings, ...change });
     });
   }
 }
@@ -192,7 +202,7 @@ function html(panel: RoofPanel) {
   const place = panel.exists
     ? `<p class="plan-inspector-value">Un clic sur un pan place :</p><div class="plan-inspector-choice" role="group" aria-label="Un clic sur un pan place"><button type="button" data-action="place-window" aria-pressed="${panel.place === 'window'}">Fenêtre de toit</button><button type="button" data-action="place-dormer" aria-pressed="${panel.place === 'dormer'}">Lucarne</button></div>`
     : '';
-  return `<form class="plan-inspector-form"><h2>Toit</h2>${place}<label>Type<select name="type">${options(Object.entries(ROOF_TYPES), panel.settings.type)}</select></label><label>Pente<span class="plan-inspector-unit"><input name="pitch" type="number" min="5" max="60" step="1"><span>°</span></span></label><label>Faîtage<select name="ridge">${options(RIDGES, panel.settings.ridge)}</select></label><label>Hauteur de l’égout<span class="plan-inspector-unit"><input name="eave" type="number" min="50" step="1"><span>cm</span></span></label><label>Débord côté gouttière<span class="plan-inspector-unit"><input name="eaveOverhang" type="number" min="0" step="1"><span>cm</span></span></label><label>Débord sur pignons<span class="plan-inspector-unit"><input name="gableOverhang" type="number" min="0" step="1"><span>cm</span></span></label>${note}<p role="alert" class="plan-inspector-error"></p>${
+  return `<form class="plan-inspector-form"><h2>Toit</h2>${place}<label>Type<select name="type">${options(Object.entries(ROOF_TYPES), panel.settings.type)}</select></label><label>Pente<span class="plan-inspector-unit"><input name="pitch" type="number" min="5" max="60" step="1"><span>°</span></span></label><label>Faîtage<select name="ridge">${options(RIDGES, panel.settings.ridge)}</select></label><label>Hauteur de l’égout (bas du toit)<span class="plan-inspector-unit"><input name="eave" type="number" min="50" step="1"><span>cm</span></span></label><p class="plan-inspector-value" data-no-slope>Pas de rampant intérieur : égout au niveau du plafond</p><label>Débord côté gouttière<span class="plan-inspector-unit"><input name="eaveOverhang" type="number" min="0" step="1"><span>cm</span></span></label><label>Débord sur pignons<span class="plan-inspector-unit"><input name="gableOverhang" type="number" min="0" step="1"><span>cm</span></span></label>${note}<p role="alert" class="plan-inspector-error"></p>${
     panel.exists
       ? `<button type="button" class="text-button" data-action="delete-roof">Supprimer le toit</button>`
       : `<button type="button" class="primary-button" data-action="add-roof">Ajouter un toit</button>`

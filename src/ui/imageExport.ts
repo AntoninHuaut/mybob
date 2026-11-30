@@ -1,6 +1,8 @@
 import type { HouseViewer } from '../scene/viewer';
 import { bounds, polygonArea } from '../model/geometry';
 import { layoutLabels, type LabelBox, type LabelRect } from './labelLayout';
+import { STAIR_UP } from './roomPanels';
+import { stairMarker } from '../scene/planOpenings';
 
 export interface SceneImageOptions {
   labels: boolean;
@@ -121,6 +123,11 @@ export async function exportSceneImage(
         );
     }
   }
+  if (viewer.mode === 'plan')
+    for (const stair of viewer.level.stairs ?? []) {
+      const p = project(stairMarker(stair).label, 0.04);
+      if (p.visible) obstacles.push(tag(STAIR_UP, p.x, p.y));
+    }
   if (options.labels && viewer.mode !== 'walk') {
     context.font = '600 13px sans-serif';
     const texts = new Map<string, string>();

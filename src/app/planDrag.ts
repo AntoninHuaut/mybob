@@ -35,6 +35,8 @@ interface Preview {
 let drag: Drag | undefined;
 let preview: Preview | undefined;
 let pointer: Point2 | undefined;
+/** The released drag's preview, kept until the plan its edit rebuilt is on screen. */
+let held: string | undefined;
 
 export const dragging = () => !!drag;
 
@@ -162,6 +164,20 @@ export function moveDrag(at: Point2, event: PointerEvent, tolerance: number) {
   }
 }
 
+/**
+ * Keeps the preview, and the picture under it, on screen until the rebuilt plan has drawn:
+ * saving the edit reloads the whole scene. Call before `endDrag`; `redraw` replaces the
+ * preview with the overlay of the new plan, and the returned function does it at once.
+ */
+export function holdDragPreview(redraw: () => void): () => void {
+  if (!preview?.apply) return () => {};
+  held = dragSvg();
+  return app.viewer.holdImage(() => {
+    held = undefined;
+    redraw();
+  });
+}
+
 /** Ends the drag: the edit of the last preview, if it was valid, is the one to save. */
 export function endDrag(): ((level: Level) => Level) | undefined {
   if (!drag) return;
@@ -259,6 +275,8 @@ function dragSvg() {
   return html;
 }
 
+/** What the overlay shows instead of the selection: the drag, or the one just released. */
 export function renderDrag() {
+  if (held !== undefined && !preview) return held;
   return drag ? dragSvg() : undefined;
 }
