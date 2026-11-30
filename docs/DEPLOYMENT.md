@@ -19,6 +19,8 @@ pnpm run build:private
 
 The output of `build:private` must never be published on a public site. `pnpm run check:public` rejects it.
 
+The private mode reads `private-*.json` from `public/projects`, or from the folder named by `MYBOB_PRIVATE_DIR` when set: a separate private repository can hold the plans and use this one as a submodule (`MYBOB_PRIVATE_DIR=../projects pnpm run dev:private`). The dev server serves those files and `build:private` copies them to `projects/` in its output; `check:public` and `backup:private` still look in `public/projects` only.
+
 ## GitHub Actions CI
 
 Every change goes through a `<type>/<slug>` branch and a PR to `main`; commit conventions are in [AGENTS.md](../AGENTS.md). No direct push nor merge with remote CI pending or failing. Local tests do not replace the checks of the PR's latest commit. The owner authorises GitHub auto-merge once required checks are green: enable it for completed, validated changes, without asking permission again for each PR. Cloudflare must only receive the production branch after this validation; its build pipelines stay technically independent of GitHub Actions.
