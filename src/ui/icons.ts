@@ -22,6 +22,7 @@ const paths: Record<string, string> = {
   export: '<path d="M12 3v13m-5-5 5 5 5-5M4 14v6h16v-6"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>',
   bulb: '<path d="M9 18h6m-5 3h4M8 14a6 6 0 1 1 8 0c-1.5 1.2-1 3-1 4H9c0-1 .5-2.8-1-4Z"/>',
+  flue: '<path d="M9 21V8h6v13M8 8h8M10 5c0-1.5 2-1.5 2-3m2 3c0-1.5 2-1.5 2-3M4 21h16"/>',
   roof: '<path d="m3 12 9-8 9 8M5 10v9h14v-9M9 15h6"/>',
   ruler: '<path d="m3 16 13-13 5 5L8 21Z"/><path d="m7 12 3 3m1-7 3 3m1-7 3 3"/>',
   label: '<path d="M20 13 11 22l-9-9V2h11l9 9Z"/><circle cx="7" cy="7" r="1"/>',
@@ -47,7 +48,6 @@ const paths: Record<string, string> = {
   trash: '<path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/>',
   pointer: '<path d="M5 3 19 12l-6 1.5L10 20Z"/>',
   wall: '<path d="M3 5h18v5H3Zm0 9h18v5H3Z"/>',
-  flue: '<path d="M10 21V9h4v12M8 9h8M12 6c-1-1 1-2 0-3"/>',
   undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/>',
   redo: '<path d="m15 14 5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h3"/>',
 };
