@@ -503,6 +503,8 @@
   pointer-events: auto;
 }
 .floor-navigation-name {
+  min-width: 0;
+  max-width: 18em;
   overflow: hidden;
   padding: 0 6px;
   color: var(--green);
@@ -699,7 +701,8 @@
   opacity: 0.4;
   cursor: default;
 }
-.plan-edit-bar button[aria-pressed='true'] {
+.plan-edit-bar button[aria-pressed='true'],
+.plan-edit-bar button[aria-pressed='true']:hover:not(:disabled) {
   background: #2f5a3a;
   color: #f4faed;
 }
