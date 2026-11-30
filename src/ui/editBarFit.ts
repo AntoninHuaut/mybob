@@ -1,17 +1,13 @@
 /**
  * Edit bars (« Modifier le plan », « Modifier l’extérieur ») keep one row of tools. When their
  * labels do not fit the room the bar actually has, every tool shows its icon and key chip
- * only, options show a shorter word, and the full label moves to `title` and `aria-label`.
+ * only, inline options show a shorter word, and the full label moves to `title` and
+ * `aria-label`. The plan bar's options row (`ui/planToolOptions.ts`) is not fitted: it keeps
+ * its text labels.
  */
 
 /** Shorter words an option shows in a compact bar; its tool already says the rest. */
 const SHORT_OPTION_LABELS: Record<string, string> = {
-  Porte: 'Simple',
-  'Porte double': 'Double',
-  'Porte de garage': 'Garage',
-  'Mur extérieur 20 cm': 'Extérieur',
-  'Cloison 10 cm': 'Cloison',
-  'Grille 5 cm': 'Grille',
   'Clôture grillage': 'Grillage',
   'Clôture à lames': 'Lames',
 };

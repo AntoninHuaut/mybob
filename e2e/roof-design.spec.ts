@@ -59,9 +59,13 @@ test('« Lucarne » places a dormer with its façade wall, window and flat ceili
   const onSlope = await pagePoint(page, [x0 + 2.1, z0 + 0.8]);
   const panel = page.locator('#roof-inspector');
   const hint = page.locator('#plan-hint');
-  const dormerMode = panel.getByRole('button', { name: 'Lucarne', exact: true });
+  // What a click places is the « Toit » tool's choice, in the row under the bar.
+  const dormerMode = page
+    .locator('#plan-tool-options')
+    .getByRole('button', { name: 'Lucarne', exact: true });
 
   await page.locator('#roof-tool').click();
+  await expect(dormerMode).toBeDisabled();
   // A dormer lights an attic: the eave comes down below the ceiling first.
   await panel.getByLabel('Pente').fill('45');
   await panel.getByLabel('Pente').press('Tab');

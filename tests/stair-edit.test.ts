@@ -36,6 +36,19 @@ const withGround = (p: HouseProject, level: Level) => ({
   levels: [level, ...p.levels.slice(1)],
 });
 
+test('« Quart tournant » places a balanced flight turning left at the top', () => {
+  const project = twoLevels();
+  const rise = project.levels[1].elevation;
+  const level = placeStair(ground(project), [1, 1], rise, 's', 'quarter');
+  const [stair] = level.stairs!;
+  assert.deepEqual(stair.quarterTurn, { kind: 'winders', side: 'left', at: 'top' });
+  assert.equal(stair.steps, Math.ceil(rise / 0.18));
+  assert.deepEqual(
+    placeStair(ground(project), [1, 1], rise, 's', 'straight').stairs![0].quarterTurn,
+    undefined,
+  );
+});
+
 test('a placed flight climbs to the level above in 18 cm risers and 25 cm goings', () => {
   const project = twoLevels();
   const rise = project.levels[1].elevation;
