@@ -34,7 +34,13 @@ export class StairNavigation {
 
   private mount(project: HouseProject, level: Level): void {
     this.container.replaceChildren();
-    if (this.floorContainer !== this.container) this.floorContainer.replaceChildren();
+    if (this.floorContainer !== this.container) {
+      const name = this.floorContainer.ownerDocument.createElement('span');
+      name.className = 'floor-navigation-name';
+      name.textContent = level.name;
+      name.title = level.name;
+      this.floorContainer.replaceChildren(name);
+    }
     this.buttons = [];
     const add = (
       target: Level,
@@ -46,7 +52,8 @@ export class StairNavigation {
       const element = this.container.ownerDocument.createElement('button');
       element.type = 'button';
       element.className = physical ? 'stair-level-button' : 'floor-level-button';
-      element.hidden = true;
+      element.hidden = physical || this.floorContainer === this.container;
+      if (!physical) element.dataset.floorDirection = direction;
       element.title = physical
         ? `${direction === 'up' ? 'Monter' : 'Descendre'} vers ${target.name}`
         : `Voir ${target.name}`;
@@ -100,7 +107,8 @@ export class StairNavigation {
     const becameVisible = visible && !this.visible;
     this.visible = visible;
     setHidden(this.container, !visible);
-    setHidden(this.floorContainer, !visible);
+    if (this.floorContainer !== this.container)
+      setHidden(this.floorContainer, !this.buttons.some((button) => !button.physical));
     if (!visible || (!changed && !cameraMoved && !becameVisible)) return;
     const projectPoint = this.buttons.some((button) => button.physical)
       ? viewer.projector()

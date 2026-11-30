@@ -422,31 +422,6 @@ button svg {
 .level-section > .eyebrow {
   padding: 0 7px;
 }
-.level-selector {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  margin: 11px 7px 9px;
-  color: #4d6b44;
-}
-.level-selector select {
-  flex: 1;
-  min-width: 0;
-  min-height: 32px;
-  appearance: none;
-  border: 0;
-  background: transparent;
-  padding: 4px 0;
-  font-size: 13px;
-  cursor: pointer;
-}
-.level-dot {
-  height: 6px;
-  width: 6px;
-  margin-right: 5px;
-  background: #739967;
-  border-radius: 50%;
-}
 .room-list {
   display: flex;
   flex-direction: column;

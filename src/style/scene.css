@@ -63,6 +63,12 @@
   margin: 0;
   max-width: 330px;
 }
+.view-controls {
+  display: grid;
+  justify-items: start;
+  min-width: 0;
+  gap: 6px;
+}
 .view-switch {
   display: flex;
   align-items: center;
@@ -487,14 +493,29 @@
 }
 .floor-navigation {
   display: inline-flex;
-  gap: 4px;
-  flex-shrink: 0;
+  align-items: center;
+  gap: 3px;
+  max-width: 100%;
+  padding: 3px;
+  border: 1px solid #d2ddc9;
+  border-radius: 8px;
+  background: #fcfef8ed;
+  pointer-events: auto;
+}
+.floor-navigation-name {
+  overflow: hidden;
+  padding: 0 6px;
+  color: var(--green);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .floor-level-button {
   display: grid;
   place-items: center;
-  width: 28px;
-  height: 30px;
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
   padding: 0;
   border-radius: 5px;
   color: var(--green);
@@ -635,6 +656,9 @@
   gap: 6px;
   max-width: calc(100% - 110px);
   pointer-events: none;
+}
+.viewport:has(#floor-navigation:not([hidden])) .plan-edit-stack {
+  top: 122px;
 }
 .plan-edit-stack > * {
   pointer-events: auto;

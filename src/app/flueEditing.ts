@@ -131,20 +131,27 @@ export function syncFlueEditing() {
 
 export function renderFlueEditing() {
   const svg = el('#flue-draft');
-  const project = currentProject();
-  svg.toggleAttribute('hidden', !project);
-  if (!project) return;
   const level = app.viewer.level;
+  const flues = app.viewer.mode === 'plan' ? fluesThrough(app.current, level) : [];
+  svg.toggleAttribute('hidden', !flues.length);
+  if (!flues.length) return;
   const projectPoint = app.viewer.projector();
-  svg.innerHTML = fluesThrough(project, level)
+  svg.innerHTML = flues
     .map((flue) => {
-      const points = flueSquare(flue.position, flueWidthOn(flue, level))
+      const outline = active && flue.id === selected ? 'plan-selection-outline' : 'plan-handle';
+      if (flue.levelId === level.id) {
+        const centre = projectPoint(flue.position, 0);
+        const edge = projectPoint([flue.position[0] + flue.diameter / 2, flue.position[1]], 0);
+        const radius = Math.max(4, Math.hypot(centre.x - edge.x, centre.y - edge.y));
+        return `<circle class="${outline}" cx="${centre.x}" cy="${centre.y}" r="${radius}"/>`;
+      }
+      const points = flueSquare(flue.position, flue.casing)
         .map((point) => {
           const { x, y } = projectPoint(point, 0);
           return `${x},${y}`;
         })
         .join(' ');
-      return `<polygon class="${flue.id === selected ? 'plan-selection-outline' : 'plan-handle'}" points="${points}"/>`;
+      return `<polygon class="${outline}" points="${points}"/>`;
     })
     .join('');
 }

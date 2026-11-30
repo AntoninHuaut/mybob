@@ -195,7 +195,7 @@ test('fallback buttons to both adjacent floors remain separate on a middle level
   assert.ok(buttons.every((button) => button.style.left === ''));
 });
 
-test('stairless level actions mount beside the selector instead of over the living room', () => {
+test('stairless level actions stay available in the viewport controls in all views', () => {
   const { project, ground, view, window, container } = setup();
   ground.stairs = [];
   const sidebar = window.document.createElement('div');
@@ -214,9 +214,9 @@ test('stairless level actions mount beside the selector instead of over the livi
   assert.deepEqual(visits, ['upper']);
   view.mode = 'walk';
   navigation.update(project, view, false);
-  assert.equal(sidebar.hidden, true);
+  assert.equal(sidebar.hidden, false);
   button.click();
-  assert.deepEqual(visits, ['upper']);
+  assert.deepEqual(visits, ['upper', 'upper']);
 });
 
 test('menu shortcuts remain available in both directions when a physical stair is modelled', () => {

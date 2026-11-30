@@ -60,7 +60,7 @@ import { render as renderWallDraft, wallToolActive } from './app/wallDrawing';
 import { wireNavigationControls, wireProjectControls, wireViewportControls } from './app/controls';
 import { renderPlanSelection } from './app/planSelection';
 import { renderRoofEditing, roofToolActive } from './app/roofEditing';
-import { flueToolActive, renderFlueEditing } from './app/flueEditing';
+import { renderFlueEditing } from './app/flueEditing';
 import { renderSiteEdit, siteEditOpen } from './app/siteEditing';
 
 /*
@@ -221,7 +221,7 @@ function wireViewer(viewer: HouseViewer) {
     if (frame.cameraMoved !== false) renderPlanSelection();
     if (wallToolActive() && frame.cameraMoved !== false) renderWallDraft();
     if (roofToolActive() && frame.cameraMoved !== false) renderRoofEditing();
-    if (flueToolActive() && frame.cameraMoved !== false) renderFlueEditing();
+    if (frame.cameraMoved !== false) renderFlueEditing();
     if (siteEditOpen() && frame.cameraMoved !== false) renderSiteEdit();
   };
 }

@@ -166,7 +166,7 @@ test('changing level keeps the project received by link, without going back to t
     );
 
     // The pack renumbers level identifiers: the label, however, is kept.
-    await received.locator('#level-select').selectOption({ label: 'Étage du lien' });
+    await received.getByRole('button', { name: 'Voir Étage du lien' }).click();
 
     // The received project is not in the project list: reloading it by its
     // identifier fell back to the demonstration.
