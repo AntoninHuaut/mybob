@@ -20,7 +20,7 @@ import {
   updateRoom,
 } from '../src/model/planEdit';
 import type { Level } from '../src/model/types';
-import { addWallChain, emptyHouse } from '../src/model/wallDraft';
+import { addRoomBoundary, addWallChain, emptyHouse } from '../src/model/wallDraft';
 
 // 4 × 3 m clear inside 0.20 m walls, split by a 0.10 m partition 1.5 m from the left face.
 function house(): Level {
@@ -63,6 +63,16 @@ test('a click picks an opening before its wall, a wall before a room, and nothin
   assert.deepEqual(pickPlan(level, [1.58, 2.5], 0.05), { kind: 'wall', id: 'wall-5' });
   assert.deepEqual(pickPlan(level, [3, 1.5], 0.05), { kind: 'room', id: rightRoom(level).id });
   assert.equal(pickPlan(level, [8, 6], 0.05), undefined);
+});
+
+test('a click near a room boundary picks it before the rooms it divides', () => {
+  const level = addRoomBoundary(house(), [
+    [3, -0.1],
+    [3, 3.1],
+  ]);
+  const [boundary] = level.roomBoundaries!;
+  assert.deepEqual(pickPlan(level, [3.03, 0.6], 0.05), { kind: 'boundary', id: boundary.id });
+  assert.equal(pickPlan(level, [3.2, 0.6], 0.05)?.kind, 'room');
 });
 
 test('a thicker partition shrinks both rooms it separates and keeps their identity', () => {

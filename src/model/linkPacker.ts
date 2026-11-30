@@ -54,7 +54,7 @@ export interface UnpackedShare {
  * (openings without a leaf). Revision 16: quarter-turn stairs. Revision 17: the extent of a
  * sloping ceiling part. Revision 19: rooms without viewpoint (entirely under 1.80 m).
  */
-export const LINK_PACK_VERSION = 19;
+export const LINK_PACK_VERSION = 20;
 
 const TURN_KINDS: QuarterTurn['kind'][] = ['winders', 'landing'];
 const TURN_SIDES: QuarterTurn['side'][] = ['left', 'right'];
@@ -489,6 +489,12 @@ export function packShareDocument(document: ShareDocument): Uint8Array {
     const voids = level.floorVoids ?? [];
     packer.u(voids.length);
     for (const floorVoid of voids) packer.polygon(floorVoid);
+    const boundaries = level.roomBoundaries ?? [];
+    packer.u(boundaries.length);
+    for (const boundary of boundaries) {
+      packer.point(boundary.start);
+      packer.point(boundary.end);
+    }
     packer.u(level.lights.length);
     for (const light of level.lights) {
       packer.point(light.position);
@@ -871,6 +877,16 @@ export function unpackShareDocument(data: Uint8Array): ShareDocument {
     if (voidCount) {
       level.floorVoids = [];
       for (let v = 0; v < voidCount; v++) level.floorVoids.push(reader.polygon());
+    }
+    const boundaryCount = version >= 20 ? reader.count(200) : 0;
+    if (boundaryCount) {
+      level.roomBoundaries = [];
+      for (let b = 0; b < boundaryCount; b++)
+        level.roomBoundaries.push({
+          id: `separation-${l}-${b}`,
+          start: reader.point(),
+          end: reader.point(),
+        });
     }
     const lightCount = reader.count(500);
     for (let li = 0; li < lightCount; li++) {

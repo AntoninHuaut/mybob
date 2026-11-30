@@ -11,7 +11,8 @@ export type PlanSelection =
   | { kind: 'wall'; id: string }
   | { kind: 'room'; id: string }
   | { kind: 'opening'; wallId: string; id: string }
-  | { kind: 'stair'; id: string };
+  | { kind: 'stair'; id: string }
+  | { kind: 'boundary'; id: string };
 
 /** Position along a wall's axis and distance from it, both in metres. */
 function project(wall: Wall, p: Point2) {
@@ -40,6 +41,11 @@ export function pickPlan(level: Level, p: Point2, tolerance: number): PlanSelect
       ? { kind: 'opening', wallId: wall.id, id: opening.id }
       : { kind: 'wall', id: wall.id };
   }
+  const boundary = (level.roomBoundaries ?? []).find((b) => {
+    const { along, off, length } = project({ ...b, thickness: 0 } as Wall, p);
+    return along >= -tolerance && along <= length + tolerance && off <= tolerance;
+  });
+  if (boundary) return { kind: 'boundary', id: boundary.id };
   const stair = stairAt(level, p);
   if (stair) return { kind: 'stair', id: stair.id };
   const room = level.rooms.find((r) => pointInPolygon(p, r.polygon));

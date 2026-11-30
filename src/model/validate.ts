@@ -472,6 +472,21 @@ export function validateProject(
           );
       }
     }
+    if (l.roomBoundaries !== undefined) {
+      if (!Array.isArray(l.roomBoundaries) || l.roomBoundaries.length > 200)
+        fail(`Séparations de pièces invalides : ${l.id}`);
+      for (const boundary of l.roomBoundaries) {
+        if (!record(boundary)) fail(`Séparation de pièces invalide : ${l.id}`);
+        id(boundary.id);
+        if (
+          !point(boundary.start) ||
+          !point(boundary.end) ||
+          Math.hypot(boundary.end[0] - boundary.start[0], boundary.end[1] - boundary.start[1]) <
+            0.01
+        )
+          fail(`Séparation de pièces invalide : ${boundary.id}`);
+      }
+    }
     if (
       !record(l.spawn) ||
       !point(l.spawn.position) ||

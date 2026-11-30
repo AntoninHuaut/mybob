@@ -27,7 +27,9 @@ const signedArea = (polygon: Point2[]) =>
  * ceiling the viewpoints stand under (flat without one).
  */
 export function deriveRooms(walls: Wall[], previous: Room[], level?: Level): Room[] {
-  const polygons = faces(walls).map(finishedPolygon);
+  // A room boundary divides like a wall without thickness.
+  const boundaries = (level?.roomBoundaries ?? []).map((b) => ({ ...b, thickness: 0 }));
+  const polygons = faces([...walls, ...boundaries]).map(finishedPolygon);
   const wallIds = new Set(walls.map((w) => w.id));
   const pairs = polygons.flatMap((polygon, face) =>
     previous.map((room, index) => ({ face, index, overlap: overlapArea(polygon, room.polygon) })),

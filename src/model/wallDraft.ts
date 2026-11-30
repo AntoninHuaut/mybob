@@ -1,7 +1,7 @@
 import { pointInPolygon, wallLength } from './geometry';
 import { checkJunctionOpening } from './roomPartition';
 import { deriveRooms } from './roomDerivation';
-import type { HouseProject, Level, Point2, Wall } from './types';
+import type { HouseProject, Level, Point2, RoomBoundary, Wall } from './types';
 import { validateProject } from './validate';
 import { enclosure, nextCorner } from './wallChain';
 
@@ -147,6 +147,34 @@ export function addWallChain(
       ? { position: upright, yaw: level.spawn.yaw }
       : level.spawn;
   return { ...level, walls, rooms, outline, spawn };
+}
+
+/** Adds a chain of room boundaries to `level` as one edit, then derives its rooms again. */
+export function addRoomBoundary(level: Level, points: Point2[]): Level {
+  if (points.length < 2) throw new Error('Tracez au moins une séparation.');
+  const ids = new Set((level.roomBoundaries ?? []).map((b) => b.id));
+  const fresh = () => {
+    let n = ids.size + 1;
+    // Identifiers are unique across the project: the level's own prefix keeps them apart.
+    while (ids.has(`${level.id}-separation-${n}`)) n++;
+    ids.add(`${level.id}-separation-${n}`);
+    return `${level.id}-separation-${n}`;
+  };
+  const added = points.slice(1).map((end, i) => ({ id: fresh(), start: points[i], end }));
+  return withBoundaries(level, [...(level.roomBoundaries ?? []), ...added]);
+}
+
+/** Removes a room boundary: the rooms it divided join again. */
+export function removeRoomBoundary(level: Level, id: string): Level {
+  return withBoundaries(
+    level,
+    (level.roomBoundaries ?? []).filter((b) => b.id !== id),
+  );
+}
+
+function withBoundaries(level: Level, roomBoundaries: RoomBoundary[]): Level {
+  const next = { ...level, roomBoundaries };
+  return { ...next, rooms: deriveRooms(level.walls, level.rooms, next) };
 }
 
 /** Distance along `wall` of a point strictly between its ends on its axis, if any. */

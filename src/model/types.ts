@@ -100,6 +100,12 @@ export interface CeilingSlope {
    */
   extent?: Point2[];
 }
+/** A room division without a wall: nothing to see or bump into, only two rooms instead of one. */
+export interface RoomBoundary {
+  id: string;
+  start: Point2;
+  end: Point2;
+}
 export interface Level {
   id: string;
   name: string;
@@ -115,6 +121,8 @@ export interface Level {
   stairs?: Stair[];
   /** Openings in this level's floor and slab, such as the stairwell arriving from below. */
   floorVoids?: Point2[][];
+  /** Lines that divide rooms where no wall stands, such as the edge of an open kitchen. */
+  roomBoundaries?: RoomBoundary[];
   lights: { id: string; position: Point2; provisional?: boolean }[];
   spawn: { position: Point2; yaw: number };
 }

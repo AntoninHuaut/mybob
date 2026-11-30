@@ -194,6 +194,10 @@ export class PlanInspector {
       const stair = level.stairs?.find((s) => s.id === selection.id);
       return stair && { kind: 'stair' as const, stair };
     }
+    if (selection.kind === 'boundary') {
+      const boundary = level.roomBoundaries?.find((b) => b.id === selection.id);
+      return boundary && { kind: 'boundary' as const, boundary };
+    }
     const wall = level.walls.find(
       (w) => w.id === (selection.kind === 'wall' ? selection.id : selection.wallId),
     );
@@ -216,6 +220,11 @@ export class PlanInspector {
         `<label>Hauteur<span class="plan-inspector-unit"><input name="wallHeight" type="number" min="50" max="1000" step="1" placeholder="${centimetres(this.level?.ceilingHeight ?? 2.5)}" value="${target.wall.height === undefined ? '' : centimetres(target.wall.height)}"><span>cm</span></span></label>` +
         `<button type="button" class="text-button" data-action="split" title="Coupe le mur en deux au trait marqué sur le plan, pour en déplacer une partie.">Couper le mur au trait marqué</button>`;
       remove = 'Supprimer le mur (Suppr)';
+    } else if (target.kind === 'boundary') {
+      title = 'Séparation de pièces';
+      body =
+        '<p class="plan-inspector-value">Divise deux pièces sans mur : rien à voir ni à contourner dans la visite.</p>';
+      remove = 'Supprimer la séparation (Suppr)';
     } else if (target.kind === 'stair') {
       const { stair } = target;
       const turn = stair.quarterTurn;
@@ -322,7 +331,7 @@ export class PlanInspector {
         .join('');
       if (areas && areas.innerHTML !== lines) areas.innerHTML = lines;
       if (target.room.planArea !== undefined) write('plan-area', area(target.room.planArea));
-    } else {
+    } else if (target.kind === 'opening') {
       const { opening } = target;
       set('width', centimetres(opening.width));
       set('height', centimetres(opening.height));
@@ -379,7 +388,7 @@ export class PlanInspector {
     }
     const { level, selection } = this;
     const target = level && selection && this.find(level, selection);
-    if (!target || !selection) return;
+    if (!target || !selection || selection.kind === 'boundary') return;
     const error = this.root.querySelector('[role=alert]')!;
     error.textContent = '';
     const name = field.name;

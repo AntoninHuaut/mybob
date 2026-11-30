@@ -39,7 +39,7 @@ export function toolOptionsHtml(): string {
   ).join('');
   const walls = choices(
     'Type de mur',
-    `<button type="button" id="wall-exterior" data-thickness="20" aria-pressed="true">Mur extérieur 20 cm</button><button type="button" id="wall-partition" data-thickness="10" aria-pressed="false">Cloison 10 cm</button>`,
+    `<button type="button" id="wall-exterior" data-thickness="20" aria-pressed="true">Mur extérieur 20 cm</button><button type="button" id="wall-partition" data-thickness="10" aria-pressed="false">Cloison 10 cm</button><button type="button" id="wall-boundary" aria-pressed="false" title="Sépare deux pièces sans mur, comme une cuisine ouverte">Séparation</button>`,
   );
   const stairs = STAIR_SHAPES.map(
     ([shape, label]) =>

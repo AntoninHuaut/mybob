@@ -2,7 +2,13 @@ import { userMessage } from '../errorMessage';
 import type { PlanPointerKind } from '../scene/viewer';
 import type { Point2 } from '../model/types';
 import { nextCorner } from '../model/wallChain';
-import { addWallChain, emptyHouse, snapDraftPoint, type DraftSnap } from '../model/wallDraft';
+import {
+  addRoomBoundary,
+  addWallChain,
+  emptyHouse,
+  snapDraftPoint,
+  type DraftSnap,
+} from '../model/wallDraft';
 import { centimetres } from '../ui/format';
 import { activeButton, el, toast } from './dom';
 import {
@@ -58,20 +64,33 @@ export const wallGridOn = () => grid;
 /** The thickness of the next walls, in metres; the field is in centimetres. */
 const wallThickness = () => el<HTMLInputElement>('#wall-thickness').valueAsNumber / 100;
 
-/** Whether the next walls are façade walls; the thickness field stays free for custom values. */
-let exterior = true;
+type WallType = 'exterior' | 'partition' | 'boundary';
+/** What the next chain draws; the thickness field stays free for custom values. */
+let wallType: WallType = 'exterior';
 
-/** « Mur extérieur 20 cm » or « Cloison 10 cm »: the wall type and its usual thickness. */
-export function setWallType(type: 'exterior' | 'partition') {
-  exterior = type === 'exterior';
-  el<HTMLInputElement>('#wall-thickness').value = exterior ? '20' : '10';
+/**
+ * « Mur extérieur 20 cm », « Cloison 10 cm » or « Séparation »: the wall type and its usual
+ * thickness. A room boundary has none.
+ */
+export function setWallType(type: WallType) {
+  wallType = type;
+  const thickness = el<HTMLInputElement>('#wall-thickness');
+  thickness.disabled = type === 'boundary';
+  if (type !== 'boundary') thickness.value = type === 'exterior' ? '20' : '10';
   render();
 }
 
 function syncWallType() {
-  activeButton('#wall-exterior', exterior);
-  activeButton('#wall-partition', !exterior);
+  activeButton('#wall-exterior', wallType === 'exterior');
+  activeButton('#wall-partition', wallType === 'partition');
+  activeButton('#wall-boundary', wallType === 'boundary');
 }
+
+/** The walls and room boundaries a chain can start from, join or end on. */
+const drawnLines = () => [
+  ...app.viewer.level.walls,
+  ...(app.viewer.level.roomBoundaries ?? []).map((b) => ({ ...b, thickness: 0 })),
+];
 
 /** What the hint needs: corners drawn, and what a click at the pointer would do. */
 export function wallDraftState(): {
@@ -96,8 +115,7 @@ export function startWallTool() {
   active = true;
   points = [];
   typed = '';
-  exterior = !app.viewer.level.walls.length;
-  el<HTMLInputElement>('#wall-thickness').value = exterior ? '20' : '10';
+  setWallType(app.viewer.level.walls.length ? 'partition' : 'exterior');
   syncDisplayControls();
   render();
 }
@@ -136,7 +154,7 @@ export async function startNewHouse() {
 }
 
 function snap(at: Point2): DraftSnap {
-  return snapDraftPoint(app.viewer.level.walls, at, {
+  return snapDraftPoint(drawnLines(), at, {
     last: points.at(-1),
     corners: points.length >= 3 ? [points[0]] : [],
     angle: !free,
@@ -182,7 +200,7 @@ export function wallDoubleClick() {
 }
 
 function onExistingWall(p: Point2) {
-  const hit = snapDraftPoint(app.viewer.level.walls, p, {
+  const hit = snapDraftPoint(drawnLines(), p, {
     angle: false,
     grid: false,
     tolerance: 1e-6,
@@ -198,6 +216,17 @@ function commit(closed: boolean) {
   if (!project) return;
   try {
     const levelId = app.viewer.level.id;
+    if (wallType === 'boundary') {
+      const line = closed ? [...chain, chain[0]] : chain;
+      const levels = project.levels.map((level) =>
+        level.id === levelId ? addRoomBoundary(level, line) : level,
+      );
+      applyPlanEdit(project, { ...project, levels });
+      planNotice('Séparation ajoutée.');
+      render();
+      return;
+    }
+    const exterior = wallType === 'exterior';
     const thickness = wallThickness();
     const levels = project.levels.map((level) =>
       level.id === levelId ? addWallChain(level, chain, closed, thickness, exterior) : level,
@@ -318,8 +347,14 @@ export function render() {
   const { target } = wallDraftState();
   if (target === 'close')
     html += `<polygon class="wall-draft-fill" points="${points.map(pair).join(' ')}"/>`;
-  for (let i = 1; i < points.length; i++)
-    html += `<polygon class="wall-draft-chain" points="${band(points[i - 1], points[i])}"/>`;
+  for (let i = 1; i < points.length; i++) {
+    if (wallType !== 'boundary') {
+      html += `<polygon class="wall-draft-chain" points="${band(points[i - 1], points[i])}"/>`;
+      continue;
+    }
+    const [a, b] = [at(points[i - 1]), at(points[i])];
+    html += `<line class="wall-draft-axis" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}"/>`;
+  }
   if (last && preview) {
     html += `<polygon class="wall-draft-band" points="${band(last, preview)}"/>`;
     const [a, b] = [at(last), at(preview)];
