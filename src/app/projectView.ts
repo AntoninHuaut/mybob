@@ -159,11 +159,10 @@ export function syncSelection() {
 }
 
 function renderRooms() {
-  const rooms = app.viewer.level.rooms;
   el('#room-list').innerHTML = roomRowsHtml(app.viewer.level, app.selectedRoom?.id, icon);
   const note = document.createElement('p');
   note.className = 'room-list-note';
-  note.textContent = roomListNote(rooms.some((r) => r.planArea !== undefined));
+  note.textContent = roomListNote(app.viewer.level);
   el('#room-list').append(note);
   document
     .querySelectorAll<HTMLButtonElement>('[data-room]')
@@ -187,6 +186,7 @@ function renderRoomDetail() {
   if (!room) {
     el('#room-detail').innerHTML = roomSummaryHtml(viewer.level, {
       areasFromPlan: viewer.level.rooms.some((r) => r.planArea !== undefined),
+      house: app.current.levels,
       icon,
     });
     return;

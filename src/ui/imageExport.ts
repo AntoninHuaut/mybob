@@ -1,7 +1,8 @@
 import type { HouseViewer } from '../scene/viewer';
-import { bounds, polygonArea } from '../model/geometry';
+import { bounds } from '../model/geometry';
 import { layoutLabels, type LabelBox, type LabelRect } from './labelLayout';
-import { STAIR_UP } from './roomPanels';
+import { area } from './format';
+import { roomArea, STAIR_UP } from './roomPanels';
 import { stairMarker } from '../scene/planOpenings';
 
 export interface SceneImageOptions {
@@ -134,8 +135,8 @@ export async function exportSceneImage(
     const boxes: LabelBox[] = viewer.level.rooms.flatMap((room) => {
       const p = project(room.label, (room.floorOffset ?? 0) + 0.04);
       if (!p.visible) return [];
-      const area = polygonArea(room.polygon).toLocaleString('fr-FR', { maximumFractionDigits: 1 });
-      const text = `${room.name} · ${area} m²`;
+      // The same figure as the plan's own labels.
+      const text = `${room.name} · ${area(roomArea(room, viewer.level))}`;
       texts.set(room.id, text);
       return [
         { id: room.id, x: p.x, y: p.y, width: context.measureText(text).width + 16, height: 24 },

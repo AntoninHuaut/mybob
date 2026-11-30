@@ -3,6 +3,7 @@ import { headroom } from '../model/ceiling';
 import { polygonArea } from '../model/geometry';
 import { PAINT_PALETTE } from '../model/paint';
 import { area, escapeHtml as esc, number } from './format';
+import { AREA_GAP_TOLERANCE } from './sourcePanel';
 
 /** Renders an SVG icon from the `ui/icons` module (optional size). */
 export type PanelIcon = (name: string, size?: number) => string;
@@ -16,15 +17,56 @@ export const roomIcon = (room: Room) =>
         ? 'layers'
         : 'plan';
 
+/** Garages and storage rooms count on the floor, never as habitable. */
+const isHabitableKind = (room: Room) => room.kind !== 'garage' && room.kind !== 'storage';
+
 /** Under sloping ceilings, only the floor under at least 1.80 m counts as habitable. */
-const habitableArea = (room: Room, level: Level) => headroom(level, room).area;
+const computedFromCeiling = (room: Room, level: Level) =>
+  !!level.ceilingSlopes?.length && isHabitableKind(room);
 
-/** The area a room shows: the one stated on the plan, else its habitable floor. */
-export const roomArea = (room: Room, level: Level) => room.planArea ?? habitableArea(room, level);
+/** A room's floor area: the one printed on the plan, else the drawn one. No deductions. */
+const floorArea = (room: Room) => room.planArea ?? polygonArea(room.polygon);
 
-/** The reconstructed habitable floor differs from the area stated on the builder's plan. */
-export const hasSurfaceDifference = (room: Room, level: Level) =>
-  room.planArea !== undefined && Math.abs(habitableArea(room, level) - room.planArea) > 0.1;
+/**
+ * The area a room shows in the list, on the plan and in the PNG export: its habitable area
+ * under sloping ceilings, else its floor area (also for a garage or a storage room).
+ */
+export const roomArea = (room: Room, level: Level) =>
+  computedFromCeiling(room, level) ? headroom(level, room).area : floorArea(room);
+
+/** The drawn floor differs from the floor area printed on the plan. */
+const hasSurfaceDifference = (room: Room) =>
+  room.planArea !== undefined &&
+  Math.abs(polygonArea(room.polygon) - room.planArea) > AREA_GAP_TOLERANCE;
+
+/** Habitable and floor totals of one level, or of the whole house. */
+export function areaTotals(levels: Level[]) {
+  let habitable = 0;
+  let floor = 0;
+  for (const level of levels)
+    for (const room of level.rooms) {
+      floor += floorArea(room);
+      if (isHabitableKind(room)) habitable += roomArea(room, level);
+    }
+  return { habitable, floor };
+}
+
+/**
+ * The computed areas a room's card and plan panel list. Under sloping ceilings, three lines
+ * that add up as displayed: the part under 1.80 m is the difference of the rounded two.
+ */
+export function surfaceRows(room: Room, level: Level): [string, number][] {
+  const floor = polygonArea(room.polygon);
+  if (!isHabitableKind(room)) return [['Surface au sol', floor]];
+  if (!level.ceilingSlopes?.length) return [['Surface habitable', floor]];
+  const shown = (value: number) => Math.round(value * 100) / 100;
+  const habitable = shown(headroom(level, room).area);
+  return [
+    ['Surface habitable (≥ 1,80 m)', habitable],
+    ['Sous 1,80 m', shown(shown(floor) - habitable)],
+    ['Surface au sol', shown(floor)],
+  ];
+}
 
 /** What the plan writes at the foot of a flight. */
 export const STAIR_UP = 'Monte';
@@ -37,29 +79,43 @@ export function roomRowsHtml(
   return level.rooms
     .map(
       (r) =>
-        `<button class="room-row${r.id === selectedId ? ' selected' : ''}" data-room="${esc(r.id)}"><span class="room-icon">${icon(roomIcon(r), 17)}</span><span class="room-name">${esc(r.name)}</span><span class="room-area">${number(roomArea(r, level))}<small>m²</small>${hasSurfaceDifference(r, level) ? '<sup title="Le contour reconstruit reste à vérifier">*<span class="sr-only">Contour reconstruit à vérifier</span></sup>' : ''}</span>${icon('chevron', 13)}</button>`,
+        `<button class="room-row${r.id === selectedId ? ' selected' : ''}" data-room="${esc(r.id)}"><span class="room-icon">${icon(roomIcon(r), 17)}</span><span class="room-name">${esc(r.name)}</span><span class="room-area">${number(roomArea(r, level))}<small>m²</small>${hasSurfaceDifference(r) ? '<sup title="Le contour reconstruit reste à vérifier">*<span class="sr-only">Contour reconstruit à vérifier</span></sup>' : ''}</span>${icon('chevron', 13)}</button>`,
     )
     .join('');
 }
 
-export function roomListNote(hasPlanAreas: boolean): string {
-  return hasPlanAreas
-    ? 'Surfaces du plan · * contour à vérifier'
-    : 'Surfaces calculées depuis le modèle';
+export function roomListNote(level: Level): string {
+  const compared = level.rooms.some((room) => room.planArea !== undefined);
+  const shown = level.ceilingSlopes?.length
+    ? 'Surfaces habitables (≥ 1,80 m)'
+    : compared
+      ? 'Surfaces du plan'
+      : 'Surfaces calculées depuis le modèle';
+  return compared ? `${shown} · * contour à vérifier` : shown;
 }
 
 /** "The project at a glance" card when no room is selected. */
 export function roomSummaryHtml(
   level: Level,
-  options: { areasFromPlan: boolean; icon: PanelIcon },
+  options: {
+    areasFromPlan: boolean;
+    icon: PanelIcon;
+    /** Every level of the house: with several, their total follows the level's. */
+    house?: Level[];
+  },
 ): string {
-  const living = level.rooms
-    .filter((r) => r.kind !== 'garage')
-    .reduce((sum, r) => sum + roomArea(r, level), 0);
+  const { habitable, floor } = areaTotals([level]);
+  const fromPlan = options.areasFromPlan ? ' au plan' : '';
   const garage = level.rooms
     .filter((r) => r.kind === 'garage')
-    .reduce((sum, r) => sum + roomArea(r, level), 0);
-  return `<div class="eyebrow">LE PROJET EN UN REGARD</div><div class="project-stats"><div><strong>${number(living)}</strong><span>m² habitables${options.areasFromPlan ? ' au plan' : ''}</span></div><div><strong>${number(level.ceilingHeight)}</strong><span>m sous plafond</span></div></div>${garage ? `<div class="garage-stat">${options.icon('door', 15)} Garage <span>${area(garage)}</span></div>` : ''}<p class="detail-hint">Sélectionnez une pièce pour la découvrir.</p>`;
+    .reduce((sum, r) => sum + floorArea(r), 0);
+  const stat = (value: number, label: string) =>
+    `<div><strong>${number(value)}</strong><span>${label}</span></div>`;
+  const house = options.house && options.house.length > 1 ? areaTotals(options.house) : undefined;
+  return `<div class="eyebrow">LE PROJET EN UN REGARD</div><div class="project-stats">${
+    // Under sloping ceilings the habitable total is computed, never read off the plan.
+    stat(habitable, `m² habitables${level.ceilingSlopes?.length ? '' : fromPlan}`)
+  }${stat(floor, `m² au sol${fromPlan}`)}${stat(level.ceilingHeight, 'm sous plafond')}</div>${garage ? `<div class="garage-stat">${options.icon('door', 15)} Garage <span>${area(garage)}</span></div>` : ''}${house ? `<div class="garage-stat">${options.icon('house', 15)} Toute la maison<span>habitables ${area(house.habitable)} · au sol ${area(house.floor)}</span></div>` : ''}<p class="detail-hint">Sélectionnez une pièce pour la découvrir.</p>`;
 }
 
 const visitButton = (room: Room, icon: PanelIcon) =>
@@ -68,16 +124,18 @@ const visitButton = (room: Room, icon: PanelIcon) =>
     : `<button id="visit-room" class="visit-room" disabled>Pas de visite : moins de 1,80 m de plafond partout</button>`;
 
 export function roomDetailHtml(room: Room, level: Level, icon: PanelIcon): string {
-  const floor = polygonArea(room.polygon);
-  const sloped = !!level.ceilingSlopes?.length;
-  const habitable = habitableArea(room, level);
-  const difference = hasSurfaceDifference(room, level);
-  const data = (label: string, value: number) =>
-    `<div class="detail-data"><span>${label}</span><strong>${area(value)}</strong></div>`;
-  const surfaces = sloped
-    ? data('Surface habitable (plafond ≥ 1,80 m)', habitable) + data('Surface au sol', floor)
-    : data('Surface reconstruite', floor);
-  return `<div class="eyebrow">Pièce sélectionnée <button id="clear-room" aria-label="Désélectionner la pièce">${icon('close', 14)}</button></div><h2>${esc(room.name)}</h2><div class="room-detail-area">${area(room.planArea ?? habitable)} <span>${room.planArea !== undefined ? 'au plan' : sloped ? 'habitables' : 'calculés'}</span></div>${surfaces}${difference ? '<p class="precision-note">Raccords à vérifier : les deux surfaces diffèrent.</p>' : ''}<p class="room-note">${esc(room.note ?? 'Dimensions en mètres, entre les faces intérieures des murs finis.')}</p>${visitButton(room, icon)}`;
+  const computed = computedFromCeiling(room, level);
+  const source = computed ? 'habitables' : room.planArea !== undefined ? 'au plan' : 'calculés';
+  const surfaces = surfaceRows(room, level)
+    .map(
+      ([label, value]) =>
+        `<div class="detail-data"><span>${label}</span><strong>${area(value)}</strong></div>`,
+    )
+    .join('');
+  const difference = hasSurfaceDifference(room)
+    ? `<p class="precision-note">Contour à vérifier : le plan annonce ${area(room.planArea!)} au sol.</p>`
+    : '';
+  return `<div class="eyebrow">Pièce sélectionnée <button id="clear-room" aria-label="Désélectionner la pièce">${icon('close', 14)}</button></div><h2>${esc(room.name)}</h2><div class="room-detail-area">${area(roomArea(room, level))} <span>${source}</span></div>${surfaces}${difference}<p class="room-note">${esc(room.note ?? 'Dimensions en mètres, entre les faces intérieures des murs finis.')}</p>${visitButton(room, icon)}`;
 }
 
 export function roomHeightHtml(room: Room, level: Level): string {
@@ -88,7 +146,7 @@ export function sceneLabelsHtml(level: Level, selectedId: string | undefined): s
   const rooms = level.rooms
     .map(
       (r) =>
-        `<button class="scene-label${r.id === selectedId ? ' selected' : ''}" data-label="${esc(r.id)}"><span>${esc(r.name)}</span><small>${area(level.ceilingSlopes?.length ? habitableArea(r, level) : roomArea(r, level))}</small></button>`,
+        `<button class="scene-label${r.id === selectedId ? ' selected' : ''}" data-label="${esc(r.id)}"><span>${esc(r.name)}</span><small>${area(roomArea(r, level))}</small></button>`,
     )
     .join('');
   // The foot of each flight's walking line, shown in Plan only.

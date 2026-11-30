@@ -1,5 +1,5 @@
 import type { HouseProject, Level, Room } from '../model/types';
-import { headroom } from '../model/ceiling';
+import { polygonArea } from '../model/geometry';
 import { area, escapeHtml as esc } from './format';
 
 /** A gap under this threshold is not significant at the scale of a plan. */
@@ -26,7 +26,8 @@ function areaTableHtml(level: Level): string {
     : '<tr><th>Pièce</th><th>Reconstruite</th></tr>';
   const rows = rooms
     .map((room) => {
-      const measured = headroom(level, room).area;
+      // The plan states floor areas, on every level: no deductions, nothing under a slope.
+      const measured = polygonArea(room.polygon);
       const reconstructed = area(measured);
       if (!compared) return `<tr><td>${esc(room.name)}</td><td>${reconstructed}</td></tr>`;
       const gap = areaGap(room, measured);
@@ -44,14 +45,14 @@ function areaTableHtml(level: Level): string {
  */
 export function sourceDialogHtml(project: HouseProject, level: Level): string {
   const compared = level.rooms.some((room) => room.planArea !== undefined);
-  const headroomNote = level.ceilingSlopes?.length
-    ? ' Surface reconstruite sous au moins 1,80 m de plafond.'
+  const floorNote = level.ceilingSlopes?.length
+    ? ' Surfaces au sol, parties sous 1,80 m comprises.'
     : '';
   const caveat = compared
-    ? 'Écart = reconstruite moins annoncée au plan. Contours enregistrés, pas un relevé sur chantier.'
+    ? 'Écart = surface au sol reconstruite moins celle annoncée au plan. Contours enregistrés, pas un relevé sur chantier.'
     : 'Ce projet n’annonce pas de surface au plan : seule la surface reconstruite est affichée.';
   const site = project.site
     ? `<h3>Terrain et extérieur</h3><ul class="source-notes">${project.site.notes.map((note) => `<li>${esc(note)}</li>`).join('')}</ul>`
     : '';
-  return `<h2>Les dimensions d’abord.</h2><p class="source-title">${esc(project.source.title)}${project.source.date ? ` · ${esc(project.source.date)}` : ''}</p><span class="status-pill">${esc(project.source.status)}</span><h3>Surfaces : plan et reconstruction</h3>${areaTableHtml(level)}<p class="area-note">${caveat}${headroomNote}</p><h3>Ce que dit le document</h3><ul class="source-notes">${project.source.notes.map((note) => `<li>${esc(note)}</li>`).join('')}</ul>${site}`;
+  return `<h2>Les dimensions d’abord.</h2><p class="source-title">${esc(project.source.title)}${project.source.date ? ` · ${esc(project.source.date)}` : ''}</p><span class="status-pill">${esc(project.source.status)}</span><h3>Surfaces au sol : plan et reconstruction</h3>${areaTableHtml(level)}<p class="area-note">${caveat}${floorNote}</p><h3>Ce que dit le document</h3><ul class="source-notes">${project.source.notes.map((note) => `<li>${esc(note)}</li>`).join('')}</ul>${site}`;
 }

@@ -1,6 +1,5 @@
 import { userMessage } from '../errorMessage';
-import { headroom } from '../model/ceiling';
-import { polygonArea, wallLength } from '../model/geometry';
+import { wallLength } from '../model/geometry';
 import {
   OPENING_CATALOGUE,
   OPENING_TYPES,
@@ -15,6 +14,7 @@ import type { PlanSelection } from '../model/planEdit';
 import { stairWalkLength } from '../model/stairGeometry';
 import type { Level, Opening, QuarterTurn, Room, Wall } from '../model/types';
 import { area, escapeHtml } from './format';
+import { surfaceRows } from './roomPanels';
 
 export interface PlanInspectorHost {
   /** `height: null` gives the wall the level's ceiling height again. */
@@ -239,12 +239,14 @@ export class PlanInspector {
         `<label>Nom<input name="name" type="text" maxlength="80" value="${escapeHtml(room.name)}"></label>` +
         `<label>Type<select name="kind">${options(Object.entries(ROOM_KINDS), room.kind)}</select></label>` +
         `<label>Niveau du sol<span class="plan-inspector-unit"><input name="floorOffset" type="number" min="-100" max="0" step="1" value="${centimetres(room.floorOffset ?? 0)}"><span>cm</span></span></label>` +
-        `<p class="plan-inspector-value">Surface finie <strong data-value="area"></strong></p>` +
-        (this.level?.ceilingSlopes?.length
-          ? `<p class="plan-inspector-value">Surface habitable (plafond ≥ 1,80 m) <strong data-value="habitable"></strong></p>`
-          : '') +
+        (this.level ? surfaceRows(room, this.level) : [])
+          .map(
+            ([label], i) =>
+              `<p class="plan-inspector-value">${label} <strong data-value="area-${i}"></strong></p>`,
+          )
+          .join('') +
         (room.planArea !== undefined
-          ? `<p class="plan-inspector-value">Surface indiquée sur le plan <strong data-value="plan-area"></strong></p>`
+          ? `<p class="plan-inspector-value">Surface au sol sur le plan <strong data-value="plan-area"></strong></p>`
           : '');
     } else {
       const { opening } = target;
@@ -315,9 +317,10 @@ export class PlanInspector {
         const node = this.root.querySelector(`[data-value="${name}"]`);
         if (node && node.textContent !== text) node.textContent = text;
       };
-      write('area', area(polygonArea(target.room.polygon)));
-      if (this.level?.ceilingSlopes?.length)
-        write('habitable', area(headroom(this.level, target.room).area));
+      if (this.level)
+        surfaceRows(target.room, this.level).forEach(([, value], i) =>
+          write(`area-${i}`, area(value)),
+        );
       if (target.room.planArea !== undefined) write('plan-area', area(target.room.planArea));
     } else {
       const { opening } = target;

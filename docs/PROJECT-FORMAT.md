@@ -121,7 +121,9 @@ A window is a casement with one leaf, opening **inward**: towards the side where
 
 A room is a finished interior outline independent of the walls. `polygon` is used for area computation, selection and location. Both must therefore be updated when the plan changes. Import refuses two rooms whose overlap exceeds 1 % of the smaller one. Format validation otherwise does not guarantee architectural conformity: a wall crossing a room is not checked (the plan audit reports it).
 
-`planArea` is optional and keeps the area stated in the reference document. Plans et précision compares it with the reconstructed floor area on levels without slopes and with the habitable area on levels with slopes. Never change the outline only to force an area: linear dimensions and geometry take precedence.
+`planArea` is optional and keeps the **floor area** printed in the reference document: the whole floor, including any part under 1.80 m of ceiling. When a plan splits a room into a habitable and an annex figure, it is their sum, never the habitable one alone. On every level, Plans et précision and the room card compare it with the reconstructed floor area (and flag a gap over 0.1 m²). Never change the outline only to force an area: linear dimensions and geometry take precedence.
+
+**Nothing is deducted** from a floor area — stairwell, stair footprint and flues stay in it. This is the builders' convention, which their plans follow, not a strict R156-1 habitable area. The habitable area the app computes is that floor minus the part under 1.80 m, measured from the room's own floor; garages and storage rooms (`kind`) are left out of habitable totals and counted in floor totals.
 
 `label` and `viewpoint` are positions inside the room. The walk point must leave a margin of at least 17 cm around the visitor, must not lie in a door's swing, and must stand under at least 1.80 m of ceiling, measured from the room's own floor.
 
