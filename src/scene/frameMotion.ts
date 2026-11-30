@@ -2,8 +2,9 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { UniversalCamera } from '@babylonjs/core/Cameras/universalCamera';
 import type { PickingInfo } from '@babylonjs/core/Collisions/pickingInfo';
 import type { Scene } from '@babylonjs/core/scene';
-import type { Level, ProjectSite } from '../model/types';
-import { groundElevationAt } from '../model/geometry';
+import type { Level, ProjectSite, Stair } from '../model/types';
+import { groundElevationAt, pointInPolygon } from '../model/geometry';
+import { stairFootprint } from '../model/stairGeometry';
 import type { StairDirection } from '../model/stairs';
 import { onFlight } from '../model/visitor';
 import { poseDoor, type DoorInstance } from './buildHouse';
@@ -80,10 +81,17 @@ export function stepSwings(dt: number, doors: DoorInstance[], gates: GateInstanc
  * the parcel, under the floor, or above the ceiling — except on a flight, which climbs
  * past it.
  */
-export function outsideVisit(level: Level, site: ProjectSite | undefined, p: Vector3) {
+export function outsideVisit(
+  level: Level,
+  site: ProjectSite | undefined,
+  p: Vector3,
+  flightsBelow: Stair[] = [],
+) {
+  // Over a flight from below, its treads go down to the floor it climbs from.
+  const descent = flightsBelow.find((stair) => pointInPolygon([p.x, p.z], stairFootprint(stair)));
   return (
     !isVisitArea(level, site, [p.x, p.z]) ||
-    p.y < groundElevationAt(level, site, [p.x, p.z]) + 0.7 ||
+    p.y < groundElevationAt(level, site, [p.x, p.z]) - (descent?.rise ?? 0) + 0.7 ||
     (p.y > level.elevation + level.ceilingHeight + 1 && !onFlight(level, [p.x, p.z]))
   );
 }
@@ -96,11 +104,12 @@ export function stepWalk(
   axes: MoveAxes | undefined,
   speed: number,
   dt: number,
+  flightsBelow: Stair[] = [],
 ) {
   const movement = axes
     ? walkDisplacement(walk, axes.forward, axes.side, speed, dt, axes.fast)
     : Vector3.Zero();
-  prepareWalkStep(walk, level, movement, site);
+  prepareWalkStep(walk, level, movement, site, flightsBelow);
   walk.cameraDirection.addInPlace(movement);
 }
 

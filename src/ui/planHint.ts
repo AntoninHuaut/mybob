@@ -57,10 +57,18 @@ const ESCAPE_SELECTION: [string, string] = ['Échap', 'Désélectionner'];
 /** The one-line help of the current tool and state: what a click, a drag or a key does now. */
 export function planHint(state: PlanHintState): PlanHint {
   if (state.tool === 'wall') {
+    if (!state.corners && state.typing)
+      return {
+        text: 'Choisissez une flèche : le mur commencera à cette distance du point visé.',
+        keys: [
+          ['⌫', 'Corriger'],
+          ['Échap', 'Arrêter'],
+        ],
+      };
     if (!state.corners)
       return {
         text: state.walls
-          ? 'Cliquez sur un mur pour commencer une cloison, ou dans le vide pour un nouveau contour.'
+          ? 'Cliquez sur un mur pour commencer une cloison, ou dans le vide pour un nouveau contour. Pour commencer plus loin, visez un angle et tapez une distance en centimètres.'
           : 'Cliquez pour poser le premier angle de la maison.',
         keys: [['Échap', 'Arrêter']],
       };

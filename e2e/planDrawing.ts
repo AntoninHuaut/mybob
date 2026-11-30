@@ -69,7 +69,11 @@ export async function clickPlan(page: Page, at: Point) {
  * corner on the 5 cm grid, then axis lengths 420 / 320 cm typed with arrow keys. Returns that
  * first corner, in plan metres.
  */
-export async function drawClearRoom(page: Page): Promise<Point> {
+export async function drawClearRoom(
+  page: Page,
+  /** Width and depth of the room, in centimetres. */
+  [width, depth] = ['420', '320'],
+): Promise<Point> {
   const menu = page.locator('#toggle-sidebar');
   if ((await menu.getAttribute('aria-expanded')) !== 'true') await menu.click();
   await page.getByRole('button', { name: 'Nouvelle maison' }).click();
@@ -78,10 +82,10 @@ export async function drawClearRoom(page: Page): Promise<Point> {
   const box = (await page.locator('#scene').boundingBox())!;
   await page.mouse.click(box.x + box.width * 0.45, box.y + box.height * 0.45);
   for (const [length, arrow] of [
-    ['420', 'ArrowRight'],
-    ['320', 'ArrowDown'],
-    ['420', 'ArrowLeft'],
-    ['320', 'ArrowUp'],
+    [width, 'ArrowRight'],
+    [depth, 'ArrowDown'],
+    [width, 'ArrowLeft'],
+    [depth, 'ArrowUp'],
   ]) {
     await page.keyboard.type(length);
     await page.keyboard.press(arrow);

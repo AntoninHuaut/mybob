@@ -88,19 +88,28 @@ function behindFoot(stair: Stair, point: Point2) {
  * behind its foot: the collider rests on the next tread's edge there. `feet` is their height
  * above the floor. The body's leading edge is sampled along the step and along each of its
  * axes (the collider can turn a step into either one); a visitor already over a hole can
- * leave it.
+ * leave it. `flightsBelow` climb to this level through its voids: walked down, they are no
+ * hole, and a visitor lowered on one stays on it until back near the floor.
  */
-export function stairStep(level: Level, from: Point2, step: Point2, feet: number): Point2 {
-  const flights = (level.stairs ?? []).map((stair) => ({
-    stair,
-    footprint: stairFootprint(stair),
-  }));
-  const onTreads = (point: Point2) => flights.some((f) => pointInPolygon(point, f.footprint));
+export function stairStep(
+  level: Level,
+  from: Point2,
+  step: Point2,
+  feet: number,
+  flightsBelow: Stair[] = [],
+): Point2 {
+  const footprints = (stairs: Stair[]) =>
+    stairs.map((stair) => ({ stair, footprint: stairFootprint(stair) }));
+  const flights = footprints(level.stairs ?? []);
+  const descents = footprints(flightsBelow);
+  const onTreads = (point: Point2) =>
+    [...flights, ...descents].some((f) => pointInPolygon(point, f.footprint));
   const hole = (point: Point2) =>
     (level.floorVoids ?? []).some((polygon) => pointInPolygon(point, polygon)) && !onTreads(point);
   const guardHoles = !!level.floorVoids?.length && !hole(from);
   const raisedOn = feet > RAISED ? flights.filter((f) => pointInPolygon(from, f.footprint)) : [];
-  if (!guardHoles && !raisedOn.length) return step;
+  const loweredOn = feet < -RAISED ? descents.filter((f) => pointInPolygon(from, f.footprint)) : [];
+  if (!guardHoles && !raisedOn.length && !loweredOn.length) return step;
   const clear = (dx: number, dz: number) => {
     const length = Math.hypot(dx, dz);
     if (length < 1e-9) return true;
@@ -109,7 +118,8 @@ export function stairStep(level: Level, from: Point2, step: Point2, feet: number
     return (
       !(guardHoles && hole(target)) &&
       (!raisedOn.length ||
-        raisedOn.some((f) => pointInPolygon(target, f.footprint) || behindFoot(f.stair, target)))
+        raisedOn.some((f) => pointInPolygon(target, f.footprint) || behindFoot(f.stair, target))) &&
+      (!loweredOn.length || loweredOn.some((f) => pointInPolygon(target, f.footprint)))
     );
   };
   return slide(step, (dx, dz) => clear(dx, dz) && clear(dx, 0) && clear(0, dz));

@@ -61,14 +61,21 @@ test('in a headset, stepping on the first tread cuts to the upper landing', () =
   assert.equal(stairTrigger(project, ground, [3.2, 1.05]), undefined, 'beside the foot');
 });
 
-test('walking to the top of the flight upstairs goes down, from either input', () => {
+test('in a headset, reaching the top of the flight upstairs cuts down', () => {
   const { project, upper } = house();
-  for (const feet of [undefined, 0]) {
-    const passage = stairTrigger(project, upper, [2, 4.25], feet);
-    assert.equal(passage?.direction, 'down');
-    assert.equal(passage?.levelId, 'ground');
-  }
-  assert.equal(stairTrigger(project, upper, [2, 4.9], 0), undefined, 'too far from the edge');
-  assert.equal(stairTrigger(project, upper, [3.4, 4.25], 0), undefined, 'beside the flight');
-  assert.equal(stairTrigger(project, upper, [2, 1.05], 0), undefined, 'the foot is below');
+  const passage = stairTrigger(project, upper, [2, 4.25]);
+  assert.equal(passage?.direction, 'down');
+  assert.equal(passage?.levelId, 'ground');
+  assert.equal(stairTrigger(project, upper, [2, 4.9]), undefined, 'too far from the edge');
+  assert.equal(stairTrigger(project, upper, [3.4, 4.25]), undefined, 'beside the flight');
+});
+
+test('on screen, walking down the flight upstairs changes floor half way down', () => {
+  const { project, upper } = house();
+  assert.equal(stairTrigger(project, upper, [2, 4.25], 0), undefined, 'at the top edge');
+  assert.equal(stairTrigger(project, upper, [2, 3], -1), undefined, 'a third of the way down');
+  const passage = stairTrigger(project, upper, [2, 2.4], -1.6);
+  assert.equal(passage?.direction, 'down');
+  assert.equal(passage?.levelId, 'ground');
+  assert.equal(stairTrigger(project, upper, [3.4, 2.4], -1.6), undefined, 'beside the flight');
 });
