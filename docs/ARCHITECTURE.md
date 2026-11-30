@@ -198,7 +198,7 @@ with a migration.
   tread within 2.4 m takes it on screen; a click only if the mouse was already captured when
   pressed (`pressCaptured`), so the click that captures it never changes floor. Walking does
   too, through `stairTrigger` (`model/stairs.ts`): on screen the treads collide and are climbed
-  smoothly, and the feet reaching the top tread (`viewer.walkedOntoStair`) takes the flight up;
+  smoothly, and the feet reaching the top tread (`viewer.walkedOntoStair`) takes the flight up, once the image is drawn (the rebuild never runs inside a frame);
   upstairs, `stairStep` stops the visitor at the stairwell's edge, and walking onto the strip
   before the top of a flight going down takes it down, landing at its foot (a cut, not a
   descent). `stairStep` also keeps a visitor raised more than 25 cm on a flight inside its

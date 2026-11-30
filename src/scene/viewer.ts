@@ -235,6 +235,8 @@ export class HouseViewer {
    */
   onLevelChange?: (levelId: string) => void;
   private loadedProject?: HouseProject;
+  /** A stair reached on foot waits for the end of the image to be taken. */
+  private stairPending = false;
   private materials?: Materials;
   private shadow?: ShadowGenerator;
   /** The headset session started (true) or ended (false, with its frame report). */
@@ -1111,11 +1113,23 @@ export class HouseViewer {
   /** Walking up to the top of a flight, or onto the top of one going down, takes it. */
   private walkedOntoStair() {
     const project = this.loadedProject;
-    if (!project) return false;
+    if (!project || this.stairPending) return;
     const { x, z, y } = this.walk.position;
     const feet = y - walkEyeHeight(this.walk) - groundElevationAt(this.level, this.site, [x, z]);
     const passage = stairTrigger(project, this.level, [x, z], feet);
-    return !!passage && this.takeStair(passage.stairId, passage.direction);
+    if (!passage) return;
+    // The rebuild disposes and creates meshes: it runs between two images, like E, never inside one.
+    const from = this.level;
+    this.stairPending = true;
+    setTimeout(() => {
+      this.stairPending = false;
+      try {
+        if (this.scene && this.mode === 'walk' && this.level === from)
+          this.takeStair(passage.stairId, passage.direction);
+      } catch (error) {
+        console.error('[visite] escalier impossible', error);
+      }
+    }, 0);
   }
 
   /** What `setMode` would redo for the displayed level, without leaving the headset. */
@@ -2007,7 +2021,7 @@ export class HouseViewer {
         document.activeElement === this.canvas || document.pointerLockElement === this.canvas;
       const axes = !this.paused && active ? this.keys.axes() : undefined;
       stepWalk(this.walk, this.level, this.site, axes, this.walkSpeed, dt);
-      if (!this.paused && this.walkedOntoStair()) return;
+      if (!this.paused) this.walkedOntoStair();
       const room = this.level.rooms.find((r) => pointInPolygon([p.x, p.z], r.polygon));
       const aim = this.aim.update(this.scene, this.walk, cameraMoved || doorsMoved);
       this.emitFrame(() => ({

@@ -130,7 +130,9 @@ async function visit(t: test.TestContext, levelIndex: number, project = house())
     const p = viewer.walk.position;
     return [p.x, p.y - viewer.level.elevation, p.z].map((v) => Math.round(v * 100) / 100);
   };
-  return { viewer, resets, stand, walkTo, draw, where };
+  /** Lets the stair taken on foot run: it waits for the end of the image. */
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 5));
+  return { viewer, resets, stand, walkTo, draw, where, settle };
 }
 
 const ROUTES: Record<string, [Point2, Point2]> = {
@@ -196,19 +198,21 @@ for (const [level, name] of [
   });
 
 test('walking up to the top of the flight changes floor with no key and no reset', async (t) => {
-  const { viewer, resets, stand, walkTo, where } = await visit(t, 0);
+  const { viewer, resets, stand, walkTo, where, settle } = await visit(t, 0);
   stand([0.8, 3]);
   walkTo([7.5, 3], 8);
+  await settle();
   assert.equal(viewer.level.id, house().levels[1].id);
   assert.ok(where()[1] < 1.75, `standing on the upper floor, eyes at ${where()[1]}`);
   assert.deepEqual(resets, []);
 });
 
 test('walking onto the top of the flight upstairs goes down to the first tread', async (t) => {
-  const { viewer, resets, stand, walkTo } = await visit(t, 1);
+  const { viewer, resets, stand, walkTo, settle } = await visit(t, 1);
   const top = house().levels[0].stairs![0].end[0];
   stand([top + 1, 3]);
   walkTo([top, 3], 6);
+  await settle();
   assert.equal(viewer.level.id, house().levels[0].id);
   assert.deepEqual(resets, []);
 });
@@ -227,9 +231,10 @@ test('stopping anywhere on the first treads, the visitor walks straight back dow
 });
 
 test('a flight standing over the stairwell of the one below is climbed like any other', async (t) => {
-  const { viewer, resets, stand, walkTo } = await visit(t, 1, stackedHouse());
+  const { viewer, resets, stand, walkTo, settle } = await visit(t, 1, stackedHouse());
   stand([0.8, 3]);
   walkTo([7.5, 3], 8);
+  await settle();
   assert.equal(viewer.level.id, stackedHouse().levels[2].id);
   assert.deepEqual(resets, []);
 });
@@ -248,11 +253,12 @@ for (const kind of ['winders', 'landing'] as const)
       };
       const turned = { ...base, levels: [{ ...ground, stairs: [stair] }, upper] };
       const project = validateProject(withStairVoids(base, turned));
-      const { viewer, resets, stand, walkTo } = await visit(t, 0, project);
+      const { viewer, resets, stand, walkTo, settle } = await visit(t, 0, project);
       const [, corner, exit] = stairLayout(stair).line;
       stand([0.8, 1]);
       walkTo(corner, 6);
       walkTo(exit, 6);
+      await settle();
       assert.equal(viewer.level.id, upper.id);
       assert.deepEqual(resets, []);
     });
