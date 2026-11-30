@@ -33,7 +33,12 @@ function fixture(outline: Point2[]) {
     level: level(outline),
     canvas: { clientWidth: 800, clientHeight: 600 },
   }) as HouseViewer;
-  const inner = viewer as unknown as { level: Level; planZoom: number; zoomPlan(f: number): void };
+  const inner = viewer as unknown as {
+    level: Level;
+    planZoom: number;
+    zoomPlan(f: number): void;
+    framePlan(): void;
+  };
   setPlanView(camera, inner.level);
   inner.zoomPlan(1);
   return { engine, camera, viewer, inner };
@@ -79,5 +84,47 @@ test('there is no plan framing to keep outside Plan', () => {
   const { engine, viewer } = fixture(ground);
   (viewer as unknown as { currentMode: string }).currentMode = 'overview';
   assert.equal(viewer.planView(), undefined);
+  engine.dispose();
+});
+
+test('opening an edit bar reframes the default plan view into the free area, once', () => {
+  const { engine, camera, viewer, inner } = fixture(ground);
+  inner.framePlan();
+  const centred = camera.target.clone();
+  viewer.setPlanReserve({ top: 200, right: 360 });
+  // Room on the left and below the band: the outline centre moves right and up on screen,
+  // so the target moves the other way, left (−x) and down the plan (+z).
+  assert.ok(camera.target.x > centred.x, 'the level slides left of the panel column');
+  assert.ok(camera.target.z < centred.z, 'the level slides below the hint band');
+  const framed = { target: camera.target.clone(), span: camera.orthoTop! - camera.orthoBottom! };
+  // The same reservation again (a panel opening, a selection) changes nothing.
+  viewer.setPlanReserve({ top: 200, right: 360 });
+  assert.ok(camera.target.equals(framed.target));
+  viewer.setPlanReserve(undefined);
+  assert.ok(camera.target.equalsWithEpsilon(centred, 1e-9), 'closing the bar centres it again');
+  // « Recentrer » (`reset`) while editing uses the free area too.
+  viewer.setPlanReserve({ top: 200, right: 360 });
+  camera.setTarget(new Vector3(0, 0, 0), false, true, true);
+  inner.framePlan();
+  assert.ok(camera.target.equalsWithEpsilon(framed.target, 1e-9));
+  assert.ok(Math.abs(camera.orthoTop! - camera.orthoBottom! - framed.span) < 1e-9);
+  engine.dispose();
+});
+
+test('a zoomed or panned plan view stays where the visitor left it when a bar opens or closes', () => {
+  const { engine, camera, viewer, inner } = fixture(ground);
+  inner.framePlan();
+  inner.zoomPlan(0.5);
+  const zoomed = { target: camera.target.clone(), top: camera.orthoTop! };
+  viewer.setPlanReserve({ top: 200, right: 360 });
+  assert.ok(camera.target.equals(zoomed.target));
+  assert.ok(Math.abs(camera.orthoTop! - zoomed.top) < 1e-9);
+  viewer.setPlanReserve(undefined);
+  inner.framePlan();
+  camera.setTarget(new Vector3(2, 0, 1), false, true, true);
+  const panned = { top: camera.orthoTop! };
+  viewer.setPlanReserve({ top: 200, right: 360 });
+  assert.deepEqual(camera.target.asArray(), [2, 0, 1]);
+  assert.ok(Math.abs(camera.orthoTop! - panned.top) < 1e-9);
   engine.dispose();
 });

@@ -1,6 +1,6 @@
 const paths: Record<string, string> = {
-  'level-up': '<path d="M3 20h18M3 12h8M3 4h8m6 11V3m-4 4 4-4 4 4"/>',
-  'level-down': '<path d="M3 20h8M3 12h8M3 4h18m-4 5v12m-4-4 4 4 4-4"/>',
+  'chevron-up': '<path d="m6 15 6-6 6 6"/>',
+  'chevron-down': '<path d="m6 9 6 6 6-6"/>',
   'stairs-up': '<path d="M3 21h6v-6h6V9h6M5 13V3m-3 3 3-3 3 3"/>',
   'stairs-down': '<path d="M3 21h6v-6h6V9h6M5 3v10m-3-3 3 3 3-3"/>',
   copy: '<rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V3H3v13h5"/>',
@@ -47,6 +47,7 @@ const paths: Record<string, string> = {
   trash: '<path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/>',
   pointer: '<path d="M5 3 19 12l-6 1.5L10 20Z"/>',
   wall: '<path d="M3 5h18v5H3Zm0 9h18v5H3Z"/>',
+  flue: '<path d="M10 21V9h4v12M8 9h8M12 6c-1-1 1-2 0-3"/>',
   undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/>',
   redo: '<path d="m15 14 5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h3"/>',
 };

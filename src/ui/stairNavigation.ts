@@ -16,80 +16,95 @@ interface StairButton {
   element: HTMLButtonElement;
   point: Point2;
   height: number;
-  physical: boolean;
 }
 
-/** Camera-projected level shortcuts, separate from optional room labels. */
+/**
+ * Camera-projected stair shortcuts, separate from optional room labels, and the floor control
+ * under the view tabs: a chevron up, the level name, a chevron down.
+ */
 export class StairNavigation {
   private project?: HouseProject;
   private level?: Level;
   private buttons: StairButton[] = [];
   private visible = false;
+  private floorControl = false;
 
   constructor(
     private readonly container: HTMLElement,
     private readonly changeLevel: (levelId: string) => void,
-    private readonly floorContainer: HTMLElement = container,
+    private readonly floorContainer: HTMLElement,
   ) {}
+
+  /**
+   * Same shape on every floor: a direction without a floor shows a disabled chevron. A
+   * single-level house has no control; the header already names its level.
+   */
+  private mountFloors(project: HouseProject, level: Level): void {
+    this.floorControl = project.levels.length > 1;
+    if (!this.floorControl) {
+      this.floorContainer.replaceChildren();
+      return;
+    }
+    const document = this.floorContainer.ownerDocument;
+    const chevron = (direction: StairDirection, target: Level | undefined) => {
+      const element = document.createElement('button');
+      element.type = 'button';
+      element.className = 'floor-level-button';
+      element.dataset.floorDirection = direction;
+      element.innerHTML = icon(`chevron-${direction}`, 20);
+      if (target) {
+        element.title = `Voir ${target.name}`;
+        element.addEventListener('click', (event) => {
+          event.stopPropagation();
+          if (!this.floorContainer.hidden) this.changeLevel(target.id);
+        });
+      } else {
+        element.disabled = true;
+        element.title = direction === 'up' ? 'Aucun niveau au-dessus' : 'Aucun niveau en dessous';
+      }
+      element.setAttribute('aria-label', element.title);
+      return element;
+    };
+    const name = document.createElement('span');
+    name.className = 'floor-navigation-name';
+    name.textContent = level.name;
+    name.title = level.name;
+    this.floorContainer.replaceChildren(
+      chevron('up', levelAbove(project, level)),
+      name,
+      chevron('down', levelBelow(project, level)),
+    );
+  }
 
   private mount(project: HouseProject, level: Level): void {
     this.container.replaceChildren();
-    if (this.floorContainer !== this.container) {
-      const name = this.floorContainer.ownerDocument.createElement('span');
-      name.className = 'floor-navigation-name';
-      name.textContent = level.name;
-      name.title = level.name;
-      this.floorContainer.replaceChildren(name);
-    }
+    this.mountFloors(project, level);
     this.buttons = [];
-    const add = (
-      target: Level,
-      direction: StairDirection,
-      point: Point2,
-      height: number,
-      physical: boolean,
-    ) => {
-      const element = this.container.ownerDocument.createElement('button');
-      element.type = 'button';
-      element.className = physical ? 'stair-level-button' : 'floor-level-button';
-      element.hidden = physical || this.floorContainer === this.container;
-      if (!physical) element.dataset.floorDirection = direction;
-      element.title = physical
-        ? `${direction === 'up' ? 'Monter' : 'Descendre'} vers ${target.name}`
-        : `Voir ${target.name}`;
-      element.setAttribute('aria-label', element.title);
-      element.innerHTML = icon(`${physical ? 'stairs' : 'level'}-${direction}`, 24);
-      element.addEventListener('click', (event) => {
-        event.stopPropagation();
-        if (!(physical ? this.container : this.floorContainer).hidden && !element.hidden)
-          this.changeLevel(target.id);
-      });
-      (physical ? this.container : this.floorContainer).append(element);
-      const button = { element, point, height, physical };
-      this.buttons.push(button);
-      return button;
-    };
     const addStair = (stair: Stair, direction: StairDirection) => {
       const passage = stairPassage(project, level, stair.id, direction);
       const target =
         passage && project.levels.find((candidate) => candidate.id === passage.levelId);
-      if (!target) return false;
-      add(
-        target,
-        direction,
-        stairMidpoint(stair),
-        direction === 'up' ? stair.rise / 2 + 0.12 : 0.12,
-        true,
-      );
-      return true;
+      if (!target) return;
+      const element = this.container.ownerDocument.createElement('button');
+      element.type = 'button';
+      element.className = 'stair-level-button';
+      element.hidden = true;
+      element.title = `${direction === 'up' ? 'Monter' : 'Descendre'} vers ${target.name}`;
+      element.setAttribute('aria-label', element.title);
+      element.innerHTML = icon(`stairs-${direction}`, 24);
+      element.addEventListener('click', (event) => {
+        event.stopPropagation();
+        if (!this.container.hidden && !element.hidden) this.changeLevel(target.id);
+      });
+      this.container.append(element);
+      this.buttons.push({
+        element,
+        point: stairMidpoint(stair),
+        height: direction === 'up' ? stair.rise / 2 + 0.12 : 0.12,
+      });
     };
     for (const stair of level.stairs ?? []) addStair(stair, 'up');
     for (const { stair } of stairsDown(project, level)) addStair(stair, 'down');
-    // Keep menu navigation consistent whether a physical stair is modelled or not.
-    const above = levelAbove(project, level),
-      below = levelBelow(project, level);
-    if (above) add(above, 'up', level.spawn.position, 0.12, false);
-    if (below) add(below, 'down', level.spawn.position, 0.12, false);
   }
 
   update(project: HouseProject, viewer: StairView, cameraMoved = true): void {
@@ -107,17 +122,10 @@ export class StairNavigation {
     const becameVisible = visible && !this.visible;
     this.visible = visible;
     setHidden(this.container, !visible);
-    if (this.floorContainer !== this.container)
-      setHidden(this.floorContainer, !this.buttons.some((button) => !button.physical));
+    setHidden(this.floorContainer, !this.floorControl);
     if (!visible || (!changed && !cameraMoved && !becameVisible)) return;
-    const projectPoint = this.buttons.some((button) => button.physical)
-      ? viewer.projector()
-      : undefined;
-    for (const { element, point, height, physical } of this.buttons) {
-      if (!projectPoint || !physical) {
-        element.hidden = false;
-        continue;
-      }
+    const projectPoint = viewer.projector();
+    for (const { element, point, height } of this.buttons) {
       const position = projectPoint(point, height);
       element.hidden = !position.visible;
       element.style.left = `${position.x}px`;

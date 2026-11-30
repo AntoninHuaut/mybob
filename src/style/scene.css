@@ -521,8 +521,12 @@
   color: var(--green);
   background: #eef7e1;
 }
-.floor-level-button:hover {
+.floor-level-button:hover:not(:disabled) {
   background: #dce5d0;
+}
+.floor-level-button:disabled {
+  opacity: 0.35;
+  cursor: default;
 }
 .stair-level-button {
   position: absolute;
@@ -1124,6 +1128,33 @@ polyline.site-selection {
 }
 .plan-edit-label {
   white-space: nowrap;
+}
+.plan-edit-short {
+  display: none;
+  white-space: nowrap;
+}
+/* Labels do not fit (`ui/editBarFit.ts`): icon and key chip, shorter option words. */
+.plan-edit-bar.compact > button {
+  gap: 3px;
+  padding: 6px;
+}
+.plan-edit-bar.compact > button > .plan-edit-label,
+.plan-edit-bar.compact button:has(.plan-edit-short) > .plan-edit-label {
+  display: none;
+}
+.plan-edit-bar.compact .plan-edit-short {
+  display: inline;
+}
+.plan-edit-bar.compact .plan-edit-options button {
+  padding: 6px 7px;
+}
+/* The field keeps its name for assistive technology. */
+.plan-edit-bar.compact label > .plan-edit-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 .plan-edit-unit {
   display: inline-flex;

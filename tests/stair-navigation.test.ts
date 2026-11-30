@@ -43,7 +43,8 @@ function setup() {
   };
   const window = new Window();
   const container = window.document.createElement('div');
-  window.document.body.append(container);
+  const floors = window.document.createElement('div');
+  window.document.body.append(container, floors);
   const points: { point: Point2; height?: number }[] = [];
   const visits: string[] = [];
   let visible = true;
@@ -61,16 +62,21 @@ function setup() {
       };
     },
   };
-  const navigation = new StairNavigation(container as unknown as HTMLElement, (id) => {
-    visits.push(id);
-    view.level = project.levels.find((l) => l.id === id)!;
-  });
+  const navigation = new StairNavigation(
+    container as unknown as HTMLElement,
+    (id) => {
+      visits.push(id);
+      view.level = project.levels.find((l) => l.id === id)!;
+    },
+    floors as unknown as HTMLElement,
+  );
   const button = () => container.querySelector('button')!;
   return {
     project,
     ground,
     window,
     container,
+    floors,
     view,
     navigation,
     points,
@@ -150,8 +156,60 @@ test('still frames preserve the focused button and avoid projecting the stairs a
   assert.equal(projectorCalls(), 2);
 });
 
-test('unconnected levels use a view shortcut and project switches leave no stale buttons', () => {
-  const { project, ground, navigation, view, container } = setup();
+const chevrons = (floors: { querySelectorAll(s: string): Iterable<unknown> }) =>
+  Array.from(floors.querySelectorAll('[data-floor-direction]')) as HTMLButtonElement[];
+
+test('every floor of a three-level house shows the same chevrons around its name', () => {
+  const { project, ground, navigation, view, floors, visits } = setup();
+  ground.stairs = [];
+  const top = { ...structuredClone(ground), id: 'top', name: 'Combles', elevation: 6 };
+  project.levels.push(top);
+  const expected = {
+    top: { up: undefined, down: 'Voir Étage' },
+    upper: { up: 'Voir Combles', down: 'Voir Rez-de-chaussée' },
+    ground: { up: 'Voir Étage', down: undefined },
+  } as const;
+  for (const [id, titles] of Object.entries(expected)) {
+    view.level = project.levels.find((l) => l.id === id)!;
+    navigation.update(project, view, false);
+    assert.equal(floors.hidden, false);
+    // Chevron up, the name, chevron down: the same shape on every floor.
+    assert.deepEqual(
+      Array.from(floors.children).map(
+        (child) => (child as unknown as HTMLElement).dataset.floorDirection ?? child.textContent,
+      ),
+      ['up', view.level.name, 'down'],
+    );
+    const [up, down] = chevrons(floors);
+    for (const [button, title] of [
+      [up, titles.up],
+      [down, titles.down],
+    ] as const) {
+      assert.equal(button.disabled, !title, `${id} ${button.dataset.floorDirection}`);
+      if (title) {
+        assert.equal(button.title, title);
+        assert.equal(button.getAttribute('aria-label'), title);
+      }
+    }
+  }
+  view.level = project.levels.find((l) => l.id === 'upper')!;
+  navigation.update(project, view, false);
+  chevrons(floors)[0].click();
+  assert.deepEqual(visits, ['top']);
+  navigation.update(project, view, false);
+  chevrons(floors)[0].click();
+  assert.deepEqual(visits, ['top'], 'a disabled chevron goes nowhere');
+});
+
+test('a single-level house shows no floor control', () => {
+  const { project, ground, navigation, view, floors } = setup();
+  navigation.update({ ...project, levels: [ground] }, view, false);
+  assert.equal(floors.hidden, true);
+  assert.equal(chevrons(floors).length, 0);
+});
+
+test('project switches leave no stale buttons, and an unconnected level is still reachable', () => {
+  const { project, ground, navigation, view, container, floors } = setup();
   navigation.update(project, view);
   navigation.update({ ...project, levels: [ground] }, view, false);
   assert.equal(container.childElementCount, 0);
@@ -159,84 +217,47 @@ test('unconnected levels use a view shortcut and project switches leave no stale
   const mismatch = structuredClone(project);
   mismatch.levels.find((l) => l.id === 'upper')!.elevation = 4;
   navigation.update(mismatch, view, false);
-  assert.equal(container.childElementCount, 1);
-  assert.equal(container.querySelector('button')!.title, 'Voir Étage');
+  assert.equal(container.childElementCount, 0, 'no physical stair leads to a misaligned level');
+  assert.equal(chevrons(floors)[0].title, 'Voir Étage');
   navigation.update(project, view, false);
-  assert.equal(container.childElementCount, 2);
+  assert.equal(container.childElementCount, 1);
 });
 
 test('a stairless attic has a round trip without adding geometry or treating it as a physical stair', () => {
-  const { project, ground, navigation, view, button, points, visits } = setup();
+  const { project, ground, navigation, view, floors, points, visits, container } = setup();
   ground.stairs = [];
   const before = structuredClone(project);
   navigation.update(project, view);
-  assert.equal(button().title, 'Voir Étage');
+  assert.equal(container.querySelector('button'), null);
   assert.equal(points.length, 0, 'a floor shortcut is not projected into the room');
-  button().click();
+  chevrons(floors)[0].click();
   navigation.update(project, view);
-  assert.equal(button().title, 'Voir Rez-de-chaussée');
-  button().click();
+  assert.equal(chevrons(floors)[1].title, 'Voir Rez-de-chaussée');
+  chevrons(floors)[1].click();
   assert.deepEqual(visits, ['upper', 'ground']);
   assert.deepEqual(project, before);
 });
 
-test('fallback buttons to both adjacent floors remain separate on a middle level', () => {
-  const { project, ground, navigation, view, container } = setup();
+test('floor chevrons stay available in all views', () => {
+  const { project, ground, view, floors, navigation, visits } = setup();
   ground.stairs = [];
-  const top = { ...structuredClone(ground), id: 'top', name: 'Combles', elevation: 6 };
-  project.levels.push(top);
-  view.level = project.levels.find((l) => l.id === 'upper')!;
   navigation.update(project, view);
-  const buttons = Array.from(container.querySelectorAll('button'));
-  assert.equal(buttons.length, 2);
-  assert.equal(buttons[0].title, 'Voir Combles');
-  assert.equal(buttons[1].title, 'Voir Rez-de-chaussée');
-  assert.ok(buttons.every((button) => button.classList.contains('floor-level-button')));
-  assert.ok(buttons.every((button) => button.style.left === ''));
-});
-
-test('stairless level actions stay available in the viewport controls in all views', () => {
-  const { project, ground, view, window, container } = setup();
-  ground.stairs = [];
-  const sidebar = window.document.createElement('div');
-  window.document.body.append(sidebar);
-  const visits: string[] = [];
-  const navigation = new StairNavigation(
-    container as unknown as HTMLElement,
-    (id) => visits.push(id),
-    sidebar as unknown as HTMLElement,
-  );
-  navigation.update(project, view);
-  assert.equal(container.querySelector('button'), null);
-  const button = sidebar.querySelector('button')!;
-  assert.equal(button.title, 'Voir Étage');
-  button.click();
-  assert.deepEqual(visits, ['upper']);
   view.mode = 'walk';
   navigation.update(project, view, false);
-  assert.equal(sidebar.hidden, false);
-  button.click();
-  assert.deepEqual(visits, ['upper', 'upper']);
+  assert.equal(floors.hidden, false);
+  chevrons(floors)[0].click();
+  assert.deepEqual(visits, ['upper']);
 });
 
-test('menu shortcuts remain available in both directions when a physical stair is modelled', () => {
-  const { project, view, window, container } = setup();
-  const sidebar = window.document.createElement('div');
-  window.document.body.append(sidebar);
-  const navigation = new StairNavigation(
-    container as unknown as HTMLElement,
-    (id) => {
-      view.level = project.levels.find((l) => l.id === id)!;
-    },
-    sidebar as unknown as HTMLElement,
-  );
+test('menu chevrons remain available when a physical stair is modelled', () => {
+  const { project, view, container, floors, navigation } = setup();
   navigation.update(project, view);
   assert.equal(container.querySelector('button')!.title, 'Monter vers Étage');
-  assert.equal(sidebar.querySelector('button')!.title, 'Voir Étage');
-  sidebar.querySelector('button')!.click();
+  assert.equal(chevrons(floors)[0].title, 'Voir Étage');
+  chevrons(floors)[0].click();
   navigation.update(project, view);
   assert.equal(container.querySelector('button')!.title, 'Descendre vers Rez-de-chaussée');
-  assert.equal(sidebar.querySelector('button')!.title, 'Voir Rez-de-chaussée');
-  sidebar.querySelector('button')!.click();
+  assert.equal(chevrons(floors)[1].title, 'Voir Rez-de-chaussée');
+  chevrons(floors)[1].click();
   assert.equal(view.level.id, 'ground');
 });

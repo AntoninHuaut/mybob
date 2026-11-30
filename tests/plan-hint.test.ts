@@ -73,6 +73,8 @@ test('tool keys ignore modifiers and unrelated letters', () => {
   assert.equal(key('v', { ctrlKey: true }), undefined);
   assert.equal(key('z'), undefined);
   assert.equal(key('r'), 'roof');
+  assert.equal(key('c'), 'flue');
+  assert.equal(key('c', { ctrlKey: true }), undefined, 'Ctrl+C still copies');
 });
 
 test('« Toit » asks for its settings first, then places roof windows or dormers', () => {

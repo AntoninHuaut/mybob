@@ -11,11 +11,13 @@ import {
   builtOutline,
   exteriorOverview,
   fitOverview,
+  fitPlan,
   frameInsets,
+  planFraming,
   siteOverviewLevel,
 } from '../src/scene/framing';
 import { buildExterior } from '../src/scene/buildExterior';
-import { usePlanCoordinates } from '../src/scene/coordinates';
+import { setPlanView, usePlanCoordinates } from '../src/scene/coordinates';
 import { validateProject } from '../src/model/validate';
 import type { Level, ProjectSite } from '../src/model/types';
 
@@ -276,4 +278,81 @@ test('the built outline merges the ground contour and the roof print with a prop
     ),
   );
   assert.equal(EXTERIOR_STANDOFF, 0.1);
+});
+
+function planBox(
+  level: Level,
+  width: number,
+  height: number,
+  reserve?: Parameters<typeof planFraming>[3],
+) {
+  const engine = new NullEngine({
+    renderWidth: width,
+    renderHeight: height,
+    textureSize: 512,
+    deterministicLockstep: false,
+    lockstepMaxSteps: 4,
+  });
+  const scene = new Scene(engine);
+  usePlanCoordinates(scene);
+  const camera = new ArcRotateCamera('plan', 0, 0.5, 24, Vector3.Zero(), scene);
+  setPlanView(camera, level);
+  const { target } = planFraming(level, width, height, reserve);
+  camera.setTarget(new Vector3(target[0], level.elevation, target[1]), false, true, true);
+  fitPlan(camera, level, width, height, 1, reserve);
+  const transform = camera.getViewMatrix(true).multiply(camera.getProjectionMatrix(true));
+  const points = level.outline.map(([x, z]) =>
+    Vector3.Project(
+      new Vector3(x, level.elevation, z),
+      Matrix.IdentityReadOnly,
+      transform,
+      new Viewport(0, 0, width, height),
+    ),
+  );
+  engine.dispose();
+  return {
+    minX: Math.min(...points.map((p) => p.x)),
+    maxX: Math.max(...points.map((p) => p.x)),
+    minY: Math.min(...points.map((p) => p.y)),
+    maxY: Math.max(...points.map((p) => p.y)),
+  };
+}
+
+test('with reserved edit panels, the default plan framing keeps the level in the free area', () => {
+  const level = project.levels[0];
+  for (const [width, height, reserve] of [
+    [1100, 760, { top: 210, right: 360 }],
+    [760, 640, { top: 230, right: 360 }],
+    [1300, 820, { top: 180, right: 380 }],
+  ] as const) {
+    const box = planBox(level, width, height, reserve);
+    assert.ok(box.minY >= reserve.top - 0.5, `top ${box.minY} under the hint at ${width}`);
+    assert.ok(box.maxX <= width - reserve.right + 0.5, `right ${box.maxX} under the panel`);
+    assert.ok(box.minX >= 0 && box.maxY <= height, 'the level stays on screen');
+    // Centred in the free rectangle, not merely inside it.
+    const inset = frameInsets(width, height);
+    const freeLeft = Math.max(inset.left, 0),
+      freeBottom = height - inset.bottom;
+    assert.ok(
+      Math.abs((box.minX + box.maxX) / 2 - (freeLeft + width - reserve.right) / 2) < 1,
+      'centred across the free width',
+    );
+    assert.ok(
+      Math.abs((box.minY + box.maxY) / 2 - (reserve.top + freeBottom) / 2) < 1,
+      'centred across the free height',
+    );
+  }
+});
+
+test('without a reservation the plan framing stays centred on the outline', () => {
+  const level = project.levels[0];
+  const center = [
+    (Math.min(...level.outline.map((p) => p[0])) + Math.max(...level.outline.map((p) => p[0]))) / 2,
+    (Math.min(...level.outline.map((p) => p[1])) + Math.max(...level.outline.map((p) => p[1]))) / 2,
+  ];
+  const framing = planFraming(level, 1200, 750);
+  assert.deepEqual(framing.target, center);
+  const box = planBox(level, 1200, 750);
+  assert.ok(Math.abs((box.minX + box.maxX) / 2 - 600) < 0.5);
+  assert.ok(Math.abs((box.minY + box.maxY) / 2 - 375) < 0.5);
 });

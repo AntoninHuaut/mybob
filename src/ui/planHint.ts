@@ -38,10 +38,11 @@ const TOOL_KEYS: Record<string, PlanTool> = {
   p: 'door',
   f: 'window',
   e: 'stair',
+  c: 'flue',
   r: 'roof',
 };
 
-/** The tool a plain letter key picks: V, M, P, F. */
+/** The tool a plain letter key picks: V, M, P, F, E, C, R. */
 export function planToolForKey(
   event: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'altKey'>,
 ): PlanTool | undefined {

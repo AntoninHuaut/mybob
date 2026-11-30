@@ -23,7 +23,7 @@ import type { Level, Opening, Point2, Wall } from '../model/types';
 import { GRID_STEPS_PER_METRE } from '../model/wallDraft';
 import type { PlanPointerKind } from '../scene/viewer';
 import { centimetres, escapeHtml } from '../ui/format';
-import { planToolForKey } from '../ui/planHint';
+import { planToolForKey, type PlanTool } from '../ui/planHint';
 import { PlanInspector } from '../ui/planInspector';
 import { el } from './dom';
 import { endDrag, moveDrag, renderDrag, startDrag } from './planDrag';
@@ -328,6 +328,20 @@ export function selectionPointer(type: PlanPointerKind, at: Point2, event: Point
   return !!selection;
 }
 
+const TOOL_BUTTONS: Partial<Record<PlanTool, string>> = {
+  door: '#place-door',
+  window: '#place-window',
+  stair: '#place-stair',
+  flue: '#flue-tool',
+  roof: '#roof-tool',
+};
+
+/** A key does not arm a tool its button refuses, such as a door on a level without walls. */
+const toolDisabled = (tool: PlanTool) => {
+  const id = TOOL_BUTTONS[tool];
+  return !!id && el<HTMLButtonElement>(id).disabled;
+};
+
 /** Tool keys, Delete, Esc and plan undo/redo while the edit bar is open; true when used. */
 export function planSelectionKey(event: KeyboardEvent): boolean {
   if (siteEditOpen()) return siteEditKey(event);
@@ -338,7 +352,7 @@ export function planSelectionKey(event: KeyboardEvent): boolean {
     return true;
   }
   const tool = planToolForKey(event);
-  if (tool && !app.viewer.measureMode) {
+  if (tool && !app.viewer.measureMode && !toolDisabled(tool)) {
     if (!event.repeat) setPlanTool(tool);
     return true;
   }
