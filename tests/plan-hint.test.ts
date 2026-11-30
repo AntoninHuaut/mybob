@@ -123,3 +123,13 @@ test('« Modifier l’extérieur » starts from the plot, then guides each drawi
     undefined,
   ]);
 });
+
+test('before the first corner, the wall tool offers to start at a typed distance', () => {
+  assert.match(planHint({ tool: 'wall', walls: 4, corners: 0 }).text, /tapez une distance/);
+  const typing = planHint({ tool: 'wall', walls: 4, corners: 0, typing: true });
+  assert.match(typing.text, /flèche/);
+  assert.deepEqual(
+    typing.keys.map(([key]) => key),
+    ['⌫', 'Échap'],
+  );
+});

@@ -585,6 +585,24 @@ test('a double-click ends a chain of walls without closing it', async ({ page })
   await expect(page.locator('#plan-hint')).toContainText('Terminer sans fermer');
 });
 
+test('a partition starts at a distance typed from the corner under the pointer', async ({
+  page,
+}) => {
+  const [x0, z0] = await drawClearRoom(page);
+  await page.mouse.move(...(await pagePoint(page, [x0, z0])), { steps: 4 });
+  // A millimetre off the 5 cm grid: no click could place it.
+  await page.keyboard.type('123.4');
+  await expect(page.locator('#plan-hint')).toContainText('flèche');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.type('320');
+  await page.keyboard.press('ArrowDown');
+  await expect(page.locator('#plan-hint')).toContainText('Murs ajoutés');
+  const wall = partition(await exportedLevel(page));
+  expect(wall.start[0]).toBeCloseTo(x0 + 1.234, 9);
+  expect(wall.start[1]).toBeCloseTo(z0, 9);
+  expect(wall.end[1]).toBeCloseTo(z0 + 3.2, 9);
+});
+
 test('the click that captures the mouse on a tread stays on its floor', async ({ page }) => {
   const [x0, z0] = await drawClearRoom(page);
   await page.locator('#level-panel').click();
