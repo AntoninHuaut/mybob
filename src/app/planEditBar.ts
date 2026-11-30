@@ -219,8 +219,7 @@ const CLEARANCE = 12;
 const STACK_GAP = 6;
 /** One row of 40 px option buttons in `.plan-tool-options`: the least band kept for it. */
 const OPTIONS_ROW_MIN = 52;
-/** The bar the reservation was measured for: plan and exterior bars differ in height. */
-let planReserved: 'plan' | 'site' | undefined;
+let planReserved = false;
 
 /**
  * The plan is framed clear of the edit stack once, when an edit bar opens or closes: never
@@ -228,7 +227,7 @@ let planReserved: 'plan' | 'site' | undefined;
  * reservation is the band of the bar, its options row and its hint, and the column of the
  * side panel below it.
  */
-function syncPlanReserve(editing: 'plan' | 'site' | undefined) {
+function syncPlanReserve(editing: boolean) {
   if (editing === planReserved) return;
   planReserved = editing;
   if (!editing) {
@@ -237,13 +236,13 @@ function syncPlanReserve(editing: 'plan' | 'site' | undefined) {
   }
   const canvas = el('#scene').getBoundingClientRect();
   const stack = el('.plan-edit-stack').getBoundingClientRect();
-  const bar = el(editing === 'site' ? '#site-edit-bar' : '#plan-edit-bar').getBoundingClientRect();
+  const bar = el(siteEditOpen() ? '#site-edit-bar' : '#plan-edit-bar').getBoundingClientRect();
   const hint = el('#plan-hint');
   const hintHeight = hint.hidden ? 0 : hint.getBoundingClientRect().height;
   // The plan bar's tools show a row of options or not: the band of the tallest one, wrapped
-  // in a narrow window, is kept either way, so switching tools never reframes the plan.
-  const optionsBand =
-    editing === 'site' ? 0 : STACK_GAP + Math.max(tallestToolOptions(document), OPTIONS_ROW_MIN);
+  // in a narrow window, is kept either way, so switching tools never reframes the plan. The
+  // exterior bar keeps it too: switching between the two bars keeps the same framing.
+  const optionsBand = STACK_GAP + Math.max(tallestToolOptions(document), OPTIONS_ROW_MIN);
   const panelLeft = stack.right - Math.min(PANEL_WIDTH, stack.width);
   app.viewer.setPlanReserve({
     top: Math.round(
@@ -304,7 +303,7 @@ export function syncPlanEditBar() {
   syncRoofEditing();
   syncFlueEditing();
   renderPlanHint();
-  syncPlanReserve(!project ? undefined : open ? 'plan' : siteEditOpen() ? 'site' : undefined);
+  syncPlanReserve(!!project && (open || siteEditOpen()));
   if (!project) return;
   const { walls } = app.viewer.level;
   const history = planHistory(project);

@@ -42,7 +42,8 @@ test.beforeEach(async ({ page }) => {
 
 test('place a flue and add a wood stove from the furniture catalogue', async ({ page }) => {
   const [x, z] = await drawClearRoom(page);
-  const point = await pagePoint(page, [x + 1, z + 1]);
+  // In a corner of the room, clear of its name label at the centre.
+  const point = await pagePoint(page, [x + 0.6, z + 0.6]);
   await page.locator('#flue-tool').click();
   await clickPlan(page, point);
   const inspector = page.locator('#flue-inspector');
