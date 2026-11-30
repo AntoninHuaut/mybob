@@ -229,7 +229,8 @@ export function wallToolKey(event: KeyboardEvent): boolean {
     if (points.length) points = [];
     else setPlanTool('select');
   } else if (/^[0-9]$/.test(key) || ((key === '.' || key === ',') && !typed.includes('.'))) {
-    if (!points.length) return false;
+    // Before the first corner, the digits measure the start from the snapped point.
+    if (!points.length && !cursor) return false;
     typed += key === ',' ? '.' : key;
   } else if (key === 'Backspace') {
     if (typed) typed = typed.slice(0, -1);
@@ -239,16 +240,18 @@ export function wallToolKey(event: KeyboardEvent): boolean {
     else if (points.length >= 2) commit(false);
     else return false;
   } else if (key in ARROWS && typed) {
-    placeTyped(screenDirection(ARROWS[key]));
+    placeTyped(ARROWS[key]);
   } else return false;
   render();
   return true;
 }
 
-function placeTyped(direction?: Point2) {
-  const last = points.at(-1);
+/** Places the typed length from the last corner, or before any corner, from the snapped point. */
+function placeTyped(arrow?: Point2) {
+  const last = points.at(-1) ?? (arrow ? cursor?.point : undefined);
   const length = typedLength();
   if (!last || !(length > 0)) return;
+  const direction = arrow && screenDirection(last, arrow);
   const toward = direction ? [last[0] + direction[0], last[1] + direction[1]] : pointer;
   if (!toward) return;
   const end = nextCorner(last, toward as Point2, length, direction ? true : !free);
@@ -256,9 +259,8 @@ function placeTyped(direction?: Point2) {
 }
 
 /** The plan direction among the eight 45° steps that best matches an on-screen direction. */
-function screenDirection([sx, sy]: Point2): Point2 {
+function screenDirection(origin: Point2, [sx, sy]: Point2): Point2 {
   const project = app.viewer.projector();
-  const origin = points.at(-1)!;
   const o = project(origin);
   let best: Point2 = [1, 0];
   let score = -Infinity;
