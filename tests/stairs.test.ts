@@ -129,7 +129,7 @@ test('a flight whose rise misses the level above leads nowhere', () => {
   assert.equal(stairPassage(project, project.levels[0], 'missing', 'up'), undefined);
 });
 
-test('treads name their stair; the flight going down hangs in the void, never collided', () => {
+test('treads name their stair; the flight going down hangs in the void, walked down', () => {
   const project = twoLevels();
   const engine = new NullEngine();
   const scene = new Scene(engine);
@@ -150,7 +150,7 @@ test('treads name their stair; the flight going down hangs in the void, never co
     assert.equal(house.stairsDown.length, 15);
     for (const step of house.stairsDown) {
       assert.deepEqual({ ...step.metadata }, { kind: 'stair', id: 'flight', direction: 'down' });
-      assert.equal(step.checkCollisions, false);
+      assert.equal(step.checkCollisions, true);
       step.computeWorldMatrix(true);
       const top = step.getBoundingInfo().boundingBox.maximumWorld.y;
       assert.ok(top <= attic.elevation + 1e-6, `tread top ${top} above the attic floor`);
