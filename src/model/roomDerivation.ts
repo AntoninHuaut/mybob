@@ -242,7 +242,30 @@ export function exteriorOutline(walls: Wall[]): Point2[] | undefined {
     thickness = thickness.reverse();
   }
   // A negative thickness offsets the counter-clockwise sides outward.
-  return finishedPolygon({ points, thickness: thickness.map((t) => -t) });
+  return withoutFlatCorners(finishedPolygon({ points, thickness: thickness.map((t) => -t) }));
+}
+
+/** Drops repeated and straight corners: a step between flush faces leaves both behind. */
+function withoutFlatCorners(polygon: Point2[]): Point2[] {
+  let points = polygon;
+  for (let changed = true; changed && points.length > 3;) {
+    changed = false;
+    for (let i = 0; i < points.length; i++) {
+      const before = points[(i - 1 + points.length) % points.length],
+        p = points[i],
+        after = points[(i + 1) % points.length];
+      const repeated = Math.hypot(...sub(p, before)) < EPS;
+      const straight =
+        Math.abs(cross(sub(p, before), sub(after, p))) < EPS &&
+        (p[0] - before[0]) * (after[0] - p[0]) + (p[1] - before[1]) * (after[1] - p[1]) >= 0;
+      if (repeated || straight) {
+        points = points.filter((_, j) => j !== i);
+        changed = true;
+        break;
+      }
+    }
+  }
+  return points;
 }
 
 /** Offsets each side of a counter-clockwise face inward by half its wall's thickness. */
