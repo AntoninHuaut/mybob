@@ -17,8 +17,15 @@ export const roomIcon = (room: Room) =>
         ? 'layers'
         : 'plan';
 
+export const UNUSED_SPACE = 'Espace perdu';
+const isUnused = (room: Room) => room.kind === 'unused';
+
 /** Garages and storage rooms count on the floor, never as habitable. */
-const isHabitableKind = (room: Room) => room.kind !== 'garage' && room.kind !== 'storage';
+const isHabitableKind = (room: Room) =>
+  room.kind !== 'garage' && room.kind !== 'storage' && !isUnused(room);
+
+/** The rooms the list and the totals show: unused space is neither. */
+export const listedRooms = (level: Level) => level.rooms.filter((room) => !isUnused(room));
 
 /** Under sloping ceilings, only the floor under at least 1.80 m counts as habitable. */
 const computedFromCeiling = (room: Room, level: Level) =>
@@ -48,7 +55,7 @@ export function areaTotals(levels: Level[]) {
   let habitable = 0;
   let floor = 0;
   for (const level of levels)
-    for (const room of level.rooms) {
+    for (const room of listedRooms(level)) {
       floor += level.ceilingSlopes?.length ? polygonArea(room.polygon) : floorArea(room);
       if (isHabitableKind(room)) habitable += roomArea(room, level);
     }
@@ -61,6 +68,7 @@ export function areaTotals(levels: Level[]) {
  */
 export function surfaceRows(room: Room, level: Level): [string, number][] {
   const floor = polygonArea(room.polygon);
+  if (isUnused(room)) return [];
   if (!isHabitableKind(room)) return [['Surface au sol', floor]];
   if (!level.ceilingSlopes?.length) return [['Surface habitable', floor]];
   const shown = (value: number) => Math.round(value * 100) / 100;
@@ -80,7 +88,7 @@ export function roomRowsHtml(
   selectedId: string | undefined,
   icon: PanelIcon,
 ): string {
-  return level.rooms
+  return listedRooms(level)
     .map(
       (r) =>
         `<button class="room-row${r.id === selectedId ? ' selected' : ''}" data-room="${esc(r.id)}"><span class="room-icon">${icon(roomIcon(r), 17)}</span><span class="room-name">${esc(r.name)}</span><span class="room-area">${number(roomArea(r, level))}<small>m²</small>${hasSurfaceDifference(r) ? '<sup title="Le contour reconstruit reste à vérifier">*<span class="sr-only">Contour reconstruit à vérifier</span></sup>' : ''}</span>${icon('chevron', 13)}</button>`,
@@ -151,7 +159,7 @@ export function sceneLabelsHtml(level: Level, selectedId: string | undefined): s
   const rooms = level.rooms
     .map(
       (r) =>
-        `<button class="scene-label${r.id === selectedId ? ' selected' : ''}" data-label="${esc(r.id)}"><span>${esc(r.name)}</span><small>${area(roomArea(r, level))}</small></button>`,
+        `<button class="scene-label${r.id === selectedId ? ' selected' : ''}" data-label="${esc(r.id)}">${isUnused(r) ? `<span>${UNUSED_SPACE}</span>` : `<span>${esc(r.name)}</span><small>${area(roomArea(r, level))}</small>`}</button>`,
     )
     .join('');
   // The foot of each flight's walking line, shown in Plan only.

@@ -14,7 +14,7 @@ import type { PlanSelection } from '../model/planEdit';
 import { stairWalkLength } from '../model/stairGeometry';
 import type { Level, Opening, Point2, QuarterTurn, Room, Wall } from '../model/types';
 import { area, escapeHtml } from './format';
-import { surfaceRows } from './roomPanels';
+import { UNUSED_SPACE, surfaceRows } from './roomPanels';
 
 export interface PlanInspectorHost {
   /** `height: null` gives the wall the level's ceiling height again. */
@@ -45,6 +45,7 @@ const ROOM_KINDS: Record<Room['kind'], string> = {
   circulation: 'Circulation',
   garage: 'Garage',
   storage: 'Rangement',
+  unused: UNUSED_SPACE,
 };
 const STAIR_SHAPES: [string, string][] = [
   ['', 'Droit'],

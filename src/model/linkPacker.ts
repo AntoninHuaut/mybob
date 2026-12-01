@@ -53,8 +53,9 @@ export interface UnpackedShare {
  * Revision 13: furniture and worktop surfaces. Revision 14: bar stools. Revision 15: passages
  * (openings without a leaf). Revision 16: quarter-turn stairs. Revision 17: the extent of a
  * sloping ceiling part. Revision 19: rooms without viewpoint (entirely under 1.80 m).
+ * Revision 21: unused space (a room kind).
  */
-export const LINK_PACK_VERSION = 20;
+export const LINK_PACK_VERSION = 21;
 
 const TURN_KINDS: QuarterTurn['kind'][] = ['winders', 'landing'];
 const TURN_SIDES: QuarterTurn['side'][] = ['left', 'right'];
@@ -87,7 +88,7 @@ export function crc32(data: Uint8Array): number {
 }
 
 type OpeningKind = 'door' | 'window' | 'sliding' | 'garage' | 'passage';
-type RoomKind = 'living' | 'bedroom' | 'bathroom' | 'circulation' | 'garage' | 'storage';
+type RoomKind = 'living' | 'bedroom' | 'bathroom' | 'circulation' | 'garage' | 'storage' | 'unused';
 // Append only: a link stores the index.
 const OPENING_KINDS: OpeningKind[] = ['door', 'window', 'sliding', 'garage', 'passage'];
 const ROOM_KINDS: RoomKind[] = [
@@ -97,6 +98,7 @@ const ROOM_KINDS: RoomKind[] = [
   'circulation',
   'garage',
   'storage',
+  'unused',
 ];
 // Append only: a kind's index is its code in every link already shared.
 const SURFACE_KINDS = ['gravel', 'path', 'terrace', 'lawn'] as const;

@@ -34,7 +34,8 @@ export interface WallFacePaint {
 export interface Room {
   id: string;
   name: string;
-  kind: 'living' | 'bedroom' | 'bathroom' | 'circulation' | 'garage' | 'storage';
+  /** `unused`: floor nobody uses (behind a knee wall), counted and listed nowhere. */
+  kind: 'living' | 'bedroom' | 'bathroom' | 'circulation' | 'garage' | 'storage' | 'unused';
   polygon: Point2[];
   label: Point2;
   /** Where the visit stands. Absent for a room whose whole floor is under 1.80 m of ceiling. */

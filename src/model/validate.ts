@@ -359,7 +359,9 @@ export function validateProject(
       id(r.id);
       if (
         !text(r.name) ||
-        !['living', 'bedroom', 'bathroom', 'circulation', 'garage', 'storage'].includes(r.kind) ||
+        !['living', 'bedroom', 'bathroom', 'circulation', 'garage', 'storage', 'unused'].includes(
+          r.kind,
+        ) ||
         !Array.isArray(r.polygon) ||
         r.polygon.length < 3 ||
         r.polygon.length > 1000 ||

@@ -133,6 +133,16 @@ test('garages and storage rooms count on the floor, not as habitable', () => {
   }
 });
 
+test('unused space is counted nowhere, listed nowhere, and labelled by what it is', () => {
+  const attic = level([room('sejour', 'living', 12), room('sous-pente', 'unused')]);
+  assert.deepEqual(areaTotals([attic]), { habitable: 12, floor: 12 });
+  assert.deepEqual(surfaceRows(attic.rooms[1], attic), []);
+  assert.doesNotMatch(roomRowsHtml(attic, undefined, icon), /sous-pente/);
+  // Still selectable on the plan, to be given another type: its label names it, without area.
+  const labels = sceneLabelsHtml(attic, undefined);
+  assert.match(labels, /data-label="sous-pente"><span>Espace perdu<\/span><\/button>/);
+});
+
 test('each level totals its habitable and floor areas, and the house adds them up', () => {
   const ground = level([room('sejour', 'living', 12), room('cellier', 'storage', 5)]);
   const above = attic();
