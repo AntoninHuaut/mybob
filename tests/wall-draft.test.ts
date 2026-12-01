@@ -200,3 +200,38 @@ test('a wall edit keeps the rooms a boundary divides', () => {
   );
   assert.equal(level.rooms.length, 3);
 });
+
+test('a later exterior chain that closes the façades again moves the outline to them', () => {
+  // A notch in the south side, then the notch walls replaced by a straight façade.
+  const notched = addWallChain(
+    empty,
+    [
+      [1, 1],
+      [5.2, 1],
+      [5.2, 4.2],
+      [3.6, 4.2],
+      [3.6, 3.8],
+      [2.6, 3.8],
+      [2.6, 4.2],
+      [1, 4.2],
+    ],
+    true,
+    0.2,
+  );
+  const open = {
+    ...notched,
+    walls: notched.walls.filter((w) => w.start[1] !== 3.8 && w.end[1] !== 3.8),
+  };
+  const level = addWallChain(
+    open,
+    [
+      [3.6, 4.2],
+      [2.6, 4.2],
+    ],
+    false,
+    0.2,
+    true,
+  );
+  assert.ok(Math.abs(polygonArea(level.outline) - 4.4 * 3.4) < 1e-9, JSON.stringify(level.outline));
+  validateProject({ ...emptyHouse('p'), levels: [level] });
+});

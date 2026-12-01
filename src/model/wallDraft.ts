@@ -1,8 +1,8 @@
 import { pointInPolygon, wallLength } from './geometry';
 import { checkJunctionOpening } from './roomPartition';
-import { deriveRooms } from './roomDerivation';
+import { deriveRooms, exteriorOutline } from './roomDerivation';
 import type { HouseProject, Level, Point2, RoomBoundary, Wall } from './types';
-import { validateProject } from './validate';
+import { simplePolygon, validateProject } from './validate';
 import { enclosure, nextCorner } from './wallChain';
 
 /** Snapping grid of the wall tool: 5 cm. */
@@ -104,7 +104,8 @@ function closestCrossing(
  * Adds a chain of walls to `level` as one edit, then derives its rooms again. A corner landing
  * partway along an existing wall joins it there without splitting it, as long as it clears its
  * openings. `exterior` marks the walls as façade walls (by default on an empty level); the first
- * closed exterior chain sets the outline and the start.
+ * closed exterior chain sets the outline and the start, a later one that closes the façades
+ * again moves the outline.
  */
 export function addWallChain(
   level: Level,
@@ -139,7 +140,13 @@ export function addWallChain(
       }
   const walls = [...level.walls, ...added];
   const rooms = deriveRooms(walls, level.rooms, level);
-  const outline = first ? enclosure(points, thickness).outline : level.outline;
+  // Later façade walls that close the loop again move the outline to their outer faces.
+  const closing = exterior && !first ? exteriorOutline(walls) : undefined;
+  const outline = first
+    ? enclosure(points, thickness).outline
+    : closing && simplePolygon(closing)
+      ? closing
+      : level.outline;
   const upright = rooms.find((r) => r.viewpoint)?.viewpoint;
   const spawn =
     upright &&
