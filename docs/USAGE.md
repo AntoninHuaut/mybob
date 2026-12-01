@@ -7,7 +7,7 @@ application. The code names behind them are listed in [CONTEXT](CONTEXT.md#vocab
 
 - **Premiers pas**: on first launch, a card offers to orbit around the house, open the plan or enter the walk. It blocks nothing, stays until closed and remains reachable from the sidebar.
 - **Nouvelle maison** creates an empty local house and opens it in Plan with the **Murs** tool on, closing the « Premiers pas » card.
-- Projects can be exported and imported as JSON. Imported projects are kept in the browser's local storage, on this computer. Export the files to back them up or transfer them.
+- Projects can be exported and imported as JSON. **Importer** asks for the project's name, filled in from the file; the pencil beside the project list renames an imported project later. Imported projects are kept in the browser's local storage, on this computer. Export the files to back them up or transfer them.
 
 ## Moving around
 

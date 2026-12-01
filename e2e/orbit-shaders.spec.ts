@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { startupDone } from './startup';
+import { importProject } from './importProject';
 
 test('repeated automatic cutaways reuse shader programs while orbiting', async ({ page }) => {
   // Six software-rendered orbit sweeps sit at 55-90 s on CI against the 90 s default.
@@ -54,7 +55,7 @@ test('repeated automatic cutaways reuse shader programs while orbiting', async (
   const demo = JSON.parse(await readFile('public/projects/studio-demo.json', 'utf8'));
   demo.id = 'shader-cache-test';
   demo.name = 'Shader cache test';
-  await page.locator('#import-file').setInputFiles({
+  await importProject(page, {
     name: 'demo.json',
     mimeType: 'application/json',
     buffer: Buffer.from(JSON.stringify(demo)),

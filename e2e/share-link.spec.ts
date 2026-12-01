@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { createFurniture } from '../src/furniture/model';
 import { startupDone } from './startup';
+import { importProject } from './importProject';
 
 // The link carries the project state: check the emission (#p1:), the recipient's
 // read-only state, adoption, silence for the owner and the divergence of an old link.
@@ -79,7 +80,7 @@ async function importLinkProject(page: Page, options: { upperLevel?: boolean } =
   };
   const menu = page.locator('#toggle-sidebar');
   if ((await menu.getAttribute('aria-expanded')) !== 'true') await menu.click();
-  await page.locator('#import-file').setInputFiles({
+  await importProject(page, {
     name: 'lien-partage-demo.json',
     mimeType: 'application/json',
     buffer: Buffer.from(JSON.stringify(project)),

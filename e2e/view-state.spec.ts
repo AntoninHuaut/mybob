@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { startupDone } from './startup';
+import { importProject } from './importProject';
 
 async function importHouse(page: Page) {
   const project = JSON.parse(await readFile('public/projects/maison-atelier.json', 'utf8'));
@@ -14,7 +15,7 @@ async function importHouse(page: Page) {
   });
   const menu = page.locator('#toggle-sidebar');
   if ((await menu.getAttribute('aria-expanded')) !== 'true') await menu.click();
-  await page.locator('#import-file').setInputFiles({
+  await importProject(page, {
     name: 'view-state.json',
     mimeType: 'application/json',
     buffer: Buffer.from(JSON.stringify(project)),
