@@ -78,12 +78,19 @@ test('the plot panel shows its size in cm and edits the house colours', (t) => {
   assert.equal(field('depth').value, '1500');
   assert.equal(field('elevation').value, '-10');
   assert.equal(root.querySelector('[data-action=delete]'), null);
+  assert.equal(field('declaredArea').value, '');
   change('facadeColor', '#aabbcc');
   change('depth', '1600');
+  change('declaredArea', '496');
+  change('declaredArea', '');
   assert.deepEqual(calls, [
     ['plot', { facadeColor: '#aabbcc' }],
     ['plot', { depth: 16 }],
+    ['plot', { declaredArea: 496 }],
+    ['plot', { declaredArea: null }],
   ]);
+  inspector.show({ ...site, declaredArea: 312.5 }, { kind: 'plot' });
+  assert.equal(field('declaredArea').value, '312.5');
 });
 
 test('a terrace shows its height; a limit its type, length and default thickness', (t) => {

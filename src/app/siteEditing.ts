@@ -186,7 +186,8 @@ function addPoint(at: Point2) {
   if (target) return commit();
   if (points.length && near(at, points.at(-1)!, 1e-9)) return;
   points.push(at);
-  if (tool === 'boundary' && boundaryType === 'gate' && points.length === 2) commit();
+  if (tool === 'boundary' && BOUNDARY_TYPES[boundaryType].kind === 'gate' && points.length === 2)
+    commit();
 }
 
 function commit() {

@@ -108,6 +108,10 @@ export class SiteInspector {
       set('elevation', centimetres(target.site.elevation));
       set('facadeColor', target.site.facadeColor ?? DEFAULT_FACADE_COLOR);
       set('roofColor', target.site.roofColor ?? DEFAULT_ROOF_COLOR);
+      set(
+        'declaredArea',
+        target.site.declaredArea === undefined ? '' : String(target.site.declaredArea),
+      );
       write('area', area(polygonArea(polygon)));
     } else if (target.kind === 'surface') {
       set('kind', target.surface.kind);
@@ -139,10 +143,13 @@ export class SiteInspector {
     if (!target) return;
     const { name, value } = field;
     const metres = Number(value) / 100;
-    if (field.type === 'number' && value === '' && name !== 'thickness') return;
+    const clearable = name === 'thickness' || name === 'declaredArea';
+    if (field.type === 'number' && value === '' && !clearable) return;
     this.attempt(() => {
       if (target.kind === 'plot') {
         if (field.type === 'color') this.host.onPlot({ [name]: value });
+        else if (name === 'declaredArea')
+          this.host.onPlot({ declaredArea: value === '' ? null : Number(value) });
         else this.host.onPlot({ [name]: metres });
       } else if (target.kind === 'surface') {
         if (name === 'kind') this.host.onSurface(target.surface.id, { kind: value as never });
@@ -179,6 +186,7 @@ function html(target: Target) {
     body =
       size +
       `<p class="plan-inspector-value">Surface <strong data-value="area"></strong></p>` +
+      `<label>Surface déclarée<span class="plan-inspector-unit"><input name="declaredArea" type="number" min="0.01" step="0.01" placeholder="Non renseignée"><span>m²</span></span></label>` +
       cmField('elevation', 'Hauteur du terrain', undefined, ' min="-1000" max="500"') +
       `<h3>Couleurs de la maison</h3>` +
       `<label>Façade<input name="facadeColor" type="color" value="${DEFAULT_FACADE_COLOR}"></label>` +

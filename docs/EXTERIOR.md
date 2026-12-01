@@ -26,7 +26,7 @@ Reference documents are used to check openings and interior volumes. No fence or
 
 ## Editing in the app
 
-« Modifier l’extérieur », in Plan, draws and edits `boundary`, `surfaces` and `boundaries`, and sets `facadeColor` and `roofColor` (`src/model/siteEdit.ts`). Drawing the plot on a house without `site` creates it with `elevation: 0` and `notes: []`. Each edit is checked like an import: the ground floor fits in the plot, surfaces stay inside it and limit points inside or on its edge. A new terrace starts 15 cm above the terrain; each limit type starts at its usual height (hedge 1.60 m, fence and gate 1.50 m, wall 1.80 m) and the kind's default thickness. `declaredArea` and `notes` have no field: they stay as imported.
+« Modifier l’extérieur », in Plan, draws and edits `boundary`, `surfaces` and `boundaries`, and sets `facadeColor` and `roofColor` (`src/model/siteEdit.ts`). Drawing the plot on a house without `site` creates it with `elevation: 0` and `notes: []`. Each edit is checked like an import: the ground floor fits in the plot, surfaces stay inside it and limit points inside or on its edge. A new terrace starts 15 cm above the terrain; each limit type starts at its usual height (hedge 1.60 m, fence and gate 1.50 m, wall 1.80 m) and the kind's default thickness. `declaredArea` is set in the plot's panel; `notes` have no field and stay as imported.
 
 ## Optional format
 
