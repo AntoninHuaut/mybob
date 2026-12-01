@@ -15,7 +15,14 @@ import {
   resolveRoofWindow,
   roofUnder,
 } from './geometry';
-import { addDormer, boxesOverlap, dormerOutline, dormerShape, removeDormer } from './roofDormer';
+import {
+  addDormer,
+  boxesOverlap,
+  dormerOutline,
+  dormerShape,
+  removeDormer,
+  restoreRooms,
+} from './roofDormer';
 import { VISITOR_CLEARANCE } from './visitor';
 import type {
   CeilingSlope,
@@ -47,9 +54,17 @@ export interface RoofSettings {
   eave: number;
   eaveOverhang?: number;
   gableOverhang?: number;
+  /** From the covering's top to the attic ceiling under it, square to the slope, in metres. */
+  thickness?: number;
 }
 
+/** How far below the covering the attic ceiling stands, vertically. */
+export const ceilingDrop = (settings: RoofSettings) =>
+  (settings.thickness ?? 0) * Math.hypot(1, Math.tan((settings.pitch * Math.PI) / 180));
+
 export const DEFAULT_ROOF_OVERHANG = { eaveOverhang: 0.4, gableOverhang: 0.2 };
+/** Covering, rafters and insulated ceiling of a new roof, square to the slope. */
+export const DEFAULT_ROOF_THICKNESS = 0.3;
 
 /** A common roof window, 78 × 98 cm. */
 export const ROOF_WINDOW_SIZE = { width: 0.78, height: 0.98 };
@@ -341,6 +356,8 @@ export function inferRoofSettings(
   };
   const generated = roofs[0].id === `${ROOF_ID}-1`;
   const main = generated ? roofs[0] : [...roofs].sort((a, b) => footprint(b) - footprint(a))[0];
+  const read = (settings: RoofSettings): RoofSettings =>
+    main.thickness ? { ...settings, thickness: main.thickness } : settings;
   let pitch = 45;
   const sloped: number[][] = [];
   for (const face of main.faces) {
@@ -376,9 +393,9 @@ export function inferRoofSettings(
     try {
       [rect] = splitIntoRectangles(outline);
     } catch {
-      return { type, pitch: round(pitch), ridge, eave, eaveOverhang, gableOverhang };
+      return read({ type, pitch: round(pitch), ridge, eave, eaveOverhang, gableOverhang });
     }
-    if (!rect) return { type, pitch: round(pitch), ridge, eave, eaveOverhang, gableOverhang };
+    if (!rect) return read({ type, pitch: round(pitch), ridge, eave, eaveOverhang, gableOverhang });
     const { x0, x1, z0, z1 } = rect;
     const excess = (axis: RidgeAxis) => {
       const coords = main.faces.flatMap((face) =>
@@ -394,7 +411,7 @@ export function inferRoofSettings(
     if (type !== 'hip' || main.gables?.length) gableOverhang = excess(ridge);
     eave = round(eave + eaveOverhang * Math.tan((pitch * Math.PI) / 180));
   }
-  return { type, pitch: round(pitch), ridge, eave, eaveOverhang, gableOverhang };
+  return read({ type, pitch: round(pitch), ridge, eave, eaveOverhang, gableOverhang });
 }
 
 /** An eave below the top level's ceiling slopes that ceiling; at or above it, it stays flat. */
@@ -432,9 +449,11 @@ function clearOfFloor(slope: CeilingSlope): CeilingSlope {
 }
 
 function rawCeilingSlopes(level: Level, roofs: SiteRoof[], settings: RoofSettings): CeilingSlope[] {
-  if (!eaveSlopesCeiling(settings.eave, level.elevation + level.ceilingHeight)) return [];
-  const height = settings.eave - level.elevation;
-  if (roofs.length > 1) return wingSlopes(level, roofs);
+  // The ceiling runs under the roof's thickness, parallel to the covering.
+  const drop = ceilingDrop(settings);
+  if (!eaveSlopesCeiling(settings.eave - drop, level.elevation + level.ceilingHeight)) return [];
+  const height = settings.eave - drop - level.elevation;
+  if (roofs.length > 1) return wingSlopes(level, roofs, drop);
   const xs = roofs[0].vertices.map((v) => v[0]);
   const zs = roofs[0].vertices.map((v) => v[2]);
   const [x0, x1, z0, z1] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
@@ -483,7 +502,7 @@ const SIDE_NAMES = { north: 'nord', south: 'sud', west: 'ouest', east: 'est' } a
  * another wing's roof stands higher. The pieces tile the roof, so the lowest slope over a
  * point is the roof above it, and the ceiling meets itself along the valleys.
  */
-function wingSlopes(level: Level, roofs: SiteRoof[]): CeilingSlope[] {
+function wingSlopes(level: Level, roofs: SiteRoof[], drop: number): CeilingSlope[] {
   const faces = roofs.map((roof) =>
     roof.faces.flatMap((face) => {
       const points = face.map((i) => roof.vertices[i]);
@@ -538,7 +557,7 @@ function wingSlopes(level: Level, roofs: SiteRoof[]): CeilingSlope[] {
           id: pieces.length > 1 ? `${id}-${k + 1}` : id,
           start: eave[0],
           end: eave.at(-1)!,
-          height: low - level.elevation,
+          height: low - level.elevation - drop,
           rise,
           extent,
         }),
@@ -609,7 +628,9 @@ export function buildRoof(project: HouseProject, settings: RoofSettings): RoofRe
     throw new Error('L’égout doit rester au-dessus du plafond du niveau inférieur.');
   if (!below && settings.eave < top.elevation + 0.5)
     throw new Error('L’égout doit rester au moins 50 cm au-dessus du sol du dernier niveau.');
-  const roofs = generateRoofs(top.outline, settings);
+  const roofs = generateRoofs(top.outline, settings).map((roof) =>
+    settings.thickness ? { ...roof, thickness: settings.thickness } : roof,
+  );
   const previous = base.site?.roofs ?? [];
   let dropped = 0;
   for (const window of previous.flatMap((r) => r.windows ?? [])) {
@@ -643,6 +664,7 @@ export function buildRoof(project: HouseProject, settings: RoofSettings): RoofRe
         dropped++;
       }
     }
+  built = restoreRooms(project, built);
   const upper = topLevel(built);
   const rooms = upper.rooms.map((room): Room => {
     // A room the new roof leaves entirely under 1.80 m keeps no viewpoint.

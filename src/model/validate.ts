@@ -606,7 +606,9 @@ export function validateProject(
           (roof.gables !== undefined &&
             (!Array.isArray(roof.gables) ||
               roof.gables.length > 500 ||
-              !roof.gables.every((f) => validRoofFace(f, roof.vertices))))
+              !roof.gables.every((f) => validRoofFace(f, roof.vertices)))) ||
+          (roof.thickness !== undefined &&
+            !(finite(roof.thickness) && roof.thickness > 0 && roof.thickness <= 1))
         )
           fail(`Géométrie de toiture invalide : ${roof.id}`);
         if (roof.dormers !== undefined) {

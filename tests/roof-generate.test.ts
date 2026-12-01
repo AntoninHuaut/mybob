@@ -14,6 +14,7 @@ import {
 } from '../src/model/roofGenerate';
 import { ceilingHeightAt } from '../src/model/ceiling';
 import { pointInPolygon } from '../src/model/geometry';
+import { packShareDocument, unpackShareDocument } from '../src/model/linkPacker';
 import { validateProject } from '../src/model/validate';
 import { addWallChain, emptyHouse } from '../src/model/wallDraft';
 import type { HouseProject, Point2, SiteRoof } from '../src/model/types';
@@ -291,6 +292,27 @@ test('an eave below the ceiling derives the attic slopes, replacing hand-made on
   validateProject(project);
   // Back above the ceiling, the roof no longer cuts it.
   assert.equal(buildRoof(project, settings()).project.levels[0].ceilingSlopes, undefined);
+});
+
+test('a roof thickness sets the attic ceiling under the covering, square to the slope', () => {
+  // 30 cm square to a 45° slope: the ceiling stands 0.3 × √2 lower than the covering.
+  const drop = 0.3 * Math.SQRT2;
+  const { project } = buildRoof(rectangle(), settings({ eave: 1.2, thickness: 0.3 }));
+  validateProject(project);
+  for (const s of project.levels[0].ceilingSlopes!) near(s.height, 1.2 - drop);
+  assert.ok(project.site!.roofs!.every((r) => r.thickness === 0.3));
+  assert.equal(inferRoofSettings(project.site, project.levels[0].outline)!.thickness, 0.3);
+  // An L: both wings come down alike and still meet along the valleys.
+  const level = buildRoof(house(ell), settings({ eave: 1, thickness: 0.3 })).project.levels[0];
+  near(ceilingHeightAt(level, [8, 1]), 2.1 - drop);
+  near(ceilingHeightAt(level, [5, 5.9]), 1.2 - drop);
+  // An eave just above the ceiling still slopes it once the roof has a thickness.
+  const high = (thickness?: number) =>
+    buildRoof(rectangle(), settings({ eave: 2.6, thickness })).project.levels[0].ceilingSlopes;
+  assert.equal(high(), undefined);
+  assert.ok(high(0.3)?.length);
+  const linked = validateProject(unpackShareDocument(packShareDocument(project)));
+  assert.equal(linked.site!.roofs![0].thickness, 0.3);
 });
 
 test('roof windows go on the visible slope, move, resize and survive a new pitch', () => {

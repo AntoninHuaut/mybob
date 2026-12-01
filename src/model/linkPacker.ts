@@ -53,9 +53,9 @@ export interface UnpackedShare {
  * Revision 13: furniture and worktop surfaces. Revision 14: bar stools. Revision 15: passages
  * (openings without a leaf). Revision 16: quarter-turn stairs. Revision 17: the extent of a
  * sloping ceiling part. Revision 19: rooms without viewpoint (entirely under 1.80 m).
- * Revision 21: unused space (a room kind).
+ * Revision 21: unused space (a room kind). Revision 22: a roof's thickness.
  */
-export const LINK_PACK_VERSION = 21;
+export const LINK_PACK_VERSION = 22;
 
 const TURN_KINDS: QuarterTurn['kind'][] = ['winders', 'landing'];
 const TURN_SIDES: QuarterTurn['side'][] = ['left', 'right'];
@@ -582,6 +582,7 @@ export function packShareDocument(document: ShareDocument): Uint8Array {
         packer.mm(window.width);
         packer.mm(window.height);
       }
+      packer.mm(roof.thickness ?? 0);
     }
     packer.u(site.notes.length);
     for (const note of site.notes) packer.str(note);
@@ -1019,6 +1020,10 @@ export function unpackShareDocument(data: Uint8Array): ShareDocument {
               width: reader.mm(),
               height: reader.mm(),
             });
+        }
+        if (version >= 22) {
+          const thickness = reader.mm();
+          if (thickness) roof.thickness = thickness;
         }
         site.roofs.push(roof);
       }

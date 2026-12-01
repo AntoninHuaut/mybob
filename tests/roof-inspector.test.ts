@@ -68,6 +68,22 @@ test('on a built roof each setting rebuilds it; a roof window has its own panel'
     wings: 2,
   });
   assert.match(root.textContent!, /2 ailes, raccordées par des noues/);
+  assert.equal(field('thickness').value, '0');
+  // At 250 cm the eave meets the ceiling: no inner slope, until the roof has a thickness.
+  change('eave', '250');
+  const noSlope = root.querySelector('[data-no-slope]') as unknown as HTMLElement;
+  assert.equal(noSlope.hidden, false);
+  change('thickness', '30');
+  inspector.show({
+    kind: 'roof',
+    ceiling: 2.5,
+    settings: { ...settings, eave: 2.5, thickness: 0.3 },
+    exists: true,
+    wings: 2,
+  });
+  assert.equal(field('thickness').value, '30');
+  assert.equal(noSlope.hidden, true);
+  calls.length = 0;
   change('eave', '220');
   click('delete-roof');
   inspector.show({
@@ -78,7 +94,7 @@ test('on a built roof each setting rebuilds it; a roof window has its own panel'
   change('height', '118');
   click('delete-window');
   assert.deepEqual(calls, [
-    ['settings', { ...settings, eave: 2.2 }],
+    ['settings', { ...settings, eave: 2.2, thickness: 0.3 }],
     ['delete-roof'],
     ['window', 'velux', { height: 1.18 }],
     ['delete-window'],
