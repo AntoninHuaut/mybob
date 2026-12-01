@@ -257,31 +257,21 @@ button svg {
   font-weight: 450;
   color: var(--secondary);
 }
-.project-select-row {
+.project-tools {
   display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  margin-top: 9px;
+  gap: 4px;
 }
-.project-select-row > .select-wrap {
-  flex: 1;
-  min-width: 0;
-  margin-top: 0;
-}
-.project-select-row > .project-delete {
-  flex: 0 0 36px;
-  width: 36px;
-  height: 36px;
-  border: 1px solid #e0e5dc;
+.project-tools > .project-tool {
+  flex: 0 0 28px;
+  width: 28px;
+  height: 28px;
   color: #7c6a60;
 }
-.project-select-row > .project-delete:hover:not(:disabled) {
-  border-color: #ddc9bc;
+.project-tools > .project-tool:hover:not(:disabled) {
   background: #f6efea;
   color: #885d49;
 }
-.project-select-row > .project-delete:disabled {
+.project-tools > .project-tool:disabled {
   opacity: 0.35;
 }
 .select-wrap {
