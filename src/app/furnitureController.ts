@@ -12,7 +12,11 @@ import { chairsAroundTable } from '../furniture/tableChairs';
 import { snapDraggedFurniture, defaultSnapSettings } from '../furniture/arrangement';
 import { FurnitureHistory, type FurnitureItem } from '../furniture/model';
 import { checkFurniture } from '../furniture/checks';
-import { findFurniturePlacement, getBuildingPlacementIssues } from '../furniture/placement';
+import {
+  findFurniturePlacement,
+  getBuildingPlacementIssues,
+  placementLevel,
+} from '../furniture/placement';
 import { flipAgainstPartition, moveFurnitureToRoom, partitionBehind } from '../furniture/roomMove';
 import {
   applyFurnitureTransform,
@@ -49,6 +53,9 @@ let furnitureContextMembers: FurnitureItem[] = [];
 let previewFurniture: FurnitureItem[] | undefined;
 let draggingFurniture = false;
 let overlays: FurnitureOverlays = { distances: true, clearances: false, openings: false };
+
+/** The displayed level as the furniture rules read it: the ground floor reaches the plot. */
+const furnitureLevel = () => placementLevel(app.current, app.viewer.level);
 
 /** The arrangement on screen, including an uncommitted drag preview. */
 export function currentFurniture() {
@@ -168,7 +175,7 @@ function commitFurniture(items: FurnitureItem[]): boolean {
         previous.position[0] !== item.position[0] ||
         previous.position[1] !== item.position[1];
       if (!geometryChanged) continue;
-      const issue = getBuildingPlacementIssues(item, app.viewer.level)[0];
+      const issue = getBuildingPlacementIssues(item, furnitureLevel())[0];
       if (issue) throw new Error(`Placement impossible : ${issue.message}`);
     }
     furnitureHistory.commit(items);
@@ -207,7 +214,7 @@ function duplicateFurniture(id: string) {
 }
 
 function placeFurnitureCopy(copy: FurnitureItem) {
-  const level = app.viewer.level;
+  const level = furnitureLevel();
   const room = level.rooms.find((room) => pointInPolygon(copy.position, room.polygon));
   const placed = findFurniturePlacement(
     { ...copy, position: [copy.position[0] + 0.2, copy.position[1] + 0.2] },
@@ -230,7 +237,7 @@ function openMoveToRoom(id: string) {
   }
   const item = currentFurniture().find((candidate) => candidate.id === id);
   if (!item) return;
-  const level = app.viewer.level;
+  const level = furnitureLevel();
   const rooms = level.rooms;
   const partition = partitionBehind(item, level);
   openDialog(
@@ -297,7 +304,7 @@ function openTableChairs() {
         currentFurniture(),
         tableId!,
         Number(data.get('count')),
-        app.viewer.level,
+        furnitureLevel(),
         {
           width: Number(data.get('width')) / 100,
           depth: Number(data.get('depth')) / 100,
@@ -409,7 +416,7 @@ export function mountFurniture() {
   selectedFurnitureId = undefined;
   previewFurniture = undefined;
   const buildStarted = performance.now();
-  furnitureLayer = new FurnitureLayer(viewer.scene, viewer.level);
+  furnitureLayer = new FurnitureLayer(viewer.scene, furnitureLevel());
   furnitureLayer.setItems(items);
   furnitureBuildMs = performance.now() - buildStarted;
   furnitureLayer.setOverlays(overlays);
@@ -422,7 +429,7 @@ export function mountFurniture() {
   furnitureLayer.onDroppedInRoom = (room) =>
     toast(`Meuble déposé dans « ${room.name} ». Annulez avec Ctrl Z.`);
   furnitureLayer.snapPlacement = (item, candidates) =>
-    snapDraggedFurniture(item, app.viewer.level, candidates, snapSettings, !magnetSuspended);
+    snapDraggedFurniture(item, furnitureLevel(), candidates, snapSettings, !magnetSuspended);
   furnitureLayer.onDragState = (dragging) => {
     draggingFurniture = dragging;
     if (dragging) app.viewer.orbit.detachControl();
@@ -437,7 +444,7 @@ export function mountFurniture() {
   arrangementPanel ??= new ArrangementPanel(el('#arrangement-panel'), {
     getItems: currentFurniture,
     getSelectedIds: () => arrangedIds,
-    getLevel: () => app.viewer.level,
+    getLevel: furnitureLevel,
     onApply: commitFurniture,
     onSelection: (ids) => {
       arrangedIds = ids;
@@ -467,7 +474,7 @@ function createFurniturePanel() {
   return new FurniturePanel(el('#furniture-panel'), {
     getItems: currentFurniture,
     getSelectedId: () => selectedFurnitureId,
-    getLevel: () => app.viewer.level,
+    getLevel: furnitureLevel,
     getAddPosition: () =>
       app.selectedRoom?.viewpoint ?? app.selectedRoom?.label ?? app.viewer.level.spawn.position,
     getAddRoomName: () =>
@@ -479,7 +486,7 @@ function createFurniturePanel() {
     canRedo: () => furnitureHistory.canRedo,
     onAdd: (item, linkedTo) => {
       if (app.viewer.exteriorView) setMode('overview');
-      const level = app.viewer.level;
+      const level = furnitureLevel();
       const room =
         level.rooms.find((room) => pointInPolygon(item.position, room.polygon)) ?? app.selectedRoom;
       const placed = findFurniturePlacement(item, level, currentFurniture(), room);
@@ -533,7 +540,7 @@ function createFurniturePanel() {
       furniturePanel?.render();
     },
     getChecks: () =>
-      checkFurniture(currentFurniture(), app.viewer.level).filter(
+      checkFurniture(currentFurniture(), furnitureLevel()).filter(
         (issue) => overlays.clearances || issue.code !== 'clearance',
       ),
     onToast: toast,
@@ -729,7 +736,7 @@ function handleFurnitureKey(event: KeyboardEvent) {
         currentFurniture(),
         item.id,
         [item.position[0] + d[0], item.position[1] + d[1]],
-        viewer.level,
+        furnitureLevel(),
       );
       const moved = next.find((member) => member.id === item.id)!;
       if (
