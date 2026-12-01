@@ -267,6 +267,31 @@ test('the add menu groups every furniture kind under a room category', () => {
   }
 });
 
+test('choosing a kitchen fires input before change without reading runs not drawn yet', () => {
+  const { window, panel, cleanup } = setup();
+  try {
+    panel.openAdd();
+    const form = window.document.querySelector<DOMForm>('#furniture-add-form')!;
+    const kind = form.elements.namedItem('kind') as unknown as DOMInput;
+    kind.value = 'kitchen';
+    // A browser select sends input first: the runs only appear on change. A listener's error
+    // does not reach dispatchEvent: it is caught from the window.
+    const errors: unknown[] = [];
+    window.addEventListener('error', (event) =>
+      errors.push((event as unknown as { error: unknown }).error),
+    );
+    const original = window.console.error;
+    window.console.error = (...args: unknown[]) => errors.push(args[0]);
+    kind.dispatchEvent(new window.Event('input', { bubbles: true }));
+    window.console.error = original;
+    assert.deepEqual(errors, []);
+    kind.dispatchEvent(new window.Event('change', { bubbles: true }));
+    assert.ok(form.elements.namedItem('dressingRunLength0'));
+  } finally {
+    cleanup();
+  }
+});
+
 test('a dressing is added as a chain of runs with derived overall dimensions', () => {
   const { window, panel, added, cleanup } = setup();
   try {
