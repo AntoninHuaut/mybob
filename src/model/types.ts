@@ -171,6 +171,8 @@ export interface SiteRoof {
   dormers?: RoofDormer[];
   /** Roof windows pierced in the faces of this roof. */
   windows?: RoofWindow[];
+  /** From the covering's top to the ceiling under it, square to the slope, in metres. */
+  thickness?: number;
 }
 export type SiteSurfaceKind = 'gravel' | 'path' | 'terrace' | 'lawn';
 export interface SiteSurface {
