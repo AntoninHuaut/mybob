@@ -36,6 +36,7 @@ import {
 } from './planEditBar';
 import { applyPlanEdit, planHistory } from './planHistory';
 import { app } from './state';
+import { ARROWS, screenDirection } from './wallDrawing';
 
 /** Pointer distance, in CSS pixels, within which a click lands on a line or a point. */
 const PICK_PIXELS = 8;
@@ -51,6 +52,9 @@ let boundaryType: BoundaryType = 'hedge';
 /** The outline or line being drawn. */
 let points: Point2[] = [];
 let cursor: Point2 | undefined;
+/** A distance typed in centimetres, and a first point moved from a corner by typed distances. */
+let typed = '';
+let pending: Point2 | undefined;
 let selection: SiteSelection | undefined;
 let pressed: [number, number] | undefined;
 /** A point of the selected element being dragged, and where it would land. */
@@ -138,6 +142,8 @@ export function siteHintState(): SiteHintState {
     target: cursor && points.length ? clickTarget(cursor) : undefined,
     selection: selection?.kind,
     typeLabel: typeLabel(),
+    typing: !!typed,
+    pending: !!pending,
   };
 }
 
@@ -302,6 +308,10 @@ export function siteEditKey(event: KeyboardEvent): boolean {
     restorePlan(key === 'y' || event.shiftKey ? 'redo' : 'undo');
     return true;
   }
+  if (tool !== 'select' && typedKey(event)) {
+    syncPlanEditBar();
+    return true;
+  }
   if (points.length) {
     if (event.key === 'Escape') points = [];
     else if (event.key === 'Backspace') points.pop();
@@ -332,6 +342,37 @@ export function siteEditKey(event: KeyboardEvent): boolean {
   return false;
 }
 
+/**
+ * Typed distances, as with the walls: after a point an arrow places the next one that far.
+ * Before the first, or with Shift for a slanted side, each arrow moves a pending point (from
+ * the corner under the pointer, or the last point) and Entrée sets it.
+ */
+function typedKey(event: KeyboardEvent): boolean {
+  const key = event.key;
+  if (/^[0-9]$/.test(key) || ((key === '.' || key === ',') && !typed.includes('.'))) {
+    if (!points.length && !pending && !cursor) return false;
+    typed += key === ',' ? '.' : key;
+  } else if (key === 'Backspace' && typed) typed = typed.slice(0, -1);
+  else if (key in ARROWS && typed) {
+    const from = pending ?? points.at(-1) ?? cursor!;
+    const [dx, dz] = screenDirection(from, ARROWS[key]);
+    const length = Number(typed) / 100;
+    const next: Point2 = [from[0] + dx * length, from[1] + dz * length];
+    typed = '';
+    if (points.length && !event.shiftKey) {
+      pending = undefined;
+      addPoint(next);
+    } else pending = next;
+  } else if (key === 'Enter' && pending && !typed) {
+    addPoint(pending);
+    pending = undefined;
+  } else if (key === 'Escape' && (typed || pending)) {
+    typed = '';
+    pending = undefined;
+  } else return false;
+  return true;
+}
+
 /** Called by `syncPlanEditBar`: the bar, its type buttons and the panel. */
 let scope = '';
 
@@ -347,6 +388,10 @@ export function syncSiteEdit() {
   el('#tool-site-edit').hidden = app.viewer.mode !== 'plan';
   activeButton('#tool-site-edit', on);
   el('#site-edit-bar').hidden = !on;
+  if (!on || tool === 'select') {
+    typed = '';
+    pending = undefined;
+  }
   if (!on) {
     points = [];
     drag = undefined;
@@ -431,6 +476,10 @@ export function renderSiteEdit() {
     for (const p of points) {
       const [x, y] = xy(p).split(',');
       html += `<circle class="wall-draft-corner" cx="${x}" cy="${y}" r="4"/>`;
+    }
+    if (pending) {
+      const [x, y] = xy(pending).split(',');
+      html += `<circle id="site-draft-pending" class="wall-draft-corner" cx="${x}" cy="${y}" r="6"/>`;
     }
     if (cursor && tool !== 'select') {
       const [x, y] = xy(cursor).split(',').map(Number);

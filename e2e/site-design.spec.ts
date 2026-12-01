@@ -112,3 +112,36 @@ test('« Modifier l’extérieur » draws a plot, gravel, a hedge and a gate, th
   await page.locator('#undo-site').click();
   expect((await exportedSite(page)).boundaries).toHaveLength(1);
 });
+
+test('a plot is drawn from typed distances, its first corner typed from a house corner', async ({
+  page,
+}) => {
+  const [x0, z0] = await drawClearRoom(page);
+  // The outline's north-west corner: 0.10 m out from the walls' axes.
+  const corner = await pagePoint(page, [x0 - 0.1, z0 - 0.1]);
+  await page.locator('#tool-site-edit').click();
+  await expect(page.locator('#site-plot')).toHaveAttribute('aria-pressed', 'true');
+  await page.mouse.move(...corner, { steps: 4 });
+  const type = async (length: string, arrow: string) => {
+    await page.keyboard.type(length);
+    await page.keyboard.press(arrow);
+  };
+  // Off the 5 cm grid on both axes, then three sides typed and Entrée to close.
+  await type('52.5', 'ArrowLeft');
+  await type('61.2', 'ArrowUp');
+  await expect(page.locator('#plan-hint')).toContainText('Poser le point');
+  await page.keyboard.press('Enter');
+  await type('600', 'ArrowRight');
+  // A slanted side: Shift moves the next point across, then down, and Entrée sets it.
+  await type('100', 'Shift+ArrowLeft');
+  await type('500', 'Shift+ArrowDown');
+  await page.keyboard.press('Enter');
+  await type('500', 'ArrowLeft');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#plan-hint')).toContainText('Terrain dessiné');
+  const [first, , third] = (await exportedSite(page)).boundary as Point[];
+  expect(first[0]).toBeCloseTo(x0 - 0.625, 9);
+  expect(first[1]).toBeCloseTo(z0 - 0.712, 9);
+  expect(third[0] - first[0]).toBeCloseTo(5, 9);
+  expect(third[1] - first[1]).toBeCloseTo(5, 9);
+});

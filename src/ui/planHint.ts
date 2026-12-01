@@ -214,6 +214,10 @@ export interface SiteHintState {
   selection?: 'plot' | 'surface' | 'boundary';
   /** The armed surface or limit type, as named in the bar. */
   typeLabel?: string;
+  /** A distance being typed: an arrow places it. */
+  typing?: boolean;
+  /** A first point moved from a corner by typed distances, not set yet. */
+  pending?: boolean;
 }
 
 const SITE_KEYS: Record<string, SiteTool> = { v: 'select', t: 'plot', g: 'surface', l: 'boundary' };
@@ -233,30 +237,47 @@ export function siteHint(state: SiteHintState): PlanHint {
     ['⌫', 'Retirer le point'],
     ['Échap', 'Abandonner'],
   ];
+  const TYPE_START = ' Ou visez un angle et tapez une distance en centimètres puis une flèche.';
+  if (state.tool !== 'select' && state.typing)
+    return {
+      text: 'Choisissez une flèche : le point se place à cette distance.',
+      keys: [
+        ['⌫', 'Corriger'],
+        ['Échap', 'Annuler'],
+      ],
+    };
+  if (state.tool !== 'select' && state.pending)
+    return {
+      text: 'Tapez une autre distance et une flèche pour déplacer encore le point, ou posez-le ici.',
+      keys: [
+        ['Entrée', 'Poser le point'],
+        ['Échap', 'Annuler'],
+      ],
+    };
   if (state.tool === 'plot' || state.tool === 'surface') {
     const what = state.tool === 'plot' ? 'du terrain' : `de la surface (${state.typeLabel ?? ''})`;
     if (!state.points)
       return {
         text:
-          state.tool === 'plot' && state.plot
+          (state.tool === 'plot' && state.plot
             ? 'Cliquez le premier angle du nouveau terrain : il remplacera l’actuel.'
             : state.tool === 'plot'
               ? 'Cliquez le premier angle du terrain, autour de la maison.'
-              : `Cliquez le premier angle ${what}. Le type se choisit dans la barre.`,
+              : `Cliquez le premier angle ${what}. Le type se choisit dans la barre.`) + TYPE_START,
         keys: [['Échap', 'Sélection']],
       };
     return {
       text:
         state.target === 'close'
           ? `Cliquez ici pour fermer le contour ${what}.`
-          : `Cliquez l’angle suivant ${what}, puis revenez au premier pour fermer.`,
+          : `Cliquez l’angle suivant ${what} ou tapez une longueur (Maj + flèches pour un côté en biais), puis revenez au premier pour fermer.`,
       keys: drawing,
     };
   }
   if (state.tool === 'boundary') {
     if (!state.points)
       return {
-        text: `Cliquez le point de départ : ${state.typeLabel ?? 'la limite'}. Le type se choisit dans la barre.`,
+        text: `Cliquez le point de départ : ${state.typeLabel ?? 'la limite'}. Le type se choisit dans la barre.${TYPE_START}`,
         keys: [['Échap', 'Sélection']],
       };
     return {
