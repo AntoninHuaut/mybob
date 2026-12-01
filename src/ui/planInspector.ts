@@ -238,7 +238,10 @@ export class PlanInspector {
         cmField('stairWidth', 'Largeur', stair.width) +
         `<label>Marches<input name="steps" type="number" min="2" max="40" step="1" value="${stair.steps}"></label>` +
         `<p class="plan-inspector-value">Hauteur de marche <strong data-value="riser"></strong></p>` +
-        `<p class="plan-inspector-value">Longueur <strong data-value="run"></strong></p>` +
+        // A straight flight's length sets its going; a turning one's follows its winders.
+        (turn
+          ? `<p class="plan-inspector-value">Longueur <strong data-value="run"></strong></p>`
+          : cmField('stairLength', 'Longueur', stairWalkLength(stair))) +
         `<div class="plan-inspector-actions"><button type="button" class="text-button" data-action="quarter">Tourner d’un quart de tour</button><button type="button" class="text-button" data-action="reverse">Monter dans l’autre sens</button></div>`;
       remove = 'Supprimer l’escalier (Suppr)';
     } else if (target.kind === 'room') {
@@ -315,6 +318,7 @@ export class PlanInspector {
       };
       write('riser', `${centimetres(stair.rise / stair.steps)} cm`);
       write('run', `${centimetres(stairWalkLength(stair))} cm`);
+      set('stairLength', centimetres(stairWalkLength(stair)));
     } else if (target.kind === 'room') {
       set('name', target.room.name);
       set('kind', target.room.kind);
@@ -413,7 +417,12 @@ export class PlanInspector {
       }
       return;
     }
-    if (target.kind === 'stair' && name.startsWith('stair') && name !== 'stairWidth') {
+    if (
+      target.kind === 'stair' &&
+      name.startsWith('stair') &&
+      name !== 'stairWidth' &&
+      name !== 'stairLength'
+    ) {
       // From « Droit », a quarter turn takes the default turn of a new flight.
       const turn: QuarterTurn = target.stair.quarterTurn ?? DEFAULT_QUARTER_TURN;
       try {
@@ -459,7 +468,11 @@ export class PlanInspector {
       if (selection.kind === 'stair')
         this.host.onStair(
           selection.id,
-          name === 'steps' ? { steps: Number(field.value) } : { width: value },
+          name === 'steps'
+            ? { steps: Number(field.value) }
+            : name === 'stairLength'
+              ? { length: value }
+              : { width: value },
         );
       else if (selection.kind === 'wall') this.host.onWall(selection.id, { [name]: value });
       else if (selection.kind === 'room')

@@ -14,6 +14,8 @@ export interface PlanHintState {
   /** A wall length is being typed: Enter places it. */
   typing?: boolean;
   selection?: 'wall' | 'room' | 'opening' | 'level' | 'stair' | 'boundary';
+  /** With « Escalier »: a distance being typed, and a foot already moved from a corner. */
+  stairFoot?: { typing: boolean; foot: boolean };
   /** The armed opening type, with its article: « la baie vitrée ». */
   openingNoun?: string;
   /**
@@ -95,9 +97,25 @@ export function planHint(state: PlanHintState): PlanHint {
       text: 'Cliquez pour placer un conduit ou sélectionner un conduit existant.',
       keys: [['Échap', 'Sélection']],
     };
+  if (state.tool === 'stair' && state.stairFoot?.typing)
+    return {
+      text: 'Choisissez une flèche : le pied de l’escalier se déplace de cette distance.',
+      keys: [
+        ['⌫', 'Corriger'],
+        ['Échap', 'Annuler'],
+      ],
+    };
+  if (state.tool === 'stair' && state.stairFoot?.foot)
+    return {
+      text: 'Tapez une autre distance et une flèche pour déplacer encore le pied, ou posez l’escalier ici.',
+      keys: [
+        ['Entrée', 'Poser l’escalier'],
+        ['Échap', 'Annuler'],
+      ],
+    };
   if (state.tool === 'stair')
     return {
-      text: 'Cliquez où commence la première marche : l’escalier monte vers la droite jusqu’à l’étage du dessus. Tournez-le ensuite dans le panneau.',
+      text: 'Cliquez où commence la première marche : l’escalier monte vers la droite jusqu’à l’étage du dessus. Tournez-le ensuite dans le panneau. Pour le poser exactement, visez un angle et tapez une distance en centimètres puis une flèche.',
       keys: [['Échap', 'Sélection']],
     };
   if (state.tool === 'roof') {

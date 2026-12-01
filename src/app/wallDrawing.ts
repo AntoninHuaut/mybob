@@ -39,7 +39,7 @@ const COMPASS: Point2[] = [
   [0, -1],
   [R, -R],
 ];
-const ARROWS: Record<string, Point2> = {
+export const ARROWS: Record<string, Point2> = {
   ArrowRight: [1, 0],
   ArrowLeft: [-1, 0],
   ArrowUp: [0, -1],
@@ -288,7 +288,7 @@ function placeTyped(arrow?: Point2) {
 }
 
 /** The plan direction among the eight 45° steps that best matches an on-screen direction. */
-function screenDirection(origin: Point2, [sx, sy]: Point2): Point2 {
+export function screenDirection(origin: Point2, [sx, sy]: Point2): Point2 {
   const project = app.viewer.projector();
   const o = project(origin);
   let best: Point2 = [1, 0];

@@ -17,6 +17,7 @@ import {
   selectionPointer,
   setPlacing,
   setStairTool,
+  stairFootState,
   syncPlanSelection,
 } from './planSelection';
 import {
@@ -173,6 +174,7 @@ export function renderPlanHint() {
           selection: selectedKind(),
           openingNoun: placingType() && OPENING_CATALOGUE[placingType()!].noun,
           roof: roofToolActive() ? roofHintState() : undefined,
+          stairFoot: stairFootState(),
           ...wallDraftState(),
         }),
     notice,

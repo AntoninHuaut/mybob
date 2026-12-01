@@ -14,6 +14,9 @@ export { stairFootprint };
 export const STAIR_RISER = 0.18;
 export const STAIR_GOING = 0.25;
 export const STAIR_WIDTH = 0.9;
+/** The goings a length may give, from a steep cellar flight to a gentle one. */
+const MIN_GOING = 0.15;
+const MAX_GOING = 0.4;
 
 const same = (a: Point2[], b: Point2[]) =>
   a.length === b.length && a.every((p, i) => Math.hypot(p[0] - b[i][0], p[1] - b[i][1]) < 1e-6);
@@ -85,6 +88,8 @@ export interface StairChange {
   width?: number;
   /** A new number of steps keeps the going: the flight lengthens or shortens from its foot. */
   steps?: number;
+  /** The run from the foot, in metres: the steps keep their number, the going follows. */
+  length?: number;
   /** A quarter turn clockwise around the foot, or the same axis climbed the other way. */
   turn?: 'quarter' | 'reverse';
   /** A move on the plan, in metres. */
@@ -157,6 +162,18 @@ function reshapeStair(level: Level, id: string, change: StairChange): Level {
       throw new Error('Le nombre de marches doit être compris entre 2 et 40.');
     steps = change.steps;
     end = [start[0] + going[0] * steps, start[1] + going[1] * steps];
+  }
+  if (change.length !== undefined) {
+    const going = change.length / steps;
+    if (!(going >= MIN_GOING && going <= MAX_GOING))
+      throw new Error(
+        `Le giron doit rester entre ${MIN_GOING * 100} et ${MAX_GOING * 100} cm : changez le nombre de marches.`,
+      );
+    const run = Math.hypot(end[0] - start[0], end[1] - start[1]);
+    end = [
+      start[0] + ((end[0] - start[0]) / run) * change.length,
+      start[1] + ((end[1] - start[1]) / run) * change.length,
+    ];
   }
   if (change.turn === 'reverse' && quarterTurn) {
     // The same footprint climbed from its top: it turns the other way, its corner flipped.

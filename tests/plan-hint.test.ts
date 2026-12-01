@@ -133,3 +133,21 @@ test('before the first corner, the wall tool offers to start at a typed distance
     ['⌫', 'Échap'],
   );
 });
+
+test('Escalier says how to type the foot from a corner, then to set it with Entrée', () => {
+  assert.match(planHint({ tool: 'stair', walls: 4, corners: 0 }).text, /tapez une distance/);
+  const typing = planHint({
+    tool: 'stair',
+    walls: 4,
+    corners: 0,
+    stairFoot: { typing: true, foot: false },
+  });
+  assert.match(typing.text, /flèche/);
+  const placed = planHint({
+    tool: 'stair',
+    walls: 4,
+    corners: 0,
+    stairFoot: { typing: false, foot: true },
+  });
+  assert.deepEqual(placed.keys[0], ['Entrée', 'Poser l’escalier']);
+});
