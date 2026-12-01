@@ -28,8 +28,8 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: 0,
-  // Two workers halve the suite wall time; software WebGL renders stay light per test.
-  workers: 2,
+  // The CI runner's CPU draws every frame; locally the GPU frees it for more workers.
+  workers: process.env.CI ? 2 : '50%',
   // Software WebGL on the shared Linux runner takes longer than a local GPU.
   timeout: process.env.CI ? 90_000 : 45_000,
   expect: { timeout: 10_000 },
@@ -38,7 +38,10 @@ export default defineConfig({
     baseURL,
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
-    launchOptions: { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] },
+    // The Linux runner has no GPU; locally Chromium keeps its hardware WebGL.
+    ...(process.env.CI && {
+      launchOptions: { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] },
+    }),
   },
   projects: [
     {

@@ -6,6 +6,11 @@ One-time prerequisite: `pnpm exec playwright install chromium` (on Linux,
 `pnpm exec playwright install --with-deps chromium` on first install). Port choice and
 server: `playwright.config.ts`.
 
+Renderer: locally, Chromium keeps the machine's GPU and runs one worker per two CPU cores.
+CI (`CI` set) forces SwiftShader software WebGL with two workers, which also switches the app
+to its software-renderer path (`hardwareRenderer` in `viewer.ts`: no shader warm-up, no orbit
+occlusion). Reproduce a CI-only failure with `CI=1 pnpm exec playwright test ...`.
+
 After every `goto` or `reload` of the app, a test calls `startupDone(page)` (`e2e/startup.ts`:
 start-up finished, or stopped on a modal question such as a received link)
 before acting. Start-up awaits work (the project files, the texture worker) before it loads
