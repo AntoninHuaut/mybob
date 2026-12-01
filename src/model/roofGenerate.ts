@@ -410,6 +410,28 @@ export function deriveCeilingSlopes(
   roofs: SiteRoof[],
   settings: RoofSettings,
 ): CeilingSlope[] {
+  return rawCeilingSlopes(level, roofs, settings).map(clearOfFloor);
+}
+
+/** The lowest a slope may start above its floor, in metres. */
+const MIN_SLOPE_HEIGHT = 0.05;
+
+/**
+ * Eaves below the floor: the same slope, its foot line moved in to where the roof stands
+ * 5 cm above the floor. Behind it the ceiling is lower still, as the roof is.
+ */
+function clearOfFloor(slope: CeilingSlope): CeilingSlope {
+  if (slope.height >= MIN_SLOPE_HEIGHT) return slope;
+  const shift = (MIN_SLOPE_HEIGHT - slope.height) / slope.rise;
+  const [dx, dz] = [slope.end[0] - slope.start[0], slope.end[1] - slope.start[1]];
+  const length = Math.hypot(dx, dz);
+  // The inside of the level lies on the foot line's left (z downwards).
+  const [nx, nz] = [dz / length, -dx / length];
+  const move = (p: Point2): Point2 => [p[0] + nx * shift, p[1] + nz * shift];
+  return { ...slope, start: move(slope.start), end: move(slope.end), height: MIN_SLOPE_HEIGHT };
+}
+
+function rawCeilingSlopes(level: Level, roofs: SiteRoof[], settings: RoofSettings): CeilingSlope[] {
   if (!eaveSlopesCeiling(settings.eave, level.elevation + level.ceilingHeight)) return [];
   const height = settings.eave - level.elevation;
   if (roofs.length > 1) return wingSlopes(level, roofs);
@@ -579,7 +601,13 @@ export function buildRoof(project: HouseProject, settings: RoofSettings): RoofRe
     .map((d) => ({ id: d.id, shape: dormerShape(project, d) }));
   const base = dormers.reduce((p, d) => removeDormer(p, d.id), project);
   const top = topLevel(base);
-  if (settings.eave < top.elevation + 0.5)
+  // Over an attic the eaves may come down below its floor, not below the ceiling under it.
+  const below = [...base.levels]
+    .filter((l) => l.elevation < top.elevation)
+    .sort((a, b) => b.elevation - a.elevation)[0];
+  if (below && settings.eave < below.elevation + below.ceilingHeight)
+    throw new Error('L’égout doit rester au-dessus du plafond du niveau inférieur.');
+  if (!below && settings.eave < top.elevation + 0.5)
     throw new Error('L’égout doit rester au moins 50 cm au-dessus du sol du dernier niveau.');
   const roofs = generateRoofs(top.outline, settings);
   const previous = base.site?.roofs ?? [];
