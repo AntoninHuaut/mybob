@@ -25,13 +25,21 @@ const signedArea = (polygon: Point2[]) =>
  * The rooms enclosed by `walls`: one per bounded face of the graph of wall axes, on the
  * finished faces (each side offset by half its wall's thickness). Previous rooms keep their
  * identity, names and finishes on the face they overlap most; other faces become « Pièce N ».
- * A wall closing no loop, such as a stub partition, notches the room it stands in. `level` gives the
+ * A face mostly over a floor void is no room. A wall closing no loop, such as a stub partition,
+ * notches the room it stands in. `level` gives the
  * ceiling the viewpoints stand under (flat without one).
  */
 export function deriveRooms(walls: Wall[], previous: Room[], level?: Level): Room[] {
   // A room boundary divides like a wall without thickness.
   const boundaries = (level?.roomBoundaries ?? []).map((b) => ({ ...b, thickness: 0 }));
-  const polygons = faces([...walls, ...boundaries]).map(finishedPolygon);
+  // A face mostly over a floor void (a stairwell, a hatch's well) has no floor to be a room.
+  const voids = level?.floorVoids ?? [];
+  const polygons = faces([...walls, ...boundaries])
+    .map(finishedPolygon)
+    .filter(
+      (polygon) =>
+        voids.reduce((sum, v) => sum + overlapArea(polygon, v), 0) < polygonArea(polygon) / 2,
+    );
   const wallIds = new Set(walls.map((w) => w.id));
   const pairs = polygons.flatMap((polygon, face) =>
     previous.map((room, index) => ({ face, index, overlap: overlapArea(polygon, room.polygon) })),

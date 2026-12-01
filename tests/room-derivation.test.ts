@@ -9,6 +9,7 @@ import { withRoomViewpoints } from '../src/model/roomViewpoint';
 import { simplePolygon, validateProject } from '../src/model/validate';
 import { enclosure } from '../src/model/wallChain';
 import { addWallChain, emptyHouse } from '../src/model/wallDraft';
+import { deleteHatch, placeHatch, resizeHatch } from '../src/model/stairEdit';
 import type { HouseProject, Point2, Room, Wall } from '../src/model/types';
 
 // 4 × 3 m clear inside 0.20 m walls: axes 0.10 m outside the finished faces.
@@ -149,6 +150,39 @@ test('a partition drawn to another wall’s face carves nothing with its end ins
   const partitions = 1.55 * 0.1 + 0.9 * 0.1 + 1.55 * 0.1;
   const total = rooms.reduce((sum, room) => sum + area(room), 0);
   assert.ok(Math.abs(total - (12 - partitions)) < 1e-9, `${total}`);
+});
+
+test('a walled well over a floor void is no room, and comes back once the void goes', () => {
+  // A 1 × 1 m well walled off in the corner of the 4 × 3 m room.
+  let level = addWallChain(
+    emptyHouse('test').levels[0],
+    [
+      [-0.1, -0.1],
+      [4.1, -0.1],
+      [4.1, 3.1],
+      [-0.1, 3.1],
+    ],
+    true,
+    0.2,
+  );
+  level = addWallChain(
+    level,
+    [
+      [1.05, -0.1],
+      [1.05, 1.05],
+      [-0.1, 1.05],
+    ],
+    false,
+    0.1,
+  );
+  assert.equal(level.rooms.length, 2);
+  // A hatch over the well, then grown to fill it: the well is no longer a room.
+  level = resizeHatch(placeHatch(level, [0.1, 0.1]), 0, { width: 0.9, depth: 0.9 });
+  assert.equal(level.rooms.length, 1);
+  assert.ok(area(level.rooms[0]) > 10);
+  assert.equal(deriveRooms(level.walls, level.rooms, level).length, 1);
+  level = deleteHatch(level, 0);
+  assert.equal(level.rooms.length, 2);
 });
 
 test('the rooms of the bundled demonstrations derive from their walls', () => {

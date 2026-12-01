@@ -5,6 +5,7 @@ import {
   polygonsOverlap,
   wallLength,
 } from './geometry';
+import { deriveRooms } from './roomDerivation';
 import { minStairSteps, stairFootprint, stairLayout } from './stairGeometry';
 import type { HouseProject, Level, Point2, QuarterTurn, Stair } from './types';
 
@@ -253,7 +254,7 @@ export function withStairVoids(previous: HouseProject, next: HouseProject): Hous
     const current = level.floorVoids ?? [];
     if (voids.length === current.length && voids.every((v, i) => same(v, current[i]))) return level;
     changed = true;
-    return { ...level, floorVoids: voids };
+    return withVoidRooms({ ...level, floorVoids: voids });
   });
   return changed ? { ...next, levels } : next;
 }
@@ -279,8 +280,14 @@ function withHatch(level: Level, index: number, polygon: Point2[] | undefined): 
     else voids.push(polygon);
   } else voids.splice(index, 1);
   const { floorVoids: _, ...rest } = level;
-  return voids.length ? { ...rest, floorVoids: voids } : rest;
+  return withVoidRooms(voids.length ? { ...rest, floorVoids: voids } : rest);
 }
+
+/** The rooms again once the floor's voids changed: a well over a void is no room. */
+const withVoidRooms = (level: Level): Level => ({
+  ...level,
+  rooms: deriveRooms(level.walls, level.rooms, level),
+});
 
 /** A hatch: a rectangular void in this level's floor, its north-west corner at `corner`. */
 export function placeHatch(level: Level, corner: Point2): Level {
