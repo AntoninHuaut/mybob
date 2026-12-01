@@ -3,6 +3,7 @@ import test from 'node:test';
 import {
   addBoundary,
   addSurface,
+  boundaryType,
   deleteBoundary,
   deleteSurface,
   moveSitePoint,
@@ -134,6 +135,42 @@ test('façade and roof colours are set and reset on the plot', () => {
   assert.equal(project.site!.roofColor, undefined);
   assert.throws(() => updatePlot(project, { facadeColor: 'rouge' }), /Couleur/);
   assert.throws(() => updatePlot(house(), { facadeColor: '#aabbcc' }), /terrain/);
+});
+
+test('the declared area is set, cleared, and must be positive', () => {
+  let project = updatePlot(plotted(), { declaredArea: 496 });
+  assert.equal(project.site!.declaredArea, 496);
+  validateProject(project);
+  project = updatePlot(project, { declaredArea: null });
+  assert.equal('declaredArea' in project.site!, false);
+  assert.throws(() => updatePlot(project, { declaredArea: 0 }), /surface déclarée/);
+});
+
+test('a gate may have slats, like a fence', () => {
+  const posts: Point2[] = [
+    [-4.9, 2],
+    [-4.9, 3],
+  ];
+  const project = addBoundary(plotted(), 'gate-slats', posts, 'portail');
+  assert.deepEqual(project.site!.boundaries![0], {
+    id: 'portail',
+    kind: 'gate',
+    points: posts,
+    height: 1.5,
+    infill: 'slats',
+  });
+  validateProject(project);
+  assert.equal(boundaryType(project.site!.boundaries![0]), 'gate-slats');
+  assert.equal(
+    updateBoundary(project, 'portail', { type: 'gate' }).site!.boundaries![0].infill,
+    undefined,
+  );
+  // Retyped from a longer line, a slatted gate keeps its first two points as posts.
+  const fence = addBoundary(plotted(), 'fence', [...posts, [-4, 3]], 'cloture');
+  assert.equal(
+    updateBoundary(fence, 'cloture', { type: 'gate-slats' }).site!.boundaries![0].points.length,
+    2,
+  );
 });
 
 test('resizing stretches from the top-left corner', () => {
