@@ -12,6 +12,8 @@ interface Edge {
   a: number;
   b: number;
   thickness: number;
+  /** Index of the wall it comes from. */
+  wall: number;
 }
 
 const cross = (a: Point2, b: Point2) => a[0] * b[1] - a[1] * b[0];
@@ -76,13 +78,15 @@ export function deriveRooms(walls: Wall[], previous: Room[], level?: Level): Roo
   return rooms;
 }
 
-function onAxis(p: Point2, wall: Wall) {
+function distanceToAxis(p: Point2, wall: Wall) {
   const d = sub(wall.end, wall.start);
   const r = sub(p, wall.start);
   const len2 = d[0] * d[0] + d[1] * d[1];
   const t = Math.min(1, Math.max(0, (r[0] * d[0] + r[1] * d[1]) / len2));
-  return Math.hypot(r[0] - t * d[0], r[1] - t * d[1]) < SNAP;
+  return Math.hypot(r[0] - t * d[0], r[1] - t * d[1]);
 }
+
+const onAxis = (p: Point2, wall: Wall) => distanceToAxis(p, wall) < SNAP;
 
 /**
  * Plans join a partition to the face of the wall it meets, not to its axis: an end that stops
@@ -170,17 +174,25 @@ function faces(source: Wall[]) {
       const key = a < b ? `${a}:${b}` : `${b}:${a}`;
       if (a === b || seen.has(key)) continue;
       seen.add(key);
-      edges.push({ a, b, thickness: w.thickness });
+      edges.push({ a, b, thickness: w.thickness, wall: i });
     }
   });
   // A dangling wall stays: the face walks round both of its sides, which notches the room.
-  // A dangling room boundary, without thickness, would leave a slit: prune it.
+  // A dangling room boundary, without thickness, would leave a slit, and a free end buried in
+  // another wall (drawn to that wall's face) would fold the room's outline: prune them.
+  const buried = (n: number, own: number) =>
+    walls.some((v, j) => j !== own && distanceToAxis(nodes[n], v) < v.thickness / 2 + SNAP);
   let alive = edges;
   for (;;) {
     const degree = new Map<number, number>();
     for (const e of alive) for (const n of [e.a, e.b]) degree.set(n, (degree.get(n) ?? 0) + 1);
+    const free = (n: number) => degree.get(n)! < 2;
     const next = alive.filter(
-      (e) => e.thickness > EPS || (degree.get(e.a)! > 1 && degree.get(e.b)! > 1),
+      (e) =>
+        !(free(e.a) || free(e.b)) ||
+        (e.thickness > EPS &&
+          !(free(e.a) && buried(e.a, e.wall)) &&
+          !(free(e.b) && buried(e.b, e.wall))),
     );
     if (next.length === alive.length) break;
     alive = next;
