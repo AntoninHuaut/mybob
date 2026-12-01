@@ -132,13 +132,16 @@ test('a plot is drawn from typed distances, its first corner typed from a house 
   await expect(page.locator('#plan-hint')).toContainText('Poser le point');
   await page.keyboard.press('Enter');
   await type('600', 'ArrowRight');
-  await type('500', 'ArrowDown');
-  await type('600', 'ArrowLeft');
+  // A slanted side: Shift moves the next point across, then down, and Entrée sets it.
+  await type('100', 'Shift+ArrowLeft');
+  await type('500', 'Shift+ArrowDown');
+  await page.keyboard.press('Enter');
+  await type('500', 'ArrowLeft');
   await page.keyboard.press('Enter');
   await expect(page.locator('#plan-hint')).toContainText('Terrain dessiné');
   const [first, , third] = (await exportedSite(page)).boundary as Point[];
   expect(first[0]).toBeCloseTo(x0 - 0.625, 9);
   expect(first[1]).toBeCloseTo(z0 - 0.712, 9);
-  expect(third[0] - first[0]).toBeCloseTo(6, 9);
+  expect(third[0] - first[0]).toBeCloseTo(5, 9);
   expect(third[1] - first[1]).toBeCloseTo(5, 9);
 });

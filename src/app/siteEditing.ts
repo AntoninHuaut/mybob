@@ -343,8 +343,9 @@ export function siteEditKey(event: KeyboardEvent): boolean {
 }
 
 /**
- * Typed distances, as with the walls: after a point an arrow places the next one that far;
- * before the first, each arrow moves it from the corner under the pointer and Entrée sets it.
+ * Typed distances, as with the walls: after a point an arrow places the next one that far.
+ * Before the first, or with Shift for a slanted side, each arrow moves a pending point (from
+ * the corner under the pointer, or the last point) and Entrée sets it.
  */
 function typedKey(event: KeyboardEvent): boolean {
   const key = event.key;
@@ -353,14 +354,16 @@ function typedKey(event: KeyboardEvent): boolean {
     typed += key === ',' ? '.' : key;
   } else if (key === 'Backspace' && typed) typed = typed.slice(0, -1);
   else if (key in ARROWS && typed) {
-    const from = points.at(-1) ?? pending ?? cursor!;
+    const from = pending ?? points.at(-1) ?? cursor!;
     const [dx, dz] = screenDirection(from, ARROWS[key]);
     const length = Number(typed) / 100;
     const next: Point2 = [from[0] + dx * length, from[1] + dz * length];
     typed = '';
-    if (points.length) addPoint(next);
-    else pending = next;
-  } else if (key === 'Enter' && !points.length && pending && !typed) {
+    if (points.length && !event.shiftKey) {
+      pending = undefined;
+      addPoint(next);
+    } else pending = next;
+  } else if (key === 'Enter' && pending && !typed) {
     addPoint(pending);
     pending = undefined;
   } else if (key === 'Escape' && (typed || pending)) {

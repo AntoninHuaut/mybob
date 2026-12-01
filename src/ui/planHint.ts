@@ -246,9 +246,9 @@ export function siteHint(state: SiteHintState): PlanHint {
         ['Échap', 'Annuler'],
       ],
     };
-  if (state.tool !== 'select' && state.pending && !state.points)
+  if (state.tool !== 'select' && state.pending)
     return {
-      text: 'Tapez une autre distance et une flèche pour déplacer le premier point, ou posez-le ici.',
+      text: 'Tapez une autre distance et une flèche pour déplacer encore le point, ou posez-le ici.',
       keys: [
         ['Entrée', 'Poser le point'],
         ['Échap', 'Annuler'],
@@ -270,7 +270,7 @@ export function siteHint(state: SiteHintState): PlanHint {
       text:
         state.target === 'close'
           ? `Cliquez ici pour fermer le contour ${what}.`
-          : `Cliquez l’angle suivant ${what} ou tapez une longueur, puis revenez au premier pour fermer.`,
+          : `Cliquez l’angle suivant ${what} ou tapez une longueur (Maj + flèches pour un côté en biais), puis revenez au premier pour fermer.`,
       keys: drawing,
     };
   }
