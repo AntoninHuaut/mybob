@@ -214,6 +214,28 @@ test('the strip survives export and import, as JSON and in a share link', () => 
   assert.deepEqual(linked.levels[0].rooms[0].viewpoint, [4, 3.5]);
 });
 
+test('a strip marked as unused space keeps it through a new partition, export and a share link', () => {
+  const marked = knee(attic(), 1.7);
+  const level = marked.levels[0];
+  level.rooms[1] = { ...level.rooms[1], kind: 'unused' };
+  const project = validateProject(marked);
+  // A partition elsewhere derives the rooms again: the strip stays unused space.
+  const parted = addWallChain(
+    project.levels[0],
+    [
+      [4, 1.7],
+      [4, 5.2],
+    ],
+    false,
+    0.1,
+  );
+  assert.equal(parted.rooms.find((r) => r.id === level.rooms[1].id)?.kind, 'unused');
+  const exported = validateProject(JSON.parse(JSON.stringify(project)));
+  assert.equal(exported.levels[0].rooms[1].kind, 'unused');
+  const linked = validateProject(unpackShareDocument(packShareDocument(project)));
+  assert.equal(linked.levels[0].rooms[1].kind, 'unused');
+});
+
 test('a room with some floor at 1.80 m still needs its viewpoint there', () => {
   const project = validateProject(knee(attic(), 1.7));
   const edit = (index: number, viewpoint: Point2 | undefined) => {

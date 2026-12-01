@@ -8,6 +8,7 @@ import {
   roomDetailHtml,
   roomHeightHtml,
   roomListNote,
+  listedRooms,
   roomRowsHtml,
   roomSummaryHtml,
   sceneLabelsHtml,
@@ -134,7 +135,7 @@ function renderLevelChrome() {
   const level = app.viewer.level;
   el<HTMLInputElement>('#section-height').max = String(level.ceilingHeight);
   el('#header-level').textContent = level.name;
-  el('#room-count').textContent = String(level.rooms.length).padStart(2, '0');
+  el('#room-count').textContent = String(listedRooms(level).length).padStart(2, '0');
   renderRooms();
   renderLabels();
   renderMinimap();
