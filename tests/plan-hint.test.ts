@@ -151,3 +151,12 @@ test('Escalier says how to type the foot from a corner, then to set it with Entr
   });
   assert.deepEqual(placed.keys[0], ['Entrée', 'Poser l’escalier']);
 });
+
+test('the exterior tools say how to type a distance, then to set the first point', () => {
+  assert.match(siteHint({ tool: 'plot', plot: false, points: 0 }).text, /tapez une distance/);
+  assert.match(siteHint({ tool: 'surface', plot: true, points: 0, typing: true }).text, /flèche/);
+  assert.deepEqual(siteHint({ tool: 'boundary', plot: true, points: 0, pending: true }).keys[0], [
+    'Entrée',
+    'Poser le point',
+  ]);
+});
