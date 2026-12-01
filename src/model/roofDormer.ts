@@ -43,6 +43,11 @@ export interface DormerShape {
   height?: number;
   /** The back wall's openings; by default one window. */
   openings?: Opening[];
+  /**
+   * From the eave wall's outer face to the front's, towards the ridge. Above 0 the front is a
+   * wall of its own, standing on the slope, and the eave wall stays whole.
+   */
+  setback?: number;
 }
 
 /** The slope under a plan point, read in its own frame: across runs from the eave to the ridge. */
@@ -273,7 +278,10 @@ export function addDormer(project: HouseProject, shape: DormerShape, id: string)
     const p = point(pan, along(pan, shape.at), a);
     return roofFaceHeightAt(pan.roof.vertices, pan.face, p[0], p[1]);
   };
-  const front = across(pan, wall.start) + (pan.down * t) / 2;
+  const setback = shape.setback ?? 0;
+  if (!(setback >= 0 && setback <= 3))
+    throw new Error('Le recul de la lucarne est compris entre 0 et 300 cm.');
+  const front = across(pan, wall.start) + (pan.down * t) / 2 - pan.down * setback;
   const frontHeight = heightAt(front);
   const ceiling = top.elevation + top.ceilingHeight;
   if (frontHeight > ceiling - 0.3)
@@ -298,7 +306,10 @@ export function addDormer(project: HouseProject, shape: DormerShape, id: string)
   const offset = (a: number) =>
     reversed ? along(pan, wall.start) - a : a - along(pan, wall.start);
   const [cut0, cut1] = [offset(from), offset(to)].sort((a, b) => a - b);
-  if (wall.openings?.some((o) => o.offset < cut1 - 0.001 && o.offset + o.width > cut0 + 0.001))
+  if (
+    !setback &&
+    wall.openings?.some((o) => o.offset < cut1 - 0.001 && o.offset + o.width > cut0 + 0.001)
+  )
     throw new Error('Une ouverture du mur occupe la place de la lucarne : déplacez-la d’abord.');
 
   // Across: from the wall's inner face towards the ridge, until the roof clears the ceiling.
@@ -367,27 +378,44 @@ export function addDormer(project: HouseProject, shape: DormerShape, id: string)
   if (openings.some((o) => o.height + (o.sill ?? 0) > wallHeight + 0.001))
     throw new Error('La fenêtre de la lucarne dépasserait le haut de son mur.');
 
-  let level = splitWall(top, wall.id, cut0);
-  const middle = level.walls.at(-1)!.id;
-  level = splitWall(level, middle, cut1 - cut0);
-  // `splitWall` names pieces after its own level; wall ids are project-wide.
-  const taken = new Set(project.levels.flatMap((l) => l.walls.map((w) => w.id)));
-  const rest = level.walls.at(-1)!.id;
-  if (taken.has(rest)) {
-    let fresh = `${top.id}-${rest}`;
-    for (let n = 2; taken.has(fresh); n++) fresh = `${top.id}-${rest}-${n}`;
-    level = renameWall(level, rest, fresh);
-  }
   const wallId = `${id}-mur`;
-  level = renameWall(level, middle, wallId);
-  level = {
-    ...level,
-    walls: level.walls.map((w) => {
-      if (w.id !== wallId) return w;
-      const { openings: _, ...bare } = w;
-      return { ...bare, height: wallHeight, ...(openings.length ? { openings } : {}) };
-    }),
-  };
+  let level: Level;
+  if (setback) {
+    // Its own front, run the eave wall's way so that opening offsets read the same.
+    const axis = front - (pan.down * t) / 2;
+    const [a, b] = reversed ? [to, from] : [from, to];
+    const own: Wall = {
+      id: wallId,
+      start: point(pan, a, axis),
+      end: point(pan, b, axis),
+      thickness: t,
+      exterior: true,
+      height: wallHeight,
+      ...(openings.length ? { openings } : {}),
+    };
+    level = { ...top, walls: [...top.walls, own] };
+  } else {
+    level = splitWall(top, wall.id, cut0);
+    const middle = level.walls.at(-1)!.id;
+    level = splitWall(level, middle, cut1 - cut0);
+    // `splitWall` names pieces after its own level; wall ids are project-wide.
+    const taken = new Set(project.levels.flatMap((l) => l.walls.map((w) => w.id)));
+    const rest = level.walls.at(-1)!.id;
+    if (taken.has(rest)) {
+      let fresh = `${top.id}-${rest}`;
+      for (let n = 2; taken.has(fresh); n++) fresh = `${top.id}-${rest}-${n}`;
+      level = renameWall(level, rest, fresh);
+    }
+    level = renameWall(level, middle, wallId);
+    level = {
+      ...level,
+      walls: level.walls.map((w) => {
+        if (w.id !== wallId) return w;
+        const { openings: _, ...bare } = w;
+        return { ...bare, height: wallHeight, ...(openings.length ? { openings } : {}) };
+      }),
+    };
+  }
   const dormer: RoofDormer = {
     id,
     start: point(pan, from, inner),
@@ -421,6 +449,17 @@ export function addDormer(project: HouseProject, shape: DormerShape, id: string)
 export const placeDormer = (project: HouseProject, at: Point2, id: string) =>
   addDormer(project, { at, width: DORMER_WIDTH }, id);
 
+/** How far a dormer's own front stands in from the eave wall still running under it; 0 when cut out of it. */
+function dormerSetback(project: HouseProject, wall: Wall, at: Point2): number {
+  const roofs = project.site?.roofs ?? [];
+  const pan = panAt(roofs, at);
+  const taken = new Set(roofs.flatMap((r) => (r.dormers ?? []).map((d) => d.wallId)));
+  const eave = eaveWall(topLevel(project), pan, along(pan, at), taken);
+  if (!eave) return 0;
+  const face = (w: Wall) => across(pan, w.start) + (pan.down * w.thickness) / 2;
+  return Math.max(0, (face(eave) - face(wall)) * pan.down);
+}
+
 /** The shape of a placed dormer, to place it again. */
 export function dormerShape(project: HouseProject, dormer: RoofDormer): DormerShape {
   const wall = findWall(project, dormer.wallId);
@@ -428,11 +467,14 @@ export function dormerShape(project: HouseProject, dormer: RoofDormer): DormerSh
   const { nearer, back, sides, acrossZ } = dormerFrame(wall, dormer);
   const middle = (sides[0] + sides[1]) / 2;
   const deep = (nearer + back) / 2;
+  const at: Point2 = acrossZ ? [middle, deep] : [deep, middle];
+  const setback = dormerSetback(project, wall, at);
   return {
-    at: acrossZ ? [middle, deep] : [deep, middle],
+    at,
     width: sides[1] - sides[0],
     depth: Math.abs(back - nearer),
     ...(dormer.slope !== undefined ? { slope: dormer.slope } : {}),
+    ...(setback > 0.001 ? { setback } : {}),
     ...(wall.height !== undefined ? { height: wall.height } : {}),
     openings: wall.openings ?? [],
   };
@@ -491,6 +533,8 @@ export interface DormerChange {
   /** Dormer roof rise per metre; `null` lets it meet the slope at the back again. */
   slope?: number | null;
   window?: boolean;
+  /** From the eave wall's outer face; 0 cuts the front out of the eave wall again. */
+  setback?: number;
 }
 
 /** Moves, resizes or reshapes a dormer: it is placed again with the same id. */
@@ -506,6 +550,7 @@ export function updateDormer(project: HouseProject, id: string, change: DormerCh
     next.openings = shape.openings!.map((o) => ({ ...o, offset: o.offset + shift }));
   }
   if (change.depth !== undefined) next.depth = change.depth;
+  if (change.setback !== undefined) next.setback = change.setback;
   if (change.slope === null) delete next.slope;
   else if (change.slope !== undefined) next.slope = change.slope;
   if (change.window === false) next.openings = [];
