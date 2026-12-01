@@ -91,6 +91,10 @@ export function loadProject(
   applyQuality();
   const removable = isImported(p.id);
   el<HTMLButtonElement>('#remove-project').disabled = !removable;
+  el<HTMLButtonElement>('#rename-project').disabled = !removable || app.readOnlyLink;
+  el('#rename-project').title = removable
+    ? 'Renommer ce projet'
+    : 'Les projets fournis ne peuvent pas être renommés';
   el('#remove-project').title = removable
     ? 'Supprimer ce projet de cet ordinateur'
     : 'Les projets fournis ne peuvent pas être supprimés';

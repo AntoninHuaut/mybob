@@ -7,6 +7,7 @@ import { escapeHtml as esc } from '../ui/format';
 import { icon } from '../ui/icons';
 import { confirmImportReplacement } from '../ui/confirmImport';
 import { chooseProjectToReplace } from '../ui/chooseProjectToReplace';
+import { askProjectName } from '../ui/projectName';
 import { STALE_MESSAGE, variantsStorageKey } from '../furniture/variants';
 import { layoutStorageKey, validateFurnitureList, type FurnitureItem } from '../furniture/model';
 import { closeDialog, downloadText, el, openDialog, pauseForDialog, toast } from './dom';
@@ -389,10 +390,40 @@ export async function importProject(file: File) {
   try {
     if (file.size > 32 * 1024 * 1024) throw new Error('Le projet doit peser moins de 32 Mo.');
     const parsed = readProjectDocument(JSON.parse(await file.text()));
+    const name = await askProjectName(
+      'Importer une maison',
+      parsed.project.name,
+      'Importer',
+      pauseForDialog,
+    );
+    if (name === undefined) return;
+    parsed.project.name = name;
     if (await installProjectDocument(parsed))
       toast('Maison importée et conservée dans ce navigateur.');
   } catch (error) {
     toast(userMessage(error, 'Impossible de lire ce projet.'));
+  }
+}
+
+/** « Renommer »: the imported project on screen takes a new name; nothing else changes. */
+export async function renameProject() {
+  const before = imported.find((project) => project.id === app.current.id);
+  if (!before || app.readOnlyLink) return;
+  const name = await askProjectName('Renommer le projet', before.name, 'Renommer', pauseForDialog);
+  if (name === undefined || name === before.name) return;
+  try {
+    assertProjectsUnchanged();
+    const after = { ...before, name };
+    const next = imported.map((project) => (project === before ? after : project));
+    writeProjects(next);
+    imported = next;
+    app.current = { ...app.current, name };
+    renderProjectOptions();
+    el<HTMLSelectElement>('#project-select').value = after.id;
+    el('#header-project').textContent = name;
+    toast('Projet renommé.');
+  } catch (error) {
+    toast(userMessage(error, 'Renommage impossible : la mémoire locale est indisponible.'));
   }
 }
 

@@ -4,6 +4,7 @@ import { createFurniture, type FurnitureItem } from '../src/furniture/model';
 import { furnitureDistances } from '../src/furniture/checks';
 import type { Level } from '../src/model/types';
 import { startupDone } from './startup';
+import { importProject } from './importProject';
 
 async function furnishings(page: Page) {
   const menu = page.locator('#toggle-sidebar');
@@ -85,7 +86,7 @@ async function importItems(page: Page, items: FurnitureItem[], twoRooms = false)
   };
   const menu = page.locator('#toggle-sidebar');
   if ((await menu.getAttribute('aria-expanded')) !== 'true') await menu.click();
-  await page.locator('#import-file').setInputFiles({
+  await importProject(page, {
     name: 'actions.json',
     mimeType: 'application/json',
     buffer: Buffer.from(JSON.stringify(project)),

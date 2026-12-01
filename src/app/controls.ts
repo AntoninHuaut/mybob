@@ -39,7 +39,7 @@ import {
   wallDoubleClick,
   wallToolKey,
 } from './wallDrawing';
-import { downloadProject, importProject, openRemoveProject } from './projectLibrary';
+import { downloadProject, importProject, openRemoveProject, renameProject } from './projectLibrary';
 import { loadProject } from './projectView';
 import { chooseQuality, dismissStartCard, updateNavigationPreferences } from './preferences';
 import { adoptReceived, copyShareLink } from './shareLinkSync';
@@ -276,6 +276,7 @@ export function wireProjectControls() {
     input.value = '';
   });
   el('#remove-project').addEventListener('click', openRemoveProject);
+  el('#rename-project').addEventListener('click', () => void renameProject());
 }
 
 /** Viewport toolbar, measurement, walk capture, help, welcome card and the info dialog. */

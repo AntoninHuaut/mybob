@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { createFurniture } from '../src/furniture/model';
 import { drawClearRoom } from './planDrawing';
 import { startupDone } from './startup';
+import { importProject } from './importProject';
 
 // Only exercise the compiled public demo through its UI; each test gets fresh storage.
 test('enlarging a sofa against a wall keeps the blocked edge and stays undoable', async ({
@@ -57,7 +58,7 @@ test('enlarging a sofa against a wall keeps the blocked edge and stays undoable'
   };
   const menu = page.locator('#toggle-sidebar');
   if ((await menu.getAttribute('aria-expanded')) !== 'true') await menu.click();
-  await page.locator('#import-file').setInputFiles({
+  await importProject(page, {
     name: 'resize-demo.json',
     mimeType: 'application/json',
     buffer: Buffer.from(JSON.stringify(project)),
@@ -226,7 +227,7 @@ test('JSON export then import into a blank browser restore every variant', async
     await startupDone(imported);
     await furnishings(imported);
     await imported.getByRole('tab', { name: 'Maison', exact: true }).click();
-    await imported.locator('#import-file').setInputFiles(file);
+    await importProject(imported, file);
     await imported.getByRole('button', { name: /Remplacer/, exact: false }).click();
     await furnishings(imported);
     const select = imported.getByLabel('Variante d’aménagement', { exact: true });
@@ -248,6 +249,33 @@ test('JSON export then import into a blank browser restore every variant', async
   } finally {
     await context.close();
   }
+});
+
+test('an imported house is named on import and renamed later', async ({ page }) => {
+  await page.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, (route) => route.abort());
+  await page.goto('/');
+  await startupDone(page);
+  const demo = JSON.parse(await readFile('public/projects/studio-demo.json', 'utf8'));
+  demo.id = 'rename-test';
+  const menu = page.locator('#toggle-sidebar');
+  if ((await menu.getAttribute('aria-expanded')) !== 'true') await menu.click();
+  await expect(page.locator('#rename-project')).toBeDisabled();
+  await importProject(
+    page,
+    { name: 'demo.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(demo)) },
+    'Maison importée',
+  );
+  await expect(page.locator('#project-select option:checked')).toHaveText('Maison importée');
+  await page.locator('#rename-project').click();
+  const dialog = page.getByRole('dialog', { name: 'Renommer le projet' });
+  await expect(dialog.getByLabel('Nom du projet')).toHaveValue('Maison importée');
+  await dialog.getByLabel('Nom du projet').fill('Maison renommée');
+  await dialog.getByRole('button', { name: 'Renommer', exact: true }).click();
+  await expect(page.locator('#project-select option:checked')).toHaveText('Maison renommée');
+  await expect(page.locator('#header-project')).toHaveText('Maison renommée');
+  await page.reload();
+  await startupDone(page);
+  await expect(page.locator('#project-select option:checked')).toHaveText('Maison renommée');
 });
 
 test('Plan, PNG export and tools on a short screen stay usable', async ({ page }, testInfo) => {
