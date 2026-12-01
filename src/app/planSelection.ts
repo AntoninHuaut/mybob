@@ -27,7 +27,7 @@ import {
 } from '../model/planEdit';
 import { levelAbove } from '../model/stairs';
 import type { Level, Opening, Point2, Wall } from '../model/types';
-import { GRID_STEPS_PER_METRE, removeRoomBoundary } from '../model/wallDraft';
+import { GRID_STEPS_PER_METRE, removeRoomBoundary, snapDraftPoint } from '../model/wallDraft';
 import type { PlanPointerKind } from '../scene/viewer';
 import { centimetres, escapeHtml } from '../ui/format';
 import { planToolForKey, type PlanTool } from '../ui/planHint';
@@ -49,7 +49,7 @@ import { flueKey, flueToolActive } from './flueEditing';
 import { roofKey, roofToolActive } from './roofEditing';
 import { siteEditKey, siteEditOpen } from './siteEditing';
 import { app } from './state';
-import { wallGridOn, wallToolActive } from './wallDrawing';
+import { ARROWS, screenDirection, wallGridOn, wallToolActive } from './wallDrawing';
 
 /** Pointer distance, in CSS pixels, within which a click still lands on a wall. */
 const PICK_PIXELS = 6;
@@ -83,6 +83,43 @@ export function setStairShape(shape: StairShape) {
 export function setStairTool(on: boolean) {
   placingStair = on;
   if (on) placing = undefined;
+  stairTyped = '';
+  stairFoot = undefined;
+}
+
+/**
+ * « Escalier » placed exactly: from the corner or wall point under the pointer, each typed
+ * distance and arrow moves the foot; Entrée sets the flight there.
+ */
+let stairTyped = '';
+let stairFoot: Point2 | undefined;
+let stairHover: Point2 | undefined;
+export const stairFootState = () =>
+  placingStair ? { typing: !!stairTyped, foot: !!stairFoot } : undefined;
+
+function stairFootKey(event: KeyboardEvent): boolean {
+  const key = event.key;
+  if (/^[0-9]$/.test(key) || ((key === '.' || key === ',') && !stairTyped.includes('.'))) {
+    if (!stairFoot && !stairHover) return false;
+    stairTyped += key === ',' ? '.' : key;
+  } else if (key === 'Backspace' && stairTyped) stairTyped = stairTyped.slice(0, -1);
+  else if (key in ARROWS && stairTyped) {
+    const from = stairFoot ?? stairHover!;
+    const [dx, dz] = screenDirection(from, ARROWS[key]);
+    const length = Number(stairTyped) / 100;
+    stairFoot = [from[0] + dx * length, from[1] + dz * length];
+    stairTyped = '';
+  } else if (key === 'Enter' && stairFoot && !stairTyped) {
+    const foot = stairFoot;
+    stairFoot = undefined;
+    placeStairAt(foot, true);
+  } else if (key === 'Escape' && (stairFoot || stairTyped)) {
+    stairFoot = undefined;
+    stairTyped = '';
+  } else return false;
+  renderPlanSelection();
+  renderPlanHint();
+  return true;
 }
 
 /** The armed tool, Porte or Fenêtre, from the type it places. */
@@ -117,14 +154,14 @@ function riseAbove() {
   return above && above.elevation - level.elevation;
 }
 
-function placeStairAt(at: Point2) {
+function placeStairAt(at: Point2, exact = false) {
   const rise = riseAbove();
   if (rise === undefined) {
     planNotice('Ajoutez d’abord un étage au-dessus de ce niveau, avec le bouton Niveau.', 'error');
     return;
   }
   const id = crypto.randomUUID();
-  const snap = openingStep();
+  const snap = exact ? undefined : openingStep();
   const foot: Point2 = snap
     ? [Math.round(at[0] / snap) * snap, Math.round(at[1] / snap) * snap]
     : at;
@@ -320,6 +357,12 @@ export function selectionPointer(type: PlanPointerKind, at: Point2, event: Point
     if (planSelectionLive()) levelPanel = false;
   }
   if (type === 'move') {
+    if (placingStair)
+      stairHover = snapDraftPoint(app.viewer.level.walls, at, {
+        angle: false,
+        grid: false,
+        tolerance,
+      }).point;
     moveDrag(at, event, tolerance);
     if (planSelectionLive()) hoverAt(at, tolerance);
     return false;
@@ -378,6 +421,7 @@ export function planSelectionKey(event: KeyboardEvent): boolean {
     return true;
   }
   if (roofKey(event) || flueKey(event)) return true;
+  if (placingStair && stairFootKey(event)) return true;
   if ((placing || placingStair) && event.key === 'Escape') {
     setPlanTool('select');
     return true;
@@ -498,6 +542,10 @@ export function renderPlanSelection() {
       const [x, y] = xy(hoverPoint);
       html += `<text id="plan-ghost-message" class="plan-drag-message" x="${(Number(x) + 14).toFixed(1)}" y="${(Number(y) - 14).toFixed(1)}">${escapeHtml(hover.error)}</text>`;
     }
+  }
+  if (placingStair && stairFoot) {
+    const [x, y] = xy(stairFoot);
+    html += `<circle id="plan-stair-foot" class="plan-handle" cx="${x}" cy="${y}" r="6"/>`;
   }
   if (svg.innerHTML !== html) svg.innerHTML = html;
 }

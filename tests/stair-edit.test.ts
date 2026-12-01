@@ -263,3 +263,14 @@ test('a nudge never moves the stairwell out of the level above', () => {
   const turned = updateStair(level, 's', { turn: 'quarter' }, roomy);
   assert.ok(stairFootprint(turned.stairs![0]).every(([x]) => x <= 2.5 + 1e-6));
 });
+
+test('a new length sets the going of a straight flight from its foot', () => {
+  const project = twoLevels();
+  const rise = project.levels[1].elevation;
+  const level = placeStair(ground(project), [1, 1], rise, 's');
+  const steps = level.stairs![0].steps;
+  const [stair] = updateStair(level, 's', { length: 0.19 * steps }).stairs!;
+  assert.deepEqual(stair.start, [1, 1]);
+  assert.ok(Math.abs(stair.end[0] - (1 + 0.19 * steps)) < 1e-9 && stair.end[1] === 1);
+  assert.throws(() => updateStair(level, 's', { length: 0.1 * steps }), /giron/);
+});

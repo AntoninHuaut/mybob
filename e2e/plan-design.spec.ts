@@ -13,7 +13,7 @@ interface ExportedLevel {
     openings?: { kind: string; offset: number; width: number; swing?: number }[];
   }[];
   rooms: { id: string; name: string; polygon: Point[] }[];
-  stairs?: { start: Point }[];
+  stairs?: { start: Point; end?: Point }[];
 }
 
 const area = (polygon: Point[]) =>
@@ -629,6 +629,37 @@ test('a partition starts at a distance typed from the corner under the pointer',
   expect(wall.start[0]).toBeCloseTo(x0 + 1.234, 9);
   expect(wall.start[1]).toBeCloseTo(z0, 9);
   expect(wall.end[1]).toBeCloseTo(z0 + 3.2, 9);
+});
+
+test('a flight goes where typed from a corner, and its length sets the going', async ({ page }) => {
+  const [x0, z0] = await drawClearRoom(page, ['800', '1000']);
+  await page.locator('#level-panel').click();
+  const inspector = page.locator('#plan-inspector');
+  await inspector.getByRole('button', { name: 'Ajouter un étage au-dessus de la maison' }).click();
+  await page.locator('[data-floor-direction=down]').click();
+  await expect(page.locator('#header-level')).toHaveText('Rez-de-chaussée');
+  await page.locator('#wall-tool').click();
+  const corner = await pagePoint(page, [x0, z0]);
+  await page.locator('#place-stair').click();
+  await page.mouse.move(...corner, { steps: 4 });
+  // Off the 5 cm grid on both axes: the foot is typed, never clicked.
+  for (const [length, arrow] of [
+    ['52.5', 'ArrowRight'],
+    ['61.2', 'ArrowDown'],
+  ]) {
+    await page.keyboard.type(length);
+    await page.keyboard.press(arrow);
+  }
+  await expect(page.locator('#plan-hint')).toContainText('Entrée');
+  await page.keyboard.press('Enter');
+  await expect(inspector.getByRole('heading')).toHaveText('Escalier');
+  const steps = Number(await inspector.getByLabel('Marches').inputValue());
+  await inspector.getByLabel('Longueur').fill(String(19 * steps));
+  await inspector.getByLabel('Longueur').press('Tab');
+  const [stair] = (await exportedLevel(page)).stairs!;
+  expect(stair.start[0]).toBeCloseTo(x0 + 0.525, 9);
+  expect(stair.start[1]).toBeCloseTo(z0 + 0.612, 9);
+  expect(stair.end![0] - stair.start[0]).toBeCloseTo(0.19 * steps, 9);
 });
 
 test('the click that captures the mouse on a tread stays on its floor', async ({ page }) => {
