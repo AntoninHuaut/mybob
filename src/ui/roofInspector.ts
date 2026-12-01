@@ -19,6 +19,8 @@ export interface DormerFields {
   id: string;
   width: number;
   depth: number;
+  /** From the eave wall's outer face to the front's; 0 when the front is the eave wall. */
+  setback: number;
   /** Absent: the dormer roof meets the slope at the back. */
   pitch?: number;
   window: boolean;
@@ -110,6 +112,7 @@ export class RoofInspector {
     } else if (panel.kind === 'dormer') {
       set('width', centimetres(panel.dormer.width));
       set('depth', centimetres(panel.dormer.depth));
+      set('setback', centimetres(panel.dormer.setback));
       set('pitch', panel.dormer.pitch === undefined ? '' : String(panel.dormer.pitch));
       const window = this.root.querySelector<HTMLInputElement>('[name="window"]');
       if (window) window.checked = panel.dormer.window;
@@ -182,7 +185,7 @@ function html(panel: RoofPanel) {
   if (panel.kind === 'window')
     return `<form class="plan-inspector-form"><h2>Fenêtre de toit</h2><label>Largeur<span class="plan-inspector-unit"><input name="width" type="number" min="10" max="500" step="1"><span>cm</span></span></label><label>Hauteur le long du rampant<span class="plan-inspector-unit"><input name="height" type="number" min="10" max="500" step="1"><span>cm</span></span></label><p role="alert" class="plan-inspector-error"></p><button type="button" class="text-button" data-action="delete-window">Supprimer la fenêtre de toit (Suppr)</button></form>`;
   if (panel.kind === 'dormer')
-    return `<form class="plan-inspector-form"><h2>Lucarne</h2><label>Largeur<span class="plan-inspector-unit"><input name="width" type="number" min="30" max="600" step="1"><span>cm</span></span></label><label>Profondeur<span class="plan-inspector-unit"><input name="depth" type="number" min="30" step="1"><span>cm</span></span></label><label>Pente de son toit<span class="plan-inspector-unit"><input name="pitch" type="number" min="0" max="80" step="1" placeholder="au fond"><span>°</span></span></label><p class="plan-inspector-value">Laissée vide, son toit rejoint le pan au fond de la lucarne.</p><label class="plan-inspector-check"><input name="window" type="checkbox"> Fenêtre dans sa façade</label><p role="alert" class="plan-inspector-error"></p><button type="button" class="text-button" data-action="delete-dormer">Supprimer la lucarne (Suppr)</button></form>`;
+    return `<form class="plan-inspector-form"><h2>Lucarne</h2><label>Largeur<span class="plan-inspector-unit"><input name="width" type="number" min="30" max="600" step="1"><span>cm</span></span></label><label>Profondeur<span class="plan-inspector-unit"><input name="depth" type="number" min="30" step="1"><span>cm</span></span></label><label>Recul<span class="plan-inspector-unit"><input name="setback" type="number" min="0" max="300" step="1"><span>cm</span></span></label><p class="plan-inspector-value">Depuis la façade : à 0, la façade de la lucarne est le mur du dessous.</p><label>Pente de son toit<span class="plan-inspector-unit"><input name="pitch" type="number" min="0" max="80" step="1" placeholder="au fond"><span>°</span></span></label><p class="plan-inspector-value">Laissée vide, son toit rejoint le pan au fond de la lucarne.</p><label class="plan-inspector-check"><input name="window" type="checkbox"> Fenêtre dans sa façade</label><p role="alert" class="plan-inspector-error"></p><button type="button" class="text-button" data-action="delete-dormer">Supprimer la lucarne (Suppr)</button></form>`;
   const note = !panel.exists
     ? ''
     : panel.wings > 1

@@ -93,10 +93,11 @@ test('the roof panel shows only the roof; a dormer has its own panel', (t) => {
   assert.doesNotMatch(root.textContent!, /Un clic sur un pan/);
   inspector.show({
     kind: 'dormer',
-    dormer: { id: 'lucarne', width: 1.2, depth: 1.35, window: true },
+    dormer: { id: 'lucarne', width: 1.2, depth: 1.35, setback: 0.29, window: true },
   });
   assert.equal(root.querySelector('h2')!.textContent, 'Lucarne');
   assert.equal(field('depth').value, '135');
+  assert.equal(field('setback').value, '29');
   assert.equal(field('pitch').value, '');
   assert.equal(field('window').checked, true);
   change('width', '150');
@@ -104,14 +105,16 @@ test('the roof panel shows only the roof; a dormer has its own panel', (t) => {
   change('pitch', '');
   field('window').checked = false;
   change('window', '');
+  change('setback', '0');
   click('delete-dormer');
-  assert.equal(calls.length, 5);
+  assert.equal(calls.length, 6);
   assert.deepEqual(calls[0], ['dormer', 'lucarne', { width: 1.5 }]);
   const [, , pitched] = calls[1] as [string, string, { slope: number }];
   assert.ok(Math.abs(pitched.slope - 1) < 1e-9);
   assert.deepEqual(calls.slice(2), [
     ['dormer', 'lucarne', { slope: null }],
     ['dormer', 'lucarne', { window: false }],
+    ['dormer', 'lucarne', { setback: 0 }],
     ['delete-dormer'],
   ]);
 });

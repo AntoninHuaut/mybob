@@ -30,7 +30,7 @@ export const SURFACE_KINDS: Record<SiteSurfaceKind, string> = {
 export const TERRACE_HEIGHT = 0.15;
 
 /** « Limites » types: a boundary kind, with a fence's or a gate's infill. */
-export type BoundaryType = 'hedge' | 'fence' | 'fence-slats' | 'wall' | 'gate';
+export type BoundaryType = 'hedge' | 'fence' | 'fence-slats' | 'wall' | 'gate' | 'gate-slats';
 export const BOUNDARY_TYPES: Record<
   BoundaryType,
   { label: string; kind: SiteBoundaryKind; infill?: 'slats'; height: number }
@@ -40,9 +40,12 @@ export const BOUNDARY_TYPES: Record<
   'fence-slats': { label: 'Clôture à lames', kind: 'fence', infill: 'slats', height: 1.5 },
   wall: { label: 'Mur', kind: 'wall', height: 1.8 },
   gate: { label: 'Portail', kind: 'gate', height: 1.5 },
+  'gate-slats': { label: 'Portail à lames', kind: 'gate', infill: 'slats', height: 1.5 },
 };
 export const boundaryType = (line: SiteBoundary): BoundaryType =>
-  line.kind === 'fence' && line.infill === 'slats' ? 'fence-slats' : line.kind;
+  line.infill === 'slats' && (line.kind === 'fence' || line.kind === 'gate')
+    ? `${line.kind}-slats`
+    : line.kind;
 
 export type SiteSelection =
   { kind: 'plot' } | { kind: 'surface'; id: string } | { kind: 'boundary'; id: string };
@@ -85,9 +88,11 @@ export interface PlotChange {
   depth?: number;
   facadeColor?: string;
   roofColor?: string;
+  /** Area stated by the deed or the plans, in m²; null clears it. */
+  declaredArea?: number | null;
 }
 
-/** Elevation, plot size and the house's exterior colours; an empty colour is the default. */
+/** Elevation, plot size, declared area and the house's exterior colours; an empty colour is the default. */
 export function updatePlot(project: HouseProject, change: PlotChange): HouseProject {
   const next: ProjectSite = { ...site(project) };
   if (change.elevation !== undefined) {
@@ -96,6 +101,12 @@ export function updatePlot(project: HouseProject, change: PlotChange): HouseProj
     next.elevation = change.elevation;
   }
   next.boundary = resize(next.boundary, change.width, change.depth);
+  if (change.declaredArea === null) delete next.declaredArea;
+  else if (change.declaredArea !== undefined) {
+    if (!(change.declaredArea > 0 && change.declaredArea <= 1e7))
+      throw new Error('La surface déclarée doit être positive.');
+    next.declaredArea = change.declaredArea;
+  }
   for (const key of ['facadeColor', 'roofColor'] as const) {
     const value = change[key];
     if (value === undefined) continue;
@@ -232,7 +243,7 @@ export function updateBoundary(project: HouseProject, id: string, change: Bounda
   const source = lines.find((l) => l.id === id);
   if (!source) throw new Error('Cette limite n’existe plus.');
   let next: SiteBoundary = change.type ? typed(source, change.type) : { ...source };
-  if (change.type === 'gate' && next.points.length > 2) next.points = next.points.slice(0, 2);
+  if (next.kind === 'gate' && next.points.length > 2) next.points = next.points.slice(0, 2);
   if (change.height !== undefined) next.height = change.height;
   if (change.points) next.points = change.points;
   if (change.thickness === null) {

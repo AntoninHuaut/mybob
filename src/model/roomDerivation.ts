@@ -23,7 +23,7 @@ const signedArea = (polygon: Point2[]) =>
  * The rooms enclosed by `walls`: one per bounded face of the graph of wall axes, on the
  * finished faces (each side offset by half its wall's thickness). Previous rooms keep their
  * identity, names and finishes on the face they overlap most; other faces become « Pièce N ».
- * Walls closing no loop, such as a stub partition, do not shape a room. `level` gives the
+ * A wall closing no loop, such as a stub partition, notches the room it stands in. `level` gives the
  * ceiling the viewpoints stand under (flat without one).
  */
 export function deriveRooms(walls: Wall[], previous: Room[], level?: Level): Room[] {
@@ -173,12 +173,15 @@ function faces(source: Wall[]) {
       edges.push({ a, b, thickness: w.thickness });
     }
   });
-  // Dangling walls bound no room: prune them until every node joins two edges or more.
+  // A dangling wall stays: the face walks round both of its sides, which notches the room.
+  // A dangling room boundary, without thickness, would leave a slit: prune it.
   let alive = edges;
   for (;;) {
     const degree = new Map<number, number>();
     for (const e of alive) for (const n of [e.a, e.b]) degree.set(n, (degree.get(n) ?? 0) + 1);
-    const next = alive.filter((e) => degree.get(e.a)! > 1 && degree.get(e.b)! > 1);
+    const next = alive.filter(
+      (e) => e.thickness > EPS || (degree.get(e.a)! > 1 && degree.get(e.b)! > 1),
+    );
     if (next.length === alive.length) break;
     alive = next;
   }
