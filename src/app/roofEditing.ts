@@ -263,6 +263,7 @@ function dormerFields(project: HouseProject, id: string): DormerFields | undefin
     id,
     width: shape.width,
     depth: shape.depth!,
+    setback: shape.setback ?? 0,
     ...(shape.slope !== undefined
       ? { pitch: Math.round((Math.atan(shape.slope) * 1800) / Math.PI) / 10 }
       : {}),

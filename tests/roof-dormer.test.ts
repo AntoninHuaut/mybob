@@ -134,6 +134,34 @@ test('deleting a dormer joins its wall back into the eave wall and closes the ga
   assert.throws(() => removeDormer(project, 'lucarne'), /n’existe plus/);
 });
 
+test('a set-back dormer stands its own front on the slope and leaves the eave wall whole', () => {
+  const start = roofed();
+  const placed = placeDormer(start, [4, 1], 'lucarne');
+  const project = updateDormer(placed, 'lucarne', { setback: 0.3 });
+  validateProject(project);
+  // The eave wall is whole again; the front stands 30 cm in from its outer face.
+  const walls = top(project).walls;
+  assert.equal(walls.length, 5);
+  assert.deepEqual(walls.slice(0, 4), top(start).walls);
+  const front = wallOf(project, 'lucarne');
+  [...front.start, ...front.end].forEach((v, i) => near(v, [3.4, 0.3, 4.6, 0.3][i]));
+  assert.equal(front.exterior, true);
+  assert.equal(front.openings!.length, 1);
+  // The footprint starts at the front's inner face and keeps its depth.
+  const dormer = findDormer(project, 'lucarne')!;
+  near(Math.min(dormer.start[1], dormer.end[1]), 0.4);
+  near(Math.abs(dormer.end[1] - dormer.start[1]), 1.2);
+  // Read back, kept by a rebuilt roof, undone by a zero setback, removed without a trace.
+  const rebuilt = buildRoof(project, { type: 'gable', pitch: 45, ridge: 'auto', eave: 1.2 });
+  near(wallOf(rebuilt.project, 'lucarne').start[1], 0.3);
+  const cut = updateDormer(project, 'lucarne', { setback: 0 });
+  assert.equal(top(cut).walls.length, 6);
+  const piece = wallOf(cut, 'lucarne');
+  [...piece.start, ...piece.end].forEach((v, i) => near(v, [3.4, 0, 4.6, 0][i]));
+  assert.deepEqual(top(removeDormer(project, 'lucarne')).walls, top(start).walls);
+  assert.throws(() => updateDormer(placed, 'lucarne', { setback: -0.1 }), /recul/);
+});
+
 test('rebuilding the roof keeps its dormers and gaps, and refits them to a new pitch', () => {
   let project = placeDormer(roofed(), [2, 1], 'lucarne-1');
   project = placeDormer(project, [6, 1], 'lucarne-2');
