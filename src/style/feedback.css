@@ -157,16 +157,16 @@ dialog p {
   font-size: 13px;
   line-height: 1.7;
 }
-/* Plan design dialogs: stacked labelled fields, as in the Soleil form. */
-.plan-form label {
+/* Dialog forms: stacked labelled fields, as in the Soleil form. */
+.dialog-form label {
   display: flex;
   flex-direction: column;
   gap: 6px;
   margin: 0 0 12px;
   font-size: 13px;
 }
-.plan-form input,
-.plan-form select {
+.dialog-form input,
+.dialog-form select {
   width: 100%;
   min-width: 0;
   height: 40px;
@@ -177,26 +177,26 @@ dialog p {
   color: inherit;
   font: inherit;
 }
-.plan-form input:focus,
-.plan-form select:focus {
+.dialog-form input:focus,
+.dialog-form select:focus {
   outline: 2px solid #8aa77b;
   outline-offset: 1px;
 }
-.plan-form fieldset {
+.dialog-form fieldset {
   margin: 0 0 12px;
   padding: 10px 12px 0;
   border: 1px solid #e0e5dc;
   border-radius: 8px;
 }
-.plan-form legend {
+.dialog-form legend {
   padding: 0 4px;
   font-size: 13px;
   font-weight: 600;
 }
-.plan-form p:empty {
+.dialog-form p:empty {
   margin: 0;
 }
-.plan-form [role='alert'] {
+.dialog-form [role='alert'] {
   color: #a34d39;
 }
 .plan-form-grid {
