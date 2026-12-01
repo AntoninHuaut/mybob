@@ -4,7 +4,7 @@
  * text labels when the first row turns to icons (`ui/editBarFit.ts`), and wraps if it must.
  */
 import { OPENING_CATALOGUE, OPENING_TYPES, type OpeningType } from '../model/openingCatalogue';
-import type { StairShape } from '../model/stairEdit';
+import type { StairTool } from '../model/stairEdit';
 import type { PlanTool } from './planHint';
 
 /** What a click on a roof slope places under « Toit ». */
@@ -13,15 +13,16 @@ export type RoofPlace = 'window' | 'dormer';
 export interface ToolOptionsState {
   tool: PlanTool;
   openingType: OpeningType | undefined;
-  stairShape: StairShape;
+  stairShape: StairTool;
   roofPlace: RoofPlace;
   /** The roof choices wait for a roof: until then a click on the plan places nothing. */
   roofExists: boolean;
 }
 
-const STAIR_SHAPES: [StairShape, string][] = [
+const STAIR_SHAPES: [StairTool, string][] = [
   ['straight', 'Droit'],
   ['quarter', 'Quart tournant'],
+  ['hatch', 'Trémie seule'],
 ];
 const ROOF_PLACES: [RoofPlace, string][] = [
   ['window', 'Fenêtre de toit'],

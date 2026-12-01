@@ -662,6 +662,54 @@ test('a flight goes where typed from a corner, and its length sets the going', a
   expect(stair.end![0] - stair.start[0]).toBeCloseTo(0.19 * steps, 9);
 });
 
+test('a hatch opens the upper floor without a flight, sized in its panel, then goes', async ({
+  page,
+}) => {
+  const [x0, z0] = await drawClearRoom(page, ['800', '1000']);
+  await page.locator('#level-panel').click();
+  const inspector = page.locator('#plan-inspector');
+  await inspector.getByRole('button', { name: 'Ajouter un étage au-dessus de la maison' }).click();
+  await expect(page.locator('#header-level')).toHaveText('Étage 1');
+  await page.locator('#wall-tool').click();
+  const corner = await pagePoint(page, [x0, z0]);
+  await page.locator('#place-stair').click();
+  await page.locator('[data-stair-shape="hatch"]').click();
+  await page.mouse.move(...corner, { steps: 4 });
+  for (const [length, arrow] of [
+    ['200', 'ArrowRight'],
+    ['300', 'ArrowDown'],
+  ]) {
+    await page.keyboard.type(length);
+    await page.keyboard.press(arrow);
+  }
+  await page.keyboard.press('Enter');
+  await expect(inspector.getByRole('heading')).toHaveText('Trémie');
+  await inspector.getByLabel('Largeur').fill('180');
+  await inspector.getByLabel('Largeur').press('Tab');
+  await inspector.getByLabel('Profondeur').fill('90');
+  await inspector.getByLabel('Profondeur').press('Tab');
+  const exported = async () => {
+    const event = page.waitForEvent('download');
+    await page.locator('#export-project').click();
+    const path = await (await event).path();
+    return JSON.parse(await readFile(path!, 'utf8')).levels[1] as { floorVoids?: Point[][] };
+  };
+  const [hatch] = (await exported()).floorVoids!;
+  expect(hatch[0][0]).toBeCloseTo(x0 + 2, 9);
+  expect(hatch[0][1]).toBeCloseTo(z0 + 3, 9);
+  expect(hatch[2][0] - hatch[0][0]).toBeCloseTo(1.8, 9);
+  expect(hatch[2][1] - hatch[0][1]).toBeCloseTo(0.9, 9);
+
+  await page.locator('#wall-tool').click();
+  const inside = await pagePoint(page, [x0 + 2.9, z0 + 3.45]);
+  await page.getByRole('button', { name: 'Sélection' }).click();
+  await clickPlan(page, inside);
+  await expect(inspector.getByRole('heading')).toHaveText('Trémie');
+  await page.keyboard.press('Delete');
+  await expect(page.locator('#plan-hint')).toContainText('Trémie supprimée');
+  expect((await exported()).floorVoids ?? []).toHaveLength(0);
+});
+
 test('the click that captures the mouse on a tread stays on its floor', async ({ page }) => {
   const [x0, z0] = await drawClearRoom(page);
   await page.locator('#level-panel').click();

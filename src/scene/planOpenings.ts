@@ -177,7 +177,12 @@ export function dashPolyline(points: Point2[]): Point2[][] {
 }
 
 /** Architectural symbols supplement the real joinery, which remains untouched in 3D. */
-export function buildPlanOpenings(scene: Scene, level: Level): PlanOpenings {
+export function buildPlanOpenings(
+  scene: Scene,
+  level: Level,
+  /** Which floor voids are hatches, drawn crossed out: a stairwell shows its flight below. */
+  hatches: number[] = [],
+): PlanOpenings {
   const meshes: LinesMesh[] = [];
   const wallCaps: Mesh[] = [];
   const fullCaps: Mesh[] = [];
@@ -279,6 +284,24 @@ export function buildPlanOpenings(scene: Scene, level: Level): PlanOpenings {
     mesh.isPickable = false;
     mesh.checkCollisions = false;
     mesh.metadata = { kind: 'plan-headroom', id: room.id };
+    mesh.setEnabled(false);
+    meshes.push(mesh);
+  }
+  // A hatch is a hole without a flight: its outline crossed out, as plans draw a void.
+  for (const index of hatches) {
+    const polygon = level.floorVoids?.[index];
+    if (!polygon) continue;
+    const [a, b, c, d] = polygon;
+    const lines = [
+      [...polygon, polygon[0]],
+      [a, c],
+      [b, d],
+    ].map((line) => line.map(([x, z]) => new Vector3(x, 0, z)));
+    const mesh = CreateLineSystem(`plan-hatch:${index}`, { lines }, scene);
+    mesh.color = Color3.FromHexString('#1f3a2b');
+    mesh.isPickable = false;
+    mesh.checkCollisions = false;
+    mesh.metadata = { kind: 'plan-hatch', index };
     mesh.setEnabled(false);
     meshes.push(mesh);
   }

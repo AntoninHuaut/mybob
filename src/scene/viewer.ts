@@ -22,6 +22,7 @@ import type { GreasedLineMesh } from '@babylonjs/core/Meshes/GreasedLine/greased
 import '@babylonjs/core/Culling/ray';
 import '@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent';
 import '@babylonjs/core/Collisions/collisionCoordinator';
+import { hatchIndices } from '../model/stairEdit';
 import type { HouseProject, Level, Point2, ProjectSite, Stair } from '../model/types';
 import {
   levelAbove,
@@ -574,7 +575,8 @@ export class HouseViewer {
 
   /** The displayed level's plan openings, façade cutaway and overall dimensions. */
   private buildLevelOverlays() {
-    this.planOpenings = buildPlanOpenings(this.scene, this.level);
+    const below = this.loadedProject && levelBelow(this.loadedProject, this.level);
+    this.planOpenings = buildPlanOpenings(this.scene, this.level, hatchIndices(this.level, below));
     this.wallCutaway = buildWallCutaway(this.scene, this.level);
     this.buildDimensions();
   }

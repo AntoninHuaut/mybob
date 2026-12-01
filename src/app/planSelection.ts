@@ -7,7 +7,11 @@ import {
   placeStair,
   stairFootprint,
   updateStair,
-  type StairShape,
+  type StairTool,
+  deleteHatch,
+  hatchIndices,
+  placeHatch,
+  resizeHatch,
 } from '../model/stairEdit';
 import {
   deleteOpening,
@@ -25,7 +29,7 @@ import {
   type OpeningPlacement,
   type PlanSelection,
 } from '../model/planEdit';
-import { levelAbove } from '../model/stairs';
+import { levelAbove, levelBelow } from '../model/stairs';
 import type { Level, Opening, Point2, Wall } from '../model/types';
 import { GRID_STEPS_PER_METRE, removeRoomBoundary, snapDraftPoint } from '../model/wallDraft';
 import type { PlanPointerKind } from '../scene/viewer';
@@ -73,10 +77,10 @@ let hoverPoint: Point2 | undefined;
 /** « Escalier » armed: the next click places a flight's foot there. */
 let placingStair = false;
 /** The shape « Escalier » places, chosen in the row under the bar; kept between uses. */
-let stairShape: StairShape = 'straight';
+let stairShape: StairTool = 'straight';
 export const placingStairOn = () => placingStair;
 export const placingStairShape = () => stairShape;
-export function setStairShape(shape: StairShape) {
+export function setStairShape(shape: StairTool) {
   stairShape = shape;
   syncPlanEditBar();
 }
@@ -155,6 +159,10 @@ function riseAbove() {
 }
 
 function placeStairAt(at: Point2, exact = false) {
+  if (stairShape === 'hatch') {
+    placeHatchAt(exact ? at : snapped(at));
+    return;
+  }
   const rise = riseAbove();
   if (rise === undefined) {
     planNotice('Ajoutez d’abord un étage au-dessus de ce niveau, avec le bouton Niveau.', 'error');
@@ -166,7 +174,8 @@ function placeStairAt(at: Point2, exact = false) {
     ? [Math.round(at[0] / snap) * snap, Math.round(at[1] / snap) * snap]
     : at;
   try {
-    edit((level) => placeStair(level, foot, rise, id, stairShape));
+    const shape = stairShape;
+    edit((level) => placeStair(level, foot, rise, id, shape));
     setPlanTool('select');
     selection = { kind: 'stair', id };
     syncPlanEditBar();
@@ -177,6 +186,35 @@ function placeStairAt(at: Point2, exact = false) {
     planNotice(userMessage(error, 'Escalier impossible ici.'), 'error');
   }
 }
+
+const snapped = (at: Point2): Point2 => {
+  const step = openingStep();
+  return step ? [Math.round(at[0] / step) * step, Math.round(at[1] / step) * step] : at;
+};
+
+/** « Trémie seule »: a hatch whose north-west corner is at `corner`. */
+function placeHatchAt(corner: Point2) {
+  try {
+    let index = 0;
+    edit((level) => {
+      index = (level.floorVoids ?? []).length;
+      return placeHatch(level, corner);
+    });
+    setPlanTool('select');
+    selection = { kind: 'hatch', index };
+    syncPlanEditBar();
+    planNotice('Trémie posée. Réglez sa largeur et sa profondeur dans le panneau.');
+  } catch (error) {
+    planNotice(userMessage(error, 'Trémie impossible ici.'), 'error');
+  }
+}
+
+/** The displayed level's hatches: its floor voids no flight below cuts. */
+const hatches = () => {
+  const project = editableProject();
+  const level = app.viewer.level;
+  return hatchIndices(level, project && levelBelow(project, level));
+};
 
 const openingStep = () => (wallGridOn() ? 1 / GRID_STEPS_PER_METRE : undefined);
 
@@ -255,6 +293,7 @@ export function wirePlanSelection() {
     onOpening: (wallId, id, change) => edit((level) => updateOpening(level, wallId, id, change)),
     onType: (wallId, id, type) => edit((level) => setOpeningType(level, wallId, id, type)),
     onDelete: removeSelection,
+    onHatch: (index, change) => edit((level) => resizeHatch(level, index, change)),
     onLevel: (change) => {
       const project = editableProject();
       if (project) applyPlanEdit(project, updateLevel(project, app.viewer.level.id, change));
@@ -312,7 +351,9 @@ function removeSelection() {
           ? deleteStair(level, target.id)
           : target.kind === 'boundary'
             ? removeRoomBoundary(level, target.id)
-            : deleteOpening(level, target.wallId, target.id),
+            : target.kind === 'hatch'
+              ? deleteHatch(level, target.index)
+              : deleteOpening(level, target.wallId, target.id),
     );
     selection = undefined;
     syncPlanSelection();
@@ -323,7 +364,9 @@ function removeSelection() {
           ? 'Escalier supprimé, avec sa trémie.'
           : target.kind === 'boundary'
             ? 'Séparation supprimée : les deux pièces n’en font plus qu’une.'
-            : 'Ouverture supprimée.',
+            : target.kind === 'hatch'
+              ? 'Trémie supprimée.'
+              : 'Ouverture supprimée.',
     );
   } catch (error) {
     planNotice(userMessage(error, 'Suppression impossible.'), 'error');
@@ -379,9 +422,10 @@ export function selectionPointer(type: PlanPointerKind, at: Point2, event: Point
     return type === 'up';
   }
   if (type === 'down') return startDrag(at, selection, tolerance);
-  selection = pickPlan(app.viewer.level, at, tolerance);
+  selection = pickPlan(app.viewer.level, at, tolerance, hatches());
   const wall =
-    selection?.kind === 'wall' && app.viewer.level.walls.find((w) => w.id === selection!.id);
+    selection?.kind === 'wall' &&
+    app.viewer.level.walls.find((w) => selection?.kind === 'wall' && w.id === selection.id);
   cutOffset = wall
     ? Math.round(
         (at[0] - wall.start[0]) * ((wall.end[0] - wall.start[0]) / wallLength(wall)) * 100 +
@@ -592,6 +636,7 @@ function selectionOutline(level: Level, target: PlanSelection): Point2[] | undef
     const stair = level.stairs?.find((s) => s.id === target.id);
     return stair && stairFootprint(stair);
   }
+  if (target.kind === 'hatch') return level.floorVoids?.[target.index];
   if (target.kind === 'boundary') {
     const boundary = level.roomBoundaries?.find((b) => b.id === target.id);
     if (!boundary) return;

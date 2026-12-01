@@ -84,10 +84,10 @@ test('Porte and Fenêtre each offer their own types, the armed one pressed', () 
   assert.deepEqual(visibleOptions(document), ['Fenêtre', 'Baie vitrée']);
 });
 
-test('Escalier offers Droit and Quart tournant, the chosen shape pressed', () => {
+test('Escalier offers Droit, Quart tournant and Trémie seule, the chosen shape pressed', () => {
   const document = render();
   showToolOptions(document, { ...BASE, tool: 'stair', stairShape: 'quarter' });
-  assert.deepEqual(visibleOptions(document), ['Droit', 'Quart tournant']);
+  assert.deepEqual(visibleOptions(document), ['Droit', 'Quart tournant', 'Trémie seule']);
   const pressed = (shape: string) =>
     document.querySelector(`[data-stair-shape="${shape}"]`)!.getAttribute('aria-pressed');
   assert.equal(pressed('quarter'), 'true');
@@ -121,5 +121,5 @@ test('the reserve measures the tallest group, wrapped, and leaves the row as it 
     return { height: twoLines ? 96 : 52 } as DOMRect;
   };
   assert.equal(tallestToolOptions(document), 96);
-  assert.deepEqual(visibleOptions(document), ['Droit', 'Quart tournant']);
+  assert.deepEqual(visibleOptions(document), ['Droit', 'Quart tournant', 'Trémie seule']);
 });

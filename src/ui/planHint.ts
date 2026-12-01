@@ -13,7 +13,7 @@ export interface PlanHintState {
   target?: 'close' | 'join';
   /** A wall length is being typed: Enter places it. */
   typing?: boolean;
-  selection?: 'wall' | 'room' | 'opening' | 'level' | 'stair' | 'boundary';
+  selection?: 'wall' | 'room' | 'opening' | 'level' | 'stair' | 'boundary' | 'hatch';
   /** With « Escalier »: a distance being typed, and a foot already moved from a corner. */
   stairFoot?: { typing: boolean; foot: boolean };
   /** The armed opening type, with its article: « la baie vitrée ». */
@@ -168,6 +168,11 @@ export function planHint(state: PlanHintState): PlanHint {
   if (state.selection === 'stair')
     return {
       text: 'Glissez l’escalier pour le déplacer. Forme, largeur, marches et sens se règlent dans le panneau.',
+      keys: [['Suppr', 'Supprimer'], ESCAPE_SELECTION],
+    };
+  if (state.selection === 'hatch')
+    return {
+      text: 'Trémie sans escalier : sa largeur et sa profondeur se modifient dans le panneau.',
       keys: [['Suppr', 'Supprimer'], ESCAPE_SELECTION],
     };
   if (state.selection === 'boundary')

@@ -12,7 +12,8 @@ export type PlanSelection =
   | { kind: 'room'; id: string }
   | { kind: 'opening'; wallId: string; id: string }
   | { kind: 'stair'; id: string }
-  | { kind: 'boundary'; id: string };
+  | { kind: 'boundary'; id: string }
+  | { kind: 'hatch'; index: number };
 
 /** Position along a wall's axis and distance from it, both in metres. */
 function project(wall: Wall, p: Point2) {
@@ -26,7 +27,13 @@ function project(wall: Wall, p: Point2) {
 }
 
 /** What a Plan click at `p` designates: an opening over its wall, a wall over a room. */
-export function pickPlan(level: Level, p: Point2, tolerance: number): PlanSelection | undefined {
+export function pickPlan(
+  level: Level,
+  p: Point2,
+  tolerance: number,
+  /** Which floor voids are hatches, to pick (a stairwell belongs to its flight below). */
+  hatches: number[] = [],
+): PlanSelection | undefined {
   let best: { wall: Wall; off: number; along: number } | undefined;
   for (const wall of level.walls) {
     const { along, off, length } = project(wall, p);
@@ -46,6 +53,8 @@ export function pickPlan(level: Level, p: Point2, tolerance: number): PlanSelect
     return along >= -tolerance && along <= length + tolerance && off <= tolerance;
   });
   if (boundary) return { kind: 'boundary', id: boundary.id };
+  const hatch = hatches.find((i) => pointInPolygon(p, level.floorVoids![i]));
+  if (hatch !== undefined) return { kind: 'hatch', index: hatch };
   const stair = stairAt(level, p);
   if (stair) return { kind: 'stair', id: stair.id };
   const room = level.rooms.find((r) => pointInPolygon(p, r.polygon));
