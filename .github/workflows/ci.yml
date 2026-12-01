@@ -15,22 +15,24 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build:
-    name: Tests unitaires et build public
+  # Apart from the build, so the E2E shards wait only for dist/.
+  checks:
+    name: Format et tests unitaires
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      # pnpm first, so setup-node finds it and caches its store.
+      - name: pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
       - name: Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         env:
           RUNNER_TOOL_CACHE: ${{ runner.temp }}/tool-cache
         with:
           node-version-file: .node-version
-          package-manager-cache: false
-      - name: pnpm
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+          cache: pnpm
       - name: Show pnpm version
         run: pnpm --version
       - name: Install dependencies
@@ -39,6 +41,28 @@ jobs:
         run: npm run format:check
       - name: Test geometry, navigation, furniture and imports
         run: npm test
+
+  build:
+    name: Build public
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      # pnpm first, so setup-node finds it and caches its store.
+      - name: pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+      - name: Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        env:
+          RUNNER_TOOL_CACHE: ${{ runner.temp }}/tool-cache
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - name: Show pnpm version
+        run: pnpm --version
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
       - name: Check types and build public application
         run: npm run build
       - name: Ensure personal house data is absent from publication
@@ -111,13 +135,14 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      # pnpm first, so setup-node finds it and caches its store.
+      - name: pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
       - name: Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version-file: .node-version
-          package-manager-cache: false
-      - name: pnpm
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+          cache: pnpm
       - name: Show pnpm version
         run: pnpm --version
       - name: Install dependencies
@@ -165,13 +190,14 @@ jobs:
     # Preserve the exact branch-protection check name; every shard must succeed.
     name: Tests, types, build et confidentialité
     if: ${{ always() }}
-    needs: [build, plan-scripts, e2e]
+    needs: [checks, build, plan-scripts, e2e]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
-      - name: Require build, plan scripts and all E2E shards
+      - name: Require checks, build, plan scripts and all E2E shards
         env:
+          CHECKS_RESULT: ${{ needs.checks.result }}
           BUILD_RESULT: ${{ needs.build.result }}
           PLAN_SCRIPTS_RESULT: ${{ needs.plan-scripts.result }}
           E2E_RESULT: ${{ needs.e2e.result }}
-        run: test "$BUILD_RESULT" = success && test "$PLAN_SCRIPTS_RESULT" = success && test "$E2E_RESULT" = success
+        run: test "$CHECKS_RESULT" = success && test "$BUILD_RESULT" = success && test "$PLAN_SCRIPTS_RESULT" = success && test "$E2E_RESULT" = success
