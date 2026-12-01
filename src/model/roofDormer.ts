@@ -9,6 +9,7 @@ import {
   wallLength,
 } from './geometry';
 import { deleteWall, joinWall, splitWall } from './planEdit';
+import { deriveRooms } from './roomDerivation';
 import type {
   CeilingSlope,
   HouseProject,
@@ -481,6 +482,22 @@ function dormerSetback(project: HouseProject, wall: Wall, at: Point2): number {
   return Math.max(0, (face(eave) - face(wall)) * pan.down);
 }
 
+/**
+ * Dormers taken off and put back: removing a front of its own merged the rooms it closed, and
+ * putting it back does not split them. The top level's rooms are derived again, named as before.
+ */
+export function restoreRooms(before: HouseProject, after: HouseProject): HouseProject {
+  const ownFront = (project: HouseProject) =>
+    (project.site?.roofs ?? [])
+      .flatMap((r) => r.dormers ?? [])
+      .some((d) => findWall(project, d.wallId) && dormerShape(project, d).setback !== undefined);
+  if (!ownFront(before) && !ownFront(after)) return after;
+  const old = topLevel(before);
+  const upper = topLevel(after);
+  const rooms = deriveRooms(upper.walls, old.rooms, upper);
+  return { ...after, levels: after.levels.map((l) => (l === upper ? { ...upper, rooms } : l)) };
+}
+
 /** The shape of a placed dormer, to place it again. */
 export function dormerShape(project: HouseProject, dormer: RoofDormer): DormerShape {
   const wall = findWall(project, dormer.wallId);
@@ -576,5 +593,5 @@ export function updateDormer(project: HouseProject, id: string, change: DormerCh
   else if (change.slope !== undefined) next.slope = change.slope;
   if (change.window === false) next.openings = [];
   else if (change.window === true && !shape.openings!.length) delete next.openings;
-  return addDormer(removeDormer(project, id), next, id);
+  return restoreRooms(project, addDormer(removeDormer(project, id), next, id));
 }

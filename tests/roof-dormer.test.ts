@@ -164,6 +164,50 @@ test('a set-back dormer stands its own front on the slope and leaves the eave wa
   assert.throws(() => updateDormer(placed, 'lucarne', { setback: -0.1 }), /recul/);
 });
 
+test('rebuilding the roof keeps the rooms a set-back dormer front closes', () => {
+  // A knee wall 1 m in, and cheeks from it to the dormer's front: a niche, and a strip behind.
+  let project = updateDormer(placeDormer(roofed(), [4, 1], 'lucarne'), 'lucarne', { setback: 0.3 });
+  let level = top(project);
+  level = addWallChain(
+    level,
+    [
+      [0, 1],
+      [8, 1],
+    ],
+    false,
+    0.05,
+  );
+  level = addWallChain(
+    level,
+    [
+      [3.5, 1],
+      [3.5, 0.3],
+    ],
+    false,
+    0.05,
+  );
+  level = addWallChain(
+    level,
+    [
+      [4.5, 1],
+      [4.5, 0.3],
+    ],
+    false,
+    0.05,
+  );
+  level = { ...level, rooms: level.rooms.map((r, i) => ({ ...r, name: `Pièce nommée ${i}` })) };
+  project = validateProject({ ...project, levels: [level] });
+  const names = (p: HouseProject) =>
+    top(p)
+      .rooms.map((r) => r.name)
+      .sort();
+  assert.equal(top(project).rooms.length, 3);
+  const rebuilt = buildRoof(project, { type: 'gable', pitch: 40, ridge: 'auto', eave: 1.2 });
+  assert.equal(rebuilt.dropped, 0);
+  assert.deepEqual(names(rebuilt.project), names(project));
+  assert.deepEqual(names(updateDormer(project, 'lucarne', { width: 1.1 })), names(project));
+});
+
 test('a thinner dormer wall keeps its footprint on its inner face', () => {
   const placed = placeDormer(roofed(), [4, 1], 'lucarne');
   const wallId = findDormer(placed, 'lucarne')!.wallId;

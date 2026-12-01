@@ -15,7 +15,14 @@ import {
   resolveRoofWindow,
   roofUnder,
 } from './geometry';
-import { addDormer, boxesOverlap, dormerOutline, dormerShape, removeDormer } from './roofDormer';
+import {
+  addDormer,
+  boxesOverlap,
+  dormerOutline,
+  dormerShape,
+  removeDormer,
+  restoreRooms,
+} from './roofDormer';
 import { VISITOR_CLEARANCE } from './visitor';
 import type {
   CeilingSlope,
@@ -657,6 +664,7 @@ export function buildRoof(project: HouseProject, settings: RoofSettings): RoofRe
         dropped++;
       }
     }
+  built = restoreRooms(project, built);
   const upper = topLevel(built);
   const rooms = upper.rooms.map((room): Room => {
     // A room the new roof leaves entirely under 1.80 m keeps no viewpoint.
