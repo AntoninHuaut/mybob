@@ -117,16 +117,14 @@ test('an L splits into a main body and a wing reaching to its ridge', () => {
   ]);
   const [main, wing] = generateRoofs(ell, settings());
   assert.equal(main.gables!.length, 2);
-  // The wing's ridge runs down the plan from the main ridge (z = 3), 2 m up, gabled at its far end.
+  // The wing's ridge, 2 m up, runs down the plan from where it meets the main south slope
+  // (z = 4; the wing reaches in up to the main ridge, z = 3, under that slope), gabled at its end.
   const ridge = wing.vertices.filter((v) => v[1] > 2.5);
   assert.deepEqual(
-    ridge.map((v) => [v[0], v[2]]),
-    [
-      [2, 3],
-      [2, 10],
-    ],
+    [Math.min(...ridge.map((v) => v[2])), Math.max(...ridge.map((v) => v[2]))],
+    [4, 10],
   );
-  near(ridge[0][1], 4.5);
+  assert.ok(ridge.every((v) => v[0] === 2 && near1(v[1], 4.5)));
   assert.equal(wing.gables!.length, 1);
   assert.throws(
     () =>
@@ -180,6 +178,36 @@ function assertCeilingFollowsRoof(project: HouseProject) {
     }
   assert.ok(checked > 100);
 }
+
+test('no wing’s covering runs under another wing’s roof: they stop at the valleys', () => {
+  for (const type of ['gable', 'hip'] as const) {
+    const roofs = generateRoofs(ell, settings({ type }));
+    let sampled = 0;
+    for (const roof of roofs)
+      for (const face of roof.faces) {
+        const points = face.map((i) => roof.vertices[i]);
+        const [cx, cy, cz] = [0, 1, 2].map(
+          (k) => points.reduce((sum, p) => sum + p[k], 0) / points.length,
+        );
+        // The centre and each corner pulled a quarter of the way to it.
+        for (const p of [
+          [cx, cy, cz],
+          ...points.map((q) => q.map((v, k) => v + ([cx, cy, cz][k] - v) / 4)),
+        ]) {
+          assert.ok(
+            p[1] >= roofHeight(roofs, [p[0], p[2]]) - 1e-6,
+            `${type} ${roof.id}: ${p.map((v) => v.toFixed(2))} under ${roofHeight(roofs, [p[0], p[2]])}`,
+          );
+          sampled++;
+        }
+      }
+    assert.ok(sampled > 20);
+    assert.equal(
+      inferRoofSettings({ boundary: [], elevation: 0, notes: [], roofs }, ell)!.type,
+      type,
+    );
+  }
+});
 
 test('an L house gets attic slopes under both wings, meeting along the valleys', () => {
   const original = house(ell);
