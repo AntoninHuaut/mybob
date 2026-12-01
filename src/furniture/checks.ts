@@ -53,8 +53,14 @@ function openingBase(wall: Wall, offset: number, level: Level): number {
   return floors.length ? Math.max(...floors) : 0;
 }
 
+/** A level whose outline was widened to the plot by `placementLevel`, the house's kept aside. */
+export type PlacementLevel = Level & { houseOutline?: Point2[] };
+
+export const outsideMessage = (level: PlacementLevel) =>
+  level.houseOutline ? 'Dépasse le terrain.' : 'Dépasse le contour de la maison.';
+
 /** Names a blocked door by the rooms on each side of its wall, the furniture's side first. */
-function doorSwingMessage(wall: Wall, opening: Opening, at: Point2, level: Level): string {
+function doorSwingMessage(wall: Wall, opening: Opening, at: Point2, level: PlacementLevel): string {
   const sides = [-1, 1]
     .map((sign) =>
       alongWall(wall, opening.offset + opening.width / 2, sign * (wall.thickness / 2 + 0.02)),
@@ -62,7 +68,7 @@ function doorSwingMessage(wall: Wall, opening: Opening, at: Point2, level: Level
     .sort((a, b) => Math.hypot(a[0] - at[0], a[1] - at[1]) - Math.hypot(b[0] - at[0], b[1] - at[1]))
     .map((point) => ({
       room: level.rooms.find((r) => pointInPolygon(point, r.polygon)),
-      outside: !pointInPolygon(point, level.outline),
+      outside: !pointInPolygon(point, level.houseOutline ?? level.outline),
     }));
   const [near, far] = sides;
   if (near.room && far.room && near.room !== far.room)
@@ -155,7 +161,7 @@ export function checkFurniture(items: FurnitureItem[], level: Level): FurnitureI
     )
       add(item, 'warning', 'Chevauche une différence de niveau du sol.');
     if (!parts.every((part) => polygonInsidePolygon(part, level.outline)))
-      add(item, 'error', 'Dépasse le contour de la maison.');
+      add(item, 'error', outsideMessage(level));
     if (floor + item.height > lowestCeiling(level, parts.flat()) + EPS)
       add(item, 'error', 'Dépasse la hauteur du plafond.');
     const walls = solids.filter((s) => s.top > floor + EPS && s.bottom < floor + item.height - EPS);

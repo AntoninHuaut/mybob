@@ -1,7 +1,13 @@
-import type { Level, Point2, Room } from '../model/types';
+import type { HouseProject, Level, Point2, Room } from '../model/types';
 import { bounds, floorElevationAt, pointInPolygon, polygonInsidePolygon } from '../model/geometry';
 import { footprint, footprintParts, type FurnitureItem } from './model';
-import { polygonsOverlap, wallSolids, type FurnitureIssue } from './checks';
+import {
+  outsideMessage,
+  polygonsOverlap,
+  wallSolids,
+  type FurnitureIssue,
+  type PlacementLevel,
+} from './checks';
 import { lowestCeiling } from '../model/ceiling';
 
 const EPS = 0.002;
@@ -9,6 +15,18 @@ const PARAM_EPS = 1e-10;
 const clone = (item: FurnitureItem) => structuredClone(item);
 const dot = (a: Point2, b: Point2) => a[0] * b[0] + a[1] * b[1];
 const cross = (a: Point2, b: Point2) => a[0] * b[1] - a[1] * b[0];
+
+/**
+ * The level as the placement rules read it: on the ground floor of a house with a plot,
+ * furniture may stand anywhere on the plot (the façade walls still block the way out).
+ */
+export function placementLevel(
+  project: Pick<HouseProject, 'levels' | 'site'>,
+  level: Level,
+): PlacementLevel {
+  if (!project.site || level.id !== project.levels[0]?.id) return level;
+  return { ...level, outline: project.site.boundary, houseOutline: level.outline };
+}
 
 function buildingChecker(level: Level) {
   const solids = wallSolids(level);
@@ -19,7 +37,7 @@ function buildingChecker(level: Level) {
     const parts = footprintParts(item),
       floor = floorElevationAt(level, item.position) - level.elevation + (item.elevation ?? 0);
     if (!parts.every((part) => polygonInsidePolygon(part, level.outline)))
-      add('Dépasse le contour de la maison.');
+      add(outsideMessage(level));
     if (floor + item.height > lowestCeiling(level, parts.flat()) + EPS)
       add('Dépasse la hauteur du plafond.');
     if (

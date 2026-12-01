@@ -5,10 +5,11 @@ import {
   constrainFurnitureDrag,
   findFurniturePlacement,
   getBuildingPlacementIssues,
+  placementLevel,
 } from '../src/furniture/placement';
 import { polygonsOverlap } from '../src/furniture/checks';
 import { pointInPolygon } from '../src/model/geometry';
-import type { Level } from '../src/model/types';
+import type { Level, Point2 } from '../src/model/types';
 
 const level: Level = {
   id: 'test-level',
@@ -179,4 +180,27 @@ test('a floor datum change cannot move tall furniture into a lower clear-height 
   const result = constrainFurnitureDrag(item, { ...item, position: [8, 3] }, split);
   assert.ok(result.position[0] < 5);
   assert.equal(getBuildingPlacementIssues(result, split).length, 0);
+});
+
+test('on the ground floor, a piece may stand outside the house as long as it stays on the plot', () => {
+  const site = {
+    boundary: [
+      [-4, -4],
+      [16, -4],
+      [16, 10],
+      [-4, 10],
+    ] as Point2[],
+    elevation: 0,
+    notes: [],
+  };
+  const upstairs: Level = { ...level, id: 'upstairs', elevation: 2.7 };
+  const outdoor = createFurniture({ width: 0.8, depth: 0.3, height: 0.65, position: [12, 3] });
+  const ground = placementLevel({ levels: [level, upstairs], site }, level);
+  assert.deepEqual(getBuildingPlacementIssues(outdoor, ground), []);
+  const beyond = { ...outdoor, position: [15.9, 3] as Point2 };
+  assert.match(getBuildingPlacementIssues(beyond, ground)[0].message, /terrain/);
+  // Upstairs, or without a plot, the house's outline still bounds the furniture.
+  const above = placementLevel({ levels: [level, upstairs], site }, upstairs);
+  assert.match(getBuildingPlacementIssues(outdoor, above)[0].message, /contour de la maison/);
+  assert.equal(placementLevel({ levels: [level, upstairs] }, level), level);
 });
