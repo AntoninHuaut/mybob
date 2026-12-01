@@ -338,7 +338,7 @@ export function generateRoofs(outline: Point2[], settings: RoofSettings): SiteRo
       ),
     );
   }
-  return roofs;
+  return trimAtValleys(roofs);
 }
 
 /** The settings a roof was built with, read back from its geometry. */
@@ -370,8 +370,22 @@ export function inferRoofSettings(
     if (!sloped.length) pitch = (Math.atan2(horizontal, Math.abs(n[1])) * 180) / Math.PI;
     sloped.push(face);
   }
+  // A face trimmed at a valley comes in pieces: read the type from the slopes' directions.
+  const directions = new Set(
+    sloped.map((face) => {
+      const plane = facePlane(face.map((i) => main.vertices[i]))!;
+      return Math.abs(plane.cx) > Math.abs(plane.cz)
+        ? Math.sign(plane.cx) * 2
+        : Math.sign(plane.cz);
+    }),
+  );
   const type: RoofType =
-    sloped.length === 1 ? 'shed' : sloped.some((f) => f.length === 3) ? 'hip' : 'gable';
+    directions.size === 1
+      ? 'shed'
+      : [...directions].some((d) => Math.abs(d) === 2) &&
+          [...directions].some((d) => Math.abs(d) === 1)
+        ? 'hip'
+        : 'gable';
   const peak = Math.max(...main.vertices.map((v) => v[1]));
   const high = main.vertices.filter((v) => peak - v[1] < 1e-3);
   const [first, last] = [high[0], high.at(-1)!];
@@ -497,17 +511,13 @@ function rawCeilingSlopes(level: Level, roofs: SiteRoof[], settings: RoofSetting
 
 const SIDE_NAMES = { north: 'nord', south: 'sud', west: 'ouest', east: 'est' } as const;
 
-/**
- * One slope per visible part of each wing's face: the face's plan footprint minus where
- * another wing's roof stands higher. The pieces tile the roof, so the lowest slope over a
- * point is the roof above it, and the ceiling meets itself along the valleys.
- */
-function wingSlopes(level: Level, roofs: SiteRoof[], drop: number): CeilingSlope[] {
+/** Each wing's sloped faces with their planes, and the wing's footprint in plan. */
+function wingFaces(roofs: SiteRoof[]) {
   const faces = roofs.map((roof) =>
     roof.faces.flatMap((face) => {
       const points = face.map((i) => roof.vertices[i]);
       const plane = facePlane(points);
-      return plane ? [{ points, plane }] : [];
+      return plane ? [{ face, points, plane }] : [];
     }),
   );
   const footprints = roofs.map((roof): Point2[] => {
@@ -521,26 +531,102 @@ function wingSlopes(level: Level, roofs: SiteRoof[], drop: number): CeilingSlope
       [x0, z1],
     ];
   });
-  const slopes: CeilingSlope[] = [];
-  faces.forEach((wing, w) =>
-    wing.forEach(({ points, plane }) => {
-      let pieces: Point2[][] = [points.map((p): Point2 => [p[0], p[2]])];
-      faces.forEach((other, o) => {
-        if (o === w || !other.length) return;
-        // Where this face runs under the other wing's roof, the lowest of its faces. A tie
-        // goes to the earlier wing, so coplanar faces neither both stay nor both go.
-        const tie = o < w ? -1e-6 : 1e-6;
-        let hidden = footprints[o];
-        for (const face of other)
-          hidden = clip(hidden, {
-            c: plane.c - face.plane.c + tie,
-            cx: plane.cx - face.plane.cx,
-            cz: plane.cz - face.plane.cz,
-          });
-        if (hidden.length >= 3 && polygonArea(hidden) > 1e-6)
-          pieces = pieces.flatMap((piece) => convexDifference(piece, hidden));
+  return { faces, footprints };
+}
+
+/** A face of wing `w` in plan, less where it runs under another wing's roof, as convex pieces. */
+function visiblePieces(
+  points: [number, number, number][],
+  plane: Linear,
+  w: number,
+  { faces, footprints }: ReturnType<typeof wingFaces>,
+): Point2[][] {
+  let pieces: Point2[][] = [points.map((p): Point2 => [p[0], p[2]])];
+  faces.forEach((other, o) => {
+    if (o === w || !other.length) return;
+    // Where this face runs under the other wing's roof, the lowest of its faces. A tie
+    // goes to the earlier wing, so coplanar faces neither both stay nor both go.
+    const tie = o < w ? -1e-6 : 1e-6;
+    let hidden = footprints[o];
+    for (const face of other)
+      hidden = clip(hidden, {
+        c: plane.c - face.plane.c + tie,
+        cx: plane.cx - face.plane.cx,
+        cz: plane.cz - face.plane.cz,
       });
-      pieces = pieces.map(tidy).filter((piece) => piece.length >= 3 && polygonArea(piece) > 1e-3);
+    if (hidden.length >= 3 && polygonArea(hidden) > 1e-6)
+      pieces = pieces.flatMap((piece) => convexDifference(piece, hidden));
+  });
+  return pieces.map(tidy).filter((piece) => piece.length >= 3 && polygonArea(piece) > 1e-3);
+}
+
+/**
+ * The coverings meet in valleys: a wing reaching into a bigger roof keeps its faces only where
+ * they stand above that roof, and the bigger roof only where it stands above the wing's.
+ */
+function trimAtValleys(roofs: SiteRoof[]): SiteRoof[] {
+  if (roofs.length < 2) return roofs;
+  const wings = wingFaces(roofs);
+  return roofs.map((roof, w) => {
+    const vertices = [...roof.vertices];
+    let trimmed = false;
+    const faces = roof.faces.flatMap((face) => {
+      const found = wings.faces[w].find((f) => f.face === face);
+      if (!found) return [face];
+      const pieces = visiblePieces(found.points, found.plane, w, wings);
+      const whole = polygonArea(found.points.map((p): Point2 => [p[0], p[2]]));
+      if (pieces.length === 1 && Math.abs(polygonArea(pieces[0]) - whole) < 1e-6) return [face];
+      trimmed = true;
+      const { c, cx, cz } = found.plane;
+      const corner = (x: number, z: number) => {
+        const y = c + cx * x + cz * z;
+        const at = vertices.findIndex(
+          (v) =>
+            Math.abs(v[0] - x) < 1e-6 && Math.abs(v[1] - y) < 1e-6 && Math.abs(v[2] - z) < 1e-6,
+        );
+        return at >= 0 ? at : vertices.push([x, y, z]) - 1;
+      };
+      return pieces.map((piece) => piece.map(([x, z]) => corner(x, z)));
+    });
+    if (!trimmed) return roof;
+    // Drop the corners the trimmed faces no longer use.
+    const used = [...new Set([...faces, ...(roof.gables ?? [])].flat())].sort((a, b) => a - b);
+    const index = new Map(used.map((old, i) => [old, i]));
+    const renumber = (face: number[]) => face.map((i) => index.get(i)!);
+    return {
+      ...roof,
+      vertices: used.map((i) => vertices[i]),
+      faces: faces.map(renumber),
+      ...(roof.gables ? { gables: roof.gables.map(renumber) } : {}),
+    };
+  });
+}
+
+/**
+ * One slope per visible part of each wing's face: the face's plan footprint minus where
+ * another wing's roof stands higher. The pieces tile the roof, so the lowest slope over a
+ * point is the roof above it, and the ceiling meets itself along the valleys.
+ */
+function wingSlopes(level: Level, roofs: SiteRoof[], drop: number): CeilingSlope[] {
+  const wings = wingFaces(roofs);
+  const slopes: CeilingSlope[] = [];
+  const named = new Map<string, number>();
+  wings.faces.forEach((wing, w) => {
+    // The pieces of a face trimmed at a valley share its plane, and one foot line.
+    const planes: { plane: Linear; faces: [number, number, number][][] }[] = [];
+    for (const { points, plane } of wing) {
+      const same = planes.find(
+        (p) =>
+          Math.abs(p.plane.c - plane.c) < 1e-6 &&
+          Math.abs(p.plane.cx - plane.cx) < 1e-6 &&
+          Math.abs(p.plane.cz - plane.cz) < 1e-6,
+      );
+      if (same) same.faces.push(points);
+      else planes.push({ plane, faces: [points] });
+    }
+    planes.forEach(({ plane, faces }) => {
+      const points = faces.flat();
+      const pieces = faces.flatMap((face) => visiblePieces(face, plane, w, wings));
       if (!pieces.length) return;
       const rise = Math.hypot(plane.cx, plane.cz);
       const [nx, nz] = [plane.cx / rise, plane.cz / rise];
@@ -549,12 +635,14 @@ function wingSlopes(level: Level, roofs: SiteRoof[], drop: number): CeilingSlope
       const eave = points.filter((p) => p[1] - low < 1e-6).map((p): Point2 => [p[0], p[2]]);
       const along = (p: Point2) => -nz * p[0] + nx * p[1];
       eave.sort((p, q) => along(p) - along(q));
+      // A face trimmed at a valley may stand on a corner: its foot line runs level through it.
+      if (eave.length === 1) eave.push([eave[0][0] - nz, eave[0][1] + nx]);
       const side =
         Math.abs(nx) > Math.abs(nz) ? (nx > 0 ? 'west' : 'east') : nz > 0 ? 'north' : 'south';
       const id = `rampant-${w + 1}-${SIDE_NAMES[side]}`;
-      pieces.forEach((extent, k) =>
+      pieces.forEach((extent) =>
         slopes.push({
-          id: pieces.length > 1 ? `${id}-${k + 1}` : id,
+          id: `${id}#${named.set(id, (named.get(id) ?? 0) + 1).get(id)}`,
           start: eave[0],
           end: eave.at(-1)!,
           height: low - level.elevation - drop,
@@ -562,9 +650,13 @@ function wingSlopes(level: Level, roofs: SiteRoof[], drop: number): CeilingSlope
           extent,
         }),
       );
-    }),
-  );
-  return slopes;
+    });
+  });
+  // One slope keeps its side's name, several are numbered.
+  return slopes.map((slope) => {
+    const [id] = slope.id.split('#');
+    return { ...slope, id: named.get(id)! > 1 ? slope.id.replace('#', '-') : id };
+  });
 }
 
 /**
