@@ -28,8 +28,8 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: 0,
-  // The CI runner's CPU draws every frame; locally the GPU frees it for more workers.
-  workers: process.env.CI ? 2 : '50%',
+  // One browser at a time locally: several agents share the machine. `--workers` overrides it.
+  workers: process.env.CI ? 2 : 1,
   // Software WebGL on the shared Linux runner takes longer than a local GPU.
   timeout: process.env.CI ? 90_000 : 45_000,
   expect: { timeout: 10_000 },
