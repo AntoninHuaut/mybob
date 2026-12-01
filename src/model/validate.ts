@@ -18,6 +18,7 @@ import {
   wallLength,
 } from './geometry';
 import { isFacePaint } from './paint';
+import { roomWithViewpoint } from './roomViewpoint';
 import { minStairSteps, stairLayout } from './stairGeometry';
 import { validateSolarSettings } from './solarSettings';
 import { checkFlue, MAX_FLUES } from './flue';
@@ -413,8 +414,10 @@ export function validateProject(
         if (r.viewpoint !== undefined)
           fail(`Une pièce entièrement sous 1,80 m de plafond n’a pas de point de visite : ${r.id}`);
       } else if (
-        r.viewpoint === undefined ||
-        ceilingHeightAt(l, r.viewpoint) - (r.floorOffset ?? 0) < MIN_CEILING_HEIGHT
+        // Headroom too narrow to stand in leaves a room unvisited, as no viewpoint fits.
+        r.viewpoint === undefined
+          ? roomWithViewpoint(l, r).viewpoint !== undefined
+          : ceilingHeightAt(l, r.viewpoint) - (r.floorOffset ?? 0) < MIN_CEILING_HEIGHT
       )
         fail(
           `Le point de visite doit être sous au moins 1,80 m de plafond, hors du rampant : ${r.id}`,

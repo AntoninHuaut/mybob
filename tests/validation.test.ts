@@ -448,3 +448,27 @@ test('import rejects malformed room boundaries', () => {
     ];
   }, /Identifiant/);
 });
+
+test('a room whose only headroom is too narrow to stand in has no visit point, and validates', async () => {
+  const { addWallChain, emptyHouse } = await import('../src/model/wallDraft');
+  const { withRoomViewpoints } = await import('../src/model/roomViewpoint');
+  const house = emptyHouse('p');
+  const walled = addWallChain(
+    house.levels[0],
+    [
+      [0, 0],
+      [4, 0],
+      [4, 3],
+      [0, 3],
+    ],
+    true,
+    0.2,
+  );
+  // 1.80 m is reached only in the last 15 cm along the south wall: nowhere to stand.
+  const level = withRoomViewpoints({
+    ...walled,
+    ceilingSlopes: [{ id: 'pente', start: [4, 0], end: [0, 0], height: 1, rise: 0.291 }],
+  });
+  assert.equal(level.rooms[0].viewpoint, undefined);
+  validateProject({ ...house, levels: [level] });
+});
