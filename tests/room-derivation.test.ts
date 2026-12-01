@@ -118,6 +118,24 @@ test('walls that close no loop give no room', () => {
   assert.deepEqual(deriveRooms([], []), []);
 });
 
+test('a stub carves its notch out of the room it stands in', () => {
+  // 0.10 m stub from the north wall, 1 m into the room; a second one on its side, an L.
+  const stub: Wall = { id: 'wall-5', start: [2, -0.1], end: [2, 1], thickness: 0.1 };
+  const [room] = deriveRooms([...box, stub], []);
+  assert.ok(Math.abs(area(room) - (12 - 0.1)) < 1e-9, `${area(room)}`);
+  assert.ok(simplePolygon(room.polygon));
+  assert.equal(pointInPolygon([2, 0.5], room.polygon), false);
+  assert.equal(pointInPolygon([2, 1.2], room.polygon), true);
+  const elbow: Wall = { id: 'wall-6', start: [2, 1], end: [3, 1], thickness: 0.1 };
+  const [l] = deriveRooms([...box, stub, elbow], []);
+  // The stub now runs to the elbow's far face (1.05 × 0.10), the elbow 0.95 × 0.10 past it.
+  assert.ok(Math.abs(area(l) - (12 - 0.105 - 0.095)) < 1e-9, `${area(l)}`);
+  assert.ok(simplePolygon(l.polygon));
+  // A room boundary left dangling divides nothing.
+  const level = { roomBoundaries: [{ id: 'b', start: [2, -0.1], end: [2, 1] }] } as never;
+  assert.ok(Math.abs(area(deriveRooms(box, [], level)[0]) - 12) < 1e-9);
+});
+
 test('the rooms of the bundled demonstrations derive from their walls', () => {
   for (const file of ['studio-demo', 'maison-atelier']) {
     const project = JSON.parse(
