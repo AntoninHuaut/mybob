@@ -39,3 +39,35 @@ test('a flue opens only the floors above its start and removal closes them', () 
   );
   assert.throws(() => placeFlue(project, ground.id, [100, 100], 'outside'), /contour/);
 });
+
+test('a flue clears the walls by its square casing, not by the circle around it', () => {
+  const project = emptyHouse('Flue clearance');
+  const outline: [number, number][] = [
+    [0, 0],
+    [12, 0],
+    [12, 8],
+    [0, 8],
+  ];
+  const ground = addWallChain(project.levels[0], outline, true, 0.2);
+  const placed = placeFlue({ ...project, levels: [ground] }, ground.id, [6, 4], 'flue');
+  const withPartition = (y: number) => {
+    const upper = addWallChain(
+      ground,
+      [
+        [0, y],
+        [12, y],
+      ],
+      false,
+      0.05,
+    );
+    const walls = upper.walls.map((wall) => ({ ...wall, id: `upper-${wall.id}` }));
+    return {
+      ...placed,
+      flues: [{ ...placed.flues![0], casing: 0.4 }],
+      levels: [ground, { ...upper, walls, rooms: [], id: 'upper', elevation: 3 }],
+    };
+  };
+  // 5 cm between the casing and the partition's face: inside the casing's circumscribed circle.
+  assert.doesNotThrow(() => validateProject(withPartition(4 + 0.2 + 0.05 + 0.025)));
+  assert.throws(() => validateProject(withPartition(4 + 0.2)), /à côté des murs/);
+});

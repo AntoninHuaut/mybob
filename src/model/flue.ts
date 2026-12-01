@@ -1,11 +1,13 @@
 import {
+  alongWall,
   distanceToPolygonBoundary,
   pointInOrOnPolygon,
   polygonInsidePolygon,
+  polygonsOverlap,
   roofFaceHeightAt,
   roofFacePlanOutline,
 } from './geometry';
-import type { Flue, HouseProject, Level, Point2 } from './types';
+import type { Flue, HouseProject, Level, Point2, Wall } from './types';
 
 export const MAX_FLUES = 20;
 export const FLUE_FIELDS = {
@@ -77,6 +79,17 @@ export function flueRoofSpan(project: HouseProject, flue: Flue) {
   };
 }
 
+function wallFootprint(wall: Wall): Point2[] {
+  const length = Math.hypot(wall.end[0] - wall.start[0], wall.end[1] - wall.start[1]);
+  const half = wall.thickness / 2;
+  return [
+    alongWall(wall, 0, -half),
+    alongWall(wall, length, -half),
+    alongWall(wall, length, half),
+    alongWall(wall, 0, half),
+  ];
+}
+
 export function checkFlue(project: HouseProject, flue: Flue) {
   const start = flueStart(project, flue);
   if (!start) throw new Error('Le niveau de départ du conduit est introuvable.');
@@ -91,20 +104,14 @@ export function checkFlue(project: HouseProject, flue: Flue) {
     const width = flueWidthOn(flue, level);
     if (!polygonInsidePolygon(flueSquare(flue.position, width), level.outline))
       throw new Error(`Le conduit doit rester dans le contour du niveau « ${level.name} ».`);
-    const radius = width / Math.SQRT2;
-    if (
-      level.walls.some(
-        (wall) =>
-          distanceToPolygonBoundary(flue.position, [wall.start, wall.end]) <=
-          radius + wall.thickness / 2,
-      )
-    )
+    const square = flueSquare(flue.position, width);
+    if (level.walls.some((wall) => polygonsOverlap(square, wallFootprint(wall), 0)))
       throw new Error(`Le conduit doit passer à côté des murs du niveau « ${level.name} ».`);
     if (
       (level.floorVoids ?? []).some(
         (hole) =>
           pointInOrOnPolygon(flue.position, hole) ||
-          distanceToPolygonBoundary(flue.position, hole) <= radius,
+          distanceToPolygonBoundary(flue.position, hole) <= width / Math.SQRT2,
       )
     )
       throw new Error(`Le conduit rencontre une trémie du niveau « ${level.name} ».`);
