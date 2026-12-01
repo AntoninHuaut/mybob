@@ -136,6 +136,21 @@ test('a stub carves its notch out of the room it stands in', () => {
   assert.ok(Math.abs(area(deriveRooms(box, [], level)[0]) - 12) < 1e-9);
 });
 
+test('a partition drawn to another wall’s face carves nothing with its end inside that wall', () => {
+  // From the north wall down to 1.5 m, then east to the face of a partition rising from the
+  // south wall: its last 5 cm stand inside that partition, past its axis.
+  const down: Wall = { id: 'wall-5', start: [2, -0.1], end: [2, 1.5], thickness: 0.1 };
+  const across: Wall = { id: 'wall-6', start: [2, 1.5], end: [3.05, 1.5], thickness: 0.1 };
+  const up: Wall = { id: 'wall-7', start: [3, 3.1], end: [3, 1.5], thickness: 0.1 };
+  const rooms = deriveRooms([...box, down, across, up], []);
+  assert.equal(rooms.length, 2);
+  for (const room of rooms) assert.ok(simplePolygon(room.polygon), room.name);
+  // The two rooms share the clear floor: 12 m² less the partitions' own.
+  const partitions = 1.55 * 0.1 + 0.9 * 0.1 + 1.55 * 0.1;
+  const total = rooms.reduce((sum, room) => sum + area(room), 0);
+  assert.ok(Math.abs(total - (12 - partitions)) < 1e-9, `${total}`);
+});
+
 test('the rooms of the bundled demonstrations derive from their walls', () => {
   for (const file of ['studio-demo', 'maison-atelier']) {
     const project = JSON.parse(
