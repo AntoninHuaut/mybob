@@ -176,8 +176,9 @@ function readRunsFromForm(form: HTMLFormElement): DressingRun[] {
   return readDressingRuns(
     (name) => (form.elements.namedItem(name) as HTMLInputElement | null)?.value ?? null,
   ).map((run, index) => {
-    const input = form.elements.namedItem(`dressingRunLength${index}`) as HTMLInputElement;
-    return input.dataset.exactLength && input.value === input.defaultValue
+    // Before its rows are drawn (a type chosen sends input before change), the default run.
+    const input = form.elements.namedItem(`dressingRunLength${index}`) as HTMLInputElement | null;
+    return input?.dataset.exactLength && input.value === input.defaultValue
       ? { ...run, length: Number(input.dataset.exactLength) }
       : run;
   });
