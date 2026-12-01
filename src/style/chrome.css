@@ -331,18 +331,17 @@ button svg {
   background: #e3edda;
   border-color: #4c7448;
 }
-/* Natural widths that wrap rather than clip: label width depends on the system font. */
+/* One line; a label wider than its button (system font) wraps inside it rather than clipping. */
 .project-actions {
   display: flex;
-  flex-wrap: wrap;
   gap: 8px;
 }
 .project-actions .import-button {
   flex: 1 1 auto;
   width: auto;
+  min-width: 0;
   gap: 6px;
-  padding: 10px 12px;
-  white-space: nowrap;
+  padding: 10px 8px;
 }
 .project-privacy {
   margin: 9px 0 0;
