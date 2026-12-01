@@ -49,6 +49,7 @@ test('settings typed before « Ajouter un toit » build the roof in one edit', (
     settings,
     exists: false,
     wings: 0,
+    ends: [],
   });
   assert.equal(field('eave').value, '250');
   change('pitch', '35');
@@ -66,6 +67,7 @@ test('on a built roof each setting rebuilds it; a roof window has its own panel'
     settings,
     exists: true,
     wings: 2,
+    ends: [],
   });
   assert.match(root.textContent!, /2 ailes, raccordées par des noues/);
   assert.equal(field('thickness').value, '0');
@@ -80,6 +82,7 @@ test('on a built roof each setting rebuilds it; a roof window has its own panel'
     settings: { ...settings, eave: 2.5, thickness: 0.3 },
     exists: true,
     wings: 2,
+    ends: [],
   });
   assert.equal(field('thickness').value, '30');
   assert.equal(noSlope.hidden, true);
@@ -101,9 +104,26 @@ test('on a built roof each setting rebuilds it; a roof window has its own panel'
   ]);
 });
 
+test('each free end of the roof is a gable or a hip, chosen in the panel', (t) => {
+  const { root, inspector, calls, field, change } = setup(t);
+  const ends = [
+    { key: '1-west', wing: 1, side: 'west', end: 'gable' },
+    { key: '2-south', wing: 2, side: 'south', end: 'hip' },
+  ] as const;
+  inspector.show({ kind: 'roof', ceiling: 2.5, settings, exists: true, wings: 2, ends: [...ends] });
+  assert.match(root.textContent!, /Aile 2, côté sud/);
+  assert.equal(field('end:2-south').value, 'hip');
+  change('end:1-west', 'hip');
+  change('type', 'hip');
+  assert.deepEqual(calls, [
+    ['settings', { ...settings, ends: { '1-west': 'hip' } }],
+    ['settings', { ...settings, type: 'hip' }],
+  ]);
+});
+
 test('the roof panel shows only the roof; a dormer has its own panel', (t) => {
   const { root, inspector, calls, field, change, click } = setup(t);
-  inspector.show({ kind: 'roof', ceiling: 2.5, settings, exists: true, wings: 1 });
+  inspector.show({ kind: 'roof', ceiling: 2.5, settings, exists: true, wings: 1, ends: [] });
   // What a click places is the « Toit » tool's choice, in the row under the bar.
   assert.equal(root.querySelector('[data-action^="place-"]'), null);
   assert.doesNotMatch(root.textContent!, /Un clic sur un pan/);
@@ -149,6 +169,7 @@ test('an eave at the top ceiling says why there is no interior slope', (t) => {
       settings: { ...settings, eave },
       exists,
       wings: exists ? 1 : 0,
+      ends: [],
     });
   show(false, 2.5);
   assert.match(root.textContent!, /Hauteur de l’égout \(bas du toit\)/);
