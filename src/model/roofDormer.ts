@@ -140,6 +140,27 @@ function dormerFrame(wall: Wall, dormer: RoofDormer) {
   return { acrossZ, front, nearer, back, sides };
 }
 
+/** After its wall's thickness changed: each dormer on it starts at the new inner face, its depth kept. */
+export function anchorDormers(project: HouseProject, wallId: string): HouseProject {
+  const wall = findWall(project, wallId);
+  const roofs = project.site?.roofs;
+  if (!wall || !roofs?.some((r) => r.dormers?.some((d) => d.wallId === wallId))) return project;
+  let moved = false;
+  const anchored = (dormer: RoofDormer): RoofDormer => {
+    if (dormer.wallId !== wallId) return dormer;
+    const { acrossZ, nearer, back } = dormerFrame(wall, dormer);
+    const inner =
+      (acrossZ ? wall.start[1] : wall.start[0]) + (Math.sign(back - nearer) * wall.thickness) / 2;
+    const shift = inner - nearer;
+    if (Math.abs(shift) < EPS) return dormer;
+    moved = true;
+    const by = (p: Point2): Point2 => (acrossZ ? [p[0], p[1] + shift] : [p[0] + shift, p[1]]);
+    return { ...dormer, start: by(dormer.start), end: by(dormer.end) };
+  };
+  const next = roofs.map((r) => (r.dormers ? { ...r, dormers: r.dormers.map(anchored) } : r));
+  return moved ? { ...project, site: { ...project.site!, roofs: next } } : project;
+}
+
 /** The plan rectangle a dormer takes on the roof, from its back wall's outer face. */
 export function dormerOutline(project: HouseProject, dormer: RoofDormer): Point2[] | undefined {
   const wall = findWall(project, dormer.wallId);

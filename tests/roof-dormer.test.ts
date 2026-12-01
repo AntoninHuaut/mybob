@@ -2,8 +2,10 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { ceilingHeightAt } from '../src/model/ceiling';
 import { addLevelOnTop } from '../src/model/levelEdit';
+import { setWallThickness } from '../src/model/planEdit';
 import {
   DORMER_WIDTH,
+  anchorDormers,
   dormerOutline,
   findDormer,
   placeDormer,
@@ -160,6 +162,22 @@ test('a set-back dormer stands its own front on the slope and leaves the eave wa
   [...piece.start, ...piece.end].forEach((v, i) => near(v, [3.4, 0, 4.6, 0][i]));
   assert.deepEqual(top(removeDormer(project, 'lucarne')).walls, top(start).walls);
   assert.throws(() => updateDormer(placed, 'lucarne', { setback: -0.1 }), /recul/);
+});
+
+test('a thinner dormer wall keeps its footprint on its inner face', () => {
+  const placed = placeDormer(roofed(), [4, 1], 'lucarne');
+  const wallId = findDormer(placed, 'lucarne')!.wallId;
+  const thinner: HouseProject = {
+    ...placed,
+    levels: placed.levels.map((l) => (l === top(placed) ? setWallThickness(l, wallId, 0.1) : l)),
+  };
+  // Without it, the footprint still starts at the old inner face, which validation refuses.
+  assert.throws(() => validateProject(thinner), /lucarne/);
+  const project = validateProject(anchorDormers(thinner, wallId));
+  const dormer = findDormer(project, 'lucarne')!;
+  near(Math.min(dormer.start[1], dormer.end[1]), 0.05);
+  near(Math.abs(dormer.end[1] - dormer.start[1]), 1.2);
+  assert.equal(anchorDormers(placed, wallId), placed);
 });
 
 test('rebuilding the roof keeps its dormers and gaps, and refits them to a new pitch', () => {
