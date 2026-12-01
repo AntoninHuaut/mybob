@@ -318,3 +318,21 @@ test('a hip roof too short for its hips reads back its gable overhang', () => {
   near(read.eaveOverhang!, 0.4);
   near(read.gableOverhang!, 0.3);
 });
+
+test('eaves under the attic floor: the slopes start where the roof clears it by 5 cm', async () => {
+  const { addLevelOnTop } = await import('../src/model/levelEdit');
+  const two = addLevelOnTop(house(ell)).project;
+  const attic = two.levels[1];
+  // 27 cm under the attic floor, still above the ground floor's ceiling.
+  const eave = attic.elevation - 0.27;
+  const built = buildRoof(two, settings({ eave }));
+  validateProject(built.project);
+  const level = built.project.levels[1];
+  assert.ok(level.ceilingSlopes!.every((s) => near1(s.height, 0.05)));
+  // The roof plane is unchanged: 1.1 m in from the north wall's outer face, 1.1 − 0.27 m.
+  near(ceilingHeightAt(level, [8, 1]), 0.83);
+  assert.throws(
+    () => buildRoof(two, settings({ eave: two.levels[0].ceilingHeight - 0.1 })),
+    /plafond du niveau inférieur/,
+  );
+});
