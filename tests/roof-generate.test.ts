@@ -8,6 +8,7 @@ import {
   generateRoofs,
   inferRoofSettings,
   placeRoofWindow,
+  roofEnds,
   splitIntoRectangles,
   updateRoofWindow,
   type RoofSettings,
@@ -285,6 +286,43 @@ test('hipped L, T and U houses get ceilings that follow their roofs', () => {
       validateProject(project);
       assertCeilingFollowsRoof(project);
     }
+});
+
+test('each free end may be a gable or a hip, whatever the roof type, and reads back', () => {
+  // The main body keeps its west gable and hips its east end; the wing hips its far (south) end.
+  const ends = { '1-east': 'hip', '2-south': 'hip' } as const;
+  assert.deepEqual(
+    roofEnds(ell, settings()).map(({ key, end }) => [key, end]),
+    [
+      ['1-west', 'gable'],
+      ['1-east', 'gable'],
+      ['2-south', 'gable'],
+    ],
+  );
+  const roofs = generateRoofs(ell, settings({ ends }));
+  assert.equal(roofs[0].gables!.length, 1);
+  assert.equal(roofs[1].gables?.length ?? 0, 0);
+  const site = { boundary: [], elevation: 0, notes: [], roofs };
+  // Read back, the same roof: here a hipped one with a west gable.
+  const back = inferRoofSettings(site, ell)!;
+  assert.deepEqual([back.type, back.ends], ['hip', { '1-west': 'gable' }]);
+  assert.deepEqual(
+    roofEnds(ell, back).map(({ key, end }) => [key, end]),
+    [
+      ['1-west', 'gable'],
+      ['1-east', 'hip'],
+      ['2-south', 'hip'],
+    ],
+  );
+  // On a hipped roof, the override is the gable.
+  const hipped = generateRoofs(ell, settings({ type: 'hip', ends: { '1-west': 'gable' } }));
+  const read = inferRoofSettings({ ...site, roofs: hipped }, ell)!;
+  assert.equal(read.type, 'hip');
+  assert.deepEqual(read.ends, { '1-west': 'gable' });
+  assert.equal(
+    inferRoofSettings({ ...site, roofs: generateRoofs(ell, settings()) }, ell)!.ends,
+    undefined,
+  );
 });
 
 test('settings are read back from the generated geometry', () => {

@@ -56,7 +56,20 @@ export interface RoofSettings {
   gableOverhang?: number;
   /** From the covering's top to the attic ceiling under it, square to the slope, in metres. */
   thickness?: number;
+  /** A free end that differs from `type`: a gable on a hipped roof, a hip on a gabled one. */
+  ends?: Partial<Record<string, 'gable' | 'hip'>>;
 }
+
+/** A free end of a wing, named `<wing>-<side>`: wing 1 is the main body, sides by compass. */
+export interface RoofEnd {
+  key: string;
+  wing: number;
+  side: 'north' | 'south' | 'west' | 'east';
+  end: 'gable' | 'hip';
+}
+
+/** Along a ridge running x, its ends face west then east; running z, north then south. */
+const END_SIDES = { x: ['west', 'east'], z: ['north', 'south'] } as const;
 
 /** How far below the covering the attic ceiling stands, vertically. */
 export const ceilingDrop = (settings: RoofSettings) =>
@@ -242,7 +255,17 @@ function wingRoof(
  * one runs its ridge across that side and reaches into it up to its ridge line, so the
  * bigger roof hides its inner end and the two meet in valleys.
  */
-export function generateRoofs(outline: Point2[], settings: RoofSettings): SiteRoof[] {
+export const generateRoofs = (outline: Point2[], settings: RoofSettings): SiteRoof[] =>
+  buildWings(outline, settings);
+
+/** The free ends the roof over `outline` has, each a gable or a hip. */
+export function roofEnds(outline: Point2[], settings: RoofSettings): RoofEnd[] {
+  const listed: RoofEnd[] = [];
+  buildWings(outline, settings, listed);
+  return listed;
+}
+
+function buildWings(outline: Point2[], settings: RoofSettings, listed?: RoofEnd[]): SiteRoof[] {
   if (!(settings.pitch >= 5 && settings.pitch <= 60))
     throw new Error('La pente doit être comprise entre 5 et 60°.');
   if (!(settings.eave > 0)) throw new Error('La hauteur de l’égout doit être positive.');
@@ -312,9 +335,14 @@ export function generateRoofs(outline: Point2[], settings: RoofSettings): SiteRo
     ends.set(i, innerAtStart ? [inner, closed] : [closed, inner]);
   }
   for (const [n, i] of order.entries()) {
-    let wingEnds = ends.get(i)!;
     const r = extended.get(i)!;
     const axis = axes.get(i)!;
+    const sides = END_SIDES[axis];
+    let wingEnds = ends
+      .get(i)!
+      .map((end, k) =>
+        end === 'open' ? end : (settings.ends?.[`${n + 1}-${sides[k]}`] ?? end),
+      ) as [End, End];
     const length = axis === 'x' ? r.x1 - r.x0 : r.z1 - r.z0;
     const width = axis === 'x' ? r.z1 - r.z0 : r.x1 - r.x0;
     // A wing too short for its hips keeps gables.
@@ -324,6 +352,11 @@ export function generateRoofs(outline: Point2[], settings: RoofSettings): SiteRo
     const endOverhang = wingEnds.map((end) =>
       end === 'open' ? 0 : end === 'hip' ? eaveOverhang : gableOverhang,
     ) as [number, number];
+    if (settings.type !== 'shed')
+      wingEnds.forEach((end, k) => {
+        if (end !== 'open')
+          listed?.push({ key: `${n + 1}-${sides[k]}`, wing: n + 1, side: sides[k], end });
+      });
     roofs.push(
       wingRoof(
         `${ROOF_ID}-${n + 1}`,
@@ -341,6 +374,40 @@ export function generateRoofs(outline: Point2[], settings: RoofSettings): SiteRo
   return trimAtValleys(roofs);
 }
 
+/** The generated wings' free ends that differ from `type`, read from their gables and hips. */
+function readEnds(roofs: SiteRoof[], type: RoofType): RoofSettings['ends'] {
+  const base = type === 'hip' ? 'hip' : 'gable';
+  const ends: Record<string, 'gable' | 'hip'> = {};
+  roofs.forEach((roof, n) => {
+    const planes = roof.faces.flatMap((face) => {
+      const plane = facePlane(face.map((i) => roof.vertices[i]));
+      return plane ? [plane] : [];
+    });
+    if (!planes.length) return;
+    // The ridge: the highest corners, spread along it.
+    const peak = Math.max(...roof.vertices.map((v) => v[1]));
+    const ridge = roof.vertices.filter((v) => peak - v[1] < 1e-3);
+    const spread = (k: number) =>
+      Math.max(...ridge.map((v) => v[k])) - Math.min(...ridge.map((v) => v[k]));
+    const axis: RidgeAxis = spread(0) >= spread(2) ? 'x' : 'z';
+    const u = (v: [number, number, number]) => (axis === 'x' ? v[0] : v[2]);
+    const us = roof.vertices.map(u);
+    const mid = (Math.min(...us) + Math.max(...us)) / 2;
+    END_SIDES[axis].forEach((side, k) => {
+      const atEnd = (value: number) => (k === 0 ? value < mid : value > mid);
+      const gable = (roof.gables ?? []).some((g) => g.every((i) => atEnd(u(roof.vertices[i]))));
+      // A hip falls towards its end: rising along the ridge from the start, falling to the end.
+      const hip = planes.some((p) => {
+        const [along, across] = axis === 'x' ? [p.cx, p.cz] : [p.cz, p.cx];
+        return Math.abs(along) > Math.abs(across) && (k === 0 ? along > 0 : along < 0);
+      });
+      const end = gable ? 'gable' : hip ? 'hip' : undefined;
+      if (end && end !== base) ends[`${n + 1}-${side}`] = end;
+    });
+  });
+  return Object.keys(ends).length ? ends : undefined;
+}
+
 /** The settings a roof was built with, read back from its geometry. */
 export function inferRoofSettings(
   site: ProjectSite | undefined,
@@ -356,8 +423,11 @@ export function inferRoofSettings(
   };
   const generated = roofs[0].id === `${ROOF_ID}-1`;
   const main = generated ? roofs[0] : [...roofs].sort((a, b) => footprint(b) - footprint(a))[0];
-  const read = (settings: RoofSettings): RoofSettings =>
-    main.thickness ? { ...settings, thickness: main.thickness } : settings;
+  const read = (settings: RoofSettings): RoofSettings => ({
+    ...settings,
+    ...(main.thickness ? { thickness: main.thickness } : {}),
+    ...(ends ? { ends } : {}),
+  });
   let pitch = 45;
   const sloped: number[][] = [];
   for (const face of main.faces) {
@@ -386,6 +456,7 @@ export function inferRoofSettings(
           [...directions].some((d) => Math.abs(d) === 1)
         ? 'hip'
         : 'gable';
+  const ends = generated && type !== 'shed' ? readEnds(roofs, type) : undefined;
   const peak = Math.max(...main.vertices.map((v) => v[1]));
   const high = main.vertices.filter((v) => peak - v[1] < 1e-3);
   const [first, last] = [high[0], high.at(-1)!];

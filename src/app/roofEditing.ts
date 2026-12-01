@@ -18,8 +18,10 @@ import {
   DEFAULT_ROOF_THICKNESS,
   inferRoofSettings,
   placeRoofWindow,
+  roofEnds,
   roofWindowOutline,
   updateRoofWindow,
+  type RoofEnd,
   type RoofSettings,
 } from '../model/roofGenerate';
 import type { HouseProject, Point2 } from '../model/types';
@@ -287,6 +289,20 @@ export function syncRoofEditing() {
   const top = project.levels.reduce((a, b) => (a.elevation > b.elevation ? a : b));
   const settings = inferRoofSettings(project.site, top.outline);
   const roofs = project.site?.roofs ?? [];
+  const shown: RoofSettings = settings ?? {
+    type: 'gable',
+    pitch: 40,
+    ridge: 'auto',
+    eave: defaultEave(project),
+    ...DEFAULT_ROOF_OVERHANG,
+    thickness: DEFAULT_ROOF_THICKNESS,
+  };
+  let ends: RoofEnd[] = [];
+  try {
+    ends = roofEnds(top.outline, shown);
+  } catch {
+    // An outline the generator refuses has no ends to choose; « Ajouter un toit » says why.
+  }
   inspector?.show(
     window
       ? { kind: 'window', window }
@@ -296,15 +312,9 @@ export function syncRoofEditing() {
             kind: 'roof',
             exists: !!settings,
             ceiling: defaultEave(project),
-            settings: settings ?? {
-              type: 'gable',
-              pitch: 40,
-              ridge: 'auto',
-              eave: defaultEave(project),
-              ...DEFAULT_ROOF_OVERHANG,
-              thickness: DEFAULT_ROOF_THICKNESS,
-            },
+            settings: shown,
             wings: roofs.length,
+            ends,
           },
   );
   renderRoofEditing();
