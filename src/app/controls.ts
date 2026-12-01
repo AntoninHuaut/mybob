@@ -20,7 +20,7 @@ import {
 import { watchPlanHistory } from './planHistory';
 import { setStairShape, showLevelPanel, wirePlanSelection } from './planSelection';
 import { setRoofPlace, wireRoofEditing } from './roofEditing';
-import type { StairShape } from '../model/stairEdit';
+import type { StairTool } from '../model/stairEdit';
 import type { RoofPlace } from '../ui/planToolOptions';
 import {
   chooseBoundaryType,
@@ -239,7 +239,7 @@ export function wireProjectControls() {
       '[data-opening-type], [data-stair-shape], [data-roof-place]',
     );
     if (button?.dataset.openingType) chooseOpeningType(button.dataset.openingType as OpeningType);
-    else if (button?.dataset.stairShape) setStairShape(button.dataset.stairShape as StairShape);
+    else if (button?.dataset.stairShape) setStairShape(button.dataset.stairShape as StairTool);
     else if (button?.dataset.roofPlace) setRoofPlace(button.dataset.roofPlace as RoofPlace);
   });
   wirePlanSelection();

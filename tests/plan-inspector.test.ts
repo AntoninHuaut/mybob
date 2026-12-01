@@ -74,6 +74,7 @@ function setup(t: TestContext) {
     onSplit: record('split'),
     onType: record('type'),
     onStair: record('stair'),
+    onHatch: record('hatch'),
     onFinishes: record('finishes'),
     onLevel: record('level'),
     onAddLevel: record('add-level'),

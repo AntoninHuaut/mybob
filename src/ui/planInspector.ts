@@ -12,7 +12,7 @@ import type { OpeningMeasurements } from '../model/openingEdit';
 import { DEFAULT_QUARTER_TURN, type StairChange } from '../model/stairEdit';
 import type { PlanSelection } from '../model/planEdit';
 import { stairWalkLength } from '../model/stairGeometry';
-import type { Level, Opening, QuarterTurn, Room, Wall } from '../model/types';
+import type { Level, Opening, Point2, QuarterTurn, Room, Wall } from '../model/types';
 import { area, escapeHtml } from './format';
 import { surfaceRows } from './roomPanels';
 
@@ -31,6 +31,8 @@ export interface PlanInspectorHost {
   /** Cuts the selected wall where it was clicked. */
   onSplit(): void;
   onStair(id: string, change: StairChange): void;
+  /** A hatch's new width or depth, in metres. */
+  onHatch(index: number, change: { width?: number; depth?: number }): void;
   onLevel(change: LevelChange): void;
   onAddLevel(): void;
   onDeleteLevel(): void;
@@ -62,6 +64,13 @@ const TYPE_OPTIONS = OPENING_TYPES.map((type): [string, string] => [
   type,
   OPENING_CATALOGUE[type].label,
 ]);
+
+/** A rectangular hatch's width (along x) and depth (along z), in metres. */
+function hatchSize(polygon: Point2[]): [number, number] {
+  const xs = polygon.map((p) => p[0]);
+  const zs = polygon.map((p) => p[1]);
+  return [Math.max(...xs) - Math.min(...xs), Math.max(...zs) - Math.min(...zs)];
+}
 
 /** Centimetres to the millimetre, as in furniture; the stored metres stay exact until edited. */
 const centimetres = (metres: number) => String(Number((metres * 100).toFixed(1)));
@@ -198,6 +207,10 @@ export class PlanInspector {
       const boundary = level.roomBoundaries?.find((b) => b.id === selection.id);
       return boundary && { kind: 'boundary' as const, boundary };
     }
+    if (selection.kind === 'hatch') {
+      const polygon = level.floorVoids?.[selection.index];
+      return polygon && { kind: 'hatch' as const, polygon };
+    }
     const wall = level.walls.find(
       (w) => w.id === (selection.kind === 'wall' ? selection.id : selection.wallId),
     );
@@ -220,6 +233,14 @@ export class PlanInspector {
         `<label>Hauteur<span class="plan-inspector-unit"><input name="wallHeight" type="number" min="50" max="1000" step="1" placeholder="${centimetres(this.level?.ceilingHeight ?? 2.5)}" value="${target.wall.height === undefined ? '' : centimetres(target.wall.height)}"><span>cm</span></span></label>` +
         `<button type="button" class="text-button" data-action="split" title="Coupe le mur en deux au trait marqué sur le plan, pour en déplacer une partie.">Couper le mur au trait marqué</button>`;
       remove = 'Supprimer le mur (Suppr)';
+    } else if (target.kind === 'hatch') {
+      const [width, depth] = hatchSize(target.polygon);
+      title = 'Trémie';
+      body =
+        '<p class="plan-inspector-value">Un vide dans le plancher, sans escalier : son coin nord-ouest reste en place.</p>' +
+        cmField('hatchWidth', 'Largeur', width) +
+        cmField('hatchDepth', 'Profondeur', depth);
+      remove = 'Supprimer la trémie (Suppr)';
     } else if (target.kind === 'boundary') {
       title = 'Séparation de pièces';
       body =
@@ -393,6 +414,21 @@ export class PlanInspector {
     const { level, selection } = this;
     const target = level && selection && this.find(level, selection);
     if (!target || !selection || selection.kind === 'boundary') return;
+    if (selection.kind === 'hatch') {
+      const error = this.root.querySelector('[role=alert]')!;
+      error.textContent = '';
+      if (field.value === '') return;
+      try {
+        const value = Number(field.value) / 100;
+        this.host.onHatch(
+          selection.index,
+          field.name === 'hatchWidth' ? { width: value } : { depth: value },
+        );
+      } catch (failure) {
+        error.textContent = userMessage(failure, 'Modification impossible.');
+      }
+      return;
+    }
     const error = this.root.querySelector('[role=alert]')!;
     error.textContent = '';
     const name = field.name;

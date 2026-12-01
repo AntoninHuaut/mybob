@@ -274,3 +274,30 @@ test('a new length sets the going of a straight flight from its foot', () => {
   assert.ok(Math.abs(stair.end[0] - (1 + 0.19 * steps)) < 1e-9 && stair.end[1] === 1);
   assert.throws(() => updateStair(level, 's', { length: 0.1 * steps }), /giron/);
 });
+
+test('a hatch is a void without a flight: placed, resized from its north-west corner, deleted', async () => {
+  const { placeHatch, resizeHatch, deleteHatch, hatchIndices } =
+    await import('../src/model/stairEdit');
+  const project = twoLevels();
+  const attic = project.levels[1];
+  const placed = placeHatch(attic, [2, 2]);
+  assert.equal(placed.floorVoids?.length, 1);
+  const resized = resizeHatch(placed, 0, { width: 1.8, depth: 0.9 });
+  assert.deepEqual(resized.floorVoids![0], [
+    [2, 2],
+    [3.8, 2],
+    [3.8, 2.9],
+    [2, 2.9],
+  ]);
+  validateProject({ ...project, levels: [project.levels[0], resized] });
+  // A stairwell is not a hatch: the flight below owns it.
+  const stair = placeStair(ground(project), [1, 1], attic.elevation, 's');
+  const withWell = withStairVoids(project, withGround(project, stair));
+  const both = {
+    ...withWell.levels[1],
+    floorVoids: [...withWell.levels[1].floorVoids!, ...resized.floorVoids!],
+  };
+  assert.deepEqual(hatchIndices(both, withWell.levels[0]), [1]);
+  assert.throws(() => placeHatch(attic, [7.5, 2]), /contour/);
+  assert.equal(deleteHatch(resized, 0).floorVoids?.length ?? 0, 0);
+});

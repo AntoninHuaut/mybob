@@ -59,6 +59,8 @@ const withStairs = (level: Level, stairs: Stair[]): Level => ({ ...level, stairs
 
 /** What « Escalier » places: a straight flight, or one turning a quarter on balanced treads. */
 export type StairShape = 'straight' | 'quarter';
+/** « Escalier »'s choices: a flight, or a hatch through the floor with no flight under it. */
+export type StairTool = StairShape | 'hatch';
 
 /** The quarter turn a new flight takes: turning left at the top best fits the flight's room. */
 export const DEFAULT_QUARTER_TURN: QuarterTurn = { kind: 'winders', side: 'left', at: 'top' };
@@ -254,4 +256,64 @@ export function withStairVoids(previous: HouseProject, next: HouseProject): Hous
     return { ...level, floorVoids: voids };
   });
   return changed ? { ...next, levels } : next;
+}
+
+/** A new hatch's side, in metres. */
+const HATCH_SIZE = 0.8;
+
+const rectangle = ([x, z]: Point2, width: number, depth: number): Point2[] => [
+  [x, z],
+  [x + width, z],
+  [x + width, z + depth],
+  [x, z + depth],
+];
+
+function withHatch(level: Level, index: number, polygon: Point2[] | undefined): Level {
+  const voids = [...(level.floorVoids ?? [])];
+  if (polygon) {
+    if (!polygonInsidePolygon(polygon, level.outline))
+      throw new Error('La trémie doit rester dans le contour du niveau.');
+    if (voids.some((v, i) => i !== index && polygonsOverlap(v, polygon)))
+      throw new Error('La trémie chevauche une autre trémie.');
+    if (index < voids.length) voids[index] = polygon;
+    else voids.push(polygon);
+  } else voids.splice(index, 1);
+  const { floorVoids: _, ...rest } = level;
+  return voids.length ? { ...rest, floorVoids: voids } : rest;
+}
+
+/** A hatch: a rectangular void in this level's floor, its north-west corner at `corner`. */
+export function placeHatch(level: Level, corner: Point2): Level {
+  return withHatch(
+    level,
+    (level.floorVoids ?? []).length,
+    rectangle(corner, HATCH_SIZE, HATCH_SIZE),
+  );
+}
+
+/** A hatch's new width or depth, from its north-west corner. */
+export function resizeHatch(
+  level: Level,
+  index: number,
+  change: { width?: number; depth?: number },
+): Level {
+  const polygon = level.floorVoids?.[index];
+  if (!polygon) throw new Error('Cette trémie n’existe plus.');
+  const xs = polygon.map((p) => p[0]);
+  const zs = polygon.map((p) => p[1]);
+  const width = change.width ?? Math.max(...xs) - Math.min(...xs);
+  const depth = change.depth ?? Math.max(...zs) - Math.min(...zs);
+  if (!(width >= 0.3 && width <= 10 && depth >= 0.3 && depth <= 10))
+    throw new Error('La trémie mesure entre 30 cm et 10 m de côté.');
+  return withHatch(level, index, rectangle([Math.min(...xs), Math.min(...zs)], width, depth));
+}
+
+export function deleteHatch(level: Level, index: number): Level {
+  return withHatch(level, index, undefined);
+}
+
+/** Which of `level`'s floor voids are hatches: those no flight of `below` cuts. */
+export function hatchIndices(level: Level, below?: Level): number[] {
+  const wells = (below?.stairs ?? []).map(stairFootprint);
+  return (level.floorVoids ?? []).flatMap((v, i) => (wells.some((w) => same(w, v)) ? [] : [i]));
 }
