@@ -313,3 +313,12 @@ test('on an upper level, the cut wall pieces get ids no other level uses', () =>
   const ids = placed.levels.flatMap((l) => l.walls.map((w) => w.id));
   assert.equal(new Set(ids).size, ids.length);
 });
+
+test('a dormer reaches back until the underside of a thick roof clears the ceiling', () => {
+  const project = placeDormer(roofed({ thickness: 0.3 }), [4, 1], 'lucarne');
+  const dormer = findDormer(project, 'lucarne')!;
+  // At 45°, 30 cm of thickness lowers the roof underside by about 42 cm.
+  near(dormer.end[1], 1.75);
+  assert.throws(() => updateDormer(project, 'lucarne', { depth: 1.2 }), /au moins 153 cm/);
+  validateProject(project);
+});

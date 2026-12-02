@@ -23,6 +23,7 @@ import {
   wallSections,
 } from '../model/geometry';
 import { flueCeilingVoids, flueFloorVoids, flueRoofSpan, fluesThrough } from '../model/flue';
+import { recessedDormerEaveWalls } from '../model/roofDormer';
 import type { Materials } from './materials';
 import { buildWallPaint, type WallPiece } from './wallPaint';
 import { beveledBox, facetsData, slopedPrismFacets, type Facet } from './beveledBox';
@@ -312,6 +313,13 @@ export function buildHouse(
   };
 
   const sloped = (level.ceilingSlopes?.length ?? 0) > 0;
+  const eaveWalls = sloped && project ? recessedDormerEaveWalls(project, level) : undefined;
+  const eaveCeiling = eaveWalls?.size
+    ? {
+        ...level,
+        ceilingSlopes: level.ceilingSlopes?.map((slope) => ({ ...slope, gaps: undefined })),
+      }
+    : level;
   /** A wall piece under a ceiling slope: its top follows the slope. */
   const slopedPiece = (
     name: string,
@@ -477,7 +485,7 @@ export function buildHouse(
       if (section.top - bottom <= 0.00001) continue;
       const runs = trimmed
         ? ceilingProfile(
-            level,
+            eaveWalls?.has(wall.id) ? eaveCeiling : level,
             alongWall(wall, section.start),
             alongWall(wall, section.end),
             section.top,

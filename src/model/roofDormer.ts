@@ -3,6 +3,7 @@ import {
   pointInOrOnPolygon,
   resolveRoofDormer,
   resolveRoofWindow,
+  roofCeilingDrop,
   roofFaceHeightAt,
   roofFacePlanOutline,
   roofUnder,
@@ -80,13 +81,16 @@ function panAt(roofs: SiteRoof[], at: Point2): Pan {
   const acrossZ = Math.abs(gz) > Math.abs(gx);
   if (Math.abs(acrossZ ? gx : gz) > 1e-6)
     throw new Error('Une lucarne se pose sur un pan qui descend droit vers un bord du plan.');
-  const gradient = acrossZ ? gz : gx;
+  return panFrame(roof, face!, acrossZ, acrossZ ? gz : gx);
+}
+
+function panFrame(roof: SiteRoof, face: number[], acrossZ: boolean, gradient: number): Pan {
   const down = gradient > 0 ? -1 : 1;
-  const coords = roofFacePlanOutline(roof.vertices, face!).map((p) => (acrossZ ? p[1] : p[0]));
+  const coords = roofFacePlanOutline(roof.vertices, face).map((p) => (acrossZ ? p[1] : p[0]));
   const [low, high] = [Math.min(...coords), Math.max(...coords)];
   return {
     roof,
-    face: face!,
+    face,
     acrossZ,
     down,
     rise: Math.abs(gradient),
@@ -334,16 +338,17 @@ export function addDormer(project: HouseProject, shape: DormerShape, id: string)
   )
     throw new Error('Une ouverture du mur occupe la place de la lucarne : déplacez-la d’abord.');
 
-  // Across: from the wall's inner face towards the ridge, until the roof clears the ceiling.
+  // The cut must reach where the underside of the roof clears the flat ceiling.
   const inner = front - pan.down * t;
   const deepest = Math.abs(pan.ridge - inner) - 0.05;
-  const shallowest = (ceiling - frontHeight) / pan.rise - t;
+  const coveringAtCeiling = ceiling + roofCeilingDrop(pan.roof.thickness, pan.rise);
+  const shallowest = (coveringAtCeiling - frontHeight) / pan.rise - t;
   if (shallowest > deepest)
     throw new Error('Le toit est trop bas au-dessus des combles pour une lucarne.');
   let depth = shape.depth;
   if (depth === undefined) {
     // The dormer roof then rises a little from the top of its wall to the slope.
-    const target = Math.max(ceiling, top.elevation + wallHeight) + 0.1;
+    const target = Math.max(coveringAtCeiling, top.elevation + wallHeight) + 0.1;
     const wanted = ceil5(Math.max((target - frontHeight) / pan.rise - t, MIN_DEPTH));
     depth = Math.max(Math.min(wanted, deepest), shallowest);
   } else if (depth > deepest + EPS)
@@ -471,7 +476,36 @@ export function addDormer(project: HouseProject, shape: DormerShape, id: string)
 export const placeDormer = (project: HouseProject, at: Point2, id: string) =>
   addDormer(project, { at, width: DORMER_WIDTH }, id);
 
-/** How far a dormer's own front stands in from the eave wall still running under it; 0 when cut out of it. */
+/** Eave walls outside recessed dormer fronts still meet the original slope. */
+export function recessedDormerEaveWalls(project: HouseProject, level: Level): Set<string> {
+  const roofs = project.site?.roofs ?? [];
+  const fronts = new Set(roofs.flatMap((roof) => (roof.dormers ?? []).map((d) => d.wallId)));
+  const eaves = new Set<string>();
+  for (const roof of roofs) {
+    for (const dormer of roof.dormers ?? []) {
+      if (!level.walls.some((wall) => wall.id === dormer.wallId)) continue;
+      const { frame } = resolveRoofDormer(project, roof.vertices, roof.faces, dormer);
+      if (!frame) continue;
+      const { acrossZ, sideLow, sideHigh } = frame;
+      const alongAt = (sideLow + sideHigh) / 2;
+      const face = roof.faces[frame.faceIndex];
+      const heightAt = (across: number) =>
+        roofFaceHeightAt(
+          roof.vertices,
+          face,
+          acrossZ ? alongAt : across,
+          acrossZ ? across : alongAt,
+        );
+      const pan = panFrame(roof, face, acrossZ, heightAt(frame.front + 1) - heightAt(frame.front));
+      const wall = eaveWall(level, pan, alongAt, fronts);
+      if (wall && (across(pan, wall.start) - across(pan, frame.wall.start)) * pan.down > EPS)
+        eaves.add(wall.id);
+    }
+  }
+  return eaves;
+}
+
+/** How far a dormer's own front stands in from the eave wall still running under it. */
 function dormerSetback(project: HouseProject, wall: Wall, at: Point2): number {
   const roofs = project.site?.roofs ?? [];
   const pan = panAt(roofs, at);

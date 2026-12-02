@@ -274,6 +274,10 @@ export function roofFaceHeightAt(
   return y0 - (normal[0] * (x - x0) + normal[2] * (z - z0)) / normal[1];
 }
 
+/** Vertical distance from the covering to the ceiling below it. */
+export const roofCeilingDrop = (thickness: number | undefined, rise: number) =>
+  (thickness ?? 0) * Math.hypot(1, rise);
+
 /** Projection of a roof face on the plan (x, z). */
 export function roofFacePlanOutline(
   vertices: [number, number, number][],
