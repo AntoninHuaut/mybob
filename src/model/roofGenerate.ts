@@ -13,6 +13,7 @@ import {
   pointInPolygon,
   polygonArea,
   resolveRoofWindow,
+  roofCeilingDrop,
   roofUnder,
 } from './geometry';
 import {
@@ -73,7 +74,7 @@ const END_SIDES = { x: ['west', 'east'], z: ['north', 'south'] } as const;
 
 /** How far below the covering the attic ceiling stands, vertically. */
 export const ceilingDrop = (settings: RoofSettings) =>
-  (settings.thickness ?? 0) * Math.hypot(1, Math.tan((settings.pitch * Math.PI) / 180));
+  roofCeilingDrop(settings.thickness, Math.tan((settings.pitch * Math.PI) / 180));
 
 export const DEFAULT_ROOF_OVERHANG = { eaveOverhang: 0.4, gableOverhang: 0.2 };
 /** Covering, rafters and insulated ceiling of a new roof, square to the slope. */

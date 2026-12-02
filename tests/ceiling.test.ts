@@ -23,6 +23,9 @@ import {
   type ShareDocument,
 } from '../src/model/linkPacker';
 import { buildHouse } from '../src/scene/buildHouse';
+import { addDormer } from '../src/model/roofDormer';
+import { buildRoof } from '../src/model/roofGenerate';
+import { addWallChain, emptyHouse } from '../src/model/wallDraft';
 import type { Materials } from '../src/scene/materials';
 import type { CeilingSlope, HouseProject, Level, Point2 } from '../src/model/types';
 
@@ -362,7 +365,7 @@ test('the share link carries a slope’s extent, and links from before extents s
   near(slope.height, 2.4);
 });
 
-function scene(level: Level) {
+function scene(level: Level, project?: HouseProject) {
   const engine = new NullEngine(),
     built = new Scene(engine);
   built.useRightHandedSystem = true;
@@ -372,7 +375,7 @@ function scene(level: Level) {
       (key) => [key, material],
     ),
   ) as unknown as Materials;
-  const house = buildHouse(level, built, materials);
+  const house = buildHouse(level, built, materials, undefined, [], undefined, [], true, project);
   built.meshes.forEach((mesh) => mesh.computeWorldMatrix(true));
   return { built, house };
 }
@@ -397,6 +400,40 @@ test('scene: a fixture under the slope hangs from the slope', () => {
   level.lights = [{ id: 'l', position: [4, 1] }];
   const { house } = scene(level);
   near(house.fixtures[0].position.y, 1.9 - 0.025, 1e-6);
+});
+
+test('scene: the eave wall behind a recessed dormer stays below its window', () => {
+  const project = emptyHouse('test');
+  project.levels[0] = addWallChain(
+    project.levels[0],
+    [
+      [0, 0],
+      [8, 0],
+      [8, 6],
+      [0, 6],
+    ],
+    true,
+    0.2,
+  );
+  const roofed = buildRoof(project, { type: 'gable', pitch: 45, ridge: 'x', eave: 1.2 }).project;
+  const attic = addDormer(
+    roofed,
+    {
+      at: [4, 1],
+      width: 1.2,
+      setback: 0.5,
+      openings: [
+        { id: 'raised-window', kind: 'window', offset: 0.2, width: 0.8, sill: 1.5, height: 0.8 },
+      ],
+    },
+    'dormer',
+  );
+  const level = attic.levels[0];
+  const eave = level.walls.find((wall) => wall.start[1] === 0 && wall.end[1] === 0)!;
+  const { built } = scene(level, attic);
+  const down = new Vector3(0, -1, 0);
+  near(hit(built, new Vector3(4, 4, 0), down, `wall:${eave.id}:`)!, 1.4, 0.01);
+  near(hit(built, new Vector3(4, 4, 0.5), down, 'wall:dormer-mur:')!, 2.5, 0.01);
 });
 
 test('a roof window opens a well through the sloping ceiling, on to the height of its top', () => {
