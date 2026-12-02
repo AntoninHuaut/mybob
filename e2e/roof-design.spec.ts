@@ -55,8 +55,9 @@ test('« Lucarne » places a dormer with its façade wall, window and flat ceili
   page,
 }) => {
   test.slow();
-  const [x0, z0] = await drawClearRoom(page);
-  const onSlope = await pagePoint(page, [x0 + 2.1, z0 + 0.8]);
+  // The roof needs enough run before the ridge for its underside to clear the flat ceiling.
+  const [x0, z0] = await drawClearRoom(page, ['520', '420']);
+  const onSlope = await pagePoint(page, [x0 + 2.6, z0 + 0.8]);
   const panel = page.locator('#roof-inspector');
   const hint = page.locator('#plan-hint');
   // What a click places is the « Toit » tool's choice, in the row under the bar.
