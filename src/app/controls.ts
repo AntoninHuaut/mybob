@@ -8,7 +8,7 @@ import { exportSceneImage } from '../ui/imageExport';
 import { number } from '../ui/format';
 import { activeButton, closeDialog, el, openDialog, toast } from './dom';
 import { app } from './state';
-import { setFurnitureCirculation } from './furnitureController';
+import { clearSelectedFurniture, setFurnitureCirculation } from './furnitureController';
 import type { OpeningType } from '../model/openingCatalogue';
 import {
   chooseOpeningType,
@@ -60,7 +60,10 @@ import {
 function openFirstSteps() {
   openDialog('PRENDRE EN MAIN L’ATELIER', shortHelpHtml());
   el('#show-full-help').addEventListener('click', () => {
-    el('#dialog-content').innerHTML = fullHelpHtml();
+    const content = el('#dialog-content');
+    content.innerHTML = fullHelpHtml();
+    content.tabIndex = -1;
+    content.focus({ preventScroll: true });
   });
 }
 
@@ -346,7 +349,7 @@ export function wireViewportControls() {
   });
   el('#close-start-card').addEventListener('click', dismissStartCard);
   el('#source-info').addEventListener('click', () => {
-    openDialog('PLANS & PRÉCISION', sourceDialogHtml(app.current, viewer.level));
+    openDialog('PLANS ET PRÉCISION', sourceDialogHtml(app.current, viewer.level));
   });
   const dialog = el<HTMLDialogElement>('#info-dialog');
   el('#close-dialog').addEventListener('click', () => dialog.close());
@@ -377,11 +380,22 @@ export function wireViewportControls() {
     },
     true,
   );
+  // One Escape keypress closes at most the top-most non-modal layer.
   document.addEventListener('keydown', (event) => {
-    if (document.querySelector('dialog[open]')) return;
-    if (event.code === 'Escape') setNavigationPanel(false);
-    if (event.code === 'Escape' && viewer.measureMode) endMeasure();
-    if (event.code === 'Escape' && el('.workspace').classList.contains('sidebar-open')) {
+    if (event.code !== 'Escape' || document.querySelector('dialog[open]')) return;
+    if (!el('#navigation-panel').hidden) {
+      setNavigationPanel(false);
+    } else if (viewer.goToMode) {
+      viewer.setGoToMode(false);
+      activeButton('#go-to', false);
+      syncDisplayControls();
+    } else if (viewer.measureMode) {
+      endMeasure();
+    } else if (document.querySelector<HTMLDetailsElement>('.solar-timeline[open]')) {
+      document.querySelector<HTMLDetailsElement>('.solar-timeline[open]')!.open = false;
+    } else if (clearSelectedFurniture()) {
+      return;
+    } else if (el('.workspace').classList.contains('sidebar-open')) {
       setSidebar(false);
       el('#toggle-sidebar').focus();
     }

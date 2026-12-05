@@ -262,9 +262,9 @@ button svg {
   gap: 4px;
 }
 .project-tools > .project-tool {
-  flex: 0 0 28px;
-  width: 28px;
-  height: 28px;
+  flex: 0 0 34px;
+  width: 34px;
+  height: 34px;
   color: #7c6a60;
 }
 .project-tools > .project-tool:hover:not(:disabled) {
@@ -625,14 +625,15 @@ canvas.painting {
 }
 .paint-swatch {
   position: relative;
-  width: 26px;
-  height: 26px;
+  width: 32px;
+  height: 32px;
   border-radius: 50%;
   background: var(--swatch);
   border: 1px solid rgb(0 0 0 / 18%);
   cursor: pointer;
 }
-.paint-swatch[aria-pressed='true'] {
+.paint-swatch[aria-pressed='true'],
+.paint-custom[data-active='true'] {
   outline: 2px solid #3a6332;
   outline-offset: 2px;
 }
@@ -704,6 +705,13 @@ canvas.painting {
   border-radius: 10px;
   background: #fffefa;
   box-shadow: 0 8px 30px #203b2b20;
+}
+.viewport:has(#floor-navigation:not([hidden])) .navigation-panel {
+  top: 122px;
+  max-height: calc(100% - 174px);
+}
+.viewport:has(#navigation-panel:not([hidden])) .mini-card {
+  display: none;
 }
 .navigation-panel > header,
 .navigation-panel .navigation-panel-heading {

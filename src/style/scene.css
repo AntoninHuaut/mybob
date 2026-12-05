@@ -212,23 +212,26 @@
 .viewport.walking .start-card {
   display: none;
 }
-/* Banner of a project received by link: present without hindering the walk, removed on adoption. */
+/* Banner of a project received by link: placed below the view tabs so it never covers them. */
 .received-banner {
   position: absolute;
   z-index: 7;
-  top: 14px;
+  top: 74px;
   left: 50%;
   transform: translateX(-50%);
   display: flex;
   align-items: center;
   gap: 14px;
-  max-width: min(600px, calc(100% - 44px));
+  max-width: min(600px, calc(100% - 160px));
   padding: 10px 12px 10px 16px;
   border: 1px solid #d0dec6;
   border-radius: 10px;
   background: #fafdf4f2;
   box-shadow: 0 10px 30px #2a45201f;
   backdrop-filter: blur(10px);
+}
+.viewport:has(#floor-navigation:not([hidden])) .received-banner {
+  top: 114px;
 }
 .received-banner[hidden] {
   display: none;
@@ -782,14 +785,19 @@
   align-self: stretch;
   flex-wrap: wrap;
   overflow-x: visible;
+  max-width: 100%;
 }
 .plan-tool-options .plan-edit-options {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 100%;
   flex-wrap: wrap;
   padding-left: 0;
   border-left: 0;
 }
 .plan-tool-options .plan-wall-types {
   flex-wrap: wrap;
+  max-width: 100%;
 }
 .plan-edit-lead {
   padding: 0 4px 0 6px;

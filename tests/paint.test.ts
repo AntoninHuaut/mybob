@@ -409,7 +409,7 @@ test('the room card presses the current paint and updates without replacing the 
   const host = window.document.createElement('div');
   host.innerHTML = roomPaintHtml({ ...square().rooms[0] });
   const pressed = () =>
-    [...host.querySelectorAll('[aria-pressed="true"]')].map(
+    [...host.querySelectorAll('[aria-pressed="true"], .paint-custom[data-active="true"]')].map(
       (element) => (element as unknown as HTMLElement).dataset.paint ?? 'custom',
     );
   assert.deepEqual(pressed(), ['#b9c4ab']);

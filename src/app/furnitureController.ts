@@ -363,6 +363,13 @@ export function updateFurnitureContext() {
   setHidden(toolbar, false);
 }
 
+/** Clears the current furniture selection; returns true if a piece was selected. */
+export function clearSelectedFurniture(): boolean {
+  if (!selectedFurnitureId) return false;
+  selectFurniture(undefined);
+  return true;
+}
+
 export function selectFurniture(id: string | undefined) {
   if (id && app.viewer.exteriorView) setMode('overview');
   selectedFurnitureId = id;
@@ -691,10 +698,6 @@ function handleFurnitureKey(event: KeyboardEvent) {
     const changed =
       shortcut === 'y' || event.shiftKey ? furnitureHistory.redo() : furnitureHistory.undo();
     if (changed) syncFurniture();
-    return;
-  }
-  if (event.code === 'Escape') {
-    selectFurniture(undefined);
     return;
   }
   if (viewer.mode === 'walk' || viewer.exteriorView) return;

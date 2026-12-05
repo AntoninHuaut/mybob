@@ -44,11 +44,18 @@ export function setSidebar(open: boolean) {
 }
 
 export function setNavigationPanel(open: boolean) {
-  const focusInside = el('#navigation-panel').contains(document.activeElement);
-  el('#navigation-panel').hidden = !open;
+  const panel = el('#navigation-panel');
+  const focusInside = panel.contains(document.activeElement);
+  panel.hidden = !open;
   el('#tool-navigation').setAttribute('aria-expanded', String(open));
-  if (open) el('#go-to').focus({ preventScroll: true });
-  else if (focusInside) el('#tool-navigation').focus({ preventScroll: true });
+  if (open) {
+    const first = panel.querySelector<HTMLElement>(
+      'button:not(:disabled), input:not(:disabled), select:not(:disabled)',
+    );
+    first?.focus({ preventScroll: true });
+  } else if (focusInside) {
+    el('#tool-navigation').focus({ preventScroll: true });
+  }
 }
 
 export function syncDisplayControls() {
@@ -150,7 +157,7 @@ export function syncViewChrome() {
     el('#view-eyebrow').textContent = 'LA MAISON SUR SON TERRAIN';
     el('#view-title').textContent = 'Extérieur';
     el('#view-subtitle').textContent =
-      'Toiture, façades et jardin. Les approximations figurent dans Plans & précision.';
+      'Toiture, façades et jardin. Les approximations figurent dans Plans et précision.';
   }
   syncDisplayControls();
   app.measureBar.hide();
