@@ -732,13 +732,38 @@ test('the click that captures the mouse on a tread stays on its floor', async ({
   await page.locator('#eye-height').selectOption('1.15');
   await page.locator('#close-navigation').click();
   await page.getByRole('button', { name: 'Visite', exact: true }).click();
-  const locked = () => page.evaluate(() => document.pointerLockElement !== null);
+  // Wait for pointerlockchange, not only pointerLockElement: Babylon updates its own
+  // isPointerLock flag on that event, which Chromium delivers on the next frame.
+  await page.evaluate(() => {
+    const host = window as unknown as { pointerLockDone?: Promise<void> };
+    host.pointerLockDone = new Promise<void>((resolve) => {
+      const onChange = () => {
+        if (!document.pointerLockElement) return;
+        document.removeEventListener('pointerlockchange', onChange);
+        resolve();
+      };
+      document.addEventListener('pointerlockchange', onChange);
+    });
+  });
   await page.locator('#capture-mouse').click();
-  await expect.poll(locked).toBe(true);
+  await page.evaluate(
+    () => (window as unknown as { pointerLockDone?: Promise<void> }).pointerLockDone,
+  );
   await expect(page.locator('#stair-prompt')).toBeVisible();
   // Release the capture so the next press starts with a free mouse.
-  await page.evaluate(() => document.exitPointerLock());
-  await expect.poll(locked).toBe(false);
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        if (!document.pointerLockElement) return resolve();
+        const onChange = () => {
+          if (document.pointerLockElement) return;
+          document.removeEventListener('pointerlockchange', onChange);
+          resolve();
+        };
+        document.addEventListener('pointerlockchange', onChange);
+        document.exitPointerLock();
+      }),
+  );
   const box = (await page.locator('#scene').boundingBox())!;
   await clickPlan(page, [box.x + box.width * 0.3, box.y + box.height * 0.35]);
   await expect(page.locator('#header-level')).toHaveText('Rez-de-chaussée');
