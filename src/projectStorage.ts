@@ -8,7 +8,7 @@
 import type { HouseProject } from './model/types';
 
 export const QUARANTINE_SUFFIX = ':quarantine';
-export const MAX_IMPORTED_PROJECTS = 10;
+export const MAX_IMPORTED_PROJECTS = 50;
 
 export interface RestoredProjects {
   projects: HouseProject[];
