@@ -193,8 +193,20 @@ function snap(at: Point2, free: boolean): Point2 {
       best = p;
   if (best) return best;
   if (free) return at;
+  let snapped: Point2 = at;
+  const prev = points.at(-1);
+  if (prev && tool !== 'select') {
+    const dx = at[0] - prev[0],
+      dz = at[1] - prev[1];
+    const len = Math.hypot(dx, dz);
+    if (len > 1e-4) {
+      const a = Math.round(Math.atan2(dz, dx) / (Math.PI / 4)) * (Math.PI / 4);
+      const proj = dx * Math.cos(a) + dz * Math.sin(a);
+      if (proj > 0) snapped = [prev[0] + proj * Math.cos(a), prev[1] + proj * Math.sin(a)];
+    }
+  }
   const step = 1 / GRID_STEPS_PER_METRE;
-  return [Math.round(at[0] / step) * step, Math.round(at[1] / step) * step];
+  return [Math.round(snapped[0] / step) * step, Math.round(snapped[1] / step) * step];
 }
 
 function addPoint(at: Point2) {
@@ -506,7 +518,11 @@ export function renderSiteEdit() {
       if (label)
         html += `<text id="site-draft-target" class="wall-draft-target" x="${(x + 12).toFixed(1)}" y="${(y - 12).toFixed(1)}">${label}</text>`;
       const last = points.at(-1);
-      if (last && !target) {
+      if (typed) {
+        const anchor = pending ?? cursor;
+        const [tx, ty] = xy(anchor).split(',').map(Number);
+        html += `<text id="site-draft-typed" class="wall-draft-length typed" x="${(tx + 12).toFixed(1)}" y="${(ty - 14).toFixed(1)}">${escapeHtml(typed.replace('.', ','))} cm</text>`;
+      } else if (last && !target) {
         const middle = project([(last[0] + cursor[0]) / 2, (last[1] + cursor[1]) / 2], 0);
         html += `<text id="site-draft-length" class="wall-draft-length" x="${middle.x.toFixed(1)}" y="${(middle.y - 10).toFixed(1)}">${centimetres(Math.hypot(cursor[0] - last[0], cursor[1] - last[1]))}</text>`;
       }

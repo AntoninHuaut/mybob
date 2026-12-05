@@ -890,6 +890,56 @@
   background: white;
   font: inherit;
 }
+.plan-inspector-form input[type='color'] {
+  width: 44px;
+  height: 32px;
+  padding: 2px;
+  cursor: pointer;
+}
+.plan-inspector-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 7px 12px;
+  border: 1px solid #c6d6c0;
+  border-radius: 6px;
+  background: #edf4e7;
+  color: #2c5238;
+  font-size: 13px;
+  font-weight: 500;
+  text-align: center;
+}
+.plan-inspector-action:hover {
+  background: #e1ecd8;
+}
+.plan-inspector-danger {
+  color: #a34d39 !important;
+}
+.plan-inspector-sticky {
+  position: sticky;
+  bottom: -14px;
+  margin: 4px -14px -14px;
+  padding: 10px 14px 12px;
+  background: #fcfff5fa;
+  border-top: 1px solid #dce5d2;
+  display: grid;
+  gap: 6px;
+}
+.plan-inspector-sticky .primary-button {
+  width: 100%;
+  min-height: 38px;
+  padding: 8px 12px;
+}
+.plan-wall-end-label {
+  fill: #2f5a3a;
+  stroke: #fcfff5;
+  stroke-width: 3px;
+  paint-order: stroke;
+  font-size: 11px;
+  font-weight: 600;
+  text-anchor: middle;
+}
 .plan-inspector-unit {
   display: flex;
   align-items: center;

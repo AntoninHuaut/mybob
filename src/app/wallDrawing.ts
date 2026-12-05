@@ -386,6 +386,9 @@ export function render() {
     const middle = project([(last[0] + preview[0]) / 2, (last[1] + preview[1]) / 2], 0);
     const text = typed ? `${typed.replace('.', ',')} cm` : centimetres(length);
     html += `<text id="wall-draft-length" class="wall-draft-length${typed ? ' typed' : ''}" x="${middle.x.toFixed(1)}" y="${(middle.y - 10).toFixed(1)}">${text}</text>`;
+  } else if (typed && cursor) {
+    const pos = project(cursor.point, 0);
+    html += `<text id="wall-draft-length" class="wall-draft-length typed" x="${(pos.x + 14).toFixed(1)}" y="${(pos.y - 14).toFixed(1)}">${typed.replace('.', ',')} cm</text>`;
   }
   svg.innerHTML = html;
 }

@@ -30,6 +30,8 @@ export interface PlanInspectorHost {
   onDelete(): void;
   /** Cuts the selected wall where it was clicked. */
   onSplit(): void;
+  /** Rejoins the selected wall with a collinear touching neighbour, when one exists. */
+  onJoin?(neighborId: string): void;
   onStair(id: string, change: StairChange): void;
   /** A hatch's new width or depth, in metres. */
   onHatch(index: number, change: { width?: number; depth?: number }): void;
@@ -71,6 +73,30 @@ function hatchSize(polygon: Point2[]): [number, number] {
   const xs = polygon.map((p) => p[0]);
   const zs = polygon.map((p) => p[1]);
   return [Math.max(...xs) - Math.min(...xs), Math.max(...zs) - Math.min(...zs)];
+}
+
+/** Finds a collinear touching neighbour that `joinWall` can merge back with `wall`. */
+function joinableNeighbor(level: Level, wall: Wall): Wall | undefined {
+  const same = (a: Point2, b: Point2) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 1e-4;
+  const dir = (w: Wall): Point2 => {
+    const len = wallLength(w) || 1;
+    return [(w.end[0] - w.start[0]) / len, (w.end[1] - w.start[1]) / len];
+  };
+  const d = dir(wall);
+  return level.walls.find((other) => {
+    if (other.id === wall.id) return false;
+    if (Boolean(other.exterior) !== Boolean(wall.exterior)) return false;
+    if (Math.abs(other.thickness - wall.thickness) > 1e-4) return false;
+    if (other.height !== wall.height) return false;
+    const touches =
+      same(wall.end, other.start) ||
+      same(wall.end, other.end) ||
+      same(wall.start, other.start) ||
+      same(wall.start, other.end);
+    if (!touches) return false;
+    const od = dir(other);
+    return Math.abs(d[0] * od[1] - d[1] * od[0]) < 1e-3;
+  });
 }
 
 /** Centimetres to the millimetre, as in furniture; the stored metres stay exact until edited. */
@@ -127,6 +153,8 @@ export class PlanInspector {
       try {
         if (action.dataset.action === 'delete') host.onDelete();
         else if (action.dataset.action === 'split') host.onSplit();
+        else if (action.dataset.action === 'join' && action.dataset.neighbor)
+          host.onJoin?.(action.dataset.neighbor);
         else if (action.dataset.action === 'quarter' || action.dataset.action === 'reverse') {
           if (this.selection?.kind === 'stair')
             host.onStair(this.selection.id, { turn: action.dataset.action });
@@ -148,7 +176,7 @@ export class PlanInspector {
     const key = `level:${level.id}`;
     if (key !== this.key) {
       this.key = key;
-      this.root.innerHTML = `<form class="plan-inspector-form"><h2>Niveau</h2><label>Nom<input name="levelName" type="text" maxlength="80" value="${escapeHtml(level.name)}"></label>${cmField('ceilingHeight', 'Hauteur sous plafond', level.ceilingHeight)}${cmField('elevation', 'Hauteur du sol', level.elevation, -1000)}<button type="button" class="text-button" data-action="add-level">Ajouter un étage au-dessus de la maison</button><p role="alert" class="plan-inspector-error"></p><button type="button" class="text-button" data-action="delete-level">Supprimer ce niveau</button><h3>Finitions de toute la maison</h3>${colorField('wallColor', 'Murs intérieurs', finishes.wallColor ?? DEFAULT_PLASTER_COLOR)}${colorField('floorTint', 'Teinte du parquet', finishes.floorTint ?? '#ffffff')}<label>Parquet<select name="floorFinish">${options(
+      this.root.innerHTML = `<form class="plan-inspector-form"><h2>Niveau</h2><label>Nom<input name="levelName" type="text" maxlength="80" value="${escapeHtml(level.name)}"></label>${cmField('ceilingHeight', 'Hauteur sous plafond', level.ceilingHeight)}${cmField('elevation', 'Hauteur du sol', level.elevation, -1000)}<button type="button" class="plan-inspector-action" data-action="add-level">Ajouter un étage au-dessus de la maison</button><p role="alert" class="plan-inspector-error"></p><button type="button" class="text-button plan-inspector-danger" data-action="delete-level">Supprimer ce niveau</button><h3>Finitions de toute la maison</h3>${colorField('wallColor', 'Murs intérieurs', finishes.wallColor ?? DEFAULT_PLASTER_COLOR)}${colorField('floorTint', 'Teinte du parquet', finishes.floorTint ?? '#ffffff')}<label>Parquet<select name="floorFinish">${options(
         [
           ['', 'Chêne naturel'],
           ['blond-parquet', 'Parquet blond'],
@@ -233,13 +261,17 @@ export class PlanInspector {
     let body: string;
     let remove = '';
     if (target.kind === 'wall') {
+      const neighbor = this.level ? joinableNeighbor(this.level, target.wall) : undefined;
       title = target.wall.exterior ? 'Mur extérieur' : 'Cloison';
       body =
         `<label class="plan-inspector-check"><input name="exterior" type="checkbox"${target.wall.exterior ? ' checked' : ''}> Mur extérieur (façade)</label>` +
         cmField('length', 'Longueur', wallLength(target.wall)) +
         cmField('thickness', 'Épaisseur', target.wall.thickness) +
         `<label>Hauteur<span class="plan-inspector-unit"><input name="wallHeight" type="number" min="50" max="${centimetres(this.level?.ceilingHeight ?? 2.5)}" step="1" placeholder="${centimetres(this.level?.ceilingHeight ?? 2.5)}" value="${target.wall.height === undefined ? '' : centimetres(target.wall.height)}"><span>cm</span></span></label>` +
-        `<button type="button" class="text-button" data-action="split" title="Coupe le mur en deux au trait marqué sur le plan, pour en déplacer une partie.">Couper le mur au trait marqué</button>`;
+        `<button type="button" class="text-button" data-action="split" title="Coupe le mur en deux au trait marqué sur le plan, pour en déplacer une partie.">Couper le mur au trait marqué</button>` +
+        (neighbor && this.host.onJoin
+          ? `<button type="button" class="text-button" data-action="join" data-neighbor="${escapeHtml(neighbor.id)}" title="Réunit ce mur avec son prolongement aligné.">Réunir avec le mur voisin</button>`
+          : '');
       remove = 'Supprimer le mur (Suppr)';
     } else if (target.kind === 'hatch') {
       const [width, depth] = hatchSize(target.polygon);

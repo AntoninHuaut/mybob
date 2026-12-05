@@ -156,6 +156,18 @@ export function updateFlue(
   };
 }
 
+export function moveFlue(project: HouseProject, id: string, position: Point2): HouseProject {
+  return {
+    ...project,
+    flues: project.flues?.map((flue) => {
+      if (flue.id !== id) return flue;
+      const next = { ...flue, position };
+      checkFlue(project, next);
+      return next;
+    }),
+  };
+}
+
 export function removeFlue(project: HouseProject, id: string): HouseProject {
   const { flues, ...rest } = project;
   const remaining = flues?.filter((flue) => flue.id !== id);
