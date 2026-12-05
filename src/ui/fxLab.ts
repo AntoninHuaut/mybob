@@ -1,8 +1,5 @@
 import { EFFECT_TIERS } from '../scene/adaptiveResolution';
-import { Mesh } from '@babylonjs/core/Meshes/mesh';
-import type { Scene } from '@babylonjs/core/scene';
 import type { HouseViewer } from '../scene/viewer';
-import { cornerBeadMesh, roomCorners } from '../scene/cornerBead';
 import { benchmarkViews } from '../scene/frameProfiler';
 
 /**
@@ -11,13 +8,9 @@ import { benchmarkViews } from '../scene/frameProfiler';
  * module from a build.
  *
  * The bench exists to try a rendering idea on the real house before deciding
- * whether it ships. Dust motes were tried here and removed: a real mote is
- * tens of microns — under a pixel at any distance — and a sprite big enough to
- * be seen reads as snow. What is left:
+ * whether it ships. What is left:
  *
  * - the visit's effect tier, pinned by hand (0 = full, 1 = no occlusion) to judge each state without waiting for a slow machine;
- * - a chamfer on the concave vertical corner between two walls, the one place
- *   the wall bevel cannot reach;
  * - a benchmark: `mybob.profile()` run in each view in turn, Vue 3D still and turning,
  *   so a rendering change is judged on numbers from the same path every time.
  *
@@ -48,99 +41,8 @@ function panel(title: string): HTMLElement {
   return box;
 }
 
-function checkbox(
-  box: HTMLElement,
-  label: string,
-  onChange: (on: boolean) => void,
-): HTMLInputElement {
-  const row = document.createElement('label');
-  row.style.cssText = 'display:flex;gap:6px;align-items:center;cursor:pointer';
-  const input = document.createElement('input');
-  input.type = 'checkbox';
-  input.addEventListener('change', () => onChange(input.checked));
-  const text = document.createElement('span');
-  text.textContent = label;
-  row.append(input, text);
-  box.append(row);
-  return input;
-}
-
-function slider(
-  box: HTMLElement,
-  label: string,
-  min: number,
-  max: number,
-  step: number,
-  value: number,
-  onChange: (value: number) => void,
-): void {
-  const row = document.createElement('div');
-  row.style.cssText = 'display:flex;gap:6px;align-items:center;margin-top:4px';
-  const text = document.createElement('span');
-  text.textContent = label;
-  const input = document.createElement('input');
-  input.type = 'range';
-  input.min = String(min);
-  input.max = String(max);
-  input.step = String(step);
-  input.value = String(value);
-  input.style.width = '110px';
-  const readout = document.createElement('span');
-  readout.textContent = String(value);
-  input.addEventListener('input', () => {
-    readout.textContent = input.value;
-    onChange(Number(input.value));
-  });
-  row.append(text, input, readout);
-  box.append(row);
-}
-
 export function mountFxLab(viewer: HouseViewer): void {
   const box = panel('Banc d’essai — visite');
-  // Seeded with the live scene: an undefined start would make the first `sync`
-  // look like a project change and throw away whatever was already built.
-  let scene: Scene | undefined = viewer.scene;
-  let beads: Mesh | undefined;
-  let cornerOn = false;
-  let beadSize = 0.004;
-
-  // `load` disposes the scene, which takes its meshes with it: nothing to
-  // dispose here, only dead references to drop. Sealed on the first toggle,
-  // what was ticked is simply rebuilt on the new scene.
-  const forget = () => {
-    beads = undefined;
-    scene = viewer.scene;
-    cornerOn = false;
-    cornerToggle.checked = false;
-  };
-
-  const sync = () => {
-    if (scene !== viewer.scene) forget();
-    if (cornerOn && !beads)
-      beads = cornerBeadMesh(
-        viewer.scene,
-        viewer.level,
-        beadSize,
-        viewer.scene.getMaterialByName('white-plaster'),
-      );
-    if (!cornerOn && beads) {
-      beads.dispose();
-      beads = undefined;
-    }
-  };
-
-  const cornerToggle = checkbox(box, 'Chanfrein d’angle', (on) => {
-    cornerOn = on;
-    sync();
-  });
-  slider(box, 'Chanfrein (mm)', 0, 12, 1, 4, (value) => {
-    beadSize = value / 1000;
-    if (beads) {
-      beads.dispose();
-      beads = undefined;
-      sync();
-    }
-  });
 
   const tierRow = document.createElement('label');
   tierRow.style.cssText = 'display:flex;gap:6px;align-items:center;margin-top:4px';
@@ -189,26 +91,10 @@ export function mountFxLab(viewer: HouseViewer): void {
     return lines;
   };
 
-  const previousViewChange = viewer.onViewChange;
-  viewer.onViewChange = (mode) => {
-    sync();
-    previousViewChange?.(mode);
-  };
-  sync();
-
   // Dev-only handle so a script can drive the bench without clicking through it.
   (window as unknown as { __fxLab?: unknown }).__fxLab = {
     viewer,
-    sync,
     forceTier: setTier,
     benchmark,
-    corners: () => roomCorners(viewer.level),
-    setCorner: (on: boolean, size = beadSize) => {
-      cornerOn = on;
-      beadSize = size;
-      beads?.dispose();
-      beads = undefined;
-      sync();
-    },
   };
 }
