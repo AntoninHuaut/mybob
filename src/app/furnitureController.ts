@@ -773,20 +773,16 @@ function handleFurnitureKey(event: KeyboardEvent) {
       if (item && !window.getSelection()?.toString()) {
         event.preventDefault();
         event.stopImmediatePropagation();
-        furnitureClipboard.copyGroup(currentFurniture(), item.id);
-        toast(
-          item.groupId
-            ? 'Ensemble copié. Ctrl V pour le coller.'
-            : 'Meuble copié. Ctrl V pour le coller.',
-        );
+        furnitureClipboard.copy(item);
+        toast('Meuble copié. Ctrl V pour le coller.');
         return;
       }
     } else if (shortcut === 'v') {
-      const copies = furnitureClipboard.pasteGroup();
-      if (copies) {
+      const copy = furnitureClipboard.paste();
+      if (copy) {
         event.preventDefault();
         event.stopImmediatePropagation();
-        placeFurnitureCopies(copies);
+        placeFurnitureCopies([copy]);
         return;
       }
     }

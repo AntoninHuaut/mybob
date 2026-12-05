@@ -414,8 +414,9 @@ export function wireViewportControls() {
       syncDisplayControls();
     } else if (viewer.measureMode) {
       endMeasure();
-    } else if (document.querySelector<HTMLDetailsElement>('.solar-timeline[open]')) {
-      document.querySelector<HTMLDetailsElement>('.solar-timeline[open]')!.open = false;
+    } else if (document.querySelector<HTMLDetailsElement>('.solar-timeline[open]:not([hidden])')) {
+      document.querySelector<HTMLDetailsElement>('.solar-timeline[open]:not([hidden])')!.open =
+        false;
     } else if (clearSelectedFurniture()) {
       return;
     } else if (el('.workspace').classList.contains('sidebar-open')) {
