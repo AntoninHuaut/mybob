@@ -1,5 +1,11 @@
 import { escapeHtml } from './format';
 
+/** Default name when importing a JSON file: its filename stem, or `fallback` when blank. */
+export function importDefaultName(filename: string, fallback: string): string {
+  const stem = filename.trim().replace(/\.json$/i, '').trim();
+  return (stem || fallback).slice(0, 120);
+}
+
 /** Asks for a project's name, starting from `current`; undefined when cancelled or left empty. */
 export function askProjectName(
   title: string,

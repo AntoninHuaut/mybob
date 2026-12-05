@@ -8,7 +8,7 @@ import { escapeHtml as esc } from '../ui/format';
 import { icon } from '../ui/icons';
 import { confirmImportReplacement } from '../ui/confirmImport';
 import { chooseProjectToReplace } from '../ui/chooseProjectToReplace';
-import { askProjectName } from '../ui/projectName';
+import { askProjectName, importDefaultName } from '../ui/projectName';
 import { STALE_MESSAGE, variantsStorageKey } from '../furniture/variants';
 import { layoutStorageKey, validateFurnitureList, type FurnitureItem } from '../furniture/model';
 import { closeDialog, downloadText, el, openDialog, pauseForDialog, toast } from './dom';
@@ -428,7 +428,7 @@ export async function importProject(file: File) {
     const parsed = readProjectDocument(JSON.parse(await file.text()));
     const name = await askProjectName(
       'Importer une maison',
-      parsed.project.name,
+      importDefaultName(file.name, parsed.project.name),
       'Importer',
       pauseForDialog,
     );

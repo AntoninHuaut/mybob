@@ -59,7 +59,7 @@ test('enlarging a sofa against a wall keeps the blocked edge and stays undoable'
   const menu = page.locator('#toggle-sidebar');
   if ((await menu.getAttribute('aria-expanded')) !== 'true') await menu.click();
   await importProject(page, {
-    name: 'resize-demo.json',
+    name: 'Test redimensionnement.json',
     mimeType: 'application/json',
     buffer: Buffer.from(JSON.stringify(project)),
   });

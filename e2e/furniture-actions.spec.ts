@@ -87,7 +87,7 @@ async function importItems(page: Page, items: FurnitureItem[], twoRooms = false)
   const menu = page.locator('#toggle-sidebar');
   if ((await menu.getAttribute('aria-expanded')) !== 'true') await menu.click();
   await importProject(page, {
-    name: 'actions.json',
+    name: 'Test meubles.json',
     mimeType: 'application/json',
     buffer: Buffer.from(JSON.stringify(project)),
   });

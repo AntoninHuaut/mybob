@@ -81,7 +81,7 @@ async function importLinkProject(page: Page, options: { upperLevel?: boolean } =
   const menu = page.locator('#toggle-sidebar');
   if ((await menu.getAttribute('aria-expanded')) !== 'true') await menu.click();
   await importProject(page, {
-    name: 'lien-partage-demo.json',
+    name: 'Maison du lien.json',
     mimeType: 'application/json',
     buffer: Buffer.from(JSON.stringify(project)),
   });
