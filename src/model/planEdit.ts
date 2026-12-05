@@ -412,6 +412,10 @@ export function setWallHeight(level: Level, id: string, height: number | undefin
   const wall = findWall(level, id);
   if (height !== undefined && !(height >= 0.5 && height <= 10))
     throw new Error('La hauteur du mur doit être comprise entre 50 et 1000 cm.');
+  if (height !== undefined && height > level.ceilingHeight + 0.001)
+    throw new Error(
+      `La hauteur du mur ne peut pas dépasser celle sous plafond (${Math.round(level.ceilingHeight * 100)} cm).`,
+    );
   const top = height ?? level.ceilingHeight;
   if (wall.openings?.some((o) => o.height + (o.sill ?? 0) > top + 0.001))
     throw new Error('Une ouverture dépasserait le haut du mur.');

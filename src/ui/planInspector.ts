@@ -75,8 +75,8 @@ function hatchSize(polygon: Point2[]): [number, number] {
 
 /** Centimetres to the millimetre, as in furniture; the stored metres stay exact until edited. */
 const centimetres = (metres: number) => String(Number((metres * 100).toFixed(1)));
-const cmField = (name: string, label: string, metres: number) =>
-  `<label>${label}<span class="plan-inspector-unit"><input name="${name}" type="number" min="0" step="1" value="${centimetres(metres)}"><span>cm</span></span></label>`;
+const cmField = (name: string, label: string, metres: number, min = 0) =>
+  `<label>${label}<span class="plan-inspector-unit"><input name="${name}" type="number" min="${min}" step="1" value="${centimetres(metres)}"><span>cm</span></span></label>`;
 const colorField = (name: string, label: string, value: string) =>
   `<label>${label}<input name="${name}" type="color" value="${value}"></label>`;
 const options = (entries: [string, string][], current: string) =>
@@ -148,7 +148,7 @@ export class PlanInspector {
     const key = `level:${level.id}`;
     if (key !== this.key) {
       this.key = key;
-      this.root.innerHTML = `<form class="plan-inspector-form"><h2>Niveau</h2><label>Nom<input name="levelName" type="text" maxlength="80" value="${escapeHtml(level.name)}"></label>${cmField('ceilingHeight', 'Hauteur sous plafond', level.ceilingHeight)}${cmField('elevation', 'Hauteur du sol', level.elevation)}<button type="button" class="text-button" data-action="add-level">Ajouter un étage au-dessus de la maison</button><p role="alert" class="plan-inspector-error"></p><button type="button" class="text-button" data-action="delete-level">Supprimer ce niveau</button><h3>Finitions de toute la maison</h3>${colorField('wallColor', 'Murs intérieurs', finishes.wallColor ?? DEFAULT_PLASTER_COLOR)}${colorField('floorTint', 'Teinte du parquet', finishes.floorTint ?? '#ffffff')}<label>Parquet<select name="floorFinish">${options(
+      this.root.innerHTML = `<form class="plan-inspector-form"><h2>Niveau</h2><label>Nom<input name="levelName" type="text" maxlength="80" value="${escapeHtml(level.name)}"></label>${cmField('ceilingHeight', 'Hauteur sous plafond', level.ceilingHeight)}${cmField('elevation', 'Hauteur du sol', level.elevation, -1000)}<button type="button" class="text-button" data-action="add-level">Ajouter un étage au-dessus de la maison</button><p role="alert" class="plan-inspector-error"></p><button type="button" class="text-button" data-action="delete-level">Supprimer ce niveau</button><h3>Finitions de toute la maison</h3>${colorField('wallColor', 'Murs intérieurs', finishes.wallColor ?? DEFAULT_PLASTER_COLOR)}${colorField('floorTint', 'Teinte du parquet', finishes.floorTint ?? '#ffffff')}<label>Parquet<select name="floorFinish">${options(
         [
           ['', 'Chêne naturel'],
           ['blond-parquet', 'Parquet blond'],
@@ -157,12 +157,19 @@ export class PlanInspector {
       )}</select></label>${colorField('joineryColor', 'Menuiseries', finishes.joineryColor ?? '#f3f2ec')}${colorField('garageColor', 'Sol du garage', finishes.garageColor ?? '#bcbdb6')}</form>`;
     }
     const set = (name: string, value: string) => {
-      const field = this.root.querySelector<HTMLInputElement>(`[name="${name}"]`);
+      const field = this.root.querySelector<HTMLInputElement | HTMLSelectElement>(
+        `[name="${name}"]`,
+      );
       if (field && field !== document.activeElement && field.value !== value) field.value = value;
     };
     set('levelName', level.name);
     set('ceilingHeight', centimetres(level.ceilingHeight));
     set('elevation', centimetres(level.elevation));
+    set('wallColor', finishes.wallColor ?? DEFAULT_PLASTER_COLOR);
+    set('floorTint', finishes.floorTint ?? '#ffffff');
+    set('floorFinish', finishes.floorFinish ?? '');
+    set('joineryColor', finishes.joineryColor ?? '#f3f2ec');
+    set('garageColor', finishes.garageColor ?? '#bcbdb6');
   }
 
   show(level: Level | undefined, selection: PlanSelection | undefined) {
@@ -231,7 +238,7 @@ export class PlanInspector {
         `<label class="plan-inspector-check"><input name="exterior" type="checkbox"${target.wall.exterior ? ' checked' : ''}> Mur extérieur (façade)</label>` +
         cmField('length', 'Longueur', wallLength(target.wall)) +
         cmField('thickness', 'Épaisseur', target.wall.thickness) +
-        `<label>Hauteur<span class="plan-inspector-unit"><input name="wallHeight" type="number" min="50" max="1000" step="1" placeholder="${centimetres(this.level?.ceilingHeight ?? 2.5)}" value="${target.wall.height === undefined ? '' : centimetres(target.wall.height)}"><span>cm</span></span></label>` +
+        `<label>Hauteur<span class="plan-inspector-unit"><input name="wallHeight" type="number" min="50" max="${centimetres(this.level?.ceilingHeight ?? 2.5)}" step="1" placeholder="${centimetres(this.level?.ceilingHeight ?? 2.5)}" value="${target.wall.height === undefined ? '' : centimetres(target.wall.height)}"><span>cm</span></span></label>` +
         `<button type="button" class="text-button" data-action="split" title="Coupe le mur en deux au trait marqué sur le plan, pour en déplacer une partie.">Couper le mur au trait marqué</button>`;
       remove = 'Supprimer le mur (Suppr)';
     } else if (target.kind === 'hatch') {
@@ -317,14 +324,25 @@ export class PlanInspector {
   }
 
   /** Writes current values into the fields the visitor is not editing. */
-  private refresh(target: NonNullable<ReturnType<PlanInspector['find']>>) {
+  private refresh(target: NonNullable<ReturnType<PlanInspector['find']>>, force = false) {
     const set = (name: string, value: string) => {
-      const field = this.root.querySelector<HTMLInputElement>(`[name="${name}"]`);
-      if (field && field !== document.activeElement && field.value !== value) field.value = value;
+      const field = this.root.querySelector<HTMLInputElement | HTMLSelectElement>(
+        `[name="${name}"]`,
+      );
+      if (field && (force || field !== document.activeElement) && field.value !== value)
+        field.value = value;
     };
     if (target.kind === 'wall') {
+      const ext = this.root.querySelector<HTMLInputElement>('[name="exterior"]');
+      if (ext && (force || ext !== document.activeElement))
+        ext.checked = Boolean(target.wall.exterior);
       set('length', centimetres(wallLength(target.wall)));
       set('thickness', centimetres(target.wall.thickness));
+      set('wallHeight', target.wall.height === undefined ? '' : centimetres(target.wall.height));
+    } else if (target.kind === 'hatch') {
+      const [width, depth] = hatchSize(target.polygon);
+      set('hatchWidth', centimetres(width));
+      set('hatchDepth', centimetres(depth));
     } else if (target.kind === 'stair') {
       const { stair } = target;
       set('stairShape', stair.quarterTurn?.kind ?? '');
@@ -344,6 +362,7 @@ export class PlanInspector {
     } else if (target.kind === 'room') {
       set('name', target.room.name);
       set('kind', target.room.kind);
+      set('floorOffset', centimetres(target.room.floorOffset ?? 0));
       const write = (name: string, text: string) => {
         const node = this.root.querySelector(`[data-value="${name}"]`);
         if (node && node.textContent !== text) node.textContent = text;
@@ -359,6 +378,8 @@ export class PlanInspector {
       if (target.room.planArea !== undefined) write('plan-area', area(target.room.planArea));
     } else if (target.kind === 'opening') {
       const { opening } = target;
+      set('type', openingType(opening));
+      if (openingType(opening) === 'french-window') set('leaves', String(opening.leaves ?? 1));
       set('width', centimetres(opening.width));
       set('height', centimetres(opening.height));
       set('sill', centimetres(opening.sill ?? 0));
@@ -442,6 +463,7 @@ export class PlanInspector {
             leaves: field.value === '2' ? 2 : 1,
           });
       } catch (failure) {
+        this.refresh(target, true);
         error.textContent = userMessage(failure, 'Modification impossible.');
       }
       return;
@@ -450,6 +472,7 @@ export class PlanInspector {
       try {
         this.host.onWall(selection.id, { exterior: (field as HTMLInputElement).checked });
       } catch (failure) {
+        this.refresh(target, true);
         error.textContent = userMessage(failure, 'Modification impossible.');
       }
       return;
@@ -496,6 +519,7 @@ export class PlanInspector {
       try {
         this.host.onWall(selection.id, { height: field.value === '' ? null : value });
       } catch (failure) {
+        this.refresh(target, true);
         error.textContent = userMessage(failure, 'Modification impossible.');
       }
       return;
@@ -524,6 +548,7 @@ export class PlanInspector {
           [name]: value,
         });
     } catch (failure) {
+      this.refresh(target, true);
       error.textContent = userMessage(failure, 'Modification impossible.');
     }
   }

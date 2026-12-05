@@ -310,12 +310,22 @@ test('a single wall face overrides the room and survives wall renumbering in a l
   const restored = withPaint(
     doc,
     parsePaintOverrides({
-      rdc: { a: { faces: [] }, b: { faces: [{ wallId: 'bas', side: 1, color: '#112233' }] } },
+      rdc: {
+        a: { faces: [] },
+        b: {
+          faces: [
+            { wallId: 'bas', side: 1, color: '#112233' },
+            { wallId: 'deleted-wall', side: 1, color: '#445566' },
+          ],
+        },
+      },
     }),
   );
   assert.equal(restored.levels[0].rooms[0].wallFaces, undefined);
   assert.equal(restored.levels[0].rooms[0].wallColor, level.rooms[0].wallColor);
-  assert.equal(restored.levels[0].rooms[1].wallFaces?.[0].color, '#112233');
+  assert.deepEqual(restored.levels[0].rooms[1].wallFaces, [
+    { wallId: 'bas', side: 1, color: '#112233' },
+  ]);
   const invalid = structuredClone(project);
   invalid.levels[0].rooms[0].wallFaces = [{ wallId: 'missing', side: 1, color: '#112233' }];
   assert.throws(() => validateProject(invalid), /face de mur/i);

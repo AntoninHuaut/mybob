@@ -934,8 +934,26 @@ function houseBoundary(project: HouseProject): Point2[] {
 
 export function deleteRoof(project: HouseProject): HouseProject {
   if (!project.site?.roofs) return project;
-  const { roofs: _, ...site } = project.site;
-  return { ...project, site };
+  let cleaned = project;
+  const dormers = project.site.roofs.flatMap((r) => r.dormers ?? []);
+  for (const dormer of dormers) {
+    try {
+      cleaned = removeDormer(cleaned, dormer.id);
+    } catch {
+      /* Continue removing the roof even if a dormer wall was edited manually. */
+    }
+  }
+  const top = topLevel(cleaned);
+  const { roofs: _, ...site } = cleaned.site!;
+  return {
+    ...cleaned,
+    site,
+    levels: cleaned.levels.map((level) => {
+      if (level.id !== top.id || !level.ceilingSlopes) return level;
+      const { ceilingSlopes: __, ...rest } = level;
+      return rest;
+    }),
+  };
 }
 
 function withWindow(project: HouseProject, window: RoofWindow, without?: string): HouseProject {
