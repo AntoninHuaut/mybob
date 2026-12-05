@@ -5,6 +5,55 @@ import { groupMembers } from './groups';
 import { findFurniturePlacement, getBuildingPlacementIssues } from './placement';
 
 export type RoomMoveResult = { ok: true; items: FurnitureItem[] } | { ok: false; reason: string };
+export type CrossLevelMoveResult =
+  | { ok: true; sourceItems: FurnitureItem[]; targetItems: FurnitureItem[] }
+  | { ok: false; reason: string };
+
+/**
+ * Moves a piece (and its linked set, rigidly) into a room on another level.
+ * Preserves dimensions, validates locks and building fit on the destination level.
+ */
+export function moveFurnitureBetweenLevels(
+  sourceItems: FurnitureItem[],
+  targetItems: FurnitureItem[],
+  targetLevel: Level,
+  id: string,
+  roomId: string,
+): CrossLevelMoveResult {
+  const room = targetLevel.rooms.find((candidate) => candidate.id === roomId);
+  const item = sourceItems.find((candidate) => candidate.id === id);
+  if (!room || !item) return { ok: false, reason: 'Cette pièce ou ce meuble n’existe plus.' };
+  const members = groupMembers(sourceItems, id);
+  if (members.some((member) => member.locked))
+    return { ok: false, reason: 'Un meuble verrouillé ne peut pas être déplacé.' };
+  const memberIds = new Set(members.map((member) => member.id));
+  const shifted = (anchor: FurnitureItem, member: FurnitureItem): FurnitureItem => ({
+    ...member,
+    position: [
+      member.position[0] + anchor.position[0] - item.position[0],
+      member.position[1] + anchor.position[1] - item.position[1],
+    ],
+  });
+  const setFits = (anchor: FurnitureItem) =>
+    members.every(
+      (member) => !getBuildingPlacementIssues(shifted(anchor, member), targetLevel).length,
+    );
+  const targetPoint = room.viewpoint ?? room.label;
+  const start: FurnitureItem = { ...item, position: [...targetPoint] as Point2 };
+  const placed = findFurniturePlacement(start, targetLevel, targetItems, room, setFits);
+  if (!placed)
+    return {
+      ok: false,
+      reason: explainNoPlace(item, targetLevel, targetItems, room, members.length > 1, setFits),
+    };
+  const moved = members.map((member) => shifted(placed, member));
+  const remaining = sourceItems.filter((candidate) => !memberIds.has(candidate.id));
+  return {
+    ok: true,
+    sourceItems: validateFurnitureList(remaining),
+    targetItems: validateFurnitureList([...targetItems, ...moved]),
+  };
+}
 
 const cm = (metres: number) => Math.max(1, Math.ceil(metres * 100));
 
