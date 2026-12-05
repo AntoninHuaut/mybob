@@ -436,7 +436,7 @@ dialog p {
     display: none;
   }
   .header-select-wrap {
-    max-width: 140px;
+    max-width: 120px;
   }
   .viewport:has(.solar-timeline:not([hidden])) .mini-card {
     display: none;

@@ -254,6 +254,25 @@ button svg {
   color: #295b48;
   font-weight: 600;
 }
+.app-header .floor-navigation {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  height: 34px;
+  border: 1px solid #cbd7c6;
+  border-radius: 7px;
+  background: white;
+  box-shadow: none;
+}
+.app-header .floor-navigation-name {
+  display: none;
+}
+.app-header .floor-level-button {
+  width: 28px;
+  height: 28px;
+  border-radius: 5px;
+}
 .header-actions {
   margin-left: auto;
   min-width: 0;
