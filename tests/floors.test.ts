@@ -147,6 +147,16 @@ test('garage walls reach the lower floor and service-door datum remains the high
     riser.computeWorldMatrix(true);
     near(riser.getBoundingInfo().boundingBox.maximumWorld.y, -THRESHOLD_SINK);
   }
+  // Under the exterior garage door opening, concrete runs through the wall with no wood parquet.
+  const doorRay = new Ray(
+    new Vector3(garageDoor.center.x + 0.05, 0.5, garageDoor.center.z),
+    new Vector3(0, -1, 0),
+    2,
+  );
+  const doorFloorHits = scene.multiPickWithRay(doorRay, (mesh) => mesh.metadata?.kind === 'floor');
+  assert.equal(doorFloorHits?.length, 1, 'only the concrete garage slab spans the garage doorway');
+  assert.equal(doorFloorHits![0].pickedMesh!.name, 'floor:garage');
+  near(doorFloorHits![0].pickedPoint!.y, -0.12);
   scene.dispose();
   engine.dispose();
 });
