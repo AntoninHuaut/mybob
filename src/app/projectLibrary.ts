@@ -1,6 +1,7 @@
 import { userMessage } from '../errorMessage';
 import type { HouseProject } from '../model/types';
 import { validateProject } from '../model/validate';
+import { emptyHouse } from '../model/wallDraft';
 import type { ShareDocument } from '../model/linkPacker';
 import { clearQuarantine, quarantineExport, restoreProjects } from '../projectStorage';
 import { escapeHtml as esc } from '../ui/format';
@@ -52,6 +53,7 @@ export function restoreLibrary(bundled: HouseProject[]): number {
   projectsRaw = localStorage.getItem(STORAGE);
   const restored = restoreProjects(localStorage, STORAGE, validateProject);
   imported.push(...restored.projects);
+  if (!builtins.length && !imported.length) builtins = [emptyHouse('nouvelle-maison')];
   return restored.unreadable;
 }
 

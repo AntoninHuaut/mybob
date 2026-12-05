@@ -94,3 +94,33 @@ export function clearQuarantine(storage: Storage, key: string): void {
     /* Storage removal failure should not break the UI. */
   }
 }
+
+export interface BundledLoadResult<T> {
+  projects: T[];
+  failed: number;
+}
+
+/**
+ * Fetches and validates bundled project JSON files tolerantly: a missing file, 404 HTML
+ * fallback, or invalid JSON is skipped instead of crashing application start-up.
+ */
+export async function loadBundledProjects<T>(
+  paths: readonly string[],
+  validate: (raw: unknown) => T,
+  fetcher: typeof fetch = globalThis.fetch,
+): Promise<BundledLoadResult<T>> {
+  const results = await Promise.allSettled(
+    paths.map(async (path) => {
+      const response = await fetcher(path);
+      if (!response.ok) throw new Error(`HTTP ${response.status} for ${path}`);
+      return validate(await response.json());
+    }),
+  );
+  const projects: T[] = [];
+  let failed = 0;
+  for (const result of results) {
+    if (result.status === 'fulfilled') projects.push(result.value);
+    else failed += 1;
+  }
+  return { projects, failed };
+}

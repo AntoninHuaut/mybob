@@ -28,6 +28,7 @@ import {
 import { shaderLog } from './scene/shaderLog';
 import { FrameRateMeter } from './ui/frameRate';
 import { validateProject } from './model/validate';
+import { loadBundledProjects } from './projectStorage';
 import { icon } from './ui/icons';
 import { escapeHtml as esc } from './ui/format';
 import { ViewportProjection } from './ui/viewportProjection';
@@ -46,6 +47,7 @@ import {
   wireFurnitureToolbar,
 } from './app/furnitureController';
 import {
+  firstProject,
   renderProjectOptions,
   restoreLibrary,
   showQuarantineBanner,
@@ -239,12 +241,9 @@ async function start() {
     const projectPaths = __PUBLIC_BUILD__
       ? ['/projects/studio-demo.json']
       : [...__PRIVATE_PROJECTS__, '/projects/studio-demo.json'];
-    const bundled = await Promise.all(
-      projectPaths.map(async (path) => {
-        const response = await fetch(path);
-        if (!response.ok) throw new Error('Impossible de charger les données de la maison.');
-        return validateProject(await response.json());
-      }),
+    const { projects: bundled, failed: failedBundled } = await loadBundledProjects(
+      projectPaths,
+      validateProject,
     );
     const projectsAt = performance.now();
     await maps;
@@ -275,7 +274,7 @@ async function start() {
     app.solarPanel.mountTimeline(el('#viewport'));
     wireViewer(viewer);
     renderProjectOptions();
-    let initial = bundled[0].id;
+    let initial = firstProject()!.id;
     try {
       initial = localStorage.getItem('maison-atelier:last-project') ?? initial;
     } catch {
@@ -359,6 +358,13 @@ async function start() {
     app.onboarding = readOnboarding();
     showStartCard();
     if (unreadableProjects > 0) showQuarantineBanner(unreadableProjects);
+    if (failedBundled > 0)
+      toast(
+        failedBundled === 1
+          ? 'Un fichier de projet est introuvable ou illisible et a été ignoré.'
+          : `${failedBundled} fichiers de projet sont introuvables ou illisibles et ont été ignorés.`,
+        9000,
+      );
     if (diagnosticSession) void measureForReport();
   } catch (error) {
     el('#loading').hidden = true;
