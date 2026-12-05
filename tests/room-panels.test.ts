@@ -149,7 +149,7 @@ test('each level totals its habitable and floor areas, and the house adds them u
   const summary = roomSummaryHtml(above, { areasFromPlan: true, icon, house: [ground, above] });
   assert.match(summary, /<strong>9,60<\/strong><span>m² habitables</);
   assert.match(summary, /<strong>12,00<\/strong><span>m² au sol</);
-  assert.match(summary, /Toute la maison<span>habitables 21,60 m² · au sol 29,00 m²<\/span>/);
+  assert.match(summary, /Toute la maison<span[^>]*>21,60 m² \/ 29,00 m²<\/span>/);
   const alone = roomSummaryHtml(ground, { areasFromPlan: true, icon, house: [ground] });
   assert.match(alone, /<strong>12,00<\/strong><span>m² habitables au plan</);
   assert.match(alone, /<strong>17,00<\/strong><span>m² au sol au plan</);

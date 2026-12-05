@@ -273,6 +273,33 @@ button svg {
   height: 28px;
   border-radius: 5px;
 }
+.header-project-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.header-project-tools > .project-tool {
+  flex: 0 0 28px;
+  width: 28px;
+  height: 28px;
+  border-radius: 5px;
+  color: #5b6d61;
+}
+.header-project-tools > .project-tool:hover:not(:disabled) {
+  background: #edf2e9;
+  color: var(--green);
+}
+.project-breadcrumb .project-quota {
+  white-space: nowrap;
+  font-size: 11px;
+  color: var(--secondary);
+}
+.sidebar-project-note {
+  margin: 4px 14px 6px;
+}
+.sidebar-project-note:empty {
+  display: none;
+}
 .header-actions {
   margin-left: auto;
   min-width: 0;
@@ -613,42 +640,48 @@ button svg {
   line-height: 1.55;
 }
 .room-detail {
-  margin: 8px 16px 0;
-  padding: 16px 0 20px;
+  margin: 6px 12px 0;
+  padding: 10px 0 12px;
   border-top: 1px solid var(--line);
 }
 .project-stats {
-  display: flex;
-  gap: 27px;
-  margin-top: 14px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 8px;
 }
 .project-stats > div {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 2px;
 }
 .project-stats strong {
   font-family: 'Manrope', sans-serif;
-  font-size: 23px;
-  font-weight: 500;
-  letter-spacing: -0.7px;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.4px;
   color: #3a5b31;
+  font-variant-numeric: tabular-nums;
 }
 .project-stats span {
-  font-size: 12px;
+  font-size: 11px;
+  line-height: 1.25;
   color: var(--secondary);
 }
 .garage-stat {
   display: flex;
   align-items: center;
-  gap: 7px;
-  margin-top: 15px;
-  font-size: 13px;
+  gap: 5px;
+  margin-top: 7px;
+  font-size: 12px;
   color: var(--secondary);
 }
 .garage-stat > span {
   margin-left: auto;
+  text-align: right;
+  white-space: nowrap;
   font-variant-numeric: tabular-nums;
+  color: #3a5b31;
 }
 .detail-hint {
   margin: 15px 0 0;

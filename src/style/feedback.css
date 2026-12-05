@@ -393,10 +393,13 @@ dialog p {
     gap: 5px;
   }
   .header-select-wrap {
-    max-width: 145px;
+    max-width: 135px;
   }
   .breadcrumb-level {
-    max-width: 130px;
+    max-width: 115px;
+  }
+  .project-breadcrumb .project-quota {
+    display: none;
   }
   .view-heading {
     display: none;
@@ -432,7 +435,8 @@ dialog p {
     display: none;
   }
   .project-breadcrumb > svg,
-  .breadcrumb-level-wrap {
+  .breadcrumb-level-wrap,
+  .header-project-tools {
     display: none;
   }
   .header-select-wrap {
@@ -752,26 +756,24 @@ dialog p {
   }
 }
 
-/* Bob accompanies the project without covering the scene. */
+/* Bob accompanies the brand in the header without taking space from the scene. */
 .bob-welcome {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 9px;
-  margin: 0 0 10px;
-  padding: 6px 9px;
-  border-radius: 8px;
-  background: #edf3ed;
-}
-.bob-welcome-image {
-  width: 36px;
-  height: 48px;
-  object-fit: contain;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: #eaf1e5;
+  overflow: hidden;
   flex: none;
 }
-.bob-welcome p {
-  margin: 0;
-  font-size: 12px;
-  line-height: 1.4;
+.bob-welcome-image {
+  width: 30px;
+  height: 30px;
+  object-fit: cover;
+  object-position: top center;
+  flex: none;
 }
 .bob-help {
   display: flex;

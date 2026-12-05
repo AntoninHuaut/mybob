@@ -128,7 +128,7 @@ export function roomSummaryHtml(
   return `<div class="eyebrow">LE PROJET EN UN REGARD</div><div class="project-stats">${stat(
     habitable,
     `m² habitables${fromPlan}`,
-  )}${stat(floor, `m² au sol${fromPlan}`)}${stat(level.ceilingHeight, 'm sous plafond')}</div>${garage ? `<div class="garage-stat">${options.icon('door', 15)} Garage <span>${area(garage)}</span></div>` : ''}${house ? `<div class="garage-stat">${options.icon('house', 15)} Toute la maison<span>habitables ${area(house.habitable)} · au sol ${area(house.floor)}</span></div>` : ''}<p class="detail-hint">Sélectionnez une pièce pour la découvrir.</p>`;
+  )}${stat(floor, `m² au sol${fromPlan}`)}${stat(level.ceilingHeight, 'm sous plafond')}</div>${garage ? `<div class="garage-stat">${options.icon('door', 15)} Garage <span>${area(garage)}</span></div>` : ''}${house ? `<div class="garage-stat">${options.icon('house', 15)} Toute la maison<span title="Habitables / au sol">${area(house.habitable)} / ${area(house.floor)}</span></div>` : ''}`;
 }
 
 const visitButton = (room: Room, icon: PanelIcon) =>
