@@ -298,9 +298,8 @@ async function start() {
       }
     } else loadProject(initial);
     const builtAt = performance.now();
-    // Development-only bench: the dynamic import behind `DEV` is what keeps the
-    // whole module out of a production build.
-    if (import.meta.env.DEV) {
+    // Development-only bench: opt-in via `?fxlab`, and kept out of production builds.
+    if (import.meta.env.DEV && new URLSearchParams(location.search).has('fxlab')) {
       void import('./ui/fxLab').then(({ mountFxLab }) => mountFxLab(viewer));
     }
     installDiagnostics(

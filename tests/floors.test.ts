@@ -375,3 +375,37 @@ test('the visitor climbs the parcel step back into the house', () => {
   scene.dispose();
   engine.dispose();
 });
+
+test('prepareWalkStep assists climbing quarter-turn winder treads without jumping tall stair sides', () => {
+  const level: Level = {
+    ...structuredClone(project.levels[0]),
+    elevation: 0,
+    stairs: [
+      {
+        id: 'turn',
+        start: [1.5, 2],
+        end: [4.5, 2],
+        width: 0.9,
+        rise: 2.7,
+        steps: 15,
+        quarterTurn: { side: 'right', kind: 'winders', at: 'middle' },
+      },
+    ],
+  };
+  const engine = new NullEngine();
+  const scene = new Scene(engine);
+  scene.useRightHandedSystem = true;
+  const camera = createWalkCamera(scene, level);
+  // Stepping onto the first tread lifts the visitor smoothly above riser 1 (18 cm).
+  camera.position.set(1.42, EYE_HEIGHT, 2);
+  prepareWalkStep(camera, level, new Vector3(0.08, 0, 0));
+  assert.ok(camera.position.y > EYE_HEIGHT + 0.17, 'assisted over first tread');
+  assert.equal(camera.applyGravity, false);
+  // Walking from the floor into the high side of the upper flight (>45 cm rise) is not assisted.
+  camera.position.set(2.9, EYE_HEIGHT, 3.6);
+  prepareWalkStep(camera, level, new Vector3(0.08, 0, 0));
+  near(camera.position.y, EYE_HEIGHT);
+  assert.equal(camera.applyGravity, true);
+  scene.dispose();
+  engine.dispose();
+});
