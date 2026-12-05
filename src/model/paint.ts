@@ -83,7 +83,7 @@ export function prunePaintOverrides(
     if (!choices) continue;
     const roomIds = new Set(level.rooms.map((r) => r.id));
     const wallIds = new Set(level.walls.map((w) => w.id));
-    const clean: Record<string, RoomPaintChoice> = {};
+    const clean: Record<string, string | null | RoomPaintChoice> = {};
     for (const [roomId, choice] of Object.entries(choices)) {
       if (!roomIds.has(roomId)) continue;
       if (typeof choice === 'object' && choice !== null) {

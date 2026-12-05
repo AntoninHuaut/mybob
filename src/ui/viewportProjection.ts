@@ -11,7 +11,7 @@ type ProjectedView = Pick<
   HouseViewer,
   'mode' | 'level' | 'measureMode' | 'measurement' | 'project'
 > &
-  Partial<Pick<HouseViewer, 'projector'>>;
+  Partial<Pick<HouseViewer, 'projector' | 'exteriorView'>>;
 type Project = (point: Point2, height?: number) => { x: number; y: number; visible: boolean };
 interface ProjectionPreferences {
   showLabels: boolean;

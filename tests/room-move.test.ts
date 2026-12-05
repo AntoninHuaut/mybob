@@ -169,7 +169,7 @@ test('moveFurnitureBetweenLevels moves a linked set rigidly to another level and
   const a = cabinet({ id: 'a', position: [4, 3], groupId: 'g' });
   const b = cabinet({ id: 'b', position: [4, 3.5], groupId: 'g' });
   const other = cabinet({ id: 'stay', position: [6, 3] });
-  const upstairs: Level = { ...level, id: 'etage-1', name: 'Étage 1', elevation: 3 };
+  const upstairs = { ...level, id: 'etage-1', name: 'Étage 1', elevation: 3 };
   const result = moveFurnitureBetweenLevels([a, b, other], [], upstairs, 'a', living.id);
   assert.ok(result.ok, result.ok ? '' : result.reason);
   assert.deepEqual(

@@ -274,7 +274,7 @@ function showerFields(item: FurnitureItem) {
 /** A length field only applies to a ticked side: the others are hidden and left out of the form. */
 function syncShowerSpans(form: HTMLFormElement) {
   const activeSides: ShowerPanelSide[] = [];
-  const spans: Partial<Record<ShowerPanelSide, { length: number; from?: 'left' | 'right' }>> = {};
+  const spans: Partial<Record<ShowerPanelSide, { length: number; from?: 'right' }>> = {};
   for (const side of SHOWER_PANEL_SIDES) {
     const ticked = Boolean(
       (form.elements.namedItem(showerPanelField(side)) as HTMLInputElement | null)?.checked,
@@ -299,8 +299,8 @@ function syncShowerSpans(form: HTMLFormElement) {
         )?.value;
         spans[side] = {
           length: lenCm / 100,
-          ...(side === 'front' || side === 'back'
-            ? { from: fromVal === 'right' ? 'right' : 'left' }
+          ...(fromVal === 'right' && (side === 'front' || side === 'back')
+            ? { from: 'right' as const }
             : {}),
         };
       }

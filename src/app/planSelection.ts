@@ -369,10 +369,10 @@ export function wirePlanSelection() {
       const offset = cutOffset;
       edit((level) => splitWall(level, target.id, offset));
     },
-    onJoin: (neighborId) => {
+    onJoin: () => {
       const target = selection;
       if (target?.kind !== 'wall') return;
-      edit((level) => joinWall(level, target.id, neighborId));
+      edit((level) => joinWall(level, target.id));
       planNotice('Murs réunis.');
     },
   });

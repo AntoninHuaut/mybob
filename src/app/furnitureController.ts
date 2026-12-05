@@ -338,11 +338,7 @@ function openMoveToRoom(id: string) {
     if (furnitureStale()) return;
     const destLevel = levels.find((candidate) => candidate.id === targetLevelId);
     if (!destLevel) return;
-    const groundId = [...levels].sort((a, b) => a.elevation - b.elevation)[0]?.id;
-    const destPlacement = placementLevel(
-      destLevel,
-      destLevel.id === groundId ? app.current.site : undefined,
-    );
+    const destPlacement = placementLevel(app.current, destLevel);
     const destItems = app.layoutSession.load(app.current.id, destLevel.id);
     const result = moveFurnitureBetweenLevels(
       currentFurniture(),
@@ -357,8 +353,12 @@ function openMoveToRoom(id: string) {
     }
     try {
       app.layoutSession.save(app.current.id, destLevel.id, result.targetItems);
-      const destKey = historyKey(app.current.id, destLevel.id);
-      histories.delete(destKey);
+      const destKey = JSON.stringify([
+        app.current.id,
+        app.layoutSession.active(app.current.id).id,
+        destLevel.id,
+      ]);
+      furnitureHistories.delete(destKey);
     } catch (error) {
       el('#move-room-status').textContent = userMessage(error, 'Sauvegarde indisponible.');
       return;
