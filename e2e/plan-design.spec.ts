@@ -732,11 +732,13 @@ test('the click that captures the mouse on a tread stays on its floor', async ({
   await page.locator('#eye-height').selectOption('1.15');
   await page.locator('#close-navigation').click();
   await page.getByRole('button', { name: 'Visite', exact: true }).click();
+  const locked = () => page.evaluate(() => document.pointerLockElement !== null);
   await page.locator('#capture-mouse').click();
+  await expect.poll(locked).toBe(true);
   await expect(page.locator('#stair-prompt')).toBeVisible();
-  // Whatever that button obtained, the next press starts with a free mouse.
+  // Release the capture so the next press starts with a free mouse.
   await page.evaluate(() => document.exitPointerLock());
-  await expect.poll(() => page.evaluate(() => !document.pointerLockElement)).toBe(true);
+  await expect.poll(locked).toBe(false);
   const box = (await page.locator('#scene').boundingBox())!;
   await clickPlan(page, [box.x + box.width * 0.3, box.y + box.height * 0.35]);
   await expect(page.locator('#header-level')).toHaveText('Rez-de-chaussée');
