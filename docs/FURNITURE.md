@@ -26,7 +26,7 @@ Additions and duplications look for a free spot in the chosen room. If there is 
 
 When an increase in width/depth is blocked by the building, the draft moves the centre towards the free space, within half the increase on each local axis. The side touching the wall stays touching, within geometric tolerance. A rotation or position explicitly edited is not corrected automatically. The shift keeps linked sets rigid and respects their locks and obstacles. If no local position allows the requested dimensions, the input stays refused; the building is never resized and the piece is never moved to another room. Annuler keeps the original and Enregistrer produces a single history action.
 
-The **Déplacer vers…** button of the selected piece's bar lists the rooms of the level and moves the piece (and its linked set, rigidly) into the chosen one, in a single Annuler action, with every dimension untouched (`furniture/roomMove.ts`). It takes the free spot of that room nearest to where the piece was; walls, glazing and lintels still apply, clearances do not. A refusal says why: too big for the room by N cm even turned, room occupied by other pieces, no valid spot, or a linked piece that would not fit. A locked piece does not move.
+The **Déplacer vers…** button of the selected piece's bar lists the rooms of every level (grouped by floor on multi-level houses, current room disabled) and moves the piece (and its linked set, rigidly) into the chosen room or level, with every dimension untouched (`furniture/roomMove.ts`). It takes the free spot of that room nearest to where it was; walls, glazing and lintels still apply, clearances do not. A refusal says why: too big for the room by N cm even turned, room occupied by other pieces, no valid spot, or a linked piece that would not fit. A locked piece does not move.
 
 When the selected piece's back stands against an interior partition (parallel to it, 10 cm off its face at most), the same dialog offers **Retourner contre l'autre face de la cloison**: the piece, and its linked set, turns half a turn around the point of the partition behind it, so it stands against the other face with the same gap and the same dimensions. Walls, glazing, lintels and the outline still decide on the other side; a refusal says so. One Annuler action.
 
@@ -44,7 +44,7 @@ House areas that are still uncertain stay flagged in the model's notes. Furnitur
 
 ## Types and configurations
 
-The twenty-one categories are grouped by room in the Type de meuble menu: Salon, Salle à manger, Chambre, Dressing, Cuisine, Bureau, Salle de bain and Autre. The bathroom offers WC, shower, bathtub and vanity unit. Select a sofa then choose its shape: straight, corner with a return backrest, or open chaise longue. The side is described looking at the sofa from the front. Overall dimensions stay width, depth and height; the main body and the return width define the void of the L. Collisions use the two occupied parts and leave that void free for a table.
+The twenty-four categories are grouped by room in the Type de meuble menu: Salon, Salle à manger, Chambre, Cuisine, Dressing, Bureau, Salle de bain, Chauffage and Autre. The bathroom offers WC, shower, bathtub and vanity unit; Chauffage offers wood stove, pellet stove and fireplace. Select a sofa then choose its shape: straight, corner with a return backrest, or open chaise longue. The side is described looking at the sofa from the front. Overall dimensions stay width, depth and height; the main body and the return width define the void of the L. Collisions use the two occupied parts and leave that void free for a table.
 
 A walk-in wardrobe is described as a sequence of runs: a common depth, then for each run its length and the angle that ends it (left, right or end). One run is enough for a straight wardrobe, two make a corner, three a U, and so on up to twelve. Overall width and depth are computed from the runs and are not entered. Runs share their corner and the inner void stays free, for instance for a seat.
 
@@ -59,7 +59,7 @@ A shower is described by two independent settings: the tray height in centimetre
 
 Mounting height is relative to the finished floor. The Ajouter une TV dessus button of a TV unit places a television at its top height. Proposed dimensions are to be replaced with those of the real model.
 
-The floating controls on the selected piece rotate by −90°, +90° or +15°, in plan and in 3D. The same constraints and history apply: a rotation that penetrates a wall is refused.
+The floating controls on the selected piece rotate by −90°, −15°, +15° or +90°, in plan and in 3D. The same constraints and history apply: a rotation that penetrates a wall is refused.
 
 This bar also gives access to Dupliquer and Retirer, without opening the popup. While dragging, magnetism sticks the piece to walls and aligns centres/edges with other pieces; holding Alt suspends it for that gesture. Every action is undoable. Actions performed in the popup stay drafts until Enregistrer. The bar wraps onto several lines on a narrow screen. Clicking outside the piece in the scene, or Escape even with a button focused, clears the selection and its green outline. Ctrl Z / Ctrl Shift Z work with no piece selected and with focus on a button; fields and dialogs keep their own editing.
 

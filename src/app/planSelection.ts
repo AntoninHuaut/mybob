@@ -1,6 +1,12 @@
 import { userMessage } from '../errorMessage';
 import { alongWall, pointInPolygon, wallLength } from '../model/geometry';
-import { addLevelOnTop, deleteLevel, updateFinishes, updateLevel } from '../model/levelEdit';
+import {
+  addLevelBelow,
+  addLevelOnTop,
+  deleteLevel,
+  updateFinishes,
+  updateLevel,
+} from '../model/levelEdit';
 import { OPENING_CATALOGUE, type OpeningType } from '../model/openingCatalogue';
 import {
   deleteStair,
@@ -313,6 +319,13 @@ export function wirePlanSelection() {
       const added = addLevelOnTop(project);
       applyPlanEdit(project, added.project, added.levelId);
       planNotice('Étage ajouté, avec les murs extérieurs du niveau du dessous.');
+    },
+    onAddBasement: () => {
+      const project = editableProject();
+      if (!project) return;
+      const added = addLevelBelow(project);
+      applyPlanEdit(project, added.project, added.levelId);
+      planNotice('Sous-sol ajouté sous la maison.');
     },
     onDeleteLevel: () => {
       const project = editableProject();

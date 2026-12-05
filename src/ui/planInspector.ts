@@ -37,6 +37,7 @@ export interface PlanInspectorHost {
   onHatch(index: number, change: { width?: number; depth?: number }): void;
   onLevel(change: LevelChange): void;
   onAddLevel(): void;
+  onAddBasement?(): void;
   onDeleteLevel(): void;
 }
 
@@ -159,6 +160,7 @@ export class PlanInspector {
           if (this.selection?.kind === 'stair')
             host.onStair(this.selection.id, { turn: action.dataset.action });
         } else if (action.dataset.action === 'add-level') host.onAddLevel();
+        else if (action.dataset.action === 'add-basement') host.onAddBasement?.();
         else if (action.dataset.action === 'delete-level') host.onDeleteLevel();
         else this.flip(action.dataset.action);
       } catch (failure) {
@@ -176,7 +178,7 @@ export class PlanInspector {
     const key = `level:${level.id}`;
     if (key !== this.key) {
       this.key = key;
-      this.root.innerHTML = `<form class="plan-inspector-form"><h2>Niveau</h2><label>Nom<input name="levelName" type="text" maxlength="80" value="${escapeHtml(level.name)}"></label>${cmField('ceilingHeight', 'Hauteur sous plafond', level.ceilingHeight)}${cmField('elevation', 'Hauteur du sol', level.elevation, -1000)}<button type="button" class="plan-inspector-action" data-action="add-level">Ajouter un étage au-dessus de la maison</button><p role="alert" class="plan-inspector-error"></p><button type="button" class="text-button plan-inspector-danger" data-action="delete-level">Supprimer ce niveau</button><h3>Finitions de toute la maison</h3>${colorField('wallColor', 'Murs intérieurs', finishes.wallColor ?? DEFAULT_PLASTER_COLOR)}${colorField('floorTint', 'Teinte du parquet', finishes.floorTint ?? '#ffffff')}<label>Parquet<select name="floorFinish">${options(
+      this.root.innerHTML = `<form class="plan-inspector-form"><h2>Niveau</h2><label>Nom<input name="levelName" type="text" maxlength="80" value="${escapeHtml(level.name)}"></label>${cmField('ceilingHeight', 'Hauteur sous plafond', level.ceilingHeight)}${cmField('elevation', 'Hauteur du sol', level.elevation, -1000)}<button type="button" class="plan-inspector-action" data-action="add-level">Ajouter un étage au-dessus de la maison</button>${this.host.onAddBasement ? '<button type="button" class="plan-inspector-action" data-action="add-basement">Ajouter un sous-sol</button>' : ''}<p role="alert" class="plan-inspector-error"></p><button type="button" class="text-button plan-inspector-danger" data-action="delete-level">Supprimer ce niveau</button><h3>Finitions de toute la maison</h3>${colorField('wallColor', 'Murs intérieurs', finishes.wallColor ?? DEFAULT_PLASTER_COLOR)}${colorField('floorTint', 'Teinte du parquet', finishes.floorTint ?? '#ffffff')}<label>Parquet<select name="floorFinish">${options(
         [
           ['', 'Chêne naturel'],
           ['blond-parquet', 'Parquet blond'],

@@ -117,6 +117,38 @@ export function addLevelOnTop(project: HouseProject): { project: HouseProject; l
   return { project: { ...project, levels: [...project.levels, level] }, levelId: id };
 }
 
+/**
+ * « Ajouter un sous-sol »: a level below the lowest one, keeping the ground floor at index 0
+ * so exterior parcel checks remain anchored to the ground-floor footprint.
+ */
+export function addLevelBelow(project: HouseProject): { project: HouseProject; levelId: string } {
+  const bottom = sorted(project.levels)[0]!;
+  const ids = new Set(project.levels.map((l) => l.id));
+  let n = project.levels.length + 1;
+  while (ids.has(`level-${n}`)) n++;
+  const id = `level-${n}`;
+  const names = new Set(project.levels.map((l) => l.name));
+  let name = 'Sous-sol';
+  for (let k = 2; names.has(name); k++) name = `Sous-sol ${k}`;
+  const ceilingHeight = 2.5;
+  const walls = bottom.walls
+    .filter((w) => w.exterior)
+    .map(({ openings: _, height: __, ...w }, i) => ({ ...w, id: `${id}-wall-${i + 1}` }));
+  const rooms = deriveRooms(walls, []).map((room) => ({ ...room, id: `${id}-${room.id}` }));
+  const level: Level = {
+    id,
+    name,
+    elevation: bottom.elevation - ceilingHeight - FLOOR_DEPTH,
+    ceilingHeight,
+    outline: bottom.outline,
+    walls,
+    rooms,
+    lights: [],
+    spawn: { position: rooms[0]?.viewpoint ?? bottom.spawn.position, yaw: bottom.spawn.yaw },
+  };
+  return { project: { ...project, levels: syncStairs([...project.levels, level]) }, levelId: id };
+}
+
 export interface LevelChange {
   name?: string;
   elevation?: number;
