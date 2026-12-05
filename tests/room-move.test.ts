@@ -5,6 +5,7 @@ import { createFurniture } from '../src/furniture/model';
 import {
   dropFurnitureInRoom,
   flipAgainstPartition,
+  moveFurnitureBetweenLevels,
   moveFurnitureToRoom,
   partitionBehind,
 } from '../src/furniture/roomMove';
@@ -162,4 +163,21 @@ test('no flip for a piece away from a partition, against an exterior wall, or bl
   const long = dressing({ width: 2.6, position: [2.635, 1.6] });
   const blocked = flipAgainstPartition([long], level, 'dressing');
   assert.match(!blocked.ok ? blocked.reason : '', /De l’autre côté de la cloison/);
+});
+
+test('moveFurnitureBetweenLevels moves a linked set rigidly to another level and removes it from the source', () => {
+  const a = cabinet({ id: 'a', position: [4, 3], groupId: 'g' });
+  const b = cabinet({ id: 'b', position: [4, 3.5], groupId: 'g' });
+  const other = cabinet({ id: 'stay', position: [6, 3] });
+  const upstairs = { ...level, id: 'etage-1', name: 'Étage 1', elevation: 3 };
+  const result = moveFurnitureBetweenLevels([a, b, other], [], upstairs, 'a', living.id);
+  assert.ok(result.ok, result.ok ? '' : result.reason);
+  assert.deepEqual(
+    result.sourceItems.map((item) => item.id),
+    ['stay'],
+  );
+  assert.equal(result.targetItems.length, 2);
+  const [ma, mb] = ['a', 'b'].map((id) => result.targetItems.find((item) => item.id === id)!);
+  assert.ok(pointInPolygon(ma.position, living.polygon));
+  assert.ok(Math.abs(mb.position[1] - ma.position[1] - 0.5) < 1e-9);
 });

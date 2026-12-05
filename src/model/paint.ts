@@ -72,6 +72,33 @@ export function parsePaintOverrides(raw: unknown): PaintOverrides {
   return result;
 }
 
+/** Drops local paint overrides referencing removed levels, rooms or walls. */
+export function prunePaintOverrides(
+  project: HouseProject,
+  overrides: PaintOverrides,
+): PaintOverrides {
+  const result: PaintOverrides = {};
+  for (const level of project.levels) {
+    const choices = overrides[level.id];
+    if (!choices) continue;
+    const roomIds = new Set(level.rooms.map((r) => r.id));
+    const wallIds = new Set(level.walls.map((w) => w.id));
+    const clean: Record<string, string | null | RoomPaintChoice> = {};
+    for (const [roomId, choice] of Object.entries(choices)) {
+      if (!roomIds.has(roomId)) continue;
+      if (typeof choice === 'object' && choice !== null) {
+        const faces = choice.faces.filter((face) => wallIds.has(face.wallId));
+        if (faces.length || choice.color !== undefined)
+          clean[roomId] = { ...(choice.color !== undefined ? { color: choice.color } : {}), faces };
+      } else {
+        clean[roomId] = choice;
+      }
+    }
+    if (Object.keys(clean).length) result[level.id] = clean;
+  }
+  return result;
+}
+
 /**
  * The project as painted here: each room's `wallColor` after the local choices. Levels and
  * rooms are always fresh objects, so painting the result never reaches the stored project.
@@ -81,6 +108,7 @@ export function withPaint(project: HouseProject, overrides: PaintOverrides): Hou
     ...project,
     levels: project.levels.map((level) => {
       const choices = overrides[level.id] ?? {};
+      const wallIds = new Set(level.walls.map((w) => w.id));
       return {
         ...level,
         rooms: level.rooms.map((room) => {
@@ -92,7 +120,8 @@ export function withPaint(project: HouseProject, overrides: PaintOverrides): Hou
           if (color) copy.wallColor = color;
           else if (color === null) delete copy.wallColor;
           if (detailed) {
-            if (choice.faces.length) copy.wallFaces = choice.faces;
+            const validFaces = choice.faces.filter((face) => wallIds.has(face.wallId));
+            if (validFaces.length) copy.wallFaces = validFaces;
             else delete copy.wallFaces;
           }
           return copy;

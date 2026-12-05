@@ -74,3 +74,13 @@ test('the headset button waits for a supporting browser before showing', () => {
   assert.equal(button.hasAttribute('hidden'), true);
   assert.equal(button.closest('.view-switch') !== null, true);
 });
+
+test('landmarks and icon-collapsible header buttons carry distinct accessible names', () => {
+  const document = render();
+  const floorLabel = document.querySelector('#floor-navigation')?.getAttribute('aria-label');
+  const stairLabel = document.querySelector('#stair-navigation')?.getAttribute('aria-label');
+  assert.ok(floorLabel && stairLabel && floorLabel !== stairLabel);
+  assert.ok(document.querySelector('#export-project')?.getAttribute('aria-label'));
+  assert.equal(document.querySelector('#measure-instructions')?.getAttribute('role'), 'status');
+  assert.equal(document.querySelector('#navigation-panel')?.getAttribute('role'), 'dialog');
+});

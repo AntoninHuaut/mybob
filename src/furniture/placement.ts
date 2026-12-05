@@ -164,7 +164,12 @@ export function constrainFurnitureDrag(
     from.height !== to.height ||
     from.rotation !== to.rotation ||
     (from.elevation ?? 0) !== (to.elevation ?? 0) ||
-    JSON.stringify(from.sofa) !== JSON.stringify(to.sofa);
+    JSON.stringify(from.sofa) !== JSON.stringify(to.sofa) ||
+    JSON.stringify(from.dressing) !== JSON.stringify(to.dressing) ||
+    JSON.stringify(from.kitchen) !== JSON.stringify(to.kitchen) ||
+    (from.showerTray ?? 0.06) !== (to.showerTray ?? 0.06) ||
+    JSON.stringify(from.showerPanels) !== JSON.stringify(to.showerPanels) ||
+    JSON.stringify(from.showerPanelSpans) !== JSON.stringify(to.showerPanelSpans);
   if (geometryChanged && valid(origin).length) return clone(from);
   const movement: Point2 = [to.position[0] - from.position[0], to.position[1] - from.position[1]];
   if (Math.hypot(...movement) < 1e-10) return valid(to).length ? clone(from) : clone(to);

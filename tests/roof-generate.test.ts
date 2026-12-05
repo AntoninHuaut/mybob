@@ -424,3 +424,31 @@ test('eaves under the attic floor: the slopes start where the roof clears it by 
     /plafond du niveau inférieur/,
   );
 });
+
+test('a flat roof builds horizontal covering with no interior slopes and reads back', () => {
+  const { project } = buildRoof(
+    house(ell),
+    settings({ type: 'flat', pitch: 0, eave: 2.6, eaveOverhang: 0.2 }),
+  );
+  validateProject(project);
+  assert.equal(project.levels[0].ceilingSlopes, undefined);
+  const read = inferRoofSettings(project.site, project.levels[0].outline)!;
+  assert.equal(read.type, 'flat');
+  assert.equal(read.pitch, 0);
+});
+
+test('a shed roof can flip its slope direction and deleteRoof clears attic slopes', () => {
+  const flipped = buildRoof(
+    rectangle(),
+    settings({ type: 'shed', pitch: 20, eave: 1.5, shedFlipped: true }),
+  ).project;
+  validateProject(flipped);
+  assert.ok(flipped.levels[0].ceilingSlopes?.length);
+  const read = inferRoofSettings(flipped.site, flipped.levels[0].outline)!;
+  assert.equal(read.type, 'shed');
+  assert.equal(read.shedFlipped, true);
+  const removed = deleteRoof(flipped);
+  validateProject(removed);
+  assert.equal(removed.site?.roofs, undefined);
+  assert.equal(removed.levels[0].ceilingSlopes, undefined);
+});

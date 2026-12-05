@@ -453,12 +453,12 @@ dialog p {
   .layout-status::before {
     margin-right: 0;
   }
-  .text-button {
+  .app-header .text-button {
     width: 40px;
     padding: 0;
     justify-content: center;
   }
-  .text-button span {
+  .app-header .text-button span {
     display: none;
   }
   .workspace .sidebar,
@@ -535,12 +535,21 @@ dialog p {
     padding: 4px;
   }
   .plan-edit-stack {
-    top: 13px;
+    top: 66px;
+    left: 12px;
     right: 64px;
     bottom: 80px;
     max-width: calc(100% - 76px);
   }
+  .viewport:has(#floor-navigation:not([hidden])) .plan-edit-stack {
+    top: 108px;
+  }
   .plan-edit-bar {
+    padding: 4px;
+  }
+  .plan-edit-bar > button {
+    min-width: 34px;
+    min-height: 36px;
     padding: 4px;
   }
   .plan-hint {
@@ -634,6 +643,30 @@ dialog p {
   }
 }
 @media (max-width: 480px) {
+  .app-header {
+    gap: 4px;
+    padding-inline: 8px;
+  }
+  .brand {
+    font-size: 18px;
+  }
+  .mobile-menu-button,
+  .app-header .icon-button,
+  .app-header .text-button {
+    flex: 0 0 34px;
+    width: 34px;
+    height: 34px;
+    min-height: 34px;
+  }
+  .header-quality {
+    padding: 0;
+  }
+  .header-quality select {
+    max-width: 92px;
+    min-height: 32px;
+    padding: 3px 6px;
+    font-size: 12px;
+  }
   .plan-form-grid {
     grid-template-columns: 1fr;
   }
@@ -652,32 +685,37 @@ dialog p {
   .mini-card {
     display: none;
   }
+  .viewport:has(.solar-timeline:not([hidden])) .orientation {
+    display: none;
+  }
+  /* Keep tooltips visible (no overflow-y clipping) by compacting tool buttons on short screens. */
   .floating-tools {
-    top: 79px;
-    max-height: calc(100% - 140px);
-    overflow-y: auto;
-    scrollbar-width: thin;
+    top: 76px;
+    gap: 1px;
+    padding: 3px;
   }
   .tool-button {
     flex-shrink: 0;
-    width: 35px;
-    height: 33px;
+    width: 34px;
+    height: 30px;
   }
   .tool-button > svg {
-    width: 18px;
+    width: 17px;
+  }
+  .tool-divider {
+    margin: 2px 0;
   }
 }
 @media (max-width: 760px) and (max-height: 600px) {
   .floating-tools {
     top: 13px;
-    max-height: calc(100% - 80px);
   }
   .plan-edit-stack {
-    top: 13px;
+    top: 60px;
   }
   .tool-button {
-    width: 36px;
-    height: 33px;
+    width: 34px;
+    height: 30px;
   }
 }
 /* Beside an open sidebar, the tool names stay and their keys move to the tooltips. */
@@ -699,15 +737,15 @@ dialog p {
 .bob-welcome {
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin: -3px 0 14px;
-  padding: 8px 10px;
-  border-radius: 10px;
+  gap: 9px;
+  margin: 0 0 10px;
+  padding: 6px 9px;
+  border-radius: 8px;
   background: #edf3ed;
 }
 .bob-welcome-image {
-  width: 54px;
-  height: 72px;
+  width: 36px;
+  height: 48px;
   object-fit: contain;
   flex: none;
 }
@@ -735,16 +773,20 @@ dialog p {
 
 .stale-banner {
   position: fixed;
-  inset: 0 0 auto 0;
+  inset: var(--header) 0 auto 0;
   z-index: 60;
   display: flex;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 8px 12px;
   align-items: center;
   justify-content: center;
   padding: 8px 16px;
   background: #fff3cd;
   color: #3d2f00;
   border-bottom: 1px solid #c9a227;
+}
+.stale-banner + .stale-banner {
+  top: calc(var(--header) + 46px);
 }
 
 /* « Déplacer vers… »: one full-width choice per room of the level. */
@@ -766,7 +808,8 @@ dialog p {
 .move-room:hover {
   background: #e8f0df;
 }
-#move-room-status {
+#move-room-status,
+#table-chairs-status:not(:empty) {
   min-height: 1.4em;
   color: #8a4b1a;
   font-size: 13px;

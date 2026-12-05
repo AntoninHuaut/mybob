@@ -8,7 +8,7 @@ import { exportSceneImage } from '../ui/imageExport';
 import { number } from '../ui/format';
 import { activeButton, closeDialog, el, openDialog, toast } from './dom';
 import { app } from './state';
-import { setFurnitureCirculation } from './furnitureController';
+import { clearSelectedFurniture, setFurnitureCirculation } from './furnitureController';
 import type { OpeningType } from '../model/openingCatalogue';
 import {
   chooseOpeningType,
@@ -39,7 +39,13 @@ import {
   wallDoubleClick,
   wallToolKey,
 } from './wallDrawing';
-import { downloadProject, importProject, openRemoveProject, renameProject } from './projectLibrary';
+import {
+  downloadProject,
+  duplicateProject,
+  importProject,
+  openRemoveProject,
+  renameProject,
+} from './projectLibrary';
 import { loadProject } from './projectView';
 import { chooseQuality, dismissStartCard, updateNavigationPreferences } from './preferences';
 import { adoptReceived, copyShareLink } from './shareLinkSync';
@@ -60,15 +66,19 @@ import {
 function openFirstSteps() {
   openDialog('PRENDRE EN MAIN L’ATELIER', shortHelpHtml());
   el('#show-full-help').addEventListener('click', () => {
-    el('#dialog-content').innerHTML = fullHelpHtml();
+    const content = el('#dialog-content');
+    content.innerHTML = fullHelpHtml();
+    content.tabIndex = -1;
+    content.focus({ preventScroll: true });
   });
 }
 
 function openImageExport() {
   const { viewer, display } = app;
+  const allowRoomOverlays = viewer.mode !== 'walk' && !viewer.exteriorView;
   openDialog(
     'EXPORTER UNE IMAGE',
-    `<h2>Garder cette vue</h2><p>Image PNG de la caméra actuelle, sans les panneaux de l’interface. Le fichier est généré sur cet ordinateur.</p><div class="image-export-options"><label><input id="image-labels" type="checkbox" ${display.labels && viewer.mode !== 'walk' ? 'checked' : ''}> Noms et surfaces des pièces</label><label><input id="image-dimensions" type="checkbox" ${display.dimensions && viewer.mode !== 'walk' ? 'checked' : ''} ${viewer.mode === 'walk' ? 'disabled' : ''}> Dimensions extérieures</label><label><input id="image-transparent" type="checkbox"> Fond transparent</label><label><input id="image-header" type="checkbox" checked> Cartouche projet</label></div><p id="image-export-status" role="status"></p><button id="download-scene-image" class="primary-button">Télécharger le PNG</button>`,
+    `<h2>Garder cette vue</h2><p>Image PNG de la caméra actuelle, sans les panneaux de l’interface. Le fichier est généré sur cet ordinateur.</p><div class="image-export-options"><label><input id="image-labels" type="checkbox" ${display.labels && allowRoomOverlays ? 'checked' : ''} ${allowRoomOverlays ? '' : 'disabled'}> Noms et surfaces des pièces</label><label><input id="image-dimensions" type="checkbox" ${display.dimensions && allowRoomOverlays ? 'checked' : ''} ${allowRoomOverlays ? '' : 'disabled'}> Dimensions extérieures</label><label><input id="image-transparent" type="checkbox"> Fond transparent</label><label><input id="image-header" type="checkbox" checked> Cartouche projet</label></div><p id="image-export-status" role="status"></p><button id="download-scene-image" class="primary-button">Télécharger le PNG</button>`,
   );
   el<HTMLButtonElement>('#download-scene-image').addEventListener('click', async (event) => {
     const button = event.currentTarget as HTMLButtonElement;
@@ -219,6 +229,21 @@ export function wireProjectControls() {
   el<HTMLSelectElement>('#project-select').addEventListener('change', (event) =>
     loadProject((event.target as HTMLSelectElement).value),
   );
+  el('#header-level').addEventListener('click', () => {
+    const menu = el('#header-level-menu');
+    if (app.current.levels.length < 2) return;
+    const open = menu.hidden;
+    menu.hidden = !open;
+    el('#header-level').setAttribute('aria-expanded', String(open));
+  });
+  document.addEventListener('pointerdown', (event) => {
+    const target = event.target as Node;
+    const menu = el('#header-level-menu');
+    if (!menu.hidden && !menu.contains(target) && !el('#header-level').contains(target)) {
+      menu.hidden = true;
+      el('#header-level').setAttribute('aria-expanded', 'false');
+    }
+  });
   el('#export-project').addEventListener('click', downloadProject);
   el('#copy-link').addEventListener('click', () => void copyShareLink());
   el('#adopt-received-project').addEventListener('click', () => {
@@ -275,6 +300,7 @@ export function wireProjectControls() {
     if (input.files?.[0]) void importProject(input.files[0]);
     input.value = '';
   });
+  el('#duplicate-project').addEventListener('click', () => void duplicateProject());
   el('#remove-project').addEventListener('click', openRemoveProject);
   el('#rename-project').addEventListener('click', () => void renameProject());
 }
@@ -346,7 +372,7 @@ export function wireViewportControls() {
   });
   el('#close-start-card').addEventListener('click', dismissStartCard);
   el('#source-info').addEventListener('click', () => {
-    openDialog('PLANS & PRÉCISION', sourceDialogHtml(app.current, viewer.level));
+    openDialog('PLANS ET PRÉCISION', sourceDialogHtml(app.current, viewer.level));
   });
   const dialog = el<HTMLDialogElement>('#info-dialog');
   el('#close-dialog').addEventListener('click', () => dialog.close());
@@ -377,11 +403,23 @@ export function wireViewportControls() {
     },
     true,
   );
+  // One Escape keypress closes at most the top-most non-modal layer.
   document.addEventListener('keydown', (event) => {
-    if (document.querySelector('dialog[open]')) return;
-    if (event.code === 'Escape') setNavigationPanel(false);
-    if (event.code === 'Escape' && viewer.measureMode) endMeasure();
-    if (event.code === 'Escape' && el('.workspace').classList.contains('sidebar-open')) {
+    if (event.code !== 'Escape' || document.querySelector('dialog[open]')) return;
+    if (!el('#navigation-panel').hidden) {
+      setNavigationPanel(false);
+    } else if (viewer.goToMode) {
+      viewer.setGoToMode(false);
+      activeButton('#go-to', false);
+      syncDisplayControls();
+    } else if (viewer.measureMode) {
+      endMeasure();
+    } else if (document.querySelector<HTMLDetailsElement>('.solar-timeline[open]:not([hidden])')) {
+      document.querySelector<HTMLDetailsElement>('.solar-timeline[open]:not([hidden])')!.open =
+        false;
+    } else if (clearSelectedFurniture()) {
+      return;
+    } else if (el('.workspace').classList.contains('sidebar-open')) {
       setSidebar(false);
       el('#toggle-sidebar').focus();
     }

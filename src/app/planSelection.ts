@@ -1,6 +1,12 @@
 import { userMessage } from '../errorMessage';
 import { alongWall, pointInPolygon, wallLength } from '../model/geometry';
-import { addLevelOnTop, deleteLevel, updateFinishes, updateLevel } from '../model/levelEdit';
+import {
+  addLevelBelow,
+  addLevelOnTop,
+  deleteLevel,
+  updateFinishes,
+  updateLevel,
+} from '../model/levelEdit';
 import { OPENING_CATALOGUE, type OpeningType } from '../model/openingCatalogue';
 import {
   deleteStair,
@@ -16,6 +22,7 @@ import {
 import {
   deleteOpening,
   deleteWall,
+  joinWall,
   pickPlan,
   placeOpening,
   setOpeningType,
@@ -37,7 +44,7 @@ import type { PlanPointerKind } from '../scene/viewer';
 import { centimetres, escapeHtml } from '../ui/format';
 import { planToolForKey, type PlanTool } from '../ui/planHint';
 import { PlanInspector } from '../ui/planInspector';
-import { el } from './dom';
+import { closeDialog, el, openDialog } from './dom';
 import { endDrag, holdDragPreview, moveDrag, renderDrag, startDrag } from './planDrag';
 import {
   editableProject,
@@ -50,7 +57,7 @@ import {
   syncPlanEditBar,
 } from './planEditBar';
 import { applyPlanEdit } from './planHistory';
-import { flueKey, flueToolActive } from './flueEditing';
+import { flueKey, flueToolActive, pickFlueAt, selectFlueFromPlan } from './flueEditing';
 import { roofKey, roofToolActive } from './roofEditing';
 import { siteEditKey, siteEditOpen } from './siteEditing';
 import { app } from './state';
@@ -313,14 +320,46 @@ export function wirePlanSelection() {
       applyPlanEdit(project, added.project, added.levelId);
       planNotice('Étage ajouté, avec les murs extérieurs du niveau du dessous.');
     },
+    onAddBasement: () => {
+      const project = editableProject();
+      if (!project) return;
+      const added = addLevelBelow(project);
+      applyPlanEdit(project, added.project, added.levelId);
+      planNotice('Sous-sol ajouté sous la maison.');
+    },
     onDeleteLevel: () => {
       const project = editableProject();
       if (!project) return;
       const doomed = app.viewer.level;
-      if (!confirm(`Supprimer le niveau « ${doomed.name} » et tout ce qu’il contient ?`)) return;
-      const next = deleteLevel(project, doomed.id);
-      applyPlanEdit(project, next, next.levels[0].id);
-      planNotice('Niveau supprimé. Annuler le rétablit.');
+      if (project.levels.length < 2) {
+        planNotice('La maison doit conserver au moins un niveau.', 'error');
+        return;
+      }
+      const fluesCount = (project.flues ?? []).filter((f) => f.levelId === doomed.id).length;
+      const stairsCount =
+        (doomed.stairs?.length ?? 0) +
+        project.levels
+          .filter((l) => l.id !== doomed.id)
+          .reduce((n, l) => n + (l.stairs?.length ?? 0), 0);
+      const extra = [
+        fluesCount ? `${fluesCount} conduit${fluesCount > 1 ? 's' : ''}` : '',
+        stairsCount ? 'les escaliers reliés à ce niveau' : '',
+      ]
+        .filter(Boolean)
+        .join(' et ');
+      openDialog(
+        'SUPPRIMER CE NIVEAU',
+        `<h2>Supprimer « ${escapeHtml(doomed.name)} » ?</h2><p>Ce niveau, ses murs, ses pièces${extra ? ` ainsi que ${extra}` : ''} seront supprimés. Vous pourrez revenir en arrière avec Annuler.</p><div class="dialog-actions"><button type="button" class="text-button" id="cancel-delete-level">Annuler</button><button type="button" class="danger-button" id="confirm-delete-level">Supprimer ce niveau</button></div>`,
+      );
+      el('#cancel-delete-level').addEventListener('click', closeDialog);
+      el('#confirm-delete-level').addEventListener('click', () => {
+        closeDialog();
+        const current = editableProject();
+        if (!current) return;
+        const next = deleteLevel(current, doomed.id);
+        applyPlanEdit(current, next, next.levels[0].id);
+        planNotice('Niveau supprimé. Annuler le rétablit.');
+      });
     },
     onStair: (id, change) =>
       edit((level) => updateStair(level, id, change, levelAbove(app.current, level))),
@@ -329,6 +368,12 @@ export function wirePlanSelection() {
       if (target?.kind !== 'wall' || cutOffset === undefined) return;
       const offset = cutOffset;
       edit((level) => splitWall(level, target.id, offset));
+    },
+    onJoin: () => {
+      const target = selection;
+      if (target?.kind !== 'wall') return;
+      edit((level) => joinWall(level, target.id));
+      planNotice('Murs réunis.');
     },
   });
 }
@@ -430,6 +475,14 @@ export function selectionPointer(type: PlanPointerKind, at: Point2, event: Point
   }
   if (type === 'down') return startDrag(at, selection, tolerance);
   selection = pickPlan(app.viewer.level, at, tolerance, hatches());
+  if (!selection || selection.kind === 'room') {
+    const flue = pickFlueAt(at);
+    if (flue) {
+      selection = undefined;
+      selectFlueFromPlan(flue.id);
+      return true;
+    }
+  }
   const wall =
     selection?.kind === 'wall' &&
     app.viewer.level.walls.find((w) => selection?.kind === 'wall' && w.id === selection.id);
@@ -574,7 +627,12 @@ export function renderPlanSelection() {
       wall && target.kind === 'opening'
         ? wall.openings?.find((o) => o.id === target.id)
         : undefined;
-    if (wall && opening) html += dimensions(level, wall, [opening], xy);
+    if (wall && opening) {
+      html += dimensions(level, wall, [opening], xy);
+      const [sx, sy] = xy(wall.start);
+      const [ex, ey] = xy(wall.end);
+      html += `<text class="plan-wall-end-label" x="${sx}" y="${(Number(sy) - 8).toFixed(1)}">Début</text><text class="plan-wall-end-label" x="${ex}" y="${(Number(ey) - 8).toFixed(1)}">Fin</text>`;
+    }
   }
   if (placing && hover && hoverPoint) {
     if ('opening' in hover) {
@@ -594,9 +652,13 @@ export function renderPlanSelection() {
       html += `<text id="plan-ghost-message" class="plan-drag-message" x="${(Number(x) + 14).toFixed(1)}" y="${(Number(y) - 14).toFixed(1)}">${escapeHtml(hover.error)}</text>`;
     }
   }
-  if (placingStair && stairFoot) {
-    const [x, y] = xy(stairFoot);
-    html += `<circle id="plan-stair-foot" class="plan-handle" cx="${x}" cy="${y}" r="6"/>`;
+  if (placingStair && (stairFoot || (stairTyped && stairHover))) {
+    const pt = stairFoot ?? stairHover!;
+    const [x, y] = xy(pt);
+    if (stairFoot)
+      html += `<circle id="plan-stair-foot" class="plan-handle" cx="${x}" cy="${y}" r="6"/>`;
+    if (stairTyped)
+      html += `<text id="plan-stair-typed" class="wall-draft-length typed" x="${(Number(x) + 14).toFixed(1)}" y="${(Number(y) - 12).toFixed(1)}">${escapeHtml(stairTyped.replace('.', ','))} cm</text>`;
   }
   if (svg.innerHTML !== html) svg.innerHTML = html;
 }

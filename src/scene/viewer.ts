@@ -775,7 +775,9 @@ export class HouseViewer {
         `[visite] ambiance indisponible : ${error instanceof Error ? error.message : String(error)}`,
       );
     }
-    this.dimensions.forEach((mesh) => mesh.setEnabled(this.dimensionOn && mode !== 'walk'));
+    this.dimensions.forEach((mesh) =>
+      mesh.setEnabled(this.dimensionOn && mode !== 'walk' && !this.exteriorView),
+    );
     this.updateSection();
     this.updateCutaway();
     if (this.exteriorView && this.exteriorFrame) {
@@ -1220,7 +1222,9 @@ export class HouseViewer {
   }
   setDimensions(enabled: boolean) {
     this.dimensionOn = enabled;
-    this.dimensions.forEach((m) => m.setEnabled(enabled && this.mode !== 'walk'));
+    this.dimensions.forEach((m) =>
+      m.setEnabled(enabled && this.mode !== 'walk' && !this.exteriorView),
+    );
   }
   setPaused(paused: boolean) {
     this.paused = paused;

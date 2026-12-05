@@ -53,7 +53,7 @@ export function loadProject(
     p.levels.map((level) => level.id),
   );
   viewer.load(p, levelId);
-  app.solarPanel.load(p);
+  app.solarPanel.load(p, app.readOnlyLink);
   app.selectedRoom = undefined;
   el<HTMLButtonElement>('#view-exterior').hidden = !p.site;
   viewer.setLights(app.display.lights);
@@ -89,15 +89,19 @@ export function loadProject(
   el('#received-banner').hidden = !received;
   applyNavigationPreferences();
   applyQuality();
-  const removable = isImported(p.id);
+  const removable = isImported(p.id) && !app.readOnlyLink;
   el<HTMLButtonElement>('#remove-project').disabled = !removable;
-  el<HTMLButtonElement>('#rename-project').disabled = !removable || app.readOnlyLink;
+  el<HTMLButtonElement>('#rename-project').disabled = !removable;
   el('#rename-project').title = removable
     ? 'Renommer ce projet'
-    : 'Les projets fournis ne peuvent pas être renommés';
+    : app.readOnlyLink
+      ? 'Ajoutez ce projet reçu à vos projets pour le renommer'
+      : 'Les projets fournis ne peuvent pas être renommés';
   el('#remove-project').title = removable
     ? 'Supprimer ce projet de cet ordinateur'
-    : 'Les projets fournis ne peuvent pas être supprimés';
+    : app.readOnlyLink
+      ? 'Ce projet reçu n’est pas enregistré sur cet ordinateur'
+      : 'Les projets fournis ne peuvent pas être supprimés';
   renderLevelChrome();
   setMode('overview');
   // Changing level keeps the view: Extérieur, Plan, or a visit from the new level's
@@ -138,7 +142,32 @@ export function handleStairLevelChange() {
 function renderLevelChrome() {
   const level = app.viewer.level;
   el<HTMLInputElement>('#section-height').max = String(level.ceilingHeight);
-  el('#header-level').textContent = level.name;
+  const levelButton = el<HTMLButtonElement>('#header-level');
+  levelButton.textContent = level.name;
+  const multiLevel = app.current.levels.length > 1;
+  levelButton.disabled = !multiLevel;
+  levelButton.setAttribute('aria-expanded', 'false');
+  levelButton.title = multiLevel ? 'Changer d’étage' : level.name;
+  const menu = el('#header-level-menu');
+  menu.hidden = true;
+  menu.replaceChildren();
+  if (multiLevel) {
+    const sorted = [...app.current.levels].sort((a, b) => b.elevation - a.elevation);
+    for (const candidate of sorted) {
+      const item = document.createElement('button');
+      item.type = 'button';
+      item.setAttribute('role', 'menuitemradio');
+      item.setAttribute('aria-checked', String(candidate.id === level.id));
+      item.className = candidate.id === level.id ? 'active' : '';
+      item.textContent = candidate.name;
+      item.addEventListener('click', () => {
+        menu.hidden = true;
+        levelButton.setAttribute('aria-expanded', 'false');
+        if (candidate.id !== level.id) loadLevel(candidate.id);
+      });
+      menu.append(item);
+    }
+  }
   el('#room-count').textContent = String(listedRooms(level).length).padStart(2, '0');
   renderRooms();
   renderLabels();

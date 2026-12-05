@@ -47,6 +47,20 @@ test('clipboard snapshots survive source edits and paste creates fresh unlocked 
   assert.deepEqual(clipboard.paste()!.position, [3, 3]);
 });
 
+test('copyGroup and pasteGroup preserve linked group membership with fresh IDs and groupId', () => {
+  const clipboard = new FurnitureClipboard();
+  const table = createFurniture({ id: 't', kind: 'table', position: [4, 4], groupId: 'g1' });
+  const chair = createFurniture({ id: 'c', kind: 'chair', position: [4, 5], groupId: 'g1' });
+  const other = createFurniture({ id: 'o', kind: 'sofa', position: [2, 2] });
+  clipboard.copyGroup([table, chair, other], 't');
+  const pasted = clipboard.pasteGroup()!;
+  assert.equal(pasted.length, 2);
+  assert.ok(pasted[0].groupId && pasted[0].groupId !== 'g1');
+  assert.equal(pasted[0].groupId, pasted[1].groupId);
+  assert.notEqual(pasted[0].id, 't');
+  assert.notEqual(pasted[1].id, 'c');
+});
+
 test('eight chairs face a rotated table, fit physically and are one undoable change', () => {
   for (const rotation of [0, Math.PI / 2, Math.PI / 5]) {
     const table = createFurniture({ id: 'table', kind: 'table', position: [5, 4], rotation });

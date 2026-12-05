@@ -3,6 +3,7 @@ import { withUniqueRoomIds, withUniqueWallIds } from '../model/levelEdit';
 import { withStairVoids } from '../model/stairEdit';
 import { withRoomViewpoints } from '../model/roomViewpoint';
 import { savePlanProject } from './projectLibrary';
+import { prunePaintForProject } from './roomPaint';
 
 interface History {
   undo: HouseProject[];
@@ -32,7 +33,17 @@ export function applyPlanEdit(current: HouseProject, edited: HouseProject, level
     ),
   };
   savePlanProject(current, next, levelId);
+  prunePaintForProject(next);
   rememberPlanEdit(current, next);
+}
+
+/** Preserves the undo/redo stack when a project object is replaced (e.g. rename). */
+export function transferPlanHistory(before: HouseProject, after: HouseProject) {
+  const history = histories.get(before);
+  if (!history) return;
+  histories.delete(before);
+  histories.set(after, history);
+  changed();
 }
 
 export function rememberPlanEdit(current: HouseProject, next: HouseProject) {

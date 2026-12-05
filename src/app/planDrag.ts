@@ -96,8 +96,9 @@ export function moveDrag(at: Point2, event: PointerEvent, tolerance: number) {
   let walls: Wall[] = [];
   let opening: Preview['opening'];
   let stair: Stair | undefined;
+  const grid = wallGridOn() && !event.shiftKey;
   const snap = (value: number) =>
-    wallGridOn() ? Math.round(value * GRID_STEPS_PER_METRE) / GRID_STEPS_PER_METRE : value;
+    grid ? Math.round(value * GRID_STEPS_PER_METRE) / GRID_STEPS_PER_METRE : value;
   if (drag.kind === 'stair') {
     const { id, origin } = drag;
     const by: Point2 = [snap(at[0] - origin[0]), snap(at[1] - origin[1])];
@@ -137,7 +138,7 @@ export function moveDrag(at: Point2, event: PointerEvent, tolerance: number) {
     const to = snapDraftPoint(
       level.walls.filter((w) => !touching(w)),
       at,
-      { angle: false, grid: wallGridOn(), tolerance },
+      { angle: false, grid, tolerance },
     ).point;
     const follow = (p: Point2) => (p[0] === from[0] && p[1] === from[1] ? to : p);
     walls = level.walls

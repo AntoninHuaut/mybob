@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   FLOOR_DEPTH,
+  addLevelBelow,
   addLevelOnTop,
   deleteLevel,
   updateFinishes,
@@ -107,4 +108,13 @@ test('finishes take colours and the blond parquet, and an empty value is the def
   const cleared = updateFinishes(painted, { joineryColor: '', floorFinish: '' as never });
   assert.equal('finishes' in cleared, false);
   assert.throws(() => updateFinishes(project, { wallColor: 'rouge' }), /Couleur/);
+});
+
+test('addLevelBelow creates a valid basement under the ground floor while keeping level 0 at index 0', () => {
+  const { project, levelId } = addLevelBelow(house());
+  validateProject(project);
+  const basement = project.levels.find((l) => l.id === levelId)!;
+  assert.equal(basement.name, 'Sous-sol');
+  assert.equal(basement.elevation, -3);
+  assert.equal(project.levels[0].elevation, 0);
 });

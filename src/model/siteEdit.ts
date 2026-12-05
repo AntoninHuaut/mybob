@@ -235,6 +235,8 @@ export interface BoundaryChange {
   height?: number;
   /** `null` goes back to the kind's usual thickness. */
   thickness?: number | null;
+  width?: number;
+  depth?: number;
   points?: Point2[];
 }
 
@@ -246,6 +248,7 @@ export function updateBoundary(project: HouseProject, id: string, change: Bounda
   if (next.kind === 'gate' && next.points.length > 2) next.points = next.points.slice(0, 2);
   if (change.height !== undefined) next.height = change.height;
   if (change.points) next.points = change.points;
+  next.points = resize(next.points, change.width, change.depth);
   if (change.thickness === null) {
     const { thickness: _, ...rest } = next;
     next = rest;

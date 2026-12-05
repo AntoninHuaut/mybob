@@ -117,10 +117,15 @@ export class ArrangementPanel {
   private change = (event: Event) => {
     const input = event.target as HTMLInputElement;
     if (input.dataset.arrangementSelect !== undefined) {
-      const ids = this.adapter
-        .getSelectedIds()
-        .filter((id) => id !== input.dataset.arrangementSelect);
-      if (input.checked) ids.push(input.dataset.arrangementSelect);
+      const items = this.adapter.getItems();
+      const clicked = items.find((item) => item.id === input.dataset.arrangementSelect);
+      const affected = clicked?.groupId
+        ? items.filter((item) => item.groupId === clicked.groupId).map((item) => item.id)
+        : [input.dataset.arrangementSelect];
+      const affectedSet = new Set(affected);
+      const ids = this.adapter.getSelectedIds().filter((id) => !affectedSet.has(id));
+      if (input.checked) ids.push(...affected);
+      this.query('[data-arrangement-status]').textContent = '';
       this.adapter.onSelection(ids);
       this.render();
     }

@@ -369,8 +369,9 @@ test('a room floor lowers within a metre, and a wall height must clear its openi
   const back = updateRoom(lowered, room.id, { floorOffset: 0 });
   assert.equal('floorOffset' in back.rooms.find((r) => r.id === room.id)!, false);
   assert.throws(() => updateRoom(level, room.id, { floorOffset: -1.5 }), /100 cm/);
-  const raised = setWallHeight(level, 'wall-5', 3.2);
-  assert.equal(raised.walls.find((w) => w.id === 'wall-5')!.height, 3.2);
-  assert.equal('height' in setWallHeight(raised, 'wall-5', undefined).walls[4], false);
+  const loweredWall = setWallHeight(level, 'wall-5', 2.2);
+  assert.equal(loweredWall.walls.find((w) => w.id === 'wall-5')!.height, 2.2);
+  assert.equal('height' in setWallHeight(loweredWall, 'wall-5', undefined).walls[4], false);
+  assert.throws(() => setWallHeight(level, 'wall-5', 3.2), /plafond/);
   assert.throws(() => setWallHeight(level, 'wall-5', 1.9), /ouverture/);
 });

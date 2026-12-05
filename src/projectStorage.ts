@@ -85,3 +85,12 @@ export function quarantineExport(storage: Storage, key: string): string {
   });
   return JSON.stringify(entries, null, 2);
 }
+
+/** Removes all quarantined entries once the user has backed them up or discarded them. */
+export function clearQuarantine(storage: Storage, key: string): void {
+  try {
+    storage.removeItem(key + QUARANTINE_SUFFIX);
+  } catch {
+    /* Storage removal failure should not break the UI. */
+  }
+}

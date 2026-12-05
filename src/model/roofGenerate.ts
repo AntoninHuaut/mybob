@@ -36,18 +36,19 @@ import type {
   SiteRoof,
 } from './types';
 
-export type RoofType = 'gable' | 'hip' | 'shed';
+export type RoofType = 'gable' | 'hip' | 'shed' | 'flat';
 export type RidgeAxis = 'x' | 'z';
 
 export const ROOF_TYPES: Record<RoofType, string> = {
   gable: '2 pans',
   hip: '4 pans',
   shed: '1 pan',
+  flat: 'Toit plat',
 };
 
 export interface RoofSettings {
   type: RoofType;
-  /** Pitch of every slope, in degrees. */
+  /** Pitch of every slope, in degrees (0 for flat roofs). */
   pitch: number;
   /** Ridge of the main wing; `auto` follows its long side, or the side its first wing joins. */
   ridge: RidgeAxis | 'auto';
@@ -57,6 +58,8 @@ export interface RoofSettings {
   gableOverhang?: number;
   /** From the covering's top to the attic ceiling under it, square to the slope, in metres. */
   thickness?: number;
+  /** For `shed`: flips the high side to the opposite edge of the plan. */
+  shedFlipped?: boolean;
   /** A free end that differs from `type`: a gable on a hipped roof, a hip on a gabled one. */
   ends?: Partial<Record<string, 'gable' | 'hip'>>;
 }
@@ -191,6 +194,7 @@ function wingRoof(
   ends: [End, End],
   eaveOverhang: number,
   endOverhang: [number, number],
+  shedFlipped = false,
 ): SiteRoof {
   const [u0, u1, v0, v1] = axis === 'x' ? [r.x0, r.x1, r.z0, r.z1] : [r.z0, r.z1, r.x0, r.x1];
   const point = (u: number, v: number, y: number): [number, number, number] =>
@@ -211,19 +215,41 @@ function wingRoof(
   const [coverStart, coverEnd] = [u0 - endOverhang[0], u1 + endOverhang[1]];
   const [near, far] = [v0 - eaveOverhang, v1 + eaveOverhang];
   const low = eave - eaveOverhang * slope;
-  if (type === 'shed') {
-    // The high side is the top or left side of the plan.
-    const top = eave + (v1 - v0) * slope;
-    const [a, b, c, d] = [at(u0, v0, top), at(u1, v0, top), at(u1, v1, eave), at(u0, v1, eave)];
-    const [a0, b0] = [at(u0, v0, eave), at(u1, v0, eave)];
-    const high = top + eaveOverhang * slope;
+  if (type === 'flat') {
     faces.push([
-      at(coverStart, near, high),
-      at(coverEnd, near, high),
-      at(coverEnd, far, low),
-      at(coverStart, far, low),
+      at(coverStart, near, eave),
+      at(coverEnd, near, eave),
+      at(coverEnd, far, eave),
+      at(coverStart, far, eave),
     ]);
-    gables.push([a0, b0, b, a], [d, a0, a], [c, b, b0]);
+    return { id, vertices, faces };
+  }
+  if (type === 'shed') {
+    const top = eave + (v1 - v0) * slope;
+    const high = top + eaveOverhang * slope;
+    if (!shedFlipped) {
+      // The high side is the top or left side of the plan.
+      const [a, b, c, d] = [at(u0, v0, top), at(u1, v0, top), at(u1, v1, eave), at(u0, v1, eave)];
+      const [a0, b0] = [at(u0, v0, eave), at(u1, v0, eave)];
+      faces.push([
+        at(coverStart, near, high),
+        at(coverEnd, near, high),
+        at(coverEnd, far, low),
+        at(coverStart, far, low),
+      ]);
+      gables.push([a0, b0, b, a], [d, a0, a], [c, b, b0]);
+    } else {
+      // Flipped: the high side is the bottom or right side of the plan.
+      const [a, b, c, d] = [at(u0, v0, eave), at(u1, v0, eave), at(u1, v1, top), at(u0, v1, top)];
+      const [c0, d0] = [at(u1, v1, eave), at(u0, v1, eave)];
+      faces.push([
+        at(coverStart, near, low),
+        at(coverEnd, near, low),
+        at(coverEnd, far, high),
+        at(coverStart, far, high),
+      ]);
+      gables.push([d0, c0, c, d], [a, d0, d], [b, c, c0]);
+    }
     return { id, vertices, faces, gables };
   }
   const half = (v1 - v0) / 2;
@@ -267,16 +293,28 @@ export function roofEnds(outline: Point2[], settings: RoofSettings): RoofEnd[] {
 }
 
 function buildWings(outline: Point2[], settings: RoofSettings, listed?: RoofEnd[]): SiteRoof[] {
-  if (!(settings.pitch >= 5 && settings.pitch <= 60))
+  const flat = settings.type === 'flat';
+  if (!flat && !(settings.pitch >= 5 && settings.pitch <= 60))
     throw new Error('La pente doit être comprise entre 5 et 60°.');
   if (!(settings.eave > 0)) throw new Error('La hauteur de l’égout doit être positive.');
   const { eaveOverhang = 0, gableOverhang = 0 } = settings;
   if (![eaveOverhang, gableOverhang].every((size) => Number.isFinite(size) && size >= 0))
     throw new Error('Le débord de toit doit être positif ou nul.');
-  const slope = Math.tan((settings.pitch * Math.PI) / 180);
+  const slope = flat ? 0 : Math.tan((settings.pitch * Math.PI) / 180);
   if (eaveOverhang * slope > settings.eave)
     throw new Error('Le débord côté gouttière doit rester au-dessus du sol.');
   const rects = splitIntoRectangles(outline);
+  if (flat) {
+    // Flat roofs build one horizontal quad per wing; single rectangles keep overhangs.
+    const oh = rects.length === 1 ? eaveOverhang : 0;
+    const goh = rects.length === 1 ? gableOverhang : 0;
+    return rects.map((r, n) =>
+      wingRoof(`${ROOF_ID}-${n + 1}`, r, 'x', 'flat', 0, settings.eave, ['gable', 'gable'], oh, [
+        goh,
+        goh,
+      ]),
+    );
+  }
   if (settings.type === 'shed' && rects.length > 1)
     throw new Error('Un toit à 1 pan se pose sur un contour rectangulaire.');
   const [main] = rects;
@@ -369,6 +407,7 @@ function buildWings(outline: Point2[], settings: RoofSettings, listed?: RoofEnd[
         wingEnds,
         eaveOverhang,
         endOverhang,
+        settings.shedFlipped,
       ),
     );
   }
@@ -451,25 +490,32 @@ export function inferRoofSettings(
     }),
   );
   const type: RoofType =
-    directions.size === 1
-      ? 'shed'
-      : [...directions].some((d) => Math.abs(d) === 2) &&
-          [...directions].some((d) => Math.abs(d) === 1)
-        ? 'hip'
-        : 'gable';
-  const ends = generated && type !== 'shed' ? readEnds(roofs, type) : undefined;
+    sloped.length === 0
+      ? 'flat'
+      : directions.size === 1
+        ? 'shed'
+        : [...directions].some((d) => Math.abs(d) === 2) &&
+            [...directions].some((d) => Math.abs(d) === 1)
+          ? 'hip'
+          : 'gable';
+  if (type === 'flat') pitch = 0;
+  const ends = generated && type !== 'shed' && type !== 'flat' ? readEnds(roofs, type) : undefined;
   const peak = Math.max(...main.vertices.map((v) => v[1]));
   const high = main.vertices.filter((v) => peak - v[1] < 1e-3);
   const [first, last] = [high[0], high.at(-1)!];
   const plane = sloped[0] && facePlane(sloped[0].map((i) => main.vertices[i]));
   const ridge: RidgeAxis =
-    generated && plane
-      ? Math.abs(plane.cz) > Math.abs(plane.cx)
-        ? 'x'
-        : 'z'
-      : Math.abs(last[0] - first[0]) >= Math.abs(last[2] - first[2])
-        ? 'x'
-        : 'z';
+    type === 'flat'
+      ? 'x'
+      : generated && plane
+        ? Math.abs(plane.cz) > Math.abs(plane.cx)
+          ? 'x'
+          : 'z'
+        : Math.abs(last[0] - first[0]) >= Math.abs(last[2] - first[2])
+          ? 'x'
+          : 'z';
+  const shedFlipped =
+    type === 'shed' && plane ? (ridge === 'x' ? plane.cz > 0 : plane.cx > 0) : undefined;
   let eaveOverhang = 0;
   let gableOverhang = 0;
   const round = (value: number) => Math.round(value * 1e9) / 1e9;
@@ -497,7 +543,15 @@ export function inferRoofSettings(
     if (type !== 'hip' || main.gables?.length) gableOverhang = excess(ridge);
     eave = round(eave + eaveOverhang * Math.tan((pitch * Math.PI) / 180));
   }
-  return read({ type, pitch: round(pitch), ridge, eave, eaveOverhang, gableOverhang });
+  return read({
+    type,
+    pitch: round(pitch),
+    ridge,
+    eave,
+    eaveOverhang,
+    gableOverhang,
+    ...(shedFlipped ? { shedFlipped: true } : {}),
+  });
 }
 
 /** An eave below the top level's ceiling slopes that ceiling; at or above it, it stays flat. */
@@ -513,6 +567,7 @@ export function deriveCeilingSlopes(
   roofs: SiteRoof[],
   settings: RoofSettings,
 ): CeilingSlope[] {
+  if (settings.type === 'flat') return [];
   return rawCeilingSlopes(level, roofs, settings).map(clearOfFloor);
 }
 
@@ -934,8 +989,26 @@ function houseBoundary(project: HouseProject): Point2[] {
 
 export function deleteRoof(project: HouseProject): HouseProject {
   if (!project.site?.roofs) return project;
-  const { roofs: _, ...site } = project.site;
-  return { ...project, site };
+  let cleaned = project;
+  const dormers = project.site.roofs.flatMap((r) => r.dormers ?? []);
+  for (const dormer of dormers) {
+    try {
+      cleaned = removeDormer(cleaned, dormer.id);
+    } catch {
+      /* Continue removing the roof even if a dormer wall was edited manually. */
+    }
+  }
+  const top = topLevel(cleaned);
+  const { roofs: _, ...site } = cleaned.site!;
+  return {
+    ...cleaned,
+    site,
+    levels: cleaned.levels.map((level) => {
+      if (level.id !== top.id || !level.ceilingSlopes) return level;
+      const { ceilingSlopes: __, ...rest } = level;
+      return rest;
+    }),
+  };
 }
 
 function withWindow(project: HouseProject, window: RoofWindow, without?: string): HouseProject {

@@ -68,7 +68,13 @@ export async function exportSceneImage(
       [
         options.levelName,
         options.variantName,
-        viewer.mode === 'plan' ? 'Plan' : viewer.mode === 'walk' ? 'Visite' : 'Vue 3D',
+        viewer.exteriorView
+          ? 'Extérieur'
+          : viewer.mode === 'plan'
+            ? 'Plan'
+            : viewer.mode === 'walk'
+              ? 'Visite'
+              : 'Vue 3D',
       ]
         .filter(Boolean)
         .join(' · '),
@@ -103,7 +109,7 @@ export async function exportSceneImage(
     context.fillText(text, x - width / 2 + 8, y + 5 + header);
     return { x: x - width / 2, y: y - 12, width, height: 24 };
   };
-  if (options.dimensions && viewer.mode !== 'walk') {
+  if (options.dimensions && viewer.mode !== 'walk' && !viewer.exteriorView) {
     const b = bounds(viewer.level.outline);
     for (const [point, value] of [
       [[b.center[0], b.maxZ + 0.6], b.width],
@@ -129,7 +135,7 @@ export async function exportSceneImage(
       const p = project(stairMarker(stair).label, 0.04);
       if (p.visible) obstacles.push(tag(STAIR_UP, p.x, p.y));
     }
-  if (options.labels && viewer.mode !== 'walk') {
+  if (options.labels && viewer.mode !== 'walk' && !viewer.exteriorView) {
     context.font = '600 13px sans-serif';
     const texts = new Map<string, string>();
     const boxes: LabelBox[] = viewer.level.rooms.flatMap((room) => {

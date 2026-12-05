@@ -17,17 +17,24 @@ import {
   getBuildingPlacementIssues,
   placementLevel,
 } from '../furniture/placement';
-import { flipAgainstPartition, moveFurnitureToRoom, partitionBehind } from '../furniture/roomMove';
+import {
+  flipAgainstPartition,
+  moveFurnitureBetweenLevels,
+  moveFurnitureToRoom,
+  partitionBehind,
+} from '../furniture/roomMove';
 import {
   applyFurnitureTransform,
   constrainGroupDrag,
   linkFurniture,
+  removeFurnitureItem,
   unlinkFurniture,
 } from '../furniture/groups';
 import { closeDialog, el, openDialog, pauseForDialog, toast } from './dom';
 import { setDisabled, setHidden, setText, setTitle } from '../ui/domWrites';
 import { app, READ_ONLY_TOAST } from './state';
 import { setMode, setSidebar, syncDisplayControls } from './viewChrome';
+import { loadLevel } from './projectView';
 import { scheduleLinkHashUpdate } from './shareLinkSync';
 import { planSelectionKey } from './planSelection';
 
@@ -84,9 +91,10 @@ export function furnitureLabelObstacles(
 export function setLayoutStatus(
   message = 'Aménagement sauvegardé sur cet ordinateur',
   unsaved = false,
+  label?: string,
 ) {
   const status = el('#layout-status');
-  status.textContent = unsaved ? 'Non sauvegardé' : 'Sauvegardé';
+  status.textContent = label ?? (unsaved ? 'Non sauvegardé' : 'Sauvegardé');
   status.title = message;
   status.setAttribute('aria-label', message);
   status.classList.toggle('unsaved', unsaved);
@@ -104,6 +112,14 @@ function persistFurniture() {
 }
 
 function refreshLayoutStatus() {
+  if (app.readOnlyLink) {
+    setLayoutStatus(
+      'Projet reçu en lecture seule · ajoutez-le à vos projets pour enregistrer',
+      false,
+      'Lecture seule',
+    );
+    return;
+  }
   setLayoutStatus(
     app.layoutSession.hasUnsaved
       ? 'Des modifications restent en mémoire dans cette session · exportez les projets concernés avant de fermer'
@@ -171,6 +187,11 @@ function commitFurniture(items: FurnitureItem[]): boolean {
         previous.height !== item.height ||
         (previous.elevation ?? 0) !== (item.elevation ?? 0) ||
         JSON.stringify(previous.sofa) !== JSON.stringify(item.sofa) ||
+        JSON.stringify(previous.dressing) !== JSON.stringify(item.dressing) ||
+        JSON.stringify(previous.kitchen) !== JSON.stringify(item.kitchen) ||
+        (previous.showerTray ?? 0.06) !== (item.showerTray ?? 0.06) ||
+        JSON.stringify(previous.showerPanels) !== JSON.stringify(item.showerPanels) ||
+        JSON.stringify(previous.showerPanelSpans) !== JSON.stringify(item.showerPanelSpans) ||
         previous.rotation !== item.rotation ||
         previous.position[0] !== item.position[0] ||
         previous.position[1] !== item.position[1];
@@ -206,30 +227,49 @@ function rotateSelectedFurniture(degrees: number) {
 }
 
 function duplicateFurniture(id: string) {
-  const item = currentFurniture().find((candidate) => candidate.id === id);
-  if (!item) return;
+  const items = currentFurniture();
+  if (!items.some((candidate) => candidate.id === id)) return;
   const clipboard = new FurnitureClipboard();
-  clipboard.copy(item);
-  placeFurnitureCopy(clipboard.paste()!);
+  clipboard.copyGroup(items, id);
+  const copies = clipboard.pasteGroup();
+  if (copies) placeFurnitureCopies(copies);
 }
 
-function placeFurnitureCopy(copy: FurnitureItem) {
+function placeFurnitureCopies(copies: FurnitureItem[]) {
+  const anchor = copies[0];
   const level = furnitureLevel();
-  const room = level.rooms.find((room) => pointInPolygon(copy.position, room.polygon));
+  const room = level.rooms.find((r) => pointInPolygon(anchor.position, r.polygon));
+  const shifted = (placedAnchor: FurnitureItem, member: FurnitureItem): FurnitureItem => ({
+    ...member,
+    position: [
+      member.position[0] + placedAnchor.position[0] - anchor.position[0],
+      member.position[1] + placedAnchor.position[1] - anchor.position[1],
+    ],
+  });
+  const setFits = (placedAnchor: FurnitureItem) =>
+    copies.every(
+      (member) => !getBuildingPlacementIssues(shifted(placedAnchor, member), level).length,
+    );
   const placed = findFurniturePlacement(
-    { ...copy, position: [copy.position[0] + 0.2, copy.position[1] + 0.2] },
+    { ...anchor, position: [anchor.position[0] + 0.2, anchor.position[1] + 0.2] },
     level,
     currentFurniture(),
     room,
+    copies.length > 1 ? setFits : undefined,
   );
   if (!placed) {
-    toast('Pas de place libre pour la copie dans cette pièce.');
+    toast(
+      copies.length > 1
+        ? 'Pas de place libre pour copier tout l’ensemble dans cette pièce.'
+        : 'Pas de place libre pour la copie dans cette pièce.',
+    );
     return;
   }
-  if (commitFurniture([...currentFurniture(), placed])) selectFurniture(placed.id);
+  const placedAll = copies.map((member) => shifted(placed, member));
+  if (commitFurniture([...currentFurniture(), ...placedAll])) selectFurniture(placedAll[0].id);
 }
 
-/** « Déplacer vers… »: one undoable move into another room, dimensions untouched. */
+/** « Déplacer vers… »: moves a piece (and its linked group) into another room or level. */
 function openMoveToRoom(id: string) {
   if (app.readOnlyLink) {
     toast(READ_ONLY_TOAST);
@@ -238,24 +278,31 @@ function openMoveToRoom(id: string) {
   const item = currentFurniture().find((candidate) => candidate.id === id);
   if (!item) return;
   const level = furnitureLevel();
-  const rooms = level.rooms;
+  const currentRoom = level.rooms.find((room) => pointInPolygon(item.position, room.polygon));
   const partition = partitionBehind(item, level);
+  const levels = app.current.levels;
+  const multiLevel = levels.length > 1;
+  const roomsHtml = levels
+    .map((lvl) => {
+      const walkable = lvl.rooms.filter((r) => r.kind !== 'unused');
+      if (!walkable.length) return '';
+      const heading = multiLevel ? `<h3 class="move-level-heading">${esc(lvl.name)}</h3>` : '';
+      const buttons = walkable
+        .map((room) => {
+          const isCurrent = lvl.id === level.id && room.id === currentRoom?.id;
+          return `<button type="button" class="move-room" data-move-level="${esc(lvl.id)}" data-move-room="${esc(room.id)}"${isCurrent ? ' disabled title="Le meuble est déjà dans cette pièce"' : ''}>${esc(room.name)}${isCurrent ? ' (pièce actuelle)' : ''}</button>`;
+        })
+        .join('');
+      return `${heading}<div class="move-room-list" role="group" aria-label="Pièces de ${esc(lvl.name)}">${buttons}</div>`;
+    })
+    .join('');
   openDialog(
     'Déplacer le meuble',
     `<h2>Déplacer « ${esc(item.name)} » vers…</h2><p>Le meuble garde ses dimensions et prend la place libre de la pièce la plus proche de sa position actuelle. Un meuble lié emmène son ensemble. Vous pouvez aussi le glisser directement dans une autre pièce.</p>${
       partition
         ? '<button type="button" id="flip-partition" class="move-room">Retourner contre l’autre face de la cloison</button>'
         : ''
-    }${
-      rooms.length
-        ? `<div class="move-room-list" role="group" aria-label="Pièces du niveau">${rooms
-            .map(
-              (room) =>
-                `<button type="button" class="move-room" data-move-room="${esc(room.id)}">${esc(room.name)}</button>`,
-            )
-            .join('')}</div>`
-        : '<p>Ce niveau ne décrit aucune pièce.</p>'
-    }<p id="move-room-status" role="status"></p><div class="furniture-dialog-footer"><button type="button" id="cancel-move-room" class="text-button">Annuler</button></div>`,
+    }${roomsHtml ? `<div id="move-room-lists">${roomsHtml}</div>` : '<p>Cette maison ne décrit aucune pièce.</p>'}<p id="move-room-status" role="status"></p><div class="furniture-dialog-footer"><button type="button" id="cancel-move-room" class="text-button">Annuler</button></div>`,
   );
   el('#cancel-move-room').addEventListener('click', closeDialog);
   document.querySelector('#flip-partition')?.addEventListener('click', () => {
@@ -269,20 +316,59 @@ function openMoveToRoom(id: string) {
     selectFurniture(id);
     toast('Meuble retourné contre l’autre face de la cloison. Annulez avec Ctrl Z.');
   });
-  // The list is rebuilt with each dialog, so its listener never piles up.
-  document.querySelector('.move-room-list')?.addEventListener('click', (event) => {
-    const button = (event.target as HTMLElement).closest<HTMLElement>('[data-move-room]');
-    if (!button) return;
-    const room = rooms.find((candidate) => candidate.id === button.dataset.moveRoom);
-    const result = moveFurnitureToRoom(currentFurniture(), level, id, button.dataset.moveRoom!);
+  // The list container is freshly built per dialog, so its listener never piles up.
+  document.querySelector('#move-room-lists')?.addEventListener('click', (event) => {
+    const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-move-room]');
+    if (!button || button.disabled) return;
+    const targetLevelId = button.dataset.moveLevel ?? level.id;
+    const targetRoomId = button.dataset.moveRoom!;
+    if (targetLevelId === level.id) {
+      const room = level.rooms.find((candidate) => candidate.id === targetRoomId);
+      const result = moveFurnitureToRoom(currentFurniture(), level, id, targetRoomId);
+      if (!result.ok) {
+        el('#move-room-status').textContent = result.reason;
+        return;
+      }
+      if (!commitFurniture(result.items)) return;
+      closeDialog();
+      selectFurniture(id);
+      toast(`Meuble déplacé dans « ${room?.name ?? 'cette pièce'} ». Annulez avec Ctrl Z.`);
+      return;
+    }
+    if (furnitureStale()) return;
+    const destLevel = levels.find((candidate) => candidate.id === targetLevelId);
+    if (!destLevel) return;
+    const destPlacement = placementLevel(app.current, destLevel);
+    const destItems = app.layoutSession.load(app.current.id, destLevel.id);
+    const result = moveFurnitureBetweenLevels(
+      currentFurniture(),
+      destItems,
+      destPlacement,
+      id,
+      targetRoomId,
+    );
     if (!result.ok) {
       el('#move-room-status').textContent = result.reason;
       return;
     }
-    if (!commitFurniture(result.items)) return;
+    try {
+      app.layoutSession.save(app.current.id, destLevel.id, result.targetItems);
+      const destKey = JSON.stringify([
+        app.current.id,
+        app.layoutSession.active(app.current.id).id,
+        destLevel.id,
+      ]);
+      furnitureHistories.delete(destKey);
+    } catch (error) {
+      el('#move-room-status').textContent = userMessage(error, 'Sauvegarde indisponible.');
+      return;
+    }
+    if (!commitFurniture(result.sourceItems)) return;
+    const room = destLevel.rooms.find((candidate) => candidate.id === targetRoomId);
     closeDialog();
+    loadLevel(destLevel.id);
     selectFurniture(id);
-    toast(`Meuble déplacé dans « ${room?.name ?? 'cette pièce'} ». Annulez avec Ctrl Z.`);
+    toast(`Meuble déplacé au niveau « ${destLevel.name} » (${room?.name ?? 'pièce cible'}).`);
   });
 }
 
@@ -350,17 +436,28 @@ export function updateFurnitureContext() {
       ? furnitureContextMembers.map((member) => member.name).join(' + ')
       : item.name,
   );
+  const groupLocked = item.locked || furnitureContextMembers.some((member) => member.locked);
   toolbar
     .querySelectorAll<HTMLButtonElement>('[data-rotate-selected]')
-    .forEach((button) => setDisabled(button, item.locked));
+    .forEach((button) => setDisabled(button, groupLocked));
   setDisabled(el<HTMLButtonElement>('#undo-selected-furniture'), !furnitureHistory.canUndo);
   setDisabled(el<HTMLButtonElement>('#redo-selected-furniture'), !furnitureHistory.canRedo);
   setHidden(el('#table-chairs'), item.kind !== 'table');
-  setDisabled(
-    el<HTMLButtonElement>('#move-selected-furniture'),
-    item.locked || furnitureContextMembers.some((member) => member.locked),
+  setDisabled(el<HTMLButtonElement>('#move-selected-furniture'), groupLocked);
+  const delBtn = el<HTMLButtonElement>('#delete-selected-furniture');
+  setDisabled(delBtn, item.locked);
+  setTitle(
+    delBtn,
+    item.locked ? 'Meuble verrouillé : déverrouillez-le pour le retirer' : 'Retirer le meuble',
   );
   setHidden(toolbar, false);
+}
+
+/** Clears the current furniture selection; returns true if a piece was selected. */
+export function clearSelectedFurniture(): boolean {
+  if (!selectedFurnitureId) return false;
+  selectFurniture(undefined);
+  return true;
 }
 
 export function selectFurniture(id: string | undefined) {
@@ -608,7 +705,13 @@ export function wireFurnitureToolbar() {
   });
   el('#delete-selected-furniture').addEventListener('click', () => {
     if (!selectedFurnitureId) return;
-    if (commitFurniture(currentFurniture().filter((item) => item.id !== selectedFurnitureId)))
+    const item = currentFurniture().find((candidate) => candidate.id === selectedFurnitureId);
+    if (!item) return;
+    if (item.locked) {
+      toast(`« ${item.name} » est verrouillé. Déverrouillez-le pour le supprimer.`);
+      return;
+    }
+    if (commitFurniture(removeFurnitureItem(currentFurniture(), item.id)))
       toast('Meuble retiré. Annulez depuis Meubles ou avec Ctrl Z.');
   });
   document
@@ -679,7 +782,7 @@ function handleFurnitureKey(event: KeyboardEvent) {
       if (copy) {
         event.preventDefault();
         event.stopImmediatePropagation();
-        placeFurnitureCopy(copy);
+        placeFurnitureCopies([copy]);
         return;
       }
     }
@@ -693,10 +796,6 @@ function handleFurnitureKey(event: KeyboardEvent) {
     if (changed) syncFurniture();
     return;
   }
-  if (event.code === 'Escape') {
-    selectFurniture(undefined);
-    return;
-  }
   if (viewer.mode === 'walk' || viewer.exteriorView) return;
   const item = currentFurniture().find((candidate) => candidate.id === selectedFurnitureId);
   if (!item) return;
@@ -706,7 +805,7 @@ function handleFurnitureKey(event: KeyboardEvent) {
     if (item.locked) {
       if (!event.repeat)
         toast(`« ${item.name} » est verrouillé. Déverrouillez-le pour le supprimer.`);
-    } else commitFurniture(currentFurniture().filter((candidate) => candidate.id !== item.id));
+    } else commitFurniture(removeFurnitureItem(currentFurniture(), item.id));
     return;
   }
   if (

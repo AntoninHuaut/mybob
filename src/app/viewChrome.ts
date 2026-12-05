@@ -44,11 +44,18 @@ export function setSidebar(open: boolean) {
 }
 
 export function setNavigationPanel(open: boolean) {
-  const focusInside = el('#navigation-panel').contains(document.activeElement);
-  el('#navigation-panel').hidden = !open;
+  const panel = el('#navigation-panel');
+  const focusInside = panel.contains(document.activeElement);
+  panel.hidden = !open;
   el('#tool-navigation').setAttribute('aria-expanded', String(open));
-  if (open) el('#go-to').focus({ preventScroll: true });
-  else if (focusInside) el('#tool-navigation').focus({ preventScroll: true });
+  if (open) {
+    const first = panel.querySelector<HTMLElement>(
+      'button:not(:disabled), input:not(:disabled), select:not(:disabled)',
+    );
+    first?.focus({ preventScroll: true });
+  } else if (focusInside) {
+    el('#tool-navigation').focus({ preventScroll: true });
+  }
 }
 
 export function syncDisplayControls() {
@@ -69,7 +76,29 @@ export function syncDisplayControls() {
     !display.labels ||
     measuring ||
     viewer.goToMode;
-  el<HTMLButtonElement>('#go-to').disabled = viewer.mode === 'walk';
+  const overviewInterior = viewer.mode === 'overview' && !viewer.exteriorView;
+  const walkOrExterior = viewer.mode === 'walk' || viewer.exteriorView;
+  el<HTMLButtonElement>('#go-to').disabled = walkOrExterior;
+  el('#go-to').title = walkOrExterior
+    ? 'Disponible en Vue 3D ou en Plan'
+    : 'Choisir un point libre du sol pour entrer en visite';
+  const wallDisplay = el<HTMLSelectElement>('#wall-display');
+  wallDisplay.disabled = !overviewInterior;
+  wallDisplay.title = overviewInterior
+    ? 'Affichage des murs en Vue 3D'
+    : 'Réglage actif en Vue 3D intérieure uniquement';
+  const sectionEnable = el<HTMLInputElement>('#section-enable');
+  sectionEnable.disabled = walkOrExterior;
+  sectionEnable.title = walkOrExterior
+    ? 'Indisponible en Visite ou en Extérieur'
+    : 'Couper les murs à la hauteur choisie';
+  el<HTMLInputElement>('#section-height').disabled = walkOrExterior || !sectionEnable.checked;
+  const lightsBtn = el<HTMLButtonElement>('#tool-lights');
+  lightsBtn.disabled = viewer.mode === 'plan';
+  lightsBtn.title =
+    viewer.mode === 'plan'
+      ? 'Le mode Plan utilise un éclairage neutre'
+      : 'Allumer les éclairages intérieurs';
   setFurnitureView(
     furnitureViewState({
       mode: viewer.mode,
@@ -83,9 +112,23 @@ export function syncDisplayControls() {
   activeButton('#tool-measure', measuring);
   activeButton('#tool-labels', display.labels);
   activeButton('#tool-circulation', display.circulation);
+  const toolTitles: Record<string, string> = {
+    'tool-measure': 'Mesurer une distance au sol',
+    'tool-labels': 'Afficher les noms des pièces',
+    'tool-dimensions': 'Afficher les dimensions extérieures',
+    'tool-circulation': 'Repérer l’espace de circulation autour des meubles clés',
+  };
   for (const id of ['tool-measure', 'tool-labels', 'tool-dimensions', 'tool-circulation']) {
-    el<HTMLButtonElement>(`#${id}`).disabled =
-      viewer.mode === 'walk' || viewer.exteriorView || (measuring && id === 'tool-labels');
+    const button = el<HTMLButtonElement>(`#${id}`);
+    const disabled = walkOrExterior || (measuring && id === 'tool-labels');
+    button.disabled = disabled;
+    button.title = disabled
+      ? viewer.mode === 'walk'
+        ? `${toolTitles[id]} (indisponible en Visite)`
+        : viewer.exteriorView
+          ? `${toolTitles[id]} (indisponible en Extérieur)`
+          : `${toolTitles[id]} (masqué pendant une mesure)`
+      : toolTitles[id];
   }
 }
 
@@ -150,12 +193,13 @@ export function syncViewChrome() {
     el('#view-eyebrow').textContent = 'LA MAISON SUR SON TERRAIN';
     el('#view-title').textContent = 'Extérieur';
     el('#view-subtitle').textContent =
-      'Toiture, façades et jardin. Les approximations figurent dans Plans & précision.';
+      'Toiture, façades et jardin. Les approximations figurent dans Plans et précision.';
   }
   syncDisplayControls();
   app.measureBar.hide();
-  el('#width-label').hidden = !display.dimensions || next === 'walk';
-  el('#depth-label').hidden = !display.dimensions || next === 'walk';
+  const showDims = display.dimensions && next !== 'walk' && !viewer.exteriorView;
+  el('#width-label').hidden = !showDims;
+  el('#depth-label').hidden = !showDims;
   el('#door-prompt').hidden = true;
   el('#stair-prompt').hidden = true;
   el('#furniture-edit-prompt').hidden = true;

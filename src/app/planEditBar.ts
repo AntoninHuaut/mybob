@@ -6,7 +6,7 @@ import { planHint, planHintHtml, siteHint, type PlanNotice, type PlanTool } from
 import { activeButton, el, toast } from './dom';
 import { fluePointer, flueToolActive, setFlueTool, syncFlueEditing } from './flueEditing';
 import { planHistory, restorePlanEdit } from './planHistory';
-import { findProject, isImported } from './projectLibrary';
+import { findProject, isImported, promptDuplicateDemo } from './projectLibrary';
 import {
   placingOpening,
   placingStairOn,
@@ -75,12 +75,21 @@ export function closePlanEditBar() {
 }
 
 export function togglePlanEditBar() {
-  if (!editableProject()) {
-    toast(
-      app.readOnlyLink
-        ? 'Ajoutez ce projet à vos projets pour modifier son plan.'
-        : 'Les exemples fournis ne se modifient pas. Créez une nouvelle maison ou importez la vôtre.',
-    );
+  const owned = !app.readOnlyLink && isImported(app.current.id);
+  if (!owned) {
+    if (app.readOnlyLink) toast('Ajoutez ce projet à vos projets pour modifier son plan.');
+    else
+      promptDuplicateDemo('plan', () => {
+        open = true;
+        closeSiteEdit();
+        app.viewer.setMode('plan');
+      });
+    return;
+  }
+  if (app.viewer.mode !== 'plan') {
+    open = true;
+    closeSiteEdit();
+    app.viewer.setMode('plan');
     return;
   }
   open = !open;
@@ -261,7 +270,7 @@ function syncPlanReserve(editing: boolean) {
 
 export function syncPlanEditBar() {
   const project = editableProject();
-  el('#tool-plan-edit').hidden = app.viewer.mode !== 'plan';
+  el('#tool-plan-edit').hidden = app.viewer.mode === 'walk';
   activeButton('#tool-plan-edit', !!project && open);
   el('#plan-edit-bar').hidden = !project || !open;
   el('#viewport').classList.toggle('plan-editing', !!project && (open || siteEditOpen()));

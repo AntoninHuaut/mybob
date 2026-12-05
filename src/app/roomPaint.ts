@@ -4,6 +4,7 @@ import {
   DEFAULT_PLASTER_COLOR,
   PAINT_COLOR,
   parsePaintOverrides,
+  prunePaintOverrides,
   wallFacePaint,
   withPaint,
   type PaintOverrides,
@@ -33,6 +34,20 @@ function readPaint(projectId: string): PaintOverrides {
 /** A project as painted in this browser. */
 export function paintedProject(project: HouseProject): HouseProject {
   return withPaint(project, readPaint(project.id));
+}
+
+/** Removes stale local paint entries after a plan edit deletes rooms or walls. */
+export function prunePaintForProject(project: HouseProject) {
+  const raw = localStorage.getItem(paintStorageKey(project.id));
+  if (!raw) return;
+  const pruned = prunePaintOverrides(project, readPaint(project.id));
+  try {
+    if (Object.keys(pruned).length)
+      localStorage.setItem(paintStorageKey(project.id), JSON.stringify(pruned));
+    else localStorage.removeItem(paintStorageKey(project.id));
+  } catch {
+    /* Non-fatal: withPaint also ignores missing wall IDs. */
+  }
 }
 
 /**
