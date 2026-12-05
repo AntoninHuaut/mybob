@@ -7,7 +7,14 @@ import {
   polygonsOverlap,
   wallSections,
 } from '../model/geometry';
-import { footprint, footprintParts, localToWorld, type FurnitureItem } from './model';
+import {
+  dressingBounds,
+  dressingPlacements,
+  footprint,
+  footprintParts,
+  localToWorld,
+  type FurnitureItem,
+} from './model';
 import { lowestCeiling } from '../model/ceiling';
 
 export { polygonsOverlap };
@@ -133,6 +140,89 @@ export function wallSolids(level: Level) {
   });
 }
 
+interface SolidVolume {
+  polygon: Point2[];
+  bottom: number;
+  top: number;
+}
+
+/**
+ * Actual 3D solid sub-volumes of a piece (heights relative to the piece's base): a kitchen
+ * separates its low worktop runs from tall oven/fridge columns and optional wall units so
+ * backsplashes, hoods or windows above the counter are not falsely flagged as overlaps.
+ */
+function solidVolumes(item: FurnitureItem): SolidVolume[] {
+  if (item.kind !== 'kitchen' || !item.kitchen) {
+    return footprintParts(item).map((polygon) => ({ polygon, bottom: 0, top: item.height }));
+  }
+  const k = item.kitchen;
+  const { centerX, centerZ } = dressingBounds(k.runDepth, k.runs);
+  const volumes: SolidVolume[] = [];
+  dressingPlacements(k.runDepth, k.runs).forEach((placement, index) => {
+    const [sx, sz] = placement.start;
+    const [dx, dz] = placement.direction;
+    const [rx, rz] = [-dz, dx];
+    const point = (along: number, inward: number): Point2 =>
+      localToWorld(
+        item,
+        sx + dx * along + rx * inward - centerX,
+        sz + dz * along + rz * inward - centerZ,
+      );
+    const rect = (offset: number, length: number, depth: number): Point2[] => [
+      point(offset, 0),
+      point(offset, depth),
+      point(offset + length, depth),
+      point(offset + length, 0),
+    ];
+    const columns = k.slots
+      .filter((slot) => slot.run === index && (slot.kind === 'oven' || slot.kind === 'fridge'))
+      .sort((a, b) => a.offset - b.offset);
+    let cursor = 0;
+    for (const column of [...columns, { offset: placement.length, width: 0 }]) {
+      const length = column.offset - cursor;
+      if (length > EPS) {
+        volumes.push({
+          polygon: rect(cursor, length, k.runDepth),
+          bottom: 0,
+          top: k.worktopHeight,
+        });
+        if (k.wallUnits)
+          volumes.push({
+            polygon: rect(cursor, length, k.wallUnits.depth),
+            bottom: k.wallUnits.bottom,
+            top: k.wallUnits.bottom + k.wallUnits.height,
+          });
+      }
+      if (column.width > EPS) {
+        volumes.push({
+          polygon: rect(column.offset, column.width, k.runDepth),
+          bottom: 0,
+          top: item.height,
+        });
+      }
+      cursor = column.offset + column.width;
+    }
+  });
+  return volumes.length
+    ? volumes
+    : footprintParts(item).map((polygon) => ({ polygon, bottom: 0, top: item.height }));
+}
+
+const volumesOverlap = (
+  a: SolidVolume[],
+  floorA: number,
+  b: SolidVolume[],
+  floorB: number,
+): boolean =>
+  a.some((va) =>
+    b.some(
+      (vb) =>
+        Math.min(floorA + va.top, floorB + vb.top) >
+          Math.max(floorA + va.bottom, floorB + vb.bottom) + EPS &&
+        polygonsOverlap(va.polygon, vb.polygon),
+    ),
+  );
+
 export function checkFurniture(items: FurnitureItem[], level: Level): FurnitureIssue[] {
   const issues: FurnitureIssue[] = [];
   const add = (
@@ -145,10 +235,13 @@ export function checkFurniture(items: FurnitureItem[], level: Level): FurnitureI
       issues.push({ itemId: item.id, severity, message, ...(code ? { code } : {}) });
   };
   const solids = wallSolids(level);
+  const allVolumes = items.map(solidVolumes);
+  const allFloors = items.map((item) => itemBase(item, level));
   for (let i = 0; i < items.length; i++) {
     const item = items[i],
-      parts = footprintParts(item);
-    const floor = itemBase(item, level);
+      parts = footprintParts(item),
+      volumes = allVolumes[i];
+    const floor = allFloors[i];
     if (
       (item.elevation ?? 0) <= EPS &&
       parts.flat().some((point) => {
@@ -162,19 +255,24 @@ export function checkFurniture(items: FurnitureItem[], level: Level): FurnitureI
       add(item, 'warning', 'Chevauche une différence de niveau du sol.');
     if (!parts.every((part) => polygonInsidePolygon(part, level.outline)))
       add(item, 'error', outsideMessage(level));
-    if (floor + item.height > lowestCeiling(level, parts.flat()) + EPS)
+    if (volumes.some((v) => floor + v.top > lowestCeiling(level, v.polygon) + EPS))
       add(item, 'error', 'Dépasse la hauteur du plafond.');
     const walls = solids.filter((s) => s.top > floor + EPS && s.bottom < floor + item.height - EPS);
-    if (walls.some((wall) => parts.some((part) => polygonsOverlap(part, wall.polygon))))
+    if (
+      volumes.some((v) =>
+        solids.some(
+          (s) =>
+            s.top > floor + v.bottom + EPS &&
+            s.bottom < floor + v.top - EPS &&
+            polygonsOverlap(v.polygon, s.polygon),
+        ),
+      )
+    )
       add(item, 'error', 'Chevauche un mur, un vitrage ou un linteau.');
     for (let j = i + 1; j < items.length; j++) {
       const other = items[j];
       if (!verticalOverlap(item, other, level)) continue;
-      if (
-        parts.some((part) =>
-          footprintParts(other).some((otherPart) => polygonsOverlap(part, otherPart)),
-        )
-      ) {
+      if (volumesOverlap(volumes, floor, allVolumes[j], allFloors[j])) {
         add(item, 'error', `Chevauche « ${other.name} ».`);
         add(other, 'error', `Chevauche « ${item.name} ».`);
       }
