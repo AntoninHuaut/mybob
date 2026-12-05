@@ -496,3 +496,79 @@ test('a roof window opens a well through the sloping ceiling, on to the height o
   project.levels[0] = studio().levels[0];
   assert.deepEqual(roofWindowWells(project, project.levels[0]), { cutouts: [], reveals: [] });
 });
+
+test('a roof window whose lower edge sits behind an interior knee wall closes its sill at the knee wall', () => {
+  const project = studio();
+  const level = attic();
+  // Interior knee wall at z = 1.0 (5 cm thick -> inner face at z = 1.025), eaves behind it unused.
+  level.walls.push({
+    id: 'knee-n',
+    start: [0.3, 1.0],
+    end: [7.7, 1.0],
+    thickness: 0.05,
+  });
+  level.rooms.push({
+    id: 'eaves-n',
+    name: 'Sous-pente nord',
+    kind: 'unused',
+    polygon: [
+      [0, 0],
+      [8, 0],
+      [8, 1.0],
+      [0, 1.0],
+    ],
+    label: [4, 0.5],
+  });
+  project.levels[0] = level;
+  // Roof face 0.60 m above the north slope (0.90 + z): 1.50 + z.
+  // Window centered at z = 1.0 spans z ≈ 0.717–1.283: lower edge is in Sous-pente nord.
+  project.site = {
+    boundary: [
+      [-2, -2],
+      [10, -2],
+      [10, 8],
+      [-2, 8],
+    ],
+    elevation: 0,
+    notes: [],
+    roofs: [
+      {
+        id: 'toit',
+        vertices: [
+          [-1, 1, -0.5],
+          [9, 1, -0.5],
+          [9, 4.5, 3],
+          [-1, 4.5, 3],
+        ],
+        faces: [[0, 1, 2, 3]],
+        windows: [{ id: 'velux', center: [4, 1.0], width: 0.8, height: 0.8 }],
+      },
+    ],
+  };
+  const wells = roofWindowWells(project, level);
+  assert.equal(wells.cutouts.length, 1);
+  // The ceiling cutout starts at the knee wall's inner face (z ≈ 1.025), leaving the eaves intact.
+  for (const [, z] of wells.cutouts[0]) {
+    assert.ok(z >= 1.024, `cutout vertex z=${z} extends behind the knee wall`);
+  }
+  // A sloped sill closes the bottom from the knee wall's inner face up to the window's lower edge.
+  const sills = wells.reveals.filter((r) => r.normal[1] > 0.1);
+  assert.equal(sills.length, 1);
+  const lowZ = 1.0 - 0.4 * Math.SQRT1_2;
+  const sillZs = sills[0].points.map((p) => p[2]).sort((a, b) => a - b);
+  near(sillZs[0], lowZ, 1e-6);
+  near(sillZs[1], lowZ, 1e-6);
+  near(sillZs[2], 1.025, 0.002);
+  near(sillZs[3], 1.025, 0.002);
+  // Two side triangles close the cheeks between the knee wall face and the window's lower edge.
+  const triangles = wells.reveals.filter((r) => r.points.length === 3);
+  assert.equal(triangles.length, 2);
+  // No vertical quad extends behind the knee wall.
+  for (const r of wells.reveals) {
+    if (r.points.length === 4 && Math.abs(r.normal[1]) < 1e-6) {
+      for (const p of r.points) {
+        assert.ok(p[2] >= 1.024, `vertical reveal vertex z=${p[2]} extends behind the knee wall`);
+      }
+    }
+  }
+});
