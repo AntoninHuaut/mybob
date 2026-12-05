@@ -228,15 +228,15 @@ test('a link older than the local state offers to keep both', async ({ page }) =
   await expect(page.locator('#received-banner')).toBeHidden();
 });
 
-test('at 10 projects, « Garder les deux » offers to replace a project from the link, no fatal screen', async ({
+test('at 50 projects, « Garder les deux » offers to replace a project from the link, no fatal screen', async ({
   page,
 }) => {
   // Three openings of the link, each with its WebGL session: leave headroom for the runner.
   test.slow();
-  // Nine projects already kept, the tenth is the link's.
+  // Forty-nine projects already kept, the fiftieth is the link's.
   const demo = JSON.parse(await readFile('public/projects/studio-demo.json', 'utf8'));
   await page.evaluate((base) => {
-    const others = Array.from({ length: 9 }, (_, i) => ({
+    const others = Array.from({ length: 49 }, (_, i) => ({
       ...base,
       id: `remplissage-${i}`,
       name: `Remplissage ${i}`,
@@ -245,7 +245,7 @@ test('at 10 projects, « Garder les deux » offers to replace a project from
   }, demo);
   await page.reload();
   await startupDone(page);
-  await expect(page.locator('#project-select')).toContainText('Remplissage 8');
+  await expect(page.locator('#project-select')).toContainText('Remplissage 48');
   await importLinkProject(page);
   const older = await sharedHash(page);
   await furnishings(page);
@@ -271,7 +271,7 @@ test('at 10 projects, « Garder les deux » offers to replace a project from
   await expect(first.getByText('diffèrent', { exact: false })).toBeVisible({ timeout: 20_000 });
   const total = await first.locator('#project-select option').count();
   await first.getByRole('button', { name: 'Garder les deux' }).click();
-  const limit = first.getByRole('dialog', { name: /Limite de 10 projets/ });
+  const limit = first.getByRole('dialog', { name: /Limite de 50 projets/ });
   await expect(limit).toBeVisible();
   await expect(first.locator('#fatal-error')).toBeHidden();
 
@@ -280,7 +280,7 @@ test('at 10 projects, « Garder les deux » offers to replace a project from
   await expect(first.getByRole('dialog')).toHaveCount(0);
   await expect(first.locator('#project-select option')).toHaveCount(total);
 
-  // Replace: the copy is added, the chosen project disappears, the total stays at 10 imported.
+  // Replace: the copy is added, the chosen project disappears, the total stays at 50 imported.
   await first.close();
   const reopened = await context.newPage();
   await reopened.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, (route) => route.abort());
@@ -294,7 +294,7 @@ test('at 10 projects, « Garder les deux » offers to replace a project from
   await expect(reopened.locator('#fatal-error')).toBeHidden();
   await expect(reopened.locator('#project-select option')).toHaveCount(total);
   await expect(reopened.locator('#project-select')).not.toContainText('Remplissage 0');
-  await expect(reopened.locator('#project-select')).toContainText('Remplissage 8');
+  await expect(reopened.locator('#project-select')).toContainText('Remplissage 48');
 });
 
 test('a refused URL publication does not turn the reload into a received link', async ({

@@ -64,7 +64,9 @@ export function renderProjectOptions() {
     .map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`)
     .join('');
   const quota = document.querySelector('#project-quota');
-  if (quota) quota.textContent = imported.length ? `${imported.length}/${MAX_IMPORTED}` : '';
+  if (quota)
+    quota.textContent =
+      imported.length >= Math.ceil(MAX_IMPORTED * 0.75) ? `${imported.length}/${MAX_IMPORTED}` : '';
 }
 
 /* ---------------------------------------------------------------------------------------------- */

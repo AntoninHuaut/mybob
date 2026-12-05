@@ -8,7 +8,7 @@ import { parseOnboarding, type OnboardingState } from '../ui/onboarding';
 
 /** Imported projects, as a JSON array; the key keeps its historical prefix on purpose. */
 export const STORAGE = 'maison-atelier:projects:v1';
-export const MAX_IMPORTED = 10;
+export const MAX_IMPORTED = 50;
 export const READ_ONLY_TOAST =
   'Ce projet a été reçu par lien : il est en lecture seule. « Ajouter à mes projets » pour le modifier.';
 
