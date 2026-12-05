@@ -377,8 +377,8 @@ dialog p {
   :root {
     --sidebar: 292px;
   }
-  .project-breadcrumb span {
-    max-width: 190px;
+  .header-select-wrap {
+    max-width: 170px;
   }
   .view-heading {
     max-width: 220px;
@@ -390,9 +390,13 @@ dialog p {
 @media (max-width: 1050px) {
   .project-breadcrumb {
     font-size: 12px;
+    gap: 5px;
   }
-  .project-breadcrumb span {
-    max-width: 160px;
+  .header-select-wrap {
+    max-width: 145px;
+  }
+  .breadcrumb-level {
+    max-width: 130px;
   }
   .view-heading {
     display: none;
@@ -406,19 +410,34 @@ dialog p {
   }
 }
 @media (max-width: 900px) {
-  .header-separator,
-  .project-breadcrumb {
+  .header-separator {
     display: none;
   }
+  .header-select-wrap {
+    max-width: 130px;
+  }
+  .breadcrumb-level {
+    max-width: 110px;
+  }
   .app-header {
-    gap: 12px;
-    padding-inline: 13px;
+    gap: 10px;
+    padding-inline: 12px;
   }
   .text-button {
     padding-inline: 9px;
   }
 }
 @media (max-width: 760px) {
+  .brand {
+    display: none;
+  }
+  .project-breadcrumb > svg,
+  .breadcrumb-level-wrap {
+    display: none;
+  }
+  .header-select-wrap {
+    max-width: 140px;
+  }
   .viewport:has(.solar-timeline:not([hidden])) .mini-card {
     display: none;
   }

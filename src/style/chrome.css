@@ -129,44 +129,96 @@ button svg {
 .project-breadcrumb {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   min-width: 0;
   font-size: 13px;
   color: var(--secondary);
 }
-.project-breadcrumb span {
+.header-select-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  height: 34px;
+  max-width: 220px;
+  border: 1px solid #cbd7c6;
+  border-radius: 7px;
+  background: white;
+}
+.header-select-wrap:hover {
+  border-color: #9cb498;
+}
+.header-select-wrap .select-icon {
+  margin-left: 8px;
+  color: #587654;
+  pointer-events: none;
+}
+.header-select-wrap > svg {
+  position: absolute;
+  right: 8px;
+  pointer-events: none;
+  color: #667c60;
+}
+.header-select-wrap select {
+  min-width: 0;
+  appearance: none;
+  background: transparent;
+  border: 0;
+  outline: none;
+  width: 100%;
+  height: 100%;
+  padding: 0 26px 0 6px;
+  font-size: 13px;
+  font-weight: 550;
+  color: #2c4436;
+  cursor: pointer;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
-  max-width: 230px;
-}
-.project-breadcrumb span:first-child {
-  color: #344c3c;
 }
 .breadcrumb-level-wrap {
   position: relative;
   display: inline-flex;
   align-items: center;
-  overflow: visible !important;
-  max-width: none !important;
+  height: 34px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  overflow: visible;
+}
+.breadcrumb-level-wrap:has(#header-level:not(:disabled)) {
+  border-color: #cbd7c6;
+  background: white;
+}
+.breadcrumb-level-wrap:has(#header-level:not(:disabled)):hover {
+  border-color: #9cb498;
+  background: #f5f9f2;
+}
+.breadcrumb-level-wrap:has(#header-level:disabled) .breadcrumb-level-caret {
+  display: none;
+}
+.breadcrumb-level-caret {
+  position: absolute;
+  right: 8px;
+  display: inline-flex;
+  align-items: center;
+  pointer-events: none;
+  color: #667c60;
 }
 .breadcrumb-level {
   max-width: 200px;
+  height: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  padding: 4px 8px;
-  border-radius: 5px;
+  padding: 0 10px;
+  border-radius: 7px;
   font-size: 13px;
   color: var(--secondary);
 }
 .breadcrumb-level:not(:disabled) {
-  color: #2c4a38;
-  text-decoration: underline dotted #9fb29e;
-  text-underline-offset: 3px;
+  padding-right: 26px;
+  color: #2c4436;
+  font-weight: 550;
 }
 .breadcrumb-level:not(:disabled):hover {
-  background: #edf2e9;
   color: var(--green);
 }
 .breadcrumb-level:disabled {
@@ -297,8 +349,8 @@ button svg {
   display: none;
 }
 .project-section {
-  padding: 12px 14px 12px;
-  border-bottom: 1px solid var(--line);
+  padding: 12px 0 10px;
+  border-top: 1px solid var(--line);
 }
 .project-quota {
   font-size: 11px;
@@ -380,15 +432,15 @@ button svg {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 6px;
   width: 100%;
-  min-height: 44px;
-  padding: 10px 12px;
+  min-height: 36px;
+  padding: 7px 10px;
   border: 1px solid #6e8c68;
   border-radius: 7px;
   background: #f0f5eb;
   color: #315d3e;
-  font-size: 14px;
+  font-size: 12.5px;
   font-weight: 550;
 }
 .import-button:hover {
@@ -426,8 +478,8 @@ button svg {
 .sidebar-tabs {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 5px;
-  padding: 10px 16px 0;
+  gap: 4px;
+  padding: 4px 14px 0;
   border-bottom: 1px solid var(--line);
   background: var(--paper);
 }
@@ -436,11 +488,11 @@ button svg {
   align-items: center;
   justify-content: center;
   gap: 7px;
-  min-height: 44px;
-  padding: 10px 8px;
+  min-height: 40px;
+  padding: 8px 6px;
   border-bottom: 2px solid transparent;
   color: var(--secondary);
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 500;
 }
 #furniture-tab-count {
@@ -470,7 +522,7 @@ button svg {
 }
 
 .level-section {
-  padding: 18px 10px 8px;
+  padding: 10px 10px 6px;
 }
 .level-section > .eyebrow {
   padding: 0 7px;

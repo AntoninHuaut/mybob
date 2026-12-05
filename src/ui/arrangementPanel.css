@@ -19,10 +19,8 @@
   line-height: 1.5;
 }
 .arrangement-items {
-  max-height: 180px;
-  overflow-y: auto;
   display: grid;
-  gap: 8px;
+  gap: 6px;
 }
 .arrangement-panel .arrangement-check {
   display: flex;

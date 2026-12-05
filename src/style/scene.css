@@ -125,6 +125,9 @@
   box-shadow: 0 4px 18px #2a45200c;
   backdrop-filter: blur(9px);
 }
+.viewport:has(#floor-navigation:not([hidden])) .floating-tools {
+  top: 122px;
+}
 .tool-button {
   position: relative;
   display: grid;
