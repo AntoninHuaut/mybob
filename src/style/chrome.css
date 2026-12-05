@@ -330,22 +330,42 @@ button svg {
   display: inline-flex;
   align-items: center;
   gap: 2px;
+  height: 34px;
+  padding: 2px;
+  border: 1px solid var(--field-border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
 }
 .header-project-tools > .project-tool {
   flex: 0 0 28px;
   width: 28px;
   height: 28px;
-  border-radius: var(--radius-sm);
-  color: var(--secondary);
+  border-radius: 4px;
+  color: var(--ink);
 }
 .header-project-tools > .project-tool:hover:not(:disabled) {
   background: var(--surface-soft);
   color: var(--green);
 }
+.header-project-tools > #remove-project:hover:not(:disabled) {
+  background: #fbeee9;
+  color: var(--danger);
+}
+.header-project-tools > .project-tool:disabled {
+  opacity: 0.35;
+}
 .project-breadcrumb .project-quota {
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--surface-soft);
+  color: var(--secondary);
   white-space: nowrap;
   font-size: 11px;
-  color: var(--secondary);
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+}
+.project-breadcrumb .project-quota:empty {
+  display: none;
 }
 .sidebar-project-note {
   margin: 4px 14px 6px;
@@ -388,6 +408,19 @@ button svg {
   border-radius: var(--radius-sm);
   font-size: 13px;
   color: var(--ink);
+}
+.app-header .text-button,
+.app-header #help {
+  height: 34px;
+  border: 1px solid var(--field-border);
+  background: var(--surface);
+  font-weight: 500;
+}
+.app-header .text-button:hover,
+.app-header #help:hover {
+  background: var(--surface-soft);
+  border-color: var(--field-border-hover);
+  color: var(--green);
 }
 .text-button:hover,
 .icon-button:hover {
@@ -480,19 +513,6 @@ button svg {
 .project-tools {
   display: flex;
   gap: 4px;
-}
-.project-tools > .project-tool {
-  flex: 0 0 34px;
-  width: 34px;
-  height: 34px;
-  color: #7c6a60;
-}
-.project-tools > .project-tool:hover:not(:disabled) {
-  background: #f6efea;
-  color: #885d49;
-}
-.project-tools > .project-tool:disabled {
-  opacity: 0.35;
 }
 .select-wrap {
   display: flex;
