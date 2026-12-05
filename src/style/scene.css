@@ -1464,20 +1464,20 @@ kbd {
 }
 
 .variants-panel {
-  padding: 10px 14px;
+  padding: 8px 14px;
   border-bottom: 1px solid var(--line);
 }
 .variants-panel label {
   display: grid;
-  gap: 7px;
-  font-size: 12px;
+  gap: 4px;
+  font-size: 11.5px;
   color: var(--secondary);
 }
 .variants-panel select,
 .variants-panel input {
   width: 100%;
-  min-height: 36px;
-  padding: 7px 9px;
+  min-height: 32px;
+  padding: 5px 8px;
   color: #263b31;
   background: #fffef9;
   border: 1px solid var(--line);
@@ -1487,8 +1487,8 @@ kbd {
 .variant-thumbnails {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
-  gap: 8px;
-  margin-top: 8px;
+  gap: 6px;
+  margin-top: 6px;
 }
 .variant-thumbnail {
   display: grid;
@@ -1521,16 +1521,16 @@ kbd {
 }
 .variant-actions {
   display: flex;
-  gap: 8px;
-  margin-top: 8px;
+  gap: 6px;
+  margin-top: 6px;
 }
 .variant-actions button {
-  padding: 7px 10px;
+  padding: 5px 8px;
   border: 1px solid var(--line);
   border-radius: 5px;
   color: #355c43;
   background: #edf2e8;
-  font-size: 12px;
+  font-size: 11.5px;
 }
 .variant-name-form {
   margin-top: 12px;
