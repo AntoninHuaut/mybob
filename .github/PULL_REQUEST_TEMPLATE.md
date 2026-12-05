@@ -11,5 +11,5 @@ Describe the concrete problem and the behaviour after the fix.
 ## Publication
 
 - The public build only contains the fictitious demonstration.
-- Handoff and documentation of changed behaviour updated.
+- Documentation of changed behaviour updated.
 - No personal file, user export or secret added.
