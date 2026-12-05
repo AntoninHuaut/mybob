@@ -42,13 +42,13 @@ test('only gaps are displayed and update when furniture moves', () => {
   assert.equal(overlay('furniture:depth').length, 0);
   assert.ok(
     overlay('furniture:wall-distance').some(
-      (meta) => meta.labelText === 'Écart 0.60 m' && meta.measurementKind === 'gap',
+      (meta) => meta.labelText === 'Écart 0,60 m' && meta.measurementKind === 'gap',
     ),
   );
   layer.setItems([{ ...item, position: [1.5, 3] }]);
   assert.equal(overlay('furniture:depth').length, 0);
-  assert.ok(overlay('furniture:wall-distance').some((meta) => meta.labelText === 'Écart 0.90 m'));
-  assert.ok(!overlay('furniture:wall-distance').some((meta) => meta.labelText === 'Écart 0.60 m'));
+  assert.ok(overlay('furniture:wall-distance').some((meta) => meta.labelText === 'Écart 0,90 m'));
+  assert.ok(!overlay('furniture:wall-distance').some((meta) => meta.labelText === 'Écart 0,60 m'));
   layer.dispose();
   scene.dispose();
   engine.dispose();

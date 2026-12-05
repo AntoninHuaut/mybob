@@ -22,6 +22,7 @@ import {
   applyFurnitureTransform,
   constrainGroupDrag,
   linkFurniture,
+  removeFurnitureItem,
   unlinkFurniture,
 } from '../furniture/groups';
 import { closeDialog, el, openDialog, pauseForDialog, toast } from './dom';
@@ -180,6 +181,11 @@ function commitFurniture(items: FurnitureItem[]): boolean {
         previous.height !== item.height ||
         (previous.elevation ?? 0) !== (item.elevation ?? 0) ||
         JSON.stringify(previous.sofa) !== JSON.stringify(item.sofa) ||
+        JSON.stringify(previous.dressing) !== JSON.stringify(item.dressing) ||
+        JSON.stringify(previous.kitchen) !== JSON.stringify(item.kitchen) ||
+        (previous.showerTray ?? 0.06) !== (item.showerTray ?? 0.06) ||
+        JSON.stringify(previous.showerPanels) !== JSON.stringify(item.showerPanels) ||
+        JSON.stringify(previous.showerPanelSpans) !== JSON.stringify(item.showerPanelSpans) ||
         previous.rotation !== item.rotation ||
         previous.position[0] !== item.position[0] ||
         previous.position[1] !== item.position[1];
@@ -359,15 +365,19 @@ export function updateFurnitureContext() {
       ? furnitureContextMembers.map((member) => member.name).join(' + ')
       : item.name,
   );
+  const groupLocked = item.locked || furnitureContextMembers.some((member) => member.locked);
   toolbar
     .querySelectorAll<HTMLButtonElement>('[data-rotate-selected]')
-    .forEach((button) => setDisabled(button, item.locked));
+    .forEach((button) => setDisabled(button, groupLocked));
   setDisabled(el<HTMLButtonElement>('#undo-selected-furniture'), !furnitureHistory.canUndo);
   setDisabled(el<HTMLButtonElement>('#redo-selected-furniture'), !furnitureHistory.canRedo);
   setHidden(el('#table-chairs'), item.kind !== 'table');
-  setDisabled(
-    el<HTMLButtonElement>('#move-selected-furniture'),
-    item.locked || furnitureContextMembers.some((member) => member.locked),
+  setDisabled(el<HTMLButtonElement>('#move-selected-furniture'), groupLocked);
+  const delBtn = el<HTMLButtonElement>('#delete-selected-furniture');
+  setDisabled(delBtn, item.locked);
+  setTitle(
+    delBtn,
+    item.locked ? 'Meuble verrouillé : déverrouillez-le pour le retirer' : 'Retirer le meuble',
   );
   setHidden(toolbar, false);
 }
@@ -624,7 +634,13 @@ export function wireFurnitureToolbar() {
   });
   el('#delete-selected-furniture').addEventListener('click', () => {
     if (!selectedFurnitureId) return;
-    if (commitFurniture(currentFurniture().filter((item) => item.id !== selectedFurnitureId)))
+    const item = currentFurniture().find((candidate) => candidate.id === selectedFurnitureId);
+    if (!item) return;
+    if (item.locked) {
+      toast(`« ${item.name} » est verrouillé. Déverrouillez-le pour le supprimer.`);
+      return;
+    }
+    if (commitFurniture(removeFurnitureItem(currentFurniture(), item.id)))
       toast('Meuble retiré. Annulez depuis Meubles ou avec Ctrl Z.');
   });
   document
@@ -718,7 +734,7 @@ function handleFurnitureKey(event: KeyboardEvent) {
     if (item.locked) {
       if (!event.repeat)
         toast(`« ${item.name} » est verrouillé. Déverrouillez-le pour le supprimer.`);
-    } else commitFurniture(currentFurniture().filter((candidate) => candidate.id !== item.id));
+    } else commitFurniture(removeFurnitureItem(currentFurniture(), item.id));
     return;
   }
   if (

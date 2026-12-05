@@ -751,7 +751,7 @@
 .furniture-placement .furniture-advanced {
   margin-top: 10px;
 }
-.furniture-edit-dialog .furniture-dialog-footer {
+.furniture-dialog .furniture-dialog-footer {
   position: sticky;
   bottom: -24px;
   z-index: 4;
@@ -761,9 +761,63 @@
   background: #fffefa;
   box-shadow: 0 -8px 10px #fffefa;
 }
-.furniture-edit-dialog .furniture-dialog-footer .primary-button {
+.furniture-dialog .furniture-dialog-footer .primary-button {
   min-height: 42px;
   padding: 10px 18px;
+}
+.furniture-edit-status:not(:empty) {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid #e0c2b4;
+  border-radius: 6px;
+  background: #faf0eb;
+  color: #8c3a2b;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.furniture-locked-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+  padding: 9px 12px;
+  border: 1px solid #e4d6b7;
+  border-radius: 7px;
+  background: #f8f2e2;
+  color: #6b5227;
+  font-size: 12.5px;
+}
+.furniture-locked-banner button {
+  flex-shrink: 0;
+  padding: 6px 10px;
+  border: 1px solid #d5c198;
+  border-radius: 5px;
+  background: white;
+  color: #55401b;
+  font-size: 12px;
+  font-weight: 500;
+}
+.kitchen-slot-card {
+  margin-top: 10px;
+  padding: 10px;
+  border: 1px solid #dbe3d5;
+  border-radius: 7px;
+  background: #f8faf5;
+}
+.kitchen-slot-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+  font-size: 12px;
+}
+.kitchen-slot-actions .text-button {
+  min-height: 30px;
+  padding: 4px 8px;
+  color: #8c3a2b;
+  font-size: 12px;
 }
 
 @media (max-width: 480px) {

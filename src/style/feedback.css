@@ -808,7 +808,8 @@ dialog p {
 .move-room:hover {
   background: #e8f0df;
 }
-#move-room-status {
+#move-room-status,
+#table-chairs-status:not(:empty) {
   min-height: 1.4em;
   color: #8a4b1a;
   font-size: 13px;

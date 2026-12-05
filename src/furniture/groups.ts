@@ -58,6 +58,21 @@ export function unlinkFurniture(items: FurnitureItem[], id: string): FurnitureIt
   });
 }
 
+/** Removes an item and clears any single-member groupId left orphaned behind. */
+export function removeFurnitureItem(items: FurnitureItem[], id: string): FurnitureItem[] {
+  const removed = items.find((item) => item.id === id);
+  const remaining = items.filter((item) => item.id !== id);
+  if (!removed?.groupId) return remaining;
+  const survivors = remaining.filter((item) => item.groupId === removed.groupId);
+  if (survivors.length > 1) return remaining;
+  return remaining.map((item) => {
+    if (item.groupId !== removed.groupId) return item;
+    const next = { ...item };
+    delete next.groupId;
+    return next;
+  });
+}
+
 function geometryChanged(a: FurnitureItem, b: FurnitureItem): boolean {
   return (
     !sameNumber(a.position[0], b.position[0]) ||
@@ -67,7 +82,12 @@ function geometryChanged(a: FurnitureItem, b: FurnitureItem): boolean {
     !sameNumber(a.width, b.width) ||
     !sameNumber(a.depth, b.depth) ||
     !sameNumber(a.height, b.height) ||
-    JSON.stringify(a.sofa) !== JSON.stringify(b.sofa)
+    JSON.stringify(a.sofa) !== JSON.stringify(b.sofa) ||
+    JSON.stringify(a.dressing) !== JSON.stringify(b.dressing) ||
+    JSON.stringify(a.kitchen) !== JSON.stringify(b.kitchen) ||
+    (a.showerTray ?? 0.06) !== (b.showerTray ?? 0.06) ||
+    JSON.stringify(a.showerPanels) !== JSON.stringify(b.showerPanels) ||
+    JSON.stringify(a.showerPanelSpans) !== JSON.stringify(b.showerPanelSpans)
   );
 }
 

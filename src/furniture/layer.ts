@@ -152,6 +152,7 @@ export class FurnitureLayer {
         item.depth,
         item.height,
         item.color,
+        item.surface,
         item.sofa,
         item.dressing,
         item.kitchen,
@@ -1068,13 +1069,6 @@ export class FurnitureLayer {
       }
       this.select(item.id);
       this.onSelect?.(item.id);
-      const locked = groupMembers(this.items, item.id).find((member) => member.locked);
-      if (locked) {
-        this.reportBlockedDrag(
-          `« ${locked.name} » est verrouillé. Déverrouillez-le pour déplacer cet ensemble.`,
-        );
-        return;
-      }
       const floor = floorElevationAt(this.level, item.position);
       const point = this.groundPoint(floor);
       if (!point) return;
@@ -1369,7 +1363,7 @@ export class FurnitureLayer {
             new Vector3(distance.to[0], y, distance.to[1]),
           ],
           undefined,
-          `${distance.distance.toFixed(2)} m`,
+          `${distance.distance.toFixed(2).replace('.', ',')} m`,
         );
       }
     // Selection, commits and view changes often redraw the same overlays: keep their meshes.
