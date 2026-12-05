@@ -367,10 +367,13 @@ button svg {
 .project-breadcrumb .project-quota:empty {
   display: none;
 }
-.sidebar-project-note {
-  margin: 4px 14px 6px;
+#project-description.sidebar-project-note {
+  margin: 4px 14px 8px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--secondary);
 }
-.sidebar-project-note:empty {
+#project-description.sidebar-project-note:empty {
   display: none;
 }
 .header-actions {
@@ -590,14 +593,14 @@ button svg {
   line-height: 1.55;
 }
 .demo-notice {
-  margin: 10px 0 13px;
-  padding: 10px 11px;
-  border: 1px solid #d1dfc7;
-  border-radius: 6px;
-  background: #edf4e5;
-  color: #45643b;
+  margin: 8px 14px 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-soft);
+  color: var(--secondary);
   font-size: 12px;
-  line-height: 1.55;
+  line-height: 1.5;
 }
 .sidebar-tabs {
   display: grid;
@@ -718,7 +721,7 @@ button svg {
   line-height: 1.55;
 }
 .room-detail {
-  margin: 6px 12px 0;
+  margin: 6px 14px 0;
   padding: 10px 0 12px;
   border-top: 1px solid var(--line);
 }
@@ -910,7 +913,7 @@ canvas.painting {
 }
 .sidebar-bottom {
   margin-top: auto;
-  padding: 0 16px;
+  padding: 0 14px;
 }
 .source-button {
   display: flex;
