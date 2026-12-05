@@ -1,13 +1,14 @@
 import { userMessage } from '../errorMessage';
 import type { HouseProject } from '../model/types';
 import { validateProject } from '../model/validate';
+import { emptyHouse } from '../model/wallDraft';
 import type { ShareDocument } from '../model/linkPacker';
 import { clearQuarantine, quarantineExport, restoreProjects } from '../projectStorage';
 import { escapeHtml as esc } from '../ui/format';
 import { icon } from '../ui/icons';
 import { confirmImportReplacement } from '../ui/confirmImport';
 import { chooseProjectToReplace } from '../ui/chooseProjectToReplace';
-import { askProjectName } from '../ui/projectName';
+import { askProjectName, importDefaultName } from '../ui/projectName';
 import { STALE_MESSAGE, variantsStorageKey } from '../furniture/variants';
 import { layoutStorageKey, validateFurnitureList, type FurnitureItem } from '../furniture/model';
 import { closeDialog, downloadText, el, openDialog, pauseForDialog, toast } from './dom';
@@ -52,6 +53,7 @@ export function restoreLibrary(bundled: HouseProject[]): number {
   projectsRaw = localStorage.getItem(STORAGE);
   const restored = restoreProjects(localStorage, STORAGE, validateProject);
   imported.push(...restored.projects);
+  if (!builtins.length && !imported.length) builtins = [emptyHouse('nouvelle-maison')];
   return restored.unreadable;
 }
 
@@ -62,7 +64,9 @@ export function renderProjectOptions() {
     .map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`)
     .join('');
   const quota = document.querySelector('#project-quota');
-  if (quota) quota.textContent = imported.length ? `· ${imported.length}/${MAX_IMPORTED}` : '';
+  if (quota)
+    quota.textContent =
+      imported.length >= Math.ceil(MAX_IMPORTED * 0.75) ? `${imported.length}/${MAX_IMPORTED}` : '';
 }
 
 /* ---------------------------------------------------------------------------------------------- */
@@ -426,7 +430,7 @@ export async function importProject(file: File) {
     const parsed = readProjectDocument(JSON.parse(await file.text()));
     const name = await askProjectName(
       'Importer une maison',
-      parsed.project.name,
+      importDefaultName(file.name, parsed.project.name),
       'Importer',
       pauseForDialog,
     );

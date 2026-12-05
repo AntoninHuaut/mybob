@@ -143,6 +143,20 @@ test('garage walls reach the lower floor and service-door datum remains the high
   near(threshold.getBoundingInfo().boundingBox.minimumWorld.y, -0.12);
   // Just under the upper floor, which runs under the wall: no fight between the two tops.
   near(threshold.getBoundingInfo().boundingBox.maximumWorld.y, -THRESHOLD_SINK);
+  for (const riser of scene.meshes.filter((mesh) => mesh.name.startsWith('floor-riser:'))) {
+    riser.computeWorldMatrix(true);
+    near(riser.getBoundingInfo().boundingBox.maximumWorld.y, -THRESHOLD_SINK);
+  }
+  // Under the exterior garage door opening, concrete runs through the wall with no wood parquet.
+  const doorRay = new Ray(
+    new Vector3(garageDoor.center.x + 0.05, 0.5, garageDoor.center.z),
+    new Vector3(0, -1, 0),
+    2,
+  );
+  const doorFloorHits = scene.multiPickWithRay(doorRay, (mesh) => mesh.metadata?.kind === 'floor');
+  assert.equal(doorFloorHits?.length, 1, 'only the concrete garage slab spans the garage doorway');
+  assert.equal(doorFloorHits![0].pickedMesh!.name, 'floor:garage');
+  near(doorFloorHits![0].pickedPoint!.y, -0.12);
   scene.dispose();
   engine.dispose();
 });
@@ -371,6 +385,40 @@ test('the visitor climbs the parcel step back into the house', () => {
   camera.position.set(2, site.elevation + EYE_HEIGHT, -0.3);
   prepareWalkStep(camera, level, step);
   near(camera.position.y, site.elevation + EYE_HEIGHT);
+  assert.equal(camera.applyGravity, true);
+  scene.dispose();
+  engine.dispose();
+});
+
+test('prepareWalkStep assists climbing quarter-turn winder treads without jumping tall stair sides', () => {
+  const level: Level = {
+    ...structuredClone(project.levels[0]),
+    elevation: 0,
+    stairs: [
+      {
+        id: 'turn',
+        start: [1.5, 2],
+        end: [4.5, 2],
+        width: 0.9,
+        rise: 2.7,
+        steps: 15,
+        quarterTurn: { side: 'right', kind: 'winders', at: 'middle' },
+      },
+    ],
+  };
+  const engine = new NullEngine();
+  const scene = new Scene(engine);
+  scene.useRightHandedSystem = true;
+  const camera = createWalkCamera(scene, level);
+  // Stepping onto the first tread lifts the visitor smoothly above riser 1 (18 cm).
+  camera.position.set(1.42, EYE_HEIGHT, 2);
+  prepareWalkStep(camera, level, new Vector3(0.08, 0, 0));
+  assert.ok(camera.position.y > EYE_HEIGHT + 0.17, 'assisted over first tread');
+  assert.equal(camera.applyGravity, false);
+  // Walking from the floor into the high side of the upper flight (>45 cm rise) is not assisted.
+  camera.position.set(2.9, EYE_HEIGHT, 3.6);
+  prepareWalkStep(camera, level, new Vector3(0.08, 0, 0));
+  near(camera.position.y, EYE_HEIGHT);
   assert.equal(camera.applyGravity, true);
   scene.dispose();
   engine.dispose();

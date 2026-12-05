@@ -48,7 +48,7 @@ export const WALL_BEVEL = 0.004;
  * The step under a door to a lower floor stops this far under the upper floor: the
  * finished floor runs under the walls, and a step top at the same height fought with it.
  */
-export const THRESHOLD_SINK = 0.002;
+export const THRESHOLD_SINK = 0.006;
 
 /** Fixture light defaults; the visit mode boosts them without touching the geometry. */
 export const FIXTURE_LIGHT_INTENSITY = 0.32;
@@ -245,6 +245,121 @@ function pointSegmentDistance(point: Point2, a: Point2, b: Point2) {
   return Math.hypot(point[0] - a[0] - t * dx, point[1] - a[1] - t * dz);
 }
 
+interface GarageRecess {
+  edge: number;
+  t0: number;
+  t1: number;
+  out: Point2;
+  thickness: number;
+}
+
+/** Distance along ray `(origin, dir)` to the nearest edge of `polygon`, or `Infinity`. */
+function rayDistanceToPolygon(origin: Point2, dir: Point2, polygon: Point2[]): number {
+  let best = Infinity;
+  for (let i = 0; i < polygon.length; i++) {
+    const a = polygon[i];
+    const b = polygon[(i + 1) % polygon.length];
+    const ex = b[0] - a[0];
+    const ez = b[1] - a[1];
+    const denom = dir[0] * ez - dir[1] * ex;
+    if (Math.abs(denom) < 1e-9) continue;
+    const rx = a[0] - origin[0];
+    const rz = a[1] - origin[1];
+    const t = (rx * ez - rz * ex) / denom;
+    const u = (rx * dir[1] - rz * dir[0]) / denom;
+    if (t > 1e-4 && u >= -1e-6 && u <= 1 + 1e-6 && t < best) best = t;
+  }
+  return best;
+}
+
+/** Finds full-height exterior openings belonging to a garage room along its polygon edges. */
+function garageExteriorRecesses(room: Level['rooms'][number], level: Level): GarageRecess[] {
+  if (room.kind !== 'garage') return [];
+  const recesses: GarageRecess[] = [];
+  for (const wall of level.walls) {
+    const len = wallLength(wall);
+    if (len < 1e-6) continue;
+    const ux = (wall.end[0] - wall.start[0]) / len;
+    const uz = (wall.end[1] - wall.start[1]) / len;
+    const nx = -uz;
+    const nz = ux;
+    for (const o of wall.openings ?? []) {
+      if ((o.sill ?? 0) !== 0) continue;
+      const mid = o.offset + o.width / 2;
+      const probe = wall.thickness / 2 + 0.02;
+      const posRoom = level.rooms.find((r) =>
+        pointInPolygon(alongWall(wall, mid, probe), r.polygon),
+      );
+      const negRoom = level.rooms.find((r) =>
+        pointInPolygon(alongWall(wall, mid, -probe), r.polygon),
+      );
+      let inSign: 1 | -1 | 0 = 0;
+      if (posRoom?.id === room.id && !negRoom) inSign = 1;
+      else if (negRoom?.id === room.id && !posRoom) inSign = -1;
+      if (!inSign) continue;
+      const out: Point2 = [-inSign * nx, -inSign * nz];
+      const p0 = alongWall(wall, o.offset, (inSign * wall.thickness) / 2);
+      const p1 = alongWall(wall, o.offset + o.width, (inSign * wall.thickness) / 2);
+      for (let i = 0; i < room.polygon.length; i++) {
+        const a = room.polygon[i];
+        const b = room.polygon[(i + 1) % room.polygon.length];
+        const eLen = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        if (eLen < 1e-6) continue;
+        if (pointSegmentDistance(p0, a, b) > 0.03 || pointSegmentDistance(p1, a, b) > 0.03)
+          continue;
+        const proj = (p: Point2) =>
+          ((p[0] - a[0]) * (b[0] - a[0]) + (p[1] - a[1]) * (b[1] - a[1])) / (eLen * eLen);
+        const margin = Math.min(0.002 / eLen, 0.01);
+        const raw0 = proj(p0);
+        const raw1 = proj(p1);
+        const t0 = Math.max(margin, Math.min(raw0, raw1));
+        const t1 = Math.min(1 - margin, Math.max(raw0, raw1));
+        if (t1 - t0 > 1e-4) {
+          const i0: Point2 = [a[0] + (b[0] - a[0]) * t0, a[1] + (b[1] - a[1]) * t0];
+          const i1: Point2 = [a[0] + (b[0] - a[0]) * t1, a[1] + (b[1] - a[1]) * t1];
+          const maxOut = Math.min(
+            wall.thickness,
+            rayDistanceToPolygon(i0, out, level.outline),
+            rayDistanceToPolygon(i1, out, level.outline),
+          );
+          if (maxOut > 0.01) {
+            recesses.push({ edge: i, t0, t1, out, thickness: maxOut });
+          }
+          break;
+        }
+      }
+    }
+  }
+  return recesses;
+}
+
+/**
+ * Extends a garage room's polygon outwards through its exterior doorways so concrete runs
+ * across the threshold instead of leaving wood `finished-floor` parquet under garage doors.
+ */
+function extendGaragePolygon(polygon: Point2[], recesses: GarageRecess[], inset: number): Point2[] {
+  if (!recesses.length) return polygon;
+  const result: Point2[] = [];
+  for (let i = 0; i < polygon.length; i++) {
+    const a = polygon[i];
+    const b = polygon[(i + 1) % polygon.length];
+    result.push(a);
+    const onEdge = recesses.filter((r) => r.edge === i).sort((x, y) => x.t0 - y.t0);
+    for (const r of onEdge) {
+      const depth = Math.max(0.01, r.thickness - inset);
+      const i0: Point2 = [a[0] + (b[0] - a[0]) * r.t0, a[1] + (b[1] - a[1]) * r.t0];
+      const i1: Point2 = [a[0] + (b[0] - a[0]) * r.t1, a[1] + (b[1] - a[1]) * r.t1];
+      result.push(
+        i0,
+        [i0[0] + r.out[0] * depth, i0[1] + r.out[1] * depth],
+        [i1[0] + r.out[0] * depth, i1[1] + r.out[1] * depth],
+        i1,
+      );
+    }
+  }
+  return result;
+}
+
 /** Floors adjacent to either face determine a wall's bottom and opening datum. */
 export function wallFloorSpan(wall: Wall, level: Level) {
   const touching = level.rooms
@@ -344,11 +459,16 @@ export function buildHouse(
   const separateFloorRooms = level.rooms.filter(
     (room) => room.kind === 'garage' || (room.floorOffset ?? 0) !== 0,
   );
+  const garageRecessesByRoom = new Map(
+    separateFloorRooms.map((room) => [room.id, garageExteriorRecesses(room, level)]),
+  );
   const flueHoles = project ? flueFloorVoids(project, level) : [];
   const flueHolesIn = (room: (typeof separateFloorRooms)[number]) =>
     flueHoles.filter((hole) => polygonInsidePolygon(hole, room.polygon));
   const floor = polygonMesh('finished-floor', level.outline, 0, scene, [
-    ...separateFloorRooms.map((room) => room.polygon),
+    ...separateFloorRooms.map((room) =>
+      extendGaragePolygon(room.polygon, garageRecessesByRoom.get(room.id) ?? [], 0.002),
+    ),
     ...(level.floorVoids ?? []),
     ...flueHoles.filter(
       (hole) => !separateFloorRooms.some((room) => polygonInsidePolygon(hole, room.polygon)),
@@ -397,7 +517,7 @@ export function buildHouse(
     if (room.kind === 'garage' || floorOffset !== 0) {
       const surface = polygonMesh(
         `floor:${room.id}`,
-        room.polygon,
+        extendGaragePolygon(room.polygon, garageRecessesByRoom.get(room.id) ?? [], 0),
         floorOffset,
         scene,
         flueHolesIn(room),
@@ -409,20 +529,39 @@ export function buildHouse(
       surface.metadata = { kind: 'floor' };
     }
     if (floorOffset !== 0) {
+      const sink = floorOffset < 0 ? Math.min(THRESHOLD_SINK, Math.abs(floorOffset) * 0.25) : 0;
+      const riserHeight = Math.abs(floorOffset) - sink;
+      const riserCenter = floorOffset < 0 ? (floorOffset - sink) / 2 : floorOffset / 2;
+      const recesses = garageRecessesByRoom.get(room.id) ?? [];
       for (let i = 0; i < room.polygon.length; i++) {
         const a = room.polygon[i],
           b = room.polygon[(i + 1) % room.polygon.length];
-        const riser = box(
-          `floor-riser:${room.id}:${i}`,
-          Math.hypot(b[0] - a[0], b[1] - a[1]),
-          Math.abs(floorOffset),
-          0.012,
-          (a[0] + b[0]) / 2,
-          floorOffset / 2,
-          (a[1] + b[1]) / 2,
-          materials.slab,
-        );
-        riser.rotation.y = -Math.atan2(b[1] - a[1], b[0] - a[0]);
+        const onEdge = recesses.filter((r) => r.edge === i).sort((x, y) => x.t0 - y.t0);
+        // Leave open exterior garage doorways clear of the floor step riser.
+        const spans: [number, number][] = [];
+        let cursor = 0;
+        for (const r of onEdge) {
+          if (r.t0 > cursor + 1e-4) spans.push([cursor, r.t0]);
+          cursor = Math.max(cursor, r.t1);
+        }
+        if (cursor < 1 - 1e-4) spans.push([cursor, 1]);
+        spans.forEach(([t0, t1], s) => {
+          const p0: Point2 = [a[0] + (b[0] - a[0]) * t0, a[1] + (b[1] - a[1]) * t0];
+          const p1: Point2 = [a[0] + (b[0] - a[0]) * t1, a[1] + (b[1] - a[1]) * t1];
+          const segLen = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
+          if (segLen < 0.005) return;
+          const riser = box(
+            s === 0 ? `floor-riser:${room.id}:${i}` : `floor-riser:${room.id}:${i}:${s}`,
+            segLen,
+            riserHeight,
+            0.012,
+            (p0[0] + p1[0]) / 2,
+            riserCenter,
+            (p0[1] + p1[1]) / 2,
+            materials.slab,
+          );
+          riser.rotation.y = -Math.atan2(p1[1] - p0[1], p1[0] - p0[0]);
+        });
       }
     }
     const highlight = polygonMesh(`highlight:${room.id}`, room.polygon, floorOffset + 0.017, scene);
@@ -534,7 +673,7 @@ export function buildHouse(
     }
     if (openingBase > wallBottom)
       for (const opening of wall.openings ?? []) {
-        if ((opening.sill ?? 0) === 0)
+        if ((opening.sill ?? 0) === 0 && openingBase - wallBottom > THRESHOLD_SINK)
           box(
             `threshold:${opening.id}`,
             opening.width,

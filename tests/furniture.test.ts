@@ -406,3 +406,59 @@ test('a bar stool is a furniture kind of its own, sized for a kitchen counter', 
   assert.ok(stool.height > 0.9 && stool.height < 1.1);
   assert.deepEqual(validateFurnitureList([stool])[0], stool);
 });
+
+test('a kitchen allows backsplashes and hoods above the worktop while catching column overlaps', () => {
+  const kitchen = createFurniture({
+    id: 'k',
+    kind: 'kitchen',
+    position: [3, 1.5],
+    height: 2.1,
+    kitchen: {
+      runDepth: 0.6,
+      worktopHeight: 0.9,
+      worktopColor: '#b58d62',
+      runs: [{ length: 3 }],
+      slots: [
+        { kind: 'oven', run: 0, offset: 0, width: 0.6 },
+        { kind: 'hob', run: 0, offset: 1.2, width: 0.6 },
+      ],
+    },
+  });
+  const backsplash = createFurniture({
+    id: 'credence',
+    kind: 'custom',
+    name: 'Crédence',
+    position: [3.6, 1.25],
+    width: 1.8,
+    depth: 0.05,
+    height: 0.5,
+    elevation: 0.9,
+  });
+  const hood = createFurniture({
+    id: 'hotte',
+    kind: 'custom',
+    name: 'Hotte',
+    position: [3.0, 1.4],
+    width: 0.6,
+    depth: 0.4,
+    height: 0.5,
+    elevation: 1.55,
+  });
+  const issues = checkFurniture([kitchen, backsplash, hood], room);
+  assert.deepEqual(
+    issues.filter((issue) => issue.message.includes('Chevauche')),
+    [],
+  );
+  const colliding = createFurniture({
+    id: 'clash',
+    kind: 'custom',
+    name: 'Étagère colonne',
+    position: [1.8, 1.4],
+    width: 0.4,
+    depth: 0.3,
+    height: 0.4,
+    elevation: 1.2,
+  });
+  const clashIssues = checkFurniture([kitchen, colliding], room);
+  assert.ok(clashIssues.some((issue) => issue.message.includes('Chevauche')));
+});

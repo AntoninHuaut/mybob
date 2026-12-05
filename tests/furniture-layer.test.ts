@@ -788,3 +788,46 @@ test('an L kitchen draws its corner square once, so two runs never fight over th
     cleanup();
   }
 });
+
+test('kitchen hob and sink sit strictly above the worktop so their top faces never Z-fight', async () => {
+  const { createFurniture } = await import('../src/furniture/model');
+  const { layer, scene, cleanup } = setup();
+  try {
+    const worktopColor = '#123456';
+    layer.setItems([
+      createFurniture({
+        id: 'hob-test',
+        kind: 'kitchen',
+        position: [5, 5],
+        height: 2.1,
+        kitchen: {
+          runDepth: 0.6,
+          worktopHeight: 0.9,
+          worktopColor,
+          runs: [{ length: 2.4 }],
+          slots: [
+            { kind: 'hob', run: 0, offset: 0.4, width: 0.6 },
+            { kind: 'sink', run: 0, offset: 1.4, width: 0.6 },
+          ],
+        },
+      }),
+    ]);
+    const worktop = scene.meshes.find(
+      (mesh) =>
+        mesh.metadata?.id === 'hob-test' &&
+        (mesh.material as PBRMaterial | null)?.albedoColor?.toHexString() === '#123456',
+    )!;
+    const appliance = scene.meshes.find(
+      (mesh) =>
+        mesh.metadata?.id === 'hob-test' && (mesh.material as PBRMaterial | null)?.zOffset === -1,
+    )!;
+    const worktopTop = worktop.getBoundingInfo().boundingBox.maximum.y;
+    const applianceTop = appliance.getBoundingInfo().boundingBox.maximum.y;
+    assert.ok(
+      applianceTop - worktopTop >= 0.004,
+      `expected appliance (${applianceTop}) cleanly above worktop (${worktopTop})`,
+    );
+  } finally {
+    cleanup();
+  }
+});

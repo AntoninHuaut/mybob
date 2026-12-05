@@ -2,9 +2,9 @@ import { UniversalCamera } from '@babylonjs/core/Cameras/universalCamera';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Scene } from '@babylonjs/core/scene';
 import type { Level, ProjectSite, Stair } from '../model/types';
-import { floorElevationAt, groundElevationAt } from '../model/geometry';
+import { floorElevationAt, groundElevationAt, pointInPolygon } from '../model/geometry';
+import { stairLayout } from '../model/stairGeometry';
 import { cameraYaw, walkMovement } from './coordinates';
-import { pointInPolygon } from '../model/geometry';
 import { Ray } from '@babylonjs/core/Culling/ray';
 
 import { headroomStep, stairStep, VISITOR_RADIUS } from '../model/visitor';
@@ -38,7 +38,30 @@ export function walkEyeHeight(camera: UniversalCamera): number {
   return typeof camera.metadata?.eyeHeight === 'number' ? camera.metadata.eyeHeight : EYE_HEIGHT;
 }
 
-/** Stop under low sloping ceilings and at falls around stairs, then lift over a small, unobstructed threshold; keep mesh collisions for walls and doors. */
+/** Highest stair tread surface under `point` (world Y), or undefined when off any flight. */
+function stairTreadTopAt(
+  level: Level,
+  point: [number, number],
+  flightsBelow: Stair[],
+): number | undefined {
+  let highest: number | undefined;
+  const scan = (stairs: Stair[], base: (stair: Stair) => number) => {
+    for (const stair of stairs) {
+      const origin = base(stair);
+      for (const tread of stairLayout(stair).treads) {
+        if (pointInPolygon(point, tread.polygon)) {
+          const y = origin + tread.top;
+          if (highest === undefined || y > highest) highest = y;
+        }
+      }
+    }
+  };
+  scan(level.stairs ?? [], () => level.elevation);
+  scan(flightsBelow, (stair) => level.elevation - stair.rise);
+  return highest;
+}
+
+/** Stop under low sloping ceilings and at falls around stairs, then lift over a small, unobstructed threshold or stair tread; keep mesh collisions for walls and doors. */
 export function prepareWalkStep(
   camera: UniversalCamera,
   level: Level,
@@ -50,20 +73,59 @@ export function prepareWalkStep(
   camera.applyGravity = true;
   if (movement.lengthSquared() < 0.0000001) return;
   const from: [number, number] = [camera.position.x, camera.position.z];
-  const feet = camera.position.y - walkEyeHeight(camera) - groundElevationAt(level, site, from);
+  const eye = walkEyeHeight(camera);
+  const feetY = camera.position.y - eye;
+  const feet = feetY - groundElevationAt(level, site, from);
   const [dx, dz] = stairStep(
     level,
     from,
-    headroomStep(level, site, from, [movement.x, movement.z], walkEyeHeight(camera)),
+    headroomStep(level, site, from, [movement.x, movement.z], eye),
     feet,
     flightsBelow,
   );
   movement.x = dx;
   movement.z = dz;
   if (movement.lengthSquared() < 0.0000001) return;
+  const stepLen = Math.hypot(movement.x, movement.z);
   const direction = movement.clone();
   direction.y = 0;
   direction.normalize();
+  // Assist climbing stair treads (especially tight quarter-turn winders where two risers
+  // sit within the ellipsoid radius and snag raw ellipsoid sliding).
+  if ((level.stairs?.length ?? 0) > 0 || flightsBelow.length > 0) {
+    const reach = VISITOR_RADIUS + stepLen;
+    const samples: [number, number][] = [
+      from,
+      [from[0] + movement.x, from[1] + movement.z],
+      [from[0] + direction.x * reach, from[1] + direction.z * reach],
+    ];
+    let climbTop: number | undefined;
+    for (const sample of samples) {
+      const top = stairTreadTopAt(level, sample, flightsBelow);
+      if (top === undefined) continue;
+      const rise = top - feetY;
+      if (rise > 0.001 && rise <= 0.45 && (climbTop === undefined || top > climbTop))
+        climbTop = top;
+    }
+    if (climbTop !== undefined) {
+      const ray = new Ray(
+        new Vector3(camera.position.x, feetY + 0.85, camera.position.z),
+        direction,
+        reach,
+      );
+      const obstruction = camera
+        .getScene()
+        .pickWithRay(
+          ray,
+          (mesh) => mesh.checkCollisions && mesh.isEnabled() && mesh.metadata?.kind !== 'stair',
+        );
+      if (!obstruction?.hit) {
+        camera.position.y = Math.max(camera.position.y, climbTop + eye + 0.008);
+        camera.applyGravity = false;
+        return;
+      }
+    }
+  }
   const lookAhead = VISITOR_RADIUS + 0.2;
   const point: [number, number] = [
     camera.position.x + direction.x * lookAhead,
@@ -86,7 +148,7 @@ export function prepareWalkStep(
     .getScene()
     .pickWithRay(ray, (mesh) => mesh.checkCollisions && mesh.isEnabled());
   if (obstruction?.hit) return;
-  camera.position.y = Math.max(camera.position.y, nextFloor + walkEyeHeight(camera) + 0.008);
+  camera.position.y = Math.max(camera.position.y, nextFloor + eye + 0.008);
   camera.applyGravity = false;
 }
 
