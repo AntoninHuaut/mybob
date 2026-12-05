@@ -71,6 +71,7 @@ interface Drag {
   offset: Point2;
   start: Point2;
   moved: boolean;
+  active: boolean;
   floor: number;
   guide?: SnapGuide;
   /** The pointer is over a room the sweep cannot reach: where the release would land. */
@@ -1072,14 +1073,16 @@ export class FurnitureLayer {
       const floor = floorElevationAt(this.level, item.position);
       const point = this.groundPoint(floor);
       if (!point) return;
+      const locked = groupMembers(this.items, item.id).some((member) => member.locked);
       this.drag = {
         id: item.id,
         offset: [item.position[0] - point.x, item.position[1] - point.z],
         start: [item.position[0], item.position[1]],
         moved: false,
+        active: !locked,
         floor,
       };
-      this.onDragState?.(true);
+      if (!locked) this.onDragState?.(true);
     } else if (event.type === PointerEventTypes.POINTERMOVE && this.drag) {
       const item = this.items.find((candidate) => candidate.id === this.drag!.id);
       const point = this.groundPoint(this.drag.floor);
@@ -1258,7 +1261,7 @@ export class FurnitureLayer {
   /** `land` is false when the drag is interrupted (blur, cancel, mode change): no drop. */
   private finishDrag(land = true): void {
     if (!this.drag) return;
-    const { id, drop } = this.drag;
+    const { id, drop, active } = this.drag;
     let moved = this.drag.moved;
     this.drag = undefined;
     this.clearGhosts();
@@ -1272,7 +1275,7 @@ export class FurnitureLayer {
       this.drawOverlays();
       moved = true;
     }
-    this.onDragState?.(false);
+    if (active) this.onDragState?.(false);
     if (moved) this.onChange?.(structuredClone(this.items), true);
     if (land && drop?.items) this.onDroppedInRoom?.(drop.room);
   }
