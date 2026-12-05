@@ -653,8 +653,58 @@ export function roofWindowWells(project: HouseProject, level: Level): CeilingWel
         Math.hypot(u0[0] - l0[0], u0[1] - l0[1]) <= Math.hypot(u0[0] - l1[0], u0[1] - l1[1]);
       const [a0, a1] = sameSide ? [l0, l1] : [l1, l0];
       const shift = (p: Point2): Point2 => [p[0] + inward[0] * reachIn, p[1] + inward[1] * reachIn];
-      const footprint: Polygon = [a0, a1, shift(u1), shift(u0)];
-      if (reachIn < 1e-6) footprint.splice(2, 2, u1, u0);
+      const top0 = reachIn < 1e-6 ? u0 : shift(u0);
+      const top1 = reachIn < 1e-6 ? u1 : shift(u1);
+      const unused = level.rooms.filter((room) => room.kind === 'unused');
+      // Over a knee wall, the window's lower edge stands beyond the usable floor (outside
+      // the outline, or inside an unused eaves room): find where the well enters the room
+      // past the knee wall's inner face.
+      const entry = (corner: Point2, towards: Point2): Point2 | undefined => {
+        const length = Math.hypot(towards[0] - corner[0], towards[1] - corner[1]);
+        if (length < 1e-6) return undefined;
+        const u: Point2 = [(towards[0] - corner[0]) / length, (towards[1] - corner[1]) / length];
+        const pointAt = (t: number): Point2 => [corner[0] + u[0] * t, corner[1] + u[1] * t];
+        let t = 0;
+        let clipped = false;
+        if (!pointInside(corner, level.outline)) {
+          const first = insideIntervals(level.outline, corner, u, reach).find(
+            ([t0, t1]) => t1 > 0 && t0 < length,
+          );
+          if (!first) return undefined;
+          t = Math.max(0, first[0]);
+          clipped = true;
+        }
+        for (let guard = 0; guard < unused.length; guard++) {
+          const probe = pointAt(t + 1e-4);
+          const room = unused.find((r) => pointInside(probe, r.polygon));
+          if (!room) break;
+          const span = insideIntervals(room.polygon, corner, u, reach).find(
+            ([t0, t1]) => t0 <= t + 1e-4 && t1 > t + 1e-4,
+          );
+          if (!span || span[1] >= length - 1e-4) return undefined;
+          t = span[1];
+          clipped = true;
+        }
+        if (!clipped) return undefined;
+        // Past the knee wall standing on that boundary: the sill starts at its inner face,
+        // level with its top, instead of behind it.
+        const inWall = (p: Point2) =>
+          level.walls.some((wall) => {
+            const dx = wall.end[0] - wall.start[0];
+            const dz = wall.end[1] - wall.start[1];
+            const run = Math.hypot(dx, dz) || 1;
+            const along = ((p[0] - wall.start[0]) * dx + (p[1] - wall.start[1]) * dz) / run;
+            const off = Math.abs((p[0] - wall.start[0]) * dz - (p[1] - wall.start[1]) * dx) / run;
+            return along >= 0 && along <= run && off <= wall.thickness / 2 + 1e-6;
+          });
+        const stop = Math.min(length, t + 0.6);
+        while (t < stop && inWall(pointAt(t))) t += 0.001;
+        if (t >= length - 1e-4) return undefined;
+        return pointAt(t);
+      };
+      const c0 = entry(a0, top0);
+      const c1 = entry(a1, top1);
+      const footprint: Polygon = c0 && c1 ? [c0, c1, top1, top0] : [a0, a1, top1, top0];
       // Only where the footprint is over the floor.
       let over: Polygon = level.outline;
       for (const plane of halfPlanes(footprint)) over = clip(over, plane);
@@ -665,6 +715,7 @@ export function roofWindowWells(project: HouseProject, level: Level): CeilingWel
       const cx = footprint.reduce((sum, p) => sum + p[0], 0) / footprint.length;
       const cz = footprint.reduce((sum, p) => sum + p[1], 0) / footprint.length;
       footprint.forEach((p, i) => {
+        if (i === 0 && c0 && c1) return;
         const q = footprint[(i + 1) % footprint.length];
         const length = Math.hypot(q[0] - p[0], q[1] - p[1]);
         if (length < 1e-6) return;
@@ -706,36 +757,6 @@ export function roofWindowWells(project: HouseProject, level: Level): CeilingWel
           }
         }
       });
-      // Over a knee wall, the window's lower edge stands beyond the floor: close the
-      // well there, from the edge of the floor at the ceiling up to that lower edge,
-      // with a triangle on each side.
-      const entry = (corner: Point2, towards: Point2): Point2 | undefined => {
-        if (pointInside(corner, level.outline)) return undefined;
-        const length = Math.hypot(towards[0] - corner[0], towards[1] - corner[1]);
-        if (length < 1e-6) return undefined;
-        const u: Point2 = [(towards[0] - corner[0]) / length, (towards[1] - corner[1]) / length];
-        const first = insideIntervals(level.outline, corner, u, reach).find(
-          ([t0, t1]) => t1 > 0 && t0 < length,
-        );
-        if (!first) return undefined;
-        // Past the knee wall standing on the floor's edge: the sill starts at its
-        // inner face, level with its top, instead of behind it.
-        const inWall = (p: Point2) =>
-          level.walls.some((wall) => {
-            const dx = wall.end[0] - wall.start[0];
-            const dz = wall.end[1] - wall.start[1];
-            const run = Math.hypot(dx, dz) || 1;
-            const along = ((p[0] - wall.start[0]) * dx + (p[1] - wall.start[1]) * dz) / run;
-            const off = Math.abs((p[0] - wall.start[0]) * dz - (p[1] - wall.start[1]) * dx) / run;
-            return along >= 0 && along <= run && off <= wall.thickness / 2 + 1e-6;
-          });
-        let t = Math.max(0, first[0]);
-        const stop = Math.min(length, t + 0.6);
-        while (t < stop && inWall([corner[0] + u[0] * t, corner[1] + u[1] * t])) t += 0.001;
-        return [corner[0] + u[0] * t, corner[1] + u[1] * t];
-      };
-      const c0 = entry(a0, shift(u0));
-      const c1 = entry(a1, shift(u1));
       if (c0 && c1) {
         const at = (p: Point2, y: number): [number, number, number] => [p[0], y, p[1]];
         const sill = [at(c0, ceilingHeightAt(level, c0)), at(c1, ceilingHeightAt(level, c1))];
@@ -759,15 +780,15 @@ export function roofWindowWells(project: HouseProject, level: Level): CeilingWel
           [c0, a0],
           [c1, a1],
         ] as const) {
-          const top = roofHeight(c[0], c[1]);
+          const upperY = ceilingOfWell(c[0], c[1]);
           const bottom = ceilingHeightAt(level, c);
-          if (top - bottom < 1e-6) continue;
+          if (upperY - bottom < 1e-6) continue;
           const u: Point2 = [a[0] - c[0], a[1] - c[1]];
           const length = Math.hypot(u[0], u[1]) || 1;
           let side: [number, number, number] = [-u[1] / length, 0, u[0] / length];
           if (side[0] * (cx - c[0]) + side[2] * (cz - c[1]) < 0) side = [-side[0], 0, -side[2]];
           wells.reveals.push({
-            points: [at(c, bottom), at(a, roofHeight(a[0], a[1])), at(c, top)],
+            points: [at(c, bottom), at(a, roofHeight(a[0], a[1])), at(c, upperY)],
             normal: side,
           });
         }
