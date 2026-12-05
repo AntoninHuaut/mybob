@@ -13,6 +13,7 @@ export function chooseProjectToReplace(
   candidates: ReplaceCandidate[],
   limit: number,
   onDialogState: (open: boolean) => void,
+  onExport?: (id: string) => void,
 ): Promise<string | null> {
   const dialog = document.createElement('dialog');
   dialog.setAttribute('aria-labelledby', 'choose-replace-title');
@@ -22,10 +23,17 @@ export function chooseProjectToReplace(
         `<option value="${escapeHtml(candidate.id)}">${escapeHtml(candidate.name)}</option>`,
     )
     .join('');
+  const exportButton = onExport
+    ? '<button type="button" data-export-candidate class="text-button dialog-actions-start">Exporter ce projet</button>'
+    : '';
   dialog.innerHTML = `<h2 id="choose-replace-title">Limite de ${limit} projets atteinte</h2>
-    <p>Pour ajouter ce projet, choisissez celui qu’il remplacera. Le projet choisi et ses aménagements seront supprimés de cet ordinateur, seulement si l’ajout réussit. Pour en garder une copie, annulez, sélectionnez-le puis exportez-le.</p>
+    <p>Pour ajouter ce projet, choisissez celui qu’il remplacera. Le projet choisi et ses aménagements seront supprimés de cet ordinateur, seulement si l’ajout réussit.</p>
     <form method="dialog"><label>Projet à remplacer <select name="replaced">${options}</select></label>
-    <div class="dialog-actions"><button type="submit" value="cancel" class="text-button" autofocus>Annuler</button><button type="submit" value="replace" class="danger-button">Remplacer ce projet</button></div></form>`;
+    <div class="dialog-actions">${exportButton}<button type="submit" value="cancel" class="text-button" autofocus>Annuler</button><button type="submit" value="replace" class="danger-button">Remplacer ce projet</button></div></form>`;
+  dialog.querySelector('[data-export-candidate]')?.addEventListener('click', () => {
+    const id = dialog.querySelector<HTMLSelectElement>('select[name="replaced"]')?.value;
+    if (id) onExport?.(id);
+  });
   document.body.append(dialog);
   return new Promise((resolve) => {
     dialog.addEventListener(

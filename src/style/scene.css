@@ -1414,7 +1414,7 @@ kbd {
 }
 
 .variants-panel {
-  padding: 16px;
+  padding: 10px 14px;
   border-bottom: 1px solid var(--line);
 }
 .variants-panel label {
@@ -1436,9 +1436,9 @@ kbd {
 }
 .variant-thumbnails {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
   gap: 8px;
-  margin-top: 10px;
+  margin-top: 8px;
 }
 .variant-thumbnail {
   display: grid;

@@ -60,6 +60,8 @@ export function renderProjectOptions() {
   el<HTMLSelectElement>('#project-select').innerHTML = projects
     .map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`)
     .join('');
+  const quota = document.querySelector('#project-quota');
+  if (quota) quota.textContent = imported.length ? `· ${imported.length}/${MAX_IMPORTED}` : '';
 }
 
 /* ---------------------------------------------------------------------------------------------- */
@@ -234,6 +236,22 @@ export function storedDocumentFor(stored: HouseProject): ShareDocument {
   }
 }
 
+export function exportProjectById(id: string) {
+  if (app.current?.id === id) {
+    downloadProject();
+    return;
+  }
+  const stored = imported.find((project) => project.id === id) ?? findProject(id);
+  if (!stored) return;
+  try {
+    const snapshot = storedDocumentFor(stored);
+    downloadText(`${stored.id}.json`, JSON.stringify(snapshot, null, 2));
+    toast(`Projet « ${stored.name} » exporté au format JSON.`);
+  } catch (error) {
+    toast(userMessage(error, 'Export indisponible.'));
+  }
+}
+
 export function downloadProject() {
   let snapshot: ShareDocument;
   try {
@@ -354,6 +372,7 @@ export async function installProjectDocument(
       imported.filter((p) => p.id !== project.id).map(({ id, name }) => ({ id, name })),
       MAX_IMPORTED,
       pauseForDialog,
+      exportProjectById,
     );
     replaced = imported.find((p) => p.id === choice);
     if (!replaced) return false;
@@ -417,6 +436,41 @@ export async function importProject(file: File) {
   } catch (error) {
     toast(userMessage(error, 'Impossible de lire ce projet.'));
   }
+}
+
+/** « Dupliquer »: clones the displayed project into an editable local copy. */
+export async function duplicateProject(afterOpen?: () => void): Promise<boolean> {
+  if (!app.current) return false;
+  const suggested = `${app.current.name} (copie)`.slice(0, 80);
+  const name = await askProjectName('Dupliquer le projet', suggested, 'Dupliquer', pauseForDialog);
+  if (name === undefined) return false;
+  try {
+    const snapshot = currentDocument();
+    const id = `projet-${crypto.randomUUID().slice(0, 8)}`;
+    const parsed = readProjectDocument({ ...snapshot, id, name });
+    const installed = await installProjectDocument(parsed, { confirmed: true });
+    if (!installed) return false;
+    afterOpen?.();
+    toast('Copie locale créée et ouverte.');
+    return true;
+  } catch (error) {
+    toast(userMessage(error, 'Duplication impossible.'));
+    return false;
+  }
+}
+
+/** Offers to duplicate a bundled example when the visitor asks to edit its plan or exterior. */
+export function promptDuplicateDemo(kind: 'plan' | 'site', afterOpen: () => void) {
+  const target = kind === 'plan' ? 'le plan' : 'l’extérieur';
+  openDialog(
+    'EXEMPLE EN LECTURE SEULE',
+    `<h2>Dupliquer « ${esc(app.current.name)} » pour modifier ${target} ?</h2><p>Les exemples fournis restent intacts. Une copie locale modifiable reprend la maison, ses meubles et ses finitions dans ce navigateur.</p><div class="dialog-actions"><button type="button" class="text-button" id="cancel-duplicate-demo">Annuler</button><button type="button" class="primary-button" id="confirm-duplicate-demo">Dupliquer pour modifier</button></div>`,
+  );
+  el('#cancel-duplicate-demo').addEventListener('click', closeDialog);
+  el('#confirm-duplicate-demo').addEventListener('click', () => {
+    closeDialog();
+    void duplicateProject(afterOpen);
+  });
 }
 
 /** « Renommer »: the imported project on screen takes a new name; nothing else changes. */

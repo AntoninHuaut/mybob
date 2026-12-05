@@ -39,7 +39,13 @@ import {
   wallDoubleClick,
   wallToolKey,
 } from './wallDrawing';
-import { downloadProject, importProject, openRemoveProject, renameProject } from './projectLibrary';
+import {
+  downloadProject,
+  duplicateProject,
+  importProject,
+  openRemoveProject,
+  renameProject,
+} from './projectLibrary';
 import { loadProject } from './projectView';
 import { chooseQuality, dismissStartCard, updateNavigationPreferences } from './preferences';
 import { adoptReceived, copyShareLink } from './shareLinkSync';
@@ -294,6 +300,7 @@ export function wireProjectControls() {
     if (input.files?.[0]) void importProject(input.files[0]);
     input.value = '';
   });
+  el('#duplicate-project').addEventListener('click', () => void duplicateProject());
   el('#remove-project').addEventListener('click', openRemoveProject);
   el('#rename-project').addEventListener('click', () => void renameProject());
 }

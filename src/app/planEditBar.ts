@@ -6,7 +6,7 @@ import { planHint, planHintHtml, siteHint, type PlanNotice, type PlanTool } from
 import { activeButton, el, toast } from './dom';
 import { fluePointer, flueToolActive, setFlueTool, syncFlueEditing } from './flueEditing';
 import { planHistory, restorePlanEdit } from './planHistory';
-import { findProject, isImported } from './projectLibrary';
+import { findProject, isImported, promptDuplicateDemo } from './projectLibrary';
 import {
   placingOpening,
   placingStairOn,
@@ -77,11 +77,13 @@ export function closePlanEditBar() {
 export function togglePlanEditBar() {
   const owned = !app.readOnlyLink && isImported(app.current.id);
   if (!owned) {
-    toast(
-      app.readOnlyLink
-        ? 'Ajoutez ce projet à vos projets pour modifier son plan.'
-        : 'Les exemples fournis ne se modifient pas. Créez une nouvelle maison ou importez la vôtre.',
-    );
+    if (app.readOnlyLink) toast('Ajoutez ce projet à vos projets pour modifier son plan.');
+    else
+      promptDuplicateDemo('plan', () => {
+        open = true;
+        closeSiteEdit();
+        app.viewer.setMode('plan');
+      });
     return;
   }
   if (app.viewer.mode !== 'plan') {

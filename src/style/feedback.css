@@ -737,15 +737,15 @@ dialog p {
 .bob-welcome {
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin: -3px 0 14px;
-  padding: 8px 10px;
-  border-radius: 10px;
+  gap: 9px;
+  margin: 0 0 10px;
+  padding: 6px 9px;
+  border-radius: 8px;
   background: #edf3ed;
 }
 .bob-welcome-image {
-  width: 54px;
-  height: 72px;
+  width: 36px;
+  height: 48px;
   object-fit: contain;
   flex: none;
 }
