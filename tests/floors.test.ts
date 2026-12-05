@@ -143,6 +143,10 @@ test('garage walls reach the lower floor and service-door datum remains the high
   near(threshold.getBoundingInfo().boundingBox.minimumWorld.y, -0.12);
   // Just under the upper floor, which runs under the wall: no fight between the two tops.
   near(threshold.getBoundingInfo().boundingBox.maximumWorld.y, -THRESHOLD_SINK);
+  for (const riser of scene.meshes.filter((mesh) => mesh.name.startsWith('floor-riser:'))) {
+    riser.computeWorldMatrix(true);
+    near(riser.getBoundingInfo().boundingBox.maximumWorld.y, -THRESHOLD_SINK);
+  }
   scene.dispose();
   engine.dispose();
 });

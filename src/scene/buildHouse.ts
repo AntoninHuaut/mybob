@@ -48,7 +48,7 @@ export const WALL_BEVEL = 0.004;
  * The step under a door to a lower floor stops this far under the upper floor: the
  * finished floor runs under the walls, and a step top at the same height fought with it.
  */
-export const THRESHOLD_SINK = 0.002;
+export const THRESHOLD_SINK = 0.006;
 
 /** Fixture light defaults; the visit mode boosts them without touching the geometry. */
 export const FIXTURE_LIGHT_INTENSITY = 0.32;
@@ -409,16 +409,19 @@ export function buildHouse(
       surface.metadata = { kind: 'floor' };
     }
     if (floorOffset !== 0) {
+      const sink = floorOffset < 0 ? Math.min(THRESHOLD_SINK, Math.abs(floorOffset) * 0.25) : 0;
+      const riserHeight = Math.abs(floorOffset) - sink;
+      const riserCenter = floorOffset < 0 ? (floorOffset - sink) / 2 : floorOffset / 2;
       for (let i = 0; i < room.polygon.length; i++) {
         const a = room.polygon[i],
           b = room.polygon[(i + 1) % room.polygon.length];
         const riser = box(
           `floor-riser:${room.id}:${i}`,
           Math.hypot(b[0] - a[0], b[1] - a[1]),
-          Math.abs(floorOffset),
+          riserHeight,
           0.012,
           (a[0] + b[0]) / 2,
-          floorOffset / 2,
+          riserCenter,
           (a[1] + b[1]) / 2,
           materials.slab,
         );
@@ -534,7 +537,7 @@ export function buildHouse(
     }
     if (openingBase > wallBottom)
       for (const opening of wall.openings ?? []) {
-        if ((opening.sill ?? 0) === 0)
+        if ((opening.sill ?? 0) === 0 && openingBase - wallBottom > THRESHOLD_SINK)
           box(
             `threshold:${opening.id}`,
             opening.width,
