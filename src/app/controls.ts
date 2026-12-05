@@ -69,9 +69,10 @@ function openFirstSteps() {
 
 function openImageExport() {
   const { viewer, display } = app;
+  const allowRoomOverlays = viewer.mode !== 'walk' && !viewer.exteriorView;
   openDialog(
     'EXPORTER UNE IMAGE',
-    `<h2>Garder cette vue</h2><p>Image PNG de la caméra actuelle, sans les panneaux de l’interface. Le fichier est généré sur cet ordinateur.</p><div class="image-export-options"><label><input id="image-labels" type="checkbox" ${display.labels && viewer.mode !== 'walk' ? 'checked' : ''}> Noms et surfaces des pièces</label><label><input id="image-dimensions" type="checkbox" ${display.dimensions && viewer.mode !== 'walk' ? 'checked' : ''} ${viewer.mode === 'walk' ? 'disabled' : ''}> Dimensions extérieures</label><label><input id="image-transparent" type="checkbox"> Fond transparent</label><label><input id="image-header" type="checkbox" checked> Cartouche projet</label></div><p id="image-export-status" role="status"></p><button id="download-scene-image" class="primary-button">Télécharger le PNG</button>`,
+    `<h2>Garder cette vue</h2><p>Image PNG de la caméra actuelle, sans les panneaux de l’interface. Le fichier est généré sur cet ordinateur.</p><div class="image-export-options"><label><input id="image-labels" type="checkbox" ${display.labels && allowRoomOverlays ? 'checked' : ''} ${allowRoomOverlays ? '' : 'disabled'}> Noms et surfaces des pièces</label><label><input id="image-dimensions" type="checkbox" ${display.dimensions && allowRoomOverlays ? 'checked' : ''} ${allowRoomOverlays ? '' : 'disabled'}> Dimensions extérieures</label><label><input id="image-transparent" type="checkbox"> Fond transparent</label><label><input id="image-header" type="checkbox" checked> Cartouche projet</label></div><p id="image-export-status" role="status"></p><button id="download-scene-image" class="primary-button">Télécharger le PNG</button>`,
   );
   el<HTMLButtonElement>('#download-scene-image').addEventListener('click', async (event) => {
     const button = event.currentTarget as HTMLButtonElement;
@@ -222,6 +223,21 @@ export function wireProjectControls() {
   el<HTMLSelectElement>('#project-select').addEventListener('change', (event) =>
     loadProject((event.target as HTMLSelectElement).value),
   );
+  el('#header-level').addEventListener('click', () => {
+    const menu = el('#header-level-menu');
+    if (app.current.levels.length < 2) return;
+    const open = menu.hidden;
+    menu.hidden = !open;
+    el('#header-level').setAttribute('aria-expanded', String(open));
+  });
+  document.addEventListener('pointerdown', (event) => {
+    const target = event.target as Node;
+    const menu = el('#header-level-menu');
+    if (!menu.hidden && !menu.contains(target) && !el('#header-level').contains(target)) {
+      menu.hidden = true;
+      el('#header-level').setAttribute('aria-expanded', 'false');
+    }
+  });
   el('#export-project').addEventListener('click', downloadProject);
   el('#copy-link').addEventListener('click', () => void copyShareLink());
   el('#adopt-received-project').addEventListener('click', () => {

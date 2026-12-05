@@ -84,9 +84,10 @@ export function furnitureLabelObstacles(
 export function setLayoutStatus(
   message = 'Aménagement sauvegardé sur cet ordinateur',
   unsaved = false,
+  label?: string,
 ) {
   const status = el('#layout-status');
-  status.textContent = unsaved ? 'Non sauvegardé' : 'Sauvegardé';
+  status.textContent = label ?? (unsaved ? 'Non sauvegardé' : 'Sauvegardé');
   status.title = message;
   status.setAttribute('aria-label', message);
   status.classList.toggle('unsaved', unsaved);
@@ -104,6 +105,14 @@ function persistFurniture() {
 }
 
 function refreshLayoutStatus() {
+  if (app.readOnlyLink) {
+    setLayoutStatus(
+      'Projet reçu en lecture seule · ajoutez-le à vos projets pour enregistrer',
+      false,
+      'Lecture seule',
+    );
+    return;
+  }
   setLayoutStatus(
     app.layoutSession.hasUnsaved
       ? 'Des modifications restent en mémoire dans cette session · exportez les projets concernés avant de fermer'

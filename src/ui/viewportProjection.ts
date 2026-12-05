@@ -214,7 +214,7 @@ export class ViewportProjection {
           label.style.setProperty('--label-scale', String(placed.scale));
         }
       }
-      if (showDimensions && viewer.mode !== 'walk') {
+      if (showDimensions && viewer.mode !== 'walk' && !viewer.exteriorView) {
         const b = bounds(viewer.level.outline);
         for (const [id, point, value] of [
           ['width-label', [b.center[0], b.maxZ + 0.6], b.width],

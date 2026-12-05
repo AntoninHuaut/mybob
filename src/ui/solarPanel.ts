@@ -17,6 +17,7 @@ const key = (id: string) => `maison-atelier:solar:${id}`;
 export class SolarPanel {
   readonly dialog = document.createElement('dialog');
   private project?: HouseProject;
+  private readOnly = false;
   private value?: SolarSettings;
   private instant = new Date();
   private searchController?: AbortController;
@@ -32,6 +33,18 @@ export class SolarPanel {
       callbacks.onDialogState(false);
     });
     this.dialog.addEventListener('click', (event) => {
+      if (event.target === this.dialog) {
+        const r = this.dialog.getBoundingClientRect();
+        if (
+          event.clientX < r.left ||
+          event.clientX > r.right ||
+          event.clientY < r.top ||
+          event.clientY > r.bottom
+        ) {
+          this.dialog.close();
+          return;
+        }
+      }
       const button = (event.target as HTMLElement).closest<HTMLButtonElement>('button');
       if (!button) return;
       if (button.dataset.solarClose !== undefined) this.dialog.close();
@@ -85,7 +98,7 @@ export class SolarPanel {
   }
   private commit(settings: SolarSettings, instant: Date) {
     const next = { ...settings, instant: instant.toISOString() };
-    localStorage.setItem(key(this.project!.id), JSON.stringify(next));
+    if (!this.readOnly) localStorage.setItem(key(this.project!.id), JSON.stringify(next));
     this.value = next;
     this.instant = instant;
     this.callbacks.onApply(this.settings, instant);
@@ -108,9 +121,10 @@ export class SolarPanel {
     }
     return value;
   }
-  load(project: HouseProject) {
+  load(project: HouseProject, readOnly = false) {
     this.project = project;
-    this.value = this.settingsFor(project);
+    this.readOnly = readOnly;
+    this.value = readOnly ? project.solar : this.settingsFor(project);
     this.instant = this.value?.instant ? new Date(this.value.instant) : new Date();
     this.callbacks.onApply(this.settings, this.instant);
     this.timeline?.update(this.settings, this.instant);
@@ -188,7 +202,7 @@ export class SolarPanel {
   private reset() {
     try {
       // A null preference explicitly overrides a solar setting carried in an imported file.
-      localStorage.setItem(key(this.project!.id), 'null');
+      if (!this.readOnly) localStorage.setItem(key(this.project!.id), 'null');
       this.value = undefined;
       this.callbacks.onApply(undefined, this.instant);
       this.timeline?.update(undefined, this.instant);

@@ -224,3 +224,50 @@ test('a room without viewpoint offers no visit and says why', () => {
   const visited = room('sejour', 'living');
   assert.doesNotMatch(roomDetailHtml(visited, level([visited]), icon), /disabled/);
 });
+
+test('exterior PNG export labels the header Extérieur and skips interior room labels', async (t) => {
+  const texts: string[] = [];
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'document');
+  t.after(() => {
+    if (previous) Object.defineProperty(globalThis, 'document', previous);
+    else Reflect.deleteProperty(globalThis, 'document');
+  });
+  const context = {
+    drawImage() {},
+    fillRect() {},
+    fillText: (text: string) => texts.push(text),
+    measureText: () => ({ width: 40 }),
+  };
+  Object.defineProperty(globalThis, 'document', {
+    configurable: true,
+    value: {
+      createElement: (tag: string) =>
+        tag === 'a'
+          ? { click() {} }
+          : { getContext: () => context, toBlob: (done: (blob: Blob) => void) => done(new Blob()) },
+    },
+  });
+  t.mock.method(URL, 'createObjectURL', () => 'blob:test');
+  t.mock.method(URL, 'revokeObjectURL', () => {});
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const shown = level([room('sejour', 'living', 12)]);
+  const viewer = {
+    mode: 'overview',
+    exteriorView: true,
+    level: shown,
+    canvas: { clientWidth: 800, clientHeight: 600 },
+    captureCanvas: () => ({ width: 800, height: 600 }),
+    project: () => ({ x: 400, y: 300, visible: true }),
+    scene: { meshes: [] },
+  } as unknown as HouseViewer;
+  await exportSceneImage(viewer, {
+    labels: true,
+    dimensions: true,
+    header: true,
+    projectName: 'Projet',
+    levelName: 'RDC',
+  });
+  t.mock.timers.tick(1000);
+  assert.ok(texts.some((text) => text.includes('Extérieur')));
+  assert.ok(!texts.some((text) => text.includes('sejour')));
+});

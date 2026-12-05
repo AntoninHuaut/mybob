@@ -143,6 +143,65 @@ button svg {
 .project-breadcrumb span:first-child {
   color: #344c3c;
 }
+.breadcrumb-level-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  overflow: visible !important;
+  max-width: none !important;
+}
+.breadcrumb-level {
+  max-width: 200px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 4px 8px;
+  border-radius: 5px;
+  font-size: 13px;
+  color: var(--secondary);
+}
+.breadcrumb-level:not(:disabled) {
+  color: #2c4a38;
+  text-decoration: underline dotted #9fb29e;
+  text-underline-offset: 3px;
+}
+.breadcrumb-level:not(:disabled):hover {
+  background: #edf2e9;
+  color: var(--green);
+}
+.breadcrumb-level:disabled {
+  opacity: 1;
+}
+.breadcrumb-level-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 65;
+  min-width: 170px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+  box-shadow: 0 8px 24px #1f3b2a1f;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.breadcrumb-level-menu button {
+  padding: 8px 10px;
+  border-radius: 5px;
+  text-align: left;
+  font-size: 13px;
+  color: #2f4a3c;
+}
+.breadcrumb-level-menu button:hover {
+  background: #edf2e9;
+}
+.breadcrumb-level-menu button.active {
+  background: #e2eed6;
+  color: #295b48;
+  font-weight: 600;
+}
 .header-actions {
   margin-left: auto;
   min-width: 0;

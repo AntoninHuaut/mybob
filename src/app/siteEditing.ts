@@ -25,6 +25,7 @@ import { area, centimetres, escapeHtml } from '../ui/format';
 import { siteToolForKey, type SiteHintState, type SiteTool } from '../ui/planHint';
 import { SiteInspector } from '../ui/siteInspector';
 import { activeButton, el, toast } from './dom';
+import { findProject, isImported } from './projectLibrary';
 import {
   closePlanEditBar,
   editableProject,
@@ -65,12 +66,22 @@ export const siteEditOpen = () => open;
 const live = () => open && !!editableProject() && !app.viewer.measureMode;
 
 export function toggleSiteEdit() {
-  if (!editableProject()) {
+  const owned = !app.readOnlyLink && isImported(app.current.id);
+  if (!owned) {
     toast(
       app.readOnlyLink
         ? 'Ajoutez ce projet à vos projets pour modifier son extérieur.'
         : 'Les exemples fournis ne se modifient pas. Créez une nouvelle maison ou importez la vôtre.',
     );
+    return;
+  }
+  if (app.viewer.mode !== 'plan') {
+    open = true;
+    points = [];
+    selection = undefined;
+    tool = !findProject(app.current.id)?.site ? 'plot' : 'select';
+    closePlanEditBar();
+    app.viewer.setMode('plan');
     return;
   }
   open = !open;
@@ -386,7 +397,7 @@ export function syncSiteEdit() {
     selection = undefined;
     points = [];
   }
-  el('#tool-site-edit').hidden = app.viewer.mode !== 'plan';
+  el('#tool-site-edit').hidden = app.viewer.mode === 'walk';
   activeButton('#tool-site-edit', on);
   el('#site-edit-bar').hidden = !on;
   if (!on || tool === 'select') {

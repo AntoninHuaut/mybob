@@ -75,12 +75,19 @@ export function closePlanEditBar() {
 }
 
 export function togglePlanEditBar() {
-  if (!editableProject()) {
+  const owned = !app.readOnlyLink && isImported(app.current.id);
+  if (!owned) {
     toast(
       app.readOnlyLink
         ? 'Ajoutez ce projet à vos projets pour modifier son plan.'
         : 'Les exemples fournis ne se modifient pas. Créez une nouvelle maison ou importez la vôtre.',
     );
+    return;
+  }
+  if (app.viewer.mode !== 'plan') {
+    open = true;
+    closeSiteEdit();
+    app.viewer.setMode('plan');
     return;
   }
   open = !open;
@@ -261,7 +268,7 @@ function syncPlanReserve(editing: boolean) {
 
 export function syncPlanEditBar() {
   const project = editableProject();
-  el('#tool-plan-edit').hidden = app.viewer.mode !== 'plan';
+  el('#tool-plan-edit').hidden = app.viewer.mode === 'walk';
   activeButton('#tool-plan-edit', !!project && open);
   el('#plan-edit-bar').hidden = !project || !open;
   el('#viewport').classList.toggle('plan-editing', !!project && (open || siteEditOpen()));

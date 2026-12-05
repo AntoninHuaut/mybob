@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Window } from 'happy-dom';
-import { quarantineExport, quarantinedEntries, restoreProjects } from '../src/projectStorage';
+import {
+  clearQuarantine,
+  quarantineExport,
+  quarantinedEntries,
+  restoreProjects,
+} from '../src/projectStorage';
 import type { HouseProject } from '../src/model/types';
 
 const KEY = 'maison-atelier:projects:v1';
@@ -69,4 +74,6 @@ test('the rescue file returns readable entries as JSON and the rest as raw text'
     { id: 'futur', schemaVersion: 2 },
     '[{"id":"b"',
   ]);
+  clearQuarantine(storage, KEY);
+  assert.deepEqual(quarantinedEntries(storage, KEY), []);
 });

@@ -2,7 +2,7 @@ import { userMessage } from '../errorMessage';
 import type { HouseProject } from '../model/types';
 import { validateProject } from '../model/validate';
 import type { ShareDocument } from '../model/linkPacker';
-import { quarantineExport, restoreProjects } from '../projectStorage';
+import { clearQuarantine, quarantineExport, restoreProjects } from '../projectStorage';
 import { escapeHtml as esc } from '../ui/format';
 import { icon } from '../ui/icons';
 import { confirmImportReplacement } from '../ui/confirmImport';
@@ -75,12 +75,17 @@ function showStaleBanner() {
   banner.setAttribute('role', 'alert');
   const text = document.createElement('span');
   text.textContent = 'Ce projet a été modifié dans un autre onglet. Rechargez avant de continuer.';
+  const exportBtn = document.createElement('button');
+  exportBtn.type = 'button';
+  exportBtn.className = 'text-button';
+  exportBtn.textContent = 'Exporter';
+  exportBtn.addEventListener('click', () => downloadProject());
   const reload = document.createElement('button');
   reload.type = 'button';
   reload.className = 'text-button';
   reload.textContent = 'Recharger';
   reload.addEventListener('click', () => location.reload());
-  banner.append(text, reload);
+  banner.append(text, exportBtn, reload);
   document.body.prepend(banner);
   setLayoutStatus('Modifié dans un autre onglet · rechargez la page', true);
 }
@@ -115,12 +120,21 @@ export function showQuarantineBanner(count: number) {
   download.addEventListener('click', () =>
     downloadText('projets-non-restaures.json', quarantineExport(localStorage, STORAGE)),
   );
+  const discard = document.createElement('button');
+  discard.type = 'button';
+  discard.className = 'text-button';
+  discard.textContent = 'Supprimer la quarantaine';
+  discard.addEventListener('click', () => {
+    clearQuarantine(localStorage, STORAGE);
+    banner.remove();
+    toast('Projets non restaurés supprimés de cet ordinateur.');
+  });
   const close = document.createElement('button');
   close.type = 'button';
   close.className = 'text-button';
   close.textContent = 'Fermer';
   close.addEventListener('click', () => banner.remove());
-  banner.append(text, download, close);
+  banner.append(text, download, discard, close);
   document.body.prepend(banner);
 }
 
