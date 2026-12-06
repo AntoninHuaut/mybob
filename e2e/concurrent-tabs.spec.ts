@@ -56,7 +56,9 @@ test('the second tab is read-only and does not delete the first one’s sofa', a
   await expect.poll(() => stored(a)).toContain('Canapé onglet A');
 
   // The storage event warns tab B; its addition is refused and nothing is written.
-  await expect(b.locator('#stale-banner')).toBeVisible();
+  // The event is queued, never lost, but the software-rendered CI runner can starve
+  // tab B's main thread for more than the default 10 s of an assertion.
+  await expect(b.locator('#stale-banner')).toBeVisible({ timeout: BOOT_TIMEOUT });
   await addFurniture(b, 'Table onglet B');
   const draft = b.getByRole('dialog', { name: 'Ajouter un meuble', exact: true });
   await expect(draft).toContainText('autre onglet');
