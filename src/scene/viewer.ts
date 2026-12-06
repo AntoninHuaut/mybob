@@ -1618,6 +1618,7 @@ export class HouseViewer {
     this.viewEffects ??= new ViewEffects(this.scene, undefined, undefined, () =>
       this.requestRender(),
     );
+    if (this.exterior) this.viewEffects.setExteriorMaterials(this.exterior.materials);
     this.viewEffects.updateEnvironment(this.mode, this.lighting.sun.direction);
     if (interior) this.house.highlights.forEach((m) => m.setEnabled(false));
   }
