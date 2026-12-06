@@ -20,6 +20,7 @@ import {
   snapFurniture,
 } from '../src/furniture/checks';
 import { validateProject } from '../src/model/validate';
+import { showerOpening } from '../src/furniture/showerPanels';
 import type { Level } from '../src/model/types';
 
 const near = (a: number, b: number, epsilon = 0.001) =>
@@ -606,4 +607,11 @@ test('the demo house places the kitchen fridge flush at run start and faces the 
     head[0] - bed.position[0] < -0.9,
     `expected bed headboard west, got dx=${head[0] - bed.position[0]}`,
   );
+
+  const shower = rdcItems.find((item) => item.id === 'demo-douche')!;
+  assert.ok(
+    showerOpening(shower, 'front') >= 0.55,
+    `expected front walk-in opening >= 0.55 m, got ${showerOpening(shower, 'front')}`,
+  );
+  assert.equal(showerOpening(shower, 'right'), 0);
 });
