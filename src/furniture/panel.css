@@ -287,19 +287,6 @@
     font-size: 12px;
     color: var(--muted-foreground);
   }
-  .furniture-field-grid {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 8px;
-  }
-  .furniture-field-grid.two {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .furniture-field-grid > .furniture-field {
-    align-self: stretch;
-    grid-template-rows: minmax(1.4em, 1fr) auto;
-    align-items: end;
-  }
   .furniture-field > span[data-depth-label] {
     color: inherit;
     font-size: inherit;
@@ -335,12 +322,18 @@
   .furniture-field input::-webkit-inner-spin-button {
     -webkit-appearance: none;
   }
-  .furniture-edit-actions {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
+  .furniture-field-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 8px;
-    margin-top: 14px;
+  }
+  .furniture-field-grid.two {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .furniture-field-grid > .furniture-field {
+    align-self: stretch;
+    grid-template-rows: minmax(1.4em, 1fr) auto;
+    align-items: end;
   }
   .furniture-lock {
     display: flex;
@@ -349,12 +342,6 @@
     min-height: 36px;
     color: var(--ink);
     font-size: 13px;
-  }
-  .furniture-key-hint {
-    margin: 12px 0 0;
-    font-size: 12px;
-    line-height: 1.65;
-    color: var(--muted-foreground);
   }
   .furniture-advanced {
     margin-top: 16px;
@@ -478,14 +465,6 @@
     flex-shrink: 0;
     margin-top: 3px;
   }
-  .furniture-check-ok {
-    display: flex;
-    gap: 7px;
-    margin: 0;
-    color: var(--muted-foreground);
-    font-size: 12px;
-    line-height: 1.6;
-  }
   .furniture-dialog {
     width: 600px;
     background: var(--surface);
@@ -538,31 +517,6 @@
   .furniture-tone-field > span {
     font-size: 12px;
   }
-  .furniture-dialog-footer {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    margin-top: 21px;
-  }
-  .furniture-footer-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px;
-  }
-  .furniture-footer-submit {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin-left: auto;
-  }
-  .furniture-add-status {
-    margin-top: 12px;
-    color: var(--warning);
-    font-size: 13px;
-    line-height: 1.6;
-  }
   .furniture-shape-fields {
     min-width: 0;
     margin: 15px 0 0;
@@ -580,269 +534,18 @@
   .furniture-shape-fields > .furniture-field {
     margin-top: 4px;
   }
-  .furniture-panel-sides-field {
-    margin-top: 12px;
-    color: var(--ink);
-    font-size: 13px;
-    line-height: 1.4;
-  }
-  .furniture-panel-sides-field > span {
-    font-size: 12px;
-    color: var(--muted-foreground);
-  }
-  .furniture-panel-sides {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 4px 10px;
-    margin-top: 6px;
-  }
-  .furniture-panel-side {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    min-height: 30px;
-  }
-  .furniture-shape-config {
-    min-width: 0;
-    margin-top: 12px;
-    padding-top: 3px;
-    border-top: 1px solid var(--line);
-  }
-  .furniture-shape-fields p,
-  .furniture-shape-config > p {
-    margin: 9px 0 0;
+  .furniture-form-note {
+    margin: 11px 0 14px;
     color: var(--muted-foreground);
     font-size: 12px;
-    line-height: 1.6;
+    line-height: 1.7;
   }
   @media (max-width: 760px) {
-    .furniture-panel {
-      padding: 18px 16px;
-    }
-    .furniture-item {
-      min-height: 52px;
-    }
-    .furniture-history button {
-      width: 40px;
-      height: 40px;
-    }
-    .furniture-overlays label {
-      min-height: 36px;
-    }
     .furniture-field input:not([type='color']),
     .furniture-field select {
       min-height: 42px;
     }
   }
-
-  .shape-diagram {
-    margin-top: 10px;
-    padding: 8px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-sm);
-    background: var(--surface);
-  }
-  .shape-diagram svg {
-    display: block;
-    width: 100%;
-    height: auto;
-    max-height: 170px;
-  }
-  .dressing-runs {
-    display: grid;
-    gap: 8px;
-    margin-top: 10px;
-  }
-  .dressing-run {
-    display: grid;
-    grid-template-columns: 20px minmax(0, 1fr) minmax(0, 1fr) 30px;
-    align-items: end;
-    gap: 8px;
-  }
-  .dressing-run > .furniture-field {
-    align-self: stretch;
-    grid-template-rows: minmax(1.4em, 1fr) auto;
-    align-items: end;
-    margin-top: 0;
-  }
-  .dressing-run-index {
-    display: grid;
-    place-items: center;
-    height: var(--control-height);
-    color: var(--muted-foreground);
-    font-size: 12px;
-    font-variant-numeric: tabular-nums;
-  }
-  .furniture-group-controls {
-    margin-top: 16px;
-    padding: 14px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-md);
-    background: var(--surface-subtle);
-    font-size: 13px;
-    line-height: 1.6;
-  }
-  .furniture-group-heading {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-  }
-  .furniture-group-heading > span {
-    padding: 2px 8px;
-    border-radius: var(--radius-pill);
-    background: var(--surface-soft);
-    color: var(--green);
-    font-size: 11px;
-    font-weight: 600;
-  }
-  .furniture-group-members {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    padding: 0;
-    margin: 12px 0;
-    list-style: none;
-  }
-  .furniture-group-members li {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 5px 9px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-sm);
-    background: var(--surface);
-    overflow-wrap: anywhere;
-  }
-  .furniture-group-controls .furniture-group-note {
-    margin: 10px 0 0;
-    color: var(--muted-foreground);
-    font-size: 12px;
-  }
-  .furniture-link-row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: end;
-    gap: 10px;
-    margin-top: 12px;
-  }
-  .furniture-link-row label {
-    flex: 1 1 190px;
-    min-width: 0;
-  }
-  .furniture-link-row button {
-    flex: 0 1 auto;
-  }
-  .furniture-group-controls p {
-    margin: 0 0 10px;
-  }
-  .furniture-linker summary {
-    cursor: pointer;
-    padding: 6px 0;
-    min-height: 36px;
-    font-weight: 550;
-  }
-
-  .furniture-tv-fields {
-    margin: 14px 0;
-    padding: 12px;
-    border: 1px solid var(--line);
-    border-radius: 6px;
-  }
-  .furniture-tv-fields legend {
-    font-size: 14px;
-    font-weight: 550;
-  }
-  .furniture-dimensions {
-    margin-top: 10px;
-  }
-  .furniture-dimensions > summary {
-    cursor: pointer;
-    min-height: 36px;
-    padding: 8px 0;
-    font-size: 13px;
-  }
-
-  .furniture-edit-dialog .furniture-detail {
-    margin: 0;
-    padding: 0;
-    border: 0;
-  }
-  .furniture-placement {
-    margin-top: 16px;
-    padding-top: 8px;
-    border-top: 1px solid var(--line);
-  }
-  .furniture-placement > summary {
-    min-height: 36px;
-    padding: 8px 0;
-    color: var(--ink);
-    font-size: 13px;
-    font-weight: 550;
-    cursor: pointer;
-  }
-  .furniture-placement .furniture-advanced {
-    margin-top: 10px;
-  }
-  .furniture-dialog .furniture-dialog-footer {
-    position: sticky;
-    bottom: -24px;
-    z-index: 4;
-    padding-bottom: 12px;
-    padding-top: 16px;
-    border-top: 1px solid var(--line);
-    background: var(--surface);
-    box-shadow: 0 -8px 10px var(--surface);
-  }
-  .furniture-dialog .furniture-dialog-footer .primary-button {
-    min-height: var(--control-height);
-    padding: 8px 16px;
-  }
-  .furniture-edit-status:not(:empty) {
-    margin-top: 12px;
-    padding: 10px 12px;
-    border: 1px solid var(--danger-border);
-    border-radius: var(--radius-sm);
-    background: var(--danger-soft);
-    color: var(--danger);
-    font-size: 13px;
-    line-height: 1.5;
-  }
-  .furniture-locked-banner {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    margin-bottom: 12px;
-    padding: 9px 12px;
-    border: 1px solid var(--warning-border);
-    border-radius: var(--radius-sm);
-    background: var(--warning-soft);
-    color: var(--warning);
-    font-size: 12.5px;
-  }
-  .kitchen-slot-card {
-    margin-top: 10px;
-    padding: 10px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-sm);
-    background: var(--surface-subtle);
-  }
-  .kitchen-slot-actions {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    margin-top: 8px;
-    font-size: 12px;
-  }
-  .kitchen-slot-actions label {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-
   @media (max-width: 480px) {
     .furniture-field-grid {
       grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -850,9 +553,6 @@
     }
     .furniture-shape-fields {
       padding: 10px;
-    }
-    .shape-diagram {
-      padding: 5px;
     }
   }
 }

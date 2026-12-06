@@ -475,7 +475,7 @@ test('the wall brush keeps the room colour, persists its click and exits on Esca
 
   // Entering brush mode on an unpainted room initializes brushColor to the first palette swatch.
   endWallBrush();
-  document.querySelector('.room-paint')!.remove();
+  document.querySelector('[aria-labelledby="room-paint-title"]')!.remove();
   mountRoomPaint(level.rooms[1], document.querySelector('#before')!, () => {});
   const unpaintedBrush = document.querySelector<HTMLButtonElement>('[data-paint-brush]')!;
   unpaintedBrush.click();

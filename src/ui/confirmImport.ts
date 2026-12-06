@@ -1,4 +1,5 @@
 import { escapeHtml } from './format';
+import { dialogActionsClass, dialogActionsStartClass } from './dialogLayout';
 
 export function confirmImportReplacement(
   projectName: string,
@@ -13,9 +14,11 @@ export function confirmImportReplacement(
       onExport
         ? ''
         : '<p>Pour exporter la version actuelle, annulez puis sélectionnez ce projet.</p>'
-    }<form method="dialog" class="dialog-actions">${
+    }<form method="dialog" class="${dialogActionsClass}">${
       onExport
-        ? '<button type="button" data-export class="btn text-button dialog-actions-start" data-variant="ghost">Exporter la version actuelle</button>'
+        ? '<button type="button" data-export class="btn text-button ' +
+          dialogActionsStartClass +
+          '" data-variant="ghost">Exporter la version actuelle</button>'
         : ''
     }<button type="submit" value="cancel" class="btn text-button" data-variant="outline" autofocus>Annuler</button><button type="submit" value="replace" class="btn danger-button" data-variant="destructive">Remplacer le projet</button></form>`;
   document.body.append(dialog);

@@ -4,23 +4,21 @@
 @import 'basecoat-css/components/alert.css';
 @import 'basecoat-css/components/badge.css';
 @import 'basecoat-css/components/button.css';
-@import 'basecoat-css/components/button-group.css';
 @import 'basecoat-css/components/card.css';
 @import 'basecoat-css/components/checkbox.css';
 @import 'basecoat-css/components/dialog.css';
-@import 'basecoat-css/components/dropdown-menu.css';
 @import 'basecoat-css/components/field.css';
 @import 'basecoat-css/components/input.css';
 @import 'basecoat-css/components/kbd.css';
 @import 'basecoat-css/components/label.css';
 @import 'basecoat-css/components/native-select.css';
-@import 'basecoat-css/components/popover.css';
 @import 'basecoat-css/components/range.css';
-@import 'basecoat-css/components/scrollbar.css';
 @import 'basecoat-css/components/select.css';
 @import 'basecoat-css/components/table.css';
 @import 'basecoat-css/components/tabs.css';
-@import 'basecoat-css/styles/vega.css';
+/* Vega theme reduced to the imported components; regenerate sections from
+   basecoat-css/dist/styles/vega.css when a new component is used. */
+@import './style/vega-subset.css';
 @import './style/basecoat-theme.css';
 @import './style/chrome.css' layer(app);
 @import './style/scene.css' layer(app);

@@ -205,7 +205,8 @@ export function syncSelection() {
 function renderRooms() {
   el('#room-list').innerHTML = roomRowsHtml(app.viewer.level, app.selectedRoom?.id, icon);
   const note = document.createElement('p');
-  note.className = 'room-list-note';
+  note.className =
+    'mx-[7px] mb-[3px] mt-[9px] text-[11px] leading-[1.55] text-[var(--muted-foreground)]';
   note.textContent = roomListNote(app.viewer.level);
   el('#room-list').append(note);
   document
@@ -243,7 +244,8 @@ function renderRoomDetail() {
     }
   });
   const height = document.createElement('div');
-  height.className = 'detail-data';
+  height.className = 'mt-3 flex justify-between gap-2 text-[13px] text-[var(--muted-foreground)]';
+  height.setAttribute('data-testid', 'detail-row');
   height.innerHTML = roomHeightHtml(room, viewer.level);
   el('#visit-room').before(height);
   mountRoomPaint(room, el('#visit-room'), scheduleLinkHashUpdate);

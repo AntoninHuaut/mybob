@@ -72,7 +72,7 @@ test('the short help fits in three gestures and leads to the detailed text', asy
   await startupDone(page);
   await page.locator('#help').click();
   const dialog = page.getByRole('dialog');
-  await expect(dialog.locator('.first-steps-list li')).toHaveCount(3);
+  await expect(dialog.locator('[data-testid="first-steps-list"] > li')).toHaveCount(3);
   await dialog.getByRole('button', { name: /Tout voir/ }).click();
-  await expect(dialog.locator('.help-grid')).toBeVisible();
+  await expect(dialog.locator('[data-testid="help-grid"]')).toBeVisible();
 });

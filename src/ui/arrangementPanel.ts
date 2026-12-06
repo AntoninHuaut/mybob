@@ -71,10 +71,10 @@ export class ArrangementPanel {
         ? items
             .map(
               (item) =>
-                `<label class="arrangement-check"><input type="checkbox" class="input" data-arrangement-select="${esc(item.id)}"><span>${esc(item.name)}${item.groupId ? ' · ensemble lié' : ''}${item.locked ? ' · verrouillé' : ''}</span></label>`,
+                `<label class="arrangement-check flex items-center gap-2"><input type="checkbox" class="input shrink-0" data-arrangement-select="${esc(item.id)}"><span class="[overflow-wrap:anywhere]">${esc(item.name)}${item.groupId ? ' · ensemble lié' : ''}${item.locked ? ' · verrouillé' : ''}</span></label>`,
             )
             .join('')
-        : '<p>Ajoutez des meubles pour les aligner.</p>';
+        : '<p class="m-0 leading-[1.5] text-[var(--muted-foreground)]">Ajoutez des meubles pour les aligner.</p>';
     }
     const sectionSignature = JSON.stringify(sections);
     const sectionSelect = this.query<HTMLSelectElement>('[data-arrangement-section]');

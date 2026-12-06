@@ -36,11 +36,11 @@ export function syncKitchenWallUnits(form: HTMLFormElement): void {
   for (const input of group.querySelectorAll<HTMLInputElement>('input')) input.disabled = !active;
 }
 function slotRow(slot: KitchenSlot, i: number, original = false): string {
-  return `<div data-kitchen-slot data-original-slot="${original ? i : ''}" class="kitchen-slot-card"><div class="furniture-field-grid two"><label class="furniture-field">Équipement<select name="kitchenKind${i}" class="select">${(['sink', 'hob', 'oven', 'fridge'] as const).map((kind, n) => `<option value="${kind}"${slot.kind === kind ? ' selected' : ''}>${['Évier', 'Plaque', 'Colonne four', 'Colonne réfrigérateur'][n]}</option>`).join('')}</select></label>
+  return `<div data-kitchen-slot data-original-slot="${original ? i : ''}" class="kitchen-slot-card mt-2.5 rounded-[var(--radius-sm)] border border-[var(--line)] bg-[var(--surface-subtle)] p-2.5"><div class="furniture-field-grid two"><label class="furniture-field">Équipement<select name="kitchenKind${i}" class="select">${(['sink', 'hob', 'oven', 'fridge'] as const).map((kind, n) => `<option value="${kind}"${slot.kind === kind ? ' selected' : ''}>${['Évier', 'Plaque', 'Colonne four', 'Colonne réfrigérateur'][n]}</option>`).join('')}</select></label>
     ${numberField(`kitchenRun${i}`, 'Tronçon', slot.run + 1, 1, 12, '')}
     ${numberField(`kitchenOffset${i}`, 'Position', cm(slot.offset))}
     ${numberField(`kitchenWidth${i}`, 'Largeur', cm(slot.width), 20)}</div>
-    <div class="kitchen-slot-actions"><label data-kitchen-microwave${slot.kind === 'oven' ? '' : ' hidden'}><input type="checkbox" class="input" name="kitchenMicrowave${i}"${slot.microwave ? ' checked' : ''}${slot.kind === 'oven' ? '' : ' disabled'}> Micro-ondes au-dessus du four</label>
+    <div class="kitchen-slot-actions mt-2 flex items-center justify-between gap-2 text-xs"><label class="flex items-center gap-2" data-kitchen-microwave${slot.kind === 'oven' ? '' : ' hidden'}><input type="checkbox" class="input" name="kitchenMicrowave${i}"${slot.microwave ? ' checked' : ''}${slot.kind === 'oven' ? '' : ' disabled'}> Micro-ondes au-dessus du four</label>
     <button type="button" class="btn text-button" data-variant="destructive-ghost" data-size="sm" data-kitchen-remove="${i}">Retirer cet équipement</button></div></div>`;
 }
 function nextFreeSlot(form: HTMLFormElement): KitchenSlot {

@@ -352,7 +352,6 @@
   }
 
   /* Full-width selects inside forms and panels (header #quality stays content-sized). */
-  .navigation-settings-body select.select,
   .variants-panel select.select,
   .arrangement-panel select.select,
   .furniture-field select.select,
@@ -499,15 +498,6 @@
     font-weight: 600;
     font-variant-numeric: tabular-nums;
   }
-  .project-breadcrumb .project-quota.badge {
-    color: var(--muted-foreground);
-    font-size: 11px;
-    font-variant-numeric: tabular-nums;
-  }
-  .project-breadcrumb .project-quota.badge:empty {
-    display: none;
-  }
-
   /* Keep toast on dark ink pill styling rather than Basecoat's light card toast. */
   #toast.toast {
     border: 0;
@@ -591,32 +581,11 @@
     opacity: 1;
   }
 
-  /* Responsive header button/select compaction matching app breakpoints. */
+  /* Responsive dialog footer: full-width labels stay readable on small screens. */
   @media (max-width: 760px) {
-    .app-header .text-button.btn {
-      width: 40px;
-      padding: 0;
-      justify-content: center;
-    }
     .dialog-actions .text-button.btn {
       width: auto;
       padding: 10px 12px;
-    }
-  }
-  @media (max-width: 480px) {
-    .app-header .icon-button.btn,
-    .app-header .text-button.btn {
-      flex: 0 0 34px;
-      width: 34px;
-      height: 34px;
-      min-height: 34px;
-    }
-    .header-quality select.select {
-      max-width: 92px;
-      min-height: 32px;
-      height: 32px;
-      padding: 3px 24px 3px 6px;
-      font-size: 12px;
     }
   }
 }

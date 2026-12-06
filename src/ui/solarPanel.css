@@ -1,164 +1,8 @@
 @layer app {
-  .solar-dialog {
-    width: min(620px, calc(100vw - 32px));
-    max-height: calc(100dvh - 48px);
-    padding: 0;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-lg);
-    color: var(--ink);
-    background: var(--surface);
-    overflow-y: auto;
-  }
-  .solar-dialog::backdrop {
-    background: var(--backdrop);
-    backdrop-filter: blur(4px);
-  }
-  .solar-form {
-    padding: 24px;
-  }
-  .solar-heading {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 16px;
-  }
-  .solar-heading h2 {
-    margin: 0;
-    font-size: 22px;
-    font-weight: 600;
-    color: var(--ink);
-  }
-  .solar-intro {
-    font-size: 14px;
-    line-height: 1.6;
-    color: var(--muted-foreground);
-  }
-  .solar-form section {
-    margin-top: 20px;
-    padding-top: 18px;
-    border-top: 1px solid var(--line);
-  }
-  .solar-form h3 {
-    margin: 0 0 12px;
-    font-size: 14px;
-    font-weight: 600;
-    color: var(--ink);
-  }
-  .solar-form label {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    margin: 0;
-    min-width: 0;
-    font-size: 13px;
-  }
-  .solar-form input {
-    width: 100%;
-    min-width: 0;
-    height: var(--control-height);
-    padding: 7px 10px;
-    font: inherit;
-  }
-  .solar-form select {
-    width: 100%;
-    min-width: 0;
-    height: var(--control-height);
-    font: inherit;
-  }
-  .solar-grid,
-  .solar-north-row {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 12px;
-  }
-  .solar-grid label,
-  .solar-north-row label {
-    justify-content: end;
-  }
-  .solar-search {
-    display: flex;
-    align-items: end;
-    gap: 8px;
-  }
-  .solar-search label {
-    flex: 1;
-  }
-  .solar-form details {
-    margin-top: 12px;
-    font-size: 13px;
-  }
-  .solar-form summary {
-    padding: 6px 0;
-    cursor: pointer;
-  }
-  .solar-form details[open] > .solar-grid {
-    margin: 8px 0 12px;
-  }
-  .solar-note {
-    margin: 8px 0 0;
-    color: var(--muted-foreground);
-    font-size: 12px;
-    line-height: 1.55;
-  }
-  .solar-unit {
-    display: flex;
-    position: relative;
-  }
-  .solar-unit input {
-    padding-right: 30px;
-  }
-  .solar-unit > span {
-    position: absolute;
-    right: 12px;
-    top: 50%;
-    transform: translateY(-50%);
-    color: var(--muted-foreground);
-    pointer-events: none;
-  }
-  .solar-status {
-    min-height: 18px;
-    margin: 16px 0 8px;
-    font-size: 12px;
-    line-height: 1.5;
-  }
-  .solar-form footer {
-    position: sticky;
-    bottom: 0;
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin: 0 -24px -24px;
-    padding: 12px 24px 16px;
-    background: var(--surface);
-    border-top: 1px solid var(--line);
-  }
-  .solar-form footer > span {
-    flex: 1;
-  }
-  .solar-form footer .primary-button {
-    min-height: var(--control-height);
-    padding: 8px 16px;
-    font-size: 13px;
-  }
-  .solar-results {
-    display: grid;
-    gap: 4px;
-  }
-  .solar-results button {
-    padding: 9px 10px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-sm);
-    background: var(--surface-subtle);
-    color: var(--ink);
-    text-align: left;
-    font-size: 12px;
-  }
-  .solar-results button:hover {
-    border-color: var(--field-border-hover);
-    background: var(--surface-soft);
-    color: var(--green);
-  }
+  /* The Soleil timeline is a scene overlay card: its position depends on
+     `.viewport:has(...)` states of toolbars owned by the chrome/scene styles, which
+     utilities on the element cannot express, so this positioning block stays here.
+     Its inner styling lives as utilities in ui/solarTimeline.ts. */
   .solar-timeline {
     position: absolute;
     left: 16px;
@@ -173,68 +17,11 @@
     box-shadow: var(--shadow-md);
     font-size: 12px;
   }
-  .solar-timeline > summary {
-    padding: 9px 12px;
-    cursor: pointer;
-    font-weight: 600;
-  }
-  .solar-timeline summary > span {
-    margin-left: auto;
-    font-variant-numeric: tabular-nums;
-    font-weight: 500;
-  }
-  .solar-timeline-body {
-    padding: 0 12px 10px;
-  }
-  .solar-timeline-date-row {
-    display: flex;
-    align-items: end;
-    gap: 5px;
-  }
-  .solar-timeline-date-row label {
-    display: grid;
-    gap: 4px;
-    min-width: 0;
-    flex: 1;
-  }
-  .solar-timeline-slider {
-    display: grid;
-    gap: 3px;
-    margin-top: 9px;
-  }
-  .solar-timeline-play-row {
-    display: flex;
-    margin-top: 6px;
-  }
-  .solar-timeline-slider input {
-    width: 100%;
-    margin: 0;
-  }
-  .solar-timeline p {
-    margin: 5px 0 0;
-    line-height: 1.4;
-  }
-  .solar-timeline-note {
-    color: var(--muted-foreground);
-    font-size: 11px;
-  }
-  .solar-timeline-status:empty {
-    display: none;
-  }
-  .solar-timeline-status {
-    color: var(--warning);
-  }
   @media (max-width: 760px) {
     .solar-timeline {
       left: 12px;
       bottom: 150px;
       width: min(340px, calc(100% - 80px));
-    }
-    .solar-timeline-date-row {
-      flex-wrap: wrap;
-    }
-    .solar-timeline-date-row label {
-      flex-basis: 100%;
     }
   }
   @media (max-height: 600px) {
@@ -246,15 +33,6 @@
     .viewport:has(.furniture-context-toolbar:not([hidden])) .solar-timeline {
       bottom: 132px;
       max-height: calc(100% - 208px);
-    }
-  }
-  @media (max-width: 480px) {
-    .solar-form {
-      padding: 18px;
-    }
-    .solar-grid,
-    .solar-north-row {
-      grid-template-columns: 1fr;
     }
   }
 }

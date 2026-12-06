@@ -52,7 +52,10 @@ test('the living area is the plan’s stated one when rooms declare planArea', (
     areasFromPlan: true,
     icon,
   });
-  assert.match(html, /<strong>12,00<\/strong><span>m² habitables au plan/);
+  assert.match(
+    html,
+    /data-testid="stat-habitable"[^>]*><strong[^>]*>12,00<\/strong><span[^>]*>m² habitables au plan/,
+  );
 });
 
 test('the living area stays computed without planArea', () => {
@@ -60,7 +63,10 @@ test('the living area stays computed without planArea', () => {
     areasFromPlan: false,
     icon,
   });
-  assert.match(html, /<strong>12,00<\/strong><span>m² habitables</);
+  assert.match(
+    html,
+    /data-testid="stat-habitable"[^>]*><strong[^>]*>12,00<\/strong><span[^>]*>m² habitables</,
+  );
   assert.doesNotMatch(html, /au plan/);
 });
 
@@ -69,8 +75,11 @@ test('the garage is kept out of the living total', () => {
     level([room('sejour', 'living', 12), room('garage', 'garage', 18)]),
     { areasFromPlan: true, icon },
   );
-  assert.match(html, /<strong>12,00<\/strong><span>m² habitables au plan/);
-  assert.match(html, /Garage <span>18,00 m²/);
+  assert.match(
+    html,
+    /data-testid="stat-habitable"[^>]*><strong[^>]*>12,00<\/strong><span[^>]*>m² habitables au plan/,
+  );
+  assert.match(html, /data-testid="stat-garage"[\s\S]*Garage <span[^>]*>18,00 m²/);
 });
 
 /**
@@ -82,7 +91,7 @@ const attic = (rooms: Room[] = [room('chambre', 'bedroom', 12)]): Level => ({
   ...level(rooms),
   ceilingSlopes: [{ id: 'r', start: [4, 0], end: [0, 0], height: 1.2, rise: 1 }],
 });
-const figure = (value: string) => new RegExp(`<strong>${value} m²</strong>`);
+const figure = (value: string) => new RegExp(`<strong[^>]*>${value} m²</strong>`);
 
 test('the plan’s area is a floor area: an attic room matching it is not flagged', () => {
   const house = attic();
@@ -91,7 +100,7 @@ test('the plan’s area is a floor area: an attic room matching it is not flagge
   // Stating the habitable area instead is now a gap.
   const wrong = attic([room('chambre', 'bedroom', 9.6)]);
   assert.match(roomRowsHtml(wrong, undefined, icon), /<sup/);
-  assert.match(roomDetailHtml(wrong.rooms[0], wrong, icon), /precision-note/);
+  assert.match(roomDetailHtml(wrong.rooms[0], wrong, icon), /data-testid="precision-note"/);
 });
 
 test('an attic room shows three lines that add up, a flat one its habitable area only', () => {
@@ -105,7 +114,7 @@ test('an attic room shows three lines that add up, a flat one its habitable area
   assert.match(card, new RegExp(`Surface habitable \\(≥ 1,80 m\\)</span>${figure('9,60').source}`));
   assert.match(card, new RegExp(`Sous 1,80 m</span>${figure('2,40').source}`));
   assert.match(card, new RegExp(`Surface au sol</span>${figure('12,00').source}`));
-  assert.match(card, /9,60 m² <span>habitables/);
+  assert.match(card, /data-testid="room-area"[^>]*>9,60 m² <span[^>]*>habitables/);
   // Rounded apart, the habitable and low parts would show 9.61 + 2.40 for 12.00 here.
   const edge = attic([
     {
@@ -148,12 +157,27 @@ test('each level totals its habitable and floor areas, and the house adds them u
   const ground = level([room('sejour', 'living', 12), room('cellier', 'storage', 5)]);
   const above = attic();
   const summary = roomSummaryHtml(above, { areasFromPlan: true, icon, house: [ground, above] });
-  assert.match(summary, /<strong>9,60<\/strong><span>m² habitables</);
-  assert.match(summary, /<strong>12,00<\/strong><span>m² au sol</);
-  assert.match(summary, /Toute la maison<span[^>]*>21,60 m² \/ 29,00 m²<\/span>/);
+  assert.match(
+    summary,
+    /data-testid="stat-habitable"[^>]*><strong[^>]*>9,60<\/strong><span[^>]*>m² habitables</,
+  );
+  assert.match(
+    summary,
+    /data-testid="stat-floor"[^>]*><strong[^>]*>12,00<\/strong><span[^>]*>m² au sol</,
+  );
+  assert.match(
+    summary,
+    /data-testid="stat-house"[\s\S]*Toute la maison<span[^>]*>21,60 m² \/ 29,00 m²<\/span>/,
+  );
   const alone = roomSummaryHtml(ground, { areasFromPlan: true, icon, house: [ground] });
-  assert.match(alone, /<strong>12,00<\/strong><span>m² habitables au plan</);
-  assert.match(alone, /<strong>17,00<\/strong><span>m² au sol au plan</);
+  assert.match(
+    alone,
+    /data-testid="stat-habitable"[^>]*><strong[^>]*>12,00<\/strong><span[^>]*>m² habitables au plan</,
+  );
+  assert.match(
+    alone,
+    /data-testid="stat-floor"[^>]*><strong[^>]*>17,00<\/strong><span[^>]*>m² au sol au plan</,
+  );
   assert.doesNotMatch(alone, /Toute la maison/);
 });
 
@@ -168,7 +192,7 @@ test('under a slope both totals are measured on the drawing, as the room cards a
 test('the list, the plan labels and the PNG export show the same habitable figure', async (t) => {
   const house = attic();
   assert.match(sceneLabelsHtml(house, undefined), /<small>9,60 m²<\/small>/);
-  assert.match(roomRowsHtml(house, undefined, icon), /9,60<small>m²/);
+  assert.match(roomRowsHtml(house, undefined, icon), /9,60<small[^>]*>m²/);
   assert.equal((await exportedTexts(t, house)).join(' | '), 'chambre · 9,60 m²');
 });
 
@@ -220,7 +244,7 @@ async function exportedTexts(t: TestContext, shown: Level) {
 test('a room without viewpoint offers no visit and says why', () => {
   const { viewpoint: _, ...strip } = room('comble', 'storage');
   const card = roomDetailHtml(strip, level([strip]), icon);
-  assert.match(card, /<button id="visit-room" class="[^"]*\bvisit-room\b[^"]*"[^>]* disabled>/);
+  assert.match(card, /<button id="visit-room" data-testid="visit-room"[^>]* disabled>/);
   assert.match(card, /Pas de visite : moins de 1,80 m de plafond partout/);
   const visited = room('sejour', 'living');
   assert.doesNotMatch(roomDetailHtml(visited, level([visited]), icon), /disabled/);
@@ -277,15 +301,15 @@ test('maison fermée PNG export labels the header Vue 3D and skips interior room
 test('roomPaintHtml keeps palette swatches and actions without a native color input', () => {
   const plain = roomPaintHtml(room('sejour', 'living'));
   assert.doesNotMatch(plain, /type="color"|data-paint-custom/);
-  assert.equal([...plain.matchAll(/class="paint-swatch"/g)].length, 8);
+  assert.equal([...plain.matchAll(/data-paint="/g)].length, 8);
   assert.match(plain, /data-paint-brush/);
   assert.match(plain, /data-paint-sample/);
   assert.match(plain, /data-paint-clear/);
-  assert.match(plain, /class="paint-swatch paint-sampled"[^>]*hidden/);
+  assert.match(plain, /data-paint-sampled[^>]*hidden/);
 
   const custom = roomPaintHtml({ ...room('sejour', 'living'), wallColor: '#123456' });
   assert.match(
     custom,
-    /<button type="button" class="paint-swatch paint-sampled" data-paint="#123456" data-paint-sampled style="--swatch: #123456" title="Teinte personnalisée \(#123456\)" aria-label="Teinte personnalisée \(#123456\)" aria-pressed="true"><\/button>/,
+    /<button type="button" class="[^"]*" data-paint="#123456" data-paint-sampled style="--swatch: #123456" title="Teinte personnalisée \(#123456\)" aria-label="Teinte personnalisée \(#123456\)" aria-pressed="true"><\/button>/,
   );
 });

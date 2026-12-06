@@ -35,7 +35,10 @@ test('?diagnostic=passes asks for the pass breakdown instead of the views', () =
 });
 
 test('the report is escaped text, with a progress bar while it measures', () => {
-  assert.match(reportProgressHtml(2, 5), /<progress id="report-progress" max="5" value="2">/);
+  assert.match(
+    reportProgressHtml(2, 5),
+    /<progress id="report-progress" class="w-full" max="5" value="2">/,
+  );
   const html = reportResultHtml('GPU <script>alert(1)</script> · 1,8 ms');
   assert.ok(!html.includes('<script>'), 'a renderer name cannot inject markup');
   assert.match(html, /&lt;script&gt;/);

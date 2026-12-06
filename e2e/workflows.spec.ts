@@ -438,7 +438,7 @@ test('MyBob welcomes and presents the controls without hiding the project', asyn
   await page.getByRole('button', { name: 'Aide et commandes' }).click();
   const dialog = page.getByRole('dialog', { name: 'PRENDRE EN MAIN L’ATELIER' });
   await expect(dialog.getByText(/Moi, c’est Bob/)).toBeVisible();
-  await expect(dialog.locator('.first-steps-list li')).toHaveCount(3);
+  await expect(dialog.locator('[data-testid="first-steps-list"] > li')).toHaveCount(3);
   await dialog.getByRole('button', { name: /Tout voir/ }).click();
   await expect(dialog.getByText('Vue 3D', { exact: true })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('mybob-aide.png') });

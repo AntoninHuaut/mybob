@@ -1,3 +1,4 @@
+import { dialogActionsClass, dialogActionsStartClass } from '../ui/dialogLayout';
 import { userMessage } from '../errorMessage';
 import type { HouseProject } from '../model/types';
 import { validateProject } from '../model/validate';
@@ -482,7 +483,7 @@ export function promptDuplicateDemo(kind: 'plan' | 'site', afterOpen: () => void
   const target = kind === 'plan' ? 'le plan' : 'l’extérieur';
   openDialog(
     'EXEMPLE EN LECTURE SEULE',
-    `<h2>Dupliquer « ${esc(app.current.name)} » pour modifier ${target} ?</h2><p>Les exemples fournis restent intacts. Une copie locale modifiable reprend la maison, ses meubles et ses finitions dans ce navigateur.</p><div class="dialog-actions"><button type="button" class="btn text-button" data-variant="outline" id="cancel-duplicate-demo">Annuler</button><button type="button" class="btn primary-button" id="confirm-duplicate-demo">Dupliquer pour modifier</button></div>`,
+    `<h2>Dupliquer « ${esc(app.current.name)} » pour modifier ${target} ?</h2><p>Les exemples fournis restent intacts. Une copie locale modifiable reprend la maison, ses meubles et ses finitions dans ce navigateur.</p><div class="${dialogActionsClass}"><button type="button" class="btn text-button" data-variant="outline" id="cancel-duplicate-demo">Annuler</button><button type="button" class="btn primary-button" id="confirm-duplicate-demo">Dupliquer pour modifier</button></div>`,
   );
   el('#cancel-duplicate-demo').addEventListener('click', closeDialog);
   el('#confirm-duplicate-demo').addEventListener('click', () => {
@@ -520,7 +521,7 @@ export function openRemoveProject() {
   if (!project) return;
   openDialog(
     'SUPPRIMER CE PROJET',
-    `<h2>Supprimer « ${esc(project.name)} » ?</h2><p>Ce projet et les aménagements de ses niveaux seront supprimés de cet ordinateur. Exportez une copie pour les conserver.</p><div class="dialog-actions"><button type="button" class="btn text-button dialog-actions-start" data-variant="ghost" id="export-before-delete">${icon('export', 17)} Exporter une copie</button><button type="button" class="btn text-button" data-variant="outline" id="cancel-delete-project">Annuler</button><button type="button" class="btn danger-button" data-variant="destructive" id="confirm-delete-project">Supprimer le projet</button></div>`,
+    `<h2>Supprimer « ${esc(project.name)} » ?</h2><p>Ce projet et les aménagements de ses niveaux seront supprimés de cet ordinateur. Exportez une copie pour les conserver.</p><div class="${dialogActionsClass}"><button type="button" class="btn text-button ${dialogActionsStartClass}" data-variant="ghost" id="export-before-delete">${icon('export', 17)} Exporter une copie</button><button type="button" class="btn text-button" data-variant="outline" id="cancel-delete-project">Annuler</button><button type="button" class="btn danger-button" data-variant="destructive" id="confirm-delete-project">Supprimer le projet</button></div>`,
   );
   el('#export-before-delete').addEventListener('click', downloadProject);
   el('#cancel-delete-project').addEventListener('click', closeDialog);

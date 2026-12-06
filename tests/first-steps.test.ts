@@ -59,7 +59,7 @@ test('the start card offers three real actions and stays hidden by default', () 
 
 test('the short help fits in three gestures and keeps the detailed text reachable', () => {
   const short = shortHelpHtml();
-  assert.equal([...short.matchAll(/<li>/g)].length, 3);
+  assert.equal([...short.matchAll(/<li /g)].length, 3);
   assert.match(short, /id="show-full-help"/);
   const full = fullHelpHtml();
   assert.match(short, /Tout voir\s:\smesures, portes, peinture, import, raccourcis/);
@@ -79,7 +79,7 @@ test('the short help fits in three gestures and keeps the detailed text reachabl
   );
   assert.doesNotMatch(full, /Autre couleur/);
   assert.equal(
-    [...full.matchAll(/<h3>/g)].length,
+    [...full.matchAll(/<h3/g)].length,
     8,
     'les six cartes et les deux sections détaillées sont conservées',
   );

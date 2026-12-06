@@ -320,5 +320,5 @@ export function planHintHtml(hint: PlanHint, notice?: PlanNotice): string {
   const keys = hint.keys
     .map(([key, label]) => `<kbd>${escapeHtml(key)}</kbd><small>${escapeHtml(label)}</small>`)
     .join('');
-  return `<span>${escapeHtml(hint.text)}</span>${keys ? `<span class="plan-hint-keys">${keys}</span>` : ''}`;
+  return `<span>${escapeHtml(hint.text)}</span>${keys ? `<span class="plan-hint-keys inline-flex flex-wrap items-center gap-1 [&>small]:mr-1.5 [&>small]:text-[12px] [&>small]:text-[var(--muted-foreground)]">${keys}</span>` : ''}`;
 }
