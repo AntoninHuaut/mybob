@@ -812,6 +812,11 @@ dialog p {
   background: #fff3cd;
   color: #3d2f00;
   border-bottom: 1px solid #c9a227;
+  /* A warning strip, not a modal: only its buttons take clicks, the rest of the UI stays usable. */
+  pointer-events: none;
+}
+.stale-banner :is(button, a) {
+  pointer-events: auto;
 }
 .stale-banner + .stale-banner {
   top: calc(var(--header) + 46px);
