@@ -4,6 +4,7 @@ import { CubeMapToSphericalPolynomialTools } from '@babylonjs/core/Misc/HighDyna
 import { RawCubeTexture } from '@babylonjs/core/Materials/Textures/rawCubeTexture';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { DefaultRenderingPipeline } from '@babylonjs/core/PostProcesses/RenderPipeline/Pipelines/defaultRenderingPipeline';
+import { FxaaPostProcess } from '@babylonjs/core/PostProcesses/fxaaPostProcess';
 import { SSAO2RenderingPipeline } from '@babylonjs/core/PostProcesses/RenderPipeline/Pipelines/ssao2RenderingPipeline';
 import { TAARenderingPipeline } from '@babylonjs/core/PostProcesses/RenderPipeline/Pipelines/taaRenderingPipeline';
 import type { Camera } from '@babylonjs/core/Cameras/camera';
@@ -308,12 +309,105 @@ export function createOrbitTaa(scene: Scene, camera: Camera): TAARenderingPipeli
   if (!scene.getEngine().getCaps().texelFetch) return undefined;
   try {
     const pipeline = new TAARenderingPipeline('orbit-taa', scene, [camera]);
+    if (!pipeline.isSupported) return undefined;
     pipeline.samples = 16;
     pipeline.msaaSamples = 4;
     // Defaults deliberately retained: disableOnCameraMove=true, no velocity pre-pass.
+    installOrbitPrePassJitter(pipeline, scene, camera);
     return pipeline;
   } catch (error) {
     console.info(`[orbit] temporal antialiasing unavailable: ${String(error)}`);
+    return undefined;
+  }
+}
+
+/**
+ * When PrePassRenderer is active (Vue 3D occlusion), Babylon skips `postProcessManager._prepareFrame()`
+ * before mesh draws and runs it in `_afterCameraDrawStage`, which would apply TAA's projection jitter
+ * after geometry and PrePass depth/normals are already rendered. Apply jitter before draw instead,
+ * deduplicated per render id, and restore the clean projection matrix once the camera finishes.
+ */
+function installOrbitPrePassJitter(
+  pipeline: TAARenderingPipeline,
+  scene: Scene,
+  camera: Camera,
+): void {
+  type OrbitThinTaa = {
+    camera: Camera | null;
+    disabled: boolean;
+    reprojectHistory: boolean;
+    textureWidth: number;
+    textureHeight: number;
+    _updateJitter(): void;
+  };
+  const internal = pipeline as unknown as {
+    _taaThinPostProcess?: OrbitThinTaa;
+    _createPingPongTextures?(width: number, height: number): void;
+  };
+  const thin = internal._taaThinPostProcess;
+  if (!thin) return;
+
+  const originalUpdateJitter = thin._updateJitter.bind(thin);
+  let jitteredRenderId = -1;
+  let jitteredThisRender = false;
+
+  const applyJitter = () => {
+    const renderId = scene.getRenderId();
+    if (jitteredRenderId === renderId) return;
+    jitteredRenderId = renderId;
+    thin.camera = camera;
+    const engine = scene.getEngine();
+    const width = engine.getRenderWidth();
+    const height = engine.getRenderHeight();
+    if (thin.textureWidth !== width || thin.textureHeight !== height)
+      internal._createPingPongTextures?.(width, height);
+    if (camera.hasMoved && !thin.reprojectHistory) camera.getProjectionMatrix(true);
+    originalUpdateJitter();
+    jitteredThisRender = !thin.disabled && !camera.hasMoved && !thin.reprojectHistory;
+  };
+
+  thin._updateJitter = applyJitter;
+
+  const beforeDrawObserver = scene.onBeforeDrawPhaseObservable.add(() => {
+    if (!pipeline.isEnabled || scene.activeCamera !== camera) return;
+    if (jitteredRenderId === scene.getRenderId()) return;
+    applyJitter();
+    scene.updateTransformMatrix();
+  });
+
+  const afterCameraObserver = scene.onAfterCameraRenderObservable.add((renderedCamera) => {
+    if (renderedCamera !== camera || !jitteredThisRender) return;
+    jitteredThisRender = false;
+    camera.getProjectionMatrix(true);
+  });
+
+  const originalDispose = pipeline.dispose.bind(pipeline);
+  pipeline.dispose = () => {
+    scene.onBeforeDrawPhaseObservable.remove(beforeDrawObserver);
+    scene.onAfterCameraRenderObservable.remove(afterCameraObserver);
+    thin._updateJitter = originalUpdateJitter;
+    jitteredThisRender = false;
+    originalDispose();
+    camera.getProjectionMatrix(true);
+  };
+}
+
+/**
+ * Full-resolution spatial antialiasing at the tail of the Vue 3D / Extérieur chain.
+ * PrePassRenderer forces the scene target to 1× MSAA and SSAO2 runs at half resolution,
+ * so without FXAA silhouette edges and depth-edge AO seams alias in motion and at rest.
+ */
+export function createOrbitFxaa(scene: Scene, camera: Camera): FxaaPostProcess | undefined {
+  try {
+    return new FxaaPostProcess(
+      'orbit-fxaa',
+      1.0,
+      camera,
+      Texture.BILINEAR_SAMPLINGMODE,
+      scene.getEngine(),
+    );
+  } catch (error) {
+    console.info(`[orbit] fxaa unavailable: ${String(error)}`);
     return undefined;
   }
 }

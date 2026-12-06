@@ -5,6 +5,8 @@ import type { Camera } from '@babylonjs/core/Cameras/camera';
 import type { BaseTexture } from '@babylonjs/core/Materials/Textures/baseTexture';
 import type { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import type { DefaultRenderingPipeline } from '@babylonjs/core/PostProcesses/RenderPipeline/Pipelines/defaultRenderingPipeline';
+import type { FxaaPostProcess } from '@babylonjs/core/PostProcesses/fxaaPostProcess';
+import type { PostProcess } from '@babylonjs/core/PostProcesses/postProcess';
 import type { SSAO2RenderingPipeline } from '@babylonjs/core/PostProcesses/RenderPipeline/Pipelines/ssao2RenderingPipeline';
 import type { TAARenderingPipeline } from '@babylonjs/core/PostProcesses/RenderPipeline/Pipelines/taaRenderingPipeline';
 import { TAAMaterialManager } from '@babylonjs/core/PostProcesses/RenderPipeline/Pipelines/taaMaterialManager';
@@ -14,6 +16,7 @@ import {
   createInteriorEnvironment,
   createInteriorOcclusion,
   createInteriorTaa,
+  createOrbitFxaa,
   createOrbitOcclusion,
   createOrbitTaa,
   INTERIOR_ENVIRONMENT_INTENSITY,
@@ -25,6 +28,7 @@ export const OCCLUSION_FADE_MS = 800;
 
 type Bloom = Pick<DefaultRenderingPipeline, 'dispose' | 'bloomEnabled'>;
 type Occlusion = Pick<SSAO2RenderingPipeline, 'dispose' | 'totalStrength'>;
+type OrbitFxaa = Pick<FxaaPostProcess, 'dispose'>;
 type OrbitTemporal = Pick<
   TAARenderingPipeline,
   'dispose' | 'samples' | 'isEnabled' | 'factor' | 'disableOnCameraMove'
@@ -39,6 +43,7 @@ interface EffectFactories {
   orbitTaa?(scene: Scene, camera: Camera): OrbitTemporal | undefined;
   orbitBloom(scene: Scene, camera: Camera): Bloom | undefined;
   orbitOcclusion?(scene: Scene, camera: Camera): Occlusion | undefined;
+  orbitFxaa?(scene: Scene, camera: Camera): OrbitFxaa | undefined;
 }
 const factories: EffectFactories = {
   environment: createInteriorEnvironment,
@@ -50,12 +55,15 @@ const factories: EffectFactories = {
   orbitBloom: () => undefined,
   orbitTaa: createOrbitTaa,
   orbitOcclusion: createOrbitOcclusion,
+  orbitFxaa: createOrbitFxaa,
 };
 
 /** What the overview asks of `updateOrbit` besides being on screen. */
 export interface OrbitOptions {
   /** Vue 3D on a hardware renderer: not Extérieur, never a software rasteriser. */
   occlusion?: boolean;
+  /** False on a software rasteriser so canvas MSAA runs with zero post-process cost. */
+  hardwareRenderer?: boolean;
   effectTier?: number;
 }
 
@@ -89,6 +97,10 @@ export class ViewEffects {
   private orbitOcclusion?: Occlusion;
   private orbitOcclusionFade?: { from: number; since: number };
   private orbitOcclusionUnavailable = false;
+  private orbitOcclusionWanted?: boolean;
+  private orbitFxaa?: OrbitFxaa;
+  private orbitFxaaAttached = false;
+  private orbitFxaaUnavailable = false;
   private camera?: Camera;
   private disposed = false;
   private idleJitter?: TAAMaterialManager;
@@ -217,37 +229,67 @@ export class ViewEffects {
       for (const material of materials) material.reflectionTexture = this.exteriorEnvironment;
   }
 
+  private detachOrbitTail(camera: Camera): void {
+    if (this.orbitFxaa && this.orbitFxaaAttached) {
+      camera.detachPostProcess(this.orbitFxaa as PostProcess);
+      this.orbitFxaaAttached = false;
+    }
+    if (this.orbitBloom && this.orbitAttached) {
+      this.scene.postProcessRenderPipelineManager.detachCamerasFromRenderPipeline(
+        'orbit-bloom',
+        camera,
+      );
+      this.orbitAttached = false;
+    }
+  }
+
   updateOrbit(active: boolean, camera: Camera, options: OrbitOptions = {}): void {
     if (this.disposed) return;
     this.orbitCamera = camera;
-    if (active && !this.orbitTaaAttempted && this.create.orbitTaa && this.scene.getFrameId() > 0) {
+    const hardware = options.hardwareRenderer !== false;
+    const wantEffects = active && hardware;
+    const occlusionRequested = Boolean(options.occlusion);
+    if (
+      wantEffects &&
+      this.orbitOcclusionWanted !== undefined &&
+      this.orbitOcclusionWanted !== occlusionRequested
+    ) {
+      // Vue 3D <-> Extérieur jumps the camera and toggles PrePass without disabling TAA;
+      // drop the previous view's history so it never ghosts over the new frame.
+      camera.resetViewHistory?.();
+    }
+    this.orbitOcclusionWanted = wantEffects ? occlusionRequested : undefined;
+    if (
+      wantEffects &&
+      !this.orbitTaaAttempted &&
+      this.create.orbitTaa &&
+      this.scene.getFrameId() > 0
+    ) {
       this.orbitTaaAttempted = true;
-      // The first scene frame establishes capabilities. Replace the initial bloom
-      // once so temporal accumulation becomes the first stage on this camera.
+      // The first scene frame establishes capabilities. Detach tail passes and replace
+      // initial bloom once so temporal accumulation becomes the first stage on this camera.
+      if (this.orbitFxaa && this.orbitFxaaAttached) {
+        camera.detachPostProcess(this.orbitFxaa as PostProcess);
+        this.orbitFxaaAttached = false;
+      }
       this.orbitBloom?.dispose();
       this.orbitBloom = undefined;
       this.orbitAttached = false;
       this.orbitTaa = this.create.orbitTaa(this.scene, camera);
       this.invalidate();
     }
-    if (this.orbitTaa && this.orbitTaa.isEnabled !== active) {
-      // Appending TAA behind an attached bloom would reverse the chain on reentry.
-      if (active && this.orbitAttached) {
-        this.scene.postProcessRenderPipelineManager.detachCamerasFromRenderPipeline(
-          'orbit-bloom',
-          camera,
-        );
-        this.orbitAttached = false;
-      }
-      this.orbitTaa.isEnabled = active;
-      if (!active) camera.getProjectionMatrix(true);
+    if (this.orbitTaa && this.orbitTaa.isEnabled !== wantEffects) {
+      // Appending TAA behind tail passes would reverse the chain on reentry.
+      if (wantEffects) this.detachOrbitTail(camera);
+      this.orbitTaa.isEnabled = wantEffects;
+      if (!wantEffects) camera.getProjectionMatrix(true);
     }
-    // Occlusion sits between the temporal refinement and the bloom, so it waits for
-    // the refinement's one attempt and is appended with the bloom detached; the bloom
-    // is attached again below, last. It leaves with Vue 3D, and the last effect tier
-    // fades it out for good (`applyEffectTier`).
+    // Occlusion sits between the temporal refinement and FXAA/bloom, so it waits for
+    // the refinement's one attempt and is appended with tail passes detached; FXAA and
+    // bloom are attached again below, last. It leaves with Vue 3D, and the last effect
+    // tier fades it out for good (`applyEffectTier`).
     const tier = options.effectTier ?? 0;
-    if (!active || !options.occlusion) this.releaseOrbitOcclusion();
+    if (!wantEffects || !options.occlusion) this.releaseOrbitOcclusion();
     else if (
       !this.orbitOcclusion &&
       !this.orbitOcclusionUnavailable &&
@@ -255,28 +297,35 @@ export class ViewEffects {
       this.create.orbitOcclusion &&
       (this.orbitTaaAttempted || !this.create.orbitTaa)
     ) {
-      if (this.orbitBloom && this.orbitAttached) {
-        this.scene.postProcessRenderPipelineManager.detachCamerasFromRenderPipeline(
-          'orbit-bloom',
-          camera,
-        );
-        this.orbitAttached = false;
-      }
+      this.detachOrbitTail(camera);
       this.orbitOcclusion = this.create.orbitOcclusion(this.scene, camera);
       this.orbitOcclusionUnavailable = !this.orbitOcclusion;
       this.invalidate();
     }
-    if (active && !this.orbitBloom && tier < BLOOM_TIER) {
+    if (wantEffects) {
+      if (!this.orbitFxaa && !this.orbitFxaaUnavailable && this.create.orbitFxaa) {
+        this.orbitFxaa = this.create.orbitFxaa(this.scene, camera);
+        this.orbitFxaaUnavailable = !this.orbitFxaa;
+        this.orbitFxaaAttached = Boolean(this.orbitFxaa);
+      } else if (this.orbitFxaa && !this.orbitFxaaAttached) {
+        camera.attachPostProcess(this.orbitFxaa as PostProcess);
+        this.orbitFxaaAttached = true;
+      }
+    } else if (this.orbitFxaa && this.orbitFxaaAttached) {
+      camera.detachPostProcess(this.orbitFxaa as PostProcess);
+      this.orbitFxaaAttached = false;
+    }
+    if (wantEffects && !this.orbitBloom && tier < BLOOM_TIER) {
       this.orbitBloom = this.create.orbitBloom(this.scene, camera);
       this.orbitAttached = Boolean(this.orbitBloom);
     }
-    if (!this.orbitBloom || active === this.orbitAttached) return;
+    if (!this.orbitBloom || wantEffects === this.orbitAttached) return;
     // Detaching keeps post-processes and their targets alive. Changing bloomEnabled
     // instead rebuilds the whole DefaultRenderingPipeline on every mode switch.
     const manager = this.scene.postProcessRenderPipelineManager;
-    if (active) manager.attachCamerasToRenderPipeline('orbit-bloom', camera, true);
+    if (wantEffects) manager.attachCamerasToRenderPipeline('orbit-bloom', camera, true);
     else manager.detachCamerasFromRenderPipeline('orbit-bloom', camera);
-    this.orbitAttached = active;
+    this.orbitAttached = wantEffects;
   }
 
   /** Fresh temporal samples prevent export overlay toggles from inheriting old pixels. */
@@ -430,6 +479,9 @@ export class ViewEffects {
     this.environment = undefined;
     this.orbitBloom?.dispose();
     this.orbitBloom = undefined;
+    this.orbitFxaa?.dispose();
+    this.orbitFxaa = undefined;
+    this.orbitFxaaAttached = false;
     this.orbitTaa?.dispose();
     this.orbitTaa = undefined;
     this.orbitOcclusion?.dispose(false);
