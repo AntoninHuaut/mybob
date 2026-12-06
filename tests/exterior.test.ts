@@ -6,6 +6,10 @@ import { Scene } from '@babylonjs/core/scene';
 import { Ray } from '@babylonjs/core/Culling/ray';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { buildExterior, planeUv, poseGate } from '../src/scene/buildExterior';
+import { buildHouse } from '../src/scene/buildHouse';
+import { createMaterials } from '../src/scene/materials';
+import { roofWindowWells } from '../src/model/ceiling';
+import { levelAbove, stairsDown } from '../src/model/stairs';
 import type { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import type { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import {
@@ -1279,4 +1283,201 @@ test('hedge segment boxes stagger their corner tops and separate meeting hedges 
   built.dispose();
   scene.dispose();
   engine.dispose();
+});
+
+test('the demo house leaves no upper wall, ceiling, paint, or flue mesh reaching or piercing the roof', async (t) => {
+  const demo = validateProject(
+    JSON.parse(
+      await readFile(new URL('../public/projects/studio-demo.json', import.meta.url), 'utf8'),
+    ),
+  );
+  const engine = new NullEngine();
+  t.mock.method(engine, 'createCanvas', (width: number, height: number) => ({
+    width,
+    height,
+    getContext: () => ({
+      fillRect() {},
+      beginPath() {},
+      moveTo() {},
+      bezierCurveTo() {},
+      stroke() {},
+    }),
+  }));
+  const scene = new Scene(engine);
+  scene.useRightHandedSystem = true;
+  try {
+    const materials = createMaterials(scene, demo.finishes);
+    const houses = demo.levels.map((level, i) =>
+      buildHouse(
+        level,
+        scene,
+        materials,
+        undefined,
+        levelAbove(demo, level)?.floorVoids ?? [],
+        roofWindowWells(demo, level),
+        stairsDown(demo, level),
+        i === 0,
+        demo,
+      ),
+    );
+    const built = buildExterior(demo, demo.levels[0], scene);
+    for (const house of houses) house.ceiling.setEnabled(true);
+    const updateTree = (node: import('@babylonjs/core/node').Node) => {
+      if ('unfreezeWorldMatrix' in node && typeof node.unfreezeWorldMatrix === 'function')
+        node.unfreezeWorldMatrix();
+      node.computeWorldMatrix(true);
+      for (const child of node.getChildren()) updateTree(child);
+    };
+    for (const root of scene.rootNodes) updateTree(root);
+
+    const roofHeightAt = (x: number, z: number): number | undefined => {
+      let maxY: number | undefined;
+      for (const roof of demo.site?.roofs ?? [])
+        for (const face of roof.faces) {
+          if (!pointInOrOnPolygon([x, z], roofFacePlanOutline(roof.vertices, face))) continue;
+          const y = roofFaceHeightAt(roof.vertices, face, x, z);
+          if (Number.isFinite(y) && (maxY === undefined || y > maxY)) maxY = y;
+        }
+      return maxY;
+    };
+
+    const violations: string[] = [];
+    for (const house of houses) {
+      for (const mesh of house.root.getChildMeshes()) {
+        if (!mesh.isEnabled() || !mesh.isVisible) continue;
+        const pos = mesh.getVerticesData('position');
+        if (!pos) continue;
+        const world = mesh.getWorldMatrix();
+        for (let i = 0; i < pos.length; i += 3) {
+          const v = Vector3.TransformCoordinates(
+            new Vector3(pos[i], pos[i + 1], pos[i + 2]),
+            world,
+          );
+          const ry = roofHeightAt(v.x, v.z);
+          if (ry === undefined) continue;
+          if (v.y > ry - 0.008) {
+            violations.push(
+              `${mesh.name} (${v.x.toFixed(3)}, ${v.y.toFixed(3)}, ${v.z.toFixed(3)}) > roof ${ry.toFixed(3)}`,
+            );
+            break;
+          }
+        }
+      }
+    }
+    assert.deepEqual(violations, []);
+    built.dispose();
+  } finally {
+    scene.dispose();
+    engine.dispose();
+  }
+});
+
+test('roof wall bands stay outside upper exterior walls so window reveals never z-fight', async () => {
+  const demo = validateProject(
+    JSON.parse(
+      await readFile(new URL('../public/projects/studio-demo.json', import.meta.url), 'utf8'),
+    ),
+  );
+  const { built, scene, engine } = exterior(demo);
+  const westBands = built.roofMeshes.filter((m) => m.name.startsWith('roof-wall-band:studio-w:'));
+  const eastBands = built.roofMeshes.filter((m) => m.name.startsWith('roof-wall-band:studio-e:'));
+  assert.ok(westBands.length > 0 && eastBands.length > 0);
+  for (const band of westBands) {
+    const box = band.getBoundingInfo().boundingBox;
+    assert.ok(
+      box.maximumWorld.x <= -0.002,
+      `${band.name} extends into upper wall (${box.maximumWorld.x} > -0.002)`,
+    );
+    near(box.minimumWorld.x, -0.021, 0.0005);
+  }
+  for (const band of eastBands) {
+    const box = band.getBoundingInfo().boundingBox;
+    assert.ok(
+      box.minimumWorld.x >= 8.002,
+      `${band.name} extends into upper wall (${box.minimumWorld.x} < 8.002)`,
+    );
+    near(box.maximumWorld.x, 8.021, 0.0005);
+  }
+  built.dispose();
+  scene.dispose();
+  engine.dispose();
+});
+
+test('fences meeting a gate at shared endpoints emit one post per corner without coplanar overlap', async () => {
+  const demo = validateProject(
+    JSON.parse(
+      await readFile(new URL('../public/projects/studio-demo.json', import.meta.url), 'utf8'),
+    ),
+  );
+  const { built, scene, engine } = exterior(demo);
+  const postCenters = (meshes: typeof built.boundaryMeshes) => {
+    const centers: { mesh: string; x: number; z: number; maxY: number }[] = [];
+    for (const mesh of meshes) {
+      if (!mesh.name.startsWith('site-boundary-posts:')) continue;
+      const pos = mesh.getVerticesData('position')!;
+      assert.equal((pos.length / 3) % 24, 0, `${mesh.name} vertex count`);
+      for (let base = 0; base < pos.length; base += 24 * 3) {
+        let sx = 0;
+        let sz = 0;
+        let maxY = -Infinity;
+        for (let k = 0; k < 24; k++) {
+          sx += pos[base + k * 3];
+          maxY = Math.max(maxY, pos[base + k * 3 + 1]);
+          sz += pos[base + k * 3 + 2];
+        }
+        centers.push({ mesh: mesh.name, x: sx / 24, z: sz / 24, maxY });
+      }
+    }
+    return centers;
+  };
+  const centers = postCenters(built.boundaryMeshes);
+  assert.ok(centers.length > 0);
+  const duplicates: string[] = [];
+  for (let i = 0; i < centers.length; i++) {
+    for (let j = i + 1; j < centers.length; j++) {
+      if (Math.hypot(centers[i].x - centers[j].x, centers[i].z - centers[j].z) < 0.04)
+        duplicates.push(
+          `${centers[i].mesh} (${centers[i].x.toFixed(2)}, ${centers[i].z.toFixed(2)}) vs ${centers[j].mesh}`,
+        );
+    }
+  }
+  assert.deepEqual(duplicates, []);
+  const gatePosts = scene.getMeshByName('site-boundary-posts:demo-portillon');
+  assert.ok(gatePosts && gatePosts.checkCollisions);
+  built.dispose();
+  scene.dispose();
+  engine.dispose();
+
+  // When a taller fence meets a shorter gate, the taller fence keeps the shared post.
+  const project = gardenProject();
+  project.site!.boundaries!.push(
+    {
+      id: 'cloture-haute',
+      kind: 'fence',
+      height: 1.8,
+      points: [
+        [-9, 3],
+        [-9, 6],
+      ],
+    },
+    {
+      id: 'portillon-bas',
+      kind: 'gate',
+      height: 1.3,
+      points: [
+        [-9, 6],
+        [-9, 7.2],
+      ],
+    },
+  );
+  const taller = exterior(validateProject(project));
+  const tallerPosts = postCenters(taller.built.boundaryMeshes).filter(
+    (p) => Math.hypot(p.x - -9, p.z - 6) < 0.04,
+  );
+  assert.equal(tallerPosts.length, 1);
+  assert.equal(tallerPosts[0].mesh, 'site-boundary-posts:cloture-haute');
+  near(tallerPosts[0].maxY, 1.8);
+  taller.built.dispose();
+  taller.scene.dispose();
+  taller.engine.dispose();
 });

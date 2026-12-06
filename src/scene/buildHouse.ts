@@ -22,7 +22,13 @@ import {
   wallLength,
   wallSections,
 } from '../model/geometry';
-import { flueCeilingVoids, flueFloorVoids, flueRoofSpan, fluesThrough } from '../model/flue';
+import {
+  flueCeilingVoids,
+  flueFloorVoids,
+  flueRoofMinHeight,
+  flueSquare,
+  fluesThrough,
+} from '../model/flue';
 import { recessedDormerEaveWalls } from '../model/roofDormer';
 import type { Materials } from './materials';
 import { buildWallPaint, type WallPiece } from './wallPaint';
@@ -1083,12 +1089,16 @@ export function buildHouse(
       const bottom = startsHere
         ? floorElevationAt(level, flue.position) - level.elevation + 0.75
         : -0.18;
-      const top = ceilingHeightAt(level, flue.position);
-      const roof = flueRoofSpan(project, flue);
+      const ceilingTop = Math.max(
+        ceilingHeightAt(level, flue.position),
+        ...flueSquare(flue.position, width).map((point) => ceilingHeightAt(level, point)),
+      );
+      const roofMin = flueRoofMinHeight(project, flue, width);
       const end =
-        roof && !project.levels.some((candidate) => candidate.elevation > level.elevation)
-          ? Math.max(top, roof.base - level.elevation)
-          : top;
+        roofMin !== undefined &&
+        !project.levels.some((candidate) => candidate.elevation > level.elevation)
+          ? roofMin - level.elevation - 0.01
+          : ceilingTop;
       const height = end - bottom;
       if (height <= 0) continue;
       const mesh = startsHere
