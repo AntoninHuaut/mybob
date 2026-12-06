@@ -103,6 +103,7 @@ select {
     box-shadow 0.15s;
 }
 select:hover:not(:disabled) {
+  --select-bg: var(--surface-soft);
   border-color: var(--field-border-hover);
 }
 select:disabled {
@@ -172,14 +173,15 @@ select:disabled {
   select option::checkmark {
     display: none;
   }
-  select option:hover:not(:disabled) {
+  select option:hover:not(:disabled),
+  select option:focus-visible {
+    outline: none;
     background: var(--surface-soft);
   }
-  select option:focus-visible {
-    outline: 2px solid var(--focus-ring);
-    outline-offset: -2px;
-  }
-  select option:checked {
+  select option:checked,
+  select option:checked:hover,
+  select option:checked:focus-visible {
+    outline: none;
     background: var(--surface-hover);
     color: var(--green);
     font-weight: 600;
@@ -530,7 +532,7 @@ button svg {
   font-weight: 500;
 }
 .breadcrumb-level:not(:disabled):hover {
-  color: var(--green);
+  color: var(--ink);
 }
 .breadcrumb-level:disabled {
   opacity: 1;
@@ -669,9 +671,6 @@ button svg {
   padding: 0 30px 0 10px;
   font-size: 13px;
   font-weight: 500;
-}
-.header-quality select:hover:not(:disabled) {
-  --select-bg: var(--surface-soft);
 }
 .text-button {
   min-height: 34px;
