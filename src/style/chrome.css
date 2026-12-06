@@ -430,6 +430,9 @@ button svg {
   --select-bg: var(--surface-soft);
   border-color: var(--field-border-hover);
 }
+.header-select-wrap:hover select {
+  --select-bg: var(--surface-soft);
+}
 .header-select-wrap:has(select:focus-visible) {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
