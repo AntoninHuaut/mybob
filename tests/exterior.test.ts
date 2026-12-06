@@ -1481,3 +1481,120 @@ test('fences meeting a gate at shared endpoints emit one post per corner without
   taller.scene.dispose();
   taller.engine.dispose();
 });
+
+test('a gabled roof with eave overhang closes the wall band up to the gable with or without gable overhang', () => {
+  const empty = emptyHouse('test');
+  const ground = addWallChain(
+    empty.levels[0],
+    [
+      [0, 0],
+      [8, 0],
+      [8, 6],
+      [0, 6],
+    ],
+    true,
+    0.2,
+  );
+  for (const gableOverhang of [0, 0.2]) {
+    const project = validateProject(
+      buildRoof(
+        { ...empty, levels: [ground] },
+        { type: 'gable', pitch: 45, ridge: 'x', eave: 3.5, eaveOverhang: 0.4, gableOverhang },
+      ).project,
+    );
+    const { built, scene, engine } = exterior(project);
+    try {
+      built.roofMeshes.forEach((m) => m.setEnabled(true));
+      scene.meshes.forEach((m) => m.computeWorldMatrix(true));
+      const panels = built.roofMeshes.filter(
+        (m) => m.name.startsWith('roof-wall-band:') || m.name.startsWith('gable:'),
+      );
+      for (const [label, originX, dirX] of [
+        ['west', -3, 1],
+        ['east', 11, -1],
+      ] as const) {
+        for (const z of [0.5, 3, 5.5]) {
+          for (let y = 2.55; y <= 3.8; y += 0.005) {
+            const ray = new Ray(new Vector3(originX, y, z), new Vector3(dirX, 0, 0), 20);
+            assert.ok(
+              panels.some((m) => ray.intersectsMesh(m).hit),
+              `gableOverhang=${gableOverhang} ${label} gap at z=${z}, y=${y.toFixed(3)}`,
+            );
+          }
+        }
+      }
+      // Wall bands never poke above any roof face covering them.
+      for (const band of built.roofMeshes.filter((m) => m.name.startsWith('roof-wall-band:'))) {
+        const box = band.getBoundingInfo().boundingBox;
+        let lowest = Number.POSITIVE_INFINITY;
+        for (let i = 0; i <= 10; i++)
+          for (let j = 0; j <= 10; j++) {
+            const x = box.minimumWorld.x + ((box.maximumWorld.x - box.minimumWorld.x) * i) / 10;
+            const z = box.minimumWorld.z + ((box.maximumWorld.z - box.minimumWorld.z) * j) / 10;
+            for (const roof of project.site!.roofs!)
+              for (const face of roof.faces) {
+                if (!pointInOrOnPolygon([x, z], roofFacePlanOutline(roof.vertices, face))) continue;
+                lowest = Math.min(lowest, roofFaceHeightAt(roof.vertices, face, x, z));
+              }
+          }
+        if (Number.isFinite(lowest))
+          assert.ok(
+            box.maximumWorld.y <= lowest + 0.002,
+            `${band.name} pokes above roof (${box.maximumWorld.y} > ${lowest})`,
+          );
+      }
+    } finally {
+      built.dispose();
+      scene.dispose();
+      engine.dispose();
+    }
+  }
+});
+
+test('studio-demo gable facades meet their wall bands without a horizontal slit', async () => {
+  const demo = validateProject(
+    JSON.parse(
+      await readFile(new URL('../public/projects/studio-demo.json', import.meta.url), 'utf8'),
+    ),
+  );
+  const { built, scene, engine } = exterior(demo);
+  try {
+    built.roofMeshes.forEach((m) => m.setEnabled(true));
+    scene.meshes.forEach((m) => m.computeWorldMatrix(true));
+    const panels = built.roofMeshes.filter(
+      (m) => m.name.startsWith('roof-wall-band:') || m.name.startsWith('gable:'),
+    );
+    for (const [label, originX, dirX] of [
+      ['west', -3, 1],
+      ['east', 11, -1],
+    ] as const) {
+      // Sample clear of the upper gable windows (z 1.15..2.25).
+      for (const z of [0.5, 4.5]) {
+        for (let y = 4.75; y <= 4.82; y += 0.002) {
+          const ray = new Ray(new Vector3(originX, y, z), new Vector3(dirX, 0, 0), 20);
+          assert.ok(
+            panels.some((m) => ray.intersectsMesh(m).hit),
+            `studio-demo ${label} slit at z=${z}, y=${y.toFixed(3)}`,
+          );
+        }
+      }
+    }
+  } finally {
+    built.dispose();
+    scene.dispose();
+    engine.dispose();
+  }
+});
+
+test('a flush roof without overhang caps each wall band at its own roof eave', () => {
+  const { built, scene, engine } = exterior();
+  try {
+    const north = built.roofMeshes.find((m) => m.name === 'roof-wall-band:mur-nord-01')!;
+    assert.ok(north);
+    near(north.getBoundingInfo().boundingBox.maximumWorld.y, 2.7, 0.005);
+  } finally {
+    built.dispose();
+    scene.dispose();
+    engine.dispose();
+  }
+});

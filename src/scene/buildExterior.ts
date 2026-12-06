@@ -336,6 +336,55 @@ function faceMesh(
 }
 
 /**
+ * Extend a vertical gable's horizontal base down along its sloped edges to meet a wall band
+ * sitting slightly below it (a corner-stretched band under an overhanging eave stops a few
+ * millimetres below the eave at the wall plane). Leaves the gable untouched otherwise.
+ */
+function closeGableToBand(
+  points: [number, number, number][],
+  claddingTops: { a: Point2; b: Point2; top: number }[],
+): [number, number, number][] {
+  if (points.length < 3 || claddingTops.length === 0) return points;
+  const normal = [0, 0, 0];
+  for (let i = 0; i < points.length; i++) {
+    const a = points[i],
+      b = points[(i + 1) % points.length];
+    normal[0] += (a[1] - b[1]) * (a[2] + b[2]);
+    normal[1] += (a[2] - b[2]) * (a[0] + b[0]);
+    normal[2] += (a[0] - b[0]) * (a[1] + b[1]);
+  }
+  const size = Math.hypot(...normal);
+  if (size < 1e-9) return points;
+  const [nx, ny, nz] = normal.map((value) => value / size);
+  if (Math.abs(ny) > 0.05) return points;
+  const planeOffset = (p: Point2) => (p[0] - points[0][0]) * nx + (p[1] - points[0][2]) * nz;
+  const along = (p: Point2) => p[0] * -nz + p[1] * nx;
+  const gableAlong = points.map((p) => along([p[0], p[2]]));
+  const gMin = Math.min(...gableAlong);
+  const gMax = Math.max(...gableAlong);
+  const minY = Math.min(...points.map((p) => p[1]));
+  let targetY = minY;
+  for (const wall of claddingTops) {
+    if (Math.abs(planeOffset(wall.a)) > 0.05 || Math.abs(planeOffset(wall.b)) > 0.05) continue;
+    const wMin = Math.min(along(wall.a), along(wall.b));
+    const wMax = Math.max(along(wall.a), along(wall.b));
+    if (Math.min(gMax, wMax) - Math.max(gMin, wMin) < 0.05) continue;
+    const gap = minY - wall.top;
+    if (gap > 1e-4 && gap <= 0.05) targetY = Math.min(targetY, wall.top);
+  }
+  if (targetY >= minY - 1e-4) return points;
+  return points.map((v, i) => {
+    if (Math.abs(v[1] - minY) >= 1e-4) return v;
+    const prev = points[(i + points.length - 1) % points.length];
+    const next = points[(i + 1) % points.length];
+    const upper = prev[1] > minY + 1e-4 ? prev : next[1] > minY + 1e-4 ? next : undefined;
+    if (!upper) return [v[0], targetY, v[2]];
+    const t = (upper[1] - targetY) / (upper[1] - v[1]);
+    return [upper[0] + (v[0] - upper[0]) * t, targetY, upper[2] + (v[2] - upper[2]) * t];
+  });
+}
+
+/**
  * Height of the roof over a wall strip: the lowest point of the roof faces that cover
  * it. A band cut at the drip edge leaves a slit into the attic wherever the roof
  * overhangs, because the eave sits lower than the roof at the wall plane.
@@ -353,21 +402,34 @@ function roofOverStrip(
   const span = to - from;
   if (span <= 0) return lowest;
   const steps = Math.max(2, Math.ceil(span / 0.1));
-  const offsets = [
+  const skinOffsets = [
     sign * (wall.thickness / 2 + SKIN_OFFSET - SKIN_DEPTH / 2),
     sign * (wall.thickness / 2 + SKIN_OUTER_FACE),
   ];
+  // Flush roofs end at the wall's outer face (or centreline on hand-written plans),
+  // leaving the outward skin uncovered; fall back inward per sample when no pan overhangs it.
+  const fallbacks = [sign * (wall.thickness / 2), 0];
+  const roofAt = (along: number, across: number): number => {
+    let yMin = Number.POSITIVE_INFINITY;
+    const [x, z] = alongWall(wall, along, across);
+    for (const roof of roofs)
+      for (const face of roof.faces) {
+        if (!pointInOrOnPolygon([x, z], roofFacePlanOutline(roof.vertices, face))) continue;
+        const y = roofFaceHeightAt(roof.vertices, face, x, z);
+        if (Number.isFinite(y) && y < yMin) yMin = y;
+      }
+    return yMin;
+  };
   for (let i = 0; i <= steps; i++) {
-    for (const across of offsets) {
-      // Across the band's outward skin thickness: the band sits in that skin plane.
-      const [x, z] = alongWall(wall, from + (i / steps) * span, across);
-      for (const roof of roofs)
-        for (const face of roof.faces) {
-          if (!pointInOrOnPolygon([x, z], roofFacePlanOutline(roof.vertices, face))) continue;
-          const y = roofFaceHeightAt(roof.vertices, face, x, z);
-          if (Number.isFinite(y) && y < lowest) lowest = y;
-        }
+    const along = from + (i / steps) * span;
+    let sample = Math.min(roofAt(along, skinOffsets[0]), roofAt(along, skinOffsets[1]));
+    if (!Number.isFinite(sample)) {
+      for (const across of fallbacks) {
+        sample = roofAt(along, across);
+        if (Number.isFinite(sample)) break;
+      }
     }
+    if (sample < lowest) lowest = sample;
   }
   return lowest;
 }
@@ -812,6 +874,7 @@ export function buildExterior(project: HouseProject, level: Level, scene: Scene)
     .flatMap(exteriorOpenings);
   // A one-storey house's dormer stands on this level: its front opens for this level's windows.
   const ownOpenings = exteriorOpenings(level);
+  const claddingTops: { a: Point2; b: Point2; top: number }[] = [];
 
   for (const wall of level.walls.filter((w) => w.exterior)) {
     const length = wallLength(wall),
@@ -869,6 +932,11 @@ export function buildExterior(project: HouseProject, level: Level, scene: Scene)
       sign,
     );
     const bandTop = Number.isFinite(roofHeight) ? roofHeight : eaveHeight;
+    claddingTops.push({
+      a: alongWall(wall, -stretch.start, sign * (wall.thickness / 2 + SKIN_OUTER_FACE)),
+      b: alongWall(wall, length + stretch.end, sign * (wall.thickness / 2 + SKIN_OUTER_FACE)),
+      top: Number.isFinite(bandTop) && bandTop > height ? bandTop : height,
+    });
     if (Number.isFinite(bandTop) && bandTop > height) {
       const rotation = -Math.atan2(wall.end[1] - wall.start[1], wall.end[0] - wall.start[0]);
       const from = -stretch.start,
@@ -1169,9 +1237,12 @@ export function buildExterior(project: HouseProject, level: Level, scene: Scene)
         add(faceMesh(`roof:${r.id}:${i}`, r.vertices, face, scene, holes.get(i)), roof, 'roof'),
       );
     for (const [i, face] of (r.gables ?? []).entries()) {
-      const points = outwardGable(
-        face.map((index) => r.vertices[index]),
-        r.vertices,
+      const points = closeGableToBand(
+        outwardGable(
+          face.map((index) => r.vertices[index]),
+          r.vertices,
+        ),
+        claddingTops,
       );
       roofMeshes.push(
         add(
