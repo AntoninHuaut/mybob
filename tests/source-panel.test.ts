@@ -89,7 +89,7 @@ test('the Écart column appears as soon as a room states its area on the plan', 
   );
   assert.match(
     partial,
-    /<td>Couloir<\/td><td>-<\/td><td>12,00 m²<\/td><td class="area-gap">-<\/td>/,
+    /<td[^>]*>Couloir<\/td><td[^>]*>-<\/td><td[^>]*>12,00 m²<\/td><td[^>]*area-gap[^>]*>-<\/td>/,
   );
 });
 

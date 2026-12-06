@@ -127,7 +127,6 @@ canvas.painting {
   cursor: crosshair;
 }
 
->>>>>>> fb13796 (refactor(ui): move header, sidebar and room card styling to tailwind utilities)
 .navigation-panel {
   position: absolute;
   z-index: 8;

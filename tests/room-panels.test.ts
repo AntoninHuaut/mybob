@@ -301,15 +301,15 @@ test('maison fermée PNG export labels the header Vue 3D and skips interior room
 test('roomPaintHtml keeps palette swatches and actions without a native color input', () => {
   const plain = roomPaintHtml(room('sejour', 'living'));
   assert.doesNotMatch(plain, /type="color"|data-paint-custom/);
-  assert.equal([...plain.matchAll(/class="paint-swatch"/g)].length, 8);
+  assert.equal([...plain.matchAll(/data-paint="/g)].length, 8);
   assert.match(plain, /data-paint-brush/);
   assert.match(plain, /data-paint-sample/);
   assert.match(plain, /data-paint-clear/);
-  assert.match(plain, /class="paint-swatch paint-sampled"[^>]*hidden/);
+  assert.match(plain, /data-paint-sampled[^>]*hidden/);
 
   const custom = roomPaintHtml({ ...room('sejour', 'living'), wallColor: '#123456' });
   assert.match(
     custom,
-    /<button type="button" class="paint-swatch paint-sampled" data-paint="#123456" data-paint-sampled style="--swatch: #123456" title="Teinte personnalisée \(#123456\)" aria-label="Teinte personnalisée \(#123456\)" aria-pressed="true"><\/button>/,
+    /<button type="button" class="[^"]*" data-paint="#123456" data-paint-sampled style="--swatch: #123456" title="Teinte personnalisée \(#123456\)" aria-label="Teinte personnalisée \(#123456\)" aria-pressed="true"><\/button>/,
   );
 });
