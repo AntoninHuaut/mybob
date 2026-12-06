@@ -93,7 +93,7 @@ export function qualityFieldHtml(): string {
   const options = QUALITIES.map(
     (quality) => `<option value="${quality}">${LABELS[quality]}</option>`,
   );
-  return `<label class="header-quality"><span>Qualité</span><select id="quality" class="select" data-size="sm">${options.join('')}</select></label>`;
+  return `<label data-testid="quality-field" class="flex items-center gap-1.5 px-0.5 text-[13px] text-[var(--muted-foreground)] max-[480px]:p-0"><span class="max-[760px]:hidden">Qualité</span><select id="quality" class="select max-[480px]:max-w-[92px] max-[480px]:min-h-8 max-[480px]:px-1.5 max-[480px]:py-[3px] max-[480px]:text-[12px]" data-size="sm">${options.join('')}</select></label>`;
 }
 
 const percent = (scale: number) => `${Math.round(scale * 100)} %`;

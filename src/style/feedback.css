@@ -324,9 +324,6 @@ dialog p {
   :root {
     --sidebar-panel-width: 292px;
   }
-  .header-select-wrap {
-    max-width: 170px;
-  }
   .view-heading {
     max-width: 220px;
   }
@@ -335,19 +332,6 @@ dialog p {
   }
 }
 @media (max-width: 1050px) {
-  .project-breadcrumb {
-    font-size: 12px;
-    gap: 5px;
-  }
-  .header-select-wrap {
-    max-width: 135px;
-  }
-  .breadcrumb-level {
-    max-width: 115px;
-  }
-  .project-breadcrumb .project-quota {
-    display: none;
-  }
   .view-heading {
     display: none;
   }
@@ -360,54 +344,16 @@ dialog p {
   }
 }
 @media (max-width: 900px) {
-  .header-separator {
-    display: none;
-  }
-  .header-select-wrap {
-    max-width: 130px;
-  }
-  .breadcrumb-level {
-    max-width: 110px;
-  }
-  .app-header {
-    gap: 10px;
-    padding-inline: 12px;
-  }
   .text-button {
     padding-inline: 9px;
   }
 }
 @media (max-width: 760px) {
-  .brand {
-    display: none;
-  }
-  .project-breadcrumb > svg,
-  .breadcrumb-level-wrap,
-  .header-project-tools {
-    display: none;
-  }
-  .header-select-wrap {
-    max-width: 120px;
-  }
   .viewport:has(.solar-timeline:not([hidden])) .mini-card {
     display: none;
   }
   :root {
     --sidebar-panel-width: 320px;
-  }
-  .app-header {
-    gap: 9px;
-    padding-inline: 11px;
-  }
-  .brand {
-    font-size: 21px;
-    gap: 5px;
-  }
-  .header-actions {
-    gap: 3px;
-  }
-  .header-quality span {
-    display: none;
   }
   .layout-status {
     flex: 0 0 8px;
@@ -420,35 +366,6 @@ dialog p {
   .layout-status::before {
     margin-right: 0;
   }
-  .app-header .text-button {
-    width: 40px;
-    padding: 0;
-    justify-content: center;
-  }
-  .app-header .text-button span {
-    display: none;
-  }
-  .workspace .sidebar,
-  .workspace.sidebar-collapsed .sidebar {
-    position: absolute;
-    inset: 0 auto 0 0;
-    flex: none;
-    width: min(336px, 90vw);
-    border-right: 1px solid var(--line);
-    z-index: 40;
-    transform: translateX(-105%);
-    visibility: hidden;
-    pointer-events: none;
-    box-shadow: var(--shadow-lg);
-    transition:
-      transform 0.2s,
-      visibility 0.2s;
-  }
-  .workspace.sidebar-open .sidebar {
-    transform: translateX(0);
-    visibility: visible;
-    pointer-events: auto;
-  }
   .workspace.sidebar-open .sidebar-backdrop {
     display: block;
     position: absolute;
@@ -456,9 +373,6 @@ dialog p {
     z-index: 35;
     background: var(--backdrop);
     backdrop-filter: blur(2px);
-  }
-  .room-row {
-    min-height: 44px;
   }
   .viewport-top {
     left: 12px;
@@ -607,30 +521,6 @@ dialog p {
   }
 }
 @media (max-width: 480px) {
-  .app-header {
-    gap: 4px;
-    padding-inline: 8px;
-  }
-  .brand {
-    font-size: 18px;
-  }
-  .mobile-menu-button,
-  .app-header .icon-button,
-  .app-header .text-button {
-    flex: 0 0 34px;
-    width: 34px;
-    height: 34px;
-    min-height: 34px;
-  }
-  .header-quality {
-    padding: 0;
-  }
-  .header-quality select {
-    max-width: 92px;
-    min-height: 32px;
-    padding: 3px 6px;
-    font-size: 12px;
-  }
   #furniture-context-name {
     display: none;
   }
