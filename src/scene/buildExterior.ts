@@ -151,6 +151,14 @@ const FENCE_POST = 0.08;
 const FENCE_PANEL_DEPTH = 0.006;
 
 /**
+ * Height tie-breaker between the segment boxes of one solid boundary: boxes are
+ * lengthened by half the thickness so corners close, but their top faces then overlap
+ * coplanar at each corner and z-fight. Each later segment sits 2 mm lower, so the
+ * overlap shows the higher box instead of flickering (same idiom as `surfaceLift`).
+ */
+const CORNER_TIE = 0.002;
+
+/**
  * A garden wall, fence or hedge: a box per segment, lengthened by half its
  * thickness at both ends so that corners close. A wall or a hedge is one mesh.
  * A fence is two: its wire panels (`site-boundary:<id>`, drawn see-through) and
@@ -181,7 +189,16 @@ export function boundaryMesh(line: SiteBoundary, ground: number, scene: Scene): 
     const angle = -Math.atan2(dz, dx);
     const middle: Point2 = [(start[0] + end[0]) / 2, (start[1] + end[1]) / 2];
     if (line.kind !== 'fence' && line.kind !== 'gate') {
-      parts.push(box(`${line.id}-${i}`, length + thickness, thickness, line.height, middle, angle));
+      parts.push(
+        box(
+          `${line.id}-${i}`,
+          length + thickness,
+          thickness,
+          line.height - CORNER_TIE * i,
+          middle,
+          angle,
+        ),
+      );
       return;
     }
     // Panel between the posts, slightly lower so their tops show. A gate's leaf is
@@ -544,6 +561,16 @@ export function buildExterior(project: HouseProject, level: Level, scene: Scene)
         'ground',
       );
   }
+  // Separate solid boundaries (hedges, garden walls) that meet at a corner or cross
+  // receive a 2 mm height/thickness tie-breaker so coplanar top/side faces never z-fight.
+  const placedSolids: {
+    minX: number;
+    maxX: number;
+    minZ: number;
+    maxZ: number;
+    height: number;
+    tier: number;
+  }[] = [];
   for (const line of site.boundaries ?? []) {
     const infill = () => (line.infill === 'slats' ? fenceSlats() : fenceMesh());
     if (line.kind === 'gate') {
@@ -561,7 +588,43 @@ export function buildExterior(project: HouseProject, level: Level, scene: Scene)
       gates.push(gate);
       continue;
     }
-    const [body, posts] = boundaryMesh(line, site.elevation, scene);
+    let resolvedLine = line;
+    if (line.kind === 'hedge' || line.kind === 'wall') {
+      const thickness = line.thickness ?? BOUNDARY_THICKNESS[line.kind];
+      const half = thickness / 2 + 0.01;
+      const xs = line.points.map(([x]) => x);
+      const zs = line.points.map(([, z]) => z);
+      const box = {
+        minX: Math.min(...xs) - half,
+        maxX: Math.max(...xs) + half,
+        minZ: Math.min(...zs) - half,
+        maxZ: Math.max(...zs) + half,
+      };
+      const usedTiers = new Set(
+        placedSolids
+          .filter(
+            (other) =>
+              Math.abs(other.height - line.height) < 0.01 &&
+              box.minX <= other.maxX &&
+              box.maxX >= other.minX &&
+              box.minZ <= other.maxZ &&
+              box.maxZ >= other.minZ,
+          )
+          .map((other) => other.tier),
+      );
+      let tier = 0;
+      while (usedTiers.has(tier)) tier++;
+      placedSolids.push({ ...box, height: line.height, tier });
+      if (tier > 0) {
+        const inset = tier * 0.002;
+        resolvedLine = {
+          ...line,
+          height: Math.max(0.05, line.height - inset),
+          thickness: Math.max(0.05, thickness - inset),
+        };
+      }
+    }
+    const [body, posts] = boundaryMesh(resolvedLine, site.elevation, scene);
     add(
       body,
       line.kind === 'wall' ? plaster : line.kind === 'hedge' ? hedge() : infill(),

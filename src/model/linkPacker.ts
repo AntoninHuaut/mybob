@@ -54,8 +54,9 @@ export interface UnpackedShare {
  * (openings without a leaf). Revision 16: quarter-turn stairs. Revision 17: the extent of a
  * sloping ceiling part. Revision 19: rooms without viewpoint (entirely under 1.80 m).
  * Revision 21: unused space (a room kind). Revision 22: a roof's thickness.
+ * Revision 23: flue starting level by index and positional flue identifiers.
  */
-export const LINK_PACK_VERSION = 22;
+export const LINK_PACK_VERSION = 23;
 
 const TURN_KINDS: QuarterTurn['kind'][] = ['winders', 'landing'];
 const TURN_SIDES: QuarterTurn['side'][] = ['left', 'right'];
@@ -602,9 +603,9 @@ export function packShareDocument(document: ShareDocument): Uint8Array {
   }
   packer.u(document.flues?.length ?? 0);
   for (const flue of document.flues ?? []) {
-    packer.str(flue.id);
     const levelIndex = levelIds.indexOf(flue.levelId);
-    packer.str(levelIndex >= 0 ? `niveau-${levelIndex}` : flue.levelId);
+    if (levelIndex < 0) throw new LinkPackError('Niveau de départ du conduit introuvable.');
+    packer.u(levelIndex);
     packer.point(flue.position);
     packer.mm(flue.diameter);
     packer.mm(flue.casing);
@@ -707,6 +708,55 @@ class Unpacker {
 
 const textEncoder = new TextEncoder();
 const textDecoder = new TextDecoder();
+
+/**
+ * Revisions 18–22 packed `flue.levelId` as a raw string while renumbering every level to
+ * `niveau-<index>`. Recover the matching level so links shared under those revisions still open.
+ */
+function resolveLegacyFlueLevelId(levels: HouseProject['levels'], rawId: string): string {
+  if (!levels.length) throw new LinkPackError('Niveau de départ du conduit introuvable.');
+  if (levels.some((level) => level.id === rawId)) return rawId;
+  if (levels.length === 1) return levels[0].id;
+  const slug = (text: string) =>
+    text
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '');
+  const id = slug(rawId);
+  const byName = levels.find((level) => {
+    const name = slug(level.name);
+    return name === id || id.endsWith(`-${name}`) || name.endsWith(`-${id}`);
+  });
+  if (byName) return byName.id;
+  const levelNum = /^level-(\d+)$/.exec(id);
+  if (levelNum) {
+    const target = levels[Number(levelNum[1]) - 1];
+    if (target) return target.id;
+  }
+  const byElevation = [...levels].sort((a, b) => a.elevation - b.elevation);
+  const lower = rawId.trim().toLowerCase();
+  const above = byElevation.filter((level) => level.elevation > 0.01);
+  const below = byElevation.filter((level) => level.elevation < -0.01).reverse();
+  const rPlus = /(?:^|[^a-z0-9])r\+(\d+)(?:$|[^a-z0-9])/.exec(lower);
+  if (rPlus && above[Number(rPlus[1]) - 1]) return above[Number(rPlus[1]) - 1].id;
+  const rMinus = /(?:^|[^a-z0-9])r-(\d+)(?:$|[^a-z0-9])/.exec(lower);
+  if (rMinus && below[Number(rMinus[1]) - 1]) return below[Number(rMinus[1]) - 1].id;
+  const tokens = id.split('-');
+  if (tokens.some((token) => token === 'rdc' || token === 'rez' || token === 'ground')) {
+    const ground = byElevation.find((level) => Math.abs(level.elevation) < 0.01);
+    if (ground) return ground.id;
+  }
+  if (tokens.some((token) => token === 'etage' || token === 'upper') && above[0])
+    return above[0].id;
+  if (
+    tokens.some((token) => token === 'sous' || token === 'ss' || token === 'basement') &&
+    below[0]
+  )
+    return below[0].id;
+  return levels[0].id;
+}
 
 /** Unpacks packed bytes into a complete export document, ready for the import validation pipeline. */
 export function unpackShareDocument(data: Uint8Array): ShareDocument {
@@ -1183,15 +1233,26 @@ export function unpackShareDocument(data: Uint8Array): ShareDocument {
   if (version >= 18) {
     const count = reader.count(20);
     if (count)
-      project.flues = Array.from({ length: count }, () => ({
-        id: reader.str(),
-        levelId: reader.str(),
-        position: reader.point(),
-        diameter: reader.mm(),
-        casing: reader.mm(),
-        stack: reader.mm(),
-        aboveRidge: reader.mm(),
-      }));
+      project.flues = Array.from({ length: count }, (_, f) => {
+        let levelId: string;
+        if (version >= 23) {
+          const resolved = levelIds[reader.u()];
+          if (!resolved) throw new LinkPackError('Niveau de départ du conduit introuvable.');
+          levelId = resolved;
+        } else {
+          reader.str(); // Legacy raw flue id, replaced by the positional id below.
+          levelId = resolveLegacyFlueLevelId(project.levels, reader.str());
+        }
+        return {
+          id: `conduit-${f}`,
+          levelId,
+          position: reader.point(),
+          diameter: reader.mm(),
+          casing: reader.mm(),
+          stack: reader.mm(),
+          aboveRidge: reader.mm(),
+        };
+      });
   }
   reader.end();
   return project;

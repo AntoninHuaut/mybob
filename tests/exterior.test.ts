@@ -1225,3 +1225,58 @@ test('#259: a project without garden boundaries builds none', () => {
   scene.dispose();
   engine.dispose();
 });
+
+test('hedge segment boxes stagger their corner tops and separate meeting hedges avoid coplanar z-fighting', () => {
+  const project = gardenProject();
+  // Add a second separate hedge meeting haie-sud at (-9, -2.6) with the exact same height.
+  project.site!.boundaries!.push({
+    id: 'haie-ouest',
+    kind: 'hedge',
+    height: 1.5,
+    thickness: 0.8,
+    points: [
+      [-9, -2.6],
+      [-9, 3],
+    ],
+  });
+  const { built, scene, engine } = exterior(validateProject(project));
+  const south = scene.getMeshByName('site-boundary:haie-sud')!;
+  const west = scene.getMeshByName('site-boundary:haie-ouest')!;
+  assert.ok(south && west);
+  // haie-sud is an L of two segment boxes lengthened by half the thickness, so their top
+  // faces overlap at the corner: each later segment sits CORNER_TIE lower, so no two
+  // upward faces share a plane. Collect the distinct top heights.
+  const pos = south.getVerticesData('position')!;
+  const nrm = south.getVerticesData('normal')!;
+  const idx = south.getIndices()!;
+  const topHeights = new Set<number>();
+  for (let i = 0; i < idx.length; i += 3) {
+    const [a, b, c] = [idx[i], idx[i + 1], idx[i + 2]];
+    if (nrm[a * 3 + 1] > 0.9 && nrm[b * 3 + 1] > 0.9 && nrm[c * 3 + 1] > 0.9) {
+      topHeights.add(Math.round(pos[a * 3 + 1] * 1e4) / 1e4);
+      topHeights.add(Math.round(pos[b * 3 + 1] * 1e4) / 1e4);
+      topHeights.add(Math.round(pos[c * 3 + 1] * 1e4) / 1e4);
+    }
+  }
+  const heights = [...topHeights].sort((x, y) => y - x);
+  assert.ok(heights.length >= 2, `corner segments must not share one top height: ${heights}`);
+  near(heights[0] - heights[1], 0.002, 0.0001);
+  // The boxes still cover the whole L footprint (14.8 m x 0.8 m plus the 1.6 m x 0.8 m bend).
+  south.computeWorldMatrix(true);
+  west.computeWorldMatrix(true);
+  const bb = south.getBoundingInfo().boundingBox;
+  near(bb.maximumWorld.x - bb.minimumWorld.x, 14.8, 0.01);
+  // 1.6 m bend plus half the thickness (0.4 m) added at each open end.
+  near(bb.maximumWorld.z - bb.minimumWorld.z, 2.4, 0.01);
+  near(bb.maximumWorld.y, 1.5, 0.0001);
+  // Two separate hedges of equal height meeting at a corner get the tier tie-breaker.
+  const southTop = south.getBoundingInfo().boundingBox.maximumWorld.y;
+  const westTop = west.getBoundingInfo().boundingBox.maximumWorld.y;
+  assert.ok(
+    Math.abs(southTop - westTop) >= 0.001,
+    `meeting hedges must not share coplanar top y (${southTop} vs ${westTop})`,
+  );
+  built.dispose();
+  scene.dispose();
+  engine.dispose();
+});
