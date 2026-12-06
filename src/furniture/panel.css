@@ -335,13 +335,6 @@
   .furniture-field input::-webkit-inner-spin-button {
     -webkit-appearance: none;
   }
-  .furniture-edit-actions {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    margin-top: 14px;
-  }
   .furniture-lock {
     display: flex;
     align-items: center;
@@ -349,12 +342,6 @@
     min-height: 36px;
     color: var(--ink);
     font-size: 13px;
-  }
-  .furniture-key-hint {
-    margin: 12px 0 0;
-    font-size: 12px;
-    line-height: 1.65;
-    color: var(--muted-foreground);
   }
   .furniture-advanced {
     margin-top: 16px;
@@ -477,14 +464,6 @@
   .furniture-check > svg {
     flex-shrink: 0;
     margin-top: 3px;
-  }
-  .furniture-check-ok {
-    display: flex;
-    gap: 7px;
-    margin: 0;
-    color: var(--muted-foreground);
-    font-size: 12px;
-    line-height: 1.6;
   }
   .furniture-dialog {
     width: 600px;
