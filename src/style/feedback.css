@@ -8,8 +8,8 @@
   align-items: center;
   justify-content: center;
   gap: 22px;
-  background: #f1f5e9;
-  color: #5b754c;
+  background: var(--chalk);
+  color: var(--secondary);
   font-size: 14px;
 }
 /* Start-up: the whole page, header and sidebar included, until the first view is ready. */
@@ -20,21 +20,21 @@
 .loading-progress {
   width: min(240px, 60%);
   height: 4px;
-  border-radius: 2px;
-  background: #d8e3cf;
+  border-radius: var(--radius-pill);
+  background: var(--line);
   overflow: hidden;
 }
 .loading-progress i {
   display: block;
   height: 100%;
-  background: #4b743c;
+  background: var(--green);
   transform-origin: left;
   transform: scaleX(var(--progress, 0));
   /* Composited: it keeps gliding while a shader link stalls the page. */
   transition: transform 0.3s ease-out;
 }
 .loading-mark {
-  color: #4b743c;
+  color: var(--green);
   animation: breathe 1.8s ease-in-out infinite;
 }
 .fatal-error {
@@ -46,18 +46,18 @@
   width: calc(100% - 40px);
   max-width: 460px;
   padding: 27px;
-  border: 1px solid #d3dfc9;
-  border-radius: 12px;
-  background: #fffef8;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
   color: var(--secondary);
-  box-shadow: 0 10px 50px #30452515;
+  box-shadow: var(--shadow-lg);
 }
 .fatal-error h2 {
-  font-family: 'Manrope', sans-serif;
+  font-family: var(--font-sans);
   font-size: 22px;
-  font-weight: 550;
-  letter-spacing: -0.5px;
-  color: #3a5b2e;
+  font-weight: 600;
+  letter-spacing: -0.4px;
+  color: var(--ink);
 }
 .fatal-error p {
   font-size: 14px;
@@ -73,13 +73,13 @@
   left: 50%;
   transform: translateX(-50%);
   max-width: calc(100vw - 32px);
-  padding: 13px 18px;
-  border-radius: 7px;
-  background: #294b37;
-  color: #f4faed;
-  box-shadow: 0 4px 30px #1a392128;
-  font-size: 14px;
-  line-height: 1.55;
+  padding: 12px 18px;
+  border-radius: var(--radius-md);
+  background: var(--ink);
+  color: var(--surface);
+  box-shadow: var(--shadow-md);
+  font-size: 13.5px;
+  line-height: 1.5;
   pointer-events: none;
 }
 dialog {
@@ -91,10 +91,10 @@ dialog {
   border-radius: var(--radius-lg);
   background: var(--surface);
   color: var(--ink);
-  box-shadow: 0 20px 64px rgb(32 49 46 / 22%);
+  box-shadow: var(--shadow-lg);
 }
 dialog::backdrop {
-  background: #203b2b70;
+  background: var(--backdrop);
   backdrop-filter: blur(4px);
 }
 .dialog-heading {
@@ -110,12 +110,12 @@ dialog::backdrop {
 }
 dialog h2 {
   margin: 0 0 15px;
-  color: #355c2b;
-  font-family: 'Manrope', sans-serif;
-  font-size: 26px;
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 22px;
   line-height: 1.3;
-  font-weight: 550;
-  letter-spacing: -0.8px;
+  font-weight: 600;
+  letter-spacing: -0.45px;
 }
 /* `?diagnostic` report: monospace so the aligned report columns survive a copy. */
 .report-text {
@@ -123,11 +123,10 @@ dialog h2 {
   overflow: auto;
   margin: 12px 0;
   padding: 10px 12px;
-  border-radius: 8px;
-  background: #f1f5ec;
-  font:
-    11px/1.45 ui-monospace,
-    monospace;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-subtle);
+  font: 11px/1.45 var(--font-mono);
   white-space: pre-wrap;
   word-break: break-word;
   user-select: text;
@@ -139,7 +138,7 @@ dialog h3 {
   margin: 23px 0 9px;
   font-size: 15px;
   font-weight: 600;
-  color: #4f713c;
+  color: var(--ink);
 }
 dialog p {
   margin: 10px 0 17px;
@@ -150,10 +149,10 @@ dialog p {
 .dialog-callout {
   margin: 17px 0;
   padding: 13px 15px;
-  border: 1px solid #d9e6cc;
-  border-radius: 6px;
-  background: #edf5e2;
-  color: #4e6d3c;
+  border: 1px solid var(--success-border);
+  border-radius: var(--radius-sm);
+  background: var(--success-soft);
+  color: var(--green);
   font-size: 13px;
   line-height: 1.7;
 }
@@ -165,34 +164,30 @@ dialog p {
   margin: 0 0 12px;
   font-size: 13px;
 }
-.dialog-form input {
+.dialog-form input:not([type='checkbox']):not([type='color']):not([type='range']) {
   width: 100%;
   min-width: 0;
-  height: 38px;
+  height: var(--control-height);
   padding: 7px 10px;
-  border: 1px solid var(--field-border);
-  border-radius: var(--radius-sm);
-  background: var(--surface);
-  color: var(--ink);
   font: inherit;
 }
 .dialog-form select {
   width: 100%;
   min-width: 0;
-  height: 38px;
+  height: var(--control-height);
   font: inherit;
 }
 .dialog-form input:focus,
 .dialog-form select:focus {
   border-color: var(--focus-ring);
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 1px;
+  box-shadow: 0 0 0 2px var(--focus-ring-soft);
+  outline: none;
 }
 .dialog-form fieldset {
   margin: 0 0 12px;
   padding: 10px 12px 0;
-  border: 1px solid #e0e5dc;
-  border-radius: 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
 }
 .dialog-form legend {
   padding: 0 4px;
@@ -203,7 +198,7 @@ dialog p {
   margin: 0;
 }
 .dialog-form [role='alert'] {
-  color: #a34d39;
+  color: var(--danger);
 }
 .plan-form-grid {
   display: grid;
@@ -214,9 +209,9 @@ dialog p {
 .plan-sketch {
   display: block;
   width: 100%;
-  border: 1px solid #e0e5dc;
-  border-radius: 8px;
-  background: #f3efe8;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--chalk);
   cursor: crosshair;
   touch-action: none;
 }
@@ -232,7 +227,7 @@ dialog p {
 }
 #chain-status {
   margin-left: auto;
-  color: #355c2b;
+  color: var(--green);
   font-size: 13px;
   font-weight: 550;
 }
@@ -245,7 +240,7 @@ dialog p {
   gap: 10px;
   margin-top: 22px;
   padding-top: 16px;
-  border-top: 1px solid #e0e5dc;
+  border-top: 1px solid var(--line);
 }
 .dialog-actions .dialog-actions-start {
   margin-right: auto;
@@ -255,7 +250,7 @@ dialog p {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  min-height: 38px;
+  min-height: var(--control-height);
   padding: 8px 15px;
   border: 1px solid transparent;
   border-radius: var(--radius-sm);
@@ -283,11 +278,12 @@ dialog p {
 .first-steps-list li > svg {
   flex: none;
   margin-top: 2px;
-  color: #60854a;
+  color: var(--green);
 }
 .first-steps-list strong {
   display: block;
   font-size: 14px;
+  color: var(--ink);
 }
 .first-steps-list p {
   margin: 3px 0 0;
@@ -303,7 +299,7 @@ dialog p {
   margin-top: 24px;
 }
 .help-grid > div > svg {
-  color: #60854a;
+  color: var(--green);
 }
 .help-grid h3 {
   margin: 11px 0 6px;
@@ -317,11 +313,11 @@ dialog p {
 }
 .status-pill {
   display: inline-block;
-  padding: 7px 10px;
-  border: 1px solid #e4d6b7;
-  border-radius: 5px;
-  background: #f6edda;
-  color: #7e6231;
+  padding: 6px 10px;
+  border: 1px solid var(--warning-border);
+  border-radius: var(--radius-sm);
+  background: var(--warning-soft);
+  color: var(--warning);
   font-size: 12px;
 }
 .source-notes {
@@ -336,7 +332,7 @@ dialog p {
   color: var(--secondary);
 }
 .source-notes li::marker {
-  color: #809d68;
+  color: var(--green);
 }
 .area-table {
   width: 100%;
@@ -345,8 +341,8 @@ dialog p {
   font-size: 12px;
 }
 .area-table th {
-  background: #edf5e3;
-  color: #4e7339;
+  background: var(--surface-subtle);
+  color: var(--ink);
   font-size: 12px;
   font-weight: 600;
   text-align: left;
@@ -354,7 +350,7 @@ dialog p {
 .area-table td,
 .area-table th {
   padding: 11px 9px;
-  border-bottom: 1px solid #dfead5;
+  border-bottom: 1px solid var(--line);
 }
 .area-table td:not(:first-child),
 .area-table th:not(:first-child) {
@@ -365,7 +361,7 @@ dialog p {
   white-space: nowrap;
 }
 .area-table td.area-gap.differs {
-  color: #826531;
+  color: var(--warning);
   font-weight: 600;
 }
 .area-note {
@@ -502,7 +498,7 @@ dialog p {
     transform: translateX(-105%);
     visibility: hidden;
     pointer-events: none;
-    box-shadow: 12px 0 35px #1a302522;
+    box-shadow: var(--shadow-lg);
     transition:
       transform 0.2s,
       visibility 0.2s;
@@ -517,7 +513,7 @@ dialog p {
     position: absolute;
     inset: 0;
     z-index: 35;
-    background: #18342655;
+    background: var(--backdrop);
     backdrop-filter: blur(2px);
   }
   .project-section {
@@ -771,7 +767,7 @@ dialog p {
   width: 30px;
   height: 30px;
   border-radius: 50%;
-  background: #eaf1e5;
+  background: var(--surface-soft);
   overflow: hidden;
   flex: none;
 }
@@ -809,9 +805,9 @@ dialog p {
   align-items: center;
   justify-content: center;
   padding: 8px 16px;
-  background: #fff3cd;
-  color: #3d2f00;
-  border-bottom: 1px solid #c9a227;
+  background: var(--warning-soft);
+  color: var(--warning);
+  border-bottom: 1px solid var(--warning-border);
   /* A warning strip, not a modal: only its buttons take clicks, the rest of the UI stays usable. */
   pointer-events: none;
 }
@@ -829,21 +825,24 @@ dialog p {
   margin: 14px 0 8px;
 }
 .move-room {
-  min-height: 42px;
+  min-height: 40px;
   padding: 9px 14px;
-  border: 1px solid #cfdcc5;
-  border-radius: 6px;
-  background: #f6f9f1;
-  color: #29412a;
-  font-size: 14px;
+  border: 1px solid var(--field-border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 13.5px;
+  font-weight: 500;
   text-align: left;
 }
 .move-room:hover {
-  background: #e8f0df;
+  border-color: var(--field-border-hover);
+  background: var(--surface-soft);
+  color: var(--green);
 }
 #move-room-status,
 #table-chairs-status:not(:empty) {
   min-height: 1.4em;
-  color: #8a4b1a;
+  color: var(--warning);
   font-size: 13px;
 }
