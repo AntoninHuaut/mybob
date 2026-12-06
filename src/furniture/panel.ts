@@ -29,6 +29,7 @@ import {
   dressingBounds,
   FURNITURE_CATEGORIES,
   MAX_FURNITURE_SECTIONS,
+  minFurnitureDimension,
   SHOWER_PANEL_SIDES,
   showerPanelField,
   showerPanelFromField,
@@ -150,7 +151,8 @@ function kindOptions(selected: FurnitureItem['kind']) {
 const bodyDepth = (item: FurnitureItem) => item.sofa?.seatDepth ?? item.depth;
 
 function dimensionsFields(item: FurnitureItem) {
-  return `<fieldset class="furniture-tv-fields my-3.5 rounded-[6px] border border-[var(--line)] p-3" data-tv-fields${item.kind === 'tv' ? '' : ' hidden disabled'}${item.locked ? ' disabled' : ''}><legend class="text-sm font-[550]">Taille de l’écran</legend><label class="furniture-field">Diagonale <span>pouces</span><input name="tvDiagonal" class="input" type="number" min="5" max="300" step="0.1" placeholder="Ex. 55" value="${item.tvDiagonalInches ?? ''}"></label><p class="furniture-form-note" data-tv-size-note>Écran 16:9. Le pied et les bordures sont estimés ; les dimensions exactes restent ajustables ci-dessous.</p></fieldset><details class="furniture-dimensions mt-2.5" data-dimensions${item.kind === 'tv' ? '' : ' open'}><summary class="min-h-9 cursor-pointer px-0 py-2 text-[13px]"${item.kind === 'tv' ? '' : ' hidden'}>Dimensions exactes (facultatif)</summary><div class="furniture-field-grid"><label class="furniture-field">Largeur <span>cm</span><input name="width" class="input" type="number" min="5" max="2000" step="0.1" value="${cm(item.width)}" required${disabled(item.locked)}></label><label class="furniture-field"><span data-depth-label>${depthLabel(item.kind)}</span><span>cm</span><input name="depth" class="input" type="number" min="5" max="2000" step="0.1" value="${cm(bodyDepth(item))}" required${disabled(item.locked)}></label><label class="furniture-field">Hauteur <span>cm</span><input name="height" class="input" type="number" min="5" max="1000" step="0.1" value="${cm(item.height)}" required${disabled(item.locked)}></label></div></details>`;
+  const minCm = minFurnitureDimension(item.kind) * 100;
+  return `<fieldset class="furniture-tv-fields my-3.5 rounded-[6px] border border-[var(--line)] p-3" data-tv-fields${item.kind === 'tv' ? '' : ' hidden disabled'}${item.locked ? ' disabled' : ''}><legend class="text-sm font-[550]">Taille de l’écran</legend><label class="furniture-field">Diagonale <span>pouces</span><input name="tvDiagonal" class="input" type="number" min="5" max="300" step="0.1" placeholder="Ex. 55" value="${item.tvDiagonalInches ?? ''}"></label><p class="furniture-form-note" data-tv-size-note>Écran 16:9. Le pied et les bordures sont estimés ; les dimensions exactes restent ajustables ci-dessous.</p></fieldset><details class="furniture-dimensions mt-2.5" data-dimensions${item.kind === 'tv' ? '' : ' open'}><summary class="min-h-9 cursor-pointer px-0 py-2 text-[13px]"${item.kind === 'tv' ? '' : ' hidden'}>Dimensions exactes (facultatif)</summary><div class="furniture-field-grid"><label class="furniture-field">Largeur <span>cm</span><input name="width" class="input" type="number" min="${minCm}" max="2000" step="0.1" value="${cm(item.width)}" required${disabled(item.locked)}></label><label class="furniture-field"><span data-depth-label>${depthLabel(item.kind)}</span><span>cm</span><input name="depth" class="input" type="number" min="${minCm}" max="2000" step="0.1" value="${cm(bodyDepth(item))}" required${disabled(item.locked)}></label><label class="furniture-field">Hauteur <span>cm</span><input name="height" class="input" type="number" min="${minCm}" max="1000" step="0.1" value="${cm(item.height)}" required${disabled(item.locked)}></label></div></details>`;
 }
 function depthLabel(kind: string) {
   if (kind === 'sofa') return 'Profondeur du corps';
@@ -160,6 +162,11 @@ function depthLabel(kind: string) {
 function syncDepthLabel(form: HTMLFormElement, kind: string) {
   const label = form.querySelector<HTMLElement>('[data-depth-label]');
   if (label) label.textContent = depthLabel(kind);
+  const minCm = String(minFurnitureDimension(kind === 'custom' ? 'custom' : 'table') * 100);
+  for (const name of ['width', 'depth', 'height']) {
+    const input = form.elements.namedItem(name) as HTMLInputElement | null;
+    if (input) input.min = minCm;
+  }
 }
 function updateTelevisionFields(form: HTMLFormElement, kind: string, reset = false) {
   const fields = form.querySelector<HTMLFieldSetElement>('[data-tv-fields]');

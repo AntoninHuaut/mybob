@@ -147,13 +147,67 @@ interface SolidVolume {
 }
 
 /**
- * Actual 3D solid sub-volumes of a piece (heights relative to the piece's base): a kitchen
- * separates its low worktop runs from tall oven/fridge columns and optional wall units so
- * backsplashes, hoods or windows above the counter are not falsely flagged as overlaps.
+ * Actual 3D solid sub-volumes of a piece (heights relative to the piece's base): separates
+ * low worktops from tall kitchen columns, seats from backrests, and tabletops from legs so
+ * backsplashes, hoods, windows above counters, or seating tucked under overhangs are not
+ * falsely flagged as overlaps.
  */
 function solidVolumes(item: FurnitureItem): SolidVolume[] {
+  const localRect = (x0: number, x1: number, z0: number, z1: number): Point2[] => [
+    localToWorld(item, x0, z0),
+    localToWorld(item, x1, z0),
+    localToWorld(item, x1, z1),
+    localToWorld(item, x0, z1),
+  ];
+  const { width: w, depth: d, height: h } = item;
+  if (item.kind === 'stool') {
+    const seatTop = h * 0.71;
+    return [
+      { polygon: localRect(-w / 2, w / 2, -d / 2, d / 2), bottom: 0, top: seatTop },
+      { polygon: localRect(-w * 0.45, w * 0.45, -d / 2, -d * 0.4), bottom: seatTop, top: h },
+    ];
+  }
+  if (item.kind === 'chair') {
+    const seatTop = h * 0.53;
+    return [
+      { polygon: localRect(-w / 2, w / 2, -d / 2, d / 2), bottom: 0, top: seatTop },
+      { polygon: localRect(-w / 2, w / 2, -d / 2, -d * 0.4), bottom: seatTop, top: h },
+    ];
+  }
+  if (
+    item.kind === 'table' ||
+    item.kind === 'desk' ||
+    item.kind === 'coffee-table' ||
+    item.kind === 'side-table'
+  ) {
+    const top = Math.min(h * 0.1, 0.07);
+    const legTop = h - top;
+    const t = Math.min(w, d) * 0.08;
+    const volumes: SolidVolume[] = [
+      { polygon: localRect(-w / 2, w / 2, -d / 2, d / 2), bottom: legTop, top: h },
+    ];
+    for (const sx of [-1, 1]) {
+      for (const sz of [-1, 1]) {
+        const cx = sx * (w / 2 - t);
+        const cz = sz * (d / 2 - t);
+        volumes.push({
+          polygon: localRect(cx - t / 2, cx + t / 2, cz - t / 2, cz + t / 2),
+          bottom: 0,
+          top: legTop,
+        });
+      }
+    }
+    if (item.kind === 'desk') {
+      volumes.push({
+        polygon: localRect(w * 0.17, w * 0.47, -d * 0.4, d * 0.4),
+        bottom: h * 0.645,
+        top: Math.min(h, h * 0.915),
+      });
+    }
+    return volumes;
+  }
   if (item.kind !== 'kitchen' || !item.kitchen) {
-    return footprintParts(item).map((polygon) => ({ polygon, bottom: 0, top: item.height }));
+    return footprintParts(item).map((polygon) => ({ polygon, bottom: 0, top: h }));
   }
   const k = item.kitchen;
   const { centerX, centerZ } = dressingBounds(k.runDepth, k.runs);
