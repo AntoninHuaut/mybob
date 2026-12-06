@@ -182,6 +182,8 @@ button svg {
   align-items: center;
   height: 34px;
   max-width: 220px;
+  min-width: 0;
+  flex-shrink: 1;
   border: 1px solid var(--field-border);
   border-radius: var(--radius-sm);
   background: var(--surface);
@@ -224,6 +226,8 @@ button svg {
   display: inline-flex;
   align-items: center;
   height: 34px;
+  min-width: 0;
+  flex-shrink: 1;
   border: 1px solid transparent;
   border-radius: var(--radius-sm);
   overflow: visible;
@@ -252,6 +256,7 @@ button svg {
 }
 .breadcrumb-level {
   max-width: 200px;
+  min-width: 0;
   height: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -308,6 +313,7 @@ button svg {
   gap: 2px;
   padding: 2px;
   height: 34px;
+  flex-shrink: 0;
   border: 1px solid var(--field-border);
   border-radius: var(--radius-sm);
   background: var(--surface);
@@ -332,6 +338,7 @@ button svg {
   gap: 2px;
   height: 34px;
   padding: 2px;
+  flex-shrink: 0;
   border: 1px solid var(--field-border);
   border-radius: var(--radius-sm);
   background: var(--surface);
