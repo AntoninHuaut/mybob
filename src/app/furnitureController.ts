@@ -94,9 +94,12 @@ export function setLayoutStatus(
   label?: string,
 ) {
   const status = el('#layout-status');
-  status.textContent = label ?? (unsaved ? 'Non sauvegardé' : 'Sauvegardé');
-  status.title = message;
-  status.setAttribute('aria-label', message);
+  // Stay silent when local saving works; surface only warnings or read-only mode.
+  const visible = unsaved || Boolean(label);
+  status.hidden = !visible;
+  status.textContent = visible ? (label ?? 'Non sauvegardé') : '';
+  status.title = visible ? message : '';
+  status.setAttribute('aria-label', visible ? message : '');
   status.classList.toggle('unsaved', unsaved);
 }
 

@@ -84,3 +84,10 @@ test('landmarks and icon-collapsible header buttons carry distinct accessible na
   assert.equal(document.querySelector('#measure-instructions')?.getAttribute('role'), 'status');
   assert.equal(document.querySelector('#navigation-panel')?.getAttribute('role'), 'dialog');
 });
+
+test('the layout save status stays hidden by default until an alert or read-only mode', () => {
+  const document = render();
+  const status = document.querySelector('#layout-status');
+  assert.ok(status);
+  assert.equal(status.hasAttribute('hidden'), true);
+});
