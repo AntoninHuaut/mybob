@@ -449,7 +449,8 @@ test('orbit temporal refinement waits for a rendered frame and precedes reused b
   }
 });
 
-import { createOrbitTaa } from '../src/scene/interiorAmbience';
+import { createOrbitFxaa, createOrbitTaa } from '../src/scene/interiorAmbience';
+import { PostProcess } from '@babylonjs/core/PostProcesses/postProcess';
 
 test('real orbit temporal chain keeps motion MSAA and precedes bloom across Plan round trips', (t) => {
   const engine = new NullEngine(),
@@ -752,6 +753,145 @@ test('Vue 3D occlusion sits between the orbit refinement and the bloom, leaves w
     assert.ok(calls.includes('dispose:occlusion'), 'the half-faded occlusion is released');
     effects.updateOrbit(true, camera, vue3d);
     assert.equal(occlusions, 5, 'built again at full strength');
+  } finally {
+    effects.dispose();
+    scene.dispose();
+    engine.dispose();
+  }
+});
+
+test('orbit FXAA sits at the tail after TAA and occlusion, survives Plan and Exterior round trips, and disposes once', (t) => {
+  const engine = new NullEngine();
+  const scene = new Scene(engine);
+  const camera = new UniversalCamera('orbit', Vector3.Zero(), scene);
+  engine.getCaps().texelFetch = true;
+  t.mock.method(scene, 'getFrameId', () => 1);
+  let fxaaBuilds = 0;
+  let fxaa: ReturnType<typeof createOrbitFxaa>;
+  let occlusionProcess: PostProcess | undefined;
+  const effects = new ViewEffects(scene, {
+    environment: () => undefined,
+    taa: () => undefined,
+    occlusion: () => undefined,
+    bloom: () => undefined,
+    orbitBloom: () => undefined,
+    orbitTaa: createOrbitTaa,
+    orbitOcclusion: (_s, c) => {
+      occlusionProcess = new PostProcess('mock-ssao', 'pass', null, null, 1, c);
+      return {
+        totalStrength: 0.6,
+        dispose() {
+          occlusionProcess?.dispose(c);
+          occlusionProcess = undefined;
+        },
+      };
+    },
+    orbitFxaa: (s, c) => {
+      fxaaBuilds++;
+      fxaa = createOrbitFxaa(s, c);
+      return fxaa;
+    },
+  });
+  const activeNames = () =>
+    camera._postProcesses.filter((p): p is PostProcess => p !== null).map((p) => p.name);
+  const vue3d = { occlusion: true, hardwareRenderer: true, effectTier: 0 };
+  const exterior = { occlusion: false, hardwareRenderer: true, effectTier: 0 };
+  try {
+    effects.updateOrbit(true, camera, vue3d);
+    assert.ok(fxaa, 'capable engine creates orbit FXAA');
+    assert.deepEqual(activeNames(), ['TAA', 'TAAPass', 'mock-ssao', 'orbit-fxaa']);
+    const fxaaInstance = fxaa;
+
+    // Plan detaches all orbit passes without disposing FXAA.
+    effects.updateOrbit(false, camera, vue3d);
+    assert.deepEqual(activeNames(), []);
+
+    // Re-entering Vue 3D restores the exact order without rebuilding FXAA.
+    effects.updateOrbit(true, camera, vue3d);
+    assert.deepEqual(activeNames(), ['TAA', 'TAAPass', 'mock-ssao', 'orbit-fxaa']);
+    assert.equal(fxaaBuilds, 1, 'FXAA is preserved across Plan switches');
+    assert.equal(camera._postProcesses.filter(Boolean).at(-1), fxaaInstance);
+
+    // Extérieur drops occlusion while keeping TAA -> FXAA, and resets view history on the cut.
+    let historyResets = 0;
+    t.mock.method(camera, 'resetViewHistory', () => {
+      historyResets++;
+    });
+    effects.updateOrbit(true, camera, exterior);
+    assert.deepEqual(activeNames(), ['TAA', 'TAAPass', 'orbit-fxaa']);
+    assert.equal(historyResets, 1, 'switching from Vue 3D to Extérieur drops stale TAA history');
+    effects.updateOrbit(true, camera, exterior);
+    assert.equal(historyResets, 1, 'steady frames in Extérieur do not keep resetting TAA history');
+
+    // Returning to Vue 3D detaches FXAA before adding occlusion, then reattaches FXAA last.
+    effects.updateOrbit(true, camera, vue3d);
+    assert.deepEqual(activeNames(), ['TAA', 'TAAPass', 'mock-ssao', 'orbit-fxaa']);
+    assert.equal(historyResets, 2, 'switching from Extérieur to Vue 3D drops stale TAA history');
+    assert.equal(fxaaBuilds, 1);
+
+    const disposeFxaa = t.mock.method(fxaaInstance, 'dispose');
+    effects.dispose();
+    effects.dispose();
+    assert.equal(disposeFxaa.mock.callCount(), 1, 'FXAA is disposed once');
+  } finally {
+    scene.dispose();
+    engine.dispose();
+  }
+});
+
+test('software renderers gate off orbit TAA, occlusion and FXAA so canvas MSAA runs with zero post-process cost', (t) => {
+  const engine = new NullEngine();
+  const scene = new Scene(engine);
+  const camera = new UniversalCamera('orbit', Vector3.Zero(), scene);
+  engine.getCaps().texelFetch = true;
+  t.mock.method(scene, 'getFrameId', () => 1);
+  const created: string[] = [];
+  const effects = new ViewEffects(scene, {
+    environment: () => undefined,
+    taa: () => undefined,
+    occlusion: () => undefined,
+    bloom: () => undefined,
+    orbitBloom: () => undefined,
+    orbitTaa: (s, c) => {
+      created.push('taa');
+      return createOrbitTaa(s, c);
+    },
+    orbitOcclusion: () => {
+      created.push('occlusion');
+      return { totalStrength: 0.6, dispose() {} };
+    },
+    orbitFxaa: (s, c) => {
+      created.push('fxaa');
+      return createOrbitFxaa(s, c);
+    },
+  });
+  try {
+    effects.updateOrbit(true, camera, {
+      occlusion: true,
+      hardwareRenderer: false,
+      effectTier: 0,
+    });
+    assert.deepEqual(created, [], 'software renderer builds zero orbit post-processes');
+    assert.equal(camera._postProcesses.filter(Boolean).length, 0);
+    assert.equal(effects.temporalActive, false);
+
+    // If hardware effects were active first, switching to software gating turns all three off.
+    effects.updateOrbit(true, camera, {
+      occlusion: true,
+      hardwareRenderer: true,
+      effectTier: 0,
+    });
+    assert.deepEqual(created, ['taa', 'occlusion', 'fxaa']);
+    assert.ok(camera._postProcesses.filter(Boolean).length > 0);
+    assert.equal(effects.temporalActive, true);
+
+    effects.updateOrbit(true, camera, {
+      occlusion: true,
+      hardwareRenderer: false,
+      effectTier: 0,
+    });
+    assert.equal(camera._postProcesses.filter(Boolean).length, 0);
+    assert.equal(effects.temporalActive, false);
   } finally {
     effects.dispose();
     scene.dispose();

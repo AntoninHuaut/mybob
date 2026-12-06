@@ -74,7 +74,7 @@ reports back through callbacks (`onViewChange`, `onFrame`, `onRendered`, `onSele
 | Plan drag               | `src/app/planDrag.ts`, `model/planEdit.ts`                                             | Corner and wall drags on the Plan: SVG preview at pointer rate, furniture crossed in every arrangement, one `applyPlanEdit` on release; `holdDragPreview` keeps the preview until the rebuilt plan is on screen                                                                                                                                                                                                   |
 | Plan selection          | `src/app/planSelection.ts`, `ui/planInspector.ts`, `model/planEdit.ts`                 | Click a wall, room or opening with Sélection; corner handles, dimension chain of the selected wall or opening; non-modal inspector, one undoable edit per changed field; tool keys, Delete, Esc, plan Ctrl+Z / Ctrl+Y ahead of furniture keys                                                                                                                                                                     |
 | Openings in plan        | `src/scene/planOpenings.ts`                                                            | Plan symbols (`openingSymbol`): glazing lines, door and casement leaf and swing arc, a bay's sliding arrow, dashed garage door (`facingInside` in `model/geometry.ts` gives a window's inward side, shared with `buildHouse`); cut faces; dashed 1.80 m line under sloping ceilings (`dashPolyline`); each flight's walking line and up arrow (`stairMarker`), its « Monte » projected by `ui/viewportProjection` |
-| Walk ambience           | `src/scene/interiorAmbience.ts`                                                        | Local IBL, TAA, occlusion; bloom in the walk only                                                                                                                                                                                                                                                                                                                                                                 |
+| Walk & orbit ambience   | `src/scene/interiorAmbience.ts`                                                        | Local IBL, TAA (pre-draw jitter hook for orbit PrePass), occlusion, orbit FXAA; bloom in the walk only                                                                                                                                                                                                                                                                                                            |
 | View effect lifecycle   | `src/scene/viewEffects.ts`                                                             | Scene-owned environment and pipelines, camera replacement, effect tiers and disposal                                                                                                                                                                                                                                                                                                                              |
 | Diagnostics             | `src/scene/diagnostics.ts`                                                             | `mybob.diag()`: engine, GPU and class, refresh, frame rate, resolution, scene                                                                                                                                                                                                                                                                                                                                     |
 | Device profile          | `src/scene/deviceProfile.ts`                                                           | GPU class from the renderer string; display refresh rate from idle render-loop ticks                                                                                                                                                                                                                                                                                                                              |
@@ -236,17 +236,27 @@ camera moves. Neither fires during a headset session: nothing in the page is see
 
 - Orbit temporal refinement is initialized only after a rendered scene frame establishes
   texture-fetch support. Its 16-sample TAA retains 4x MSAA on its first target for motion
-  and uses Babylon's default bypass while the camera moves. It needs no velocity pre-pass.
-  Vue 3D and Extérieur carry no bloom since 2026-11-13 (owner's trial: almost nothing
-  crosses its threshold outside the visit, and its 4x target cost a full-screen pass); the
-  `orbitBloom` factory returns nothing, and the chain code still orders one if it comes
-  back. Plan round trips detach/reuse the pipelines. Plan resets the projection
-  matrix to discard jitter. Orbit TAA stays outside walk effect tiers and does not
-  request frames after initial setup: the existing 32-frame settle budget owns idle work.
-  Screen overlays — room labels, dimension tags, the measure tag, export captions — project
-  through the camera's unjittered matrix, restored from a forced recompute so the geometry
-  pass keeps its sample; read through the jittered scene transform they tremble on every
-  settle frame.
+  (used in Extérieur when PrePass is off; Vue 3D's PrePass keeps `textureSamples = 1` to
+  avoid 4x MRT bandwidth) and uses Babylon's default bypass while the camera moves. Because
+  `PrePassRenderer` defers `postProcessManager._prepareFrame()` until after mesh draw,
+  `createOrbitTaa` applies projection jitter before the draw phase (deduplicated per render id)
+  and restores the clean projection matrix after the camera finishes and on move/exit/disposal;
+  `ViewEffects.updateOrbit` also calls `camera.resetViewHistory()` when switching between
+  Vue 3D and Extérieur so stale TAA history never ghosts across the jump. Full-resolution
+  `FxaaPostProcess` (`createOrbitFxaa`) runs at the tail of the orbit chain (`orbitTaa` ->
+  `orbitOcclusion` -> `orbitFxaa`) so PrePass 1x silhouette edges and half-resolution SSAO2
+  seams are smoothed both at rest and in motion. Software renderers (`hardwareRenderer ===
+false`) gate off `orbitTaa`, `orbitOcclusion` and `orbitFxaa`, relying on canvas AA with
+  zero post-process cost. Vue 3D and Extérieur carry no bloom since 2026-11-13 (owner's trial:
+  almost nothing crosses its threshold outside the visit, and its 4x target cost a full-screen
+  pass); the `orbitBloom` factory returns nothing, and the chain code still orders one last if
+  it comes back. Plan round trips detach and reattach the orbit passes without rebuilding them,
+  and reset the projection matrix to discard jitter. Orbit TAA stays outside walk effect tiers
+  and does not request frames after initial setup: the existing 32-frame settle budget owns
+  idle work. Screen overlays — room labels, dimension tags, the measure tag, export captions —
+  project through the camera's unjittered matrix, restored from a forced recompute so the
+  geometry pass keeps its sample; read through the jittered scene transform they tremble on
+  every settle frame.
 - Image export takes a fresh 16-sample average with frozen camera input when orbit TAA is
   active, so changed dimension/measurement visibility does not inherit old history.
   It restores blend/motion policy even on failure, resets camera history and requests
@@ -321,12 +331,13 @@ camera moves. Neither fires during a headset session: nothing in the page is see
   image-processing pass, so tone mapping still runs once, in the material shaders.
 - Vue 3D has its own occlusion (#205), the walk's pipeline at the overview's scale
   (`ORBIT_OCCLUSION`: 0.5 m radius, 100 m depth range), built by `ViewEffects.updateOrbit` on
-  the orbit camera between the orbit TAA and the bloom: it waits for the TAA's one attempt,
-  detaches the bloom, and the bloom is attached again last. Extérieur and Plan have none, and
-  it is released on leaving Vue 3D. The prepass it reads is shared with the walk, so whichever
-  is released last switches the prepass off (`prePassInUse`). Software renderers never build
-  it (`hardwareRenderer` in `viewer.ts`), which keeps CI's SwiftShader e2e as before; the last
-  effect tier fades it out like the walk's, for good.
+  the orbit camera between the orbit TAA and the tail passes (`orbitFxaa` and `orbitBloom`):
+  it waits for the TAA's one attempt, detaches any tail passes, and reattaches them last.
+  Extérieur and Plan have none, and it is released on leaving Vue 3D. The prepass it reads is
+  shared with the walk, so whichever is released last switches the prepass off
+  (`prePassInUse`). Software renderers never build it (`hardwareRenderer` in `viewer.ts`),
+  which keeps CI's SwiftShader e2e as before; the last effect tier fades it out like the
+  walk's, for good.
 - Walk occlusion is **unconditional**: the probe that removed it below 24 frames per second has
   been deleted — judged on the test bench, losing the corner hollows cost more than a few
   frames per second on a weak machine. The only remaining refusal: a backend without multiple

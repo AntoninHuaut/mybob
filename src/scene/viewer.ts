@@ -1740,6 +1740,7 @@ export class HouseViewer {
     if (!this.scene || !this.orbit) return;
     this.viewEffects?.updateOrbit(this.mode === 'overview', this.orbit, {
       occlusion: !this.exteriorView && this.hardwareRenderer,
+      hardwareRenderer: this.hardwareRenderer,
       effectTier: this.currentEffectTier,
     });
   }

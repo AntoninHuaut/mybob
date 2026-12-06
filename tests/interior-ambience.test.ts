@@ -15,6 +15,8 @@ import {
   bouncePolynomial,
   createInteriorBloom,
   createOrbitBloom,
+  createOrbitFxaa,
+  createOrbitTaa,
   createInteriorEnvironment,
   createInteriorOcclusion,
   faceDirection,
@@ -438,6 +440,124 @@ test('a backend that refuses occlusion is not asked again on every visit', () =>
     );
   } finally {
     globalThis.document = previousDocument;
+    scene.dispose();
+    engine.dispose();
+  }
+});
+
+test('orbit FXAA attaches a full-resolution post-process and degrades cleanly when unsupported', () => {
+  const { engine, scene, camera } = fixture();
+  try {
+    const fxaa = createOrbitFxaa(scene, camera);
+    assert.ok(fxaa, 'a capable backend creates the orbit FXAA pass');
+    const attached = (camera as unknown as { _postProcesses: ({ name: string } | null)[] })
+      ._postProcesses;
+    assert.ok(attached.includes(fxaa), 'FXAA is attached to the orbit camera on creation');
+    fxaa.dispose();
+    const originalGetEngine = scene.getEngine.bind(scene);
+    (scene as unknown as { getEngine: () => never }).getEngine = () => {
+      throw new Error('fxaa unavailable');
+    };
+    try {
+      assert.equal(createOrbitFxaa(scene, camera), undefined);
+    } finally {
+      scene.getEngine = originalGetEngine;
+    }
+  } finally {
+    scene.dispose();
+    engine.dispose();
+  }
+});
+
+test('orbit TAA applies projection jitter before mesh draw when PrePassRenderer is active and cleans up on move, disable and dispose', () => {
+  const { engine, scene, camera } = fixture();
+  engine.getCaps().texelFetch = true;
+  // Establish initial camera cache (ViewEffects waits for scene.getFrameId() > 0).
+  scene.render();
+  // Simulate an active PrePassRenderer: Babylon skips pre-draw _prepareFrame() and
+  // runs postProcessManager._prepareFrame() inside _afterCameraDrawStage instead.
+  let prePassActive = true;
+  Object.defineProperty(scene, 'prePass', {
+    get: () => prePassActive,
+    configurable: true,
+  });
+  scene._afterCameraDrawStage.registerStep(
+    0,
+    { name: 'mockPrePass', scene, register() {}, rebuild() {}, dispose() {} },
+    () => {
+      if (prePassActive) scene.postProcessManager._prepareFrame();
+    },
+  );
+
+  const taa = createOrbitTaa(scene, camera)!;
+  assert.ok(taa, 'capable engine creates orbit TAA');
+  try {
+    const cleanProj = camera.getProjectionMatrix(true).clone();
+    const drawnJitter: Array<{ projM8: number; projM9: number; sceneM8: number; sceneM9: number }> =
+      [];
+    scene.onAfterDrawPhaseObservable.add(() => {
+      drawnJitter.push({
+        projM8: camera.getProjectionMatrix().m[8],
+        projM9: camera.getProjectionMatrix().m[9],
+        sceneM8: scene.getProjectionMatrix().m[8],
+        sceneM9: scene.getProjectionMatrix().m[9],
+      });
+    });
+
+    // Frame 1 & 2 at rest: meshes must draw with distinct non-zero jitter before _afterCameraDrawStage.
+    scene.render();
+    assert.ok(
+      Math.abs(drawnJitter[0].projM8) > 1e-6 || Math.abs(drawnJitter[0].projM9) > 1e-6,
+      'frame 1 mesh draw must already see projection jitter under PrePass',
+    );
+    assert.equal(
+      drawnJitter[0].sceneM8,
+      drawnJitter[0].projM8,
+      'scene projection matrix must match camera jitter before mesh draw',
+    );
+    assert.equal(
+      drawnJitter[0].sceneM9,
+      drawnJitter[0].projM9,
+      'scene projection matrix must match camera jitter before mesh draw',
+    );
+    assert.equal(
+      camera.getProjectionMatrix().m[8],
+      cleanProj.m[8],
+      'projection is clean after render',
+    );
+    assert.equal(camera.getProjectionMatrix().m[9], cleanProj.m[9]);
+
+    scene.render();
+    assert.notDeepEqual(
+      [drawnJitter[1].projM8, drawnJitter[1].projM9],
+      [drawnJitter[0].projM8, drawnJitter[0].projM9],
+      'frame 2 advances to the next Halton sample without skipping',
+    );
+
+    // Camera move: projection must be unjittered during mesh draw.
+    camera.alpha += 0.2;
+    scene.render();
+    assert.equal(drawnJitter[2].projM8, cleanProj.m[8], 'moving camera draws without jitter');
+    assert.equal(drawnJitter[2].projM9, cleanProj.m[9]);
+
+    // Still frame again after move: jitter resumes before mesh draw.
+    scene.render();
+    assert.ok(
+      Math.abs(drawnJitter[3].projM8) > 1e-6 || Math.abs(drawnJitter[3].projM9) > 1e-6,
+      'still frame after camera move resumes jitter before mesh draw',
+    );
+
+    // Disable (mode exit) & dispose: projection stays clean and no extra jitter runs.
+    taa.isEnabled = false;
+    prePassActive = false;
+    scene.render();
+    assert.equal(drawnJitter[4].projM8, cleanProj.m[8]);
+    assert.equal(drawnJitter[4].projM9, cleanProj.m[9]);
+
+    taa.dispose();
+    assert.equal(camera.getProjectionMatrix().m[8], cleanProj.m[8]);
+    assert.equal(camera.getProjectionMatrix().m[9], cleanProj.m[9]);
+  } finally {
     scene.dispose();
     engine.dispose();
   }
