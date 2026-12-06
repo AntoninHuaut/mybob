@@ -25,11 +25,11 @@ export function withoutReportParameter(href: string): string {
 }
 
 export function reportProgressHtml(done: number, total: number, seconds = 30): string {
-  return `<h2>Mesure des performances…</h2><p>La vue change toute seule pendant environ ${seconds} secondes. Ne touchez à rien.</p><progress id="report-progress" max="${total}" value="${done}"></progress>`;
+  return `<h2>Mesure des performances…</h2><p>La vue change toute seule pendant environ ${seconds} secondes. Ne touchez à rien.</p><progress id="report-progress" class="w-full" max="${total}" value="${done}"></progress>`;
 }
 
 export function reportResultHtml(text: string): string {
-  return `<h2>Rapport prêt</h2><p>Copiez-le et envoyez-le à la personne qui vous a donné le lien. Il décrit l’ordinateur et la vitesse d’affichage, rien sur la maison.</p><pre id="report-text" class="report-text">${escapeHtml(text)}</pre><button type="button" class="btn primary-button" id="copy-report">Copier le rapport</button>`;
+  return `<h2>Rapport prêt</h2><p>Copiez-le et envoyez-le à la personne qui vous a donné le lien. Il décrit l’ordinateur et la vitesse d’affichage, rien sur la maison.</p><pre id="report-text" class="mx-0 my-3 max-h-[40vh] overflow-auto rounded-[var(--radius-sm)] border border-[var(--line)] bg-[var(--surface-subtle)] px-3 py-2.5 [font-family:var(--font-mono)] text-[11px] leading-[1.45] break-words whitespace-pre-wrap select-text">${escapeHtml(text)}</pre><button type="button" class="btn primary-button" id="copy-report">Copier le rapport</button>`;
 }
 
 /**

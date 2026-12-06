@@ -362,7 +362,7 @@ async function start() {
     el('#loading').classList.remove('loading-startup');
     el('#fatal-error').hidden = false;
     el('#fatal-error').innerHTML =
-      `${icon('info', 30)}<h2>La vue 3D n’a pas pu démarrer.</h2><p>${esc(userMessage(error, 'Erreur de chargement.'))}</p><p>Utilisez une version récente de Chrome ou Edge, avec l’accélération graphique activée.</p><button class="btn primary-button" id="reload">Réessayer</button>`;
+      `${icon('info', 30)}<h2 class="font-sans text-[22px] font-semibold tracking-[-0.4px] text-[var(--ink)]">La vue 3D n’a pas pu démarrer.</h2><p class="text-sm leading-[1.7]">${esc(userMessage(error, 'Erreur de chargement.'))}</p><p class="text-sm leading-[1.7]">Utilisez une version récente de Chrome ou Edge, avec l’accélération graphique activée.</p><button class="btn primary-button mt-2.5" id="reload">Réessayer</button>`;
     el('#reload').addEventListener('click', () => location.reload());
     console.error(error);
   }

@@ -75,12 +75,12 @@ test('the Écart column appears as soon as a room states its area on the plan', 
     project([room('Espace de vie', 12)]),
     level([room('Espace de vie', 12)]),
   );
-  assert.match(compared, /<th>Écart<\/th>/);
+  assert.match(compared, /<th[^>]*>Écart<\/th>/);
   assert.match(compared, /équivalent/);
   assert.doesNotMatch(compared, /n’annonce pas de surface au plan/);
 
   const bare = sourceDialogHtml(project([room('Espace de vie')]), level([room('Espace de vie')]));
-  assert.doesNotMatch(bare, /<th>Écart<\/th>/);
+  assert.doesNotMatch(bare, /<th[^>]*>Écart<\/th>/);
   assert.match(bare, /n’annonce pas de surface au plan/);
 
   const partial = sourceDialogHtml(
@@ -98,7 +98,7 @@ test('a significant gap is flagged in its cell', () => {
     project([room('Salle d’eau', 11.5)]),
     level([room('Salle d’eau', 11.5)]),
   );
-  assert.match(html, /class="area-gap differs">\+0,50 m²/);
+  assert.match(html, /area-gap[^>]*differs[^>]*>\+0,50 m²/);
 });
 
 test('an attic too compares the floor area with the area stated on the plan', () => {
@@ -107,7 +107,7 @@ test('an attic too compares the floor area with the area stated on the plan', ()
   const attic = house.levels[0];
   attic.ceilingSlopes = [{ id: 'north', start: [4, 0], end: [0, 0], height: 0.8, rise: 1 }];
   const html = sourceDialogHtml(house, attic);
-  assert.match(html, /<td>Combles<\/td><td>12,00 m²<\/td><td>12,00 m²<\/td>/);
+  assert.match(html, /<td[^>]*>Combles<\/td><td[^>]*>12,00 m²<\/td><td[^>]*>12,00 m²<\/td>/);
   assert.match(html, /équivalent/);
   assert.doesNotMatch(html, /sous au moins 1,80 m/);
 });

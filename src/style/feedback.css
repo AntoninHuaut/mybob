@@ -1,86 +1,8 @@
-/* Dialogs and clear feedback use the same type scale as the workspace. */
-.loading {
-  position: absolute;
-  inset: 0;
-  z-index: 30;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 22px;
-  background: var(--chalk);
-  color: var(--muted-foreground);
-  font-size: 14px;
-}
-/* Start-up: the whole page, header and sidebar included, until the first view is ready. */
-.loading.loading-startup {
+/* Start-up loading covers the whole page: the utilities in appTemplate carry the rest,
+   but this state is toggled from JS (classList.remove('loading-startup')). */
+.loading-startup {
   position: fixed;
   z-index: 100;
-}
-.loading-progress {
-  width: min(240px, 60%);
-  height: 4px;
-  border-radius: var(--radius-pill);
-  background: var(--line);
-  overflow: hidden;
-}
-.loading-progress i {
-  display: block;
-  height: 100%;
-  background: var(--green);
-  transform-origin: left;
-  transform: scaleX(var(--progress, 0));
-  /* Composited: it keeps gliding while a shader link stalls the page. */
-  transition: transform 0.3s ease-out;
-}
-.loading-mark {
-  color: var(--green);
-  animation: breathe 1.8s ease-in-out infinite;
-}
-.fatal-error {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  z-index: 30;
-  width: calc(100% - 40px);
-  max-width: 460px;
-  padding: 27px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  background: var(--surface);
-  color: var(--muted-foreground);
-  box-shadow: var(--shadow-lg);
-}
-.fatal-error h2 {
-  font-family: var(--font-sans);
-  font-size: 22px;
-  font-weight: 600;
-  letter-spacing: -0.4px;
-  color: var(--ink);
-}
-.fatal-error p {
-  font-size: 14px;
-  line-height: 1.7;
-}
-.fatal-error .primary-button {
-  margin-top: 10px;
-}
-.toast {
-  position: fixed;
-  z-index: 100;
-  bottom: 20px;
-  left: 50%;
-  transform: translateX(-50%);
-  max-width: calc(100vw - 32px);
-  padding: 12px 18px;
-  border-radius: var(--radius-md);
-  background: var(--ink);
-  color: var(--surface);
-  box-shadow: var(--shadow-md);
-  font-size: 13.5px;
-  line-height: 1.5;
-  pointer-events: none;
 }
 dialog {
   margin: auto;
@@ -98,17 +20,6 @@ dialog::backdrop {
   background: var(--backdrop);
   backdrop-filter: blur(4px);
 }
-.dialog-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 15px;
-}
-.dialog-heading .eyebrow {
-  font-size: 13px;
-  color: var(--muted-foreground);
-}
 dialog h2 {
   margin: 0 0 15px;
   color: var(--ink);
@@ -117,23 +28,6 @@ dialog h2 {
   line-height: 1.3;
   font-weight: 600;
   letter-spacing: -0.45px;
-}
-/* `?diagnostic` report: monospace so the aligned report columns survive a copy. */
-.report-text {
-  max-height: 40vh;
-  overflow: auto;
-  margin: 12px 0;
-  padding: 10px 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  background: var(--surface-subtle);
-  font: 11px/1.45 var(--font-mono);
-  white-space: pre-wrap;
-  word-break: break-word;
-  user-select: text;
-}
-#report-progress {
-  width: 100%;
 }
 dialog h3 {
   margin: 23px 0 9px;
@@ -145,172 +39,6 @@ dialog p {
   margin: 10px 0 17px;
   font-size: 14px;
   line-height: 1.75;
-  color: var(--muted-foreground);
-}
-.dialog-callout {
-  margin: 17px 0;
-  padding: 13px 15px;
-  border: 1px solid var(--success-border);
-  border-radius: var(--radius-sm);
-  background: var(--success-soft);
-  color: var(--green);
-  font-size: 13px;
-  line-height: 1.7;
-}
-/* Dialog forms: stacked labelled fields, as in the Soleil form. */
-.dialog-form label {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin: 0 0 12px;
-  font-size: 13px;
-}
-.dialog-form input:not([type='checkbox']):not([type='color']):not([type='range']) {
-  width: 100%;
-  min-width: 0;
-  height: var(--control-height);
-  padding: 7px 10px;
-  font: inherit;
-}
-.dialog-form select {
-  width: 100%;
-  min-width: 0;
-  height: var(--control-height);
-  font: inherit;
-}
-.dialog-form fieldset {
-  margin: 0 0 12px;
-  padding: 10px 12px 0;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-}
-.dialog-form legend {
-  padding: 0 4px;
-  font-size: 13px;
-  font-weight: 600;
-}
-.dialog-form p:empty {
-  margin: 0;
-}
-.dialog-form [role='alert'] {
-  color: var(--danger);
-}
-#chain-status {
-  margin-left: auto;
-  color: var(--green);
-  font-size: 13px;
-  font-weight: 550;
-}
-/* Confirmation footer: the safe action stays left, the destructive one is explicit. */
-.dialog-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 10px;
-  margin-top: 22px;
-  padding-top: 16px;
-  border-top: 1px solid var(--line);
-}
-.dialog-actions .dialog-actions-start {
-  margin-right: auto;
-}
-.first-steps-list {
-  display: grid;
-  gap: 15px;
-  margin: 0 0 22px;
-  padding: 0;
-  list-style: none;
-}
-.first-steps-list li {
-  display: flex;
-  align-items: flex-start;
-  gap: 13px;
-}
-.first-steps-list li > svg {
-  flex: none;
-  margin-top: 2px;
-  color: var(--green);
-}
-.first-steps-list strong {
-  display: block;
-  font-size: 14px;
-  color: var(--ink);
-}
-.first-steps-list p {
-  margin: 3px 0 0;
-  font-size: 13px;
-}
-#show-full-help {
-  margin-left: -12px;
-}
-.help-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 23px 27px;
-  margin-top: 24px;
-}
-.help-grid > div > svg {
-  color: var(--green);
-}
-.help-grid h3 {
-  margin: 11px 0 6px;
-}
-.help-grid p {
-  margin: 0;
-  font-size: 13px;
-}
-.source-title {
-  margin-bottom: 10px;
-}
-.source-notes {
-  list-style: disc;
-  margin: 20px 0;
-  padding-left: 19px;
-}
-.source-notes li {
-  padding-left: 3px;
-  margin: 11px 0;
-  font-size: 13px;
-  line-height: 1.75;
-  color: var(--muted-foreground);
-}
-.source-notes li::marker {
-  color: var(--green);
-}
-.area-table {
-  width: 100%;
-  border-collapse: collapse;
-  margin-top: 17px;
-  font-size: 12px;
-}
-.area-table th {
-  background: var(--surface-subtle);
-  color: var(--ink);
-  font-size: 12px;
-  font-weight: 600;
-  text-align: left;
-}
-.area-table td,
-.area-table th {
-  padding: 11px 9px;
-  border-bottom: 1px solid var(--line);
-}
-.area-table td:not(:first-child),
-.area-table th:not(:first-child) {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-.area-table td.area-gap {
-  white-space: nowrap;
-}
-.area-table td.area-gap.differs {
-  color: var(--warning);
-  font-weight: 600;
-}
-.area-note {
-  margin: 10px 0 0;
-  font-size: 12px;
   color: var(--muted-foreground);
 }
 @keyframes breathe {
@@ -500,25 +228,6 @@ dialog p {
   dialog h2 {
     font-size: 24px;
   }
-  .dialog-actions {
-    flex-direction: column;
-    align-items: stretch;
-  }
-  .dialog-actions .dialog-actions-start {
-    margin-right: 0;
-  }
-  /* The header collapses text buttons to icons; a dialog keeps its labels. */
-  .dialog-actions .text-button {
-    width: auto;
-    padding: 10px 12px;
-  }
-  .dialog-actions > button {
-    justify-content: center;
-  }
-  .help-grid {
-    grid-template-columns: 1fr;
-    gap: 21px;
-  }
 }
 @media (max-width: 480px) {
   #furniture-context-name {
@@ -603,23 +312,6 @@ dialog p {
   object-position: top center;
   flex: none;
 }
-.bob-help {
-  display: flex;
-  align-items: center;
-  gap: 18px;
-  margin-bottom: 18px;
-}
-.bob-help img {
-  width: 92px;
-  height: 130px;
-  object-fit: contain;
-  flex: none;
-}
-.bob-help h2,
-.bob-help p {
-  margin: 0 0 8px;
-}
-
 .stale-banner {
   position: fixed;
   inset: var(--header) 0 auto 0;
@@ -641,17 +333,4 @@ dialog p {
 }
 .stale-banner + .stale-banner {
   top: calc(var(--header) + 46px);
-}
-
-/* « Déplacer vers… »: one full-width choice per room of the level. */
-.move-room-list {
-  display: grid;
-  gap: 8px;
-  margin: 14px 0 8px;
-}
-#move-room-status,
-#table-chairs-status:not(:empty) {
-  min-height: 1.4em;
-  color: var(--warning);
-  font-size: 13px;
 }
