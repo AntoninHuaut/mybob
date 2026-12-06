@@ -77,6 +77,9 @@ export interface ShowerPanelSpan {
   from?: 'right';
 }
 export const SHOWER_SPAN_LIMITS = { min: 0.05, max: 20 };
+
+/** Minimum piece dimension in metres: custom panels/fronts go down to 5 mm, typed pieces stay at 5 cm. */
+export const minFurnitureDimension = (kind: FurnitureKind) => (kind === 'custom' ? 0.005 : 0.05);
 /** Checkbox order in the shower form. */
 export const SHOWER_PANEL_SIDES: ShowerPanelSide[] = ['left', 'right', 'front', 'back'];
 /** Form field name for one shower panel checkbox. */
@@ -290,8 +293,13 @@ export function validateFurnitureList(
       !Object.hasOwn(FURNITURE_PRESETS, item.kind)
     )
       fail('Nom ou type de meuble invalide.');
-    if (![item.width, item.depth, item.height].every((v) => finite(v) && v >= 0.05 && v <= 20))
-      fail('Les dimensions du meuble doivent être comprises entre 5 cm et 20 m.');
+    const minSize = minFurnitureDimension(item.kind);
+    if (![item.width, item.depth, item.height].every((v) => finite(v) && v >= minSize && v <= 20))
+      fail(
+        item.kind === 'custom'
+          ? 'Les dimensions du meuble personnalisé doivent être comprises entre 0,5 cm et 20 m.'
+          : 'Les dimensions du meuble doivent être comprises entre 5 cm et 20 m.',
+      );
     if (item.tvDiagonalInches !== undefined) {
       if (
         item.kind !== 'tv' ||

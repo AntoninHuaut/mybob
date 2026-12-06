@@ -1454,3 +1454,43 @@ test('edit popup section change and + Nouvelle section are transactional and wor
     cleanup();
   }
 });
+
+test('dimension inputs lower their minimum to 0.5 cm for custom pieces and keep 5 cm for other kinds', () => {
+  const { window, editor, panel, setItems, cleanup } = setup(false);
+  try {
+    const thin = createFurniture({
+      id: 'thin',
+      kind: 'custom',
+      name: 'Façade',
+      position: [3, 3],
+      width: 0.6,
+      depth: 0.01,
+      height: 0.76,
+    });
+    setItems([thin]);
+    panel.openEdit('thin');
+    const editForm = editor.querySelector<DOMForm>('form')!;
+    for (const name of ['width', 'depth', 'height']) {
+      assert.equal((editForm.elements.namedItem(name) as unknown as DOMInput).min, '0.5');
+    }
+    editor
+      .querySelector('[data-edit-close]')!
+      .dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+
+    panel.openAdd();
+    const addForm = window.document.querySelector<DOMForm>('#furniture-add-form')!;
+    const kindSelect = addForm.elements.namedItem('kind') as unknown as DOMSelect;
+    kindSelect.value = 'table';
+    kindSelect.dispatchEvent(new window.Event('change', { bubbles: true }));
+    for (const name of ['width', 'depth', 'height']) {
+      assert.equal((addForm.elements.namedItem(name) as unknown as DOMInput).min, '5');
+    }
+    kindSelect.value = 'custom';
+    kindSelect.dispatchEvent(new window.Event('change', { bubbles: true }));
+    for (const name of ['width', 'depth', 'height']) {
+      assert.equal((addForm.elements.namedItem(name) as unknown as DOMInput).min, '0.5');
+    }
+  } finally {
+    cleanup();
+  }
+});

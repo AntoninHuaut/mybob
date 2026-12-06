@@ -575,3 +575,92 @@ test('FurnitureHistory tracks items and sections atomically and deleting a secti
   assert.deepEqual(history.sections, []);
   assert.equal(history.canUndo, false);
 });
+
+test('solidVolumes lets a bar stool tuck under an elevated counter top while catching backrest clashes', () => {
+  const counter = createFurniture({
+    id: 'counter',
+    kind: 'custom',
+    name: 'Plateau',
+    position: [3, 3.5],
+    width: 2,
+    depth: 1,
+    height: 0.05,
+    elevation: 0.87,
+  });
+  // Facing +Z (rotation 0): backrest is on the -Z outer side, seat clears the 0.87 m underside.
+  const tucked = createFurniture({
+    id: 'stool',
+    kind: 'stool',
+    name: 'Tabouret',
+    position: [3, 2.87],
+    width: 0.4,
+    depth: 0.4,
+    height: 1.015,
+    rotation: 0,
+  });
+  assert.deepEqual(
+    checkFurniture([counter, tucked], room).filter((i) => i.message.includes('Chevauche')),
+    [],
+  );
+  // Turned 180°, the backrest sits on the +Z side inside the counter top.
+  const reversed = { ...tucked, rotation: Math.PI };
+  assert.ok(checkFurniture([counter, reversed], room).some((i) => i.message.includes('Chevauche')));
+  // Pushed far enough under that the backrest enters the counter top.
+  const deep = { ...tucked, position: [3, 3.19] as [number, number] };
+  assert.ok(checkFurniture([counter, deep], room).some((i) => i.message.includes('Chevauche')));
+});
+
+test('solidVolumes lets a chair tuck under a table between its legs while catching leg and backrest clashes', () => {
+  const table = createFurniture({
+    id: 'table',
+    kind: 'table',
+    name: 'Table',
+    position: [3, 3],
+    width: 1.8,
+    depth: 0.9,
+    height: 0.75,
+  });
+  const tucked = createFurniture({
+    id: 'chair',
+    kind: 'chair',
+    name: 'Chaise',
+    position: [3, 2.5],
+    width: 0.45,
+    depth: 0.5,
+    height: 0.85,
+    rotation: 0,
+  });
+  assert.deepEqual(
+    checkFurniture([table, tucked], room).filter((i) => i.message.includes('Chevauche')),
+    [],
+  );
+  // Sliding sideways into the table's corner leg clashes.
+  const hitsLeg = { ...tucked, position: [2.18, 2.55] as [number, number] };
+  assert.ok(checkFurniture([table, hitsLeg], room).some((i) => i.message.includes('Chevauche')));
+  // Pushing the backrest into the tabletop clashes.
+  const hitsTop = { ...tucked, position: [3, 2.85] as [number, number] };
+  assert.ok(checkFurniture([table, hitsTop], room).some((i) => i.message.includes('Chevauche')));
+});
+
+test('validateFurnitureList allows thin custom pieces down to 5 mm while keeping 5 cm minimum for other kinds', () => {
+  const panel = createFurniture({
+    id: 'front',
+    kind: 'custom',
+    width: 0.6,
+    depth: 0.01,
+    height: 0.76,
+  });
+  const mat = createFurniture({
+    id: 'mat',
+    kind: 'custom',
+    width: 0.42,
+    depth: 0.45,
+    height: 0.005,
+  });
+  assert.equal(validateFurnitureList([panel, mat]).length, 2);
+  assert.throws(() => validateFurnitureList([{ ...mat, height: 0.004 }]), /0,5 cm/);
+  assert.throws(
+    () => validateFurnitureList([createFurniture({ id: 't', kind: 'table', depth: 0.04 })]),
+    /5 cm/,
+  );
+});
