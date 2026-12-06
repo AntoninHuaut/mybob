@@ -221,9 +221,8 @@ export function wireProjectControls() {
     });
   checkImmersive();
   navigator.xr?.addEventListener?.('devicechange', checkImmersive);
-  el('#view-exterior').addEventListener('click', () => {
-    if (!app.current.site) return;
-    viewer.setExteriorView(true);
+  el('#house-closed').addEventListener('click', () => {
+    viewer.setExteriorView(!viewer.exteriorView);
     viewer.canvas.focus({ preventScroll: true });
   });
   el<HTMLSelectElement>('#project-select').addEventListener('change', (event) =>

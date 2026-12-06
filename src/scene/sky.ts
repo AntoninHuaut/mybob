@@ -4,7 +4,7 @@ import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import type { Scene } from '@babylonjs/core/scene';
 
 /**
- * The sky behind Vue 3D, Extérieur and the windows of Visite, drawn inside the
+ * The sky behind Vue 3D (coupe and maison fermée) and the windows of Visite, drawn inside the
  * canvas as a background layer. It is a screen-space gradient, so it stays out
  * of a headset, where it would turn with the head, and out of the plan. It cannot be a CSS background: the canvas clears to a light grey with a
  * zero alpha, which the browser composites as premultiplied, so it adds that

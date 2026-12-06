@@ -63,7 +63,6 @@ export function loadProject(
   viewer.load(p, levelId);
   app.solarPanel.load(p, app.readOnlyLink);
   app.selectedRoom = undefined;
-  el<HTMLButtonElement>('#view-exterior').hidden = !p.site;
   viewer.setLights(app.display.lights);
   viewer.setDimensions(app.display.dimensions);
   mountFurniture();
@@ -113,7 +112,7 @@ export function loadProject(
       : 'Les projets fournis ne peuvent pas être supprimés';
   renderLevelChrome();
   setMode('overview');
-  // Changing level keeps the view: Extérieur, Plan, or a visit from the new level's
+  // Changing level keeps the view: maison fermée, Plan, or a visit from the new level's
   // start (Vue 3D if no free point is found there).
   if (keep?.exterior && p.site) viewer.setExteriorView(true);
   else if (keep && keep.mode !== 'overview') setMode(keep.mode);

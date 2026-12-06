@@ -33,7 +33,7 @@ test('« Toit » adds a gabled roof and a roof window, then undoes both', async 
   await expect(hint).toContainText('Toit ajouté');
   await expect(page.locator('#roof-draft .roof-face')).toHaveCount(2);
   await expect(panel.getByRole('button', { name: 'Supprimer le toit' })).toBeVisible();
-  await expect(page.locator('#view-exterior')).toBeVisible();
+  await expect(page.locator('#house-closed')).toBeVisible();
 
   await clickPlan(page, onSlope);
   await expect(panel.getByRole('heading', { level: 2 })).toHaveText('Fenêtre de toit');

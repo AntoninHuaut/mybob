@@ -68,13 +68,7 @@ export async function exportSceneImage(
       [
         options.levelName,
         options.variantName,
-        viewer.exteriorView
-          ? 'Extérieur'
-          : viewer.mode === 'plan'
-            ? 'Plan'
-            : viewer.mode === 'walk'
-              ? 'Visite'
-              : 'Vue 3D',
+        viewer.mode === 'plan' ? 'Plan' : viewer.mode === 'walk' ? 'Visite' : 'Vue 3D',
       ]
         .filter(Boolean)
         .join(' · '),

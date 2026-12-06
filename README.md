@@ -30,10 +30,11 @@ change can be undone.
 
 ![Plan editing with the roof panel open](docs/images/plan-editing.jpg)
 
-**Look at it from every side.** Switch between Vue 3D, Plan, Extérieur and Visite. The 3D
-view cuts away the walls facing you, so you can see inside.
+**Look at it from every side.** Switch between Vue 3D, Plan and Visite. The 3D
+view cuts away the walls facing you so you can see inside, and **Maison fermée** closes
+the house with its roof and garden.
 
-| Plan                                        | Extérieur                                            |
+| Plan                                        | Maison fermée                                        |
 | ------------------------------------------- | ---------------------------------------------------- |
 | ![The studio in Plan](docs/images/plan.jpg) | ![The studio from outside](docs/images/exterior.jpg) |
 

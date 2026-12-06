@@ -174,12 +174,12 @@ Storage keys, all prefixed `maison-atelier:` — `projects:v1` (imported project
 - The displayed level is the only one with lights, furniture, picking and collisions. The
   other levels (`otherLevels`) have no fixtures or lights (`buildHouse(..., false)`, which
   leaves the displayed level's `FixtureLights` in place) and are never picked nor collided:
-  Vue 3D shows the levels under the displayed one, Extérieur shows them all (seen through
+  Vue 3D shows the levels under the displayed one, the maison fermée state shows them all (seen through
   the windows), Plan hides them and Visite draws the floors directly above and below the visitor, so a climb never meets an empty storey and a stair taken to a floor already drawn skips the preparation overlay (`shows`, `updateOtherLevels`). Each is built the first
   time a view shows it, at the start of that view's next image (`buildPendingLevels`, behind
   the preparation overlay when the view is cold), so a house opened in Plan or Visite builds
   only its displayed level.
-- Changing level keeps the view (`loadLevel` in `app/projectView.ts`): Extérieur, Plan, or a
+- Changing level keeps the view (`loadLevel` in `app/projectView.ts`): maison fermée, Plan, or a
   visit restarted from the new level's start; changing project starts in Vue 3D.
 - Taking a stair in the visit changes level **inside the same scene** (`viewer.takeStair`), so
   that a headset session, which belongs to the scene, survives it: `releaseLevels` disposes
@@ -241,7 +241,7 @@ camera moves. Neither fires during a headset session: nothing in the page is see
   `createOrbitTaa` applies projection jitter before the draw phase (deduplicated per render id)
   and restores the clean projection matrix after the camera finishes and on move/exit/disposal;
   `ViewEffects.updateOrbit` also calls `camera.resetViewHistory()` when switching between
-  Vue 3D and Extérieur so stale TAA history never ghosts across the jump. Full-resolution
+  Vue 3D and the maison fermée state so stale TAA history never ghosts across the jump. Full-resolution
   `FxaaPostProcess` (`createOrbitFxaa`) runs at the tail of the orbit chain (`orbitTaa` ->
   `orbitOcclusion` -> `orbitFxaa`) so PrePass 1x silhouette edges and half-resolution SSAO2
   seams are smoothed both at rest and in motion. Software renderers (`hardwareRenderer ===
@@ -332,7 +332,8 @@ false`) gate off `orbitTaa`, `orbitOcclusion` and `orbitFxaa`, relying on canvas
   (`ORBIT_OCCLUSION`: 0.5 m radius, 100 m depth range), built by `ViewEffects.updateOrbit` on
   the orbit camera between the orbit TAA and the tail passes (`orbitFxaa` and `orbitBloom`):
   it waits for the TAA's one attempt, detaches any tail passes, and reattaches them last.
-  Extérieur and Plan have none, and it is released on leaving Vue 3D. The prepass it reads is
+  Plan has none, and the maison fermée state keeps it: the closed house stays one 3D view
+  with one set of tools. It is released on leaving Vue 3D. The prepass it reads is
   shared with the walk, so whichever is released last switches the prepass off
   (`prePassInUse`). Software renderers never build it (`hardwareRenderer` in `viewer.ts`),
   which keeps CI's SwiftShader e2e as before; the last effect tier fades it out like the
@@ -361,7 +362,7 @@ false`) gate off `orbitTaa`, `orbitOcclusion` and `orbitFxaa`, relying on canvas
   and prints the median and 95th percentile of the GPU time — only where the browser exposes
   the timer query, Chrome on most desktops — the CPU time of the render, the mesh selection
   and the draw calls. The development bench's « Mesurer chaque vue » runs it on Plan, Vue 3D
-  still and turning, Extérieur and Visite in turn: a rendering change is judged on those
+  still and turning, the maison fermée state of Vue 3D and Visite in turn: a rendering change is judged on those
   numbers, from the same path, before and after. For a relative who never opens a console,
   the site's link with `?diagnostic` runs that same path (`benchmarkViews`) behind a dialog,
   then shows the `diag` and `profile` text with a copy button; the parameter is removed from
@@ -448,7 +449,7 @@ offers them: Vue 3D occlusion was adopted (#205, described above), and three wer
 - The sun shadow map is 2048 px. A 1024 px trial (#265) was dropped with the 8-sample
   occlusion: the visit's floors and walls showed blotchy, banded shadows.
 - Sun shadows stay on medium PCF: contact-hardening shadows (PCSS, light size ratio 0.03)
-  were compared in Extérieur with a solar preview and showed no visible difference (#204). The orbit experiment releases on mode exit and resets its controls on scene replacement.
+  were compared in the maison fermée state with a solar preview and showed no visible difference (#204). The orbit experiment releases on mode exit and resets its controls on scene replacement.
   It remains outside production adaptive-quality policy.
 
 ## The visit in a headset

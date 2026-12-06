@@ -32,7 +32,7 @@ export interface QualitySettings {
 const VIEW_LABELS: Record<string, string> = {
   walk: 'Visite',
   overview: 'Vue 3D',
-  'overview+exterior': 'Extérieur',
+  'overview+exterior': 'Maison fermée',
   plan: 'Plan',
 };
 

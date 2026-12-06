@@ -35,13 +35,13 @@ test('view controls derive chrome from the accepted view', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await importHouse(page);
-  await page.locator('#view-exterior').click();
-  await expect(page.locator('#view-title')).toHaveText('Extérieur');
-  await expect(page.locator('#view-exterior')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('[data-view=overview]')).toHaveAttribute('aria-pressed', 'false');
+  await page.locator('#house-closed').click();
+  await expect(page.locator('#view-title')).toHaveText('Vue 3D');
+  await expect(page.locator('#house-closed')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-view=overview]')).toHaveAttribute('aria-pressed', 'true');
   await page.locator('[data-view=plan]').click();
   await expect(page.locator('#view-title')).toHaveText('Plan de la maison');
-  await expect(page.locator('#view-exterior')).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('#house-closed')).toHaveAttribute('aria-pressed', 'false');
   await page.locator('[data-view=walk]').click();
   await expect(page.locator('#view-title')).toHaveText('Visite intérieure');
   await expect(page.locator('#viewport')).toHaveClass(/walking/);
@@ -64,14 +64,14 @@ test('a level change keeps the view, a project change resets it', async ({ page 
     await expect(page.locator('#viewport')).toHaveClass(/walking/);
     await expect(page.locator('[data-view=walk]')).toHaveAttribute('aria-pressed', 'true');
   }
-  await page.locator('#view-exterior').click();
-  await expect(page.locator('#view-title')).toHaveText('Extérieur');
+  await page.locator('#house-closed').click();
+  await expect(page.locator('#view-title')).toHaveText('Vue 3D');
   await page.locator('[data-floor-direction=down]').click();
-  await expect(page.locator('#view-title')).toHaveText('Extérieur');
-  await expect(page.locator('#view-exterior')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#view-title')).toHaveText('Vue 3D');
+  await expect(page.locator('#house-closed')).toHaveAttribute('aria-pressed', 'true');
   await page.locator('#project-select').selectOption('studio-demo');
   await expect(page.locator('#view-title')).toHaveText('Vue 3D');
-  await expect(page.locator('#view-exterior')).toBeVisible();
+  await expect(page.locator('#house-closed')).toBeVisible();
   const bare = JSON.parse(await readFile('public/projects/studio-demo.json', 'utf8'));
   bare.id = 'bare-house';
   bare.name = 'Sans extérieur';
@@ -85,7 +85,13 @@ test('a level change keeps the view, a project change resets it', async ({ page 
     buffer: Buffer.from(JSON.stringify(bare)),
   });
   await expect(page.locator('#project-select')).toHaveValue('bare-house');
-  await expect(page.locator('#view-exterior')).toBeHidden();
+  // Maison fermée does not need a declared plot: the closed house frames on the building.
+  await expect(page.locator('#house-closed')).toBeVisible();
+  await page.locator('#house-closed').click();
+  await expect(page.locator('#house-closed')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#view-title')).toHaveText('Vue 3D');
+  await page.locator('#house-closed').click();
+  await expect(page.locator('#house-closed')).toHaveAttribute('aria-pressed', 'false');
   expect(errors).toEqual([]);
 });
 
@@ -95,16 +101,16 @@ test.describe('touch-only navigation', () => {
     page,
   }) => {
     await importHouse(page);
-    await page.locator('#view-exterior').click();
+    await page.locator('#house-closed').click();
     await page.locator('[data-view=walk]').click();
     await expect(page.locator('#info-dialog')).toBeVisible();
-    await expect(page.locator('#view-title')).toHaveText('Extérieur');
-    await expect(page.locator('#view-exterior')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#view-title')).toHaveText('Vue 3D');
+    await expect(page.locator('#house-closed')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('[data-view=walk]')).toHaveAttribute('aria-pressed', 'false');
     await expect(page.locator('#viewport')).not.toHaveClass(/walking/);
     await page.locator('#close-dialog').click();
     await page.locator('[data-view=plan]').click();
     await expect(page.locator('[data-view=plan]')).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.locator('#view-exterior')).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.locator('#house-closed')).toHaveAttribute('aria-pressed', 'false');
   });
 });

@@ -393,7 +393,7 @@ export function buildHouse(
   wells?: CeilingWells,
   /** Flights of the level below landing on this one (`stairsDown`). */
   flightsBelow: { stair: Stair; base: Level }[] = [],
-  /** False for a level shown only stacked (Vue 3D, Extérieur): no fixtures, no lights. */
+  /** False for a level shown only stacked (Vue 3D and its maison fermée state): no fixtures, no lights. */
   fixtureLights = true,
   project?: HouseProject,
 ): HouseScene {

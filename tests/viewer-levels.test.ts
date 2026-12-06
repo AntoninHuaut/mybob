@@ -35,7 +35,7 @@ async function stackedHouse(): Promise<HouseProject> {
   return validateProject(house);
 }
 
-test('only the displayed level is built until Vue 3D or Extérieur shows the others', async () => {
+test('only the displayed level is built until Vue 3D or the maison fermée state shows the others', async () => {
   const window = new Window({ url: 'http://localhost' });
   const names = ['window', 'document', 'ResizeObserver'] as const;
   const previous = names.map((name) => Object.getOwnPropertyDescriptor(globalThis, name));
@@ -79,7 +79,11 @@ test('only the displayed level is built until Vue 3D or Extérieur shows the oth
     assert.deepEqual(built(), ['rdc', 'etage'], 'Vue 3D stacks the levels below');
     viewer.setMode('overview', true);
     viewer.scene.render();
-    assert.deepEqual(built(), ['rdc', 'etage', 'combles'], 'Extérieur shows every level');
+    assert.deepEqual(
+      built(),
+      ['rdc', 'etage', 'combles'],
+      'the maison fermée state shows every level',
+    );
   } finally {
     viewer.dispose();
     names.forEach((name, index) => {
