@@ -641,7 +641,9 @@ function createFurniturePanel() {
     },
     getChecks: () =>
       checkFurniture(currentFurniture(), furnitureLevel()).filter(
-        (issue) => overlays.clearances || issue.code !== 'clearance',
+        (issue) =>
+          (overlays.clearances || issue.code !== 'clearance') &&
+          (overlays.openings || issue.code !== 'opening'),
       ),
     onToast: toast,
     onDialogState: pauseForDialog,

@@ -258,30 +258,47 @@
   }
   .furniture-checks {
     margin-top: 14px;
-    padding: 0 10px;
-    border: 1px solid var(--line);
+    padding: 0;
+    border: 1px solid var(--border);
     border-radius: var(--radius-sm);
-    background: transparent;
+    background: var(--card);
+    overflow: hidden;
   }
   .furniture-checks > summary {
-    min-height: 34px;
-    padding: 8px 0;
+    min-height: 36px;
+    padding: 8px 10px;
     color: var(--muted-foreground);
     font-size: 12px;
-    font-weight: 500;
+    font-weight: 550;
     line-height: 1.5;
     cursor: pointer;
+    transition:
+      background-color 0.15s ease,
+      color 0.15s ease;
   }
-  .furniture-checks > summary::marker {
-    color: var(--muted-foreground);
+  .furniture-checks > summary:hover {
+    background: var(--surface-soft);
+    color: var(--ink);
   }
   .furniture-checks.has-errors {
     border-color: var(--danger-border);
     background: var(--danger-soft);
   }
-  .furniture-checks.has-errors > summary,
-  .furniture-checks.has-errors > summary::marker {
+  .furniture-checks.has-errors > summary {
     color: var(--danger);
+  }
+  .furniture-checks.has-errors > summary:hover {
+    background: rgb(155 55 39 / 8%);
+    color: var(--danger-dark);
+  }
+  .furniture-checks-list {
+    border-top: 1px solid var(--border);
+    padding: 4px 10px 0;
+    max-height: 240px;
+    overflow-y: auto;
+  }
+  .furniture-checks.has-errors .furniture-checks-list {
+    border-top-color: var(--danger-border);
   }
   .furniture-checks > strong {
     display: block;
@@ -292,7 +309,8 @@
   }
   .furniture-checks > small {
     display: block;
-    margin: 6px 0 9px;
+    margin: 0;
+    padding: 6px 10px 9px;
     color: var(--muted-foreground);
     font-size: 12px;
     line-height: 1.6;
@@ -303,7 +321,8 @@
     gap: 7px;
     width: 100%;
     min-height: 32px;
-    padding: 6px 0;
+    padding: 6px 4px;
+    border-radius: var(--radius-xs);
     background: transparent;
     color: var(--muted-foreground);
     font-size: 12px;
