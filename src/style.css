@@ -20,7 +20,9 @@
 @import 'basecoat-css/components/select.css';
 @import 'basecoat-css/components/table.css';
 @import 'basecoat-css/components/tabs.css';
-@import 'basecoat-css/styles/vega.css';
+/* Vega theme reduced to the imported components; regenerate sections from
+   basecoat-css/dist/styles/vega.css when a new component is used. */
+@import './style/vega-subset.css';
 @import './style/basecoat-theme.css';
 @import './style/chrome.css' layer(app);
 @import './style/scene.css' layer(app);
