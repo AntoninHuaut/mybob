@@ -81,6 +81,8 @@ async function importItems(page: Page, items: FurnitureItem[], twoRooms = false)
     ...demo,
     id: 'actions-test',
     name: 'Test meubles',
+    site: undefined,
+    flues: undefined,
     levels: [level],
     furnishing: { version: 1, levels: { [level.id]: items } },
   };

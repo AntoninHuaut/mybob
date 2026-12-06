@@ -62,8 +62,9 @@ pnpm install --frozen-lockfile
 pnpm run dev
 ```
 
-Open the address Vite prints. The app opens on a small demonstration studio. Click
-« Nouvelle maison » to draw your own, or « Importer » to open a JSON project.
+Open the address Vite prints. The app opens on a two-story furnished demonstration house
+with an exterior. Click « Nouvelle maison » to draw your own, or « Importer » to open a
+JSON project.
 
 Checks before a pull request:
 

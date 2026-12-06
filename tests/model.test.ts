@@ -148,6 +148,7 @@ function sceneFor(project: HouseProject) {
     slab: material,
     glow: material,
     selection: material,
+    paint: () => material,
   } as unknown as Materials;
   const house = buildHouse(project.levels[0], scene, materials);
   const update = () => {
@@ -168,7 +169,8 @@ test('Babylon builds and disposes both models with finite geometry and real coll
     );
     for (const mesh of scene.meshes) {
       assert.ok(mesh.getVerticesData('position')?.every(Number.isFinite), mesh.name);
-      if (mesh.name.startsWith('wall:')) assert.equal(mesh.checkCollisions, true);
+      if (mesh.name.startsWith('wall:') && !mesh.name.includes(':paint:'))
+        assert.equal(mesh.checkCollisions, true);
     }
     assert.equal(house.ceiling.isEnabled(), false);
     scene.dispose();

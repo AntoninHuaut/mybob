@@ -75,6 +75,8 @@ async function importLinkProject(page: Page, options: { upperLevel?: boolean } =
     ...demo,
     id: 'lien-partage-demo',
     name: 'Maison du lien',
+    site: undefined,
+    flues: undefined,
     levels: options.upperLevel ? [level, upper] : [level],
     furnishing: { version: 1, levels: { [level.id]: [sofa] } },
   };

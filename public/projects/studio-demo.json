@@ -2,17 +2,166 @@
   "schemaVersion": 1,
   "id": "studio-demo",
   "name": "Démonstration",
-  "description": "Studio de démonstration · modèle indépendant",
+  "description": "Maison de démonstration avec étage, jardin et meubles · modèle fictif",
   "units": "m",
-  "finishes": { "wallColor": "#f0eee9", "floorTint": "#f0f5ef", "joineryColor": "#f7f6f1" },
+  "finishes": {
+    "wallColor": "#f0eee9",
+    "floorTint": "#f0f5ef",
+    "floorFinish": "blond-parquet",
+    "joineryColor": "#f7f6f1"
+  },
   "source": {
-    "title": "Exemple de projet paramétrique",
+    "title": "Exemple complet de maison paramétrique",
     "status": "Démonstration",
     "notes": [
-      "Ce studio fictif montre que le moteur accepte une autre géométrie sans modification du code.",
+      "Cette maison fictive à deux niveaux illustre les fonctionnalités principales : vue 3D, extérieur, plan, visite avec escalier, combles sous rampants, peinture et aménagement.",
       "Les projets sont importables et exportables au format JSON. Un PDF doit d’abord être transcrit dans ce format."
     ]
   },
+  "site": {
+    "boundary": [
+      [-4, -3.5],
+      [12, -3.5],
+      [12, 11],
+      [-4, 11]
+    ],
+    "elevation": 0,
+    "declaredArea": 232,
+    "facadeColor": "#e8e2d6",
+    "roofColor": "#4c545e",
+    "notes": [
+      "Parcelle fictive de 16 × 14,5 m avec terrasse sud, allée d’entrée, haies et portillon."
+    ],
+    "surfaces": [
+      {
+        "id": "demo-terrasse",
+        "kind": "terrace",
+        "height": 0.12,
+        "polygon": [
+          [1.6, 6],
+          [6.8, 6],
+          [6.8, 9],
+          [1.6, 9]
+        ]
+      },
+      {
+        "id": "demo-allee",
+        "kind": "path",
+        "polygon": [
+          [-4, 3.1],
+          [0, 3.1],
+          [0, 4.3],
+          [-4, 4.3]
+        ]
+      },
+      {
+        "id": "demo-gravier",
+        "kind": "gravel",
+        "polygon": [
+          [-3.4, -2.9],
+          [-0.6, -2.9],
+          [-0.6, 2.4],
+          [-3.4, 2.4]
+        ]
+      }
+    ],
+    "boundaries": [
+      {
+        "id": "demo-haie",
+        "kind": "hedge",
+        "height": 1.5,
+        "thickness": 0.6,
+        "points": [
+          [-3.7, -3.2],
+          [11.7, -3.2],
+          [11.7, 10.7],
+          [-3.7, 10.7]
+        ]
+      },
+      {
+        "id": "demo-cloture-n",
+        "kind": "fence",
+        "infill": "slats",
+        "height": 1.3,
+        "points": [
+          [-3.95, -3.45],
+          [-3.95, 3.1]
+        ]
+      },
+      {
+        "id": "demo-portillon",
+        "kind": "gate",
+        "infill": "slats",
+        "height": 1.3,
+        "points": [
+          [-3.95, 3.1],
+          [-3.95, 4.3]
+        ]
+      },
+      {
+        "id": "demo-cloture-s",
+        "kind": "fence",
+        "infill": "slats",
+        "height": 1.3,
+        "points": [
+          [-3.95, 4.3],
+          [-3.95, 10.95]
+        ]
+      }
+    ],
+    "roofs": [
+      {
+        "id": "toit-1",
+        "vertices": [
+          [0, 4.4, 0],
+          [8, 4.4, 0],
+          [8, 4.4, 6],
+          [0, 4.4, 6],
+          [0, 6.743856879520152, 3],
+          [8, 6.743856879520152, 3],
+          [-0.35, 4.126550030722649, -0.35],
+          [8.35, 4.126550030722649, -0.35],
+          [8.35, 4.126550030722649, 6.35],
+          [-0.35, 4.126550030722649, 6.35],
+          [-0.35, 6.743856879520152, 3],
+          [8.35, 6.743856879520152, 3]
+        ],
+        "faces": [
+          [6, 7, 11, 10],
+          [8, 9, 10, 11]
+        ],
+        "gables": [
+          [3, 0, 4],
+          [1, 2, 5]
+        ],
+        "windows": [
+          {
+            "id": "demo-velux-chambre",
+            "center": [2.3, 4.6],
+            "width": 0.78,
+            "height": 0.98
+          },
+          {
+            "id": "demo-velux-bureau",
+            "center": [5.6, 1.4],
+            "width": 0.78,
+            "height": 0.98
+          }
+        ]
+      }
+    ]
+  },
+  "flues": [
+    {
+      "id": "demo-conduit",
+      "levelId": "studio-rdc",
+      "position": [7.35, 0.7],
+      "diameter": 0.2,
+      "casing": 0.4,
+      "stack": 0.5,
+      "aboveRidge": 0.4
+    }
+  ],
   "levels": [
     {
       "id": "studio-rdc",
@@ -25,7 +174,10 @@
         [8, 6],
         [0, 6]
       ],
-      "spawn": { "position": [4, 4.2], "yaw": 3.14 },
+      "spawn": {
+        "position": [4.6, 4.2],
+        "yaw": 3.14
+      },
       "walls": [
         {
           "id": "studio-n",
@@ -37,8 +189,8 @@
             {
               "id": "studio-fen",
               "kind": "window",
-              "offset": 3.5,
-              "width": 2.5,
+              "offset": 4.9,
+              "width": 2,
               "height": 1.3,
               "sill": 0.9
             }
@@ -49,7 +201,17 @@
           "start": [7.85, 0.15],
           "end": [7.85, 5.85],
           "thickness": 0.3,
-          "exterior": true
+          "exterior": true,
+          "openings": [
+            {
+              "id": "studio-fen-e",
+              "kind": "window",
+              "offset": 0.75,
+              "width": 1.1,
+              "height": 1.3,
+              "sill": 0.9
+            }
+          ]
         },
         {
           "id": "studio-s",
@@ -61,7 +223,7 @@
             {
               "id": "studio-baie",
               "kind": "sliding",
-              "offset": 4,
+              "offset": 3.8,
               "width": 2.4,
               "height": 2.2,
               "exterior": true
@@ -78,14 +240,19 @@
             {
               "id": "studio-entree",
               "kind": "door",
-              "offset": 3.7,
+              "offset": 3.1,
               "width": 0.9,
               "height": 2.1,
               "exterior": true
             }
           ]
         },
-        { "id": "studio-sdb-e", "start": [2.35, 0.3], "end": [2.35, 2.65], "thickness": 0.1 },
+        {
+          "id": "studio-sdb-e",
+          "start": [2.35, 0.3],
+          "end": [2.35, 2.65],
+          "thickness": 0.1
+        },
         {
           "id": "studio-sdb-s",
           "start": [0.3, 2.65],
@@ -115,8 +282,15 @@
             [0.3, 2.7],
             [2.4, 2.7]
           ],
-          "label": [4.8, 3.6],
-          "viewpoint": [4.8, 3.6]
+          "label": [4.6, 3.8],
+          "viewpoint": [4.6, 3.8],
+          "wallFaces": [
+            {
+              "wallId": "studio-sdb-e",
+              "side": -1,
+              "color": "#b9c4ab"
+            }
+          ]
         },
         {
           "id": "studio-sdb",
@@ -129,13 +303,422 @@
             [0.3, 2.6]
           ],
           "label": [1.3, 1.5],
-          "viewpoint": [1.3, 1.5]
+          "viewpoint": [1.3, 1.5],
+          "wallColor": "#e4dfd4"
+        }
+      ],
+      "stairs": [
+        {
+          "id": "studio-escalier",
+          "start": [7.2, 5.1],
+          "end": [7.2, 2.35],
+          "width": 0.9,
+          "steps": 14,
+          "rise": 2.95
         }
       ],
       "lights": [
-        { "id": "studio-lum-vie", "position": [4.8, 3.6], "provisional": true },
-        { "id": "studio-lum-sdb", "position": [1.3, 1.5], "provisional": true }
+        {
+          "id": "studio-lum-vie",
+          "position": [4.6, 3.8],
+          "provisional": true
+        },
+        {
+          "id": "studio-lum-sdb",
+          "position": [1.3, 1.5],
+          "provisional": true
+        }
+      ]
+    },
+    {
+      "id": "studio-etage",
+      "name": "Combles aménagés",
+      "elevation": 2.95,
+      "ceilingHeight": 2.5,
+      "outline": [
+        [0, 0],
+        [8, 0],
+        [8, 6],
+        [0, 6]
+      ],
+      "spawn": {
+        "position": [5.8, 2.6],
+        "yaw": -1.57
+      },
+      "walls": [
+        {
+          "id": "etage-n",
+          "start": [0, 0.15],
+          "end": [8, 0.15],
+          "thickness": 0.3,
+          "exterior": true
+        },
+        {
+          "id": "etage-e",
+          "start": [7.85, 0.15],
+          "end": [7.85, 5.85],
+          "thickness": 0.3,
+          "exterior": true,
+          "openings": [
+            {
+              "id": "etage-fen-e",
+              "kind": "window",
+              "offset": 1,
+              "width": 1,
+              "height": 1.15,
+              "sill": 0.95
+            }
+          ]
+        },
+        {
+          "id": "etage-s",
+          "start": [0, 5.85],
+          "end": [8, 5.85],
+          "thickness": 0.3,
+          "exterior": true
+        },
+        {
+          "id": "etage-w",
+          "start": [0.15, 0.15],
+          "end": [0.15, 5.85],
+          "thickness": 0.3,
+          "exterior": true,
+          "openings": [
+            {
+              "id": "etage-fen-w",
+              "kind": "window",
+              "offset": 1,
+              "width": 1.1,
+              "height": 1.15,
+              "sill": 0.95
+            }
+          ]
+        },
+        {
+          "id": "etage-cloison",
+          "start": [4.45, 0.3],
+          "end": [4.45, 5.7],
+          "thickness": 0.1,
+          "openings": [
+            {
+              "id": "etage-porte-ch",
+              "kind": "door",
+              "offset": 1.7,
+              "width": 0.8,
+              "height": 2.04
+            }
+          ]
+        }
+      ],
+      "rooms": [
+        {
+          "id": "etage-chambre",
+          "name": "Chambre",
+          "kind": "bedroom",
+          "polygon": [
+            [0.3, 0.2999999999999998],
+            [4.4, 0.3],
+            [4.4, 5.7],
+            [0.2999999999999998, 5.699999999999999]
+          ],
+          "label": [2.3, 2.6],
+          "wallFaces": [
+            {
+              "wallId": "etage-w",
+              "side": -1,
+              "color": "#b7c7d3"
+            }
+          ],
+          "viewpoint": [2.3, 2.6]
+        },
+        {
+          "id": "etage-bureau",
+          "name": "Palier et bureau",
+          "kind": "circulation",
+          "polygon": [
+            [4.5, 0.2999999999999998],
+            [7.699999999999999, 0.3],
+            [7.699999999999999, 5.699999999999999],
+            [4.5, 5.699999999999999]
+          ],
+          "label": [5.6, 2.8],
+          "viewpoint": [5.6, 2.8]
+        }
+      ],
+      "lights": [
+        {
+          "id": "etage-lum-ch",
+          "position": [2.3, 2.6],
+          "provisional": true
+        },
+        {
+          "id": "etage-lum-bur",
+          "position": [5.6, 2.8],
+          "provisional": true
+        }
+      ],
+      "floorVoids": [
+        [
+          [7.65, 5.1],
+          [7.65, 2.35],
+          [6.75, 2.35],
+          [6.75, 5.1]
+        ]
+      ],
+      "ceilingSlopes": [
+        {
+          "id": "rampant-nord",
+          "start": [8, 0],
+          "end": [0, 0],
+          "height": 1.4500000000000002,
+          "rise": 0.7812856265067173
+        },
+        {
+          "id": "rampant-sud",
+          "start": [0, 6],
+          "end": [8, 6],
+          "height": 1.4500000000000002,
+          "rise": 0.7812856265067173
+        }
       ]
     }
-  ]
+  ],
+  "furnishing": {
+    "version": 1,
+    "levels": {
+      "studio-rdc": [
+        {
+          "name": "Cuisine",
+          "width": 2.1,
+          "depth": 2.35,
+          "height": 2.2,
+          "id": "demo-cuisine",
+          "kind": "kitchen",
+          "position": [3.6, 1.38],
+          "rotation": 1.5707963267948966,
+          "locked": false,
+          "color": "#d8cfc4",
+          "kitchen": {
+            "runDepth": 0.62,
+            "runs": [
+              {
+                "length": 2.1,
+                "turn": "right"
+              },
+              {
+                "length": 2.35
+              }
+            ],
+            "worktopHeight": 0.9,
+            "worktopColor": "#a68b6b",
+            "slots": [
+              {
+                "run": 0,
+                "offset": 0.1,
+                "width": 0.6,
+                "kind": "fridge"
+              },
+              {
+                "run": 0,
+                "offset": 0.85,
+                "width": 0.6,
+                "kind": "hob"
+              },
+              {
+                "run": 1,
+                "offset": 0.95,
+                "width": 0.8,
+                "kind": "sink"
+              }
+            ],
+            "worktopSurface": "wood",
+            "wallUnits": {
+              "bottom": 1.45,
+              "height": 0.7,
+              "depth": 0.35
+            }
+          }
+        },
+        {
+          "name": "Canapé",
+          "width": 2.1,
+          "depth": 0.92,
+          "height": 0.85,
+          "id": "demo-canape",
+          "kind": "sofa",
+          "position": [2.55, 3.8],
+          "rotation": 0,
+          "locked": false,
+          "color": "#6b7e74"
+        },
+        {
+          "name": "Meuble TV",
+          "width": 1.5,
+          "depth": 0.42,
+          "height": 0.5,
+          "id": "demo-meuble-tv",
+          "kind": "tv-stand",
+          "position": [2.55, 5.45],
+          "rotation": 3.141592653589793,
+          "locked": false,
+          "color": "#c4a882",
+          "surface": "wood",
+          "groupId": "demo-groupe-tv"
+        },
+        {
+          "name": "Télévision 55″",
+          "width": 1.23,
+          "depth": 0.08,
+          "height": 0.71,
+          "elevation": 0.5,
+          "id": "demo-tv",
+          "kind": "tv",
+          "position": [2.55, 5.45],
+          "rotation": 3.141592653589793,
+          "locked": false,
+          "color": "#222629",
+          "groupId": "demo-groupe-tv"
+        },
+        {
+          "name": "Table à manger",
+          "width": 1.5,
+          "depth": 0.9,
+          "height": 0.75,
+          "id": "demo-table",
+          "kind": "table",
+          "position": [5.65, 1.5],
+          "rotation": 0,
+          "locked": false,
+          "color": "#b89872",
+          "surface": "wood"
+        },
+        {
+          "name": "Chaise",
+          "width": 0.45,
+          "depth": 0.48,
+          "height": 0.84,
+          "id": "demo-chaise-1",
+          "kind": "chair",
+          "position": [5.25, 0.78],
+          "rotation": 0,
+          "locked": false,
+          "color": "#5a6b63"
+        },
+        {
+          "name": "Chaise",
+          "width": 0.45,
+          "depth": 0.48,
+          "height": 0.84,
+          "id": "demo-chaise-2",
+          "kind": "chair",
+          "position": [6.05, 0.78],
+          "rotation": 0,
+          "locked": false,
+          "color": "#5a6b63"
+        },
+        {
+          "name": "Chaise",
+          "width": 0.45,
+          "depth": 0.48,
+          "height": 0.84,
+          "id": "demo-chaise-3",
+          "kind": "chair",
+          "position": [5.25, 2.22],
+          "rotation": 3.141592653589793,
+          "locked": false,
+          "color": "#5a6b63"
+        },
+        {
+          "name": "Chaise",
+          "width": 0.45,
+          "depth": 0.48,
+          "height": 0.84,
+          "id": "demo-chaise-4",
+          "kind": "chair",
+          "position": [6.05, 2.22],
+          "rotation": 3.141592653589793,
+          "locked": false,
+          "color": "#5a6b63"
+        },
+        {
+          "name": "Douche",
+          "width": 1,
+          "depth": 0.9,
+          "height": 2.05,
+          "id": "demo-douche",
+          "kind": "shower",
+          "position": [0.81, 0.76],
+          "rotation": 0,
+          "locked": false,
+          "color": "#e8e4dc",
+          "showerPanels": ["front", "right"],
+          "showerTray": 0.06
+        },
+        {
+          "name": "Meuble vasque",
+          "width": 0.9,
+          "depth": 0.48,
+          "height": 0.85,
+          "id": "demo-vasque",
+          "kind": "vanity",
+          "position": [2.05, 1.3],
+          "rotation": -1.5707963267948966,
+          "locked": false,
+          "color": "#c9b8a1",
+          "surface": "wood"
+        }
+      ],
+      "studio-etage": [
+        {
+          "name": "Lit double",
+          "width": 1.6,
+          "depth": 2,
+          "height": 0.92,
+          "id": "demo-lit",
+          "kind": "bed",
+          "position": [1.35, 3.6],
+          "rotation": -1.5707963267948966,
+          "locked": false,
+          "color": "#7d8c83"
+        },
+        {
+          "name": "Armoire",
+          "width": 1.5,
+          "depth": 0.6,
+          "height": 2,
+          "id": "demo-armoire",
+          "kind": "wardrobe",
+          "position": [4.08, 3.9],
+          "rotation": -1.5707963267948966,
+          "locked": false,
+          "color": "#d9d1c5"
+        },
+        {
+          "name": "Bureau",
+          "width": 1.4,
+          "depth": 0.7,
+          "height": 0.75,
+          "id": "demo-bureau",
+          "kind": "desk",
+          "position": [5.4, 0.7],
+          "rotation": 0,
+          "locked": false,
+          "color": "#b89872",
+          "surface": "wood"
+        },
+        {
+          "name": "Chaise de bureau",
+          "width": 0.48,
+          "depth": 0.5,
+          "height": 0.86,
+          "id": "demo-chaise-bureau",
+          "kind": "chair",
+          "position": [5.4, 1.35],
+          "rotation": 3.141592653589793,
+          "locked": false,
+          "color": "#3f514b"
+        }
+      ]
+    }
+  }
 }

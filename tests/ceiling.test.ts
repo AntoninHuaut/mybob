@@ -29,8 +29,21 @@ import { addWallChain, emptyHouse } from '../src/model/wallDraft';
 import type { Materials } from '../src/scene/materials';
 import type { CeilingSlope, HouseProject, Level, Point2 } from '../src/model/types';
 
-const studio = (): HouseProject =>
-  JSON.parse(readFileSync('public/projects/studio-demo.json', 'utf8')) as HouseProject;
+const studio = (): HouseProject => {
+  const project = JSON.parse(
+    readFileSync('public/projects/studio-demo.json', 'utf8'),
+  ) as HouseProject & {
+    furnishing?: unknown;
+  };
+  const ground = structuredClone(project.levels[0]);
+  delete ground.stairs;
+  for (const wall of ground.walls) if (wall.id === 'studio-e') delete wall.openings;
+  delete project.site;
+  delete project.flues;
+  delete project.furnishing;
+  project.levels = [ground];
+  return project;
+};
 
 const near = (actual: number, expected: number, tolerance = 1e-6) =>
   assert.ok(Math.abs(actual - expected) <= tolerance, `${actual} ≠ ${expected}`);
@@ -255,8 +268,8 @@ test('validation: a gapped slope can rise into one wing of a concave attic', () 
 
 test('validation: an opening above the slope is refused, unless a gap carries it', () => {
   assert.throws(validated(attic()), /plafond en pente/);
-  // The north window spans x 3.5 to 6.0, 1.7 to 4.2 m along the foot line.
-  validated(attic([{ ...NORTH, height: 2.2, gaps: [[1.6, 4.3]] }]))();
+  // The north window spans x 4.9 to 6.9, 0.8 to 2.8 m along the foot line.
+  validated(attic([{ ...NORTH, height: 2.2, gaps: [[0.7, 2.9]] }]))();
 });
 
 test('validation: a slope drawn backwards, or with unordered gaps, is refused', () => {
@@ -309,7 +322,7 @@ test('validation: an extent must be convex and on the rising side of its slope',
 test('validation: a visit point under a low slope is refused', () => {
   // The window is in the gap; the bathroom visit point (z 1.5) is 1.70 m under the slope.
   assert.throws(
-    validated(attic([{ ...NORTH, height: 0.5, gaps: [[1.6, 4.3]] }])),
+    validated(attic([{ ...NORTH, height: 0.5, gaps: [[0.7, 2.9]] }])),
     /point de visite/,
   );
 });
@@ -370,11 +383,14 @@ function scene(level: Level, project?: HouseProject) {
     built = new Scene(engine);
   built.useRightHandedSystem = true;
   const material = new StandardMaterial('test', built);
-  const materials = Object.fromEntries(
-    ['plaster', 'wood', 'concrete', 'frame', 'glass', 'metal', 'slab', 'glow', 'selection'].map(
-      (key) => [key, material],
+  const materials = {
+    ...Object.fromEntries(
+      ['plaster', 'wood', 'concrete', 'frame', 'glass', 'metal', 'slab', 'glow', 'selection'].map(
+        (key) => [key, material],
+      ),
     ),
-  ) as unknown as Materials;
+    paint: () => material,
+  } as unknown as Materials;
   const house = buildHouse(level, built, materials, undefined, [], undefined, [], true, project);
   built.meshes.forEach((mesh) => mesh.computeWorldMatrix(true));
   return { built, house };

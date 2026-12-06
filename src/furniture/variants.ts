@@ -86,11 +86,13 @@ export class VariantSession {
     }
   }
   private levels = new Map<string, string[]>();
+  private defaults = new Map<string, Record<string, FurnitureItem[]>>();
   get hasUnsaved() {
     return [...this.entries.values()].some((entry) => entry.dirty);
   }
-  register(projectId: string, levelIds: string[]) {
+  register(projectId: string, levelIds: string[], defaults?: Record<string, FurnitureItem[]>) {
     this.levels.set(projectId, [...levelIds]);
+    if (defaults) this.defaults.set(projectId, structuredClone(defaults));
   }
   private ensure(projectId: string): Entry {
     const cached = this.entries.get(projectId);
@@ -98,6 +100,7 @@ export class VariantSession {
     const levelIds = this.levels.get(projectId);
     if (!levelIds) throw new Error('Projet de variantes non chargé.');
     const text = localStorage.getItem(variantsStorageKey(projectId));
+    const bundled = this.defaults.get(projectId);
     const book: VariantBook = text
       ? validateVariantBook(JSON.parse(text), levelIds)
       : {
@@ -107,7 +110,12 @@ export class VariantSession {
             {
               id: 'initial',
               name: 'Aménagement initial',
-              levels: Object.fromEntries(levelIds.map((id) => [id, loadLayout(projectId, id)])),
+              levels: Object.fromEntries(
+                levelIds.map((id) => {
+                  const legacy = loadLayout(projectId, id);
+                  return [id, legacy.length ? legacy : structuredClone(bundled?.[id] ?? [])];
+                }),
+              ),
             },
           ],
         };

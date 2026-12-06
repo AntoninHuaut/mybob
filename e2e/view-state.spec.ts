@@ -71,6 +71,20 @@ test('a level change keeps the view, a project change resets it', async ({ page 
   await expect(page.locator('#view-exterior')).toHaveAttribute('aria-pressed', 'true');
   await page.locator('#project-select').selectOption('studio-demo');
   await expect(page.locator('#view-title')).toHaveText('Vue 3D');
+  await expect(page.locator('#view-exterior')).toBeVisible();
+  const bare = JSON.parse(await readFile('public/projects/studio-demo.json', 'utf8'));
+  bare.id = 'bare-house';
+  bare.name = 'Sans extérieur';
+  delete bare.site;
+  delete bare.flues;
+  const menu = page.locator('#toggle-sidebar');
+  if ((await menu.getAttribute('aria-expanded')) !== 'true') await menu.click();
+  await importProject(page, {
+    name: 'bare-house.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(bare)),
+  });
+  await expect(page.locator('#project-select')).toHaveValue('bare-house');
   await expect(page.locator('#view-exterior')).toBeHidden();
   expect(errors).toEqual([]);
 });

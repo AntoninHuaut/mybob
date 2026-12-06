@@ -44,6 +44,24 @@ export function isImported(id: string) {
   return imported.some((project) => project.id === id);
 }
 
+/** Optional default arrangement shipped inside a bundled project JSON, used before any local edit. */
+export function bundledFurnishing(
+  project: HouseProject,
+): Record<string, FurnitureItem[]> | undefined {
+  const levels = (project as ShareDocument).furnishing?.levels;
+  if (!levels || typeof levels !== 'object') return undefined;
+  const result: Record<string, FurnitureItem[]> = {};
+  for (const level of project.levels) {
+    if (!Object.hasOwn(levels, level.id)) continue;
+    try {
+      result[level.id] = validateFurnitureList(levels[level.id]);
+    } catch {
+      /* Ignore malformed bundled furniture rather than blocking project load. */
+    }
+  }
+  return Object.keys(result).length ? result : undefined;
+}
+
 /**
  * Start-up: the bundled projects, then the ones this browser kept. Returns how many stored
  * projects could not be read (kept aside, exportable from a banner).
@@ -232,6 +250,7 @@ export function storedDocumentFor(stored: HouseProject): ShareDocument {
     layoutSession.register(
       project.id,
       project.levels.map((level) => level.id),
+      bundledFurnishing(project),
     );
     return {
       ...project,

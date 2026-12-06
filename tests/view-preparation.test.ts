@@ -31,6 +31,13 @@ async function setup(
   const persistent = Effect.PersistentMode;
   Effect.PersistentMode = true;
   const engine = new NullEngine();
+  // NullEngine leaves raw textures unready; real WebGL marks them ready on synchronous upload.
+  const rawCreate = engine.createRawTexture.bind(engine);
+  t.mock.method(engine, 'createRawTexture', (...args: Parameters<typeof rawCreate>) => {
+    const texture = rawCreate(...args);
+    texture.isReady = true;
+    return texture;
+  });
   const context = new Proxy(
     {},
     { get: (_target, key) => (key === 'measureText' ? () => ({ width: 10 }) : () => {}) },
