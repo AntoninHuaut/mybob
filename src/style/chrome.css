@@ -738,6 +738,17 @@ canvas.painting {
   gap: 6px;
   margin-top: 6px;
 }
+.room-paint-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 10px;
+}
+.room-paint [data-brush-hint] {
+  margin: 8px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--muted-foreground);
+}
 .paint-swatch {
   position: relative;
   width: 32px;

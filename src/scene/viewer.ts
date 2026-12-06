@@ -114,7 +114,7 @@ import {
   type SceneLighting,
 } from './sceneLighting';
 import { ViewEffects } from './viewEffects';
-import { buildWallPaint, pickWallFace } from './wallPaint';
+import { buildWallPaint, pickSurfaceColor, pickWallFace } from './wallPaint';
 import type { OcclusionState } from './diagnostics';
 import type { ImmersiveWalk } from './xrWalk';
 import { HeadsetSession } from './headsetSession';
@@ -1195,6 +1195,18 @@ export class HouseViewer {
       this.house.wallNodes,
       clientX - rect.left,
       clientY - rect.top,
+    );
+  }
+
+  pickSurfaceColor(clientX: number, clientY: number, defaultWallColor: string) {
+    const rect = this.canvas.getBoundingClientRect();
+    return pickSurfaceColor(
+      this.scene,
+      this.level,
+      this.house.wallNodes,
+      clientX - rect.left,
+      clientY - rect.top,
+      defaultWallColor,
     );
   }
 

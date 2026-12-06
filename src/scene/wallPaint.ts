@@ -1,3 +1,6 @@
+import { Color3 } from '@babylonjs/core/Maths/math.color';
+import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
+import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
@@ -25,13 +28,7 @@ export const PAINT_OFFSET = 0.002;
 /** Where a side's room is looked for: just off the face, as the skirting does. */
 const SIDE_SAMPLE = 0.01;
 
-export function pickWallFace(
-  scene: Scene,
-  level: Level,
-  wallNodes: ReadonlyMap<string, TransformNode>,
-  x: number,
-  y: number,
-) {
+function pickUnclippedHit(scene: Scene, x: number, y: number) {
   const hits = scene.multiPick(
     x,
     y,
@@ -40,15 +37,31 @@ export function pickWallFace(
       mesh.isVisible &&
       mesh.visibility > 0 &&
       mesh.metadata?.kind !== 'paint' &&
+      mesh.metadata?.kind !== 'furniture-overlay' &&
       (mesh.isPickable || !!mesh.material?.clipPlane),
   );
-  const hit = hits
+  return hits
     ?.filter(
       (hit) =>
         hit.pickedPoint &&
         (hit.pickedMesh?.material?.clipPlane?.dotCoordinate(hit.pickedPoint) ?? 0) <= 0,
     )
     .sort((a, b) => a.distance - b.distance)[0];
+}
+
+function colorToHex(color: Color3): string {
+  const clamp = (value: number) => Math.max(0, Math.min(1, value));
+  return new Color3(clamp(color.r), clamp(color.g), clamp(color.b)).toHexString().toLowerCase();
+}
+
+export function pickWallFace(
+  scene: Scene,
+  level: Level,
+  wallNodes: ReadonlyMap<string, TransformNode>,
+  x: number,
+  y: number,
+) {
+  const hit = pickUnclippedHit(scene, x, y);
   const mesh = hit?.pickedMesh;
   const wall = level.walls.find(
     (wall) => mesh?.parent === wallNodes.get(wall.id) && mesh?.name.startsWith(`wall:${wall.id}:`),
@@ -56,6 +69,46 @@ export function pickWallFace(
   const normal = hit?.getNormal(true);
   if (wall && hit?.pickedPoint && normal)
     return paintedSideAt(level, wall, [hit.pickedPoint.x, hit.pickedPoint.z], [normal.x, normal.z]);
+  return undefined;
+}
+
+/**
+ * Samples the unlit base hex colour of the clicked 3D wall face or furniture surface,
+ * avoiding double-shading from reading already-lit canvas pixels.
+ */
+export function pickSurfaceColor(
+  scene: Scene,
+  level: Level,
+  wallNodes: ReadonlyMap<string, TransformNode>,
+  x: number,
+  y: number,
+  defaultWallColor: string,
+): string | undefined {
+  const hit = pickUnclippedHit(scene, x, y);
+  const mesh = hit?.pickedMesh;
+  if (!mesh || !hit?.pickedPoint) return undefined;
+  const wall = level.walls.find(
+    (candidate) =>
+      mesh.parent === wallNodes.get(candidate.id) && mesh.name.startsWith(`wall:${candidate.id}:`),
+  );
+  if (wall) {
+    const normal = hit.getNormal(true);
+    if (!normal) return undefined;
+    const face = paintedSideAt(
+      level,
+      wall,
+      [hit.pickedPoint.x, hit.pickedPoint.z],
+      [normal.x, normal.z],
+    );
+    const source = face && level.rooms.find((candidate) => candidate.id === face.roomId);
+    if (!face || !source) return undefined;
+    return (wallFacePaint(source, face.wallId, face.side) ?? defaultWallColor).toLowerCase();
+  }
+  if (mesh.metadata?.kind === 'furniture') {
+    const material = mesh.material;
+    if (material instanceof PBRMaterial) return colorToHex(material.albedoColor);
+    if (material instanceof StandardMaterial) return colorToHex(material.diffuseColor);
+  }
   return undefined;
 }
 

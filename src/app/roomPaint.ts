@@ -115,15 +115,15 @@ export function mountRoomPaint(room: Room, before: Element, onPaint: () => void)
   const hint = group.querySelector<HTMLElement>('[data-brush-hint]')!;
   const sample = group.querySelector<HTMLButtonElement>('[data-paint-sample]')!;
   const paintHint = hint.textContent;
+  let brushMode = false;
   let sampling = false;
   const setSampling = (active: boolean) => {
     sampling = active;
     sample.setAttribute('aria-pressed', String(active));
     hint.textContent = active
-      ? 'Cliquez sur le mur dont vous voulez reprendre la teinte.'
+      ? 'Cliquez sur un mur ou un meuble pour en prélever la teinte.'
       : paintHint;
   };
-  sample.addEventListener('click', () => setSampling(!sampling));
   const clear = group.querySelector<HTMLButtonElement>('[data-paint-clear]')!;
   let brushColor: string | undefined;
   const syncBrush = () => {
@@ -132,11 +132,18 @@ export function mountRoomPaint(room: Room, before: Element, onPaint: () => void)
     clear.textContent = 'Couleur de la pièce';
     clear.setAttribute('aria-pressed', String(brushColor === undefined));
   };
-  button.addEventListener('click', () => {
-    if (brush) {
-      endWallBrush();
-      return;
-    }
+  const sampleAt = (clientX: number, clientY: number): string | undefined => {
+    const { viewer } = app;
+    const defaultWallColor = app.current.finishes?.wallColor ?? DEFAULT_PLASTER_COLOR;
+    if (typeof viewer.pickSurfaceColor === 'function')
+      return viewer.pickSurfaceColor(clientX, clientY, defaultWallColor);
+    const face = viewer.pickWallFace(clientX, clientY);
+    const source = face && viewer.level.rooms.find((candidate) => candidate.id === face.roomId);
+    return face && source
+      ? (wallFacePaint(source, face.wallId, face.side) ?? defaultWallColor)
+      : undefined;
+  };
+  const startInteraction = (mode: 'brush' | 'sample') => {
     if (app.readOnlyLink) {
       toast(READ_ONLY_TOAST);
       return;
@@ -152,17 +159,22 @@ export function mountRoomPaint(room: Room, before: Element, onPaint: () => void)
       return;
     brush = new AbortController();
     const { signal } = brush;
-    brushColor =
-      room.wallColor ?? group.querySelector<HTMLInputElement>('[data-paint-custom]')!.value;
-    syncBrush();
+    brushMode = mode === 'brush';
+    if (brushMode) {
+      brushColor =
+        room.wallColor ?? group.querySelector<HTMLInputElement>('[data-paint-custom]')!.value;
+      syncBrush();
+      button.setAttribute('aria-pressed', 'true');
+      button.textContent = 'Terminer';
+      setSampling(false);
+    } else {
+      setSampling(true);
+    }
     hint.hidden = false;
-    sample.hidden = false;
-    button.setAttribute('aria-pressed', 'true');
-    button.textContent = 'Terminer';
     viewer.canvas.classList.add('painting');
     signal.addEventListener('abort', () => {
+      brushMode = false;
       setSampling(false);
-      sample.hidden = true;
       hint.hidden = true;
       button.setAttribute('aria-pressed', 'false');
       button.textContent = 'Peindre un mur';
@@ -211,34 +223,51 @@ export function mountRoomPaint(room: Room, before: Element, onPaint: () => void)
         start = undefined;
         event.stopImmediatePropagation();
         if (!click) return;
-        const face = viewer.pickWallFace(event.clientX, event.clientY);
         if (sampling) {
-          const source =
-            face && viewer.level.rooms.find((candidate) => candidate.id === face.roomId);
-          if (face && source) {
-            brushColor =
-              wallFacePaint(source, face.wallId, face.side) ??
-              app.current.finishes?.wallColor ??
-              DEFAULT_PLASTER_COLOR;
+          const picked = sampleAt(event.clientX, event.clientY);
+          if (!picked) {
+            toast('Cliquez sur un mur ou un meuble pour en prélever la teinte.');
+            return;
+          }
+          if (brushMode) {
+            brushColor = picked;
             setSampling(false);
             syncBrush();
-          } else toast('Cliquez sur la face d’un mur pour en prélever la teinte.');
+          } else {
+            if (paintRoom(room, picked)) onPaint();
+            endWallBrush();
+          }
           return;
         }
+        const face = viewer.pickWallFace(event.clientX, event.clientY);
         if (face?.roomId === room.id) {
           if (paintRoom(room, brushColor, { wallId: face.wallId, side: face.side })) onPaint();
         } else toast('Cliquez sur la face d’un mur de la pièce sélectionnée.');
       },
       { capture: true, signal },
     );
+  };
+  sample.addEventListener('click', () => {
+    if (brushMode) setSampling(!sampling);
+    else if (brush) endWallBrush();
+    else startInteraction('sample');
+  });
+  button.addEventListener('click', () => {
+    if (brushMode) {
+      endWallBrush();
+      return;
+    }
+    if (brush) endWallBrush();
+    startInteraction('brush');
   });
   const apply = (color: string | undefined) => {
-    if (brush) {
+    if (brushMode) {
       setSampling(false);
       brushColor = color;
       syncBrush();
       return;
     }
+    if (brush) endWallBrush();
     if (paintRoom(room, color)) onPaint();
     syncRoomPaint(group, room.wallColor);
   };

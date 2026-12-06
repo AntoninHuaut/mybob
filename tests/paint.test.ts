@@ -4,14 +4,17 @@ import test from 'node:test';
 import { Window } from 'happy-dom';
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import { Scene } from '@babylonjs/core/scene';
+import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
+import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
+import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { buildHouse } from '../src/scene/buildHouse';
 import type { Materials } from '../src/scene/materials';
 import '@babylonjs/core/Culling/ray';
 import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
-import { buildWallPaint, pickWallFace } from '../src/scene/wallPaint';
+import { buildWallPaint, pickSurfaceColor, pickWallFace } from '../src/scene/wallPaint';
 import { buildWallCutaway } from '../src/scene/wallCutaway';
 import { pointInPolygon } from '../src/model/geometry';
 import { parsePaintOverrides, wallSideSpans, withPaint } from '../src/model/paint';
@@ -290,6 +293,49 @@ test('a 3D pick identifies the visible room side of the partition', () => {
   engine.dispose();
 });
 
+test('pickSurfaceColor reads the unlit hex of a furniture mesh and of a painted wall', () => {
+  const engine = new NullEngine();
+  const scene = new Scene(engine);
+  scene.useRightHandedSystem = true;
+  const level = square();
+  level.rooms[0].wallFaces = [{ wallId: 'cloison', side: 1, color: '#975d41' }];
+  const house = buildHouse(level, scene, fakeMaterials(scene));
+  const cabinet = MeshBuilder.CreateBox('furniture:kitchen:finish', { size: 1 }, scene);
+  cabinet.position.set(3, 1.4, 2);
+  cabinet.metadata = { kind: 'furniture', id: 'kitchen-1' };
+  const finish = new PBRMaterial('furniture:kitchen:finish', scene);
+  finish.albedoColor = Color3.FromHexString('#c8bfb2');
+  cabinet.material = finish;
+  const camera = new FreeCamera('eyedropper', new Vector3(1, 1.4, 2), scene);
+  camera.setTarget(new Vector3(4, 1.4, 2));
+  scene.render();
+  assert.equal(
+    pickSurfaceColor(
+      scene,
+      level,
+      house.wallNodes,
+      engine.getRenderWidth() / 2,
+      engine.getRenderHeight() / 2,
+      '#eeede8',
+    ),
+    '#c8bfb2',
+  );
+  cabinet.setEnabled(false);
+  scene.render();
+  assert.equal(
+    pickSurfaceColor(
+      scene,
+      level,
+      house.wallNodes,
+      engine.getRenderWidth() / 2,
+      engine.getRenderHeight() / 2,
+      '#eeede8',
+    ),
+    '#975d41',
+  );
+  engine.dispose();
+});
+
 test('a single wall face overrides the room and survives wall renumbering in a link', () => {
   const level = square();
   level.rooms[0].wallFaces = [{ wallId: 'cloison', side: 1, color: '#123456' }];
@@ -412,6 +458,16 @@ test('the wall brush keeps the room colour, persists its click and exits on Esca
   assert.equal(paintedProject(stored).levels[0].rooms[0].wallFaces, undefined);
   click(2);
   assert.equal(button.getAttribute('aria-pressed'), 'false');
+
+  // Standalone eyedropper: paints the whole room from a sampled 3D furniture colour.
+  app.viewer.pickSurfaceColor = () => '#c8bfb2';
+  const sampleButton = document.querySelector<HTMLButtonElement>('[data-paint-sample]')!;
+  sampleButton.click();
+  assert.equal(sampleButton.getAttribute('aria-pressed'), 'true');
+  click(0);
+  assert.equal(sampleButton.getAttribute('aria-pressed'), 'false');
+  assert.equal(level.rooms[0].wallColor, '#c8bfb2');
+  assert.equal(paintedProject(stored).levels[0].rooms[0].wallColor, '#c8bfb2');
 });
 
 test('the room card presses the current paint and updates without replacing the picker', () => {
