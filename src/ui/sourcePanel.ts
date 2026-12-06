@@ -13,7 +13,7 @@ export function areaGap(room: Room, reconstructed: number): number | undefined {
 
 /** « équivalent » rather than a noisy figure when the gap fits within the tolerance. */
 export function gapLabel(gap: number | undefined): string {
-  if (gap === undefined) return '—';
+  if (gap === undefined) return '-';
   if (Math.abs(gap) <= AREA_GAP_TOLERANCE) return 'équivalent';
   return `${gap > 0 ? '+' : '−'}${area(Math.abs(gap))}`;
 }
@@ -32,7 +32,7 @@ function areaTableHtml(level: Level): string {
       if (!compared) return `<tr><td>${esc(room.name)}</td><td>${reconstructed}</td></tr>`;
       const gap = areaGap(room, measured);
       const differs = gap !== undefined && Math.abs(gap) > AREA_GAP_TOLERANCE;
-      const declared = room.planArea === undefined ? '—' : area(room.planArea);
+      const declared = room.planArea === undefined ? '-' : area(room.planArea);
       return `<tr><td>${esc(room.name)}</td><td>${declared}</td><td>${reconstructed}</td><td class="area-gap${differs ? ' differs' : ''}">${gapLabel(gap)}</td></tr>`;
     })
     .join('');

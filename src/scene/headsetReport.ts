@@ -73,7 +73,7 @@ export function headsetReportLines(summary: HeadsetFrameSummary, setup: HeadsetS
       ? `choisie par le casque · ${summary.measuredHz ?? '?'} Hz mesurés`
       : `demandée ${setup.requestedHz} Hz · retenue ${setup.retainedHz ?? setup.requestedHz} Hz`;
   return [
-    '[casque] MyBob — rapport de la visite au casque',
+    '[casque] MyBob - rapport de la visite au casque',
     summary.frames
       ? `  images      ${summary.frames} images en ${decimal(summary.durationMs / 1000)} s · médiane ${decimal(summary.median)} ms · p95 ${decimal(summary.p95)} ms`
       : '  images      aucune image mesurée : la session s’est arrêtée pendant le chargement',

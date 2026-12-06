@@ -170,8 +170,8 @@ export function sceneLabelsHtml(level: Level, selectedId: string | undefined): s
 }
 
 /**
- * « Peinture des murs » of the room card: suggested paints, any other colour through the
- * native picker, and « Retirer » back to plain plaster. The current colour is pressed.
+ * « Peinture des murs » of the room card: suggested paints, a dynamic swatch when an
+ * off-palette colour is sampled or loaded, and « Retirer » back to plain plaster.
  */
 export function roomPaintHtml(room: Room): string {
   const current = room.wallColor?.toLowerCase();
@@ -180,22 +180,36 @@ export function roomPaintHtml(room: Room): string {
       `<button type="button" class="paint-swatch" data-paint="${color}" style="--swatch: ${color}" title="${esc(name)}" aria-label="${esc(name)}" aria-pressed="${current === color}"></button>`,
   ).join('');
   const custom = current !== undefined && !PAINT_PALETTE.some(({ color }) => color === current);
-  return `<div class="room-paint" role="group" aria-labelledby="room-paint-title"><div class="room-paint-head"><span id="room-paint-title">Peinture des murs</span><button type="button" class="btn text-button" data-variant="ghost" data-size="sm" data-paint-clear${current ? '' : ' hidden'}>Retirer</button></div><div class="room-paint-swatches">${swatches}<label class="paint-swatch paint-custom" title="Autre couleur" data-active="${custom}"><input type="color" data-paint-custom value="${current ?? '#eeede8'}" aria-label="Autre couleur"></label></div><div class="room-paint-actions"><button type="button" class="btn" data-variant="outline" data-size="sm" data-paint-brush aria-pressed="false">Peindre un mur</button><button type="button" class="btn" data-variant="outline" data-size="sm" data-paint-sample aria-pressed="false" title="Prélever la teinte réelle d’un mur ou d’un meuble en 3D">Prélever une teinte</button></div><p data-brush-hint hidden>Choisissez une teinte puis cliquez sur un mur de cette pièce. Échap ou clic droit pour terminer.</p></div>`;
+  const sampled = custom
+    ? `<button type="button" class="paint-swatch paint-sampled" data-paint="${esc(current)}" data-paint-sampled style="--swatch: ${esc(current)}" title="Teinte personnalisée (${esc(current)})" aria-label="Teinte personnalisée (${esc(current)})" aria-pressed="true"></button>`
+    : `<button type="button" class="paint-swatch paint-sampled" data-paint-sampled aria-pressed="false" hidden></button>`;
+  return `<div class="room-paint" role="group" aria-labelledby="room-paint-title"><div class="room-paint-head"><span id="room-paint-title">Peinture des murs</span><button type="button" class="btn text-button" data-variant="ghost" data-size="sm" data-paint-clear${current ? '' : ' hidden'}>Retirer</button></div><div class="room-paint-swatches">${swatches}${sampled}</div><div class="room-paint-actions"><button type="button" class="btn" data-variant="outline" data-size="sm" data-paint-brush aria-pressed="false">Peindre un mur</button><button type="button" class="btn" data-variant="outline" data-size="sm" data-paint-sample aria-pressed="false" title="Prélever la teinte réelle d’un mur ou d’un meuble en 3D">Prélever une teinte</button></div><p data-brush-hint hidden>Choisissez une teinte puis cliquez sur un mur de cette pièce. Échap ou clic droit pour terminer.</p></div>`;
 }
 
-/** Updates the paint controls in place: the native colour input is never replaced. */
+/** Updates the paint controls in place, showing the sampled swatch only for off-palette colours. */
 export function syncRoomPaint(host: ParentNode, color: string | undefined) {
   const current = color?.toLowerCase();
+  const custom = current !== undefined && !PAINT_PALETTE.some((paint) => paint.color === current);
+  const sampled = host.querySelector<HTMLButtonElement>('[data-paint-sampled]');
+  if (sampled) {
+    sampled.hidden = !custom;
+    if (custom) {
+      const label = `Teinte personnalisée (${current})`;
+      sampled.dataset.paint = current;
+      sampled.style.setProperty('--swatch', current);
+      sampled.title = label;
+      sampled.setAttribute('aria-label', label);
+    } else {
+      delete sampled.dataset.paint;
+      sampled.style.removeProperty('--swatch');
+      sampled.removeAttribute('title');
+      sampled.removeAttribute('aria-label');
+      sampled.setAttribute('aria-pressed', 'false');
+    }
+  }
   host.querySelectorAll<HTMLElement>('[data-paint]').forEach((swatch) => {
     swatch.setAttribute('aria-pressed', String(swatch.dataset.paint === current));
   });
-  const custom = host.querySelector<HTMLElement>('.paint-custom');
-  custom?.setAttribute(
-    'data-active',
-    String(current !== undefined && !PAINT_PALETTE.some((paint) => paint.color === current)),
-  );
-  const input = host.querySelector<HTMLInputElement>('[data-paint-custom]');
-  if (input && current && input.value !== current) input.value = current;
   const clear = host.querySelector<HTMLElement>('[data-paint-clear]');
   if (clear) clear.hidden = !current;
 }

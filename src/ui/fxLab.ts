@@ -42,7 +42,7 @@ function panel(title: string): HTMLElement {
 }
 
 export function mountFxLab(viewer: HouseViewer): void {
-  const box = panel('Banc d’essai — visite');
+  const box = panel('Banc d’essai - visite');
 
   const tierRow = document.createElement('label');
   tierRow.style.cssText = 'display:flex;gap:6px;align-items:center;margin-top:4px';

@@ -142,11 +142,11 @@ test('door swing warning names both rooms, the furniture side first', () => {
   const door = { id: 'pass', kind: 'door' as const, offset: 2, width: 0.9, height: 2.1 };
   level.walls[4].openings = [{ ...door, hinge: 'start', swing: 1 }];
   assert.deepEqual(swingMessages(level, [3.4, 2.6]), [
-    'Gêne le débattement de la porte « Est » – « Ouest ».',
+    'Gêne le débattement de la porte « Est » - « Ouest ».',
   ]);
   level.walls[4].openings = [{ ...door, hinge: 'start', swing: -1 }];
   assert.deepEqual(swingMessages(level, [2.6, 2.6]), [
-    'Gêne le débattement de la porte « Ouest » – « Est ».',
+    'Gêne le débattement de la porte « Ouest » - « Est ».',
   ]);
 });
 

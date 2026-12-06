@@ -150,7 +150,7 @@ export function diagnosticLines(snapshot: DiagnosticSnapshot): string[] {
   const view = snapshot.view;
   const mode = viewLabel(view.mode, view.exterior);
   return [
-    '[diag] MyBob — rapport de performance',
+    '[diag] MyBob - rapport de performance',
     `  moteur      ${snapshot.engine} · ${snapshot.gpu} · carte ${GPU_CLASS_LABELS[snapshot.gpuClass]}`,
     view.idle
       ? '  cadence     au repos, image figée · bougez la vue pendant la mesure'

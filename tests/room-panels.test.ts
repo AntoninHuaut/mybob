@@ -5,6 +5,7 @@ import { exportSceneImage } from '../src/ui/imageExport';
 import {
   areaTotals,
   roomDetailHtml,
+  roomPaintHtml,
   roomRowsHtml,
   roomSummaryHtml,
   sceneLabelsHtml,
@@ -270,4 +271,20 @@ test('exterior PNG export labels the header Extérieur and skips interior room l
   t.mock.timers.tick(1000);
   assert.ok(texts.some((text) => text.includes('Extérieur')));
   assert.ok(!texts.some((text) => text.includes('sejour')));
+});
+
+test('roomPaintHtml keeps palette swatches and actions without a native color input', () => {
+  const plain = roomPaintHtml(room('sejour', 'living'));
+  assert.doesNotMatch(plain, /type="color"|data-paint-custom/);
+  assert.equal([...plain.matchAll(/class="paint-swatch"/g)].length, 8);
+  assert.match(plain, /data-paint-brush/);
+  assert.match(plain, /data-paint-sample/);
+  assert.match(plain, /data-paint-clear/);
+  assert.match(plain, /class="paint-swatch paint-sampled"[^>]*hidden/);
+
+  const custom = roomPaintHtml({ ...room('sejour', 'living'), wallColor: '#123456' });
+  assert.match(
+    custom,
+    /<button type="button" class="paint-swatch paint-sampled" data-paint="#123456" data-paint-sampled style="--swatch: #123456" title="Teinte personnalisée \(#123456\)" aria-label="Teinte personnalisée \(#123456\)" aria-pressed="true"><\/button>/,
+  );
 });

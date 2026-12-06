@@ -40,7 +40,7 @@ test('the report gives frame times, missed frames, rates, scale, foveation and G
   for (let i = 0; i < 99; i++) stats.record(1000 / 72, 72);
   stats.record(40, 72);
   const lines = headsetReportLines(stats.summary(), quest);
-  assert.equal(lines[0], '[casque] MyBob — rapport de la visite au casque');
+  assert.equal(lines[0], '[casque] MyBob - rapport de la visite au casque');
   assert.match(lines[1], /100 images en 1,4 s · médiane 13,9 ms · p95 13,9 ms/);
   assert.match(lines[2], /1 % des images ont manqué au moins un rafraîchissement/);
   assert.match(lines[3], /demandée 90 Hz · retenue 72 Hz/);

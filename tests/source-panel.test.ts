@@ -51,7 +51,7 @@ test('the gap compares the reconstructed area with the one stated on the plan', 
 });
 
 test('a gap within tolerance reads « équivalent » rather than a noisy figure', () => {
-  assert.equal(gapLabel(undefined), '—');
+  assert.equal(gapLabel(undefined), '-');
   assert.equal(gapLabel(0), 'équivalent');
   assert.equal(gapLabel(0.1), 'équivalent');
   assert.equal(gapLabel(-0.1), 'équivalent');
@@ -82,6 +82,15 @@ test('the Écart column appears as soon as a room states its area on the plan', 
   const bare = sourceDialogHtml(project([room('Espace de vie')]), level([room('Espace de vie')]));
   assert.doesNotMatch(bare, /<th>Écart<\/th>/);
   assert.match(bare, /n’annonce pas de surface au plan/);
+
+  const partial = sourceDialogHtml(
+    project([room('Espace de vie', 12), room('Couloir')]),
+    level([room('Espace de vie', 12), room('Couloir')]),
+  );
+  assert.match(
+    partial,
+    /<td>Couloir<\/td><td>-<\/td><td>12,00 m²<\/td><td class="area-gap">-<\/td>/,
+  );
 });
 
 test('a significant gap is flagged in its cell', () => {

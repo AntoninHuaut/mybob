@@ -12,7 +12,7 @@ export function wallFacePaint(room: Room, wallId: string, side: WallFacePaint['s
   );
 }
 
-/** Suggested paints of the room card; any other colour stays available through the picker. */
+/** Suggested paints of the room card; any other colour can be sampled in 3D or loaded from a project. */
 export const PAINT_PALETTE: readonly { color: string; name: string }[] = [
   { color: '#e8dfcf', name: 'Lin' },
   { color: '#d9d4c7', name: 'Gris perle' },

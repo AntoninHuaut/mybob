@@ -85,7 +85,7 @@ export function loadProject(
     if (!projectSelect.querySelector(`option[value="${CSS.escape(p.id)}"]`)) {
       const option = document.createElement('option');
       option.value = p.id;
-      option.textContent = `${p.name} — reçu`;
+      option.textContent = `${p.name} - reçu`;
       projectSelect.append(option);
     }
   } else {

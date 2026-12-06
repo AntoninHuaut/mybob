@@ -45,7 +45,7 @@ test('a compact bar moves each label to title and aria-label, a wide one restore
   setEditBarCompact(bar, true);
   assert.ok(bar.classList.contains('compact'));
   assert.equal(wall.getAttribute('aria-label'), 'Murs');
-  assert.match(wall.title, /^Murs/);
+  assert.equal(wall.title, `Murs - ${wideTitle}`);
   assert.match(wall.title, /\(M\)/);
   assert.equal(flue.getAttribute('aria-label'), 'Conduit');
   // A button that already names itself keeps its own accessible name.
