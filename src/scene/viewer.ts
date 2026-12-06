@@ -1738,7 +1738,8 @@ export class HouseViewer {
     if (!this.scene || !this.orbit) return;
     // The maison fermée toggle keeps occlusion on, so the occlusion flip no longer
     // reveals the view switch: signal it explicitly to drop the stale TAA history.
-    const switched = this.lastSeenExteriorView !== undefined && this.exteriorView !== this.lastSeenExteriorView;
+    const switched =
+      this.lastSeenExteriorView !== undefined && this.exteriorView !== this.lastSeenExteriorView;
     this.lastSeenExteriorView = this.exteriorView;
     this.viewEffects?.updateOrbit(this.mode === 'overview', this.orbit, {
       occlusion: this.hardwareRenderer,
