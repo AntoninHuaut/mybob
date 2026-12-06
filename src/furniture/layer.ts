@@ -831,9 +831,23 @@ export class FurnitureLayer {
         // One straight recessed base per run, including under tall columns.
         // Recess all edges so an exposed island has no floating underside either.
         const recess = Math.min(0.04, k.runDepth / 4, placement.length / 4);
+        const prevTurn = index > 0 ? k.runs[index - 1].turn : undefined;
         // The corner square belongs to the previous run: drawn twice, its surfaces would flicker.
-        const corner =
-          index > 0 && k.runs[index - 1].turn ? Math.min(k.runDepth, placement.length) : 0;
+        const corner = prevTurn ? Math.min(k.runDepth, placement.length) : 0;
+        const prevHasCornerColumn =
+          prevTurn === 'right' &&
+          k.wallUnits !== undefined &&
+          k.slots.some(
+            (slot) =>
+              slot.run === index - 1 &&
+              (slot.kind === 'oven' || slot.kind === 'fridge') &&
+              slot.offset + slot.width > k.runs[index - 1].length - k.wallUnits!.depth + 1e-6,
+          );
+        // Wall units are shallower than base cabinets, so after an inside turn they meet at wall-unit depth.
+        const wallCorner =
+          prevTurn === 'right' && k.wallUnits && !prevHasCornerColumn
+            ? Math.min(k.wallUnits.depth, placement.length)
+            : corner;
         // After a corner the plinth starts inside the previous one, so no gap opens at the turn.
         const plinthStart = corner ? corner - 2 * recess : recess;
         box(
@@ -846,14 +860,24 @@ export class FurnitureLayer {
           roles.main,
           run,
         );
-        let start = corner;
+        let baseStart = corner;
+        let wallStart = wallCorner;
         for (const column of [...columns, { offset: placement.length, width: 0 }]) {
-          const length = column.offset - start;
-          if (length > 0) {
-            part(start, length, plinthHeight, worktopTop - 0.04 - plinthHeight, k.runDepth);
-            part(start, length, worktopTop - 0.04, 0.04, k.runDepth, top);
-            if (k.wallUnits)
-              part(start, length, k.wallUnits.bottom, k.wallUnits.height, k.wallUnits.depth);
+          const baseLength = column.offset - baseStart;
+          if (baseLength > 0) {
+            part(baseStart, baseLength, plinthHeight, worktopTop - 0.04 - plinthHeight, k.runDepth);
+            part(baseStart, baseLength, worktopTop - 0.04, 0.04, k.runDepth, top);
+          }
+          if (k.wallUnits) {
+            const wallLength = column.offset - wallStart;
+            if (wallLength > 0)
+              part(
+                wallStart,
+                wallLength,
+                k.wallUnits.bottom,
+                k.wallUnits.height,
+                k.wallUnits.depth,
+              );
           }
           if (column.width > 0) {
             if ('kind' in column && column.kind === 'oven') {
@@ -896,7 +920,8 @@ export class FurnitureLayer {
               front(column.offset, column.width, bottom, h - bottom);
             } else part(column.offset, column.width, plinthHeight, h - plinthHeight, k.runDepth);
           }
-          start = column.offset + column.width;
+          baseStart = Math.max(baseStart, column.offset + column.width);
+          wallStart = Math.max(wallStart, column.offset + column.width);
         }
         for (const slot of slots) {
           if (slot.kind !== 'sink' && slot.kind !== 'hob') continue;
