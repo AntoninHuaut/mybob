@@ -114,7 +114,7 @@ export function loadProject(
   setMode('overview');
   // Changing level keeps the view: maison fermée, Plan, or a visit from the new level's
   // start (Vue 3D if no free point is found there).
-  if (keep?.exterior && p.site) viewer.setExteriorView(true);
+  if (keep?.exterior) viewer.setExteriorView(true);
   else if (keep && keep.mode !== 'overview') setMode(keep.mode);
   syncSelection();
   if (!received) {

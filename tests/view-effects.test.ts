@@ -902,3 +902,24 @@ test('software renderers gate off orbit TAA, occlusion and FXAA so canvas MSAA r
     engine.dispose();
   }
 });
+
+test('a Vue 3D <-> maison fermée switch resets the TAA history even when occlusion stays on', () => {
+  const { engine, scene, effects, screen } = setup();
+  const resets: number[] = [];
+  (screen as unknown as { resetViewHistory(): void }).resetViewHistory = () => void resets.push(1);
+  try {
+    effects.updateOrbit(true, screen, { occlusion: true });
+    assert.equal(resets.length, 0, 'a first view owns no history to drop');
+    effects.updateOrbit(true, screen, { occlusion: true, viewSwitched: true });
+    assert.equal(resets.length, 1, 'the switched view drops the stale history');
+    effects.updateOrbit(true, screen, { occlusion: true, viewSwitched: false });
+    assert.equal(resets.length, 1, 'a stable view keeps its history');
+    // The occlusion flip alone still resets: entering a view with the effect off and back.
+    effects.updateOrbit(true, screen, { occlusion: false });
+    assert.equal(resets.length, 2, 'the occlusion flip still resets the history');
+  } finally {
+    effects.dispose();
+    scene.dispose();
+    engine.dispose();
+  }
+});
