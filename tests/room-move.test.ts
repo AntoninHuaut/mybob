@@ -181,3 +181,34 @@ test('moveFurnitureBetweenLevels moves a linked set rigidly to another level and
   assert.ok(pointInPolygon(ma.position, living.polygon));
   assert.ok(Math.abs(mb.position[1] - ma.position[1] - 0.5) < 1e-9);
 });
+
+test('same-level room move keeps sectionId; cross-level move matches section name case-insensitively or clears it', () => {
+  const sourceSections = [
+    { id: 'src-salon', name: 'Salon' },
+    { id: 'src-bureau', name: 'Bureau' },
+  ];
+  const targetSections = [{ id: 'dst-salon', name: ' salon ' }];
+
+  const a = cabinet({ id: 'a', position: [4, 3], sectionId: 'src-salon' });
+  const sameLevel = moveFurnitureToRoom([a], level, 'a', bathroom.id);
+  assert.ok(sameLevel.ok, sameLevel.ok ? '' : sameLevel.reason);
+  assert.equal(sameLevel.items[0].sectionId, 'src-salon');
+
+  const upstairs = { ...level, id: 'etage-1', name: 'Étage 1', elevation: 3 };
+  const b = cabinet({ id: 'b', position: [4, 3], groupId: 'g', sectionId: 'src-salon' });
+  const c = cabinet({ id: 'c', position: [4, 3.5], groupId: 'g', sectionId: 'src-bureau' });
+  const cross = moveFurnitureBetweenLevels(
+    [b, c],
+    [],
+    upstairs,
+    'b',
+    living.id,
+    sourceSections,
+    targetSections,
+  );
+  assert.ok(cross.ok, cross.ok ? '' : cross.reason);
+  const movedB = cross.targetItems.find((item) => item.id === 'b')!;
+  const movedC = cross.targetItems.find((item) => item.id === 'c')!;
+  assert.equal(movedB.sectionId, 'dst-salon');
+  assert.equal(movedC.sectionId, undefined);
+});

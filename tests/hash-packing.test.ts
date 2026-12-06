@@ -43,14 +43,21 @@ const readPlan = (path: string): HouseProject =>
 /** Varied furniture family: L sofa, cornered wardrobe, shower panel, television, link. */
 function planFurnishing(project: HouseProject): VariantBook {
   const levelIds = project.levels.map((level) => level.id);
-  const groups = validateFurnitureList([
-    createFurniture({ kind: 'sofa', sofa: { shape: 'corner' } }),
-    createFurniture({ kind: 'table' }),
-    createFurniture({ kind: 'dressing' }),
-    createFurniture({ kind: 'shower' }),
-    createFurniture({ kind: 'tv' }),
-    createFurniture({ kind: 'chair', elevation: 0.45 }),
-  ]);
+  const sections = [
+    { id: 'sec-salon', name: 'Salon' },
+    { id: 'sec-repas', name: 'Salle à manger' },
+  ];
+  const groups = validateFurnitureList(
+    [
+      createFurniture({ kind: 'sofa', sofa: { shape: 'corner' }, sectionId: 'sec-salon' }),
+      createFurniture({ kind: 'table', sectionId: 'sec-repas' }),
+      createFurniture({ kind: 'dressing' }),
+      createFurniture({ kind: 'shower' }),
+      createFurniture({ kind: 'tv', sectionId: 'sec-salon' }),
+      createFurniture({ kind: 'chair', elevation: 0.45 }),
+    ],
+    sections,
+  );
   const linked = groups.slice(0, 2).map((item) => ({ ...item, groupId: 'groupe-lien' }));
   const items = [...linked, ...groups.slice(2)];
   const shifted = items.map((item, index): FurnitureItem => ({
@@ -64,6 +71,9 @@ function planFurnishing(project: HouseProject): VariantBook {
     levels: Object.fromEntries(
       levelIds.map((id, index): [string, FurnitureItem[]] => [id, index % 2 === 0 ? list : []]),
     ),
+    sections: Object.fromEntries(
+      levelIds.filter((_, index) => index % 2 === 0).map((id) => [id, structuredClone(sections)]),
+    ),
   });
   const option: LayoutVariant = {
     id: 'option',
@@ -74,6 +84,7 @@ function planFurnishing(project: HouseProject): VariantBook {
         index % 2 === 1 ? shifted : shifted.slice(0, 3),
       ]),
     ),
+    sections: Object.fromEntries(levelIds.map((id) => [id, structuredClone(sections)])),
   };
   return validateVariantBook(
     { version: 1, activeId: 'initial', variants: [variant(items), option] },
@@ -139,7 +150,7 @@ function renumberLikePack(doc: ShareDocument): ShareDocument {
     flue.levelId = levelIdMap.get(flue.levelId) ?? flue.levelId;
   });
   if (clone.furnishing) {
-    const rename = (items: FurnitureItem[]) => {
+    const rename = (items: FurnitureItem[], sectionIdMap: Map<string, string>) => {
       const groups = new Map<string, number>();
       items.forEach((item, index) => {
         if (item.groupId !== undefined && !groups.has(item.groupId))
@@ -149,13 +160,34 @@ function renumberLikePack(doc: ShareDocument): ShareDocument {
         item.id = `meuble-${index}`;
         item.groupId =
           item.groupId === undefined ? undefined : `groupe-${groups.get(item.groupId)}`;
+        if (item.sectionId !== undefined)
+          item.sectionId = sectionIdMap.get(item.sectionId) ?? item.sectionId;
       });
     };
     const book = clone.furnishing.variants;
     book.variants.forEach((variant) => {
-      Object.values(variant.levels).forEach(rename);
+      const nextSections: NonNullable<LayoutVariant['sections']> = {};
+      const perLevelMap = new Map<string, Map<string, string>>();
+      for (const [oldLevelId, list] of Object.entries(variant.sections ?? {})) {
+        const mappedLevelId = levelIdMap.get(oldLevelId) ?? oldLevelId;
+        const map = new Map<string, string>();
+        perLevelMap.set(mappedLevelId, map);
+        if (list.length) {
+          nextSections[mappedLevelId] = list.map((section, s) => {
+            const nextId = `section-${s}`;
+            map.set(section.id, nextId);
+            return { ...section, id: nextId };
+          });
+        }
+      }
+      if (Object.keys(nextSections).length) variant.sections = nextSections;
+      else delete variant.sections;
       variant.levels = Object.fromEntries(
-        Object.entries(variant.levels).map(([id, items]) => [levelIdMap.get(id) ?? id, items]),
+        Object.entries(variant.levels).map(([id, items]) => {
+          const mappedLevelId = levelIdMap.get(id) ?? id;
+          rename(items, perLevelMap.get(mappedLevelId) ?? new Map());
+          return [mappedLevelId, items];
+        }),
       );
     });
   }
@@ -850,4 +882,62 @@ test('flues survive share links on multi-level projects with custom level ids', 
   );
   // Owner opening their own link sees no false divergence despite custom local ids.
   assert.ok(samePackedState(packShareDocument(project as ShareDocument), decoded.packed));
+});
+
+test('ordered furniture sections and item sectionId round-trip cleanly with identical bytes', async () => {
+  const project = readPlan('public/projects/studio-demo.json');
+  const levelId = project.levels[0].id;
+  const sections = [
+    { id: 'uuid-sec-b', name: 'Coin nuit' },
+    { id: 'uuid-sec-a', name: 'Salon' },
+    { id: 'uuid-sec-empty', name: 'À prévoir' },
+  ];
+  const items = validateFurnitureList(
+    [
+      createFurniture({ id: 'a', kind: 'sofa', sectionId: 'uuid-sec-a' }),
+      createFurniture({ id: 'b', kind: 'bed', sectionId: 'uuid-sec-b' }),
+      createFurniture({ id: 'c', kind: 'table' }),
+    ],
+    sections,
+  );
+  const book = validateVariantBook(
+    {
+      version: 1,
+      activeId: 'initial',
+      variants: [
+        {
+          id: 'initial',
+          name: 'Aménagement initial',
+          levels: Object.fromEntries(
+            project.levels.map((l) => [l.id, l.id === levelId ? items : []]),
+          ),
+          sections: { [levelId]: sections },
+        },
+      ],
+    },
+    project.levels.map((l) => l.id),
+  );
+  const doc = shareDocument(project, book);
+  const hash = await encodeShareLinkHash(doc);
+  const decoded = await decodeShareLinkHash(hash);
+  const outBook = validateVariantBook(
+    decoded.document.furnishing?.variants,
+    decoded.document.levels.map((l) => l.id),
+  );
+  const unpackedLevelId = decoded.document.levels[0].id;
+  assert.deepEqual(outBook.variants[0].sections?.[unpackedLevelId], [
+    { id: 'section-0', name: 'Coin nuit' },
+    { id: 'section-1', name: 'Salon' },
+    { id: 'section-2', name: 'À prévoir' },
+  ]);
+  assert.deepEqual(
+    outBook.variants[0].levels[unpackedLevelId].map((item) => item.sectionId),
+    ['section-1', 'section-0', undefined],
+  );
+  assert.ok(samePackedState(packShareDocument(doc), decoded.packed));
+  assert.ok(samePackedState(packShareDocument(decoded.document), decoded.packed));
+
+  const badDoc = structuredClone(doc);
+  badDoc.furnishing!.variants.variants[0].levels[levelId][0].sectionId = 'dangling';
+  assert.throws(() => packShareDocument(badDoc), LinkPackError);
 });

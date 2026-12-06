@@ -186,3 +186,39 @@ test('discarding a staged delete or duplicate leaves the original layout and his
   assert.equal(history.canUndo, false);
   assert.deepEqual(source, before);
 });
+
+test('draft stages new sections and section assignments atomically, inherits section on duplicate/TV, and allows locked section edits', () => {
+  const sections = [{ id: 'sec-salon', name: 'Salon' }];
+  const s = { ...stand(), sectionId: 'sec-salon', locked: true };
+  const source = [s];
+  const history = new FurnitureHistory(source, sections);
+  const draft = new FurnitureEditorDraft(source, level, 'stand', sections);
+
+  // Adding a TV inherits stand.sectionId.
+  draft.addTelevision();
+  assert.equal(draft.selected!.kind, 'tv');
+  assert.equal(draft.selected!.sectionId, 'sec-salon');
+
+  // Duplicating inherits selected.sectionId.
+  draft.duplicate();
+  assert.equal(draft.selected!.sectionId, 'sec-salon');
+
+  // Locked item can still change section or create a new section inside the draft.
+  const lockedDraft = new FurnitureEditorDraft(source, level, 'stand', sections);
+  const created = lockedDraft.addSection('Coin multimédia');
+  lockedDraft.update({ ...lockedDraft.selected!, sectionId: created.id });
+  assert.equal(lockedDraft.selected!.sectionId, created.id);
+  assert.equal(lockedDraft.sections.length, 2);
+
+  // Uncommitted draft leaves original items/sections untouched.
+  assert.deepEqual(history.sections, sections);
+  assert.equal(history.items[0].sectionId, 'sec-salon');
+
+  // Committing draft commits both items and sections in 1 undo step.
+  history.commit(lockedDraft.items, lockedDraft.sections);
+  assert.equal(history.sections.length, 2);
+  assert.equal(history.items[0].sectionId, created.id);
+  history.undo();
+  assert.deepEqual(history.sections, sections);
+  assert.equal(history.items[0].sectionId, 'sec-salon');
+});

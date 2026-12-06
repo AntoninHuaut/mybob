@@ -2,9 +2,12 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   createFurniture,
+  createFurnitureSection,
+  deleteFurnitureSection,
   footprint,
   FurnitureHistory,
   validateFurnitureList,
+  validateSectionList,
 } from '../src/furniture/model';
 import {
   checkFurniture,
@@ -482,4 +485,93 @@ test('window proximity inspects 3D kitchen volumes and ignores counters flush at
       .length,
     1,
   );
+});
+
+test('validateSectionList enforces 30 sections, 1-60 char trimmed names, and unique id/name', () => {
+  assert.deepEqual(validateSectionList([]), []);
+  assert.deepEqual(validateSectionList([{ id: 's1', name: '  Coin repas  ' }]), [
+    { id: 's1', name: 'Coin repas' },
+  ]);
+  const thirty = Array.from({ length: 30 }, (_, i) => ({ id: `s-${i}`, name: `Section ${i + 1}` }));
+  assert.equal(validateSectionList(thirty).length, 30);
+  assert.throws(
+    () => validateSectionList([...thirty, { id: 's-30', name: 'Section 31' }]),
+    /30 sections/,
+  );
+  assert.throws(() => validateSectionList([{ id: '', name: 'Salon' }]));
+  assert.throws(() => validateSectionList([{ id: 'a'.repeat(101), name: 'Salon' }]));
+  assert.throws(() =>
+    validateSectionList([
+      { id: 's1', name: 'Salon' },
+      { id: 's1', name: 'Bureau' },
+    ]),
+  );
+  assert.throws(() => validateSectionList([{ id: 's1', name: '   ' }]), /1 à 60/);
+  assert.throws(() => validateSectionList([{ id: 's1', name: 'a'.repeat(61) }]), /1 à 60/);
+  assert.throws(() =>
+    validateSectionList([
+      { id: 's1', name: 'Salon' },
+      { id: 's2', name: ' salon ' },
+    ]),
+  );
+});
+
+test('validateFurnitureList validates sectionId format and rejects dangling section references', () => {
+  const sections = validateSectionList([{ id: 'sec-1', name: 'Salon' }]);
+  const sofa = createFurniture({ id: 'sofa', kind: 'sofa', sectionId: 'sec-1' });
+  assert.equal(validateFurnitureList([sofa], sections)[0].sectionId, 'sec-1');
+  assert.throws(() => validateFurnitureList([{ ...sofa, sectionId: '' }]));
+  assert.throws(() => validateFurnitureList([{ ...sofa, sectionId: 'a'.repeat(101) }]));
+  assert.throws(
+    () => validateFurnitureList([{ ...sofa, sectionId: 'missing' }], sections),
+    /section introuvable/,
+  );
+  assert.equal(
+    validateFurnitureList([createFurniture({ id: 'plain' })], sections)[0].sectionId,
+    undefined,
+  );
+});
+
+test('FurnitureHistory tracks items and sections atomically and deleting a section ungroups without deleting furniture', () => {
+  const sofa = createFurniture({ id: 'sofa', kind: 'sofa', position: [3, 2] });
+  const table = createFurniture({ id: 'table', kind: 'table', position: [1, 1] });
+  const history = new FurnitureHistory([sofa, table], []);
+  const s1 = createFurnitureSection('Salon', history.sections);
+  const s2 = createFurnitureSection('Salle à manger', [s1]);
+  history.commit(
+    [
+      { ...sofa, sectionId: s1.id },
+      { ...table, sectionId: s2.id },
+    ],
+    [s1, s2],
+  );
+  assert.equal(history.sections.length, 2);
+  // Subsequent item-only commit preserves sections.
+  history.commit([
+    { ...sofa, sectionId: s1.id, locked: true },
+    { ...table, sectionId: s2.id },
+  ]);
+  assert.equal(history.sections.length, 2);
+  // Deleting a section ungroups its items in 1 undo step without deleting furniture.
+  const deleted = deleteFurnitureSection(history.items, history.sections, s1.id);
+  history.commit(deleted.items, deleted.sections);
+  assert.equal(history.sections.length, 1);
+  assert.equal(history.items.length, 2);
+  assert.equal(history.items.find((i) => i.id === 'sofa')!.sectionId, undefined);
+  assert.equal(history.items.find((i) => i.id === 'table')!.sectionId, s2.id);
+
+  assert.equal(history.undo(), true);
+  assert.equal(history.sections.length, 2);
+  assert.equal(history.items.find((i) => i.id === 'sofa')!.sectionId, s1.id);
+  assert.equal(history.redo(), true);
+  assert.equal(history.sections.length, 1);
+  assert.equal(history.items.find((i) => i.id === 'sofa')!.sectionId, undefined);
+
+  const leakedSections = history.sections;
+  leakedSections[0].name = 'Mutated';
+  assert.equal(history.sections[0].name, 'Salle à manger');
+
+  history.reset([sofa], []);
+  assert.deepEqual(history.sections, []);
+  assert.equal(history.canUndo, false);
 });

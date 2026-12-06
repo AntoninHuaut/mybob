@@ -51,6 +51,7 @@ export function chairsAroundTable(
         ...chair,
         id: undefined,
         name: `Chaise ${next.filter((item) => item.kind === 'chair').length + 1}`,
+        sectionId: table.sectionId,
         position,
         rotation: table.rotation + [0, Math.PI, Math.PI / 2, -Math.PI / 2][side],
       });

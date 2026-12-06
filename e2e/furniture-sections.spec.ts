@@ -1,0 +1,113 @@
+import { expect, test } from '@playwright/test';
+import { startupDone } from './startup';
+
+test('collapsible furniture sections work end-to-end on studio-demo', async ({ page }) => {
+  await page.goto('/');
+  await startupDone(page);
+
+  const dismissCard = page.locator('#start-card').getByRole('button', {
+    name: 'Masquer les premiers pas',
+  });
+  if (await dismissCard.isVisible()) await dismissCard.click();
+
+  const menu = page.locator('#toggle-sidebar');
+  if ((await menu.getAttribute('aria-expanded')) !== 'true') await menu.click();
+  await page.getByRole('tab', { name: /Meubles/ }).click();
+
+  const panel = page.locator('#furniture-panel');
+  await expect(panel.locator('.furniture-section')).toHaveCount(0);
+
+  // Create two sections via inline + Section form.
+  await panel.locator('[data-furniture-action="add-section"]').click();
+  const createInput = panel.locator('[data-section-create-form] input[name="sectionName"]');
+  await createInput.fill('Coin lecture');
+  await panel.locator('[data-section-create-form] button[type="submit"]').click();
+
+  await panel.locator('[data-furniture-action="add-section"]').click();
+  await createInput.fill('Espace repas');
+  await panel.locator('[data-section-create-form] button[type="submit"]').click();
+
+  await expect(panel.locator('.furniture-section')).toHaveCount(2);
+  await expect(panel.locator('.furniture-section-name')).toHaveText([
+    'Coin lecture',
+    'Espace repas',
+  ]);
+
+  // Collapse and expand the first section via its summary title.
+  const firstSection = panel.locator('.furniture-section').first();
+  await expect(firstSection).toHaveAttribute('open', '');
+  await firstSection.locator('.furniture-section-title').click();
+  await expect(firstSection).not.toHaveAttribute('open', '');
+  await firstSection.locator('.furniture-section-title').click();
+  await expect(firstSection).toHaveAttribute('open', '');
+
+  // Reorder with ↓ and verify it swaps order without collapsing the section.
+  await firstSection.locator('[data-section-action="move-down"]').click();
+  await expect(panel.locator('.furniture-section-name')).toHaveText([
+    'Espace repas',
+    'Coin lecture',
+  ]);
+  await expect(panel.locator('.furniture-section').nth(1)).toHaveAttribute('open', '');
+
+  // Quick-add (+) into "Espace repas" with a small ottoman so placement always succeeds.
+  const diningSection = panel.locator('.furniture-section').first();
+  await diningSection.locator('[data-section-action="add"]').click();
+  const addDialog = page.locator('dialog.furniture-dialog[open]');
+  await expect(addDialog).toBeVisible();
+  const diningId = await diningSection.getAttribute('data-section-id');
+  await expect(addDialog.locator('select[name="sectionId"]')).toHaveValue(diningId!);
+  await addDialog.locator('select[name="kind"]').selectOption('ottoman');
+  await addDialog.locator('input[name="name"]').fill('Pouf section');
+  await addDialog.locator('button[type="submit"]').click();
+  await expect(addDialog).toBeHidden();
+  await expect(diningSection.locator('.furniture-section-count')).toHaveText('1');
+
+  // Edit popup: "+ Nouvelle section…" + Annuler discards both section and assignment.
+  await diningSection.locator('[data-furniture-edit-id]').first().click();
+  const editDialog = page.locator('dialog.furniture-edit-dialog[open]');
+  await expect(editDialog).toBeVisible();
+  await editDialog.locator('select[name="sectionId"]').selectOption('__new__');
+  await editDialog.locator('input[name="newSectionName"]').fill('Brouillon annulé');
+  await editDialog.locator('[data-edit-close]').first().click();
+  await expect(editDialog).toBeHidden();
+  await expect(panel.locator('.furniture-section')).toHaveCount(2);
+  await expect(diningSection.locator('.furniture-section-count')).toHaveText('1');
+
+  // Edit popup: "+ Nouvelle section…" + Enregistrer commits both together.
+  await diningSection.locator('[data-furniture-edit-id]').first().click();
+  await expect(editDialog).toBeVisible();
+  await editDialog.locator('select[name="sectionId"]').selectOption('__new__');
+  await editDialog.locator('input[name="newSectionName"]').fill('Coin café');
+  await editDialog.locator('button[type="submit"]').click();
+  await expect(editDialog).toBeHidden();
+  await expect(panel.locator('.furniture-section-name')).toHaveText([
+    'Espace repas',
+    'Coin lecture',
+    'Coin café',
+  ]);
+  await expect(
+    panel.locator('.furniture-section').nth(2).locator('.furniture-section-count'),
+  ).toHaveText('1');
+
+  // Placement précis bulk assign moves two ticked pieces into "Coin lecture" in 1 undo step.
+  const arrangement = page.locator('#arrangement-panel .arrangement-panel');
+  await arrangement.locator('> summary').click();
+  const checkboxes = arrangement.locator('[data-arrangement-select]');
+  await checkboxes.nth(0).check();
+  await checkboxes.nth(1).check();
+  const readingId = await panel
+    .locator('.furniture-section')
+    .nth(1)
+    .getAttribute('data-section-id');
+  await arrangement.locator('[data-arrangement-section]').selectOption(readingId!);
+  await arrangement.locator('[data-assign-section]').click();
+  await expect(
+    panel.locator('.furniture-section').nth(1).locator('.furniture-section-count'),
+  ).toHaveText('2');
+
+  // One undo reverts the bulk section assignment.
+  await panel.locator('[data-furniture-action="undo"]').click();
+  await expect(
+    panel.locator('.furniture-section').nth(1).locator('.furniture-section-count'),
+  ).toHaveText('0');
+});

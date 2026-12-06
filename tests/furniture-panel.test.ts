@@ -11,7 +11,12 @@ import {
   HTMLButtonElement as DOMButton,
   HTMLDialogElement as DOMDialog,
 } from 'happy-dom';
-import { createFurniture, FURNITURE_PRESETS, type FurnitureItem } from '../src/furniture/model';
+import {
+  createFurniture,
+  FURNITURE_PRESETS,
+  type FurnitureItem,
+  type FurnitureSection,
+} from '../src/furniture/model';
 
 // Unit tests exercise the DOM controller; styles and WebGL are intentionally absent.
 registerHooks({
@@ -45,14 +50,17 @@ function setup(initialEditing = true, initialKind: FurnitureItem['kind'] = 'sofa
   const container = window.document.createElement('div');
   window.document.body.append(container);
   let items = [createFurniture({ kind: initialKind, id: 'sofa', position: [3, 3] })];
+  let sections: FurnitureSection[] = [];
   let selected: string | undefined = 'sofa';
   const added: FurnitureItem[] = [];
   let rejectUpdates = false;
   const applied: FurnitureItem[][] = [];
+  const appliedSections: FurnitureSection[][] = [];
   let checks: { itemId: string; severity: 'warning' | 'error'; message: string }[] = [];
   const dialogStates: boolean[] = [];
   const panel = new FurniturePanel(container as unknown as HTMLElement, {
     getItems: () => structuredClone(items),
+    getSections: () => structuredClone(sections),
     getSelectedId: () => selected,
     getLevel: () => ({
       id: 'test',
@@ -71,19 +79,29 @@ function setup(initialEditing = true, initialKind: FurnitureItem['kind'] = 'sofa
       spawn: { position: [3, 3], yaw: 0 },
     }),
     getAddPosition: () => [3, 3],
-    onAdd: (item) => {
+    onAdd: (item, _linkedTo, newSection) => {
+      if (newSection) sections = [...sections, structuredClone(newSection)];
       added.push(item);
+      items = [...items, structuredClone(item)];
     },
     onUpdate: (item) => {
       if (rejectUpdates) return false;
       items = items.map((old) => (old.id === item.id ? item : old));
       return undefined;
     },
-    onApplyDraft: (snapshot, id) => {
+    onApplyDraft: (snapshot, id, nextSections) => {
       if (rejectUpdates) return false;
       applied.push(structuredClone(snapshot));
+      appliedSections.push(structuredClone(nextSections));
       items = structuredClone(snapshot);
+      sections = structuredClone(nextSections);
       selected = id;
+      return true;
+    },
+    onCommitLayout: (nextItems, nextSections) => {
+      if (rejectUpdates) return false;
+      items = structuredClone(nextItems);
+      sections = structuredClone(nextSections);
       return true;
     },
     onDelete: () => {},
@@ -111,18 +129,23 @@ function setup(initialEditing = true, initialKind: FurnitureItem['kind'] = 'sofa
     editor,
     dialogStates,
     getItems: () => structuredClone(items),
+    getSections: () => structuredClone(sections),
     setRejectUpdates: (reject: boolean) => {
       rejectUpdates = reject;
     },
     panel,
     added,
     applied,
+    appliedSections,
     getSelectedId: () => selected,
     setChecks: (next: typeof checks) => {
       checks = next;
     },
     setItems: (next: FurnitureItem[]) => {
       items = structuredClone(next);
+    },
+    setSections: (next: FurnitureSection[]) => {
+      sections = structuredClone(next);
     },
     cleanup: () => {
       panel.dispose();
@@ -1258,9 +1281,175 @@ test('mutual overlaps collapse into one prioritized conflict row while keeping b
     const rows = details.querySelectorAll('.furniture-check');
     assert.equal(rows.length, 2);
     assert.ok(rows[0].classList.contains('error'));
-    assert.match(rows[0].textContent ?? '', /Table ↔ Canapé — Se chevauchent/);
+    assert.match(rows[0].textContent ?? '', /Table ↔ Canapé - Se chevauchent/);
+    assert.match(rows[1].textContent ?? '', /Canapé - Très proche d’un vitrage/);
     assert.ok(rows[1].classList.contains('warning'));
     assert.equal(container.querySelectorAll('.furniture-alert-dot').length, 2);
+  } finally {
+    cleanup();
+  }
+});
+
+test('panel renders flat list when no sections exist and supports inline + Section create, reorder, rename, quick-add, collapse persistence and delete', () => {
+  const { window, container, panel, getItems, getSections, setItems, setSections, added, cleanup } =
+    setup(false);
+  try {
+    // Flat list when 0 sections exist.
+    assert.equal(container.querySelectorAll('.furniture-section').length, 0);
+    assert.equal(container.querySelectorAll('.furniture-item').length, 1);
+
+    // Inline + Section create validates duplicate names and creates section.
+    container
+      .querySelector('[data-furniture-action="add-section"]')!
+      .dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+    const createForm = container.querySelector<DOMForm>('[data-section-create-form]')!;
+    (createForm.elements.namedItem('sectionName') as unknown as DOMInput).value = 'Salon';
+    createForm.reportValidity = () => true;
+    createForm.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
+    assert.equal(getSections().length, 1);
+    assert.equal(getSections()[0].name, 'Salon');
+
+    // Second section + assign items; ungrouped item renders before sections.
+    setSections([
+      { id: 's1', name: 'Salon' },
+      { id: 's2', name: 'Cuisine' },
+    ]);
+    setItems([
+      createFurniture({ id: 'ungrouped', name: 'Lampe', kind: 'custom', position: [1, 1] }),
+      createFurniture({
+        id: 'sofa',
+        name: 'Canapé',
+        kind: 'sofa',
+        position: [3, 3],
+        sectionId: 's1',
+      }),
+    ]);
+    panel.render();
+
+    const groups = container.querySelectorAll('.furniture-section');
+    assert.equal(groups.length, 2);
+    assert.equal(groups[0].querySelector('.furniture-section-name')!.textContent, 'Salon');
+    assert.equal(groups[0].querySelector('.furniture-section-count')!.textContent, '1');
+    assert.equal(groups[1].querySelector('.furniture-section-count')!.textContent, '0');
+    assert.match(groups[1].textContent ?? '', /Aucun meuble dans cette section/);
+    // Ungrouped block appears before the first <details class="furniture-section">.
+    const children = [...container.children];
+    const ungroupedIndex = children.findIndex((el) => el.classList.contains('furniture-items'));
+    const firstSectionIndex = children.findIndex((el) =>
+      el.classList.contains('furniture-section'),
+    );
+    assert.ok(ungroupedIndex >= 0 && ungroupedIndex < firstSectionIndex);
+
+    // Collapse first section and verify re-render preserves collapse state.
+    const firstDetails = groups[0] as unknown as DOMDetails;
+    firstDetails.open = false;
+    firstDetails.dispatchEvent(new window.Event('toggle'));
+    panel.render();
+    assert.equal(
+      (container.querySelectorAll('.furniture-section')[0] as unknown as DOMDetails).open,
+      false,
+    );
+
+    // Reorder down on s1 swaps order and does not toggle open state.
+    const moveUp = container.querySelector<DOMButton>(
+      '[data-section-id="s1"] [data-section-action="move-up"]',
+    )!;
+    const moveDown = container.querySelector<DOMButton>(
+      '[data-section-id="s1"] [data-section-action="move-down"]',
+    )!;
+    assert.equal(moveUp.disabled, true);
+    assert.equal(moveDown.disabled, false);
+    moveDown.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true }));
+    assert.deepEqual(
+      getSections().map((s) => s.id),
+      ['s2', 's1'],
+    );
+    assert.equal(
+      (container.querySelector('[data-section-id="s1"]') as unknown as DOMDetails).open,
+      false,
+    );
+
+    // Quick-add (+) opens Add popup with that section preselected.
+    container
+      .querySelector('[data-section-id="s2"] [data-section-action="add"]')!
+      .dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+    const addForm = window.document.querySelector<DOMForm>('#furniture-add-form')!;
+    assert.equal((addForm.elements.namedItem('sectionId') as unknown as DOMSelect).value, 's2');
+    addForm.reportValidity = () => true;
+    addForm.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
+    assert.equal(added.at(-1)!.sectionId, 's2');
+
+    // Rename s1 via inline pencil form.
+    container
+      .querySelector('[data-section-id="s1"] [data-section-action="rename"]')!
+      .dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+    const renameForm = container.querySelector<DOMForm>('[data-section-rename-form="s1"]')!;
+    (renameForm.elements.namedItem('sectionName') as unknown as DOMInput).value = 'Séjour';
+    renameForm.reportValidity = () => true;
+    renameForm.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
+    assert.equal(getSections().find((s) => s.id === 's1')!.name, 'Séjour');
+
+    // Delete s1 ungroups its items without deleting furniture.
+    container
+      .querySelector('[data-section-id="s1"] [data-section-action="delete"]')!
+      .dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+    assert.deepEqual(
+      getSections().map((s) => s.id),
+      ['s2'],
+    );
+    assert.equal(getItems().find((i) => i.id === 'sofa')!.sectionId, undefined);
+    assert.equal(
+      getItems().some((i) => i.id === 'sofa'),
+      true,
+    );
+  } finally {
+    cleanup();
+  }
+});
+
+test('edit popup section change and + Nouvelle section are transactional and work on locked furniture', () => {
+  const { window, editor, panel, getItems, getSections, setItems, setSections, cleanup } =
+    setup(false);
+  try {
+    setSections([{ id: 's1', name: 'Salon' }]);
+    setItems([
+      createFurniture({
+        id: 'sofa',
+        kind: 'sofa',
+        position: [3, 3],
+        locked: true,
+        sectionId: 's1',
+      }),
+    ]);
+    panel.openEdit('sofa');
+    const form = editor.querySelector<DOMForm>('form')!;
+    const select = form.elements.namedItem('sectionId') as unknown as DOMSelect;
+    assert.equal(select.disabled, false);
+
+    // Choose "+ Nouvelle section…" and cancel -> discards both section and assignment.
+    select.value = '__new__';
+    select.dispatchEvent(new window.Event('change', { bubbles: true }));
+    const newInput = form.elements.namedItem('newSectionName') as unknown as DOMInput;
+    assert.equal(newInput.disabled, false);
+    newInput.value = 'Coin lecture';
+    editor
+      .querySelector('[data-edit-close]')!
+      .dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+    assert.equal(getSections().length, 1);
+    assert.equal(getItems()[0].sectionId, 's1');
+
+    // Re-open, create "+ Nouvelle section…" on locked item, and Save -> commits both.
+    panel.openEdit('sofa');
+    const form2 = editor.querySelector<DOMForm>('form')!;
+    const select2 = form2.elements.namedItem('sectionId') as unknown as DOMSelect;
+    select2.value = '__new__';
+    select2.dispatchEvent(new window.Event('change', { bubbles: true }));
+    (form2.elements.namedItem('newSectionName') as unknown as DOMInput).value = 'Coin lecture';
+    form2.reportValidity = () => true;
+    form2.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
+    assert.equal(getSections().length, 2);
+    const created = getSections().find((s) => s.name === 'Coin lecture')!;
+    assert.equal(getItems()[0].sectionId, created.id);
   } finally {
     cleanup();
   }

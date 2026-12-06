@@ -178,7 +178,7 @@ Import the file with the **Importer ma maison** button. An import with the same 
 
 Saving is local to the browser: no synchronisation between devices. Exporting the project keeps the dimensions and assumptions, not the current camera. Multiple levels are selectable; flights declared in `stairs` are rendered and block the way, but the walk camera does not climb them.
 
-The export may include `furnishing: {version: 1, variants: {version: 1, activeId, variants: [{id, name, levels: {...}}]}}`. It accepts one to ten variants, unique identifiers, names of 1 to 60 characters and only the project's levels. Each furniture list is validated. A variant's name is not an identifier. When `furnishing` is present without `variants`, import rejects the file as an unsupported legacy export.
+The export may include `furnishing: {version: 1, variants: {version: 1, activeId, variants: [{id, name, levels: {...}, sections?: {...}}]}}`. It accepts one to ten variants, unique identifiers, names of 1 to 60 characters and only the project's levels. Each level may declare up to 30 ordered `sections` (`{id, name}`, 1 to 60 trimmed characters, unique case-insensitively per level), and each furniture item's optional `sectionId` must reference an existing section on that same level. Each furniture list is validated. A variant's name is not an identifier. When `furnishing` is present without `variants`, import rejects the file as an unsupported legacy export.
 
 A furniture item of kind `kitchen` carries `kitchen: {runDepth, runs, worktopHeight, worktopColor, slots, wallUnits?}`. Runs use `{length, turn?: "left" | "right"}`, with a turn only between runs. The overall `width`/`depth` must match the chain bounds. Each slot is `{kind: "sink" | "hob" | "oven" | "fridge", run, offset, width}` with a zero-based run index and metre measurements. An `oven` slot may carry `microwave: true` to render a microwave above the oven; absent or `false` leaves a plain upper cabinet. The option is rejected on other slot kinds. Optional `wallUnits` is `{bottom, height, depth}` in metres; it and the worktop must fit below the item's overall `height`. `color` is the front finish and `worktopColor` is an independent hex colour. Optional `worktopSurface` gives the worktop its own material, with the values of `surface` below.
 
@@ -201,10 +201,10 @@ The link carries a **complete export document**: the project, the arrangement of
 and all the variants — never the current camera nor the navigation preferences. Two deliberate
 differences from the exported JSON:
 
-- **Renumbered identifiers.** Real identifiers (furniture, levels, walls, openings, rooms,
+- **Renumbered identifiers.** Real identifiers (furniture, sections, levels, walls, openings, rooms,
   stairs, lights, surfaces, roofs, flues) are incompressible entropy; in the pack they become
-  positional — `niveau-0`, `mur-0-1`, `conduit-0`, `meuble-0`, `groupe-0` — and are regenerated on
-  unpacking. Kept: the project identifier, names (levels, rooms), notes, description, source
+  positional — `niveau-0`, `mur-0-1`, `conduit-0`, `section-0`, `meuble-0`, `groupe-0` — and are regenerated on
+  unpacking. Kept: the project identifier, names (levels, rooms, sections), notes, description, source
   and variant identifiers. Unpacking then repacking a link yields the same bytes.
 - **Quantisation.** Distances are rounded to the millimetre, angles to a ten-thousandth of a
   radian, colours are interned as lowercase 24-bit values; absent fields are not written. The

@@ -117,3 +117,29 @@ test('chair placement rejects blocked, oversized and duplicate rings atomically 
   assert.throws(() => chairsAroundTable(placed, table.id, 8, level, options), /Pas assez de place/);
   assert.deepEqual(source, original);
 });
+
+test('clipboard and chairsAroundTable inherit source sectionId', () => {
+  const clipboard = new FurnitureClipboard();
+  const table = createFurniture({
+    id: 'table',
+    kind: 'table',
+    position: [5, 4],
+    sectionId: 'sec-repas',
+  });
+  clipboard.copy(table);
+  assert.equal(clipboard.paste()!.sectionId, 'sec-repas');
+
+  const chair = createFurniture({
+    id: 'chair',
+    kind: 'chair',
+    position: [5, 5],
+    groupId: 'g',
+    sectionId: 'sec-repas',
+  });
+  clipboard.copyGroup([table, chair], 'table');
+  const pastedGroup = clipboard.pasteGroup()!;
+  assert.ok(pastedGroup.every((item) => item.sectionId === 'sec-repas'));
+
+  const withChairs = chairsAroundTable([table], table.id, 4, level, options);
+  assert.ok(withChairs.every((item) => item.sectionId === 'sec-repas'));
+});

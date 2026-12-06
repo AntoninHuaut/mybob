@@ -2,9 +2,12 @@ import type { Level, Room } from '../model/types';
 import { pointInPolygon } from '../model/geometry';
 import {
   createFurniture,
+  createFurnitureSection,
   footprintParts,
   validateFurnitureList,
+  validateSectionList,
   type FurnitureItem,
+  type FurnitureSection,
 } from './model';
 import {
   applyFurnitureTransform,
@@ -35,11 +38,18 @@ const geometryChanged = (before: FurnitureItem | undefined, after: FurnitureItem
 /** Isolated popup transaction. Only the caller's explicit Save commits this snapshot. */
 export class FurnitureEditorDraft {
   private current: FurnitureItem[];
+  private currentSections: FurnitureSection[];
   private selection: string | undefined;
   private readonly level: Level;
 
-  constructor(items: FurnitureItem[], level: Level, selectedId: string) {
-    this.current = validateFurnitureList(items);
+  constructor(
+    items: FurnitureItem[],
+    level: Level,
+    selectedId: string,
+    sections: FurnitureSection[] = [],
+  ) {
+    this.currentSections = validateSectionList(sections);
+    this.current = validateFurnitureList(items, this.currentSections);
     this.level = structuredClone(level);
     this.selection = selectedId;
     this.requireSelected();
@@ -47,6 +57,9 @@ export class FurnitureEditorDraft {
 
   get items(): FurnitureItem[] {
     return structuredClone(this.current);
+  }
+  get sections(): FurnitureSection[] {
+    return structuredClone(this.currentSections);
   }
   get selectedId(): string | undefined {
     return this.selection;
@@ -62,8 +75,13 @@ export class FurnitureEditorDraft {
     return selected;
   }
 
-  private stage(items: FurnitureItem[], selectedId = this.selection): void {
-    const next = validateFurnitureList(items);
+  private stage(
+    items: FurnitureItem[],
+    selectedId = this.selection,
+    sections: FurnitureSection[] = this.currentSections,
+  ): void {
+    const nextSections = validateSectionList(sections);
+    const next = validateFurnitureList(items, nextSections);
     const previous = new Map(this.current.map((item) => [item.id, item]));
     for (const item of next) {
       if (!geometryChanged(previous.get(item.id), item)) continue;
@@ -71,11 +89,18 @@ export class FurnitureEditorDraft {
       if (issue) throw new Error(`Placement impossible : ${issue.message}`);
     }
     // Assign only after the whole candidate snapshot passes; failures leave no partial action.
+    this.currentSections = nextSections;
     this.current = next;
     this.selection = selectedId;
   }
 
-  update(item: FurnitureItem): void {
+  addSection(name: string): FurnitureSection {
+    const created = createFurnitureSection(name, this.currentSections);
+    this.stage(this.current, this.selection, [...this.currentSections, created]);
+    return structuredClone(created);
+  }
+
+  update(item: FurnitureItem, sections: FurnitureSection[] = this.currentSections): void {
     const selected = this.requireSelected();
     if (item.id !== selected.id)
       throw new Error('Le meuble modifié ne correspond pas à la sélection du brouillon.');
@@ -105,7 +130,7 @@ export class FurnitureEditorDraft {
         return false;
       }
     });
-    this.stage(applyFurnitureTransform(this.current, adjusted));
+    this.stage(applyFurnitureTransform(this.current, adjusted), this.selection, sections);
   }
 
   link(otherId: string): void {
@@ -164,6 +189,7 @@ export class FurnitureEditorDraft {
       position: [...stand.position],
       rotation: stand.rotation,
       elevation: (stand.elevation ?? 0) + stand.height,
+      sectionId: stand.sectionId,
     });
     const issue = checkFurniture([...this.current, tv], this.level).find(
       (issue) => issue.itemId === tv.id && issue.severity === 'error',
