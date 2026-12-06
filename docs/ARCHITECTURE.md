@@ -409,7 +409,9 @@ point-light evaluation per pixel on meshes that had fewer fixtures.
 
 `scene/exteriorAmbience.ts` generates a local half-float sky, sun lobe and ground bounce.
 `ViewEffects.updateEnvironment` explicitly selects sky in overview/exterior, no environment
-in Plan, and the existing interior bounce in walk. Sky intensity is 0.25 and overview
+in Plan, and the existing interior bounce in walk. The exterior's own materials carry the
+sky as their reflection texture, so the garden stays sky-lit (sun lobe included) in the
+walk too. Sky intensity is 0.25 and overview
 hemispheric intensity is 0.45. Solar direction changes debounce regeneration by 150 ms;
 the previous texture is disposed after replacement. Scene disposal cancels pending work. Each request snapshots its direction; completed sky
 rebuilds explicitly request a render, and diagnostics report either active owned environment.

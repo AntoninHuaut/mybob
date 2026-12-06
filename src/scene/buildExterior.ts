@@ -62,6 +62,8 @@ export interface ExteriorScene {
   boundaryMeshes: Mesh[];
   /** Garden gates, opened and closed like doors by the visit. */
   gates: GateInstance[];
+  /** The exterior's own materials: they keep the sky environment in every view. */
+  materials: PBRMaterial[];
   bounds: ReturnType<typeof bounds>;
   /** Maximum height above the level datum, including the roof. */
   height: number;
@@ -415,6 +417,7 @@ export function buildExterior(project: HouseProject, level: Level, scene: Scene)
     facadeMeshes,
     boundaryMeshes,
     gates,
+    materials,
     bounds: bounds(site?.boundary ?? level.outline),
     height: Math.max(
       level.ceilingHeight,

@@ -3,6 +3,7 @@ import type { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Scene } from '@babylonjs/core/scene';
 import type { Camera } from '@babylonjs/core/Cameras/camera';
 import type { BaseTexture } from '@babylonjs/core/Materials/Textures/baseTexture';
+import type { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import type { DefaultRenderingPipeline } from '@babylonjs/core/PostProcesses/RenderPipeline/Pipelines/defaultRenderingPipeline';
 import type { SSAO2RenderingPipeline } from '@babylonjs/core/PostProcesses/RenderPipeline/Pipelines/ssao2RenderingPipeline';
 import type { TAARenderingPipeline } from '@babylonjs/core/PostProcesses/RenderPipeline/Pipelines/taaRenderingPipeline';
@@ -62,6 +63,13 @@ export interface OrbitOptions {
 export class ViewEffects {
   private environment?: BaseTexture;
   private exteriorEnvironment?: BaseTexture;
+  /**
+   * The exterior's own materials: their reflection texture keeps the sky in every
+   * view, so the garden stays sky-lit during the visit instead of picking up the
+   * interior environment (a low garden wall away from the sun then read as a muddy
+   * dark slab through the windows).
+   */
+  private exteriorMaterials: PBRMaterial[] = [];
   private exteriorKey = '';
   private exteriorTimer?: ReturnType<typeof setTimeout>;
   private exteriorActive = false;
@@ -167,6 +175,12 @@ export class ViewEffects {
       return;
     }
     if (this.exteriorUnavailable) return;
+    // The exterior's materials carry the sky as their own reflection texture, so the
+    // garden keeps it when the visit swaps the scene's environment for the interior's.
+    const applySky = () => {
+      for (const material of this.exteriorMaterials)
+        material.reflectionTexture = this.exteriorEnvironment ?? null;
+    };
     const snapshot = direction.clone();
     const key = snapshot.asArray().join(',');
     const rebuild = () => {
@@ -182,6 +196,7 @@ export class ViewEffects {
       this.exteriorKey = key;
       this.scene.environmentTexture = next;
       this.scene.environmentIntensity = 0.25;
+      applySky();
       previous?.dispose();
       this.invalidate();
     };
@@ -189,8 +204,17 @@ export class ViewEffects {
     else {
       this.scene.environmentTexture = this.exteriorEnvironment;
       this.scene.environmentIntensity = 0.25;
+      applySky();
       if (key !== this.exteriorKey) this.exteriorTimer = setTimeout(rebuild, 150);
     }
+  }
+
+  /** Bind the exterior's materials so they keep the sky in every mode, walk included. */
+  setExteriorMaterials(materials: PBRMaterial[]): void {
+    this.exteriorMaterials = materials;
+    //  runs right after on every mode change and applies the sky.
+    if (this.exteriorEnvironment)
+      for (const material of materials) material.reflectionTexture = this.exteriorEnvironment;
   }
 
   updateOrbit(active: boolean, camera: Camera, options: OrbitOptions = {}): void {
