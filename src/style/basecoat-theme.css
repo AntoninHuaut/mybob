@@ -223,6 +223,18 @@
   .variant-name-form .variant-actions .btn {
     flex: 0 1 auto;
   }
+  .room-paint-actions .btn {
+    flex: 1;
+    height: 30px;
+    min-height: 30px;
+    padding: 0 8px;
+    font-size: 12px;
+  }
+  .room-paint-actions .btn[aria-pressed='true'] {
+    border-color: var(--primary);
+    background-color: var(--accent);
+    color: var(--accent-foreground);
+  }
   .arrangement-panel .btn {
     min-height: 32px;
     height: auto;
