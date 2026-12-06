@@ -151,187 +151,21 @@ const FENCE_POST = 0.08;
 const FENCE_PANEL_DEPTH = 0.006;
 
 /**
- * Mitered 3D prism along a wall or hedge polyline: corners meet along their angle
- * bisector with zero overlapping top or side faces, eliminating corner z-fighting.
+ * Height tie-breaker between the segment boxes of one solid boundary: boxes are
+ * lengthened by half the thickness so corners close, but their top faces then overlap
+ * coplanar at each corner and z-fight. Each later segment sits 2 mm lower, so the
+ * overlap shows the higher box instead of flickering (same idiom as `surfaceLift`).
  */
-function ribbonMesh(
-  name: string,
-  rawPoints: Point2[],
-  thickness: number,
-  height: number,
-  ground: number,
-  scene: Scene,
-): Mesh {
-  const pts: Point2[] = [rawPoints[0]];
-  for (let i = 1; i < rawPoints.length; i++) {
-    const prev = pts[pts.length - 1];
-    if (Math.hypot(rawPoints[i][0] - prev[0], rawPoints[i][1] - prev[1]) > 1e-6)
-      pts.push(rawPoints[i]);
-  }
-  const closed =
-    pts.length >= 4 &&
-    Math.hypot(pts[pts.length - 1][0] - pts[0][0], pts[pts.length - 1][1] - pts[0][1]) < 1e-4;
-  const ring = closed ? pts.slice(0, -1) : pts;
-  const segCount = closed ? ring.length : ring.length - 1;
-  const half = thickness / 2;
-  const tangents: Point2[] = [];
-  const normals: Point2[] = [];
-  for (let i = 0; i < segCount; i++) {
-    const a = ring[i],
-      b = ring[(i + 1) % ring.length];
-    const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-    const tx = (b[0] - a[0]) / len,
-      tz = (b[1] - a[1]) / len;
-    tangents.push([tx, tz]);
-    // Right-handed +Y up: n = (tz, -tx) sits on the left of a -> b, so (R0, R1, L1, L0) faces +Y.
-    normals.push([tz, -tx]);
-  }
-  const miterAt = (p: Point2, nPrev: Point2, nNext: Point2): [Point2, Point2] => {
-    const bx = nPrev[0] + nNext[0],
-      bz = nPrev[1] + nNext[1];
-    const denom = bx * nNext[0] + bz * nNext[1];
-    if (denom <= 0.2)
-      return [
-        [p[0] + half * nNext[0], p[1] + half * nNext[1]],
-        [p[0] - half * nNext[0], p[1] - half * nNext[1]],
-      ];
-    const scale = Math.min(half / denom, (3 * half) / (Math.hypot(bx, bz) || 1));
-    return [
-      [p[0] + bx * scale, p[1] + bz * scale],
-      [p[0] - bx * scale, p[1] - bz * scale],
-    ];
-  };
-  const left: Point2[] = [];
-  const right: Point2[] = [];
-  for (let i = 0; i < ring.length; i++) {
-    const p = ring[i];
-    if (!closed && i === 0) {
-      const [tx, tz] = tangents[0],
-        [nx, nz] = normals[0];
-      left.push([p[0] - half * tx + half * nx, p[1] - half * tz + half * nz]);
-      right.push([p[0] - half * tx - half * nx, p[1] - half * tz - half * nz]);
-    } else if (!closed && i === ring.length - 1) {
-      const [tx, tz] = tangents[segCount - 1],
-        [nx, nz] = normals[segCount - 1];
-      left.push([p[0] + half * tx + half * nx, p[1] + half * tz + half * nz]);
-      right.push([p[0] + half * tx - half * nx, p[1] + half * tz - half * nz]);
-    } else {
-      const prevSeg = (i - 1 + segCount) % segCount;
-      const [l, r] = miterAt(p, normals[prevSeg], normals[i]);
-      left.push(l);
-      right.push(r);
-    }
-  }
-
-  const positions: number[] = [];
-  const indices: number[] = [];
-  const vertexNormals: number[] = [];
-  const uvs: number[] = [];
-  const pushQuad = (
-    a: [number, number, number],
-    b: [number, number, number],
-    c: [number, number, number],
-    d: [number, number, number],
-    normal: [number, number, number],
-    uv: [[number, number], [number, number], [number, number], [number, number]],
-  ) => {
-    const base = positions.length / 3;
-    positions.push(...a, ...b, ...c, ...d);
-    for (let k = 0; k < 4; k++) vertexNormals.push(...normal);
-    for (const [u, v] of uv) uvs.push(u, v);
-    indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
-  };
-  const pushWall = (p0: Point2, p1: Point2, u0: number, u1: number) => {
-    const dx = p1[0] - p0[0],
-      dz = p1[1] - p0[1];
-    const len = Math.hypot(dx, dz);
-    if (len < 1e-6) return;
-    // Outward normal for (p0,b)->(p1,b)->(p1,t)->(p0,t) in right-handed +Y up is (-dz, 0, dx) / len.
-    const normal: [number, number, number] = [-dz / len, 0, dx / len];
-    pushQuad(
-      [p0[0], ground, p0[1]],
-      [p1[0], ground, p1[1]],
-      [p1[0], top, p1[1]],
-      [p0[0], top, p0[1]],
-      normal,
-      [
-        [u0, ground],
-        [u1, ground],
-        [u1, top],
-        [u0, top],
-      ],
-    );
-  };
-
-  const top = ground + height;
-  let rightRun = 0;
-  let leftRun = 0;
-  for (let i = 0; i < segCount; i++) {
-    const next = (i + 1) % ring.length;
-    const r0 = right[i],
-      r1 = right[next],
-      l1 = left[next],
-      l0 = left[i];
-    // World-space metric UVs on top/bottom so foliage flows seamlessly across mitered corners.
-    pushQuad(
-      [r0[0], top, r0[1]],
-      [r1[0], top, r1[1]],
-      [l1[0], top, l1[1]],
-      [l0[0], top, l0[1]],
-      [0, 1, 0],
-      [
-        [r0[0], r0[1]],
-        [r1[0], r1[1]],
-        [l1[0], l1[1]],
-        [l0[0], l0[1]],
-      ],
-    );
-    pushQuad(
-      [l0[0], ground, l0[1]],
-      [l1[0], ground, l1[1]],
-      [r1[0], ground, r1[1]],
-      [r0[0], ground, r0[1]],
-      [0, -1, 0],
-      [
-        [l0[0], l0[1]],
-        [l1[0], l1[1]],
-        [r1[0], r1[1]],
-        [r0[0], r0[1]],
-      ],
-    );
-    const rLen = Math.hypot(r1[0] - r0[0], r1[1] - r0[1]);
-    pushWall(r0, r1, rightRun, rightRun + rLen);
-    rightRun += rLen;
-    const lLen = Math.hypot(l0[0] - l1[0], l0[1] - l1[1]);
-    pushWall(l1, l0, leftRun, leftRun + lLen);
-    leftRun += lLen;
-  }
-  if (!closed) {
-    pushWall(left[0], right[0], 0, thickness);
-    pushWall(right[ring.length - 1], left[ring.length - 1], 0, thickness);
-  }
-  const mesh = new Mesh(name, scene);
-  Object.assign(new VertexData(), {
-    positions,
-    indices,
-    normals: vertexNormals,
-    uvs,
-  }).applyToMesh(mesh);
-  return mesh;
-}
+const CORNER_TIE = 0.002;
 
 /**
- * A garden wall, fence or hedge. A wall or hedge is one mitered prism mesh (`site-boundary:<id>`).
+ * A garden wall, fence or hedge: a box per segment, lengthened by half its
+ * thickness at both ends so that corners close. A wall or a hedge is one mesh.
  * A fence is two: its wire panels (`site-boundary:<id>`, drawn see-through) and
  * its posts (`site-boundary-posts:<id>`, opaque).
  */
 export function boundaryMesh(line: SiteBoundary, ground: number, scene: Scene): Mesh[] {
   const thickness = line.thickness ?? BOUNDARY_THICKNESS[line.kind];
-  if (line.kind !== 'fence' && line.kind !== 'gate') {
-    return [
-      ribbonMesh(`site-boundary:${line.id}`, line.points, thickness, line.height, ground, scene),
-    ];
-  }
   const parts: Mesh[] = [];
   const posts: Mesh[] = [];
   const box = (
@@ -354,6 +188,19 @@ export function boundaryMesh(line: SiteBoundary, ground: number, scene: Scene): 
     const length = Math.hypot(dx, dz);
     const angle = -Math.atan2(dz, dx);
     const middle: Point2 = [(start[0] + end[0]) / 2, (start[1] + end[1]) / 2];
+    if (line.kind !== 'fence' && line.kind !== 'gate') {
+      parts.push(
+        box(
+          `${line.id}-${i}`,
+          length + thickness,
+          thickness,
+          line.height - CORNER_TIE * i,
+          middle,
+          angle,
+        ),
+      );
+      return;
+    }
     // Panel between the posts, slightly lower so their tops show. A gate's leaf is
     // built apart (`gateLeaf`), because it swings.
     if (line.kind === 'fence')
