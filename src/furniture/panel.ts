@@ -321,6 +321,78 @@ function updateShowerFields(form: HTMLFormElement, kind: string) {
   syncShowerSpans(form);
 }
 
+export interface PanelCheckRow {
+  itemId: string;
+  severity: 'warning' | 'error';
+  html: string;
+}
+
+export interface PanelCheckSummary {
+  rows: PanelCheckRow[];
+  errorCount: number;
+  warningCount: number;
+  label: string;
+}
+
+const OVERLAP_CHECK = /^Chevauche\s*«[\s\u00a0\u202f]*(.+?)[\s\u00a0\u202f]*»\.?$/;
+
+/** Deduplicates mutual overlap pairs, prioritizes conflicts over warnings, and formats the accordion label. */
+export function summarizePanelChecks(
+  checks: { itemId: string; severity: 'warning' | 'error'; message: string }[],
+  items: Pick<FurnitureItem, 'id' | 'name'>[],
+): PanelCheckSummary {
+  const byId = new Map(items.map((item) => [item.id, item]));
+  const consumed = new Set<number>();
+  const rows: PanelCheckRow[] = [];
+  for (let i = 0; i < checks.length; i++) {
+    if (consumed.has(i)) continue;
+    const check = checks[i];
+    const owner = byId.get(check.itemId);
+    const targetName =
+      check.severity === 'error' ? OVERLAP_CHECK.exec(check.message)?.[1] : undefined;
+    if (owner && targetName !== undefined) {
+      const matchIndex = checks.findIndex(
+        (candidate, j) =>
+          j > i &&
+          !consumed.has(j) &&
+          candidate.severity === 'error' &&
+          candidate.itemId !== owner.id &&
+          byId.get(candidate.itemId)?.name === targetName &&
+          OVERLAP_CHECK.exec(candidate.message)?.[1] === owner.name,
+      );
+      if (matchIndex >= 0) {
+        consumed.add(matchIndex);
+        const other = byId.get(checks[matchIndex].itemId)!;
+        rows.push({
+          itemId: owner.id,
+          severity: 'error',
+          html: `<strong>${esc(owner.name)}</strong> ↔ <strong>${esc(other.name)}</strong> — Se chevauchent`,
+        });
+        continue;
+      }
+    }
+    rows.push({
+      itemId: check.itemId,
+      severity: check.severity,
+      html: `${owner ? `<strong>${esc(owner.name)}</strong> — ` : ''}${esc(check.message)}`,
+    });
+  }
+  rows.sort((a, b) => Number(a.severity !== 'error') - Number(b.severity !== 'error'));
+  const errorCount = rows.filter((row) => row.severity === 'error').length;
+  const warningCount = rows.length - errorCount;
+  const conflicts = `${errorCount} conflit${errorCount > 1 ? 's' : ''}`;
+  const remarks = `${warningCount} remarque${warningCount > 1 ? 's' : ''}`;
+  const label =
+    errorCount && warningCount
+      ? `${conflicts} · ${remarks}`
+      : errorCount
+        ? `${conflicts} à vérifier`
+        : warningCount
+          ? remarks
+          : '';
+  return { rows, errorCount, warningCount, label };
+}
+
 export class FurniturePanel {
   private dialog: HTMLDialogElement;
   private overlays = { distances: true, clearances: false, openings: false };
@@ -366,6 +438,7 @@ export class FurniturePanel {
     const items = this.adapter.getItems();
     const checks = this.adapter.getChecks();
     const focused = captureFocus(this.container);
+    const summary = summarizePanelChecks(checks, items);
     this.container.innerHTML = `
       <div class="furniture-heading"><div class="eyebrow">Aménagement</div><div class="furniture-history"><button type="button" class="btn" data-variant="outline" data-size="icon-sm" data-furniture-action="undo" aria-label="Annuler la dernière modification" title="Annuler · Ctrl Z"${disabled(!this.adapter.canUndo())}>↶</button><button type="button" class="btn" data-variant="outline" data-size="icon-sm" data-furniture-action="redo" aria-label="Rétablir la modification" title="Rétablir · Ctrl Maj Z"${disabled(!this.adapter.canRedo())}>↷</button></div></div>
       <button type="button" class="btn furniture-add" data-furniture-action="add">${icon('plus', 17)} Ajouter un meuble</button>
@@ -373,15 +446,15 @@ export class FurniturePanel {
       ${
         items.length
           ? `<fieldset class="furniture-overlays"><legend>Repères</legend><label><input type="checkbox" class="input" data-furniture-overlay="distances"${checked(this.overlays.distances)}> Distances aux murs</label><label><input type="checkbox" class="input" data-furniture-overlay="clearances"${checked(this.overlays.clearances)}> Espaces de passage</label><label><input type="checkbox" class="input" data-furniture-overlay="openings"${checked(this.overlays.openings)}> Ouvertures des meubles</label></fieldset>${
-              checks.length
-                ? `<details class="furniture-checks${checks.some((check) => check.severity === 'error') ? ' has-errors' : ''}"${this.container.querySelector<HTMLDetailsElement>('.furniture-checks')?.open ? ' open' : ''}><summary>${checks.length} point${checks.length > 1 ? 's' : ''} à vérifier</summary>${checks
-                    .map((check) => {
-                      const owner = items.find((i) => i.id === check.itemId)?.name;
-                      return `<button type="button" class="furniture-check ${check.severity}" data-furniture-select="${esc(check.itemId)}">${icon('info', 13)}<span>${owner ? `<strong>${esc(owner)}</strong> — ` : ''}${esc(check.message)}</span></button>`;
-                    })
+              summary.rows.length
+                ? `<details class="furniture-checks${summary.errorCount ? ' has-errors' : ''}"${this.container.querySelector<HTMLDetailsElement>('.furniture-checks')?.open ? ' open' : ''}><summary>${esc(summary.label)}</summary><div class="furniture-checks-list">${summary.rows
+                    .map(
+                      (row) =>
+                        `<button type="button" class="furniture-check ${row.severity}" data-furniture-select="${esc(row.itemId)}">${icon('info', 13)}<span>${row.html}</span></button>`,
+                    )
                     .join(
                       '',
-                    )}<small>Les passages et débattements sont des aides visuelles, à confirmer sur place.</small></details>`
+                    )}</div><small>Les passages et débattements sont des aides visuelles, à confirmer sur place.</small></details>`
                 : ''
             }`
           : ''

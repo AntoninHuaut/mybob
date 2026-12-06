@@ -22,7 +22,7 @@ export { polygonsOverlap };
 export interface FurnitureIssue {
   itemId: string;
   severity: 'warning' | 'error';
-  code?: 'clearance' | 'wall';
+  code?: 'clearance' | 'opening' | 'wall';
   message: string;
 }
 export interface FurnitureDistance {
@@ -308,25 +308,19 @@ export function checkFurniture(items: FurnitureItem[], level: Level): FurnitureI
             footprintParts(other).some((part) => polygonsOverlap(envelope, part)),
         ))
     )
-      add(item, 'warning', 'L’espace d’ouverture du meuble risque d’être gêné.');
+      add(item, 'warning', 'L’espace d’ouverture du meuble risque d’être gêné.', 'opening');
     for (const wall of level.walls)
       for (const opening of wall.openings ?? []) {
-        if (
-          opening.kind === 'window' &&
-          floor + item.height >=
-            (opening.sill ?? 0) + openingBase(wall, opening.offset + opening.width / 2, level) &&
-          floor <
-            (opening.sill ?? 0) +
-              openingBase(wall, opening.offset + opening.width / 2, level) +
-              opening.height -
-              EPS
-        ) {
+        if (opening.kind === 'window') {
+          const sill =
+            (opening.sill ?? 0) + openingBase(wall, opening.offset + opening.width / 2, level);
+          const zone = wallRectangle(wall, opening.offset, opening.offset + opening.width, 0.12);
           if (
-            parts.some((part) =>
-              polygonsOverlap(
-                part,
-                wallRectangle(wall, opening.offset, opening.offset + opening.width, 0.12),
-              ),
+            volumes.some(
+              (v) =>
+                floor + v.top > sill + EPS &&
+                floor + v.bottom < sill + opening.height - EPS &&
+                polygonsOverlap(v.polygon, zone),
             )
           )
             add(item, 'warning', 'Très proche d’un vitrage : vérifiez son ouverture et son accès.');

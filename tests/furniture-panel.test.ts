@@ -1232,3 +1232,36 @@ test('the oven column microwave is an optional popup draft', () => {
     cleanup();
   }
 });
+
+test('mutual overlaps collapse into one prioritized conflict row while keeping badges on both items', () => {
+  const { panel, container, setItems, setChecks, cleanup } = setup(false);
+  try {
+    setItems([
+      createFurniture({ id: 'a', name: 'Table', kind: 'table', position: [3, 3] }),
+      createFurniture({ id: 'b', name: 'Canapé', kind: 'sofa', position: [3, 3] }),
+    ]);
+    setChecks([{ itemId: 'b', severity: 'warning', message: 'Très proche d’un vitrage' }]);
+    panel.render();
+    const warningsDetails = container.querySelector('.furniture-checks')!;
+    assert.equal(warningsDetails.classList.contains('has-errors'), false);
+    assert.equal(warningsDetails.querySelector('summary')!.textContent, '1 remarque');
+
+    setChecks([
+      { itemId: 'b', severity: 'warning', message: 'Très proche d’un vitrage' },
+      { itemId: 'a', severity: 'error', message: 'Chevauche «\u202fCanapé\u202f».' },
+      { itemId: 'b', severity: 'error', message: 'Chevauche «\u202fTable\u202f».' },
+    ]);
+    panel.render();
+    const details = container.querySelector('.furniture-checks')!;
+    assert.ok(details.classList.contains('has-errors'));
+    assert.equal(details.querySelector('summary')!.textContent, '1 conflit · 1 remarque');
+    const rows = details.querySelectorAll('.furniture-check');
+    assert.equal(rows.length, 2);
+    assert.ok(rows[0].classList.contains('error'));
+    assert.match(rows[0].textContent ?? '', /Table ↔ Canapé — Se chevauchent/);
+    assert.ok(rows[1].classList.contains('warning'));
+    assert.equal(container.querySelectorAll('.furniture-alert-dot').length, 2);
+  } finally {
+    cleanup();
+  }
+});

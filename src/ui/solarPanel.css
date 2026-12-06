@@ -179,7 +179,7 @@
     font-weight: 600;
   }
   .solar-timeline summary > span {
-    float: right;
+    margin-left: auto;
     font-variant-numeric: tabular-nums;
     font-weight: 500;
   }

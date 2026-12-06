@@ -96,6 +96,7 @@ test('required clearances and drawer opening are conservative warnings', () => {
   assert.ok(issues.some((i) => i.message.includes('espace libre')));
   assert.ok(issues.some((i) => i.message.includes('ouverture')));
   assert.equal(issues.filter((issue) => issue.code === 'clearance').length, 1);
+  assert.equal(issues.filter((issue) => issue.code === 'opening').length, 1);
   const withoutClearances = issues.filter((issue) => issue.code !== 'clearance');
   assert.ok(withoutClearances.some((issue) => issue.message.includes('ouverture')));
   assert.ok(!withoutClearances.some((issue) => issue.message.includes('espace libre')));
@@ -461,4 +462,62 @@ test('a kitchen allows backsplashes and hoods above the worktop while catching c
   });
   const clashIssues = checkFurniture([kitchen, colliding], room);
   assert.ok(clashIssues.some((issue) => issue.message.includes('Chevauche')));
+});
+
+test('window proximity inspects 3D kitchen volumes and ignores counters flush at or below the sill', () => {
+  const windowed = structuredClone(room);
+  windowed.walls[0].openings = [
+    { id: 'win', kind: 'window', offset: 2.2, width: 1.6, height: 1.2, sill: 0.9 },
+  ];
+  const desk = createFurniture({
+    id: 'desk-under-win',
+    kind: 'desk',
+    position: [3.0, 0.65],
+    width: 1.4,
+    depth: 0.65,
+    height: 0.9,
+  });
+  assert.deepEqual(
+    checkFurniture([desk], windowed).filter((issue) => issue.message.includes('vitrage')),
+    [],
+  );
+  const lowKitchen = createFurniture({
+    id: 'k-low',
+    kind: 'kitchen',
+    position: [3.0, 0.6],
+    height: 2.1,
+    kitchen: {
+      runDepth: 0.6,
+      worktopHeight: 0.9,
+      worktopColor: '#b58d62',
+      runs: [{ length: 3 }],
+      slots: [
+        // Column [1.5..2.1] stays clear of window x [2.2..3.8]; low sink sits under the window.
+        { kind: 'fridge', run: 0, offset: 0, width: 0.6 },
+        { kind: 'sink', run: 0, offset: 1.1, width: 0.8 },
+      ],
+    },
+  });
+  assert.deepEqual(
+    checkFurniture([lowKitchen], windowed).filter((issue) => issue.message.includes('vitrage')),
+    [],
+  );
+  const blockedKitchen = createFurniture({
+    id: 'k-tall',
+    kind: 'kitchen',
+    position: [3.0, 0.6],
+    height: 2.1,
+    kitchen: {
+      runDepth: 0.6,
+      worktopHeight: 0.9,
+      worktopColor: '#b58d62',
+      runs: [{ length: 3 }],
+      slots: [{ kind: 'fridge', run: 0, offset: 1.2, width: 0.6 }],
+    },
+  });
+  assert.equal(
+    checkFurniture([blockedKitchen], windowed).filter((issue) => issue.message.includes('vitrage'))
+      .length,
+    1,
+  );
 });
