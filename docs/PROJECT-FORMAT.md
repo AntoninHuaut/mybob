@@ -141,7 +141,7 @@ A room may declare `floorOffset`, between −1 and 0 m, for a floor lower than t
 
 An attic level keeps a flat `ceilingHeight` and declares its sloping parts in `ceilingSlopes`. Each slope has a foot line `start` → `end`, the ceiling `height` above the level floor along that line, and a `rise` per metre (1 for 45°). The ceiling rises on the **left** of `start → end` as drawn on the plan (x to the right, z downwards) — east to west for a slope rising south from a north knee wall — and validation refuses a slope whose rising side does not hold the middle of the plan. The slope runs the whole length of the level unless `extent` limits it: the ceiling at a point is the lowest of the flat ceiling and of every slope that applies there. `gaps`, in metres along the foot line from `start`, interrupt the slope where a dormer opens the roof: there the ceiling stays flat. `extent`, a convex polygon in plan (3 to 20 points), limits the slope to that area, widened by a millimetre so that neighbouring extents rounded to the millimetre leave no flat sliver between them; its centre must stand on the rising side. A level has at most 60 slopes. Share links carry `extent` from pack revision 17; earlier links decode without it.
 
-Optional project-level `flues` each store an `id`, starting `levelId`, plan `position`, and the `diameter`, square `casing`, square `stack` and `aboveRidge` dimensions in metres. The ceiling and floor openings are derived from the flue, so deletion closes only its own openings. Share link revision 18 appends the flue list and preserves earlier furniture kind codes.
+Optional project-level `flues` each store an `id`, starting `levelId`, plan `position`, and the `diameter`, square `casing`, square `stack` and `aboveRidge` dimensions in metres. The ceiling and floor openings are derived from the flue, so deletion closes only its own openings. Share link revision 18 appends the flue list and preserves earlier furniture kind codes; revision 23 encodes each flue's starting level by index and renumbers flue identifiers positionally (earlier revision 18–22 links remain readable).
 
 ```json
 "ceilingSlopes": [
@@ -205,8 +205,8 @@ and all the variants — never the current camera nor the navigation preferences
 differences from the exported JSON:
 
 - **Renumbered identifiers.** Real identifiers (furniture, levels, walls, openings, rooms,
-  stairs, lights, surfaces, roofs) are incompressible entropy; in the pack they become
-  positional — `niveau-0`, `mur-0-1`, `meuble-0`, `groupe-0` — and are regenerated on
+  stairs, lights, surfaces, roofs, flues) are incompressible entropy; in the pack they become
+  positional — `niveau-0`, `mur-0-1`, `conduit-0`, `meuble-0`, `groupe-0` — and are regenerated on
   unpacking. Kept: the project identifier, names (levels, rooms), notes, description, source
   and variant identifiers. Unpacking then repacking a link yields the same bytes.
 - **Quantisation.** Distances are rounded to the millimetre, angles to a ten-thousandth of a
