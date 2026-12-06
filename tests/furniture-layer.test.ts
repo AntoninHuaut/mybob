@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
@@ -16,7 +17,7 @@ import {
   furnitureObstaclesRevision,
 } from '../src/furniture/layer';
 import { furnitureViewState } from '../src/furniture/viewState';
-import type { FurnitureItem } from '../src/furniture/model';
+import { createFurniture, validateFurnitureList, type FurnitureItem } from '../src/furniture/model';
 import type { Level } from '../src/model/types';
 
 const level: Level = {
@@ -826,6 +827,302 @@ test('kitchen hob and sink sit strictly above the worktop so their top faces nev
     assert.ok(
       applianceTop - worktopTop >= 0.004,
       `expected appliance (${applianceTop}) cleanly above worktop (${worktopTop})`,
+    );
+  } finally {
+    cleanup();
+  }
+});
+
+test('an L kitchen closes its wall-unit corner without leaving a gap or overlapping a corner column', async () => {
+  const { createFurniture, dressingBounds } = await import('../src/furniture/model');
+  const { layer, scene, cleanup } = setup();
+  const topAreaAt = (
+    mesh: import('@babylonjs/core/Meshes/abstractMesh').AbstractMesh,
+    y: number,
+  ) => {
+    const positions = mesh.getVerticesData('position')!;
+    const indices = mesh.getIndices()!;
+    let area = 0;
+    for (let i = 0; i < indices.length; i += 3) {
+      const [a, b, c] = [0, 1, 2].map((k) => indices[i + k] * 3);
+      if ([a, b, c].some((v) => Math.abs(positions[v + 1] - y) > 1e-4)) continue;
+      const ux = positions[b] - positions[a],
+        uz = positions[b + 2] - positions[a + 2];
+      const vx = positions[c] - positions[a],
+        vz = positions[c + 2] - positions[a + 2];
+      area += Math.abs(ux * vz - uz * vx) / 2;
+    }
+    return area;
+  };
+  try {
+    const kConfig = {
+      runDepth: 0.62,
+      worktopHeight: 0.9,
+      worktopColor: '#123456',
+      runs: [{ length: 2.1, turn: 'right' as const }, { length: 2.35 }],
+      wallUnits: { bottom: 1.45, height: 0.7, depth: 0.35 },
+      slots: [{ kind: 'fridge' as const, run: 0, offset: 0, width: 0.6 }],
+    };
+    const kitchen = createFurniture({
+      id: 'wall-corner',
+      kind: 'kitchen',
+      position: [7, 7],
+      height: 2.2,
+      kitchen: kConfig,
+    });
+    layer.setItems([kitchen]);
+    scene.meshes.forEach((mesh) => mesh.computeWorldMatrix(true));
+    const bounds = dressingBounds(kConfig.runDepth, kConfig.runs);
+    const probeX = 7 + (2.1 - 0.175) - bounds.centerX;
+    const probeZ = 7 + 0.485 - bounds.centerZ;
+    const hit = scene.pickWithRay(
+      new Ray(new Vector3(probeX, level.elevation + 3, probeZ), new Vector3(0, -1, 0), 10),
+      (mesh) => mesh.metadata?.id === 'wall-corner',
+    );
+    assert.ok(
+      hit?.pickedPoint && Math.abs(hit.pickedPoint.y - (level.elevation + 2.15)) < 0.005,
+      `expected wall unit at corner gap (got y=${hit?.pickedPoint?.y})`,
+    );
+    const body = scene.meshes.find(
+      (mesh) =>
+        mesh.metadata?.id === 'wall-corner' &&
+        Math.abs(mesh.getBoundingInfo().boundingBox.maximum.y - 2.2) < 1e-4,
+    )!;
+    const closedArea = topAreaAt(body, 2.15);
+    assert.ok(
+      closedArea > 1.17 && closedArea < 1.24,
+      `wall-unit top area ${closedArea.toFixed(3)} m²`,
+    );
+
+    // When Run 0 ends in a tall column, Run 1 wall units must still stop at runDepth (0.62 m).
+    layer.setItems([
+      createFurniture({
+        id: 'wall-corner-col',
+        kind: 'kitchen',
+        position: [7, 7],
+        height: 2.2,
+        kitchen: {
+          ...kConfig,
+          slots: [{ kind: 'fridge', run: 0, offset: 1.5, width: 0.6 }],
+        },
+      }),
+    ]);
+    const colBody = scene.meshes.find(
+      (mesh) =>
+        mesh.metadata?.id === 'wall-corner-col' &&
+        Math.abs(mesh.getBoundingInfo().boundingBox.maximum.y - 2.2) < 1e-4,
+    )!;
+    const stoppedArea = topAreaAt(colBody, 2.15);
+    assert.ok(
+      stoppedArea > 1.08 && stoppedArea < 1.13,
+      `stopped wall-unit top area ${stoppedArea.toFixed(3)} m²`,
+    );
+  } finally {
+    cleanup();
+  }
+});
+
+function coplanarOverlapArea(scene: Scene): number {
+  type Tri = {
+    a: Vector3;
+    b: Vector3;
+    c: Vector3;
+    n: Vector3;
+    d: number;
+    doubleSided: boolean;
+  };
+  const tris: Tri[] = [];
+  for (const mesh of scene.meshes) {
+    if (mesh.metadata?.kind !== 'furniture') continue;
+    mesh.computeWorldMatrix(true);
+    const pos = mesh.getVerticesData('position');
+    const idx = mesh.getIndices();
+    if (!pos || !idx) continue;
+    const wm = mesh.getWorldMatrix();
+    const doubleSided = mesh.material ? !mesh.material.backFaceCulling : false;
+    for (let i = 0; i < idx.length; i += 3) {
+      const vertex = (k: number) =>
+        Vector3.TransformCoordinates(new Vector3(pos[k * 3], pos[k * 3 + 1], pos[k * 3 + 2]), wm);
+      const a = vertex(idx[i]),
+        b = vertex(idx[i + 1]),
+        c = vertex(idx[i + 2]);
+      const n = Vector3.Cross(b.subtract(a), c.subtract(a));
+      const len = n.length();
+      if (len < 1e-9) continue;
+      n.scaleInPlace(1 / len);
+      tris.push({ a, b, c, n, d: Vector3.Dot(n, a), doubleSided });
+    }
+  }
+  const project = (p: Vector3, n: Vector3): [number, number] => {
+    const ax = Math.abs(n.x),
+      ay = Math.abs(n.y),
+      az = Math.abs(n.z);
+    if (ax >= ay && ax >= az) return [p.y, p.z];
+    if (ay >= ax && ay >= az) return [p.x, p.z];
+    return [p.x, p.y];
+  };
+  const area = (pts: [number, number][]) => {
+    let sum = 0;
+    for (let i = 0; i < pts.length; i++) {
+      const [x1, y1] = pts[i],
+        [x2, y2] = pts[(i + 1) % pts.length];
+      sum += x1 * y2 - x2 * y1;
+    }
+    return Math.abs(sum) / 2;
+  };
+  const clip = (subject: [number, number][], cutter: [number, number][]) => {
+    let signed = 0;
+    for (let i = 0; i < cutter.length; i++) {
+      const [x1, y1] = cutter[i],
+        [x2, y2] = cutter[(i + 1) % cutter.length];
+      signed += x1 * y2 - x2 * y1;
+    }
+    const ordered = signed >= 0 ? cutter : [...cutter].reverse();
+    let out = subject;
+    for (let i = 0; i < ordered.length; i++) {
+      const [ax, ay] = ordered[i],
+        [bx, by] = ordered[(i + 1) % ordered.length];
+      const inp = out;
+      out = [];
+      if (!inp.length) break;
+      const inside = ([px, py]: [number, number]) =>
+        (bx - ax) * (py - ay) - (by - ay) * (px - ax) >= -1e-9;
+      const intersect = (
+        [x1, y1]: [number, number],
+        [x2, y2]: [number, number],
+      ): [number, number] => {
+        const dx1 = x2 - x1,
+          dy1 = y2 - y1,
+          dx2 = bx - ax,
+          dy2 = by - ay;
+        const denom = dx1 * dy2 - dy1 * dx2;
+        if (Math.abs(denom) < 1e-12) return [x1, y1];
+        const t = ((ax - x1) * dy2 - (ay - y1) * dx2) / denom;
+        return [x1 + t * dx1, y1 + t * dy1];
+      };
+      let prev = inp[inp.length - 1];
+      for (const curr of inp) {
+        const currIn = inside(curr),
+          prevIn = inside(prev);
+        if (currIn) {
+          if (!prevIn) out.push(intersect(prev, curr));
+          out.push(curr);
+        } else if (prevIn) out.push(intersect(prev, curr));
+        prev = curr;
+      }
+    }
+    return out;
+  };
+  let overlap = 0;
+  for (let i = 0; i < tris.length; i++) {
+    for (let j = i + 1; j < tris.length; j++) {
+      const t1 = tris[i],
+        t2 = tris[j];
+      const dot = Vector3.Dot(t1.n, t2.n);
+      const same = dot > 0.999 && Math.abs(t1.d - t2.d) < 5e-4;
+      const oppDouble =
+        (t1.doubleSided || t2.doubleSided) && dot < -0.999 && Math.abs(t1.d + t2.d) < 5e-4;
+      if (!same && !oppDouble) continue;
+      const ov = area(
+        clip(
+          [t1.a, t1.b, t1.c].map((p) => project(p, t1.n)),
+          [t2.a, t2.b, t2.c].map((p) => project(p, t1.n)),
+        ),
+      );
+      if (ov > 1e-6) overlap += ov;
+    }
+  }
+  return overlap;
+}
+
+test('furniture pieces avoid overlapping coplanar faces across the demo house and multi-panel kinds', async () => {
+  const { scene, layer, cleanup } = setup();
+  try {
+    const raw = JSON.parse(
+      await readFile(new URL('../public/projects/studio-demo.json', import.meta.url), 'utf8'),
+    );
+    const variant = raw.furnishing.variants.variants[0];
+    const strictDemoIds = new Set(['demo-meuble-tv', 'demo-lit', 'demo-douche', 'demo-cuisine']);
+    for (const list of Object.values(variant.levels) as unknown[][]) {
+      for (const piece of validateFurnitureList(list)) {
+        layer.setItems([piece]);
+        const area = coplanarOverlapArea(scene);
+        const limit = strictDemoIds.has(piece.id) ? 0.001 : 0.002;
+        assert.ok(
+          area < limit,
+          `${piece.id} (${piece.kind}) coplanar overlap ${area.toFixed(4)} m²`,
+        );
+      }
+    }
+    const extraPieces = [
+      createFurniture({ id: 'bc', kind: 'bookcase', position: [3, 3] }),
+      createFurniture({ id: 'dr-1', kind: 'dressing', position: [3, 3] }),
+      createFurniture({
+        id: 'dr-l',
+        kind: 'dressing',
+        position: [3, 3],
+        dressing: { runDepth: 0.6, runs: [{ length: 2, turn: 'right' }, { length: 1.5 }] },
+      }),
+      createFurniture({
+        id: 'sh-corner',
+        kind: 'shower',
+        position: [3, 3],
+        showerPanels: ['front', 'right'],
+      }),
+    ];
+    for (const piece of extraPieces) {
+      layer.setItems([piece]);
+      const area = coplanarOverlapArea(scene);
+      assert.ok(area < 0.001, `${piece.id} (${piece.kind}) coplanar overlap ${area.toFixed(4)} m²`);
+    }
+  } finally {
+    cleanup();
+  }
+});
+
+test('tv-stand handles sit proud of the doors and stay within the item depth', () => {
+  const { scene, layer, cleanup } = setup();
+  try {
+    layer.setItems([
+      createFurniture({
+        id: 'tvs',
+        kind: 'tv-stand',
+        width: 1.5,
+        depth: 0.42,
+        height: 0.5,
+        position: [6, 6],
+      }),
+    ]);
+    scene.meshes.forEach((mesh) => mesh.computeWorldMatrix(true));
+    const parts = scene.meshes.filter((mesh) => mesh.metadata?.id === 'tvs');
+    const handleMesh = parts.find(
+      (mesh) => mesh.getBoundingInfo().boundingBox.minimumWorld.y > level.elevation + 0.5 * 0.5,
+    )!;
+    assert.ok(handleMesh, 'expected dedicated metal handle mesh');
+    const handleBox = handleMesh.getBoundingInfo().boundingBox;
+    assert.ok(
+      handleBox.maximumWorld.z <= 6 + 0.42 / 2 + 1e-6,
+      `handle exceeds item depth: ${handleBox.maximumWorld.z}`,
+    );
+    assert.ok(
+      Math.abs(handleBox.maximumWorld.z - (6 + 0.42 / 2)) < 1e-4,
+      `handle front does not reach front face: ${handleBox.maximumWorld.z}`,
+    );
+    const panel = Math.min(1.5, 0.42, 0.5) * 0.08;
+    const probeX = 6 + (1.5 / 3 - panel / 4);
+    const probeY = level.elevation + 0.5 * 0.7;
+    const ray = new Ray(new Vector3(probeX, probeY, 6 + 0.5), new Vector3(0, 0, -1), 1);
+    const handleHit = scene.pickWithRay(ray, (mesh) => mesh.metadata?.id === 'tvs');
+    assert.equal(handleHit?.pickedMesh?.name, handleMesh.name);
+    const doorHit = scene.pickWithRay(
+      ray,
+      (mesh) => mesh.metadata?.id === 'tvs' && mesh !== handleMesh,
+    );
+    assert.ok(
+      handleHit?.pickedPoint &&
+        doorHit?.pickedPoint &&
+        handleHit.pickedPoint.z - doorHit.pickedPoint.z >= 0.005,
+      `expected handle proud of door (handleZ=${handleHit?.pickedPoint?.z}, doorZ=${doorHit?.pickedPoint?.z})`,
     );
   } finally {
     cleanup();

@@ -502,7 +502,7 @@
                 "height": 2.2,
                 "id": "demo-cuisine",
                 "kind": "kitchen",
-                "position": [3.6, 1.38],
+                "position": [3.58, 1.355],
                 "rotation": 1.5707963267948966,
                 "locked": false,
                 "color": "#d8cfc4",
@@ -522,7 +522,7 @@
                   "slots": [
                     {
                       "run": 0,
-                      "offset": 0.1,
+                      "offset": 0,
                       "width": 0.6,
                       "kind": "fridge"
                     },
@@ -660,6 +660,7 @@
                 "locked": false,
                 "color": "#e8e4dc",
                 "showerPanels": ["front", "right"],
+                "showerPanelSpans": { "front": { "length": 0.4 } },
                 "showerTray": 0.06
               },
               {
@@ -685,7 +686,7 @@
                 "id": "demo-lit",
                 "kind": "bed",
                 "position": [1.35, 3.6],
-                "rotation": -1.5707963267948966,
+                "rotation": 1.5707963267948966,
                 "locked": false,
                 "color": "#7d8c83"
               },
