@@ -71,6 +71,7 @@
     background: var(--surface);
   }
   .furniture-section-summary {
+    position: relative;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -128,11 +129,35 @@
     font-weight: 600;
     font-variant-numeric: tabular-nums;
   }
+  /* The actions hover over the row's tail so the section's name keeps the full
+     width; they show on hover and stay within reach of the keyboard through
+     :focus-within. The container never takes the click: only the revealed
+     buttons do, so the covered zone is exactly the visible chip. */
   .furniture-section-actions {
+    position: absolute;
+    top: 50%;
+    right: 4px;
+    transform: translateY(-50%);
     display: flex;
     align-items: center;
     gap: 1px;
     flex: 0 0 auto;
+    padding: 2px 2px 2px 3px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    box-shadow: 0 1px 3px rgb(0 0 0 / 0.12);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.12s ease;
+  }
+  .furniture-section-summary:hover .furniture-section-actions,
+  .furniture-section-summary:focus-within .furniture-section-actions {
+    opacity: 1;
+  }
+  .furniture-section-summary:hover .furniture-section-btn,
+  .furniture-section-summary:focus-within .furniture-section-btn {
+    pointer-events: auto;
   }
   .furniture-section-btn.btn {
     width: 24px;

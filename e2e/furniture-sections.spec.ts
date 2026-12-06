@@ -33,15 +33,18 @@ test('collapsible furniture sections work end-to-end on studio-demo', async ({ p
     'Espace repas',
   ]);
 
-  // Collapse and expand the first section via its summary title.
+  // Collapse and expand the first section via its summary. Click on the left
+  // of the row: the hover-revealed action chip overlays the tail of the title.
   const firstSection = panel.locator('.furniture-section').first();
   await expect(firstSection).toHaveAttribute('open', '');
-  await firstSection.locator('.furniture-section-title').click();
+  await firstSection.locator('.furniture-section-summary').click({ position: { x: 12, y: 18 } });
   await expect(firstSection).not.toHaveAttribute('open', '');
-  await firstSection.locator('.furniture-section-title').click();
+  await firstSection.locator('.furniture-section-summary').click({ position: { x: 12, y: 18 } });
   await expect(firstSection).toHaveAttribute('open', '');
 
   // Reorder with ↓ and verify it swaps order without collapsing the section.
+  // The section actions only show on hover: reveal them first.
+  await firstSection.locator('.furniture-section-summary').hover();
   await firstSection.locator('[data-section-action="move-down"]').click();
   await expect(panel.locator('.furniture-section-name')).toHaveText([
     'Espace repas',
@@ -51,6 +54,7 @@ test('collapsible furniture sections work end-to-end on studio-demo', async ({ p
 
   // Quick-add (+) into "Espace repas" with a small ottoman so placement always succeeds.
   const diningSection = panel.locator('.furniture-section').first();
+  await diningSection.locator('.furniture-section-summary').hover();
   await diningSection.locator('[data-section-action="add"]').click();
   const addDialog = page.locator('dialog.furniture-dialog[open]');
   await expect(addDialog).toBeVisible();
