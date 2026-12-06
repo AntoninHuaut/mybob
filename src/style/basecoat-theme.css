@@ -214,10 +214,14 @@
     min-height: 30px;
   }
   .variant-actions .btn {
+    flex: 1;
     height: 30px;
     min-height: 30px;
     padding: 0 9px;
     font-size: 12px;
+  }
+  .variant-name-form .variant-actions .btn {
+    flex: 0 1 auto;
   }
   .arrangement-panel .btn {
     min-height: 32px;

@@ -1495,6 +1495,9 @@ kbd {
   gap: 6px;
   margin-top: 6px;
 }
+.variant-name-form .variant-actions {
+  justify-content: space-between;
+}
 .variant-name-form {
   margin-top: 12px;
 }
