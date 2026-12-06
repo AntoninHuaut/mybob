@@ -831,3 +831,92 @@ test('kitchen hob and sink sit strictly above the worktop so their top faces nev
     cleanup();
   }
 });
+
+test('an L kitchen closes its wall-unit corner without leaving a gap or overlapping a corner column', async () => {
+  const { createFurniture, dressingBounds } = await import('../src/furniture/model');
+  const { layer, scene, cleanup } = setup();
+  const topAreaAt = (
+    mesh: import('@babylonjs/core/Meshes/abstractMesh').AbstractMesh,
+    y: number,
+  ) => {
+    const positions = mesh.getVerticesData('position')!;
+    const indices = mesh.getIndices()!;
+    let area = 0;
+    for (let i = 0; i < indices.length; i += 3) {
+      const [a, b, c] = [0, 1, 2].map((k) => indices[i + k] * 3);
+      if ([a, b, c].some((v) => Math.abs(positions[v + 1] - y) > 1e-4)) continue;
+      const ux = positions[b] - positions[a],
+        uz = positions[b + 2] - positions[a + 2];
+      const vx = positions[c] - positions[a],
+        vz = positions[c + 2] - positions[a + 2];
+      area += Math.abs(ux * vz - uz * vx) / 2;
+    }
+    return area;
+  };
+  try {
+    const kConfig = {
+      runDepth: 0.62,
+      worktopHeight: 0.9,
+      worktopColor: '#123456',
+      runs: [{ length: 2.1, turn: 'right' as const }, { length: 2.35 }],
+      wallUnits: { bottom: 1.45, height: 0.7, depth: 0.35 },
+      slots: [{ kind: 'fridge' as const, run: 0, offset: 0, width: 0.6 }],
+    };
+    const kitchen = createFurniture({
+      id: 'wall-corner',
+      kind: 'kitchen',
+      position: [7, 7],
+      height: 2.2,
+      kitchen: kConfig,
+    });
+    layer.setItems([kitchen]);
+    scene.meshes.forEach((mesh) => mesh.computeWorldMatrix(true));
+    const bounds = dressingBounds(kConfig.runDepth, kConfig.runs);
+    const probeX = 7 + (2.1 - 0.175) - bounds.centerX;
+    const probeZ = 7 + 0.485 - bounds.centerZ;
+    const hit = scene.pickWithRay(
+      new Ray(new Vector3(probeX, level.elevation + 3, probeZ), new Vector3(0, -1, 0), 10),
+      (mesh) => mesh.metadata?.id === 'wall-corner',
+    );
+    assert.ok(
+      hit?.pickedPoint && Math.abs(hit.pickedPoint.y - (level.elevation + 2.15)) < 0.005,
+      `expected wall unit at corner gap (got y=${hit?.pickedPoint?.y})`,
+    );
+    const body = scene.meshes.find(
+      (mesh) =>
+        mesh.metadata?.id === 'wall-corner' &&
+        Math.abs(mesh.getBoundingInfo().boundingBox.maximum.y - 2.2) < 1e-4,
+    )!;
+    const closedArea = topAreaAt(body, 2.15);
+    assert.ok(
+      closedArea > 1.17 && closedArea < 1.24,
+      `wall-unit top area ${closedArea.toFixed(3)} m²`,
+    );
+
+    // When Run 0 ends in a tall column, Run 1 wall units must still stop at runDepth (0.62 m).
+    layer.setItems([
+      createFurniture({
+        id: 'wall-corner-col',
+        kind: 'kitchen',
+        position: [7, 7],
+        height: 2.2,
+        kitchen: {
+          ...kConfig,
+          slots: [{ kind: 'fridge', run: 0, offset: 1.5, width: 0.6 }],
+        },
+      }),
+    ]);
+    const colBody = scene.meshes.find(
+      (mesh) =>
+        mesh.metadata?.id === 'wall-corner-col' &&
+        Math.abs(mesh.getBoundingInfo().boundingBox.maximum.y - 2.2) < 1e-4,
+    )!;
+    const stoppedArea = topAreaAt(colBody, 2.15);
+    assert.ok(
+      stoppedArea > 1.08 && stoppedArea < 1.13,
+      `stopped wall-unit top area ${stoppedArea.toFixed(3)} m²`,
+    );
+  } finally {
+    cleanup();
+  }
+});

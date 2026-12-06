@@ -1,20 +1,25 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import {
   createFurniture,
   createFurnitureSection,
   deleteFurnitureSection,
   footprint,
+  footprintParts,
   FurnitureHistory,
+  localToWorld,
   validateFurnitureList,
   validateSectionList,
 } from '../src/furniture/model';
 import {
   checkFurniture,
   furnitureDistances,
+  polygonBounds,
   polygonsOverlap,
   snapFurniture,
 } from '../src/furniture/checks';
+import { validateProject } from '../src/model/validate';
 import type { Level } from '../src/model/types';
 
 const near = (a: number, b: number, epsilon = 0.001) =>
@@ -574,4 +579,31 @@ test('FurnitureHistory tracks items and sections atomically and deleting a secti
   history.reset([sofa], []);
   assert.deepEqual(history.sections, []);
   assert.equal(history.canUndo, false);
+});
+
+test('the demo house places the kitchen fridge flush at run start and faces the upstairs bed into the room', async () => {
+  const raw = JSON.parse(
+    await readFile(new URL('../public/projects/studio-demo.json', import.meta.url), 'utf8'),
+  );
+  const project = validateProject(structuredClone(raw));
+  const variant = raw.furnishing.variants.variants[0];
+  for (const level of project.levels) {
+    const items = validateFurnitureList(variant.levels[level.id] ?? []);
+    assert.deepEqual(checkFurniture(items, level), []);
+  }
+  const rdcItems = validateFurnitureList(variant.levels['studio-rdc']);
+  const kitchen = rdcItems.find((item) => item.id === 'demo-cuisine')!;
+  const fridge = kitchen.kitchen!.slots.find((slot) => slot.kind === 'fridge')!;
+  assert.equal(fridge.offset, 0);
+  const kitchenBox = polygonBounds(footprintParts(kitchen).flat());
+  assert.ok(kitchenBox.minX >= 2.4 && kitchenBox.minX <= 2.41, `minX=${kitchenBox.minX}`);
+  assert.ok(kitchenBox.minZ >= 0.3 && kitchenBox.minZ <= 0.31, `minZ=${kitchenBox.minZ}`);
+
+  const etageItems = validateFurnitureList(variant.levels['studio-etage']);
+  const bed = etageItems.find((item) => item.id === 'demo-lit')!;
+  const head = localToWorld(bed, 0, -1);
+  assert.ok(
+    head[0] - bed.position[0] < -0.9,
+    `expected bed headboard west, got dx=${head[0] - bed.position[0]}`,
+  );
 });
