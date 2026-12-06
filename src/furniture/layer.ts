@@ -682,10 +682,13 @@ export class FurnitureLayer {
       // A discreet seam makes the seating direction legible from above.
       box(w * 0.012, h * 0.004, d * 0.7, 0, h * 0.563, d * 0.07);
     } else if (item.kind === 'bed') {
-      legs(h * 0.12);
-      box(w, h * 0.28, d, 0, h * 0.26, 0);
-      box(w * 0.96, h * 0.27, d * 0.95, 0, h * 0.535, 0, roles.pale);
+      const legT = Math.min(w, d) * 0.08;
+      for (const sx of [-1, 1])
+        for (const z of [-d * 0.45 + legT, d / 2 - legT])
+          box(legT, h * 0.12, legT, sx * (w / 2 - legT), h * 0.06, z, roles.wood);
       box(w, h, d * 0.05, 0, h / 2, -d * 0.475);
+      box(w, h * 0.28, d * 0.95, 0, h * 0.26, d * 0.025);
+      box(w * 0.96, h * 0.27, d * 0.93, 0, h * 0.535, d * 0.025, roles.pale);
       box(w * 0.94, h * 0.035, d * 0.58, 0, h * 0.6875, d * 0.17, roles.soft);
       for (const side of [-1, 1])
         box(w * 0.38, h * 0.12, d * 0.17, side * w * 0.23, h * 0.73, -d * 0.3, roles.pale);
@@ -721,22 +724,37 @@ export class FurnitureLayer {
       box(w, h * 0.25, d, 0, h * 0.875, 0, roles.soft);
     } else if (item.kind === 'bookcase') {
       const panel = Math.min(w, d, h) * 0.06;
-      box(w, h, panel, 0, h / 2, -d / 2 + panel / 2);
       for (const sx of [-1, 1]) box(panel, h, d, sx * (w / 2 - panel / 2), h / 2, 0);
+      box(w - 2 * panel, h, panel, 0, h / 2, -d / 2 + panel / 2);
       for (let shelf = 0; shelf <= 4; shelf++)
-        box(w, panel, d, 0, panel / 2 + (shelf * (h - panel)) / 4, 0);
+        box(w - 2 * panel, panel, d - panel, 0, panel / 2 + (shelf * (h - panel)) / 4, panel / 2);
     } else if (item.kind === 'tv-stand') {
       const panel = Math.min(w, d, h) * 0.08;
+      const innerH = h * 0.88 - 2 * panel;
+      const bodyY = h * 0.56;
+      const doorGap = Math.min(0.002, innerH * 0.05);
+      const handleD = Math.min(0.015, panel * 0.5);
+      const doorW = w / 3 - 1.5 * panel - 2 * doorGap;
+      const doorH = innerH - 2 * doorGap;
       legs(h * 0.12);
       for (const y of [h * 0.12 + panel / 2, h - panel / 2]) box(w, panel, d, 0, y, 0);
-      box(w, h * 0.88, panel, 0, h * 0.56, -d / 2 + panel / 2);
-      for (const x of [-w / 2 + panel / 2, -w / 6, w / 6, w / 2 - panel / 2])
-        box(panel, h * 0.88, d, x, h * 0.56, 0);
+      for (const sx of [-1, 1]) box(panel, innerH, d, sx * (w / 2 - panel / 2), bodyY, 0);
+      box(w - 2 * panel, innerH, panel, 0, bodyY, -d / 2 + panel / 2);
+      for (const sx of [-1, 1]) box(panel, innerH, d - panel, (sx * w) / 6, bodyY, panel / 2);
+      box(w / 3 - panel, panel, d - panel, 0, bodyY, panel / 2);
       for (const sx of [-1, 1]) {
-        box(w * 0.32, h * 0.8, panel, (sx * w) / 3, h * 0.56, d / 2 - panel / 2);
-        box(w * 0.08, panel, panel, (sx * w) / 3, h * 0.7, d / 2 - panel / 2, roles.metal);
+        const cx = sx * (w / 3 - panel / 4);
+        box(doorW, doorH, panel, cx, bodyY, d / 2 - handleD - panel / 2);
+        box(
+          Math.min(w * 0.08, doorW * 0.5),
+          Math.min(0.018, panel * 0.6),
+          handleD,
+          cx,
+          h * 0.7,
+          d / 2 - handleD / 2,
+          roles.metal,
+        );
       }
-      box(w / 3, panel, d, 0, h * 0.56, 0);
     } else if (item.kind === 'tv') {
       const frame = material('screen-frame', new Color3(0.055, 0.06, 0.065));
       const screen = material('screen', new Color3(0.1, 0.14, 0.18));
@@ -848,8 +866,8 @@ export class FurnitureLayer {
           prevTurn === 'right' && k.wallUnits && !prevHasCornerColumn
             ? Math.min(k.wallUnits.depth, placement.length)
             : corner;
-        // After a corner the plinth starts inside the previous one, so no gap opens at the turn.
-        const plinthStart = corner ? corner - 2 * recess : recess;
+        // After a corner the plinth starts flush against the previous one, avoiding corner Z-fighting.
+        const plinthStart = corner ? corner - recess : recess;
         box(
           placement.length - recess - plinthStart,
           plinthHeight,
@@ -955,8 +973,12 @@ export class FurnitureLayer {
       const runDepth = item.dressing?.runDepth ?? d;
       const runs = item.dressing?.runs ?? [{ length: w }];
       const bounds = dressingBounds(runDepth, runs);
-      // One open carcass per run, turned to follow the chain.
-      for (const placement of dressingPlacements(runDepth, runs)) {
+      // One open carcass per run, turned to follow the chain without redrawing inside corners.
+      dressingPlacements(runDepth, runs).forEach((placement, index) => {
+        const prevTurn = index > 0 ? runs[index - 1].turn : undefined;
+        const corner = prevTurn === 'right' ? Math.min(runDepth, placement.length) : 0;
+        const length = placement.length - corner;
+        if (length <= 1e-4) return;
         const [dx, dz] = placement.direction;
         const rx = -dz,
           rz = dx;
@@ -965,12 +987,11 @@ export class FurnitureLayer {
         const run = new TransformNode(`furniture:${item.id}:run`, this.scene);
         run.parent = root;
         run.position.set(
-          startX + (dx * placement.length) / 2 + (rx * runDepth) / 2,
+          startX + dx * (corner + length / 2) + (rx * runDepth) / 2,
           0,
-          startZ + (dz * placement.length) / 2 + (rz * runDepth) / 2,
+          startZ + dz * (corner + length / 2) + (rz * runDepth) / 2,
         );
         run.rotation.y = Math.atan2(-dz, dx);
-        const length = placement.length;
         const depth = runDepth;
         const part = (
           width: number,
@@ -981,13 +1002,15 @@ export class FurnitureLayer {
           z: number,
           mat = roles.main,
         ) => box(width, height, thickness, x, y, z, mat, run);
-        part(length, h, panel, 0, h / 2, -depth / 2 + panel / 2);
-        for (const sx of [-1, 1]) part(panel, h, depth, sx * (length / 2 - panel / 2), h / 2, 0);
-        part(length, panel, depth, 0, h - panel / 2, 0);
-        part(length, panel, depth, 0, panel / 2, 0);
-        part(length * 0.94, 0.025, 0.025, 0, h * 0.88, 0, roles.metal);
-        part(length * 0.94, panel, depth * 0.9, 0, h * 0.55, 0);
-      }
+        const side = Math.min(panel, length / 3);
+        const innerLen = length - 2 * side;
+        for (const sx of [-1, 1]) part(side, h, depth, sx * (length / 2 - side / 2), h / 2, 0);
+        part(innerLen, h, panel, 0, h / 2, -depth / 2 + panel / 2);
+        part(innerLen, panel, depth - panel, 0, h - panel / 2, panel / 2);
+        part(innerLen, panel, depth - panel, 0, panel / 2, panel / 2);
+        part(innerLen, 0.025, 0.025, 0, h * 0.88, 0, roles.metal);
+        part(innerLen, panel, depth - panel, 0, h * 0.55, panel / 2);
+      });
     } else if (item.kind === 'toilet') {
       box(w * 0.5, h * 0.3, d * 0.35, 0, h * 0.15, -d * 0.1);
       box(w, h * 0.22, d * 0.6, 0, h * 0.41, d * 0.1);
@@ -1001,10 +1024,29 @@ export class FurnitureLayer {
       glass.backFaceCulling = false;
       if (tray > 0) box(w, tray, d, 0, tray / 2, 0, roles.pale);
       box(w * 0.12, 0.004, w * 0.12, 0, tray + 0.002, 0, roles.metal);
-      const panelHeight = h - tray;
-      const panelY = tray + panelHeight / 2;
-      for (const rect of showerPanelRects(item))
-        box(rect.sizeX, panelHeight, rect.sizeZ, rect.x, panelY, rect.z, glass);
+      const panelBottom = tray > 0 ? Math.min(h - 0.005, tray + 0.001) : 0;
+      const panelHeight = h - panelBottom;
+      const panelY = panelBottom + panelHeight / 2;
+      const rects = showerPanelRects(item);
+      const horizontal = rects.filter((rect) => rect.side === 'front' || rect.side === 'back');
+      for (const rect of rects) {
+        if (rect.side === 'left' || rect.side === 'right') {
+          let zMin = rect.z - rect.sizeZ / 2;
+          let zMax = rect.z + rect.sizeZ / 2;
+          for (const hRect of horizontal) {
+            const touchesX =
+              hRect.x - hRect.sizeX / 2 < rect.x + rect.sizeX / 2 - 1e-6 &&
+              hRect.x + hRect.sizeX / 2 > rect.x - rect.sizeX / 2 + 1e-6;
+            if (!touchesX) continue;
+            if (hRect.side === 'back') zMin = Math.max(zMin, hRect.z + hRect.sizeZ / 2 + 0.001);
+            else zMax = Math.min(zMax, hRect.z - hRect.sizeZ / 2 - 0.001);
+          }
+          if (zMax - zMin > 1e-4)
+            box(rect.sizeX, panelHeight, zMax - zMin, rect.x, panelY, (zMin + zMax) / 2, glass);
+        } else {
+          box(rect.sizeX, panelHeight, rect.sizeZ, rect.x, panelY, rect.z, glass);
+        }
+      }
       box(0.04, h * 0.5, 0.04, 0, h * 0.65, -d / 2 + 0.05, roles.metal);
       box(w * 0.22, 0.03, w * 0.22, 0, h * 0.92, -d / 2 + 0.15, roles.metal);
     } else if (item.kind === 'bathtub') {

@@ -660,6 +660,7 @@
                 "locked": false,
                 "color": "#e8e4dc",
                 "showerPanels": ["front", "right"],
+                "showerPanelSpans": { "front": { "length": 0.4 } },
                 "showerTray": 0.06
               },
               {
