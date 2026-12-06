@@ -56,20 +56,37 @@ export function flueCeilingVoids(project: HouseProject, level: Level): Point2[][
   );
 }
 
+function roofHeightAt(project: HouseProject, point: Point2): number {
+  const roofs = project.site?.roofs ?? [];
+  return Math.max(
+    ...roofs.flatMap(({ vertices, faces }) =>
+      faces
+        .filter((face) => pointInOrOnPolygon(point, roofFacePlanOutline(vertices, face)))
+        .map((face) => roofFaceHeightAt(vertices, face, ...point))
+        .filter(Number.isFinite),
+    ),
+  );
+}
+
+/** Lowest roof height over a flue's footprint so flat-topped casings stay beneath sloped coverings. */
+export function flueRoofMinHeight(
+  project: HouseProject,
+  flue: Flue,
+  width: number,
+): number | undefined {
+  const heights = [flue.position, ...flueSquare(flue.position, width)]
+    .map((point) => roofHeightAt(project, point))
+    .filter(Number.isFinite);
+  return heights.length ? Math.min(...heights) : undefined;
+}
+
 export function flueRoofSpan(project: HouseProject, flue: Flue) {
   const roofs = project.site?.roofs ?? [];
-  const heightAt = (point: Point2) =>
-    Math.max(
-      ...roofs.flatMap(({ vertices, faces }) =>
-        faces
-          .filter((face) => pointInOrOnPolygon(point, roofFacePlanOutline(vertices, face)))
-          .map((face) => roofFaceHeightAt(vertices, face, ...point))
-          .filter(Number.isFinite),
-      ),
-    );
-  const base = heightAt(flue.position);
+  const base = roofHeightAt(project, flue.position);
   if (!Number.isFinite(base)) return;
-  const corners = flueSquare(flue.position, flue.stack).map(heightAt).filter(Number.isFinite);
+  const corners = flueSquare(flue.position, flue.stack)
+    .map((point) => roofHeightAt(project, point))
+    .filter(Number.isFinite);
   return {
     base,
     stackBase: Math.min(base, ...corners) - 0.01,

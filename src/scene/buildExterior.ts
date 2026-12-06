@@ -45,12 +45,13 @@ import {
 const DORMER_ROOF_CLEARANCE = 0.02;
 
 /**
- * The outer face of a facade skin, beyond the wall's outer face (skin centred 12 mm out,
- * 18 mm deep). The bands and the gables stand in that plane: in the wall's own plane they
- * shared it with the upper levels' exterior walls, shown together, and flickered.
+ * A facade skin sits 12 mm proud of the wall's outer face and is 18 mm deep (outer face
+ * 21 mm out). The wall bands and the gables share that plane so upper exterior walls,
+ * shown together, never z-fight with them — including inside upper window reveals.
  */
-const SKIN_OUTER_FACE = 0.012 + 0.018 / 2;
-const BAND_INNER_RECESS = 0.004;
+const SKIN_OFFSET = 0.012;
+const SKIN_DEPTH = 0.018;
+const SKIN_OUTER_FACE = SKIN_OFFSET + SKIN_DEPTH / 2;
 
 export interface ExteriorScene {
   root: TransformNode;
@@ -160,13 +161,39 @@ const FENCE_PANEL_DEPTH = 0.006;
  */
 const CORNER_TIE = 0.002;
 
+function fencePostSites(line: SiteBoundary): { at: Point2; angle: number; name: string }[] {
+  if (line.kind !== 'fence' && line.kind !== 'gate') return [];
+  const sites: { at: Point2; angle: number; name: string }[] = [];
+  line.points.slice(1).forEach((end, i) => {
+    const start = line.points[i];
+    const dx = end[0] - start[0],
+      dz = end[1] - start[1];
+    const angle = -Math.atan2(dz, dx);
+    const count = Math.max(1, Math.ceil(Math.hypot(dx, dz) / FENCE_POST_SPACING));
+    for (let k = i === 0 ? 0 : 1; k <= count; k++) {
+      const t = k / count;
+      sites.push({
+        at: [start[0] + dx * t, start[1] + dz * t],
+        angle,
+        name: `${line.id}-${i}-post-${k}`,
+      });
+    }
+  });
+  return sites;
+}
+
 /**
  * A garden wall, fence or hedge: a box per segment, lengthened by half its
  * thickness at both ends so that corners close. A wall or a hedge is one mesh.
  * A fence is two: its wire panels (`site-boundary:<id>`, drawn see-through) and
  * its posts (`site-boundary-posts:<id>`, opaque).
  */
-export function boundaryMesh(line: SiteBoundary, ground: number, scene: Scene): Mesh[] {
+export function boundaryMesh(
+  line: SiteBoundary,
+  ground: number,
+  scene: Scene,
+  skipPost?: (at: Point2) => boolean,
+): Mesh[] {
   const thickness = line.thickness ?? BOUNDARY_THICKNESS[line.kind];
   const parts: Mesh[] = [];
   const posts: Mesh[] = [];
@@ -209,24 +236,16 @@ export function boundaryMesh(line: SiteBoundary, ground: number, scene: Scene): 
       parts.push(
         box(`${line.id}-${i}`, length, FENCE_PANEL_DEPTH, line.height - 0.04, middle, angle),
       );
-    const count = Math.max(1, Math.ceil(length / FENCE_POST_SPACING));
-    for (let k = i === 0 ? 0 : 1; k <= count; k++) {
-      const t = k / count;
-      posts.push(
-        box(
-          `${line.id}-${i}-post-${k}`,
-          FENCE_POST,
-          Math.max(FENCE_POST, thickness),
-          line.height,
-          [start[0] + dx * t, start[1] + dz * t],
-          angle,
-        ),
-      );
-    }
   });
+  for (const site of fencePostSites(line)) {
+    if (skipPost?.(site.at)) continue;
+    posts.push(
+      box(site.name, FENCE_POST, Math.max(FENCE_POST, thickness), line.height, site.at, site.angle),
+    );
+  }
   const postMesh = posts.length ? Mesh.MergeMeshes(posts, true, true)! : undefined;
   if (postMesh) postMesh.name = `site-boundary-posts:${line.id}`;
-  if (!parts.length) return [postMesh!];
+  if (!parts.length) return postMesh ? [postMesh] : [];
   const mesh = Mesh.MergeMeshes(parts, true, true)!;
   mesh.name = `site-boundary:${line.id}`;
   return postMesh ? [mesh, postMesh] : [mesh];
@@ -323,19 +342,25 @@ function faceMesh(
  * The strip is measured between two offsets along the centre line: the band
  * reaches into the corners, where the roof face hangs lower than above the wall.
  */
-function roofOverStrip(roofs: SiteRoof[], wall: Wall, from: number, to: number): number {
+function roofOverStrip(
+  roofs: SiteRoof[],
+  wall: Wall,
+  from: number,
+  to: number,
+  sign: number,
+): number {
   let lowest = Number.POSITIVE_INFINITY;
   const span = to - from;
   if (span <= 0) return lowest;
   const steps = Math.max(2, Math.ceil(span / 0.1));
+  const offsets = [
+    sign * (wall.thickness / 2 + SKIN_OFFSET - SKIN_DEPTH / 2),
+    sign * (wall.thickness / 2 + SKIN_OUTER_FACE),
+  ];
   for (let i = 0; i <= steps; i++) {
-    for (const side of [-1, 0, 1]) {
-      // Out to the skin's outer face: the band reaches it.
-      const [x, z] = alongWall(
-        wall,
-        from + (i / steps) * span,
-        side * (wall.thickness / 2 + SKIN_OUTER_FACE),
-      );
+    for (const across of offsets) {
+      // Across the band's outward skin thickness: the band sits in that skin plane.
+      const [x, z] = alongWall(wall, from + (i / steps) * span, across);
       for (const roof of roofs)
         for (const face of roof.faces) {
           if (!pointInOrOnPolygon([x, z], roofFacePlanOutline(roof.vertices, face))) continue;
@@ -574,11 +599,35 @@ export function buildExterior(project: HouseProject, level: Level, scene: Scene)
     height: number;
     tier: number;
   }[] = [];
-  for (const line of site.boundaries ?? []) {
+  const boundaries = site.boundaries ?? [];
+  const postSites = boundaries.map((line) => fencePostSites(line).map((site) => site.at));
+  const claimedPosts: Point2[] = [];
+  const samePost = (a: Point2, b: Point2) =>
+    Math.hypot(a[0] - b[0], a[1] - b[1]) < FENCE_POST * 0.5;
+  // Shared fence/gate endpoints emit one post: taller wins, else gates keep their hinge posts.
+  const postSkipFor = (index: number, line: SiteBoundary) => (at: Point2) => {
+    const outranked = boundaries.some(
+      (other, j) =>
+        j !== index &&
+        (other.kind === 'fence' || other.kind === 'gate') &&
+        (other.height > line.height + 1e-4 ||
+          (Math.abs(other.height - line.height) <= 1e-4 &&
+            other.kind === 'gate' &&
+            line.kind === 'fence')) &&
+        postSites[j].some((pos) => samePost(pos, at)),
+    );
+    if (outranked || claimedPosts.some((pos) => samePost(pos, at))) return true;
+    claimedPosts.push(at);
+    return false;
+  };
+  for (const [index, line] of boundaries.entries()) {
     const infill = () => (line.infill === 'slats' ? fenceSlats() : fenceMesh());
     if (line.kind === 'gate') {
-      const [posts] = boundaryMesh(line, site.elevation, scene);
-      add(posts, fence(), 'boundary').checkCollisions = true;
+      const [posts] = boundaryMesh(line, site.elevation, scene, postSkipFor(index, line));
+      if (posts) {
+        add(posts, fence(), 'boundary').checkCollisions = true;
+        boundaryMeshes.push(posts);
+      }
       const gate = gateLeaf(line, site.elevation, scene);
       add(gate.leaf, infill(), 'boundary');
       gate.pivot.parent = root;
@@ -587,7 +636,7 @@ export function buildExterior(project: HouseProject, level: Level, scene: Scene)
       gate.leaf.isPickable = true;
       gate.leaf.checkCollisions = true;
       gate.leaf.metadata = { ...gate.leaf.metadata, kind: 'door', id: gate.id };
-      boundaryMeshes.push(posts, gate.leaf);
+      boundaryMeshes.push(gate.leaf);
       gates.push(gate);
       continue;
     }
@@ -627,7 +676,12 @@ export function buildExterior(project: HouseProject, level: Level, scene: Scene)
         };
       }
     }
-    const [body, posts] = boundaryMesh(resolvedLine, site.elevation, scene);
+    const [body, posts] = boundaryMesh(
+      resolvedLine,
+      site.elevation,
+      scene,
+      line.kind === 'fence' ? postSkipFor(index, line) : undefined,
+    );
     add(
       body,
       line.kind === 'wall' ? plaster : line.kind === 'hedge' ? hedge() : infill(),
@@ -762,7 +816,7 @@ export function buildExterior(project: HouseProject, level: Level, scene: Scene)
   for (const wall of level.walls.filter((w) => w.exterior)) {
     const length = wallLength(wall),
       height = wall.height ?? level.ceilingHeight;
-    const normal = wall.thickness / 2 + 0.012;
+    const normal = wall.thickness / 2 + SKIN_OFFSET;
     const positiveSide = alongWall(wall, length / 2, normal + 0.025);
     const sign = pointInPolygon(positiveSide, level.outline) ? -1 : 1;
     const { bottom: floorOffset, openingBase } = wallFloorSpan(wall, level);
@@ -793,7 +847,7 @@ export function buildExterior(project: HouseProject, level: Level, scene: Scene)
             {
               width: end - start,
               height: section.top - bottom,
-              depth: 0.018,
+              depth: SKIN_DEPTH,
             },
             scene,
           ),
@@ -807,7 +861,13 @@ export function buildExterior(project: HouseProject, level: Level, scene: Scene)
       facadeMeshes.push(mesh);
     }
     const eaveHeight = Math.min(...(site.roofs ?? []).flatMap((r) => r.vertices.map((v) => v[1])));
-    const roofHeight = roofOverStrip(site.roofs ?? [], wall, -stretch.start, length + stretch.end);
+    const roofHeight = roofOverStrip(
+      site.roofs ?? [],
+      wall,
+      -stretch.start,
+      length + stretch.end,
+      sign,
+    );
     const bandTop = Number.isFinite(roofHeight) ? roofHeight : eaveHeight;
     if (Number.isFinite(bandTop) && bandTop > height) {
       const rotation = -Math.atan2(wall.end[1] - wall.start[1], wall.end[0] - wall.start[0]);
@@ -869,13 +929,9 @@ export function buildExterior(project: HouseProject, level: Level, scene: Scene)
         : [{ start: 0, end: to - from, bottom: 0, top: bandTop - height }];
       for (const [i, section] of sections.entries()) {
         if (section.end - section.start < 1e-4 || section.top - section.bottom < 1e-4) continue;
-        // Out to the skin's outer face; the inner face a few millimetres inside the wall, behind
-        // the inner face of an upper wall standing on it.
-        const [x, z] = alongWall(
-          wall,
-          from + (section.start + section.end) / 2,
-          (sign * (SKIN_OUTER_FACE + BAND_INNER_RECESS)) / 2,
-        );
+        // Same outward skin plane as the ground-floor cladding, so upper walls and their
+        // window reveals never share a face with the band.
+        const [x, z] = alongWall(wall, from + (section.start + section.end) / 2, sign * normal);
         const band = add(
           metricBox(
             CreateBox(
@@ -883,7 +939,7 @@ export function buildExterior(project: HouseProject, level: Level, scene: Scene)
               {
                 width: section.end - section.start,
                 height: section.top - section.bottom,
-                depth: wall.thickness + SKIN_OUTER_FACE - BAND_INNER_RECESS,
+                depth: SKIN_DEPTH,
               },
               scene,
             ),

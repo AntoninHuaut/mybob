@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { placeFlue, removeFlue, flueFloorVoids, flueRoofSpan } from '../src/model/flue';
+import {
+  placeFlue,
+  removeFlue,
+  flueFloorVoids,
+  flueRoofMinHeight,
+  flueRoofSpan,
+} from '../src/model/flue';
 import { packShareDocument, unpackShareDocument } from '../src/model/linkPacker';
 import { addWallChain, emptyHouse } from '../src/model/wallDraft';
 import { buildRoof } from '../src/model/roofGenerate';
@@ -71,4 +77,32 @@ test('a flue clears the walls by its square casing, not by the circle around it'
   // 5 cm between the casing and the partition's face: inside the casing's circumscribed circle.
   assert.doesNotThrow(() => validateProject(withPartition(4 + 0.2 + 0.05 + 0.025)));
   assert.throws(() => validateProject(withPartition(4 + 0.2)), /à côté des murs/);
+});
+
+test('flueRoofMinHeight returns the lowest roof elevation across the flue footprint', () => {
+  const project = emptyHouse('Sloped flue');
+  const ground = addWallChain(
+    project.levels[0],
+    [
+      [0, 0],
+      [8, 0],
+      [8, 6],
+      [0, 6],
+    ],
+    true,
+    0.3,
+  );
+  const upper = { ...ground, id: 'upper', elevation: 2.95, walls: [], rooms: [] };
+  const roofed = buildRoof(
+    { ...project, levels: [ground, upper] },
+    { type: 'gable', pitch: 45, eave: 4.8, ridge: 'x' },
+  ).project;
+  const placed = placeFlue(roofed, ground.id, [4, 1], 'flue');
+  const flue = placed.flues![0];
+  const center = flueRoofSpan(placed, flue)!.base;
+  const minHeight = flueRoofMinHeight(placed, flue, flue.casing)!;
+  // Exterior walls 0.3 m thick centred on z = 0 place the north eave at z = -0.15 (height 4.8).
+  // At 45 degrees (rise 1), z = 1 sits at 5.95 m and the 0.4 m casing's north edge at 5.75 m.
+  assert.ok(Math.abs(center - 5.95) < 1e-6, `${center}`);
+  assert.ok(Math.abs(minHeight - 5.75) < 1e-6, `${minHeight}`);
 });
