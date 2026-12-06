@@ -173,6 +173,9 @@ test('an eave at the top ceiling says why there is no interior slope', (t) => {
     });
   show(false, 2.5);
   assert.match(root.textContent!, /Hauteur de l’égout \(bas du toit\)/);
+  assert.match(root.textContent!, /Gauche - droite du plan/);
+  assert.match(root.textContent!, /Haut - bas du plan/);
+  assert.doesNotMatch(root.textContent!, /[\u2013\u2014]/);
   assert.equal(line(), none);
   // Before « Ajouter un toit », the typed eave decides.
   change('eave', '180');

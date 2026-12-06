@@ -165,7 +165,7 @@ test('changing level keeps the project received by link, without going back to t
     const banner = received.locator('#received-banner');
     await expect(banner).toBeVisible({ timeout: 20_000 });
     await expect(received.locator('#project-select option:checked')).toHaveText(
-      'Maison du lien — reçu',
+      'Maison du lien - reçu',
     );
 
     // The pack renumbers level identifiers: the label, however, is kept.
@@ -175,7 +175,7 @@ test('changing level keeps the project received by link, without going back to t
     // identifier fell back to the demonstration.
     await expect(received.locator('#header-level')).toHaveText('Étage du lien');
     await expect(received.locator('#project-select option:checked')).toHaveText(
-      'Maison du lien — reçu',
+      'Maison du lien - reçu',
     );
     await expect(banner).toBeVisible();
     await expect(received.locator('#demo-notice')).toBeHidden();

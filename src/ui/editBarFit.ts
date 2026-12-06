@@ -42,7 +42,7 @@ export function setEditBarCompact(bar: HTMLElement, compact: boolean) {
     }
     button.setAttribute(
       'title',
-      !title ? label : title.startsWith(label) ? title : `${label} — ${title}`,
+      !title ? label : title.startsWith(label) ? title : `${label} - ${title}`,
     );
     button.setAttribute('aria-label', name || label);
   }

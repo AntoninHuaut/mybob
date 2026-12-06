@@ -63,7 +63,7 @@ test('the GPU is read from the engine and stays readable without information', (
 test('the report covers engine, frame rate, view, rendering and scene', () => {
   const snapshot = collectDiagnostics(engine(), scene(), view);
   const lines = diagnosticLines(snapshot);
-  assert.equal(lines[0], '[diag] MyBob — rapport de performance');
+  assert.equal(lines[0], '[diag] MyBob - rapport de performance');
   assert.match(lines[1], /WebGL 2 · WebKit · ANGLE \(NVIDIA RTX 3060\)/);
   assert.match(lines[2], /58 fps · 17,2 ms par image/);
   assert.match(lines[3], /visite · occlusion active · environnement actif/);

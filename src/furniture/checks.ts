@@ -79,7 +79,7 @@ function doorSwingMessage(wall: Wall, opening: Opening, at: Point2, level: Place
     }));
   const [near, far] = sides;
   if (near.room && far.room && near.room !== far.room)
-    return `Gêne le débattement de la porte « ${near.room.name} » – « ${far.room.name} ».`;
+    return `Gêne le débattement de la porte « ${near.room.name} » - « ${far.room.name} ».`;
   const room = near.room ?? far.room;
   if (!room) return 'Gêne le débattement d’une porte de la maison.';
   const other = near.room ? far : near;

@@ -91,3 +91,9 @@ test('the layout save status stays hidden by default until an alert or read-only
   assert.ok(status);
   assert.equal(status.hasAttribute('hidden'), true);
 });
+
+test('the received-project banner uses a plain hyphen rather than an em/en dash', () => {
+  const html = appTemplate();
+  assert.match(html, /<strong>Projet reçu<\/strong> - pas dans vos projets\./);
+  assert.doesNotMatch(html, /[\u2013\u2014]/);
+});

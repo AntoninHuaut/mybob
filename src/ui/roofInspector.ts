@@ -56,8 +56,8 @@ const options = (entries: [string, string][], current: string) =>
     .join('');
 const RIDGES: [string, string][] = [
   ['auto', 'Automatique'],
-  ['x', 'Gauche – droite du plan'],
-  ['z', 'Haut – bas du plan'],
+  ['x', 'Gauche - droite du plan'],
+  ['z', 'Haut - bas du plan'],
 ];
 
 /** « Toit » panel: the generated roof's settings, or the selected roof window or dormer. */

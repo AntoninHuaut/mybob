@@ -17,7 +17,7 @@ import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
 import { buildWallPaint, pickSurfaceColor, pickWallFace } from '../src/scene/wallPaint';
 import { buildWallCutaway } from '../src/scene/wallCutaway';
 import { pointInPolygon } from '../src/model/geometry';
-import { parsePaintOverrides, wallSideSpans, withPaint } from '../src/model/paint';
+import { PAINT_PALETTE, parsePaintOverrides, wallSideSpans, withPaint } from '../src/model/paint';
 import { validateProject } from '../src/model/validate';
 import { packShareDocument, unpackShareDocument } from '../src/model/linkPacker';
 import type { HouseProject, Level, Wall } from '../src/model/types';
@@ -468,25 +468,64 @@ test('the wall brush keeps the room colour, persists its click and exits on Esca
   assert.equal(sampleButton.getAttribute('aria-pressed'), 'false');
   assert.equal(level.rooms[0].wallColor, '#c8bfb2');
   assert.equal(paintedProject(stored).levels[0].rooms[0].wallColor, '#c8bfb2');
+  const sampled = document.querySelector<HTMLButtonElement>('[data-paint-sampled]')!;
+  assert.equal(sampled.hidden, false);
+  assert.equal(sampled.dataset.paint, '#c8bfb2');
+  assert.equal(sampled.getAttribute('aria-pressed'), 'true');
+
+  // Entering brush mode on an unpainted room initializes brushColor to the first palette swatch.
+  endWallBrush();
+  document.querySelector('.room-paint')!.remove();
+  mountRoomPaint(level.rooms[1], document.querySelector('#before')!, () => {});
+  const unpaintedBrush = document.querySelector<HTMLButtonElement>('[data-paint-brush]')!;
+  unpaintedBrush.click();
+  assert.equal(
+    document
+      .querySelector<HTMLButtonElement>(`[data-paint="${PAINT_PALETTE[0].color}"]`)!
+      .getAttribute('aria-pressed'),
+    'true',
+  );
 });
 
-test('the room card presses the current paint and updates without replacing the picker', () => {
+test('the room card renders no native colour input and updates the sampled swatch in place', () => {
   const window = new Window();
   const host = window.document.createElement('div');
   host.innerHTML = roomPaintHtml({ ...square().rooms[0] });
+  assert.equal(host.querySelector('input[type="color"]'), null);
+  assert.equal(host.querySelector('[data-paint-custom]'), null);
   const pressed = () =>
-    [...host.querySelectorAll('[aria-pressed="true"], .paint-custom[data-active="true"]')].map(
-      (element) => (element as unknown as HTMLElement).dataset.paint ?? 'custom',
+    [...host.querySelectorAll('[data-paint][aria-pressed="true"]')].map(
+      (element) => (element as unknown as HTMLElement).dataset.paint,
     );
   assert.deepEqual(pressed(), ['#b9c4ab']);
   assert.equal((host.querySelector('[data-paint-clear]') as unknown as HTMLElement).hidden, false);
-  const input = host.querySelector('[data-paint-custom]');
+  const sampled = host.querySelector('[data-paint-sampled]') as unknown as HTMLButtonElement;
+  assert.ok(sampled);
+  assert.equal(sampled.hidden, true);
+
   syncRoomPaint(host as unknown as ParentNode, '#123456');
-  assert.deepEqual(pressed(), ['custom']);
-  assert.equal(host.querySelector('[data-paint-custom]'), input);
-  assert.equal((input as unknown as HTMLInputElement).value, '#123456');
+  assert.equal(host.querySelector('[data-paint-sampled]'), sampled);
+  assert.equal(sampled.hidden, false);
+  assert.equal(sampled.dataset.paint, '#123456');
+  assert.equal(sampled.style.getPropertyValue('--swatch'), '#123456');
+  assert.equal(sampled.title, 'Teinte personnalisée (#123456)');
+  assert.equal(sampled.getAttribute('aria-label'), 'Teinte personnalisée (#123456)');
+  assert.deepEqual(pressed(), ['#123456']);
+
+  syncRoomPaint(host as unknown as ParentNode, '#34495e');
+  assert.equal(sampled.hidden, true);
+  assert.equal(sampled.getAttribute('aria-pressed'), 'false');
+  assert.deepEqual(pressed(), ['#34495e']);
+
   syncRoomPaint(host as unknown as ParentNode, undefined);
+  assert.equal(sampled.hidden, true);
   assert.deepEqual(pressed(), []);
   assert.equal((host.querySelector('[data-paint-clear]') as unknown as HTMLElement).hidden, true);
+
+  host.innerHTML = roomPaintHtml({ ...square().rooms[0], wallColor: '#ABCDEF' });
+  const initialSampled = host.querySelector('[data-paint-sampled]') as unknown as HTMLButtonElement;
+  assert.equal(initialSampled.hidden, false);
+  assert.equal(initialSampled.dataset.paint, '#abcdef');
+  assert.equal(initialSampled.getAttribute('aria-pressed'), 'true');
   window.close();
 });

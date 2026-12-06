@@ -3,6 +3,7 @@ import type { HouseProject, Room, WallFacePaint } from '../model/types';
 import {
   DEFAULT_PLASTER_COLOR,
   PAINT_COLOR,
+  PAINT_PALETTE,
   parsePaintOverrides,
   prunePaintOverrides,
   wallFacePaint,
@@ -161,8 +162,7 @@ export function mountRoomPaint(room: Room, before: Element, onPaint: () => void)
     const { signal } = brush;
     brushMode = mode === 'brush';
     if (brushMode) {
-      brushColor =
-        room.wallColor ?? group.querySelector<HTMLInputElement>('[data-paint-custom]')!.value;
+      brushColor = room.wallColor ?? PAINT_PALETTE[0].color;
       syncBrush();
       button.setAttribute('aria-pressed', 'true');
       button.textContent = 'Terminer';
@@ -277,8 +277,4 @@ export function mountRoomPaint(room: Room, before: Element, onPaint: () => void)
     if (swatch) apply(swatch.dataset.paint);
     else if (target.closest('[data-paint-clear]')) apply(undefined);
   });
-  // `change`, not `input`: the picker commits once, when it closes.
-  group
-    .querySelector<HTMLInputElement>('[data-paint-custom]')!
-    .addEventListener('change', (event) => apply((event.target as HTMLInputElement).value));
 }

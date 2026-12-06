@@ -77,6 +77,7 @@ test('the short help fits in three gestures and keeps the detailed text reachabl
     full.length > short.length * 2,
     'le texte détaillé reste disponible derrière « Tout voir »',
   );
+  assert.doesNotMatch(full, /Autre couleur/);
   assert.equal(
     [...full.matchAll(/<h3>/g)].length,
     8,
