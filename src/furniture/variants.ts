@@ -1,4 +1,4 @@
-import { loadLayout, validateFurnitureList, type FurnitureItem } from './model';
+import { validateFurnitureList, type FurnitureItem } from './model';
 
 export interface LayoutVariant {
   id: string;
@@ -60,7 +60,21 @@ export function validateVariantBook(input: unknown, levelIds: string[]): Variant
   return { version: 1, activeId: input.activeId, variants };
 }
 
-/** One atomic document per project; old single-layout keys remain untouched as a backup. */
+export function emptyVariantBook(levelIds: string[]): VariantBook {
+  return {
+    version: 1,
+    activeId: 'initial',
+    variants: [
+      {
+        id: 'initial',
+        name: 'Aménagement initial',
+        levels: Object.fromEntries(levelIds.map((id) => [id, []])),
+      },
+    ],
+  };
+}
+
+/** One atomic document per project. */
 export const STALE_MESSAGE =
   'Ce projet a été modifié dans un autre onglet : rechargez la page avant de continuer, rien n’a été écrasé.';
 
@@ -86,11 +100,11 @@ export class VariantSession {
     }
   }
   private levels = new Map<string, string[]>();
-  private defaults = new Map<string, Record<string, FurnitureItem[]>>();
+  private defaults = new Map<string, VariantBook>();
   get hasUnsaved() {
     return [...this.entries.values()].some((entry) => entry.dirty);
   }
-  register(projectId: string, levelIds: string[], defaults?: Record<string, FurnitureItem[]>) {
+  register(projectId: string, levelIds: string[], defaults?: VariantBook) {
     this.levels.set(projectId, [...levelIds]);
     if (defaults) this.defaults.set(projectId, structuredClone(defaults));
   }
@@ -103,22 +117,9 @@ export class VariantSession {
     const bundled = this.defaults.get(projectId);
     const book: VariantBook = text
       ? validateVariantBook(JSON.parse(text), levelIds)
-      : {
-          version: 1,
-          activeId: 'initial',
-          variants: [
-            {
-              id: 'initial',
-              name: 'Aménagement initial',
-              levels: Object.fromEntries(
-                levelIds.map((id) => {
-                  const legacy = loadLayout(projectId, id);
-                  return [id, legacy.length ? legacy : structuredClone(bundled?.[id] ?? [])];
-                }),
-              ),
-            },
-          ],
-        };
+      : bundled
+        ? validateVariantBook(structuredClone(bundled), levelIds)
+        : emptyVariantBook(levelIds);
     const entry = { book, dirty: false };
     this.entries.set(projectId, entry);
     this.raw.set(projectId, text);
@@ -220,44 +221,11 @@ export class VariantSession {
   forgetProject(projectId: string) {
     this.entries.delete(projectId);
     this.levels.delete(projectId);
+    this.defaults.delete(projectId);
     this.raw.delete(projectId);
     this.stale.delete(projectId);
   }
-  prepareImport(
-    projectId: string,
-    levelIds: string[],
-    staged: [string, FurnitureItem[]][],
-    incoming?: unknown,
-  ): VariantBook {
-    if (incoming !== undefined) return validateVariantBook(incoming, levelIds);
-    // A legacy import updates the active layout, preserving other named variants.
-    if (!this.levels.has(projectId)) this.register(projectId, levelIds);
-    let book: VariantBook;
-    try {
-      book = this.book(projectId);
-    } catch {
-      if (!levelIds.every((id) => staged.some(([stagedId]) => stagedId === id)))
-        throw new Error(
-          'Les variantes locales sont illisibles. Importez un export complet des meubles pour les restaurer.',
-        );
-      book = {
-        version: 1,
-        activeId: 'initial',
-        variants: [
-          {
-            id: 'initial',
-            name: 'Aménagement restauré',
-            levels: Object.fromEntries(staged),
-          },
-        ],
-      };
-    }
-    for (const variant of book.variants)
-      variant.levels = Object.fromEntries(
-        levelIds.map((id) => [id, Object.hasOwn(variant.levels, id) ? variant.levels[id] : []]),
-      );
-    const active = book.variants.find((variant) => variant.id === book.activeId)!;
-    for (const [id, items] of staged) active.levels[id] = validateFurnitureList(items);
-    return validateVariantBook(book, levelIds);
+  prepareImport(_projectId: string, levelIds: string[], incoming: unknown): VariantBook {
+    return validateVariantBook(incoming, levelIds);
   }
 }

@@ -4,10 +4,7 @@ import {
   createFurniture,
   footprint,
   FurnitureHistory,
-  loadLayout,
-  saveLayout,
   validateFurnitureList,
-  layoutStorageKey,
 } from '../src/furniture/model';
 import {
   checkFurniture,
@@ -261,41 +258,6 @@ test('undo/redo isolate snapshots and new edits invalidate the redo branch', () 
   assert.equal(history.canRedo, false);
   history.reset([]);
   assert.equal(history.canUndo, false);
-});
-
-test('saved layouts stay isolated by project and level, and storage failures are explicit', () => {
-  const previous = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
-  const entries = new Map<string, string>();
-  Object.defineProperty(globalThis, 'localStorage', {
-    configurable: true,
-    value: {
-      getItem: (key: string) => entries.get(key) ?? null,
-      setItem: (key: string, value: string) => entries.set(key, value),
-    },
-  });
-  try {
-    const a = createFurniture({ name: 'Projet A' });
-    saveLayout('a', 'rdc', [a]);
-    saveLayout('b', 'rdc', []);
-    assert.equal(loadLayout('a', 'rdc')[0].name, 'Projet A');
-    assert.deepEqual(loadLayout('b', 'rdc'), []);
-    assert.deepEqual(loadLayout('a', 'etage'), []);
-    assert.notEqual(layoutStorageKey('a:b', 'c'), layoutStorageKey('a', 'b:c'));
-    entries.set(layoutStorageKey('a', 'rdc'), '{oops');
-    assert.throws(() => loadLayout('a', 'rdc'), /illisible/);
-    Object.defineProperty(globalThis, 'localStorage', {
-      configurable: true,
-      value: {
-        setItem() {
-          throw new Error('quota');
-        },
-      },
-    });
-    assert.throws(() => saveLayout('a', 'rdc', [a]), /mémoire locale/);
-  } finally {
-    if (previous) Object.defineProperty(globalThis, 'localStorage', previous);
-    else Reflect.deleteProperty(globalThis, 'localStorage');
-  }
 });
 
 test('invalid dimensions, duplicated ids and unsafe clearances are rejected', () => {

@@ -13,6 +13,7 @@ import { addWallChain, emptyHouse } from '../src/model/wallDraft';
 import type { HouseProject, Point2 } from '../src/model/types';
 import {
   crc32,
+  LINK_PACK_VERSION,
   LinkPackError,
   packShareDocument,
   unpackShareDocument,
@@ -21,6 +22,7 @@ import {
 import {
   decodeShareLinkHash,
   encodeShareLinkHash,
+  LEGACY_SHARE_LINK_MESSAGE,
   samePackedState,
   ShareLinkError,
 } from '../src/model/shareLink';
@@ -84,9 +86,6 @@ function shareDocument(project: HouseProject, book: VariantBook): ShareDocument 
     ...project,
     furnishing: {
       version: 1,
-      levels: structuredClone(
-        book.variants.find((variant) => variant.id === book.activeId)!.levels,
-      ),
       variants: book,
     },
   };
@@ -152,18 +151,9 @@ function renumberLikePack(doc: ShareDocument): ShareDocument {
           item.groupId === undefined ? undefined : `groupe-${groups.get(item.groupId)}`;
       });
     };
-    Object.values(clone.furnishing.levels).forEach(rename);
-    (clone.furnishing.variants as VariantBook).variants.forEach((variant) => {
-      Object.values(variant.levels).forEach(rename);
-    });
-    clone.furnishing.levels = Object.fromEntries(
-      Object.entries(clone.furnishing.levels).map(([id, items]) => [
-        levelIdMap.get(id) ?? id,
-        items,
-      ]),
-    );
-    const book = clone.furnishing.variants as VariantBook;
+    const book = clone.furnishing.variants;
     book.variants.forEach((variant) => {
+      Object.values(variant.levels).forEach(rename);
       variant.levels = Object.fromEntries(
         Object.entries(variant.levels).map(([id, items]) => [levelIdMap.get(id) ?? id, items]),
       );
@@ -225,7 +215,9 @@ test('pack / unpack round trip on both plans: identical project, up to quantisat
     const project = readPlan(plan);
     const doc = shareDocument(project, planFurnishing(project));
     const hash = await encodeShareLinkHash(doc);
+    assert.ok(hash.startsWith('#p2:'));
     const decoded = await decodeShareLinkHash(hash);
+    assert.equal('levels' in decoded.document.furnishing!, false);
     // The import pipeline applies to the unpacked document, never short-circuited.
     const validated = validateProject(decoded.document);
     const levelIds = validated.levels.map((level) => level.id);
@@ -276,15 +268,19 @@ test('the pack is deterministic: two packs of the same state give the same bytes
   assert.ok(!samePackedState(packShareDocument(doc), packShareDocument(other)));
 });
 
-test('unknown prefix, truncated hash or invalid base64url: readable error, never a blank screen', async () => {
+test('unknown prefix, legacy #p1:, truncated hash or invalid base64url: readable error, never a blank screen', async () => {
   const project = readPlan(PLANS[0]);
   const hash = await encodeShareLinkHash(shareDocument(project, planFurnishing(project)));
+  await assert.rejects(
+    () => decodeShareLinkHash(`#p1:${hash.slice(4)}`),
+    new ShareLinkError(LEGACY_SHARE_LINK_MESSAGE),
+  );
   for (const bad of [
-    `#p2:${hash.slice(4)}`,
-    '#p1:abc',
+    `#p3:${hash.slice(4)}`,
+    '#p2:abc',
     hash.slice(0, Math.max(8, Math.floor(hash.length / 2))),
-    '#p1::AAA',
-    '#p1:AAAA==',
+    '#p2::AAA',
+    '#p2:AAAA==',
   ]) {
     await assert.rejects(() => decodeShareLinkHash(bad), ShareLinkError, bad);
   }
@@ -302,9 +298,13 @@ test('a truncated or unknown-version pack is rejected on reading', () => {
     LinkPackError,
     'la lecture doit consommer exactement tout le fichier',
   );
-  const versionFlipped = Uint8Array.from(packed);
-  versionFlipped[0] = (versionFlipped[0] % 7) + 2;
-  assert.throws(() => unpackShareDocument(versionFlipped), LinkPackError);
+  const wrongVersion = Uint8Array.from(packed);
+  wrongVersion[0] = LINK_PACK_VERSION + 1;
+  new DataView(wrongVersion.buffer).setUint32(
+    wrongVersion.length - 4,
+    crc32(wrongVersion.subarray(0, wrongVersion.length - 4)),
+  );
+  assert.throws(() => unpackShareDocument(wrongVersion), /Version du pack inconnue/);
 });
 
 test('maison-atelier with two levels and 60 pieces: the heaviest link fits under 3 KB', async () => {
@@ -381,8 +381,11 @@ test('maison-atelier with two levels and 60 pieces: the heaviest link fits under
   const decoded = await decodeShareLinkHash(hash);
   const validated = validateProject(decoded.document);
   assert.equal(validated.levels.length, twoLevels.levels.length);
+  const active = decoded.document.furnishing!.variants.variants.find(
+    (v) => v.id === decoded.document.furnishing!.variants.activeId,
+  )!;
   assert.equal(
-    Object.values(decoded.document.furnishing!.levels)
+    Object.values(active.levels)
       .flat()
       .filter((item) => item.kind === 'sofa').length,
     initial.filter((item) => item.kind === 'sofa').length,
@@ -470,25 +473,7 @@ test('a quarter-turn stair keeps its shape through a share link, a straight one 
   assert.deepEqual(turned.quarterTurn, { kind: 'landing', side: 'right', at: 'bottom' });
 });
 
-test('#116 non-regression: an already shared revision-1 link is still readable', async () => {
-  // Generated by the packer from before revision 2 (maison-atelier): these bytes are frozen.
-  const oldHash = readFileSync('tests/fixtures/share-link-v1-maison-atelier.txt', 'utf8').trim();
-  const decoded = await decodeShareLinkHash(oldHash);
-  const original = readPlan(PLANS[0]);
-  validateProject(decoded.document);
-  assert.equal(decoded.document.levels.length, original.levels.length);
-  assert.equal(decoded.document.name, original.name);
-  for (const level of decoded.document.levels)
-    for (const wall of level.walls)
-      for (const opening of wall.openings ?? []) {
-        assert.equal(opening.glazed, undefined);
-        assert.equal(opening.leaves, undefined);
-      }
-  // Compared with the identical local state: no false divergence between revisions.
-  assert.ok(samePackedState(decoded.packed, packShareDocument(original as ShareDocument)));
-});
-
-test('shower panel lengths survive the link, and revision-2 links are still read', async () => {
+test('shower panel lengths survive the link', async () => {
   const project = readPlan(PLANS[0]);
   const levelId = project.levels[0].id;
   const items = validateFurnitureList([
@@ -512,22 +497,13 @@ test('shower panel lengths survive the link, and revision-2 links are still read
     await encodeShareLinkHash(shareDocument(project, book)),
   );
   const [partial, whole] = validateFurnitureList(
-    Object.values(decoded.document.furnishing!.levels)[0],
+    Object.values(decoded.document.furnishing!.variants.variants[0].levels)[0],
   );
   assert.deepEqual(partial.showerPanelSpans, {
     left: { length: 0.55 },
     front: { length: 0.8, from: 'right' },
   });
   assert.equal(whole.showerPanelSpans, undefined);
-
-  // Bytes frozen from the packer before revision 3 (no span field at all).
-  const old = await decodeShareLinkHash(
-    readFileSync('tests/fixtures/share-link-v2-shower.txt', 'utf8').trim(),
-  );
-  validateProject(old.document);
-  const [shower] = validateFurnitureList(Object.values(old.document.furnishing!.levels)[0]);
-  assert.deepEqual(shower.showerPanels, ['left', 'front']);
-  assert.equal(shower.showerPanelSpans, undefined);
 });
 
 test('#125: a link altered by one character never decodes into another project', async () => {
@@ -536,7 +512,7 @@ test('#125: a link altered by one character never decodes into another project',
   const hash = await encodeShareLinkHash(doc);
   const original = (await decodeShareLinkHash(hash)).packed;
   const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
-  const start = '#p1:'.length;
+  const start = '#p2:'.length;
   // Deterministic generator: the run is reproducible.
   let seed = 12345;
   const next = (bound: number) => {
@@ -645,7 +621,9 @@ test('microwave choices survive kitchen export and share links', async () => {
     };
     const imported = JSON.parse(JSON.stringify(shareDocument(project, book)));
     assert.deepEqual(
-      validateFurnitureList(imported.furnishing.levels[project.levels[0].id])[0].kitchen,
+      validateFurnitureList(
+        imported.furnishing.variants.variants[0].levels[project.levels[0].id],
+      )[0].kitchen,
       kitchen.kitchen,
     );
     const restored = await decodeShareLinkHash(await encodeShareLinkHash(imported));
@@ -689,7 +667,9 @@ test('furniture surfaces and the worktop surface survive export and share links'
   ];
   const imported = JSON.parse(JSON.stringify(shareDocument(project, book)));
   assert.deepEqual(
-    surfaces(validateFurnitureList(imported.furnishing.levels[project.levels[0].id])),
+    surfaces(
+      validateFurnitureList(imported.furnishing.variants.variants[0].levels[project.levels[0].id]),
+    ),
     expected,
   );
   const restored = await decodeShareLinkHash(await encodeShareLinkHash(imported));
@@ -726,18 +706,6 @@ test('a bar stool keeps its kind through a share link', async () => {
   ).variants[0].levels[restored.document.levels[0].id][0];
   assert.equal(item.kind, 'stool');
   assert.equal(item.height, stool.height);
-});
-
-test('an already shared revision-6 kitchen has no microwave added implicitly', async () => {
-  const decoded = await decodeShareLinkHash(
-    '#p1:VZFBaBNBFIbfbLeJ1TYUrfbYh7bYFhqkB9FLQdp6UFGxeJBSYbrzoiPZne3OrIRAYI_BqyCtJ4-J5JBDQI_BvXjMocoeKpaeqiLqzaNMEhHf8DPz5uPN_4aXG3dOaRMLqZYE-cotrKVNXwXaRNxIFeQubfQhCkLxH8F3b9BXIm2UCWUg0mZIgeCBOTGzXiE_LJMtCSP1hAyGPOJ-2jSR3IkJRpyTD1cJB65Ykp6RJfRVYCLCnZiwTOgrQ3GE3PMoNIRxQMhjyx-lTTV4iVDzQNsWZEl6g5ZEjJ4SVBzfuUV6aK5Rq8Cg9EMVGb5dJo1kkCr_Uh5jSUU-N3hj487tIt4P8O7adRRKGhRHyR7fVpHA9LX1NxEPtBdZYt09GpYW2ZdPaZ79-Jbmgf36_jnPCpP3qLokaMl7zGOt0ybB7qILkNQgqR1uweFWDlpOUms5mQsOY9nl-sXGFKsXwMZ-teXsVzublgF0NpPa4Myc7kp3rn0ewN63HLuGBI6v1gvHOCAHs5l7MNtZeM8AIHM7C38TBvVCd_znTN8FnMmJdR1yrz-sp5Ig153L3EbFqv4gc612F7tzu4vJzVdXrADg9MQGL9v5HiV7xGPHzdzM_X3Bqjefub35xtTbaauBha1iNmXdld613tcRYFN5GUgjeflcfjWWWgbEzp5Jlttj_Y-x9hiDZLleOHr5cRQYQHvMgWE8S1-M2n26-OH5Hw',
-  );
-  const book = validateVariantBook(
-    decoded.document.furnishing!.variants,
-    decoded.document.levels.map((l) => l.id),
-  );
-  const slots = book.variants[0].levels[decoded.document.levels[0].id][0].kitchen!.slots;
-  assert.deepEqual(slots, [{ kind: 'oven', run: 0, offset: 0, width: 0.6 }]);
 });
 
 test('#259: terraces, lawn, garden walls, fences and hedges survive a share link', async () => {
@@ -882,34 +850,4 @@ test('flues survive share links on multi-level projects with custom level ids', 
   );
   // Owner opening their own link sees no false divergence despite custom local ids.
   assert.ok(samePackedState(packShareDocument(project as ShareDocument), decoded.packed));
-});
-
-test('already shared revision-22 links with flues still open and match local state', async () => {
-  // Frozen bytes generated by revision 22 (raw flue id and levelId on the former studio plan).
-  const v22Studio =
-    '#p1:VVLPaxNREH7vdUmkP5YioR47aINtIMGT6KUgth5UVAwepFR43TfRld19m923EgKBPeZPSG85JhLBQ0CPi3vxmEMPe6hYeoqKqDeP8nYj4jxmeDPfzHwDMxsGWwlVJGxZF-hKw9xLx670QhVwZUuvdK2ZgyAQxH8IfHgHrhTpyEGwPZGOffQE99SFzf0Our6DusQP5EtU4POAu-lYBXY7QrLElp_dRihYoWVbym6BKz0VILQjBAfBlQqjALhloa8QIg-BRxp_no5l0Qkh5F6oR7BbtlWMJCKwpMDGavs-hgvyEELpKbBdXwaKHzkYAirAzj-XR9CSgcsV3G0-fNCAJx482rsDQtoKxHl8zI9kICB9rflVwL3QCjSi2S1clDbol09pmf74lpYJ_fX9c5ma64-xWxdYt17wKAzTMZJBzSAk7pG4d3ZIzg5LZMLi3oRlBmGUZtf7V0cV2jeJlpPuhJ10pwcaI2R6EPeKP2XJblJ9e5kQHZ8w_RYImd_sm3MokNOtzDjdmu58pISQzJju_HUo6ZvJ6s_NnIWw9bX90OdWvqxXNpJSUs2MUUdr_2lmaB3UkuqgFt8b3qDa5HUX15rc0Ss-j4-RR8zIjMz4fUXrbDszZtujyvtLVBuyEJY3yMPJ7uzW7OsSoZWVlhNhvTiEjeXFGQbC0hkTNizNy8NS-mZs_gE';
-  const decodedStudio = await decodeShareLinkHash(v22Studio);
-  const validatedStudio = validateProject(decodedStudio.document);
-  assert.equal(validatedStudio.flues?.length, 1);
-  assert.equal(validatedStudio.flues![0].id, 'conduit-0');
-  assert.equal(validatedStudio.flues![0].levelId, 'niveau-0');
-  assert.ok(
-    samePackedState(
-      packShareDocument(decodedStudio.document as ShareDocument),
-      decodedStudio.packed,
-    ),
-  );
-
-  // Two-level project packed under revision 22 with flues starting on "rdc" and "etage".
-  const v22TwoLevels =
-    '#p1:E2Ng4ispz9fNSS1LzdFNyylNZeH3yy8tS83JSVXITcwszs9jY-Dgc0ktLs7MU0jNUyjIScxj4OIJKMrPSi1RyMlPTsxhYOIRCEqt0k1J1U3OSCwtLj68MpWhQ53lOONxxhdzIcSJuuOMJ-pYGBgWzGFkmMDMwARmAHFDLYzXUMsA5TAAmRBFjHwcAZmHVySnKhgysJxgPMF4YxaE2FF9gnFH9QS_A3aMIIIBBiAcAbbDnSWJ6akPtKnkDF5SbGcS4gAFpG5RSrIIc1FK8ge9A3ZrmBawvWBfwCbGBZZKBblOghVMbchFSIevDdgIAA';
-  const decodedTwo = await decodeShareLinkHash(v22TwoLevels);
-  const validatedTwo = validateProject(decodedTwo.document);
-  assert.deepEqual(
-    validatedTwo.flues?.map(({ id, levelId, position }) => ({ id, levelId, position })),
-    [
-      { id: 'conduit-0', levelId: 'niveau-0', position: [3, 4] },
-      { id: 'conduit-1', levelId: 'niveau-1', position: [7, 4] },
-    ],
-  );
 });

@@ -31,32 +31,17 @@ import type { LayoutVariant, VariantBook } from '../furniture/variants';
  */
 export class LinkPackError extends Error {}
 
-/** A complete export project: the project, the arrangement of its active variant and all its variants. */
+/** A complete export project: the project and all its variants. */
 export type ShareDocument = HouseProject & {
-  furnishing?: { version: number; levels: Record<string, FurnitureItem[]>; variants?: unknown };
+  furnishing?: { version: 1; variants: VariantBook };
 };
 export interface UnpackedShare {
   project: HouseProject;
-  /** Mirror of the active variant, as in a complete export. */
-  levels: Record<string, FurnitureItem[]>;
   variants: VariantBook;
 }
 
-/**
- * Revision 2: glazing and leaves of openings, dormers and roof windows. Revision 3: the
- * length of each shower panel. Revision 4: a CRC-32 closes the pack, so a link altered by
- * one character is refused instead of decoding into another valid project. Revision 5: the
- * sloping parts of each level's ceiling. Revision 6: kitchens. Revision 7: optional
- * microwave. Revision 8: terrace and lawn surfaces, a terrace's slab height, and garden
- * boundaries (walls, fences, hedges, gates). Revision 9: a fence's infill (mesh or slats).
- * Revision 10: room paint. Revision 11: blond parquet. Revision 12: individual wall faces.
- * Revision 13: furniture and worktop surfaces. Revision 14: bar stools. Revision 15: passages
- * (openings without a leaf). Revision 16: quarter-turn stairs. Revision 17: the extent of a
- * sloping ceiling part. Revision 19: rooms without viewpoint (entirely under 1.80 m).
- * Revision 21: unused space (a room kind). Revision 22: a roof's thickness.
- * Revision 23: flue starting level by index and positional flue identifiers.
- */
-export const LINK_PACK_VERSION = 23;
+/** Wire version of the `#p2:` share link pack. */
+export const LINK_PACK_VERSION = 1;
 
 const TURN_KINDS: QuarterTurn['kind'][] = ['winders', 'landing'];
 const TURN_SIDES: QuarterTurn['side'][] = ['left', 'right'];
@@ -385,10 +370,6 @@ function packVariant(packer: Packer, variant: LayoutVariant, levelIds: string[])
 export function packShareDocument(document: ShareDocument): Uint8Array {
   const project = document;
   const furnishing = document.furnishing;
-  const book = furnishing?.variants as VariantBook | undefined;
-  const activeVariant = book?.variants.find((variant) => variant.id === book.activeId);
-  const activeLevels: Record<string, FurnitureItem[]> =
-    furnishing?.levels ?? activeVariant?.levels ?? {};
   const packer = new Packer();
   packer.u(LINK_PACK_VERSION);
   // Position (level, wall) of every wall: identifiers are renumbered on unpacking.
@@ -589,15 +570,29 @@ export function packShareDocument(document: ShareDocument): Uint8Array {
     for (const note of site.notes) packer.str(note);
   }
   if (furnishing) {
-    const effectiveBook: { activeId: string; variants: LayoutVariant[] } = book ?? {
-      activeId: 'initial',
-      variants: [{ id: 'initial', name: 'Aménagement initial', levels: activeLevels }],
-    };
-    packer.u(effectiveBook.variants.length);
-    for (const variant of effectiveBook.variants) packVariant(packer, variant, levelIds);
-    const activeIndex = effectiveBook.variants.findIndex(
-      (variant) => variant.id === effectiveBook.activeId,
-    );
+    const book = furnishing.variants;
+    if (
+      !book ||
+      typeof book !== 'object' ||
+      book.version !== 1 ||
+      !Array.isArray(book.variants) ||
+      !book.variants.length
+    )
+      throw new LinkPackError('Variantes d’aménagement invalides pour le pack.');
+    packer.u(book.variants.length);
+    for (const variant of book.variants) {
+      if (
+        !variant ||
+        typeof variant !== 'object' ||
+        typeof variant.id !== 'string' ||
+        typeof variant.name !== 'string' ||
+        !variant.levels ||
+        typeof variant.levels !== 'object'
+      )
+        throw new LinkPackError('Variante d’aménagement invalide pour le pack.');
+      packVariant(packer, variant, levelIds);
+    }
+    const activeIndex = book.variants.findIndex((variant) => variant.id === book.activeId);
     if (activeIndex < 0) throw new LinkPackError('Variante active introuvable.');
     packer.u(activeIndex);
   }
@@ -709,69 +704,15 @@ class Unpacker {
 const textEncoder = new TextEncoder();
 const textDecoder = new TextDecoder();
 
-/**
- * Revisions 18–22 packed `flue.levelId` as a raw string while renumbering every level to
- * `niveau-<index>`. Recover the matching level so links shared under those revisions still open.
- */
-function resolveLegacyFlueLevelId(levels: HouseProject['levels'], rawId: string): string {
-  if (!levels.length) throw new LinkPackError('Niveau de départ du conduit introuvable.');
-  if (levels.some((level) => level.id === rawId)) return rawId;
-  if (levels.length === 1) return levels[0].id;
-  const slug = (text: string) =>
-    text
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-|-$/g, '');
-  const id = slug(rawId);
-  const byName = levels.find((level) => {
-    const name = slug(level.name);
-    return name === id || id.endsWith(`-${name}`) || name.endsWith(`-${id}`);
-  });
-  if (byName) return byName.id;
-  const levelNum = /^level-(\d+)$/.exec(id);
-  if (levelNum) {
-    const target = levels[Number(levelNum[1]) - 1];
-    if (target) return target.id;
-  }
-  const byElevation = [...levels].sort((a, b) => a.elevation - b.elevation);
-  const lower = rawId.trim().toLowerCase();
-  const above = byElevation.filter((level) => level.elevation > 0.01);
-  const below = byElevation.filter((level) => level.elevation < -0.01).reverse();
-  const rPlus = /(?:^|[^a-z0-9])r\+(\d+)(?:$|[^a-z0-9])/.exec(lower);
-  if (rPlus && above[Number(rPlus[1]) - 1]) return above[Number(rPlus[1]) - 1].id;
-  const rMinus = /(?:^|[^a-z0-9])r-(\d+)(?:$|[^a-z0-9])/.exec(lower);
-  if (rMinus && below[Number(rMinus[1]) - 1]) return below[Number(rMinus[1]) - 1].id;
-  const tokens = id.split('-');
-  if (tokens.some((token) => token === 'rdc' || token === 'rez' || token === 'ground')) {
-    const ground = byElevation.find((level) => Math.abs(level.elevation) < 0.01);
-    if (ground) return ground.id;
-  }
-  if (tokens.some((token) => token === 'etage' || token === 'upper') && above[0])
-    return above[0].id;
-  if (
-    tokens.some((token) => token === 'sous' || token === 'ss' || token === 'basement') &&
-    below[0]
-  )
-    return below[0].id;
-  return levels[0].id;
-}
-
 /** Unpacks packed bytes into a complete export document, ready for the import validation pipeline. */
 export function unpackShareDocument(data: Uint8Array): ShareDocument {
-  // From revision 4 the last four bytes are the CRC-32 of everything before them.
-  if (data[0] >= 4 && data[0] <= LINK_PACK_VERSION) {
-    if (data.length < 5) throw new LinkPackError('Lien tronqué.');
-    const body = data.subarray(0, data.length - 4);
-    if (new DataView(data.buffer, data.byteOffset).getUint32(body.length) !== crc32(body))
-      throw new LinkPackError('Somme de contrôle invalide.');
-    data = body;
-  }
-  const reader = new Unpacker(data);
+  if (data.length < 5) throw new LinkPackError('Lien tronqué.');
+  const body = data.subarray(0, data.length - 4);
+  if (new DataView(data.buffer, data.byteOffset).getUint32(body.length) !== crc32(body))
+    throw new LinkPackError('Somme de contrôle invalide.');
+  const reader = new Unpacker(body);
   const version = reader.u();
-  if (version < 1 || version > LINK_PACK_VERSION)
-    throw new LinkPackError('Version du pack inconnue.');
+  if (version !== LINK_PACK_VERSION) throw new LinkPackError('Version du pack inconnue.');
   const flags = reader.u();
   const project: ShareDocument = {
     schemaVersion: 1,
@@ -817,7 +758,7 @@ export function unpackShareDocument(data: Uint8Array): ShareDocument {
         ] as const
       ).filter(([, color]) => color !== undefined),
     );
-    if (version >= 11 && flags & 16) finishes.floorFinish = 'blond-parquet';
+    if (flags & 16) finishes.floorFinish = 'blond-parquet';
     if (Object.keys(finishes).length) project.finishes = finishes;
   }
   const levelIds: string[] = [];
@@ -865,13 +806,11 @@ export function unpackShareDocument(data: Uint8Array): ShareDocument {
           swing: swing === 0 ? undefined : swing === 1 ? 1 : -1,
           exterior,
         };
-        if (version >= 2) {
-          const glazed = reader.tri();
-          const leaves = reader.u();
-          if (leaves > 2) throw new LinkPackError('Lien illisible.');
-          if (glazed !== undefined) read.glazed = glazed;
-          if (leaves !== 0) read.leaves = leaves as 1 | 2;
-        }
+        const glazed = reader.tri();
+        const leaves = reader.u();
+        if (leaves > 2) throw new LinkPackError('Lien illisible.');
+        if (glazed !== undefined) read.glazed = glazed;
+        if (leaves !== 0) read.leaves = leaves as 1 | 2;
         openings.push(read);
       }
       if (openings.length) wall.openings = openings;
@@ -885,24 +824,20 @@ export function unpackShareDocument(data: Uint8Array): ShareDocument {
         kind: enumValue(ROOM_KINDS, reader.u()),
         polygon: reader.polygon(),
         label: reader.point(),
-        ...(version >= 19 && reader.u() === 0 ? {} : { viewpoint: reader.point() }),
+        ...(reader.u() === 0 ? {} : { viewpoint: reader.point() }),
         floorOffset: reader.optMM(),
         planArea: reader.optArea(),
         note: reader.optStr(),
       };
-      if (version >= 10) {
-        const wallColor = reader.optColor();
-        if (wallColor !== undefined) room.wallColor = wallColor;
-      }
-      if (version >= 12) {
-        const count = reader.count(2 * wallCount);
-        for (let i = 0; i < count; i++) {
-          const index = reader.u();
-          const wall = level.walls[Math.floor(index / 2)];
-          const color = reader.optColor();
-          if (!wall || !color) throw new LinkPackError('Face de mur illisible.');
-          (room.wallFaces ??= []).push({ wallId: wall.id, side: index % 2 ? 1 : -1, color });
-        }
+      const wallColor = reader.optColor();
+      if (wallColor !== undefined) room.wallColor = wallColor;
+      const count = reader.count(2 * wallCount);
+      for (let i = 0; i < count; i++) {
+        const index = reader.u();
+        const wall = level.walls[Math.floor(index / 2)];
+        const color = reader.optColor();
+        if (!wall || !color) throw new LinkPackError('Face de mur illisible.');
+        (room.wallFaces ??= []).push({ wallId: wall.id, side: index % 2 ? 1 : -1, color });
       }
       level.rooms.push(room);
     }
@@ -919,11 +854,9 @@ export function unpackShareDocument(data: Uint8Array): ShareDocument {
           rise: reader.mm(),
           note: reader.optStr(),
         };
-        if (version >= 16) {
-          const code = reader.u();
-          if (code > QUARTER_TURN_CODES) throw new LinkPackError('Escalier illisible.');
-          if (code) stair.quarterTurn = quarterTurnFromCode(code);
-        }
+        const code = reader.u();
+        if (code > QUARTER_TURN_CODES) throw new LinkPackError('Escalier illisible.');
+        if (code) stair.quarterTurn = quarterTurnFromCode(code);
         level.stairs.push(stair);
       }
     }
@@ -932,7 +865,7 @@ export function unpackShareDocument(data: Uint8Array): ShareDocument {
       level.floorVoids = [];
       for (let v = 0; v < voidCount; v++) level.floorVoids.push(reader.polygon());
     }
-    const boundaryCount = version >= 20 ? reader.count(200) : 0;
+    const boundaryCount = reader.count(200);
     if (boundaryCount) {
       level.roomBoundaries = [];
       for (let b = 0; b < boundaryCount; b++)
@@ -951,29 +884,25 @@ export function unpackShareDocument(data: Uint8Array): ShareDocument {
       });
     }
     level.spawn = { position: reader.point(), yaw: reader.angle() };
-    if (version >= 5) {
-      const slopeCount = reader.count(MAX_CEILING_SLOPES);
-      if (slopeCount) {
-        level.ceilingSlopes = [];
-        for (let s = 0; s < slopeCount; s++) {
-          const slope: NonNullable<HouseProject['levels'][number]['ceilingSlopes']>[number] = {
-            id: `rampant-${l}-${s}`,
-            start: reader.point(),
-            end: reader.point(),
-            height: reader.mm(),
-            rise: reader.mm(),
-          };
-          const gapCount = reader.count(20);
-          if (gapCount) {
-            slope.gaps = [];
-            for (let g = 0; g < gapCount; g++) slope.gaps.push([reader.mm(), reader.mm()]);
-          }
-          if (version >= 17) {
-            const extent = reader.polygon();
-            if (extent.length) slope.extent = extent;
-          }
-          level.ceilingSlopes.push(slope);
+    const slopeCount = reader.count(MAX_CEILING_SLOPES);
+    if (slopeCount) {
+      level.ceilingSlopes = [];
+      for (let s = 0; s < slopeCount; s++) {
+        const slope: NonNullable<HouseProject['levels'][number]['ceilingSlopes']>[number] = {
+          id: `rampant-${l}-${s}`,
+          start: reader.point(),
+          end: reader.point(),
+          height: reader.mm(),
+          rise: reader.mm(),
+        };
+        const gapCount = reader.count(20);
+        if (gapCount) {
+          slope.gaps = [];
+          for (let g = 0; g < gapCount; g++) slope.gaps.push([reader.mm(), reader.mm()]);
         }
+        const extent = reader.polygon();
+        if (extent.length) slope.extent = extent;
+        level.ceilingSlopes.push(slope);
       }
     }
     project.levels.push(level);
@@ -996,32 +925,26 @@ export function unpackShareDocument(data: Uint8Array): ShareDocument {
           kind: enumValue(SURFACE_KINDS, reader.u()),
           polygon: reader.polygon(),
         };
-        if (version >= 8) {
-          const height = reader.optMM();
-          if (height !== undefined) surface.height = height;
-        }
+        const height = reader.optMM();
+        if (height !== undefined) surface.height = height;
         site.surfaces.push(surface);
       }
     }
-    if (version >= 8) {
-      const boundaryCount = reader.count(100);
-      if (boundaryCount) {
-        site.boundaries = [];
-        for (let b = 0; b < boundaryCount; b++) {
-          const line: NonNullable<ProjectSite['boundaries']>[number] = {
-            id: `cloture-${b}`,
-            kind: enumValue(BOUNDARY_KINDS, reader.u()),
-            points: reader.polygon(),
-            height: reader.mm(),
-          };
-          const thickness = reader.optMM();
-          if (thickness !== undefined) line.thickness = thickness;
-          if (version >= 9) {
-            const infill = reader.u();
-            if (infill) line.infill = enumValue(FENCE_INFILLS, infill - 1);
-          }
-          site.boundaries.push(line);
-        }
+    const boundaryCount = reader.count(100);
+    if (boundaryCount) {
+      site.boundaries = [];
+      for (let b = 0; b < boundaryCount; b++) {
+        const line: NonNullable<ProjectSite['boundaries']>[number] = {
+          id: `cloture-${b}`,
+          kind: enumValue(BOUNDARY_KINDS, reader.u()),
+          points: reader.polygon(),
+          height: reader.mm(),
+        };
+        const thickness = reader.optMM();
+        if (thickness !== undefined) line.thickness = thickness;
+        const infill = reader.u();
+        if (infill) line.infill = enumValue(FENCE_INFILLS, infill - 1);
+        site.boundaries.push(line);
       }
     }
     const roofCount = reader.count(30);
@@ -1046,36 +969,32 @@ export function unpackShareDocument(data: Uint8Array): ShareDocument {
           for (let g = 0; g < gableCount; g++)
             roof.gables.push(Array.from({ length: reader.count(100) }, () => reader.u()));
         }
-        if (version >= 2) {
-          const dormerCount = reader.count(100);
-          for (let d = 0; d < dormerCount; d++) {
-            const start = reader.point();
-            const end = reader.point();
-            const level = reader.u();
-            const wall = reader.u();
-            const hasSlope = reader.u() === 1;
-            const dormer: RoofDormer = {
-              id: `lucarne-${r}-${d}`,
-              start,
-              end,
-              wallId: `mur-${level}-${wall}`,
-            };
-            if (hasSlope) dormer.slope = reader.u() / 10000;
-            (roof.dormers ??= []).push(dormer);
-          }
-          const windowCount = reader.count(100);
-          for (let w = 0; w < windowCount; w++)
-            (roof.windows ??= []).push({
-              id: `fenetre-toit-${r}-${w}`,
-              center: reader.point(),
-              width: reader.mm(),
-              height: reader.mm(),
-            });
+        const dormerCount = reader.count(100);
+        for (let d = 0; d < dormerCount; d++) {
+          const start = reader.point();
+          const end = reader.point();
+          const level = reader.u();
+          const wall = reader.u();
+          const hasSlope = reader.u() === 1;
+          const dormer: RoofDormer = {
+            id: `lucarne-${r}-${d}`,
+            start,
+            end,
+            wallId: `mur-${level}-${wall}`,
+          };
+          if (hasSlope) dormer.slope = reader.u() / 10000;
+          (roof.dormers ??= []).push(dormer);
         }
-        if (version >= 22) {
-          const thickness = reader.mm();
-          if (thickness) roof.thickness = thickness;
-        }
+        const windowCount = reader.count(100);
+        for (let w = 0; w < windowCount; w++)
+          (roof.windows ??= []).push({
+            id: `fenetre-toit-${r}-${w}`,
+            center: reader.point(),
+            width: reader.mm(),
+            height: reader.mm(),
+          });
+        const thickness = reader.mm();
+        if (thickness) roof.thickness = thickness;
         site.roofs.push(roof);
       }
     }
@@ -1132,7 +1051,7 @@ export function unpackShareDocument(data: Uint8Array): ShareDocument {
                   run.turn = turn === 1 ? 'left' : 'right';
             });
           }
-          if (version >= 6 && reader.u() === 1) {
+          if (reader.u() === 1) {
             const runDepth = reader.mm();
             const runs = Array.from(
               { length: reader.count(12) },
@@ -1163,11 +1082,9 @@ export function unpackShareDocument(data: Uint8Array): ShareDocument {
                 width: reader.mm(),
                 kind: enumValue(['sink', 'hob', 'oven', 'fridge'] as const, reader.u()),
               };
-              if (version >= 7) {
-                const microwave = reader.u();
-                if (microwave > 2) throw new LinkPackError('Option micro-ondes invalide.');
-                if (microwave > 0) slot.microwave = microwave === 2;
-              }
+              const microwave = reader.u();
+              if (microwave > 2) throw new LinkPackError('Option micro-ondes invalide.');
+              if (microwave > 0) slot.microwave = microwave === 2;
               return slot;
             });
           }
@@ -1177,15 +1094,13 @@ export function unpackShareDocument(data: Uint8Array): ShareDocument {
               enumValue(SHOWER_PANEL_SIDES, reader.u()),
             );
           }
-          if (version >= 3) {
-            const count = reader.count(4);
-            if (count > 0) item.showerPanelSpans = {};
-            for (let index = 0; index < count; index++) {
-              const side = enumValue(SHOWER_PANEL_SIDES, reader.u());
-              const span: ShowerPanelSpan = { length: reader.mm() };
-              if (reader.u() === 1) span.from = 'right';
-              item.showerPanelSpans![side] = span;
-            }
+          const spanCount = reader.count(4);
+          if (spanCount > 0) item.showerPanelSpans = {};
+          for (let index = 0; index < spanCount; index++) {
+            const side = enumValue(SHOWER_PANEL_SIDES, reader.u());
+            const span: ShowerPanelSpan = { length: reader.mm() };
+            if (reader.u() === 1) span.from = 'right';
+            item.showerPanelSpans![side] = span;
           }
           if (reader.u() === 1) item.tvDiagonalInches = reader.u() / 100;
           item.position = reader.point();
@@ -1208,14 +1123,12 @@ export function unpackShareDocument(data: Uint8Array): ShareDocument {
               reach: reader.mm(),
             };
           }
-          if (version >= 13) {
-            const surface = reader.u();
-            if (surface > 0) item.surface = enumValue(FURNITURE_SURFACES, surface - 1);
-            if (item.kitchen) {
-              const worktop = reader.u();
-              if (worktop > 0)
-                item.kitchen.worktopSurface = enumValue(FURNITURE_SURFACES, worktop - 1);
-            }
+          const surface = reader.u();
+          if (surface > 0) item.surface = enumValue(FURNITURE_SURFACES, surface - 1);
+          if (item.kitchen) {
+            const worktop = reader.u();
+            if (worktop > 0)
+              item.kitchen.worktopSurface = enumValue(FURNITURE_SURFACES, worktop - 1);
           }
           variant.levels[levelId].push(item);
         }
@@ -1226,34 +1139,24 @@ export function unpackShareDocument(data: Uint8Array): ShareDocument {
     if (!variants[activeIndex]) throw new LinkPackError('Variante active introuvable.');
     project.furnishing = {
       version: 1,
-      levels: structuredClone(variants[activeIndex].levels),
       variants: { version: 1, activeId: variants[activeIndex].id, variants },
     };
   }
-  if (version >= 18) {
-    const count = reader.count(20);
-    if (count)
-      project.flues = Array.from({ length: count }, (_, f) => {
-        let levelId: string;
-        if (version >= 23) {
-          const resolved = levelIds[reader.u()];
-          if (!resolved) throw new LinkPackError('Niveau de départ du conduit introuvable.');
-          levelId = resolved;
-        } else {
-          reader.str(); // Legacy raw flue id, replaced by the positional id below.
-          levelId = resolveLegacyFlueLevelId(project.levels, reader.str());
-        }
-        return {
-          id: `conduit-${f}`,
-          levelId,
-          position: reader.point(),
-          diameter: reader.mm(),
-          casing: reader.mm(),
-          stack: reader.mm(),
-          aboveRidge: reader.mm(),
-        };
-      });
-  }
+  const flueCount = reader.count(20);
+  if (flueCount)
+    project.flues = Array.from({ length: flueCount }, (_, f) => {
+      const levelId = levelIds[reader.u()];
+      if (!levelId) throw new LinkPackError('Niveau de départ du conduit introuvable.');
+      return {
+        id: `conduit-${f}`,
+        levelId,
+        position: reader.point(),
+        diameter: reader.mm(),
+        casing: reader.mm(),
+        stack: reader.mm(),
+        aboveRidge: reader.mm(),
+      };
+    });
   reader.end();
   return project;
 }

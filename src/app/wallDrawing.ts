@@ -140,7 +140,7 @@ export function toggleWallGrid() {
 export async function startNewHouse() {
   try {
     const project = emptyHouse(crypto.randomUUID());
-    if (!(await installProjectDocument({ project, staged: [], variants: undefined }))) return;
+    if (!(await installProjectDocument({ project, variants: undefined }))) return;
     openPlanEditBar();
     // On a narrow screen the project drawer covers the plan to draw on.
     if (!matchMedia('(min-width: 761px)').matches) setSidebar(false);
