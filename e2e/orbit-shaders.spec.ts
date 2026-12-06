@@ -55,7 +55,7 @@ test('repeated automatic cutaways reuse shader programs while orbiting', async (
   demo.id = 'shader-cache-test';
   demo.name = 'Shader cache test';
   await importProject(page, {
-    name: 'demo.json',
+    name: 'Shader cache test.json',
     mimeType: 'application/json',
     buffer: Buffer.from(JSON.stringify(demo)),
   });

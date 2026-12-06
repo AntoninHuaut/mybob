@@ -19,10 +19,8 @@
   line-height: 1.5;
 }
 .arrangement-items {
-  max-height: 180px;
-  overflow-y: auto;
   display: grid;
-  gap: 8px;
+  gap: 6px;
 }
 .arrangement-panel .arrangement-check {
   display: flex;
@@ -53,22 +51,30 @@
   gap: 6px;
   min-width: 0;
 }
-.arrangement-panel select,
 .arrangement-panel button,
 .arrangement-grid-size {
-  border: 1px solid #ced8ca;
-  border-radius: 6px;
-  background: #fffefa;
-  padding: 7px;
-  color: #354d40;
+  border: 1px solid var(--field-border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  padding: 6px 9px;
+  color: var(--ink);
   font: inherit;
   min-width: 0;
 }
 .arrangement-panel select {
   width: 100%;
+  min-height: 34px;
+  font: inherit;
 }
 .arrangement-panel button {
   cursor: pointer;
+  min-height: 32px;
+  font-weight: 500;
+}
+.arrangement-panel button:hover:not(:disabled) {
+  background: var(--surface-soft);
+  border-color: var(--field-border-hover);
+  color: var(--green);
 }
 .arrangement-panel button:disabled {
   opacity: 0.45;

@@ -59,7 +59,7 @@ test('enlarging a sofa against a wall keeps the blocked edge and stays undoable'
   const menu = page.locator('#toggle-sidebar');
   if ((await menu.getAttribute('aria-expanded')) !== 'true') await menu.click();
   await importProject(page, {
-    name: 'resize-demo.json',
+    name: 'Test redimensionnement.json',
     mimeType: 'application/json',
     buffer: Buffer.from(JSON.stringify(project)),
   });
@@ -401,7 +401,11 @@ test('MyBob welcomes and presents the controls without hiding the project', asyn
   await expect(page).toHaveTitle(/MyBob/);
   const menu = page.locator('#toggle-sidebar');
   if ((await menu.getAttribute('aria-expanded')) !== 'true') await menu.click();
-  await expect(page.getByText('Bonjour, moi c’est Bob.')).toBeVisible();
+  // Bob greets from the navbar brand: portrait plus the welcome as its accessible title.
+  await expect(page.locator('.bob-welcome')).toHaveAttribute(
+    'title',
+    'Bonjour, moi c’est Bob. Faisons de la place à vos idées.',
+  );
   await expect(page.locator('.bob-welcome img')).toHaveJSProperty('naturalWidth', 384);
   await expect(page.getByRole('button', { name: 'Importer ma maison' })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('mybob-projet.png') });

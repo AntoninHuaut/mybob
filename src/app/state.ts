@@ -5,10 +5,11 @@ import type { SolarPanel } from '../ui/solarPanel';
 import { MeasureBar } from '../ui/measureBar';
 import { VariantSession } from '../furniture/variants';
 import { parseOnboarding, type OnboardingState } from '../ui/onboarding';
+import { MAX_IMPORTED_PROJECTS } from '../projectStorage';
 
 /** Imported projects, as a JSON array; the key keeps its historical prefix on purpose. */
 export const STORAGE = 'maison-atelier:projects:v1';
-export const MAX_IMPORTED = 10;
+export const MAX_IMPORTED = MAX_IMPORTED_PROJECTS;
 export const READ_ONLY_TOAST =
   'Ce projet a été reçu par lien : il est en lecture seule. « Ajouter à mes projets » pour le modifier.';
 

@@ -87,11 +87,11 @@ dialog {
   max-width: calc(100vw - 32px);
   max-height: 88dvh;
   padding: 24px 28px 28px;
-  border: 1px solid #cbdcc1;
-  border-radius: 12px;
-  background: #fcfff7;
-  color: #4c6940;
-  box-shadow: 0 20px 90px #1d3b2730;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 20px 64px rgb(32 49 46 / 22%);
 }
 dialog::backdrop {
   background: #203b2b70;
@@ -165,21 +165,27 @@ dialog p {
   margin: 0 0 12px;
   font-size: 13px;
 }
-.dialog-form input,
+.dialog-form input {
+  width: 100%;
+  min-width: 0;
+  height: 38px;
+  padding: 7px 10px;
+  border: 1px solid var(--field-border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}
 .dialog-form select {
   width: 100%;
   min-width: 0;
-  height: 40px;
-  padding: 8px 10px;
-  border: 1px solid #cdd8cc;
-  border-radius: 6px;
-  background: white;
-  color: inherit;
+  height: 38px;
   font: inherit;
 }
 .dialog-form input:focus,
 .dialog-form select:focus {
-  outline: 2px solid #8aa77b;
+  border-color: var(--focus-ring);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 1px;
 }
 .dialog-form fieldset {
@@ -248,17 +254,18 @@ dialog p {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 9px;
-  min-height: 44px;
-  padding: 11px 16px;
-  border-radius: 7px;
-  background: #8c3a2b;
+  gap: 8px;
+  min-height: 38px;
+  padding: 8px 15px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: var(--danger);
   color: white;
-  font-size: 14px;
-  font-weight: 500;
+  font-size: 13.5px;
+  font-weight: 550;
 }
-.danger-button:hover {
-  background: #742d21;
+.danger-button:hover:not(:disabled) {
+  background: var(--danger-dark);
   color: white;
 }
 .first-steps-list {
@@ -377,8 +384,8 @@ dialog p {
   :root {
     --sidebar: 292px;
   }
-  .project-breadcrumb span {
-    max-width: 190px;
+  .header-select-wrap {
+    max-width: 170px;
   }
   .view-heading {
     max-width: 220px;
@@ -390,9 +397,16 @@ dialog p {
 @media (max-width: 1050px) {
   .project-breadcrumb {
     font-size: 12px;
+    gap: 5px;
   }
-  .project-breadcrumb span {
-    max-width: 160px;
+  .header-select-wrap {
+    max-width: 135px;
+  }
+  .breadcrumb-level {
+    max-width: 115px;
+  }
+  .project-breadcrumb .project-quota {
+    display: none;
   }
   .view-heading {
     display: none;
@@ -406,19 +420,35 @@ dialog p {
   }
 }
 @media (max-width: 900px) {
-  .header-separator,
-  .project-breadcrumb {
+  .header-separator {
     display: none;
   }
+  .header-select-wrap {
+    max-width: 130px;
+  }
+  .breadcrumb-level {
+    max-width: 110px;
+  }
   .app-header {
-    gap: 12px;
-    padding-inline: 13px;
+    gap: 10px;
+    padding-inline: 12px;
   }
   .text-button {
     padding-inline: 9px;
   }
 }
 @media (max-width: 760px) {
+  .brand {
+    display: none;
+  }
+  .project-breadcrumb > svg,
+  .breadcrumb-level-wrap,
+  .header-project-tools {
+    display: none;
+  }
+  .header-select-wrap {
+    max-width: 120px;
+  }
   .viewport:has(.solar-timeline:not([hidden])) .mini-card {
     display: none;
   }
@@ -733,26 +763,24 @@ dialog p {
   }
 }
 
-/* Bob accompanies the project without covering the scene. */
+/* Bob accompanies the brand in the header without taking space from the scene. */
 .bob-welcome {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 9px;
-  margin: 0 0 10px;
-  padding: 6px 9px;
-  border-radius: 8px;
-  background: #edf3ed;
-}
-.bob-welcome-image {
-  width: 36px;
-  height: 48px;
-  object-fit: contain;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: #eaf1e5;
+  overflow: hidden;
   flex: none;
 }
-.bob-welcome p {
-  margin: 0;
-  font-size: 12px;
-  line-height: 1.4;
+.bob-welcome-image {
+  width: 30px;
+  height: 30px;
+  object-fit: cover;
+  object-position: top center;
+  flex: none;
 }
 .bob-help {
   display: flex;
@@ -784,6 +812,11 @@ dialog p {
   background: #fff3cd;
   color: #3d2f00;
   border-bottom: 1px solid #c9a227;
+  /* A warning strip, not a modal: only its buttons take clicks, the rest of the UI stays usable. */
+  pointer-events: none;
+}
+.stale-banner :is(button, a) {
+  pointer-events: auto;
 }
 .stale-banner + .stale-banner {
   top: calc(var(--header) + 46px);

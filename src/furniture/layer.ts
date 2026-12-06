@@ -821,6 +821,13 @@ export class FurnitureLayer {
           .filter((slot) => slot.run === index)
           .sort((a, b) => a.offset - b.offset);
         const columns = slots.filter((slot) => slot.kind === 'oven' || slot.kind === 'fridge');
+        // Keep hob/sink surfaces 5 mm proud of the worktop so they never Z-fight from afar.
+        const surfaceLift = 0.005;
+        const hasSurfaceSlot = slots.some((slot) => slot.kind === 'sink' || slot.kind === 'hob');
+        const worktopTop =
+          hasSurfaceSlot && k.worktopHeight + surfaceLift > h
+            ? Math.max(plinthHeight + 0.05, h - surfaceLift)
+            : k.worktopHeight;
         // One straight recessed base per run, including under tall columns.
         // Recess all edges so an exposed island has no floating underside either.
         const recess = Math.min(0.04, k.runDepth / 4, placement.length / 4);
@@ -843,8 +850,8 @@ export class FurnitureLayer {
         for (const column of [...columns, { offset: placement.length, width: 0 }]) {
           const length = column.offset - start;
           if (length > 0) {
-            part(start, length, plinthHeight, k.worktopHeight - 0.04 - plinthHeight, k.runDepth);
-            part(start, length, k.worktopHeight - 0.04, 0.04, k.runDepth, top);
+            part(start, length, plinthHeight, worktopTop - 0.04 - plinthHeight, k.runDepth);
+            part(start, length, worktopTop - 0.04, 0.04, k.runDepth, top);
             if (k.wallUnits)
               part(start, length, k.wallUnits.bottom, k.wallUnits.height, k.wallUnits.depth);
           }
@@ -895,22 +902,22 @@ export class FurnitureLayer {
           if (slot.kind !== 'sink' && slot.kind !== 'hob') continue;
           box(
             slot.width * 0.85,
-            0.012,
+            surfaceLift,
             k.runDepth * 0.7,
             slot.offset + slot.width / 2,
-            k.worktopHeight - 0.006,
+            worktopTop + surfaceLift / 2,
             k.runDepth / 2,
             appliance(),
             run,
           );
-          const tapHeight = Math.min(0.25, h - k.worktopHeight);
+          const tapHeight = Math.min(0.25, h - worktopTop - surfaceLift);
           if (slot.kind === 'sink' && tapHeight > 0) {
             box(
               0.025,
               tapHeight,
               0.025,
               slot.offset + slot.width / 2,
-              k.worktopHeight + tapHeight / 2,
+              worktopTop + surfaceLift + tapHeight / 2,
               k.runDepth * 0.15,
               roles.metal,
               run,

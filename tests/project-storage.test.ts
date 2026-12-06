@@ -3,6 +3,7 @@ import test from 'node:test';
 import { Window } from 'happy-dom';
 import {
   clearQuarantine,
+  loadBundledProjects,
   quarantineExport,
   quarantinedEntries,
   restoreProjects,
@@ -76,4 +77,25 @@ test('the rescue file returns readable entries as JSON and the rest as raw text'
   ]);
   clearQuarantine(storage, KEY);
   assert.deepEqual(quarantinedEntries(storage, KEY), []);
+});
+
+test('loadBundledProjects skips missing, non-JSON and invalid project files without throwing', async () => {
+  const responses: Record<string, () => Promise<Response>> = {
+    '/projects/missing.json': async () => new Response('Not found', { status: 404 }),
+    '/projects/html.json': async () => new Response('<!doctype html>', { status: 200 }),
+    '/projects/bad.json': async () => new Response(JSON.stringify({ id: '' }), { status: 200 }),
+    '/projects/ok.json': async () => new Response(JSON.stringify({ id: 'ok' }), { status: 200 }),
+  };
+  const fetcher = (async (url: string | URL | Request) => responses[String(url)]()) as typeof fetch;
+  const result = await loadBundledProjects(
+    ['/projects/missing.json', '/projects/html.json', '/projects/bad.json', '/projects/ok.json'],
+    (raw) => {
+      const value = raw as { id?: string };
+      if (!value?.id) throw new Error('invalid');
+      return value as { id: string };
+    },
+    fetcher,
+  );
+  assert.deepEqual(result.projects, [{ id: 'ok' }]);
+  assert.equal(result.failed, 3);
 });

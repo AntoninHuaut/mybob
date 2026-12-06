@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
 import { Window } from 'happy-dom';
-import { askProjectName } from '../src/ui/projectName';
+import { askProjectName, importDefaultName } from '../src/ui/projectName';
 
 function setup(t: TestContext) {
   const previous = Object.getOwnPropertyDescriptor(globalThis, 'document');
@@ -43,4 +43,10 @@ test('Cancel, or an empty name, changes nothing', async (t) => {
   dialog.querySelector('input')!.value = '   ';
   dialog.close('confirm');
   assert.equal(await empty, undefined);
+});
+
+test('importDefaultName derives the project name from the JSON filename stem', () => {
+  assert.equal(importDefaultName('Ma maison.json', 'Projet'), 'Ma maison');
+  assert.equal(importDefaultName('plan-v2.JSON', 'Projet'), 'plan-v2');
+  assert.equal(importDefaultName('  .json ', 'Projet'), 'Projet');
 });

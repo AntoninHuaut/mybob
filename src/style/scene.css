@@ -83,10 +83,11 @@
   gap: 3px;
   flex-shrink: 0;
   padding: 4px;
-  border: 1px solid #d2ddc9;
-  border-radius: 8px;
-  background: #fcfef8ed;
-  box-shadow: 0 3px 14px #2a45200a;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: rgb(255 255 255 / 94%);
+  backdrop-filter: blur(10px);
+  box-shadow: var(--shadow-sm);
   pointer-events: auto;
 }
 .view-switch button {
@@ -94,45 +95,46 @@
   align-items: center;
   justify-content: center;
   gap: 7px;
-  min-height: 40px;
-  padding: 9px 13px;
-  border-radius: 5px;
-  color: #516d45;
-  font-size: 14px;
+  min-height: 36px;
+  padding: 7px 12px;
+  border-radius: var(--radius-sm);
+  color: var(--secondary);
+  font-size: 13.5px;
+  font-weight: 500;
   white-space: nowrap;
 }
 .view-switch button.active {
   color: white;
-  background: #305b43;
+  background: var(--green);
 }
 .view-switch button:not(.active):hover {
-  background: #eaf2e2;
-  color: #355a2a;
+  background: var(--surface-soft);
+  color: var(--green);
 }
 .floating-tools {
   position: absolute;
   right: 22px;
-  top: 88px;
+  top: 84px;
   z-index: 4;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 3px;
   padding: 5px;
-  border: 1px solid #d2ddc7;
-  border-radius: 8px;
-  background: #fcfef7ed;
-  box-shadow: 0 4px 18px #2a45200c;
-  backdrop-filter: blur(9px);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: rgb(255 255 255 / 94%);
+  box-shadow: var(--shadow-sm);
+  backdrop-filter: blur(10px);
 }
 .tool-button {
   position: relative;
   display: grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 5px;
-  color: #5a754d;
+  width: 38px;
+  height: 38px;
+  border-radius: var(--radius-sm);
+  color: var(--secondary);
 }
 .tool-button:hover {
   background: #eaf1e1;
@@ -697,12 +699,12 @@
   align-items: center;
   gap: 3px;
   max-width: 100%;
-  padding: 5px;
-  border: 1px solid #d2ddc7;
-  border-radius: 8px;
-  background: #fcfef7ed;
-  box-shadow: 0 4px 18px #2a45200c;
-  backdrop-filter: blur(9px);
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: rgb(255 255 255 / 95%);
+  box-shadow: var(--shadow-sm);
+  backdrop-filter: blur(10px);
   overflow-x: auto;
   scrollbar-width: thin;
 }
@@ -711,17 +713,18 @@
   flex: 0 0 auto;
   align-items: center;
   gap: 6px;
-  min-width: 40px;
-  min-height: 40px;
+  min-width: 36px;
+  min-height: 36px;
   justify-content: center;
   padding: 6px 10px;
-  border-radius: 5px;
-  color: #355840;
+  border-radius: var(--radius-sm);
+  color: var(--ink);
   font-size: 13px;
   font-weight: 500;
 }
 .plan-edit-bar button:hover:not(:disabled) {
-  background: #eaf1e1;
+  background: var(--surface-soft);
+  color: var(--green);
 }
 .plan-edit-bar button:disabled {
   opacity: 0.4;
@@ -729,8 +732,8 @@
 }
 .plan-edit-bar button[aria-pressed='true'],
 .plan-edit-bar button[aria-pressed='true']:hover:not(:disabled) {
-  background: #2f5a3a;
-  color: #f4faed;
+  background: var(--green);
+  color: white;
 }
 .plan-edit-bar button kbd {
   padding: 0 4px;
@@ -857,10 +860,11 @@
   width: min(260px, 100%);
   min-height: 0;
   padding: 12px;
-  border: 1px solid #d2ddc7;
-  border-radius: 8px;
-  background: #fcfef7f2;
-  box-shadow: 0 4px 18px #2a45200c;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: rgb(255 255 255 / 95%);
+  backdrop-filter: blur(10px);
+  box-shadow: var(--shadow-md);
   overflow-y: auto;
 }
 .plan-inspector[hidden] {
@@ -869,7 +873,7 @@
 .plan-inspector-form {
   display: grid;
   gap: 8px;
-  color: #355840;
+  color: var(--ink);
   font-size: 13px;
 }
 .plan-inspector-form h2 {
@@ -880,19 +884,24 @@
   display: grid;
   gap: 3px;
 }
-.plan-inspector-form input,
+.plan-inspector-form input {
+  width: 100%;
+  height: 34px;
+  padding: 5px 8px;
+  border: 1px solid var(--field-border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}
 .plan-inspector-form select {
   width: 100%;
-  height: 32px;
-  padding: 4px 6px;
-  border: 1px solid #cdd8cc;
-  border-radius: 5px;
-  background: white;
+  height: 34px;
   font: inherit;
 }
 .plan-inspector-form input[type='color'] {
   width: 44px;
-  height: 32px;
+  height: 34px;
   padding: 2px;
   cursor: pointer;
 }
@@ -900,36 +909,38 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 36px;
-  padding: 7px 12px;
-  border: 1px solid #c6d6c0;
-  border-radius: 6px;
-  background: #edf4e7;
-  color: #2c5238;
+  min-height: 34px;
+  padding: 6px 11px;
+  border: 1px solid var(--field-border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--ink);
   font-size: 13px;
   font-weight: 500;
   text-align: center;
 }
-.plan-inspector-action:hover {
-  background: #e1ecd8;
+.plan-inspector-action:hover:not(:disabled) {
+  background: var(--surface-soft);
+  border-color: var(--field-border-hover);
+  color: var(--green);
 }
 .plan-inspector-danger {
-  color: #a34d39 !important;
+  color: var(--danger) !important;
 }
 .plan-inspector-sticky {
   position: sticky;
   bottom: -14px;
   margin: 4px -14px -14px;
   padding: 10px 14px 12px;
-  background: #fcfff5fa;
-  border-top: 1px solid #dce5d2;
+  background: var(--surface);
+  border-top: 1px solid var(--line);
   display: grid;
   gap: 6px;
 }
 .plan-inspector-sticky .primary-button {
   width: 100%;
-  min-height: 38px;
-  padding: 8px 12px;
+  min-height: 36px;
+  padding: 7px 12px;
 }
 .plan-wall-end-label {
   fill: #2f5a3a;
@@ -1374,17 +1385,18 @@ polyline.site-selection {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 11px;
-  min-height: 44px;
-  padding: 11px 16px;
-  border-radius: 7px;
-  background: #315e43;
+  gap: 8px;
+  min-height: 38px;
+  padding: 8px 15px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: var(--green);
   color: white;
-  font-size: 14px;
-  font-weight: 500;
+  font-size: 13.5px;
+  font-weight: 550;
 }
-.primary-button:hover {
-  background: #244b32;
+.primary-button:hover:not(:disabled) {
+  background: var(--green-dark);
   color: white;
 }
 .walk-start .primary-button {
@@ -1473,15 +1485,19 @@ kbd {
   font-size: 11.5px;
   color: var(--secondary);
 }
-.variants-panel select,
+.variants-panel select {
+  width: 100%;
+  min-height: 34px;
+  font: inherit;
+}
 .variants-panel input {
   width: 100%;
-  min-height: 32px;
-  padding: 5px 8px;
-  color: #263b31;
-  background: #fffef9;
-  border: 1px solid var(--line);
-  border-radius: 5px;
+  min-height: 34px;
+  padding: 5px 9px;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--field-border);
+  border-radius: var(--radius-sm);
   font: inherit;
 }
 .variant-thumbnails {
@@ -1525,12 +1541,19 @@ kbd {
   margin-top: 6px;
 }
 .variant-actions button {
-  padding: 5px 8px;
-  border: 1px solid var(--line);
-  border-radius: 5px;
-  color: #355c43;
-  background: #edf2e8;
-  font-size: 11.5px;
+  min-height: 30px;
+  padding: 4px 9px;
+  border: 1px solid var(--field-border);
+  border-radius: var(--radius-sm);
+  color: var(--ink);
+  background: var(--surface);
+  font-size: 12px;
+  font-weight: 500;
+}
+.variant-actions button:hover:not(:disabled) {
+  background: var(--surface-soft);
+  border-color: var(--field-border-hover);
+  color: var(--green);
 }
 .variant-name-form {
   margin-top: 12px;

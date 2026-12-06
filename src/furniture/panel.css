@@ -23,14 +23,16 @@
   place-items: center;
   width: 30px;
   height: 30px;
-  border: 1px solid #cbdac0;
-  border-radius: 5px;
-  background: #f1f6e9;
-  color: #4b733c;
+  border: 1px solid var(--field-border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--ink);
   font-size: 18px;
 }
-.furniture-history button:hover {
-  background: #e4eed8;
+.furniture-history button:hover:not(:disabled) {
+  background: var(--surface-soft);
+  border-color: var(--field-border-hover);
+  color: var(--green);
 }
 .furniture-add {
   display: flex;
@@ -40,15 +42,16 @@
   width: 100%;
   min-height: 36px;
   padding: 7px 10px;
-  border-radius: 7px;
-  background: #305b43;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: var(--green);
   color: white;
   font-size: 13px;
-  font-weight: 500;
+  font-weight: 550;
 }
 .furniture-add:hover {
   color: white;
-  background: #244b32;
+  background: var(--green-dark);
 }
 .furniture-empty {
   margin: 10px 0 0;
@@ -203,25 +206,31 @@
   line-height: 1;
   pointer-events: none;
 }
-.furniture-field input:not([type='color']),
+.furniture-field input:not([type='color']) {
+  grid-column: 1 / -1;
+  width: 100%;
+  min-width: 0;
+  min-height: 38px;
+  padding: 7px 9px;
+  border: 1px solid var(--field-border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums;
+  outline: none;
+}
 .furniture-field select {
   grid-column: 1 / -1;
   width: 100%;
   min-width: 0;
-  min-height: 40px;
-  padding: 9px 7px;
-  border: 1px solid #d0d8ce;
-  border-radius: 5px;
-  background: #fff;
-  color: #303e34;
-  font-size: 14px;
-  font-variant-numeric: tabular-nums;
-  outline: none;
+  min-height: 38px;
+  font-size: 13.5px;
 }
 .furniture-field input:focus,
 .furniture-field select:focus {
-  border-color: #618d4d;
-  box-shadow: 0 0 0 2px #71945d20;
+  border-color: var(--focus-ring);
+  box-shadow: 0 0 0 2px rgb(55 105 92 / 14%);
 }
 .furniture-field input:disabled {
   color: #6c805e;
@@ -257,19 +266,22 @@
 .furniture-overlays input {
   width: 16px;
   height: 16px;
-  accent-color: #48703b;
+  accent-color: var(--green);
 }
 .furniture-apply {
-  min-height: 40px;
-  padding: 9px 14px;
-  border-radius: 5px;
-  color: #375f2b;
-  background: #e2edd6;
+  min-height: 36px;
+  padding: 7px 13px;
+  border: 1px solid var(--field-border);
+  border-radius: var(--radius-sm);
+  color: var(--ink);
+  background: var(--surface);
   font-size: 13px;
   font-weight: 500;
 }
 .furniture-apply:hover {
-  background: #d3e5c2;
+  background: var(--surface-soft);
+  border-color: var(--field-border-hover);
+  color: var(--green);
 }
 .furniture-key-hint {
   margin: 12px 0 0;
@@ -461,30 +473,45 @@
 }
 .furniture-footer-actions button {
   min-height: 36px;
-  padding: 6px 9px;
+  padding: 6px 10px;
   border: 1px solid transparent;
-  border-radius: 5px;
-  color: #4c713b;
+  border-radius: var(--radius-sm);
+  color: var(--ink);
   background: transparent;
-  font-size: 12px;
+  font-size: 12.5px;
+  font-weight: 500;
 }
 .furniture-footer-actions button:hover {
-  background: #eef1ec;
+  background: var(--surface-soft);
+  color: var(--green);
 }
 .furniture-footer-actions .furniture-delete {
-  color: #885a3c;
+  color: var(--danger);
+}
+.furniture-footer-actions .furniture-delete:hover {
+  background: #fbeee9;
+  color: var(--danger-dark);
 }
 .furniture-footer-submit {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
   margin-left: auto;
 }
 .furniture-cancel {
-  min-height: 40px;
-  padding: 10px;
-  color: #547544;
-  font-size: 14px;
+  min-height: 38px;
+  padding: 7px 13px;
+  border: 1px solid var(--field-border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 500;
+}
+.furniture-cancel:hover {
+  background: var(--surface-soft);
+  border-color: var(--field-border-hover);
+  color: var(--green);
 }
 .furniture-add-status {
   margin-top: 12px;
@@ -693,12 +720,19 @@
   margin: 0 0 10px;
 }
 .furniture-group-controls button {
-  min-height: 40px;
-  padding: 8px 10px;
-  border: 1px solid #b3c6a9;
-  border-radius: 5px;
+  min-height: 34px;
+  padding: 6px 10px;
+  border: 1px solid var(--field-border);
+  border-radius: var(--radius-sm);
   font-size: 13px;
-  background: white;
+  font-weight: 500;
+  background: var(--surface);
+  color: var(--ink);
+}
+.furniture-group-controls button:hover:not(:disabled) {
+  background: var(--surface-soft);
+  border-color: var(--field-border-hover);
+  color: var(--green);
 }
 .furniture-linker summary {
   cursor: pointer;
