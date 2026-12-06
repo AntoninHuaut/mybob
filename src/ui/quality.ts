@@ -20,8 +20,6 @@ export function screenCap(): number {
 
 /** Per browser: the « Qualité » chosen, and where each view stood on this GPU. */
 export const QUALITY_STORAGE = 'maison-atelier:quality:v1';
-/** Replaced by `QUALITY_STORAGE`: read once to migrate, then removed. */
-export const LEGACY_RENDER_SCALE_STORAGE = 'maison-atelier:render-scale:v1';
 
 export interface QualitySettings {
   quality: Quality;
@@ -29,12 +27,6 @@ export interface QualitySettings {
   device?: string;
   /** Automatic: where each view stood last time, its start next time. */
   detected: Record<string, QualityStart>;
-}
-
-/** The raw values of the two settings « Qualité » replaced. */
-export interface LegacyQuality {
-  renderScale: string | null;
-  navigation: string | null;
 }
 
 const VIEW_LABELS: Record<string, string> = {
@@ -62,25 +54,11 @@ function readObject(raw: string | null): Record<string, unknown> | undefined {
   }
 }
 
-/** The old resolution pin and occlusion switch, mapped to the closest quality. */
-function migrate(legacy: LegacyQuality): QualitySettings {
-  const scale = readObject(legacy.renderScale);
-  const detected: Record<string, QualityStart> = {};
-  const found = scale?.detected;
-  if (found && typeof found === 'object')
-    for (const [view, value] of Object.entries(found))
-      if (view in VIEW_LABELS && validScale(value)) detected[view] = { scale: value, tier: 0 };
-  let quality: Quality = 'auto';
-  if (validScale(scale?.fixed)) quality = scale.fixed >= 1 ? 'high' : 'medium';
-  if (readObject(legacy.navigation)?.occlusion === false) quality = 'low';
-  return { quality, detected };
-}
-
 /** Tolerant read: anything unreadable means automatic, nothing detected yet. */
-export function parseQuality(raw: string | null, legacy: LegacyQuality): QualitySettings {
+export function parseQuality(raw: string | null): QualitySettings {
   const record = readObject(raw);
-  if (!record) return migrate(legacy);
-  if (!QUALITIES.includes(record.quality as Quality)) return { quality: 'auto', detected: {} };
+  if (!record || !QUALITIES.includes(record.quality as Quality))
+    return { quality: 'auto', detected: {} };
   const detected: Record<string, QualityStart> = {};
   if (record.detected && typeof record.detected === 'object')
     for (const [view, value] of Object.entries(record.detected as Record<string, unknown>)) {

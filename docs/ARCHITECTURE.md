@@ -92,7 +92,7 @@ reports back through callbacks (`onViewChange`, `onFrame`, `onRendered`, `onSele
 | Room viewpoints         | `src/model/roomViewpoint.ts`                                                           | None for a room entirely under 1.80 m, else an upright one; applied by room derivation and `applyPlanEdit` (`withRoomViewpoints`); roof building picks among the same candidates, also clear of walls and door swings                                                                                                                                                                                             |
 | Pure geometry           | `src/model/geometry.ts`                                                                | Areas, containment, wall segments, floor elevation                                                                                                                                                                                                                                                                                                                                                                |
 | Sloping ceilings        | `src/model/ceiling.ts`                                                                 | Ceiling height under roof slopes (limited by `gaps` and `extent`), wall top profiles, ceiling triangles; `headroom`: a room's habitable area (ceiling ≥ 1.80 m) and its 1.80 m line; `isWalkableRoom`                                                                                                                                                                                                             |
-| Share link — pack       | `src/model/linkPacker.ts`                                                              | Semantic binary pack of the `#p1:` hash (varints, quantisation)                                                                                                                                                                                                                                                                                                                                                   |
+| Share link — pack       | `src/model/linkPacker.ts`                                                              | Semantic binary pack of the `#p2:` hash (varints, quantisation)                                                                                                                                                                                                                                                                                                                                                   |
 | Share link — URL        | `src/model/shareLink.ts`                                                               | Hash encoding/decoding, canonical state comparison                                                                                                                                                                                                                                                                                                                                                                |
 | Project storage         | `src/projectStorage.ts`                                                                | Reading imported projects, quarantine, 50-project limit                                                                                                                                                                                                                                                                                                                                                           |
 | Furniture — model       | `src/furniture/model.ts`                                                               | Types, identifiers, storage key, history                                                                                                                                                                                                                                                                                                                                                                          |
@@ -147,9 +147,8 @@ public/projects/*.json
 ```
 
 Storage keys, all prefixed `maison-atelier:` — `projects:v1` (imported projects),
-`layout:v1:<project>:<level>` (arrangement), `variants:v1:<project>`, `navigation:v1`,
-`onboarding`, `browser-advice:v1`, `solar:<project>`, `paint:<project>`, `last-project`. Changing a key breaks local data: only do it
-with a migration.
+`variants:v1:<project>`, `navigation:v1`, `onboarding`, `browser-advice:v1`, `solar:<project>`,
+`paint:<project>`, `last-project`. Changing a key breaks local data: only do it with a migration.
 
 `src/projectStorage.ts` owns the reading of `projects:v1`:
 
@@ -525,7 +524,7 @@ walk where the headset left the visitor and restores the camera of the current m
 
 ## The share link
 
-The header's **Lien** button copies a URL whose `#p1:<base64url>` fragment is a snapshot of
+The header's **Lien** button copies a URL whose `#p2:<base64url>` fragment is a snapshot of
 the current state (`history.replaceState`, never `location.hash`: navigation does not stack
 up). The fragment is written after every change, with a 500 ms debounce guaranteed on the
 last call, and read back at start-up.
@@ -537,9 +536,9 @@ last call, and read back at start-up.
   entropy does not fit under 3 KB. Only fields carrying a stable meaning are kept:
   `project.id`, names, notes, description, source, variant identifiers. Repacking an unpacked
   document yields the same bytes.
-- **Integrity**: since revision 4 the pack ends with a CRC-32 (`crc32` in `linkPacker.ts`). A
-  link altered by one character is refused (« Ce lien est tronqué ou illisible ») instead of
-  decoding into another valid project; revisions 1 to 3 carry no checksum and still read.
+- **Integrity**: the pack ends with a CRC-32 (`crc32` in `linkPacker.ts`). A link altered by one
+  character is refused (« Ce lien est tronqué ou illisible ») instead of decoding into another valid
+  project. Legacy `#p1:` links are rejected with a version warning.
 - **Reading at start-up** (`app/shareLinkSync.ts`, `openSharedLink`): the hash wins over `localStorage`.
   - The project already exists here (owner): silent comparison on the **canonical packed
     bytes** (`samePackedState`, not on the compressed hash, deflate being non-deterministic
@@ -618,12 +617,8 @@ last call, and read back at start-up.
   Automatic saves where each view stood, scale and tier, per browser and GPU
   (`maison-atelier:quality:v1`, with the renderer string): that is where the view starts
   next session, and a view never measured on this GPU starts from its class
-  (`qualitySeed`: integrated at « Moyenne », software at « Basse », others at « Haute »).
-  The first load migrates the two settings « Qualité » replaced: a pinned « Résolution du
-  rendu » (`maison-atelier:render-scale:v1`, removed) at 100 % or more becomes « Haute »,
-  under it « Moyenne », and « Ombres des angles » off (in `maison-atelier:navigation:v1`)
-  becomes « Basse ». The first 30 images, the 30 after each change and the 30 after
-  entering a view are not measured. Pending shader compilation or asset loading discards
+  (`qualitySeed`: integrated at « Moyenne », software at « Basse », others at « Haute »). The first
+  30 images, the 30 after each change and the 30 after entering a view are not measured. Pending shader compilation or asset loading discards
   the partial series and restarts that warm-up. A gap over 5 s between two images is a
   stall, never a measurement, and hiding the page, losing or regaining the focus restarts
   that warm-up and drops the half-measured series. No effect is degraded on the way (fewer

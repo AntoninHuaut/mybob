@@ -37,7 +37,7 @@ import { ViewportProjection } from './ui/viewportProjection';
 import { StairNavigation } from './ui/stairNavigation';
 import { setAttribute } from './ui/domWrites';
 import { pointInPolygon } from './model/geometry';
-import { isShareLink } from './model/shareLink';
+import { isLegacyShareLink, isShareLink } from './model/shareLink';
 import { app } from './app/state';
 import { activeButton, el, openDialog, pauseForDialog, toast } from './app/dom';
 import {
@@ -151,18 +151,6 @@ async function measureForReport() {
   showReport('PERFORMANCES', [...diagnosticLines(diagnostics()), ...lines].join('\n'));
 }
 
-/**
- * The plan-photo overlay was removed; drop the database it left behind so no
- * personal plan image stays in the browser. Idempotent, safe to keep for now.
- */
-function dropLegacyPlanPhotoStore(): void {
-  try {
-    indexedDB?.deleteDatabase('maison-atelier:plan-photo');
-  } catch {
-    /* optional cleanup */
-  }
-}
-
 /** The viewer's callbacks into the chrome. */
 function wireViewer(viewer: HouseViewer) {
   const frameRate = new FrameRateMeter(el('#frame-rate'));
@@ -233,7 +221,6 @@ function wireViewer(viewer: HouseViewer) {
 }
 
 async function start() {
-  dropLegacyPlanPhotoStore();
   // The panel shows its real state before any wait: a control read during the start-up
   // (the template says closed) must not be toggled once the start-up opens it.
   setSidebar(matchMedia('(min-width: 761px)').matches);
@@ -285,7 +272,7 @@ async function start() {
       /* optional persistence */
     }
     const loadStarted = performance.now();
-    if (isShareLink(location.hash)) {
+    if (isShareLink(location.hash) || isLegacyShareLink(location.hash)) {
       // A link error (10-project limit, rejected document…) is not a failure of the
       // 3D engine: a toast message, then the local project stays usable.
       try {

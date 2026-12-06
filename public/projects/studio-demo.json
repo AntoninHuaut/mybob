@@ -485,238 +485,248 @@
   ],
   "furnishing": {
     "version": 1,
-    "levels": {
-      "studio-rdc": [
+    "variants": {
+      "version": 1,
+      "activeId": "initial",
+      "variants": [
         {
-          "name": "Cuisine",
-          "width": 2.1,
-          "depth": 2.35,
-          "height": 2.2,
-          "id": "demo-cuisine",
-          "kind": "kitchen",
-          "position": [3.6, 1.38],
-          "rotation": 1.5707963267948966,
-          "locked": false,
-          "color": "#d8cfc4",
-          "kitchen": {
-            "runDepth": 0.62,
-            "runs": [
+          "id": "initial",
+          "name": "Aménagement initial",
+          "levels": {
+            "studio-rdc": [
               {
-                "length": 2.1,
-                "turn": "right"
+                "name": "Cuisine",
+                "width": 2.1,
+                "depth": 2.35,
+                "height": 2.2,
+                "id": "demo-cuisine",
+                "kind": "kitchen",
+                "position": [3.6, 1.38],
+                "rotation": 1.5707963267948966,
+                "locked": false,
+                "color": "#d8cfc4",
+                "kitchen": {
+                  "runDepth": 0.62,
+                  "runs": [
+                    {
+                      "length": 2.1,
+                      "turn": "right"
+                    },
+                    {
+                      "length": 2.35
+                    }
+                  ],
+                  "worktopHeight": 0.9,
+                  "worktopColor": "#a68b6b",
+                  "slots": [
+                    {
+                      "run": 0,
+                      "offset": 0.1,
+                      "width": 0.6,
+                      "kind": "fridge"
+                    },
+                    {
+                      "run": 0,
+                      "offset": 0.85,
+                      "width": 0.6,
+                      "kind": "hob"
+                    },
+                    {
+                      "run": 1,
+                      "offset": 0.95,
+                      "width": 0.8,
+                      "kind": "sink"
+                    }
+                  ],
+                  "worktopSurface": "wood",
+                  "wallUnits": {
+                    "bottom": 1.45,
+                    "height": 0.7,
+                    "depth": 0.35
+                  }
+                }
               },
               {
-                "length": 2.35
+                "name": "Canapé",
+                "width": 2.1,
+                "depth": 0.92,
+                "height": 0.85,
+                "id": "demo-canape",
+                "kind": "sofa",
+                "position": [2.55, 3.8],
+                "rotation": 0,
+                "locked": false,
+                "color": "#6b7e74"
+              },
+              {
+                "name": "Meuble TV",
+                "width": 1.5,
+                "depth": 0.42,
+                "height": 0.5,
+                "id": "demo-meuble-tv",
+                "kind": "tv-stand",
+                "position": [2.55, 5.45],
+                "rotation": 3.141592653589793,
+                "locked": false,
+                "color": "#c4a882",
+                "surface": "wood",
+                "groupId": "demo-groupe-tv"
+              },
+              {
+                "name": "Télévision 55″",
+                "width": 1.23,
+                "depth": 0.08,
+                "height": 0.71,
+                "elevation": 0.5,
+                "id": "demo-tv",
+                "kind": "tv",
+                "position": [2.55, 5.45],
+                "rotation": 3.141592653589793,
+                "locked": false,
+                "color": "#222629",
+                "groupId": "demo-groupe-tv"
+              },
+              {
+                "name": "Table à manger",
+                "width": 1.5,
+                "depth": 0.9,
+                "height": 0.75,
+                "id": "demo-table",
+                "kind": "table",
+                "position": [5.65, 1.5],
+                "rotation": 0,
+                "locked": false,
+                "color": "#b89872",
+                "surface": "wood"
+              },
+              {
+                "name": "Chaise",
+                "width": 0.45,
+                "depth": 0.48,
+                "height": 0.84,
+                "id": "demo-chaise-1",
+                "kind": "chair",
+                "position": [5.25, 0.78],
+                "rotation": 0,
+                "locked": false,
+                "color": "#5a6b63"
+              },
+              {
+                "name": "Chaise",
+                "width": 0.45,
+                "depth": 0.48,
+                "height": 0.84,
+                "id": "demo-chaise-2",
+                "kind": "chair",
+                "position": [6.05, 0.78],
+                "rotation": 0,
+                "locked": false,
+                "color": "#5a6b63"
+              },
+              {
+                "name": "Chaise",
+                "width": 0.45,
+                "depth": 0.48,
+                "height": 0.84,
+                "id": "demo-chaise-3",
+                "kind": "chair",
+                "position": [5.25, 2.22],
+                "rotation": 3.141592653589793,
+                "locked": false,
+                "color": "#5a6b63"
+              },
+              {
+                "name": "Chaise",
+                "width": 0.45,
+                "depth": 0.48,
+                "height": 0.84,
+                "id": "demo-chaise-4",
+                "kind": "chair",
+                "position": [6.05, 2.22],
+                "rotation": 3.141592653589793,
+                "locked": false,
+                "color": "#5a6b63"
+              },
+              {
+                "name": "Douche",
+                "width": 1,
+                "depth": 0.9,
+                "height": 2.05,
+                "id": "demo-douche",
+                "kind": "shower",
+                "position": [0.81, 0.76],
+                "rotation": 0,
+                "locked": false,
+                "color": "#e8e4dc",
+                "showerPanels": ["front", "right"],
+                "showerTray": 0.06
+              },
+              {
+                "name": "Meuble vasque",
+                "width": 0.9,
+                "depth": 0.48,
+                "height": 0.85,
+                "id": "demo-vasque",
+                "kind": "vanity",
+                "position": [2.05, 1.3],
+                "rotation": -1.5707963267948966,
+                "locked": false,
+                "color": "#c9b8a1",
+                "surface": "wood"
               }
             ],
-            "worktopHeight": 0.9,
-            "worktopColor": "#a68b6b",
-            "slots": [
+            "studio-etage": [
               {
-                "run": 0,
-                "offset": 0.1,
-                "width": 0.6,
-                "kind": "fridge"
+                "name": "Lit double",
+                "width": 1.6,
+                "depth": 2,
+                "height": 0.92,
+                "id": "demo-lit",
+                "kind": "bed",
+                "position": [1.35, 3.6],
+                "rotation": -1.5707963267948966,
+                "locked": false,
+                "color": "#7d8c83"
               },
               {
-                "run": 0,
-                "offset": 0.85,
-                "width": 0.6,
-                "kind": "hob"
+                "name": "Armoire",
+                "width": 1.5,
+                "depth": 0.6,
+                "height": 2,
+                "id": "demo-armoire",
+                "kind": "wardrobe",
+                "position": [4.08, 3.9],
+                "rotation": -1.5707963267948966,
+                "locked": false,
+                "color": "#d9d1c5"
               },
               {
-                "run": 1,
-                "offset": 0.95,
-                "width": 0.8,
-                "kind": "sink"
+                "name": "Bureau",
+                "width": 1.4,
+                "depth": 0.7,
+                "height": 0.75,
+                "id": "demo-bureau",
+                "kind": "desk",
+                "position": [5.4, 0.7],
+                "rotation": 0,
+                "locked": false,
+                "color": "#b89872",
+                "surface": "wood"
+              },
+              {
+                "name": "Chaise de bureau",
+                "width": 0.48,
+                "depth": 0.5,
+                "height": 0.86,
+                "id": "demo-chaise-bureau",
+                "kind": "chair",
+                "position": [5.4, 1.35],
+                "rotation": 3.141592653589793,
+                "locked": false,
+                "color": "#3f514b"
               }
-            ],
-            "worktopSurface": "wood",
-            "wallUnits": {
-              "bottom": 1.45,
-              "height": 0.7,
-              "depth": 0.35
-            }
+            ]
           }
-        },
-        {
-          "name": "Canapé",
-          "width": 2.1,
-          "depth": 0.92,
-          "height": 0.85,
-          "id": "demo-canape",
-          "kind": "sofa",
-          "position": [2.55, 3.8],
-          "rotation": 0,
-          "locked": false,
-          "color": "#6b7e74"
-        },
-        {
-          "name": "Meuble TV",
-          "width": 1.5,
-          "depth": 0.42,
-          "height": 0.5,
-          "id": "demo-meuble-tv",
-          "kind": "tv-stand",
-          "position": [2.55, 5.45],
-          "rotation": 3.141592653589793,
-          "locked": false,
-          "color": "#c4a882",
-          "surface": "wood",
-          "groupId": "demo-groupe-tv"
-        },
-        {
-          "name": "Télévision 55″",
-          "width": 1.23,
-          "depth": 0.08,
-          "height": 0.71,
-          "elevation": 0.5,
-          "id": "demo-tv",
-          "kind": "tv",
-          "position": [2.55, 5.45],
-          "rotation": 3.141592653589793,
-          "locked": false,
-          "color": "#222629",
-          "groupId": "demo-groupe-tv"
-        },
-        {
-          "name": "Table à manger",
-          "width": 1.5,
-          "depth": 0.9,
-          "height": 0.75,
-          "id": "demo-table",
-          "kind": "table",
-          "position": [5.65, 1.5],
-          "rotation": 0,
-          "locked": false,
-          "color": "#b89872",
-          "surface": "wood"
-        },
-        {
-          "name": "Chaise",
-          "width": 0.45,
-          "depth": 0.48,
-          "height": 0.84,
-          "id": "demo-chaise-1",
-          "kind": "chair",
-          "position": [5.25, 0.78],
-          "rotation": 0,
-          "locked": false,
-          "color": "#5a6b63"
-        },
-        {
-          "name": "Chaise",
-          "width": 0.45,
-          "depth": 0.48,
-          "height": 0.84,
-          "id": "demo-chaise-2",
-          "kind": "chair",
-          "position": [6.05, 0.78],
-          "rotation": 0,
-          "locked": false,
-          "color": "#5a6b63"
-        },
-        {
-          "name": "Chaise",
-          "width": 0.45,
-          "depth": 0.48,
-          "height": 0.84,
-          "id": "demo-chaise-3",
-          "kind": "chair",
-          "position": [5.25, 2.22],
-          "rotation": 3.141592653589793,
-          "locked": false,
-          "color": "#5a6b63"
-        },
-        {
-          "name": "Chaise",
-          "width": 0.45,
-          "depth": 0.48,
-          "height": 0.84,
-          "id": "demo-chaise-4",
-          "kind": "chair",
-          "position": [6.05, 2.22],
-          "rotation": 3.141592653589793,
-          "locked": false,
-          "color": "#5a6b63"
-        },
-        {
-          "name": "Douche",
-          "width": 1,
-          "depth": 0.9,
-          "height": 2.05,
-          "id": "demo-douche",
-          "kind": "shower",
-          "position": [0.81, 0.76],
-          "rotation": 0,
-          "locked": false,
-          "color": "#e8e4dc",
-          "showerPanels": ["front", "right"],
-          "showerTray": 0.06
-        },
-        {
-          "name": "Meuble vasque",
-          "width": 0.9,
-          "depth": 0.48,
-          "height": 0.85,
-          "id": "demo-vasque",
-          "kind": "vanity",
-          "position": [2.05, 1.3],
-          "rotation": -1.5707963267948966,
-          "locked": false,
-          "color": "#c9b8a1",
-          "surface": "wood"
-        }
-      ],
-      "studio-etage": [
-        {
-          "name": "Lit double",
-          "width": 1.6,
-          "depth": 2,
-          "height": 0.92,
-          "id": "demo-lit",
-          "kind": "bed",
-          "position": [1.35, 3.6],
-          "rotation": -1.5707963267948966,
-          "locked": false,
-          "color": "#7d8c83"
-        },
-        {
-          "name": "Armoire",
-          "width": 1.5,
-          "depth": 0.6,
-          "height": 2,
-          "id": "demo-armoire",
-          "kind": "wardrobe",
-          "position": [4.08, 3.9],
-          "rotation": -1.5707963267948966,
-          "locked": false,
-          "color": "#d9d1c5"
-        },
-        {
-          "name": "Bureau",
-          "width": 1.4,
-          "depth": 0.7,
-          "height": 0.75,
-          "id": "demo-bureau",
-          "kind": "desk",
-          "position": [5.4, 0.7],
-          "rotation": 0,
-          "locked": false,
-          "color": "#b89872",
-          "surface": "wood"
-        },
-        {
-          "name": "Chaise de bureau",
-          "width": 0.48,
-          "depth": 0.5,
-          "height": 0.86,
-          "id": "demo-chaise-bureau",
-          "kind": "chair",
-          "position": [5.4, 1.35],
-          "rotation": 3.141592653589793,
-          "locked": false,
-          "color": "#3f514b"
         }
       ]
     }

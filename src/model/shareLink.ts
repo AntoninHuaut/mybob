@@ -6,12 +6,15 @@ import {
 } from './linkPacker';
 
 /**
- * Share link: `#p1:<base64url(deflate-raw(semantic pack))>`. The prefix isolates the
+ * Share link: `#p2:<base64url(deflate-raw(semantic pack))>`. The prefix isolates the
  * format for a future migration without reading ambiguity. The fragment is never
  * sent to the hosting server.
  */
-export const LINK_PREFIX = 'p1';
+export const LINK_PREFIX = 'p2';
 const LINK_MARKER = `#${LINK_PREFIX}:`;
+const LEGACY_LINK_MARKER = '#p1:';
+export const LEGACY_SHARE_LINK_MESSAGE =
+  'Ce lien de partage provient d’une ancienne version et ne peut plus être ouvert.';
 /** Strict base64url: `-` and `_`, no `=` padding. */
 const BASE64URL = /^[A-Za-z0-9_-]+$/;
 
@@ -24,12 +27,14 @@ export interface DecodedShareLink {
 }
 
 export const isShareLink = (hash: string) => hash.startsWith(LINK_MARKER);
+export const isLegacyShareLink = (hash: string) => hash.startsWith(LEGACY_LINK_MARKER);
 
 export async function encodeShareLinkHash(document: ShareDocument): Promise<string> {
   return LINK_MARKER + toBase64Url(await deflate(packShareDocument(document)));
 }
 
 export async function decodeShareLinkHash(hash: string): Promise<DecodedShareLink> {
+  if (isLegacyShareLink(hash)) throw new ShareLinkError(LEGACY_SHARE_LINK_MESSAGE);
   if (!isShareLink(hash)) throw new ShareLinkError('Ce lien n’est pas un projet partageable.');
   const encoded = hash.slice(LINK_MARKER.length);
   if (!BASE64URL.test(encoded)) throw new ShareLinkError('Ce lien est invalide.');
@@ -41,7 +46,6 @@ export async function decodeShareLinkHash(hash: string): Promise<DecodedShareLin
   }
   try {
     const document = unpackShareDocument(packed);
-    // Repacked at the current revision: an old link (revision 1) is thus compared with the local state.
     return { document, packed: packShareDocument(document) };
   } catch (error) {
     if (error instanceof LinkPackError)

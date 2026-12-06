@@ -4,7 +4,7 @@ import { createFurniture } from '../src/furniture/model';
 import { startupDone } from './startup';
 import { importProject } from './importProject';
 
-// The link carries the project state: check the emission (#p1:), the recipient's
+// The link carries the project state: check the emission (#p2:), the recipient's
 // read-only state, adoption, silence for the owner and the divergence of an old link.
 test.beforeEach(async ({ page }) => {
   await page.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, (route) => route.abort());
@@ -78,7 +78,14 @@ async function importLinkProject(page: Page, options: { upperLevel?: boolean } =
     site: undefined,
     flues: undefined,
     levels: options.upperLevel ? [level, upper] : [level],
-    furnishing: { version: 1, levels: { [level.id]: [sofa] } },
+    furnishing: {
+      version: 1,
+      variants: {
+        version: 1,
+        activeId: 'initial',
+        variants: [{ id: 'initial', name: 'Aménagement initial', levels: { [level.id]: [sofa] } }],
+      },
+    },
   };
   const menu = page.locator('#toggle-sidebar');
   if ((await menu.getAttribute('aria-expanded')) !== 'true') await menu.click();
@@ -91,14 +98,14 @@ async function importLinkProject(page: Page, options: { upperLevel?: boolean } =
 }
 
 /**
- * Copies the current state's link. The hash already contains `#p1:` before the import — the
+ * Copies the current state's link. The hash already contains `#p2:` before the import — the
  * demonstration's — so its mere presence proves nothing: `copyShareLink` writes the hash then
  * shows its toast, and that toast guarantees that `page.url()` does describe the expected state.
  */
 async function sharedHash(page: Page) {
   await page.locator('#copy-link').click();
   await expect(page.locator('#toast')).toContainText(/copi/i);
-  await expect.poll(() => new URL(page.url()).hash).toContain('#p1:');
+  await expect.poll(() => new URL(page.url()).hash).toContain('#p2:');
   return page.url();
 }
 
@@ -141,7 +148,7 @@ test('a shared link opens read-only, then editable after adding it', async ({
     ).toBeVisible();
     // The owned project also rewrites the hash, without banner nor dialog.
     const owned = await sharedHash(received);
-    expect(new URL(owned).hash).toContain('#p1:');
+    expect(new URL(owned).hash).toContain('#p2:');
   } finally {
     await context.close();
   }
@@ -312,7 +319,7 @@ test('a refused URL publication does not turn the reload into a received link', 
     state.refuseShareHash = false;
     state.refusedHashWrites = 0;
     History.prototype.replaceState = function (data, unused, url) {
-      if (state.refuseShareHash && String(url ?? '').startsWith('#p1:')) {
+      if (state.refuseShareHash && String(url ?? '').startsWith('#p2:')) {
         state.refusedHashWrites += 1;
         throw new DOMException('Publication refusée pour le test.', 'SecurityError');
       }
@@ -359,14 +366,28 @@ test('a refused URL publication does not turn the reload into a received link', 
 
 test('a link with a corrupted hash loads the local project with a warning', async ({ page }) => {
   // The application rewrites the current state's hash 500 ms after loading. Without waiting
-  // for that write, it overwrites `#p1:abc` before the reload and no warning
+  // for that write, it overwrites `#p2:abc` before the reload and no warning
   // appears: the test only held thanks to the machine's speed.
-  await expect.poll(() => new URL(page.url()).hash).toContain('#p1:');
-  await page.goto('/#p1:abc');
+  await expect.poll(() => new URL(page.url()).hash).toContain('#p2:');
+  await page.goto('/#p2:abc');
   await startupDone(page);
   await page.reload();
   await startupDone(page);
   await expect(page.locator('#toast')).toContainText('lien', {
+    ignoreCase: true,
+    timeout: 20_000,
+  });
+  await expect(page.locator('#received-banner')).toBeHidden();
+  await expect(page.locator('#project-select')).toContainText('Démonstration');
+});
+
+test('a legacy #p1: link loads the local project with a warning', async ({ page }) => {
+  await expect.poll(() => new URL(page.url()).hash).toContain('#p2:');
+  await page.goto('/#p1:abc');
+  await startupDone(page);
+  await page.reload();
+  await startupDone(page);
+  await expect(page.locator('#toast')).toContainText('ancienne version', {
     ignoreCase: true,
     timeout: 20_000,
   });

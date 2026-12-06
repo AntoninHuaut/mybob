@@ -186,26 +186,6 @@ function fail(message: string): never {
   throw new FurnitureValidationError(message);
 }
 
-/** Older exports picked one of three presets; keep them readable as tray plus panels. */
-const LEGACY_SHOWER: Record<string, { tray: number; panels: ShowerPanelSide[] }> = {
-  italienne: { tray: 0, panels: ['left', 'back'] },
-  bac: { tray: 0.06, panels: ['left', 'back'] },
-  cabine: { tray: 0.06, panels: ['left', 'back', 'front'] },
-};
-
-function migrateShower(item: FurnitureItem): FurnitureItem {
-  const legacy = (item as { showerType?: unknown }).showerType;
-  if (legacy === undefined) return item;
-  if (typeof legacy !== 'string' || !Object.hasOwn(LEGACY_SHOWER, legacy))
-    fail('Le type de douche est invalide.');
-  const { tray, panels } = LEGACY_SHOWER[legacy];
-  const migrated = { ...item } as FurnitureItem & { showerType?: unknown };
-  delete migrated.showerType;
-  migrated.showerTray ??= tray;
-  migrated.showerPanels ??= [...panels];
-  return migrated;
-}
-
 /** This validates data and scale; architectural fit is checked separately. */
 export function validateFurnitureList(input: unknown): FurnitureItem[] {
   if (!Array.isArray(input) || input.length > 200)
@@ -214,7 +194,7 @@ export function validateFurnitureList(input: unknown): FurnitureItem[] {
   const items: FurnitureItem[] = [];
   for (const candidate of input) {
     if (!record(candidate)) fail('Chaque meuble doit être un objet.');
-    const item = migrateShower(candidate as unknown as FurnitureItem);
+    const item = candidate as unknown as FurnitureItem;
     if (typeof item.id !== 'string' || !item.id || item.id.length > 160 || ids.has(item.id))
       fail('Identifiant de meuble manquant ou dupliqué.');
     ids.add(item.id);
@@ -690,44 +670,5 @@ export class FurnitureHistory {
     this.current = validateFurnitureList(items);
     this.past = [];
     this.future = [];
-  }
-}
-
-export const layoutStorageKey = (projectId: string, levelId: string) =>
-  `maison-atelier:layout:v1:${encodeURIComponent(projectId)}:${encodeURIComponent(levelId)}`;
-
-export function loadLayout(projectId: string, levelId: string): FurnitureItem[] {
-  let text: string | null;
-  try {
-    text = globalThis.localStorage.getItem(layoutStorageKey(projectId, levelId));
-  } catch {
-    throw new Error('La sauvegarde locale des meubles est indisponible dans ce navigateur.');
-  }
-  if (!text) return [];
-  try {
-    const data: unknown = JSON.parse(text);
-    if (
-      !record(data) ||
-      data.version !== 1 ||
-      data.projectId !== projectId ||
-      data.levelId !== levelId
-    )
-      fail('Identité de sauvegarde invalide.');
-    return validateFurnitureList(data.items);
-  } catch {
-    throw new Error(
-      'L’aménagement sauvegardé est illisible. Importez une sauvegarde valide avant de le remplacer.',
-    );
-  }
-}
-
-export function saveLayout(projectId: string, levelId: string, items: FurnitureItem[]) {
-  const data = { version: 1, projectId, levelId, items: validateFurnitureList(items) };
-  try {
-    globalThis.localStorage.setItem(layoutStorageKey(projectId, levelId), JSON.stringify(data));
-  } catch {
-    throw new Error(
-      'Impossible de sauvegarder les meubles : mémoire locale pleine ou indisponible. Réduisez les photos ou exportez votre aménagement.',
-    );
   }
 }

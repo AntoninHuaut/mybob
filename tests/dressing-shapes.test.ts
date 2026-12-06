@@ -198,20 +198,20 @@ test('a shower separates its tray height from its glass panels', () => {
   assert.throws(() => createFurniture({ kind: 'shower', showerPanels: ['left', 'left'] }));
 });
 
-test('older shower presets migrate to a tray height and panels', () => {
-  const legacy = (showerType: string) => {
-    const item = createFurniture({ kind: 'shower' }) as FurnitureItem & { showerType?: string };
-    delete item.showerTray;
-    delete item.showerPanels;
-    item.showerType = showerType;
-    return item;
-  };
-  const [italienne] = validateFurnitureList([legacy('italienne')]);
-  assert.equal(italienne.showerTray, 0);
-  assert.deepEqual(italienne.showerPanels, ['left', 'back']);
-  assert.equal('showerType' in italienne, false);
-  const [cabine] = validateFurnitureList([legacy('cabine')]);
-  assert.equal(cabine.showerTray, 0.06);
-  assert.deepEqual(cabine.showerPanels, ['left', 'back', 'front']);
-  assert.throws(() => validateFurnitureList([legacy('hammam')]));
+test('canonical shower tray and panels validate without legacy showerType migration', () => {
+  const canonical = createFurniture({
+    kind: 'shower',
+    showerTray: 0,
+    showerPanels: ['left', 'back'],
+  });
+  const [validated] = validateFurnitureList([canonical]);
+  assert.equal(validated.showerTray, 0);
+  assert.deepEqual(validated.showerPanels, ['left', 'back']);
+  const legacyOnly = createFurniture({ kind: 'shower' }) as FurnitureItem & { showerType?: string };
+  delete legacyOnly.showerTray;
+  delete legacyOnly.showerPanels;
+  legacyOnly.showerType = 'italienne';
+  const [unmigrated] = validateFurnitureList([legacyOnly]);
+  assert.equal(unmigrated.showerTray, undefined);
+  assert.equal(unmigrated.showerPanels, undefined);
 });

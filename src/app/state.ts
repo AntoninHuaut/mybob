@@ -28,7 +28,7 @@ export const app = {
   /** Written by the room panels (projectView.ts). */
   selectedRoom: undefined as Room | undefined,
   /**
-   * Share link: a project received through #p1: lives in memory only, read-only until
+   * Share link: a project received through #p2: lives in memory only, read-only until
    * « Ajouter à mes projets ». Written by `loadProject`.
    */
   readOnlyLink: false,

@@ -1,11 +1,14 @@
 import {
   decodeShareLinkHash,
   encodeShareLinkHash,
+  isLegacyShareLink,
   isOwnStaleHash,
   OWN_HASH_MEMORY_SIZE,
   samePackedState,
+  ShareLinkError,
   type DecodedShareLink,
 } from '../model/shareLink';
+import { emptyVariantBook } from '../furniture/variants';
 import { packShareDocument, type ShareDocument } from '../model/linkPacker';
 import { confirmLinkDivergence } from '../ui/confirmLinkDivergence';
 import { pauseForDialog, toast } from './dom';
@@ -20,7 +23,7 @@ import {
 import { loadProject } from './projectView';
 
 /*
- * The #p1: hash. For an owned project it is rewritten (debounced) after every change, so the
+ * The #p2: hash. For an owned project it is rewritten (debounced) after every change, so the
  * URL is always a snapshot of the state; a received project's link stays the one that was
  * shared.
  */
@@ -169,7 +172,7 @@ export async function copyShareLink() {
 /* ---------------------------------------------------------------------------------------------- */
 
 /**
- * A #p1: link opened at start-up. For the project's owner: identical = silence,
+ * A #p2: link opened at start-up. For the project's owner: identical = silence,
  * different = three outcomes (replace, keep both, ignore) — never a silent
  * loss. For a visitor: the project lives in memory only, read-only,
  * until « Ajouter à mes projets ».
@@ -198,9 +201,13 @@ export async function openSharedLink(fallbackId: string) {
   let link: DecodedShareLink;
   try {
     link = await decodeShareLinkHash(location.hash);
-  } catch {
+  } catch (error) {
     loadProject(fallbackId);
-    toast('Lien illisible : le projet enregistré sur cet ordinateur est chargé.');
+    toast(
+      isLegacyShareLink(location.hash) && error instanceof ShareLinkError
+        ? error.message
+        : 'Lien illisible : le projet enregistré sur cet ordinateur est chargé.',
+    );
     return;
   }
   const existing = findProject(link.document.id);
@@ -224,10 +231,12 @@ export async function openSharedLink(fallbackId: string) {
 /** The link's project does not exist here: opened in memory only, without touching localStorage. */
 function openReceivedShare(link: DecodedShareLink, fallbackId: string) {
   try {
-    const { project, staged, variants } = readProjectDocument(link.document);
+    const { project, variants } = readProjectDocument(link.document);
     const levelIds = project.levels.map((level) => level.id);
     app.layoutSession.register(project.id, levelIds);
-    const nextVariants = app.layoutSession.prepareImport(project.id, levelIds, staged, variants);
+    const nextVariants = variants
+      ? app.layoutSession.prepareImport(project.id, levelIds, variants)
+      : emptyVariantBook(levelIds);
     app.layoutSession.install(project.id, nextVariants);
     app.receivedShare = link;
     loadProject(project.id, undefined, project);

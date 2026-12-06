@@ -9,11 +9,16 @@ import { icon } from '../ui/icons';
 import { confirmImportReplacement } from '../ui/confirmImport';
 import { chooseProjectToReplace } from '../ui/chooseProjectToReplace';
 import { askProjectName, importDefaultName } from '../ui/projectName';
-import { STALE_MESSAGE, variantsStorageKey } from '../furniture/variants';
-import { layoutStorageKey, validateFurnitureList, type FurnitureItem } from '../furniture/model';
+import {
+  emptyVariantBook,
+  STALE_MESSAGE,
+  validateVariantBook,
+  variantsStorageKey,
+  type VariantBook,
+} from '../furniture/variants';
 import { closeDialog, downloadText, el, openDialog, pauseForDialog, toast } from './dom';
 import { app, MAX_IMPORTED, STORAGE } from './state';
-import { clearProjectHistories, committedFurniture, setLayoutStatus } from './furnitureController';
+import { clearProjectHistories, setLayoutStatus } from './furnitureController';
 import { loadProject } from './projectView';
 import { paintedProject, paintStorageKey } from './roomPaint';
 import { transferPlanHistory } from './planHistory';
@@ -45,21 +50,18 @@ export function isImported(id: string) {
 }
 
 /** Optional default arrangement shipped inside a bundled project JSON, used before any local edit. */
-export function bundledFurnishing(
-  project: HouseProject,
-): Record<string, FurnitureItem[]> | undefined {
-  const levels = (project as ShareDocument).furnishing?.levels;
-  if (!levels || typeof levels !== 'object') return undefined;
-  const result: Record<string, FurnitureItem[]> = {};
-  for (const level of project.levels) {
-    if (!Object.hasOwn(levels, level.id)) continue;
-    try {
-      result[level.id] = validateFurnitureList(levels[level.id]);
-    } catch {
-      /* Ignore malformed bundled furniture rather than blocking project load. */
-    }
+export function bundledFurnishing(project: HouseProject): VariantBook | undefined {
+  const variants = (project as ShareDocument).furnishing?.variants;
+  if (!variants) return undefined;
+  try {
+    return validateVariantBook(
+      variants,
+      project.levels.map((level) => level.id),
+    );
+  } catch {
+    /* Ignore malformed bundled furniture rather than blocking project load. */
+    return undefined;
   }
-  return Object.keys(result).length ? result : undefined;
 }
 
 /**
@@ -223,20 +225,12 @@ function writeProjects(list: HouseProject[]) {
  * what « Exporter » downloads — never the camera nor the navigation preferences.
  */
 export function currentDocument(): ShareDocument {
-  const { current, viewer, layoutSession } = app;
+  const { current, layoutSession } = app;
   return {
     ...current,
     solar: app.solarPanel.settings,
     furnishing: {
       version: 1,
-      levels: Object.fromEntries(
-        current.levels.map((level) => [
-          level.id,
-          level.id === viewer.level.id
-            ? committedFurniture()
-            : layoutSession.load(current.id, level.id),
-        ]),
-      ),
       variants: layoutSession.book(current.id),
     },
   };
@@ -257,9 +251,6 @@ export function storedDocumentFor(stored: HouseProject): ShareDocument {
       solar: solarPanel.settingsFor(project),
       furnishing: {
         version: 1,
-        levels: Object.fromEntries(
-          project.levels.map((level) => [level.id, layoutSession.load(project.id, level.id)]),
-        ),
         variants: layoutSession.book(project.id),
       },
     };
@@ -303,8 +294,7 @@ export function downloadProject() {
 
 type ProjectDocument = {
   project: HouseProject;
-  staged: [string, FurnitureItem[]][];
-  variants: unknown;
+  variants: VariantBook | undefined;
 };
 
 /**
@@ -314,26 +304,28 @@ type ProjectDocument = {
  */
 export function readProjectDocument(input: unknown): ProjectDocument {
   const project = validateProject(structuredClone(input)) as HouseProject & {
-    furnishing?: { version: number; levels: Record<string, unknown>; variants?: unknown };
+    furnishing?: { version?: unknown; variants?: unknown };
   };
   const furnishing = project.furnishing;
-  const staged: [string, FurnitureItem[]][] = [];
+  let variants: VariantBook | undefined;
   if (furnishing !== undefined) {
     if (
       !furnishing ||
+      typeof furnishing !== 'object' ||
+      Array.isArray(furnishing) ||
       furnishing.version !== 1 ||
-      !furnishing.levels ||
-      typeof furnishing.levels !== 'object' ||
-      Array.isArray(furnishing.levels)
+      !furnishing.variants
     )
-      throw new Error('Aménagement exporté invalide.');
-    for (const level of project.levels)
-      if (Object.hasOwn(furnishing.levels, level.id))
-        staged.push([level.id, validateFurnitureList(furnishing.levels[level.id])]);
+      throw new Error(
+        "Ce fichier provient d'une ancienne version : l'ameublement doit contenir variants.",
+      );
+    variants = validateVariantBook(
+      furnishing.variants,
+      project.levels.map((level) => level.id),
+    );
   }
-  const variants = furnishing?.variants;
   delete project.furnishing;
-  return { project, staged, variants };
+  return { project, variants };
 }
 
 /** Every localStorage key a project owns besides its entry in the project list. */
@@ -342,7 +334,6 @@ function projectStorageKeys(project: HouseProject) {
     variantsStorageKey(project.id),
     `maison-atelier:solar:${project.id}`,
     paintStorageKey(project.id),
-    ...project.levels.map((level) => layoutStorageKey(project.id, level.id)),
   ];
 }
 
@@ -369,20 +360,13 @@ export async function installProjectDocument(
   options: { confirmed?: boolean } = {},
 ): Promise<boolean> {
   const { layoutSession } = app;
-  const { project, staged, variants } = incoming;
+  const { project, variants } = incoming;
   const existing = findProject(project.id);
-  if (existing)
-    layoutSession.register(
-      existing.id,
-      existing.levels.map((level) => level.id),
-    );
+  const levelIds = project.levels.map((level) => level.id);
   const previousVariantEntry = layoutSession.capture(project.id);
-  const nextVariants = layoutSession.prepareImport(
-    project.id,
-    project.levels.map((level) => level.id),
-    staged,
-    variants,
-  );
+  const nextVariants = variants
+    ? layoutSession.prepareImport(project.id, levelIds, variants)
+    : emptyVariantBook(levelIds);
   if (
     existing &&
     !(options.confirmed

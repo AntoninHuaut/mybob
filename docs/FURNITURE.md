@@ -4,7 +4,7 @@ Interface labels are quoted in French, as the user sees them.
 
 ## Variants and precise placement
 
-In Meubles, Dupliquer creates a variant independent of all levels; Renommer gives it a name. The selector compares up to ten layouts with the camera kept in place. Each variant/level keeps its Annuler/Rétablir (undo/redo) history during the session. JSON exports contain every variant, including the active one for earlier versions of the application. Older local saves are picked up without erasing their original keys.
+In Meubles, Dupliquer creates a variant independent of all levels; Renommer gives it a name. The selector compares up to ten layouts with the camera kept in place. Each variant/level keeps its Annuler/Rétablir (undo/redo) history during the session. JSON exports contain every variant.
 
 The Placement précis pane has a multiple selection distinct from the edited piece. Tick pieces, choose X (horizontal) or Z (vertical) and align their edges or centres on the first ticked one. Espacements égaux distributes at least three pieces/sets between the two extremes, which stay in place. Every member of a linked set must be ticked; a lock or a collision with the building refuses the whole operation. One operation is a single Annuler action.
 

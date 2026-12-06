@@ -17,7 +17,6 @@ import {
 import { validateProject } from '../src/model/validate';
 import { polygonArea } from '../src/model/geometry';
 import {
-  crc32,
   packShareDocument,
   unpackShareDocument,
   type ShareDocument,
@@ -344,7 +343,7 @@ test('the share link carries the slopes and their gaps', () => {
   validateProject(structuredClone(decoded));
 });
 
-test('the share link carries a slope’s extent, and links from before extents still decode', () => {
+test('the share link carries a slope’s extent', () => {
   const extent: Point2[] = [
     [0, 0],
     [8, 0],
@@ -355,27 +354,6 @@ test('the share link carries a slope’s extent, and links from before extents s
   withExtent.levels[0].ceilingSlopes = [{ ...NORTH, height: 2.4, extent }];
   const packed = packShareDocument(withExtent as ShareDocument);
   assert.deepEqual(unpackShareDocument(packed).levels[0].ceilingSlopes![0].extent, extent);
-  // A revision-16 link: the same pack without the extent's point count.
-  const plain = studio();
-  plain.levels[0].ceilingSlopes = [{ ...NORTH, height: 2.4 }];
-  const body = packShareDocument(plain as ShareDocument).subarray(0, -5);
-  const at = body.findIndex((byte, i) => byte !== packed[i]);
-  assert.equal(body[at], 0);
-  // Nor the room boundaries' count, added later: found where a boundary changes the pack.
-  const bounded = studio();
-  bounded.levels[0].ceilingSlopes = plain.levels[0].ceilingSlopes;
-  bounded.levels[0].roomBoundaries = [{ id: 'b', start: [1, 1], end: [2, 1] }];
-  const withBoundary = packShareDocument(bounded as ShareDocument);
-  const gap = body.findIndex((byte, i) => byte !== withBoundary[i]);
-  assert.equal(body[gap], 0);
-  const kept = body.filter((_, i) => i !== at && i !== gap);
-  const old = new Uint8Array(kept.length + 4);
-  old.set(kept);
-  old[0] = 16;
-  new DataView(old.buffer).setUint32(kept.length, crc32(old.subarray(0, kept.length)));
-  const [slope] = unpackShareDocument(old).levels[0].ceilingSlopes!;
-  assert.equal(slope.extent, undefined);
-  near(slope.height, 2.4);
 });
 
 function scene(level: Level, project?: HouseProject) {

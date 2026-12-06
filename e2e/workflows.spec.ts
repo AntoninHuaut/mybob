@@ -56,7 +56,14 @@ test('enlarging a sofa against a wall keeps the blocked edge and stays undoable'
     site: undefined,
     flues: undefined,
     levels: [level],
-    furnishing: { version: 1, levels: { [level.id]: [sofa] } },
+    furnishing: {
+      version: 1,
+      variants: {
+        version: 1,
+        activeId: 'initial',
+        variants: [{ id: 'initial', name: 'Aménagement initial', levels: { [level.id]: [sofa] } }],
+      },
+    },
   };
   const menu = page.locator('#toggle-sidebar');
   if ((await menu.getAttribute('aria-expanded')) !== 'true') await menu.click();
@@ -212,7 +219,11 @@ test('JSON export then import into a blank browser restore every variant', async
   test.slow();
   const base = await emptyVariant(page);
   const demo = JSON.parse(await readFile('public/projects/studio-demo.json', 'utf8'));
-  const baseTotal = Object.values(demo.furnishing?.levels ?? {}).flat().length;
+  const baseTotal = Object.values(
+    demo.furnishing?.variants?.variants.find(
+      (v: { id: string }) => v.id === demo.furnishing.variants.activeId,
+    )?.levels ?? {},
+  ).flat().length;
   const downloadEvent = page.waitForEvent('download');
   await page.locator('#export-project').click();
   const download = await downloadEvent;

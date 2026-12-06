@@ -2,11 +2,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { forDevice, parseQuality, qualityFieldHtml, qualityNote } from '../src/ui/quality';
 
-const none = { renderScale: null, navigation: null };
-
 test('an unreadable or foreign saved value means automatic, nothing detected', () => {
   for (const raw of [null, '', 'pas du json', '[]', 'null', '{"quality":"ultra"}'])
-    assert.deepEqual(parseQuality(raw, none), { quality: 'auto', detected: {} }, String(raw));
+    assert.deepEqual(parseQuality(raw), { quality: 'auto', detected: {} }, String(raw));
 });
 
 test('the quality, the device and where each view stood are read back', () => {
@@ -19,31 +17,11 @@ test('the quality, the device and where each view stood are read back', () => {
       x: { scale: 1, tier: 0 },
     },
   });
-  assert.deepEqual(parseQuality(raw, none), {
+  assert.deepEqual(parseQuality(raw), {
     quality: 'medium',
     device: 'ANGLE (Intel)',
     detected: { walk: { scale: 0.8, tier: 1 } },
   });
-});
-
-test('the old resolution and occlusion settings migrate to the closest quality', () => {
-  const legacy = (fixed?: number, occlusion?: boolean) => ({
-    renderScale: JSON.stringify({ fixed, detected: { walk: 0.8, overview: 1.25 } }),
-    navigation: JSON.stringify({ speed: 2, occlusion }),
-  });
-  const auto = parseQuality(null, legacy());
-  assert.equal(auto.quality, 'auto');
-  assert.deepEqual(auto.detected, {
-    walk: { scale: 0.8, tier: 0 },
-    overview: { scale: 1.25, tier: 0 },
-  });
-  assert.equal(parseQuality(null, legacy(1.2)).quality, 'high', 'a sharp pin is « Haute »');
-  assert.equal(parseQuality(null, legacy(1)).quality, 'high');
-  assert.equal(parseQuality(null, legacy(0.8)).quality, 'medium', 'a softer pin is « Moyenne »');
-  assert.equal(parseQuality(null, legacy(undefined, false)).quality, 'low', 'no occlusion');
-  assert.equal(parseQuality(null, legacy(1.2, false)).quality, 'low');
-  const saved = JSON.stringify({ quality: 'high', detected: {} });
-  assert.equal(parseQuality(saved, legacy(0.8, false)).quality, 'high', 'the new key wins');
 });
 
 test('what a view reached on another GPU is not a start for this one', () => {

@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createFurniture, layoutStorageKey, saveLayout } from '../src/furniture/model';
-import { validateVariantBook, VariantSession, variantsStorageKey } from '../src/furniture/variants';
+import { createFurniture } from '../src/furniture/model';
+import {
+  validateVariantBook,
+  VariantSession,
+  variantsStorageKey,
+  type VariantBook,
+} from '../src/furniture/variants';
 
 function setup() {
   const previous = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
@@ -51,18 +56,17 @@ test('deleting a variant keeps the other layouts and always leaves one active', 
   }
 });
 
-test('variants migrate every legacy level without overwriting its backup and retain precise independent layouts', () => {
+test('variants retain precise independent layouts across selections and reloads', () => {
   const { data, cleanup } = setup();
   try {
     const sofa = createFurniture({ id: 'sofa', kind: 'sofa', width: 2.123456, position: [3, 3] });
     const desk = createFurniture({ id: 'desk', kind: 'desk', position: [4, 4] });
-    saveLayout('house', 'ground', [sofa]);
-    saveLayout('house', 'upstairs', [desk]);
-    const backup = data.get(layoutStorageKey('house', 'ground'));
     const session = new VariantSession();
     session.register('house', ['ground', 'upstairs']);
-    assert.equal(session.load('house', 'ground')[0].width, 2.123456);
     assert.equal(data.has(variantsStorageKey('house')), false);
+    session.save('house', 'ground', [sofa]);
+    session.save('house', 'upstairs', [desk]);
+    assert.equal(session.load('house', 'ground')[0].width, 2.123456);
     session.duplicate('house', 'Option B');
     const optionB = session.active('house').id;
     session.save('house', 'ground', [{ ...sofa, position: [5, 3] }]);
@@ -73,7 +77,6 @@ test('variants migrate every legacy level without overwriting its backup and ret
     session.select('house', optionB);
     assert.deepEqual(session.load('house', 'ground')[0].position, [5, 3]);
     assert.equal(session.load('house', 'upstairs').length, 0);
-    assert.equal(data.get(layoutStorageKey('house', 'ground')), backup);
     const restored = new VariantSession();
     restored.register('house', ['ground', 'upstairs']);
     assert.equal(restored.active('house').name, 'Option B');
@@ -141,50 +144,25 @@ test('variant JSON rejects malformed identity, active IDs, furniture and unknown
     assert.throws(() => validateVariantBook(bad, ['ground']));
 });
 
-test('legacy imports update only their supplied active levels while named alternatives survive', () => {
+test('prepareImport accepts valid variant books and rejects imports without variants', () => {
   const { cleanup } = setup();
   try {
     const session = new VariantSession();
-    session.register('house', ['ground', 'upstairs']);
+    session.register('house', ['ground', 'new-level']);
     const sofa = createFurniture({ kind: 'sofa' });
-    session.save('house', 'ground', [sofa]);
-    session.duplicate('house', 'Alternative');
-    const result = session.prepareImport('house', ['ground', 'new-level'], [['ground', []]]);
-    assert.equal(result.variants[0].levels.ground[0].id, sofa.id);
-    assert.deepEqual(result.variants[1].levels.ground, []);
-    assert.deepEqual(result.variants[0].levels['new-level'], []);
-    assert.equal(Object.hasOwn(result.variants[0].levels, 'upstairs'), false);
-    assert.equal(session.active('house').levels.ground.length, 1);
-    const roundtrip = session.prepareImport('house', ['ground', 'new-level'], [], result);
-    assert.deepEqual(roundtrip, result);
-    assert.throws(() => session.rename('house', 'Aménagement initial'), /déjà utilisé/);
-    assert.equal(session.active('house').name, 'Alternative');
-  } finally {
-    cleanup();
-  }
-});
-
-test('a complete legacy export can restore corrupt variant storage without writing before confirmation', () => {
-  const { data, cleanup } = setup();
-  try {
-    data.set(variantsStorageKey('house'), 'broken');
-    const session = new VariantSession();
-    session.register('house', ['ground', 'upstairs']);
-    assert.throws(
-      () => session.prepareImport('house', ['ground', 'upstairs'], [['ground', []]]),
-      /export complet/,
-    );
-    const sofa = createFurniture({ kind: 'sofa' });
-    const prepared = session.prepareImport(
-      'house',
-      ['ground', 'upstairs'],
-      [
-        ['ground', [sofa]],
-        ['upstairs', []],
+    const valid: VariantBook = {
+      version: 1,
+      activeId: 'initial',
+      variants: [
+        { id: 'initial', name: 'Aménagement initial', levels: { ground: [sofa], 'new-level': [] } },
       ],
+    };
+    const roundtrip = session.prepareImport('house', ['ground', 'new-level'], valid);
+    assert.deepEqual(roundtrip, valid);
+    assert.throws(() => session.prepareImport('house', ['ground', 'new-level'], undefined));
+    assert.throws(() =>
+      session.prepareImport('house', ['ground', 'new-level'], { levels: { ground: [] } }),
     );
-    assert.equal(prepared.variants[0].levels.ground[0].id, sofa.id);
-    assert.equal(data.get(variantsStorageKey('house')), 'broken');
   } finally {
     cleanup();
   }
@@ -195,7 +173,13 @@ test('bundled default furniture seeds the initial variant only when storage is e
   try {
     const sofa = createFurniture({ id: 'demo-sofa', kind: 'sofa', position: [3, 3] });
     const bed = createFurniture({ id: 'demo-bed', kind: 'bed', position: [2, 2] });
-    const defaults = { ground: [sofa], upper: [bed] };
+    const defaults: VariantBook = {
+      version: 1,
+      activeId: 'initial',
+      variants: [
+        { id: 'initial', name: 'Aménagement initial', levels: { ground: [sofa], upper: [bed] } },
+      ],
+    };
     const session = new VariantSession();
     session.register('demo', ['ground', 'upper'], defaults);
     assert.equal(session.load('demo', 'ground')[0].id, 'demo-sofa');

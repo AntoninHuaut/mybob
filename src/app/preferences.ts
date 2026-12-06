@@ -7,7 +7,6 @@ import {
 } from '../ui/onboarding';
 import {
   forDevice,
-  LEGACY_RENDER_SCALE_STORAGE,
   parseQuality,
   QUALITY_STORAGE,
   qualityNote,
@@ -62,7 +61,7 @@ export function showStartCard() {
 /* « Qualité »                                                                                   */
 /* ---------------------------------------------------------------------------------------------- */
 
-/** Walk speed and look sensitivity; it also held the occlusion switch « Qualité » replaced. */
+/** Walk speed and look sensitivity. */
 const NAVIGATION_STORAGE = 'maison-atelier:navigation:v1';
 
 let qualitySettings: QualitySettings = { quality: 'auto', detected: {} };
@@ -78,7 +77,6 @@ function stored(key: string): string | null {
 function saveQuality() {
   try {
     localStorage.setItem(QUALITY_STORAGE, JSON.stringify(qualitySettings));
-    localStorage.removeItem(LEGACY_RENDER_SCALE_STORAGE);
   } catch {
     /* optional persistence */
   }
@@ -94,16 +92,12 @@ function configureQuality() {
   app.viewer.setQuality(qualitySettings.quality, qualitySettings.detected, seed);
 }
 
-/** « Qualité »: the saved choice (or the two settings it replaced), on this GPU. */
+/** « Qualité »: the saved choice, on this GPU. */
 export function applyQuality() {
-  const legacy = {
-    renderScale: stored(LEGACY_RENDER_SCALE_STORAGE),
-    navigation: stored(NAVIGATION_STORAGE),
-  };
   const raw = stored(QUALITY_STORAGE);
-  const read = parseQuality(raw, legacy);
+  const read = parseQuality(raw);
   qualitySettings = forDevice(read, gpuName(viewerEngine()));
-  // Written only to finish a migration or record a new GPU, not on every project load.
+  // Written only on first run or when switching GPUs, not on every project load.
   if (raw === null || read.device !== qualitySettings.device) saveQuality();
   else el('#quality').title = qualityNote(qualitySettings);
   el<HTMLSelectElement>('#quality').value = qualitySettings.quality;
