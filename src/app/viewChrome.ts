@@ -167,6 +167,8 @@ export function syncViewChrome() {
     b.classList.toggle('active', b.dataset.view === next);
     b.setAttribute('aria-pressed', String(b.dataset.view === next));
   });
+  // Maison fermée is a Vue 3D state: the toggle only shows in that mode.
+  el<HTMLButtonElement>('#house-closed').hidden = next !== 'overview';
   el('#viewport').classList.toggle('walking', next === 'walk');
   const title = modeTitle(next, number(Number(el<HTMLSelectElement>('#eye-height').value)));
   el('#view-eyebrow').textContent = title[0];
