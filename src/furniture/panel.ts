@@ -821,16 +821,26 @@ export class FurniturePanel {
     const sections = this.adapter.getSections();
     const index = sections.findIndex((section) => section.id === sectionId);
     if (index < 0) return;
+    // The row re-renders on reorder: put the keyboard back on the button it just used, or the
+    // revealed-on-hover actions would hide with focus falling back to <body>.
+    const refocusSectionButton = () =>
+      this.container
+        .querySelector<HTMLElement>(
+          `[data-section-action=${quote(action)}][data-section-id=${quote(sectionId)}]`,
+        )
+        ?.focus();
     if (action === 'move-up' && index > 0) {
       const next = [...sections];
       [next[index - 1], next[index]] = [next[index], next[index - 1]];
       this.adapter.onCommitLayout(items, next);
       this.render();
+      refocusSectionButton();
     } else if (action === 'move-down' && index < sections.length - 1) {
       const next = [...sections];
       [next[index + 1], next[index]] = [next[index], next[index + 1]];
       this.adapter.onCommitLayout(items, next);
       this.render();
+      refocusSectionButton();
     } else if (action === 'add') {
       this.openAdd(sectionId);
     } else if (action === 'rename') {
