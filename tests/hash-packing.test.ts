@@ -97,7 +97,9 @@ function renumberLikePack(doc: ShareDocument): ShareDocument {
   clone.levels.forEach((level, l) => {
     levelIdMap.set(level.id, `niveau-${l}`);
     level.id = `niveau-${l}`;
+    const wallIdMap = new Map<string, string>();
     level.walls.forEach((wall, w) => {
+      wallIdMap.set(wall.id, `mur-${l}-${w}`);
       wall.id = `mur-${l}-${w}`;
       (wall.openings ?? []).forEach((opening, i) => {
         opening.id = `ouverture-${l}-${w}-${i}`;
@@ -105,9 +107,15 @@ function renumberLikePack(doc: ShareDocument): ShareDocument {
     });
     level.rooms.forEach((room, r) => {
       room.id = `piece-${l}-${r}`;
+      room.wallFaces?.forEach((face) => {
+        face.wallId = wallIdMap.get(face.wallId) ?? face.wallId;
+      });
     });
     (level.stairs ?? []).forEach((stair, s) => {
       stair.id = `escalier-${l}-${s}`;
+    });
+    (level.ceilingSlopes ?? []).forEach((slope, s) => {
+      slope.id = `rampant-${l}-${s}`;
     });
     level.lights.forEach((light, li) => {
       light.id = `luminaire-${l}-${li}`;
@@ -121,6 +129,12 @@ function renumberLikePack(doc: ShareDocument): ShareDocument {
   });
   clone.site?.roofs?.forEach((roof, r) => {
     roof.id = `toit-${r}`;
+    roof.windows?.forEach((win, w) => {
+      win.id = `fenetre-toit-${r}-${w}`;
+    });
+  });
+  clone.flues?.forEach((flue) => {
+    flue.levelId = levelIdMap.get(flue.levelId) ?? flue.levelId;
   });
   if (clone.furnishing) {
     const rename = (items: FurnitureItem[]) => {

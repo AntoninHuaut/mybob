@@ -28,7 +28,8 @@ test('a flue opens only the floors above its start and removal closes them', () 
   assert.equal(flueFloorVoids(placed, ground).length, 0);
   assert.equal(flueFloorVoids(placed, upper).length, 1);
   assert.equal(flueFloorVoids(removeFlue(placed, 'flue'), upper).length, 0);
-  assert.deepEqual(unpackShareDocument(packShareDocument(placed)).flues, placed.flues);
+  const unpacked = validateProject(unpackShareDocument(packShareDocument(placed)));
+  assert.deepEqual(unpacked.flues, [{ ...placed.flues![0], levelId: unpacked.levels[0].id }]);
   assert.deepEqual(validateProject(placed).flues, placed.flues);
   const flue = placed.flues![0];
   const ridge = Math.max(...roofed.site!.roofs![0].vertices.map((vertex) => vertex[1]));

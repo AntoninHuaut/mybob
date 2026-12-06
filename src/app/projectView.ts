@@ -17,7 +17,13 @@ import {
 import { el, toast } from './dom';
 import { app } from './state';
 import { mountFurniture, unmountFurniture } from './furnitureController';
-import { findProject, firstProject, isImported, renderProjectOptions } from './projectLibrary';
+import {
+  bundledFurnishing,
+  findProject,
+  firstProject,
+  isImported,
+  renderProjectOptions,
+} from './projectLibrary';
 import { applyNavigationPreferences, applyQuality } from './preferences';
 import { scheduleLinkHashUpdate } from './shareLinkSync';
 import { endWallBrush, mountRoomPaint, paintedProject } from './roomPaint';
@@ -52,6 +58,7 @@ export function loadProject(
   app.layoutSession.register(
     p.id,
     p.levels.map((level) => level.id),
+    bundledFurnishing(p),
   );
   viewer.load(p, levelId);
   app.solarPanel.load(p, app.readOnlyLink);

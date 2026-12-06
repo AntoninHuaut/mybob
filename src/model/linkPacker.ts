@@ -603,7 +603,8 @@ export function packShareDocument(document: ShareDocument): Uint8Array {
   packer.u(document.flues?.length ?? 0);
   for (const flue of document.flues ?? []) {
     packer.str(flue.id);
-    packer.str(flue.levelId);
+    const levelIndex = levelIds.indexOf(flue.levelId);
+    packer.str(levelIndex >= 0 ? `niveau-${levelIndex}` : flue.levelId);
     packer.point(flue.position);
     packer.mm(flue.diameter);
     packer.mm(flue.casing);

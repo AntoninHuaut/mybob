@@ -14,7 +14,7 @@ import { validateProject } from '../src/model/validate';
 // Baselines include real materials, exterior, and one default piece of every kind.
 const budgets = {
   'maison-atelier': { meshes: 271, materials: 28, vertices: 27592 },
-  'studio-demo': { meshes: 122, materials: 21, vertices: 17891 },
+  'studio-demo': { meshes: 205, materials: 38, vertices: 20500 },
 };
 
 for (const name of ['maison-atelier', 'studio-demo'] as const) {

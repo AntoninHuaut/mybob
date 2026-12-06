@@ -189,3 +189,24 @@ test('a complete legacy export can restore corrupt variant storage without writi
     cleanup();
   }
 });
+
+test('bundled default furniture seeds the initial variant only when storage is empty', () => {
+  const { cleanup } = setup();
+  try {
+    const sofa = createFurniture({ id: 'demo-sofa', kind: 'sofa', position: [3, 3] });
+    const bed = createFurniture({ id: 'demo-bed', kind: 'bed', position: [2, 2] });
+    const defaults = { ground: [sofa], upper: [bed] };
+    const session = new VariantSession();
+    session.register('demo', ['ground', 'upper'], defaults);
+    assert.equal(session.load('demo', 'ground')[0].id, 'demo-sofa');
+    assert.equal(session.load('demo', 'upper')[0].id, 'demo-bed');
+    // User edits persist and take precedence over bundled defaults on reload.
+    session.save('demo', 'ground', []);
+    const reloaded = new VariantSession();
+    reloaded.register('demo', ['ground', 'upper'], defaults);
+    assert.deepEqual(reloaded.load('demo', 'ground'), []);
+    assert.equal(reloaded.load('demo', 'upper')[0].id, 'demo-bed');
+  } finally {
+    cleanup();
+  }
+});
