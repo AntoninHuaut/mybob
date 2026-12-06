@@ -68,7 +68,7 @@ These files replace reliance on any previous chat context.
 - Reactivity must not replace active native form controls on every keystroke or selection.
   Keep units attached to fields and inputs aligned when labels wrap.
 - Overview uses camera-facing façade cutaways by default; plan uses neutral lighting. Full
-  volumes remain in walk/exterior. Solar preview is approximate and requires explicit
+  volumes remain in walk and in Vue 3D’s maison fermée state. Solar preview is approximate and requires explicit
   location/orientation.
 - Keep controls compact and task-specific. Navigation is global; furniture editing is a popup.
   No favorite feature, misleading photo/link-to-3D flow, shopping list or compulsory furniture

@@ -226,7 +226,7 @@ test('a room without viewpoint offers no visit and says why', () => {
   assert.doesNotMatch(roomDetailHtml(visited, level([visited]), icon), /disabled/);
 });
 
-test('exterior PNG export labels the header Extérieur and skips interior room labels', async (t) => {
+test('maison fermée PNG export labels the header Vue 3D and skips interior room labels', async (t) => {
   const texts: string[] = [];
   const previous = Object.getOwnPropertyDescriptor(globalThis, 'document');
   t.after(() => {
@@ -269,7 +269,8 @@ test('exterior PNG export labels the header Extérieur and skips interior room l
     levelName: 'RDC',
   });
   t.mock.timers.tick(1000);
-  assert.ok(texts.some((text) => text.includes('Extérieur')));
+  // One 3D view: the export header names the mode, not the closed-house state.
+  assert.ok(texts.some((text) => text.includes('Vue 3D')));
   assert.ok(!texts.some((text) => text.includes('sejour')));
 });
 

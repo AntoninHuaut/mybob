@@ -50,8 +50,8 @@ const factories: EffectFactories = {
   taa: createInteriorTaa,
   occlusion: createInteriorOcclusion,
   bloom: createInteriorBloom,
-  // Bloom is the visit's alone, on trial (owner, 2026-11-13): in Vue 3D and Extérieur
-  // almost nothing crosses its threshold, and its 4x target cost a full-screen pass.
+  // Bloom is the visit's alone, on trial (owner, 2026-11-13): in Vue 3D, coupe or maison
+  // fermée, almost nothing crosses its threshold, and its 4x target cost a full-screen pass.
   orbitBloom: () => undefined,
   orbitTaa: createOrbitTaa,
   orbitOcclusion: createOrbitOcclusion,
@@ -60,11 +60,13 @@ const factories: EffectFactories = {
 
 /** What the overview asks of `updateOrbit` besides being on screen. */
 export interface OrbitOptions {
-  /** Vue 3D on a hardware renderer: not Extérieur, never a software rasteriser. */
+  /** Vue 3D on a hardware renderer, coupe or maison fermée: never a software rasteriser. */
   occlusion?: boolean;
   /** False on a software rasteriser so canvas MSAA runs with zero post-process cost. */
   hardwareRenderer?: boolean;
   effectTier?: number;
+  /** A Vue 3D <-> maison fermée switch jumped the camera; drop the stale TAA history. */
+  viewSwitched?: boolean;
 }
 
 /** All view effects belong to one scene; walk pipelines also belong to one camera. */
@@ -250,12 +252,13 @@ export class ViewEffects {
     const wantEffects = active && hardware;
     const occlusionRequested = Boolean(options.occlusion);
     if (
-      wantEffects &&
-      this.orbitOcclusionWanted !== undefined &&
-      this.orbitOcclusionWanted !== occlusionRequested
+      options.viewSwitched ||
+      (wantEffects &&
+        this.orbitOcclusionWanted !== undefined &&
+        this.orbitOcclusionWanted !== occlusionRequested)
     ) {
-      // Vue 3D <-> Extérieur jumps the camera and toggles PrePass without disabling TAA;
-      // drop the previous view's history so it never ghosts over the new frame.
+      // Vue 3D <-> maison fermée jumps the camera and toggles PrePass without disabling
+      // TAA; drop the previous view's history so it never ghosts over the new frame.
       camera.resetViewHistory?.();
     }
     this.orbitOcclusionWanted = wantEffects ? occlusionRequested : undefined;

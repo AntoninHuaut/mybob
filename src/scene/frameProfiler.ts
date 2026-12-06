@@ -220,14 +220,14 @@ export const BENCHMARK_RUNS: ReadonlyArray<{
   { label: 'plan', mode: 'plan' },
   { label: 'vue 3D, immobile', mode: 'overview' },
   { label: 'vue 3D, en rotation', mode: 'overview', turn: true },
-  { label: 'extérieur', mode: 'overview', exterior: true },
+  { label: 'maison fermée', mode: 'overview', exterior: true },
   { label: 'visite', mode: 'walk' },
 ];
 
 /**
  * Profiles each view in turn for `seconds`: Plan, Vue 3D still and turning (its
- * antialiasing is bypassed in motion), Extérieur, Visite. A view the viewer refuses (no
- * plot for Extérieur, a touch screen for the Visite) is reported, not measured. The view
+ * antialiasing is bypassed in motion), the maison fermée state, Visite. A view the viewer
+ * refuses (a touch screen for the Visite) is reported, not measured. The view
  * the user was in is restored at the end, whatever happened.
  */
 export async function benchmarkViews(

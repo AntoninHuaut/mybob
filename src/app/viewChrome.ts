@@ -63,13 +63,10 @@ export function syncDisplayControls() {
   const { viewer, display } = app;
   const measuring = viewer.measureMode;
   activeButton('#go-to', viewer.goToMode);
-  activeButton('#view-exterior', viewer.exteriorView);
+  activeButton('#house-closed', viewer.exteriorView);
   const overviewButton = document.querySelector<HTMLButtonElement>('[data-view=overview]')!;
-  overviewButton.classList.toggle('active', viewer.mode === 'overview' && !viewer.exteriorView);
-  overviewButton.setAttribute(
-    'aria-pressed',
-    String(viewer.mode === 'overview' && !viewer.exteriorView),
-  );
+  overviewButton.classList.toggle('active', viewer.mode === 'overview');
+  overviewButton.setAttribute('aria-pressed', String(viewer.mode === 'overview'));
   el('#scene-labels').hidden =
     viewer.mode === 'walk' ||
     viewer.exteriorView ||
@@ -90,7 +87,7 @@ export function syncDisplayControls() {
   const sectionEnable = el<HTMLInputElement>('#section-enable');
   sectionEnable.disabled = walkOrExterior;
   sectionEnable.title = walkOrExterior
-    ? 'Indisponible en Visite ou en Extérieur'
+    ? 'Indisponible en Visite ou quand la maison est fermée'
     : 'Couper les murs à la hauteur choisie';
   el<HTMLInputElement>('#section-height').disabled = walkOrExterior || !sectionEnable.checked;
   const lightsBtn = el<HTMLButtonElement>('#tool-lights');
@@ -120,13 +117,18 @@ export function syncDisplayControls() {
   };
   for (const id of ['tool-measure', 'tool-labels', 'tool-dimensions', 'tool-circulation']) {
     const button = el<HTMLButtonElement>(`#${id}`);
-    const disabled = walkOrExterior || (measuring && id === 'tool-labels');
+    // The maison fermée state keeps the exterior dimensions: the house is closed but
+    // its boundaries stay the subject of the view.
+    const disabled =
+      viewer.mode === 'walk' ||
+      (viewer.exteriorView && id !== 'tool-dimensions') ||
+      (measuring && id === 'tool-labels');
     button.disabled = disabled;
     button.title = disabled
       ? viewer.mode === 'walk'
         ? `${toolTitles[id]} (indisponible en Visite)`
         : viewer.exteriorView
-          ? `${toolTitles[id]} (indisponible en Extérieur)`
+          ? `${toolTitles[id]} (indisponible quand la maison est fermée)`
           : `${toolTitles[id]} (masqué pendant une mesure)`
       : toolTitles[id];
   }
@@ -191,13 +193,12 @@ export function syncViewChrome() {
   el('#control-hint').append(touchHint);
   if (viewer.exteriorView) {
     el('#view-eyebrow').textContent = 'LA MAISON SUR SON TERRAIN';
-    el('#view-title').textContent = 'Extérieur';
     el('#view-subtitle').textContent =
-      'Toiture, façades et jardin. Les approximations figurent dans Plans et précision.';
+      'Maison fermée : toiture, façades et jardin. Les approximations figurent dans Plans et précision.';
   }
   syncDisplayControls();
   app.measureBar.hide();
-  const showDims = display.dimensions && next !== 'walk' && !viewer.exteriorView;
+  const showDims = display.dimensions && next !== 'walk';
   el('#width-label').hidden = !showDims;
   el('#depth-label').hidden = !showDims;
   el('#door-prompt').hidden = true;

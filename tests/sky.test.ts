@@ -87,7 +87,7 @@ test('the sky shows everywhere but the plan, brighter in Visite, and a transpare
     assert.equal(sky().isEnabled, true, 'Visite shows the sky through the windows');
     assert.equal(sky().color.r, WALK_SKY_GAIN, 'brighter in Visite, so a window still blooms');
     viewer.setMode('overview', true);
-    assert.equal(sky().isEnabled, true, 'Extérieur shows the sky');
+    assert.equal(sky().isEnabled, true, 'the maison fermée state shows the sky');
     assert.equal(sky().color.r, 1, 'the overview shows the stops as they are');
 
     // Watch the layer during the capture's render: hidden for a transparent export only.

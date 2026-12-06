@@ -714,7 +714,11 @@ test('Vue 3D occlusion sits between the orbit refinement and the bloom, leaves w
     assert.equal(calls.length, 0, 'every frame calls it: nothing is rebuilt');
 
     effects.updateOrbit(true, camera, { occlusion: false, effectTier: 0 });
-    assert.deepEqual(calls, ['dispose:occlusion', 'prepass:off'], 'Extérieur has none');
+    assert.deepEqual(
+      calls,
+      ['dispose:occlusion', 'prepass:off'],
+      'the highest effect tier has none',
+    );
     calls.length = 0;
     effects.updateOrbit(true, camera, vue3d);
     assert.deepEqual(
@@ -892,6 +896,27 @@ test('software renderers gate off orbit TAA, occlusion and FXAA so canvas MSAA r
     });
     assert.equal(camera._postProcesses.filter(Boolean).length, 0);
     assert.equal(effects.temporalActive, false);
+  } finally {
+    effects.dispose();
+    scene.dispose();
+    engine.dispose();
+  }
+});
+
+test('a Vue 3D <-> maison fermée switch resets the TAA history even when occlusion stays on', () => {
+  const { engine, scene, effects, screen } = setup();
+  const resets: number[] = [];
+  (screen as unknown as { resetViewHistory(): void }).resetViewHistory = () => void resets.push(1);
+  try {
+    effects.updateOrbit(true, screen, { occlusion: true });
+    assert.equal(resets.length, 0, 'a first view owns no history to drop');
+    effects.updateOrbit(true, screen, { occlusion: true, viewSwitched: true });
+    assert.equal(resets.length, 1, 'the switched view drops the stale history');
+    effects.updateOrbit(true, screen, { occlusion: true, viewSwitched: false });
+    assert.equal(resets.length, 1, 'a stable view keeps its history');
+    // The occlusion flip alone still resets: entering a view with the effect off and back.
+    effects.updateOrbit(true, screen, { occlusion: false });
+    assert.equal(resets.length, 2, 'the occlusion flip still resets the history');
   } finally {
     effects.dispose();
     scene.dispose();

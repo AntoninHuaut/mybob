@@ -175,7 +175,7 @@ export class HouseViewer {
   house!: HouseScene;
   /**
    * The project's other levels, built without lights nor furniture, never picked nor
-   * collided: Vue 3D stacks the levels under the displayed one, Extérieur shows them
+   * collided: Vue 3D stacks the levels under the displayed one, the maison fermée state shows them
    * all behind their windows.
    */
   private otherLevels: { level: Level; house: HouseScene }[] = [];
@@ -183,6 +183,8 @@ export class HouseViewer {
   private levelsPending = false;
   exterior?: ExteriorScene;
   private currentExteriorView = false;
+  /** Last value of `exteriorView` seen by `updateOrbitBloom`, to detect a view switch. */
+  private lastSeenExteriorView?: boolean;
   get exteriorView(): boolean {
     return this.currentExteriorView;
   }
@@ -738,7 +740,7 @@ export class HouseViewer {
     this.orbit.detachControl();
     this.walk.detachControl();
     this.currentMode = mode;
-    this.currentExteriorView = exterior && mode === 'overview' && !!this.exteriorFrame;
+    this.currentExteriorView = exterior && mode === 'overview';
     this.exterior?.root.setEnabled(mode !== 'plan');
     this.updateRoofVisibility();
     this.updateOtherLevels();
@@ -775,9 +777,7 @@ export class HouseViewer {
         `[visite] ambiance indisponible : ${error instanceof Error ? error.message : String(error)}`,
       );
     }
-    this.dimensions.forEach((mesh) =>
-      mesh.setEnabled(this.dimensionOn && mode !== 'walk' && !this.exteriorView),
-    );
+    this.dimensions.forEach((mesh) => mesh.setEnabled(this.dimensionOn && mode !== 'walk'));
     this.updateSection();
     this.updateCutaway();
     if (this.exteriorView && this.exteriorFrame) {
@@ -1234,9 +1234,7 @@ export class HouseViewer {
   }
   setDimensions(enabled: boolean) {
     this.dimensionOn = enabled;
-    this.dimensions.forEach((m) =>
-      m.setEnabled(enabled && this.mode !== 'walk' && !this.exteriorView),
-    );
+    this.dimensions.forEach((m) => m.setEnabled(enabled && this.mode !== 'walk'));
   }
   setPaused(paused: boolean) {
     this.paused = paused;
@@ -1289,13 +1287,13 @@ export class HouseViewer {
   }
 
   /**
-   * The roof is what makes the house whole from outside: the exterior view shows
+   * The roof is what makes the house whole from outside: the maison fermée state shows
    * it, and so does the visit, which can now step out onto the parcel. Inside, the
    * ceiling hides it.
    */
   /**
    * Vue 3D stacks the levels under the displayed one, which stays on top with its
-   * cutaway; Extérieur shows every level, seen through the windows and roof windows.
+   * cutaway; the maison fermée state shows every level, seen through the windows and roof windows.
    * Plan and Visite keep the displayed level alone.
    */
   private updateOtherLevels() {
@@ -1383,7 +1381,7 @@ export class HouseViewer {
   }
 
   private fitOverview() {
-    // The plot only enters the computation in exterior view: the interior frames
+    // The plot only enters the computation in the maison fermée state: the coupe frames
     // on the level, as before.
     const frame = this.exteriorView && this.exteriorFrame ? this.exteriorFrame : this.level;
     fitOverview(
@@ -1455,7 +1453,7 @@ export class HouseViewer {
       (this.mode === 'plan' ? Math.min(1.2, this.level.ceilingHeight - 0.1) : undefined);
     this.scene.clipPlane =
       this.mode === 'walk' || this.exteriorView ? null : sectionPlane(this.level, height);
-    this.planOpenings?.setVisible(this.mode === 'plan' && !this.exteriorView, height);
+    this.planOpenings?.setVisible(this.mode === 'plan', height);
   }
 
   private updateCutaway() {
@@ -1738,9 +1736,15 @@ export class HouseViewer {
    */
   private updateOrbitBloom() {
     if (!this.scene || !this.orbit) return;
+    // The maison fermée toggle keeps occlusion on, so the occlusion flip no longer
+    // reveals the view switch: signal it explicitly to drop the stale TAA history.
+    const switched =
+      this.lastSeenExteriorView !== undefined && this.exteriorView !== this.lastSeenExteriorView;
+    this.lastSeenExteriorView = this.exteriorView;
     this.viewEffects?.updateOrbit(this.mode === 'overview', this.orbit, {
-      occlusion: !this.exteriorView && this.hardwareRenderer,
+      occlusion: this.hardwareRenderer,
       hardwareRenderer: this.hardwareRenderer,
+      viewSwitched: switched,
       effectTier: this.currentEffectTier,
     });
   }

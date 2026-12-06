@@ -15,25 +15,25 @@ houses.
 
 Requests arrive with the interface's (French) words. The code name is the one to search for.
 
-| In the interface                 | In the code                                                   |
-| -------------------------------- | ------------------------------------------------------------- |
-| Vue 3D                           | mode `overview`                                               |
-| Extérieur                        | `overview` + `viewer.setExteriorView(true)`, `#view-exterior` |
-| Plan                             | mode `plan`                                                   |
-| Visite                           | mode `walk`, `scene/walkCamera.ts`                            |
-| Casque (VR headset visit)        | `walk` + `viewer.enterImmersive()`, `scene/xrWalk.ts`         |
-| Coupe des murs (wall cutaway)    | `cutaway` (`auto` / `full` / `low`), `scene/wallCutaway.ts`   |
-| Meubles, edit popup              | `src/furniture/`, draft in `editorDraft.ts`                   |
-| Variantes                        | `furniture/variants.ts`, `ui/variantsPanel.ts`                |
-| Soleil                           | `solar`, `scene/solar.ts`, `ui/solarPanel.ts`                 |
-| Mesurer                          | `measure`, `scene/measurement.ts`, `ui/measureBar.ts`         |
-| Cotes (dimensions)               | `tool-dimensions`                                             |
-| Circulation                      | `furniture/circulation.ts`                                    |
-| Séparation (room boundary)       | `level.roomBoundaries`, `addRoomBoundary` in `wallDraft.ts`   |
-| Lien (share link, `#p2:` in URL) | `model/shareLink.ts`, `model/linkPacker.ts`                   |
-| Premiers pas, aide               | `ui/firstSteps.ts`, `ui/onboarding.ts`                        |
-| Image (PNG export)               | `ui/imageExport.ts`                                           |
-| Bob (mascot, tone of the copy)   | [BRAND.md](BRAND.md), `src/assets/brand/`                     |
+| In the interface                 | In the code                                                  |
+| -------------------------------- | ------------------------------------------------------------ |
+| Vue 3D                           | mode `overview`                                              |
+| Maison fermée (état de Vue 3D)   | `overview` + `viewer.setExteriorView(true)`, `#house-closed` |
+| Plan                             | mode `plan`                                                  |
+| Visite                           | mode `walk`, `scene/walkCamera.ts`                           |
+| Casque (VR headset visit)        | `walk` + `viewer.enterImmersive()`, `scene/xrWalk.ts`        |
+| Coupe des murs (wall cutaway)    | `cutaway` (`auto` / `full` / `low`), `scene/wallCutaway.ts`  |
+| Meubles, edit popup              | `src/furniture/`, draft in `editorDraft.ts`                  |
+| Variantes                        | `furniture/variants.ts`, `ui/variantsPanel.ts`               |
+| Soleil                           | `solar`, `scene/solar.ts`, `ui/solarPanel.ts`                |
+| Mesurer                          | `measure`, `scene/measurement.ts`, `ui/measureBar.ts`        |
+| Cotes (dimensions)               | `tool-dimensions`                                            |
+| Circulation                      | `furniture/circulation.ts`                                   |
+| Séparation (room boundary)       | `level.roomBoundaries`, `addRoomBoundary` in `wallDraft.ts`  |
+| Lien (share link, `#p2:` in URL) | `model/shareLink.ts`, `model/linkPacker.ts`                  |
+| Premiers pas, aide               | `ui/firstSteps.ts`, `ui/onboarding.ts`                       |
+| Image (PNG export)               | `ui/imageExport.ts`                                          |
+| Bob (mascot, tone of the copy)   | [BRAND.md](BRAND.md), `src/assets/brand/`                    |
 
 Toolbar buttons are `#tool-<name>` in `ui/appTemplate.ts`; their wiring is found with
 `grep -rn "tool-<name>" src/app`.

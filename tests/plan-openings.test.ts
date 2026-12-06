@@ -194,9 +194,9 @@ test('plan uses an opening-height cut by default and restores normal overview, v
   update();
   near(scene.clipPlane!.d, -3.4);
   near(markers.meshes[0].position.y, 3.388);
-  Object.assign(viewer, { currentExteriorView: true });
+  Object.assign(viewer, { currentMode: 'overview', currentExteriorView: true });
   update();
-  assert.equal(scene.clipPlane, null);
+  assert.equal(scene.clipPlane, null, 'the maison fermée state primes over the section cut');
   assert.ok(markers.meshes.every((mesh) => !mesh.isEnabled()));
   scene.dispose();
   engine.dispose();

@@ -68,13 +68,7 @@ export async function exportSceneImage(
       [
         options.levelName,
         options.variantName,
-        viewer.exteriorView
-          ? 'Extérieur'
-          : viewer.mode === 'plan'
-            ? 'Plan'
-            : viewer.mode === 'walk'
-              ? 'Visite'
-              : 'Vue 3D',
+        viewer.mode === 'plan' ? 'Plan' : viewer.mode === 'walk' ? 'Visite' : 'Vue 3D',
       ]
         .filter(Boolean)
         .join(' · '),
@@ -109,7 +103,7 @@ export async function exportSceneImage(
     context.fillText(text, x - width / 2 + 8, y + 5 + header);
     return { x: x - width / 2, y: y - 12, width, height: 24 };
   };
-  if (options.dimensions && viewer.mode !== 'walk' && !viewer.exteriorView) {
+  if (options.dimensions && viewer.mode !== 'walk') {
     const b = bounds(viewer.level.outline);
     for (const [point, value] of [
       [[b.center[0], b.maxZ + 0.6], b.width],
