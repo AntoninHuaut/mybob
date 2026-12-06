@@ -1,9 +1,15 @@
-import { validateFurnitureList, type FurnitureItem } from './model';
+import {
+  validateFurnitureList,
+  validateSectionList,
+  type FurnitureItem,
+  type FurnitureSection,
+} from './model';
 
 export interface LayoutVariant {
   id: string;
   name: string;
   levels: Record<string, FurnitureItem[]>;
+  sections?: Record<string, FurnitureSection[]>;
 }
 export interface VariantBook {
   version: 1;
@@ -43,17 +49,28 @@ export function validateVariantBook(input: unknown, levelIds: string[]): Variant
     ids.add(value.id);
     if (Object.keys(value.levels).some((id) => !levelIds.includes(id)))
       throw new Error('Une variante contient un niveau absent du projet.');
+    let rawSections: Record<string, unknown> | undefined;
+    if (value.sections !== undefined) {
+      if (!record(value.sections)) throw new Error('Sections de variante invalides.');
+      if (Object.keys(value.sections).some((id) => !levelIds.includes(id)))
+        throw new Error('Une variante contient des sections pour un niveau absent du projet.');
+      rawSections = value.sections;
+    }
+    const sectionsEntries: [string, FurnitureSection[]][] = [];
+    const levelsEntries: [string, FurnitureItem[]][] = levelIds.map((id) => {
+      const levelSections =
+        rawSections && Object.hasOwn(rawSections, id) ? validateSectionList(rawSections[id]) : [];
+      if (levelSections.length) sectionsEntries.push([id, levelSections]);
+      const levelItems = Object.hasOwn(value.levels as object, id)
+        ? validateFurnitureList((value.levels as Record<string, unknown>)[id], levelSections)
+        : [];
+      return [id, levelItems];
+    });
     return {
       id: value.id,
       name: variantName(value.name),
-      levels: Object.fromEntries(
-        levelIds.map((id) => [
-          id,
-          Object.hasOwn(value.levels as object, id)
-            ? validateFurnitureList((value.levels as Record<string, unknown>)[id])
-            : [],
-        ]),
-      ),
+      levels: Object.fromEntries(levelsEntries),
+      ...(sectionsEntries.length ? { sections: Object.fromEntries(sectionsEntries) } : {}),
     };
   });
   if (!ids.has(input.activeId)) throw new Error('La variante active est introuvable.');
@@ -126,7 +143,27 @@ export class VariantSession {
     return entry;
   }
   book(projectId: string): VariantBook {
-    return structuredClone(this.ensure(projectId).book);
+    const levelIds = this.levels.get(projectId) ?? [];
+    const cloned = structuredClone(this.ensure(projectId).book);
+    cloned.variants = cloned.variants.map((variant) => {
+      const levels = Object.fromEntries(
+        levelIds.map((id) => [id, Object.hasOwn(variant.levels, id) ? variant.levels[id] : []]),
+      );
+      const sectionsEntries = levelIds
+        .map((id): [string, FurnitureSection[]] | undefined =>
+          variant.sections && Object.hasOwn(variant.sections, id) && variant.sections[id].length
+            ? [id, variant.sections[id]]
+            : undefined,
+        )
+        .filter((entry): entry is [string, FurnitureSection[]] => entry !== undefined);
+      return {
+        id: variant.id,
+        name: variant.name,
+        levels,
+        ...(sectionsEntries.length ? { sections: Object.fromEntries(sectionsEntries) } : {}),
+      };
+    });
+    return cloned;
   }
   active(projectId: string): LayoutVariant {
     const book = this.ensure(projectId).book;
@@ -135,6 +172,12 @@ export class VariantSession {
   load(projectId: string, levelId: string): FurnitureItem[] {
     const active = this.active(projectId);
     return Object.hasOwn(active.levels, levelId) ? active.levels[levelId] : [];
+  }
+  loadSections(projectId: string, levelId: string): FurnitureSection[] {
+    const active = this.active(projectId);
+    return active.sections && Object.hasOwn(active.sections, levelId)
+      ? active.sections[levelId]
+      : [];
   }
   private persist(projectId: string) {
     const entry = this.ensure(projectId);
@@ -156,12 +199,32 @@ export class VariantSession {
     }
     entry.dirty = false;
   }
-  save(projectId: string, levelId: string, items: FurnitureItem[]) {
-    const next = validateFurnitureList(items);
-    if (!this.levels.get(projectId)?.includes(levelId))
-      throw new Error('Niveau de variante inconnu.');
+  save(projectId: string, levelId: string, items: FurnitureItem[], sections?: FurnitureSection[]) {
+    const levelIds = this.levels.get(projectId);
+    if (!levelIds?.includes(levelId)) throw new Error('Niveau de variante inconnu.');
     const book = this.ensure(projectId).book;
-    book.variants.find((variant) => variant.id === book.activeId)!.levels[levelId] = next;
+    const active = book.variants.find((variant) => variant.id === book.activeId)!;
+    const currentSections =
+      active.sections && Object.hasOwn(active.sections, levelId) ? active.sections[levelId] : [];
+    const nextSections = sections !== undefined ? validateSectionList(sections) : currentSections;
+    const nextItems = validateFurnitureList(items, nextSections);
+    active.levels[levelId] = nextItems;
+    if (nextSections.length) {
+      active.sections ??= {};
+      active.sections[levelId] = nextSections;
+    } else if (active.sections) {
+      delete active.sections[levelId];
+      if (!Object.keys(active.sections).length) delete active.sections;
+    }
+    for (const variant of book.variants) {
+      for (const id of Object.keys(variant.levels))
+        if (!levelIds.includes(id)) delete variant.levels[id];
+      if (variant.sections) {
+        for (const id of Object.keys(variant.sections))
+          if (!levelIds.includes(id)) delete variant.sections[id];
+        if (!Object.keys(variant.sections).length) delete variant.sections;
+      }
+    }
     this.persist(projectId);
   }
   select(projectId: string, id: string) {

@@ -194,3 +194,86 @@ test('bundled default furniture seeds the initial variant only when storage is e
     cleanup();
   }
 });
+
+test('sections persist per variant and level, reject dangling sectionId, and clone on duplicate', () => {
+  const { cleanup } = setup();
+  try {
+    const session = new VariantSession();
+    session.register('house', ['ground', 'upper']);
+    const sections = [
+      { id: 'sec-1', name: 'Salon' },
+      { id: 'sec-2', name: 'Salle à manger' },
+    ];
+    const sofa = createFurniture({ id: 'sofa', kind: 'sofa', sectionId: 'sec-1' });
+    session.save('house', 'ground', [sofa], sections);
+    assert.deepEqual(session.loadSections('house', 'ground'), sections);
+    assert.deepEqual(session.loadSections('house', 'upper'), []);
+    assert.equal(session.active('house').sections?.upper, undefined);
+
+    // Dangling sectionId on save or validateVariantBook is rejected.
+    assert.throws(
+      () => session.save('house', 'ground', [{ ...sofa, sectionId: 'missing' }], sections),
+      /section introuvable/,
+    );
+    assert.throws(() =>
+      validateVariantBook(
+        {
+          version: 1,
+          activeId: 'a',
+          variants: [
+            {
+              id: 'a',
+              name: 'A',
+              levels: { ground: [sofa] },
+              sections: { ground: [{ id: 'sec-2', name: 'Autre' }] },
+            },
+          ],
+        },
+        ['ground'],
+      ),
+    );
+    assert.throws(() =>
+      validateVariantBook(
+        {
+          version: 1,
+          activeId: 'a',
+          variants: [
+            {
+              id: 'a',
+              name: 'A',
+              levels: { ground: [] },
+              sections: { unknown: [{ id: 'sec-1', name: 'Salon' }] },
+            },
+          ],
+        },
+        ['ground'],
+      ),
+    );
+
+    // Duplicate deep-clones sections and preserves sectionId.
+    session.duplicate('house', 'Variante B');
+    assert.deepEqual(session.loadSections('house', 'ground'), sections);
+    assert.equal(session.load('house', 'ground')[0].sectionId, 'sec-1');
+    session.save('house', 'ground', [sofa], [{ id: 'sec-1', name: 'Séjour' }]);
+    session.select('house', 'initial');
+    assert.deepEqual(session.loadSections('house', 'ground'), sections);
+
+    // Reloading from localStorage restores ordered sections and sectionId.
+    const reloaded = new VariantSession();
+    reloaded.register('house', ['ground', 'upper']);
+    assert.deepEqual(reloaded.loadSections('house', 'ground'), sections);
+    assert.equal(reloaded.load('house', 'ground')[0].sectionId, 'sec-1');
+
+    // Clearing sections omits empty sections record cleanly.
+    reloaded.save('house', 'ground', [{ ...sofa, sectionId: undefined }], []);
+    assert.equal(reloaded.active('house').sections, undefined);
+
+    // Level removal/addition keeps book aligned with current project levels.
+    reloaded.register('house', ['ground', 'attic']);
+    const aligned = reloaded.book('house');
+    assert.deepEqual(Object.keys(aligned.variants[0].levels), ['ground', 'attic']);
+    assert.equal(aligned.variants[0].sections?.upper, undefined);
+  } finally {
+    cleanup();
+  }
+});

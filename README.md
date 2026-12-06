@@ -43,7 +43,8 @@ the mouse. Doors open with E. A VR headset works too, with no artificial camera 
 ![Walking through the studio](docs/images/walk.jpg)
 
 **Furnish it.** Add sofas, beds, tables, kitchens and wardrobes by their dimensions. Pieces
-cannot go through walls. Save several layouts as variants and compare them.
+cannot go through walls. Organize pieces into collapsible sections and save several layouts
+as variants to compare them.
 
 **Check the light.** Soleil shows the approximate sunlight for a place, a date and a time.
 

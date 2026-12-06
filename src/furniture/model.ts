@@ -84,6 +84,11 @@ export const showerPanelField = (side: ShowerPanelSide) =>
   `showerPanel${side.charAt(0).toUpperCase()}${side.slice(1)}`;
 export const showerPanelLengthField = (side: ShowerPanelSide) => `${showerPanelField(side)}Length`;
 export const showerPanelFromField = (side: ShowerPanelSide) => `${showerPanelField(side)}From`;
+export interface FurnitureSection {
+  id: string;
+  name: string;
+}
+
 export interface FurnitureItem {
   id: string;
   name: string;
@@ -110,6 +115,8 @@ export interface FurnitureItem {
   locked: boolean;
   /** Linked objects share transformations, without changing individual dimensions. */
   groupId?: string;
+  /** Optional UI organization section on the same level. */
+  sectionId?: string;
   color: string;
   surface?: FurnitureSurface;
   clearances?: { front: number; back: number; left: number; right: number };
@@ -186,10 +193,72 @@ function fail(message: string): never {
   throw new FurnitureValidationError(message);
 }
 
+export const MAX_FURNITURE_SECTIONS = 30;
+
+/** Validates ordered level sections: 0 to 30 items, unique IDs, unique trimmed 1-60 char names. */
+export function validateSectionList(input: unknown): FurnitureSection[] {
+  if (!Array.isArray(input) || input.length > MAX_FURNITURE_SECTIONS)
+    fail('Un niveau peut contenir au plus 30 sections.');
+  const ids = new Set<string>();
+  const names = new Set<string>();
+  const sections: FurnitureSection[] = [];
+  for (const candidate of input) {
+    if (!record(candidate)) fail('Chaque section doit être un objet.');
+    const rawId = candidate.id;
+    const rawName = candidate.name;
+    if (typeof rawId !== 'string' || !rawId.trim() || rawId.length > 100 || ids.has(rawId))
+      fail('Identifiant de section manquant ou dupliqué.');
+    if (typeof rawName !== 'string' || !rawName.trim() || rawName.trim().length > 60)
+      fail('Donnez à la section un nom de 1 à 60 caractères.');
+    const trimmed = rawName.trim();
+    const key = trimmed.toLocaleLowerCase();
+    if (names.has(key)) fail('Une section porte déjà ce nom sur ce niveau.');
+    ids.add(rawId);
+    names.add(key);
+    sections.push({ id: rawId, name: trimmed });
+  }
+  return sections;
+}
+
+/** Creates a validated section with a fresh ID against existing level sections. */
+export function createFurnitureSection(
+  name: string,
+  existing: FurnitureSection[] = [],
+): FurnitureSection {
+  const id =
+    globalThis.crypto?.randomUUID?.() ??
+    `section-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+  const validated = validateSectionList([...existing, { id, name }]);
+  return validated[validated.length - 1];
+}
+
+/** Removes a section and ungroups every item referencing it without deleting furniture. */
+export function deleteFurnitureSection(
+  items: FurnitureItem[],
+  sections: FurnitureSection[],
+  sectionId: string,
+): { items: FurnitureItem[]; sections: FurnitureSection[] } {
+  const nextSections = sections.filter((section) => section.id !== sectionId);
+  const nextItems = items.map((item) => {
+    if (item.sectionId !== sectionId) return item;
+    const copy = { ...item };
+    delete copy.sectionId;
+    return copy;
+  });
+  return {
+    items: validateFurnitureList(nextItems, nextSections),
+    sections: validateSectionList(nextSections),
+  };
+}
+
 /** This validates data and scale; architectural fit is checked separately. */
-export function validateFurnitureList(input: unknown): FurnitureItem[] {
+export function validateFurnitureList(
+  input: unknown,
+  sections?: FurnitureSection[],
+): FurnitureItem[] {
   if (!Array.isArray(input) || input.length > 200)
     fail('Un aménagement peut contenir au plus 200 meubles.');
+  const sectionIds = sections ? new Set(validateSectionList(sections).map((s) => s.id)) : undefined;
   const ids = new Set<string>();
   const items: FurnitureItem[] = [];
   for (const candidate of input) {
@@ -203,6 +272,16 @@ export function validateFurnitureList(input: unknown): FurnitureItem[] {
       (typeof item.groupId !== 'string' || !item.groupId.trim() || item.groupId.length > 160)
     )
       fail('L’identifiant du groupe de meubles est invalide.');
+    if (item.sectionId !== undefined) {
+      if (
+        typeof item.sectionId !== 'string' ||
+        !item.sectionId.trim() ||
+        item.sectionId.length > 100
+      )
+        fail('L’identifiant de section du meuble est invalide.');
+      if (sectionIds && !sectionIds.has(item.sectionId))
+        fail('Un meuble référence une section introuvable.');
+    }
     if (
       typeof item.name !== 'string' ||
       !item.name.trim() ||
@@ -628,15 +707,27 @@ export function footprintParts(item: FurnitureItem): Point2[][] {
   return [footprint(item)];
 }
 
+interface FurnitureSnapshot {
+  items: FurnitureItem[];
+  sections: FurnitureSection[];
+}
+
 export class FurnitureHistory {
-  private current: FurnitureItem[];
-  private past: FurnitureItem[][] = [];
-  private future: FurnitureItem[][] = [];
-  constructor(items: FurnitureItem[] = []) {
-    this.current = validateFurnitureList(items);
+  private current: FurnitureSnapshot;
+  private past: FurnitureSnapshot[] = [];
+  private future: FurnitureSnapshot[] = [];
+  constructor(items: FurnitureItem[] = [], sections: FurnitureSection[] = []) {
+    const validSections = validateSectionList(sections);
+    this.current = {
+      items: validateFurnitureList(items, validSections),
+      sections: validSections,
+    };
   }
   get items() {
-    return structuredClone(this.current);
+    return structuredClone(this.current.items);
+  }
+  get sections() {
+    return structuredClone(this.current.sections);
   }
   get canUndo() {
     return this.past.length > 0;
@@ -644,8 +735,12 @@ export class FurnitureHistory {
   get canRedo() {
     return this.future.length > 0;
   }
-  commit(items: FurnitureItem[]) {
-    const next = validateFurnitureList(items);
+  commit(items: FurnitureItem[], sections: FurnitureSection[] = this.current.sections) {
+    const validSections = validateSectionList(sections);
+    const next: FurnitureSnapshot = {
+      items: validateFurnitureList(items, validSections),
+      sections: validSections,
+    };
     if (JSON.stringify(next) === JSON.stringify(this.current)) return;
     this.past.push(this.current);
     if (this.past.length > 30) this.past.shift();
@@ -666,8 +761,12 @@ export class FurnitureHistory {
     this.current = next;
     return true;
   }
-  reset(items: FurnitureItem[] = []) {
-    this.current = validateFurnitureList(items);
+  reset(items: FurnitureItem[] = [], sections: FurnitureSection[] = []) {
+    const validSections = validateSectionList(sections);
+    this.current = {
+      items: validateFurnitureList(items, validSections),
+      sections: validSections,
+    };
     this.past = [];
     this.future = [];
   }

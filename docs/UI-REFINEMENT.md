@@ -20,7 +20,7 @@ in Plan, Visite, Extérieur and while measuring. Level icons beside the sidebar'
 also offer « Voir [niveau] » and the return trip, whether or not a stair is modelled. They do not
 add a stair or floor opening. Two such buttons on a middle level sit side by side.
 
-In Meubles, the variant selector, Dupliquer and Renommer come before adding. Variants cover all levels and keep the camera when switching. The Placement précis pane gathers multiple selection, alignment, distribution and the optional grid/wall snapping. The individual edit popup keeps its transactional behaviour.
+In Meubles, the variant selector, Dupliquer and Renommer come before adding. Variants cover all levels and keep the camera when switching. Beside Ajouter un meuble, `+ Section` opens an inline creation form; when no sections exist on the level, the list stays completely flat, and when sections exist, ungrouped pieces appear first followed by collapsible sections preserving open/collapsed state across re-renders, with inline `↑`/`↓`, `+` quick-add, rename and delete controls. Both the Add and Edit popups include a Section selector with `+ Nouvelle section…`, kept transactional inside the Edit draft. The Placement précis pane gathers multiple selection, alignment, distribution, bulk section assignment and the optional grid/wall snapping. The individual edit popup keeps its transactional behaviour.
 
 The Image button exports a PNG of the current camera, without the interface, with optional names/areas and exterior dimensions. A title block identifies the project, level and variant. The capture restores the current display, stays local and uses the scene resolution, capped at 2400 × 1800.
 

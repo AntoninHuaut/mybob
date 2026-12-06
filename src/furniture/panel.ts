@@ -24,26 +24,37 @@ import { FurnitureEditorDraft } from './editorDraft';
 import { televisionDimensions } from './television';
 import {
   createFurniture,
+  createFurnitureSection,
+  deleteFurnitureSection,
   dressingBounds,
   FURNITURE_CATEGORIES,
+  MAX_FURNITURE_SECTIONS,
   SHOWER_PANEL_SIDES,
   showerPanelField,
   showerPanelFromField,
   showerPanelLengthField,
+  validateSectionList,
   type DressingRun,
   type FurnitureItem,
+  type FurnitureSection,
   type ShowerPanelSide,
 } from './model';
 
 export interface FurniturePanelAdapter {
   getItems(): FurnitureItem[];
+  getSections(): FurnitureSection[];
   getSelectedId(): string | undefined;
   getLevel(): Level;
   getAddPosition?(): Point2;
   getAddRoomName?(): string | undefined;
-  onAdd(item: FurnitureItem, linkedTo?: string): void;
+  onAdd(item: FurnitureItem, linkedTo?: string, newSection?: FurnitureSection): void;
   onUpdate(item: FurnitureItem): boolean | undefined;
-  onApplyDraft(items: FurnitureItem[], selectedId: string | undefined): boolean;
+  onApplyDraft(
+    items: FurnitureItem[],
+    selectedId: string | undefined,
+    sections: FurnitureSection[],
+  ): boolean;
+  onCommitLayout(items: FurnitureItem[], sections: FurnitureSection[]): boolean;
   onDelete(id: string): void;
   onDuplicate(id: string): void;
   onLink(id: string, otherId: string): void;
@@ -95,6 +106,31 @@ function checked(value: boolean) {
 }
 function disabled(value: boolean) {
   return value ? ' disabled' : '';
+}
+
+const NEW_SECTION_VALUE = '__new__';
+
+function sectionField(sections: FurnitureSection[], selectedSectionId?: string) {
+  const options = sections
+    .map(
+      (section) =>
+        `<option value="${esc(section.id)}"${section.id === selectedSectionId ? ' selected' : ''}>${esc(section.name)}</option>`,
+    )
+    .join('');
+  return `<div class="furniture-section-picker"><label class="furniture-field">Section<select name="sectionId" class="select"><option value=""${!selectedSectionId ? ' selected' : ''}>Aucune section</option>${options}<option value="${NEW_SECTION_VALUE}">+ Nouvelle section…</option></select></label><label class="furniture-field" data-new-section-field hidden>Nom de la nouvelle section<input name="newSectionName" class="input" maxlength="60" placeholder="Ex. Salon, Coin nuit…" disabled></label></div>`;
+}
+
+function syncNewSectionField(form: HTMLFormElement) {
+  const select = form.elements.namedItem('sectionId') as HTMLSelectElement | null;
+  const row = form.querySelector<HTMLElement>('[data-new-section-field]');
+  const input = form.elements.namedItem('newSectionName') as HTMLInputElement | null;
+  if (!select || !row || !input) return;
+  const creating = select.value === NEW_SECTION_VALUE;
+  row.hidden = !creating;
+  input.disabled = !creating;
+  input.required = creating;
+  if (creating) input.focus();
+  else input.value = '';
 }
 
 /** Grouped by room so the list stays readable as the catalogue grows. */
@@ -366,7 +402,7 @@ export function summarizePanelChecks(
         rows.push({
           itemId: owner.id,
           severity: 'error',
-          html: `<strong>${esc(owner.name)}</strong> ↔ <strong>${esc(other.name)}</strong> — Se chevauchent`,
+          html: `<strong>${esc(owner.name)}</strong> ↔ <strong>${esc(other.name)}</strong> - Se chevauchent`,
         });
         continue;
       }
@@ -374,7 +410,7 @@ export function summarizePanelChecks(
     rows.push({
       itemId: check.itemId,
       severity: check.severity,
-      html: `${owner ? `<strong>${esc(owner.name)}</strong> — ` : ''}${esc(check.message)}`,
+      html: `${owner ? `<strong>${esc(owner.name)}</strong> - ` : ''}${esc(check.message)}`,
     });
   }
   rows.sort((a, b) => Number(a.severity !== 'error') - Number(b.severity !== 'error'));
@@ -400,6 +436,9 @@ export class FurniturePanel {
   private draft?: FurnitureEditorDraft;
   /** Control that opened the open popup, so closing it hands focus back. */
   private opener?: string;
+  private sectionOpen = new Map<string, boolean>();
+  private creatingSection = false;
+  private renamingSectionId?: string;
 
   constructor(
     private container: HTMLElement,
@@ -410,10 +449,13 @@ export class FurniturePanel {
     this.dialog.className = 'furniture-dialog';
     this.dialog.setAttribute('aria-labelledby', 'furniture-add-title');
     document.body.append(this.dialog);
+    container.addEventListener('click', this.preventSectionToggle, true);
     container.addEventListener('click', this.click);
     container.addEventListener('dblclick', this.doubleClick);
     container.addEventListener('change', this.change);
     container.addEventListener('input', this.measurementInput);
+    container.addEventListener('submit', this.panelSubmit);
+    container.addEventListener('toggle', this.sectionToggled, true);
     this.dialog.addEventListener('click', this.dialogClick);
     this.dialog.addEventListener('change', this.dialogChange);
     this.dialog.addEventListener('input', this.measurementInput);
@@ -433,16 +475,72 @@ export class FurniturePanel {
     this.render();
   }
 
+  private preventSectionToggle = (event: Event) => {
+    if ((event.target as HTMLElement).closest('.furniture-section-actions')) {
+      event.preventDefault();
+    }
+  };
+
+  private sectionToggled = (event: Event) => {
+    const details = event.target as HTMLDetailsElement | null;
+    if (details?.tagName !== 'DETAILS') return;
+    const sectionId = details.dataset.sectionId;
+    if (sectionId) this.sectionOpen.set(sectionId, details.open);
+  };
+
   render() {
     const selectedId = this.adapter.getSelectedId();
     const items = this.adapter.getItems();
+    const sections = this.adapter.getSections();
+    if (
+      this.renamingSectionId &&
+      !sections.some((section) => section.id === this.renamingSectionId)
+    )
+      this.renamingSectionId = undefined;
+    for (const details of this.container.querySelectorAll<HTMLDetailsElement>(
+      '.furniture-section',
+    )) {
+      const id = details.dataset.sectionId;
+      if (id) this.sectionOpen.set(id, details.open);
+    }
     const checks = this.adapter.getChecks();
     const focused = captureFocus(this.container);
     const summary = summarizePanelChecks(checks, items);
+    const itemRow = (item: FurnitureItem) =>
+      `<div class="furniture-item${item.id === selectedId ? ' selected' : ''}"><button type="button" class="furniture-item-select" data-furniture-select="${esc(item.id)}" aria-pressed="${item.id === selectedId}"><span class="furniture-item-swatch" style="background:${/^#[a-f\d]{6}$/i.test(item.color) ? item.color : '#a5a18a'}"></span><span class="furniture-item-copy">${esc(item.name)}<small>${cm(item.width)} × ${cm(item.depth)} × ${cm(item.height)} cm</small></span><span class="furniture-item-state">${item.locked ? '🔒' : ''}${checks.some((check) => check.itemId === item.id && check.severity === 'error') ? '<span class="furniture-alert-dot" title="Un conflit est à vérifier">!</span>' : ''}</span></button><button type="button" class="furniture-item-edit" data-furniture-edit-id="${esc(item.id)}" aria-label="Modifier ${esc(item.name)}" title="Modifier">${icon('edit', 15)}</button></div>`;
+    const validSectionIds = new Set(sections.map((section) => section.id));
+    const ungrouped = items.filter(
+      (item) => !item.sectionId || !validSectionIds.has(item.sectionId),
+    );
+    const listHtml =
+      sections.length === 0
+        ? items.length
+          ? `<div class="furniture-items" role="group" aria-label="Meubles présents dans ce niveau">${items.map(itemRow).join('')}</div>`
+          : '<p class="furniture-empty">Ajoutez un premier meuble, puis déplacez-le dans la maison pour essayer votre idée.</p>'
+        : `${ungrouped.length ? `<div class="furniture-items" role="group" aria-label="Meubles sans section">${ungrouped.map(itemRow).join('')}</div>` : ''}${sections
+            .map((section, index) => {
+              const sectionItems = items.filter((item) => item.sectionId === section.id);
+              const renaming = this.renamingSectionId === section.id;
+              const open = renaming ? true : (this.sectionOpen.get(section.id) ?? true);
+              return `<details class="furniture-section" data-section-id="${esc(section.id)}"${open ? ' open' : ''}><summary class="furniture-section-summary"><span class="furniture-section-title"><span class="furniture-section-name">${esc(section.name)}</span><span class="badge furniture-section-count" data-variant="secondary">${sectionItems.length}</span></span><span class="furniture-section-actions"><button type="button" class="btn furniture-section-btn" data-variant="ghost" data-size="icon-sm" data-section-action="move-up" data-section-id="${esc(section.id)}" aria-label="Monter la section ${esc(section.name)}" title="Monter"${index === 0 ? ' disabled' : ''}>↑</button><button type="button" class="btn furniture-section-btn" data-variant="ghost" data-size="icon-sm" data-section-action="move-down" data-section-id="${esc(section.id)}" aria-label="Descendre la section ${esc(section.name)}" title="Descendre"${index === sections.length - 1 ? ' disabled' : ''}>↓</button><button type="button" class="btn furniture-section-btn" data-variant="ghost" data-size="icon-sm" data-section-action="add" data-section-id="${esc(section.id)}" aria-label="Ajouter un meuble dans ${esc(section.name)}" title="Ajouter un meuble dans cette section">+</button><button type="button" class="btn furniture-section-btn" data-variant="ghost" data-size="icon-sm" data-section-action="rename" data-section-id="${esc(section.id)}" aria-label="Renommer ${esc(section.name)}" title="Renommer">${icon('edit', 14)}</button><button type="button" class="btn furniture-section-btn" data-variant="destructive-ghost" data-size="icon-sm" data-section-action="delete" data-section-id="${esc(section.id)}" aria-label="Supprimer la section ${esc(section.name)}" title="Supprimer la section (les meubles restent dans la pièce)">${icon('trash', 14)}</button></span></summary><div class="furniture-section-body">${
+                renaming
+                  ? `<form class="furniture-section-form furniture-section-rename-form" data-section-rename-form="${esc(section.id)}"><label>Nouveau nom<input name="sectionName" class="input" maxlength="60" required value="${esc(section.name)}"></label><div class="furniture-section-form-error" role="status"></div><div class="furniture-section-form-actions"><button type="button" class="btn" data-variant="outline" data-size="sm" data-section-action="cancel-rename" data-section-id="${esc(section.id)}">Annuler</button><button type="submit" class="btn" data-size="sm">Enregistrer</button></div></form>`
+                  : ''
+              }${
+                sectionItems.length
+                  ? `<div class="furniture-items" role="group" aria-label="${esc(section.name)}">${sectionItems.map(itemRow).join('')}</div>`
+                  : '<p class="furniture-section-empty">Aucun meuble dans cette section.</p>'
+              }</div></details>`;
+            })
+            .join('')}`;
+    const createSectionForm = this.creatingSection
+      ? `<form class="furniture-section-form" data-section-create-form><label>Nom de la section<input name="sectionName" class="input" maxlength="60" required placeholder="Ex. Salon, Coin nuit…"></label><div class="furniture-section-form-error" role="status"></div><div class="furniture-section-form-actions"><button type="button" class="btn" data-variant="outline" data-size="sm" data-furniture-action="cancel-section">Annuler</button><button type="submit" class="btn" data-size="sm">Créer</button></div></form>`
+      : '';
     this.container.innerHTML = `
       <div class="furniture-heading"><div class="eyebrow">Aménagement</div><div class="furniture-history"><button type="button" class="btn" data-variant="outline" data-size="icon-sm" data-furniture-action="undo" aria-label="Annuler la dernière modification" title="Annuler · Ctrl Z"${disabled(!this.adapter.canUndo())}>↶</button><button type="button" class="btn" data-variant="outline" data-size="icon-sm" data-furniture-action="redo" aria-label="Rétablir la modification" title="Rétablir · Ctrl Maj Z"${disabled(!this.adapter.canRedo())}>↷</button></div></div>
-      <button type="button" class="btn furniture-add" data-furniture-action="add">${icon('plus', 17)} Ajouter un meuble</button>
-      ${items.length ? `<div class="furniture-items" role="group" aria-label="Meubles présents dans ce niveau">${items.map((item) => `<div class="furniture-item${item.id === selectedId ? ' selected' : ''}"><button type="button" class="furniture-item-select" data-furniture-select="${esc(item.id)}" aria-pressed="${item.id === selectedId}"><span class="furniture-item-swatch" style="background:${/^#[a-f\d]{6}$/i.test(item.color) ? item.color : '#a5a18a'}"></span><span class="furniture-item-copy">${esc(item.name)}<small>${cm(item.width)} × ${cm(item.depth)} × ${cm(item.height)} cm</small></span><span class="furniture-item-state">${item.locked ? '🔒' : ''}${checks.some((check) => check.itemId === item.id && check.severity === 'error') ? '<span class="furniture-alert-dot" title="Un conflit est à vérifier">!</span>' : ''}</span></button><button type="button" class="furniture-item-edit" data-furniture-edit-id="${esc(item.id)}" aria-label="Modifier ${esc(item.name)}" title="Modifier">${icon('edit', 15)}</button></div>`).join('')}</div>` : '<p class="furniture-empty">Ajoutez un premier meuble, puis déplacez-le dans la maison pour essayer votre idée.</p>'}
+      <div class="furniture-actions-row"><button type="button" class="btn furniture-add" data-furniture-action="add">${icon('plus', 17)} Ajouter un meuble</button><button type="button" class="btn furniture-add-section" data-variant="outline" data-furniture-action="add-section"${sections.length >= MAX_FURNITURE_SECTIONS ? ' disabled title="Limite de 30 sections atteinte"' : ''}>+ Section</button></div>
+      ${createSectionForm}
+      ${listHtml}
       ${
         items.length
           ? `<fieldset class="furniture-overlays"><legend>Repères</legend><label><input type="checkbox" class="input" data-furniture-overlay="distances"${checked(this.overlays.distances)}> Distances aux murs</label><label><input type="checkbox" class="input" data-furniture-overlay="clearances"${checked(this.overlays.clearances)}> Espaces de passage</label><label><input type="checkbox" class="input" data-furniture-overlay="openings"${checked(this.overlays.openings)}> Ouvertures des meubles</label></fieldset>${
@@ -469,12 +567,14 @@ export class FurniturePanel {
   }
 
   private details(item: FurnitureItem) {
+    const sections = this.draft?.sections ?? this.adapter.getSections();
     return `<section class="furniture-detail" aria-label="Réglages du meuble">
       <form id="furniture-edit-form" class="furniture-edit-form" data-furniture-edit="${esc(item.id)}" data-geometry-locked="${item.locked}">
         <div class="furniture-locked-banner" data-locked-banner${item.locked ? '' : ' hidden'}><span>Meuble verrouillé : dimensions et position sont protégées.</span><button type="button" class="btn" data-variant="outline" data-size="sm" data-unlock-now>Déverrouiller</button></div>
         <label class="furniture-field">Nom<input name="name" class="input" value="${esc(item.name)}" maxlength="100" required></label>
         <label class="furniture-field furniture-tone-field">Teinte du volume<input name="color" type="color" value="${esc(item.color.toLowerCase())}"></label>
         ${surfaceField('surface', 'Matière', item.surface)}
+        ${sectionField(sections, item.sectionId)}
         ${dimensionsFields(item)}
         ${sofaFields(item)}
         ${dressingFields(item)}${kitchenFields(item)}
@@ -513,7 +613,12 @@ export class FurniturePanel {
 
   openEdit(id: string) {
     try {
-      this.draft = new FurnitureEditorDraft(this.adapter.getItems(), this.adapter.getLevel(), id);
+      this.draft = new FurnitureEditorDraft(
+        this.adapter.getItems(),
+        this.adapter.getLevel(),
+        id,
+        this.adapter.getSections(),
+      );
       this.opener ??= captureFocus(this.container);
       if (this.dialog.open) this.dialog.close();
       this.renderDraft();
@@ -622,6 +727,22 @@ export class FurniturePanel {
   private click = (event: Event) => {
     const target = event.target as HTMLElement;
     if (this.dressingRunClick(target)) return;
+    if (target.closest('.furniture-section-actions')) {
+      event.preventDefault();
+      event.stopPropagation();
+      const actionBtn = target.closest<HTMLButtonElement>('[data-section-action]');
+      const action = actionBtn?.dataset.sectionAction;
+      const sectionId = actionBtn?.dataset.sectionId;
+      if (!actionBtn || actionBtn.disabled || !action || !sectionId) return;
+      this.handleSectionAction(action, sectionId);
+      return;
+    }
+    const cancelRename = target.closest<HTMLElement>('[data-section-action="cancel-rename"]');
+    if (cancelRename) {
+      this.renamingSectionId = undefined;
+      this.render();
+      return;
+    }
     const edit = target.closest<HTMLElement>('[data-furniture-edit-id]');
     if (edit) {
       this.adapter.onEdit(edit.dataset.furnitureEditId!);
@@ -661,7 +782,21 @@ export class FurniturePanel {
       return;
     }
     if (action === 'add') this.openAdd();
-    else if (action === 'undo') {
+    else if (action === 'add-section') {
+      this.creatingSection = !this.creatingSection;
+      this.renamingSectionId = undefined;
+      this.render();
+      if (this.creatingSection) {
+        const input = this.container.querySelector<HTMLInputElement>(
+          '[data-section-create-form] input[name="sectionName"]',
+        );
+        input?.focus();
+      }
+    } else if (action === 'cancel-section') {
+      this.creatingSection = false;
+      this.render();
+      this.container.querySelector<HTMLElement>('[data-furniture-action="add-section"]')?.focus();
+    } else if (action === 'undo') {
       this.adapter.onUndo();
       this.render();
     } else if (action === 'redo') {
@@ -670,6 +805,83 @@ export class FurniturePanel {
     } else if (action === 'deselect') {
       this.adapter.onSelect(undefined);
       this.render();
+    }
+  };
+
+  private handleSectionAction(action: string, sectionId: string) {
+    const items = this.adapter.getItems();
+    const sections = this.adapter.getSections();
+    const index = sections.findIndex((section) => section.id === sectionId);
+    if (index < 0) return;
+    if (action === 'move-up' && index > 0) {
+      const next = [...sections];
+      [next[index - 1], next[index]] = [next[index], next[index - 1]];
+      this.adapter.onCommitLayout(items, next);
+      this.render();
+    } else if (action === 'move-down' && index < sections.length - 1) {
+      const next = [...sections];
+      [next[index + 1], next[index]] = [next[index], next[index + 1]];
+      this.adapter.onCommitLayout(items, next);
+      this.render();
+    } else if (action === 'add') {
+      this.openAdd(sectionId);
+    } else if (action === 'rename') {
+      this.creatingSection = false;
+      this.renamingSectionId = this.renamingSectionId === sectionId ? undefined : sectionId;
+      if (this.renamingSectionId) this.sectionOpen.set(sectionId, true);
+      this.render();
+      if (this.renamingSectionId) {
+        const input = this.container.querySelector<HTMLInputElement>(
+          `[data-section-rename-form=${quote(sectionId)}] input[name="sectionName"]`,
+        );
+        input?.focus();
+        input?.select();
+      }
+    } else if (action === 'delete') {
+      const next = deleteFurnitureSection(items, sections, sectionId);
+      if (this.renamingSectionId === sectionId) this.renamingSectionId = undefined;
+      this.adapter.onCommitLayout(next.items, next.sections);
+      this.render();
+    }
+  }
+
+  private panelSubmit = (event: Event) => {
+    const form = event.target as HTMLFormElement;
+    if (!form.matches('[data-section-create-form]') && !form.matches('[data-section-rename-form]'))
+      return;
+    event.preventDefault();
+    const items = this.adapter.getItems();
+    const sections = this.adapter.getSections();
+    const input = form.elements.namedItem('sectionName') as HTMLInputElement;
+    const errorBox = form.querySelector<HTMLElement>('.furniture-section-form-error');
+    try {
+      if (form.matches('[data-section-create-form]')) {
+        const created = createFurnitureSection(input.value, sections);
+        if (!this.adapter.onCommitLayout(items, [...sections, created])) return;
+        this.creatingSection = false;
+        this.sectionOpen.set(created.id, true);
+        this.render();
+      } else {
+        const sectionId = form.dataset.sectionRenameForm!;
+        const existing = sections.find((section) => section.id === sectionId);
+        const trimmed = input.value.trim();
+        if (existing?.name === trimmed) {
+          this.renamingSectionId = undefined;
+          this.render();
+          return;
+        }
+        const nextSections = validateSectionList(
+          sections.map((section) =>
+            section.id === sectionId ? { ...section, name: input.value } : section,
+          ),
+        );
+        if (!this.adapter.onCommitLayout(items, nextSections)) return;
+        this.renamingSectionId = undefined;
+        this.render();
+      }
+    } catch (error) {
+      if (errorBox)
+        errorBox.textContent = error instanceof Error ? error.message : 'Nom de section invalide.';
     }
   };
 
@@ -703,6 +915,7 @@ export class FurniturePanel {
     kitchenSlotChange(event.target as HTMLElement);
     const input = event.target as HTMLInputElement;
     const form = input.closest<HTMLFormElement>('form');
+    if (input.name === 'sectionId' && form) syncNewSectionField(form);
     if (input.name === 'kitchenWallUnits' && form) syncKitchenWallUnits(form);
     if (input.name?.startsWith('kitchen') && form) syncDressingTotals(form, 'kitchen');
     if (input.name === 'locked' && this.editDialog.contains(input)) {
@@ -849,12 +1062,29 @@ export class FurniturePanel {
     const surface = data.has('surface') ? surfaceFromForm(data.get('surface')) : item.surface;
     if (surface) next.surface = surface;
     else delete next.surface;
+    let nextSections = this.draft!.sections;
+    const rawSection = data.get('sectionId');
+    if (rawSection !== null) {
+      const selectedSection = String(rawSection);
+      if (selectedSection === '') {
+        delete next.sectionId;
+      } else if (selectedSection === NEW_SECTION_VALUE) {
+        const created = createFurnitureSection(
+          String(data.get('newSectionName') ?? ''),
+          nextSections,
+        );
+        nextSections = [...nextSections, created];
+        next.sectionId = created.id;
+      } else {
+        next.sectionId = selectedSection;
+      }
+    }
     if (unchanged('x')) next.position[0] = item.position[0];
     if (unchanged('z')) next.position[1] = item.position[1];
     if (unchanged('rotation')) next.rotation = item.rotation;
     if (['front', 'back', 'left', 'right'].every(unchanged)) next.clearances = item.clearances;
     if (unchanged('openingKind') && unchanged('reach')) next.opening = item.opening;
-    this.draft!.update(next);
+    this.draft!.update(next, nextSections);
     return true;
   }
 
@@ -863,7 +1093,9 @@ export class FurniturePanel {
     try {
       const form = this.editDialog.querySelector<HTMLFormElement>('form');
       if (form && !this.stageForm(form)) return;
-      if (!this.adapter.onApplyDraft(this.draft.items, this.draft.selectedId)) {
+      if (
+        !this.adapter.onApplyDraft(this.draft.items, this.draft.selectedId, this.draft.sections)
+      ) {
         this.setEditStatus(
           'Modification refusée. Vérifiez les dimensions et la position du meuble.',
         );
@@ -897,10 +1129,11 @@ export class FurniturePanel {
     this.saveDraft();
   };
 
-  openAdd() {
+  openAdd(defaultSectionId?: string) {
     this.opener ??= captureFocus(this.container);
     if (this.editDialog.open) this.editDialog.close();
     const level = this.adapter.getLevel();
+    const sections = this.adapter.getSections();
     const rooms = level.rooms.filter((room) => room.kind !== 'unused');
     const preferredName = this.adapter.getAddRoomName?.();
     const defaultRoom = rooms.find((room) => room.name === preferredName) ?? rooms[0];
@@ -916,7 +1149,7 @@ export class FurniturePanel {
         ? `<label class="furniture-field">Pièce de placement<select name="targetRoom" class="select">${rooms.map((room) => `<option value="${esc(room.id)}"${room.id === defaultRoom?.id ? ' selected' : ''}>${esc(room.name)}</option>`).join('')}</select></label>`
         : '';
     this.dialog.innerHTML = `<div class="furniture-dialog-heading"><h2 id="furniture-add-title">Ajouter un meuble</h2><button type="button" class="btn icon-button" data-variant="ghost" data-size="icon-sm" data-add-close aria-label="Fermer">${icon('close', 20)}</button></div><p>Renseignez ses dimensions réelles.${!rooms.length && preferredName ? ` Placement dans : <strong>${esc(preferredName)}</strong>.` : ''} Vous pourrez ensuite le déplacer dans la maison.</p>
-      <form id="furniture-add-form">${roomPicker}<div class="furniture-field-grid two"><label class="furniture-field">Type de meuble<select name="kind" class="select">${kindOptions(initial.kind)}</select></label><label class="furniture-field">Nom<input name="name" class="input" value="${esc(initial.name)}" data-preset-name="${esc(initial.name)}" maxlength="100" required></label></div>${dimensionsFields(initial)}<label class="furniture-field">Hauteur de pose au-dessus du sol <span>cm</span><input name="elevation" class="input" type="number" min="0" max="2000" step="0.1" value="${cm(initial.elevation ?? 0)}"></label>${sofaFields(initial)}${dressingFields(initial)}${kitchenFields(initial)}${showerFields(initial)}<p class="furniture-form-note">Les valeurs proposées sont des exemples. Remplacez-les par les mesures du meuble, poignées et accoudoirs compris.</p><label class="furniture-field furniture-tone-field">Teinte du volume<input name="color" type="color" value="${initial.color}"><span>Une teinte de repérage pour le volume simplifié.</span></label>${surfaceField('surface', 'Matière')}
+      <form id="furniture-add-form">${roomPicker}<div class="furniture-field-grid two"><label class="furniture-field">Type de meuble<select name="kind" class="select">${kindOptions(initial.kind)}</select></label><label class="furniture-field">Nom<input name="name" class="input" value="${esc(initial.name)}" data-preset-name="${esc(initial.name)}" maxlength="100" required></label></div>${sectionField(sections, defaultSectionId)}${dimensionsFields(initial)}<label class="furniture-field">Hauteur de pose au-dessus du sol <span>cm</span><input name="elevation" class="input" type="number" min="0" max="2000" step="0.1" value="${cm(initial.elevation ?? 0)}"></label>${sofaFields(initial)}${dressingFields(initial)}${kitchenFields(initial)}${showerFields(initial)}<p class="furniture-form-note">Les valeurs proposées sont des exemples. Remplacez-les par les mesures du meuble, poignées et accoudoirs compris.</p><label class="furniture-field furniture-tone-field">Teinte du volume<input name="color" type="color" value="${initial.color}"><span>Une teinte de repérage pour le volume simplifié.</span></label>${surfaceField('surface', 'Matière')}
       <div class="furniture-add-status" role="status"></div><div class="furniture-dialog-footer"><button type="button" class="btn furniture-cancel" data-variant="outline" data-add-close>Annuler</button><button type="submit" class="btn primary-button">Ajouter dans la maison ${icon('arrow', 17)}</button></div></form>`;
     const form = this.dialog.querySelector<HTMLFormElement>('form')!;
     updateSofaFields(form, initial.kind);
@@ -991,6 +1224,7 @@ export class FurniturePanel {
       updateDressingFields(form, input.value);
       syncDepthLabel(form, input.value);
     }
+    if (input.name === 'sectionId') syncNewSectionField(form);
     if (input.name === 'kitchenWallUnits') syncKitchenWallUnits(form);
     if (input.name?.startsWith('kitchen')) syncDressingTotals(form, 'kitchen');
     if (input.name === 'sofaShape')
@@ -1015,15 +1249,29 @@ export class FurniturePanel {
         targetRoom?.label ??
         this.adapter.getAddPosition?.() ??
         this.adapter.getLevel().spawn.position;
+      const sections = this.adapter.getSections();
+      const rawSection = data.get('sectionId');
+      let sectionId: string | undefined;
+      let newSection: FurnitureSection | undefined;
+      if (rawSection !== null) {
+        const chosen = String(rawSection);
+        if (chosen === NEW_SECTION_VALUE) {
+          newSection = createFurnitureSection(String(data.get('newSectionName') ?? ''), sections);
+          sectionId = newSection.id;
+        } else if (chosen !== '' && sections.some((section) => section.id === chosen)) {
+          sectionId = chosen;
+        }
+      }
       const item = createFurniture({
         kind: String(data.get('kind')) as FurnitureItem['kind'],
         name: String(data.get('name')).trim(),
+        ...(sectionId ? { sectionId } : {}),
         ...measurementsFromForm(data, String(data.get('kind')) as FurnitureItem['kind']),
         position: [...addPosition] as Point2,
         color: String(data.get('color')),
         surface: surfaceFromForm(data.get('surface')),
       });
-      this.adapter.onAdd(item);
+      this.adapter.onAdd(item, undefined, newSection);
       this.dialog.close();
       this.adapter.onToast('Meuble ajouté. Glissez-le dans la vue pour le placer.');
     } catch (error) {
@@ -1056,10 +1304,13 @@ export class FurniturePanel {
   }
 
   dispose() {
+    this.container.removeEventListener('click', this.preventSectionToggle, true);
     this.container.removeEventListener('click', this.click);
     this.container.removeEventListener('dblclick', this.doubleClick);
     this.container.removeEventListener('change', this.change);
     this.container.removeEventListener('input', this.measurementInput);
+    this.container.removeEventListener('submit', this.panelSubmit);
+    this.container.removeEventListener('toggle', this.sectionToggled, true);
     if (this.dialog.open) this.dialog.close();
     if (this.editDialog.open) this.editDialog.close();
     this.dialog.remove();

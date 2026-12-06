@@ -14,12 +14,13 @@ import type {
   DressingRun,
   FurnitureItem,
   FurnitureKind,
+  FurnitureSection,
   KitchenSlot,
   ShowerPanelSide,
   ShowerPanelSpan,
   SofaConfiguration,
 } from '../furniture/model';
-import { FURNITURE_SURFACES, SHOWER_PANEL_SIDES } from '../furniture/model';
+import { FURNITURE_SURFACES, MAX_FURNITURE_SECTIONS, SHOWER_PANEL_SIDES } from '../furniture/model';
 import type { FurnitureSurface } from '../furniture/model';
 import type { LayoutVariant, VariantBook } from '../furniture/variants';
 
@@ -266,7 +267,12 @@ function packShowerSpans(
  * are entropy no algorithm compresses; the position rebuilds the same linked
  * structure on unpacking. `meuble-<n>` and `groupe-<n>` take over on reading.
  */
-function packFurnitureItem(packer: Packer, item: FurnitureItem, groupFirstIndex: number): void {
+function packFurnitureItem(
+  packer: Packer,
+  item: FurnitureItem,
+  groupFirstIndex: number,
+  sectionIndex: number,
+): void {
   packer.str(item.name);
   packer.u(enumInt(FURNITURE_KIND_ORDER, item.kind));
   packer.mm(item.width);
@@ -321,6 +327,7 @@ function packFurnitureItem(packer: Packer, item: FurnitureItem, groupFirstIndex:
   packer.b(item.locked);
   packer.u(parseIntColor(item.color));
   packer.u(groupFirstIndex);
+  packer.u(sectionIndex);
   if (item.clearances === undefined) packer.u(0);
   else {
     packer.u(1);
@@ -347,19 +354,33 @@ function packVariant(packer: Packer, variant: LayoutVariant, levelIds: string[])
   packer.str(variant.id);
   packer.str(variant.name);
   for (const levelId of levelIds) {
+    const sections = variant.sections?.[levelId] ?? [];
+    packer.u(sections.length);
+    const sectionIndices = new Map<string, number>();
+    sections.forEach((section, index) => {
+      packer.str(section.name);
+      sectionIndices.set(section.id, index + 1);
+    });
     const items = variant.levels[levelId] ?? [];
     packer.u(items.length);
     const groups = new Map<string, number>();
     items.forEach((item, index) => {
       if (item.groupId !== undefined && !groups.has(item.groupId)) groups.set(item.groupId, index);
     });
-    items.forEach((item) =>
+    items.forEach((item) => {
+      let sectionIndex = 0;
+      if (item.sectionId !== undefined) {
+        const mapped = sectionIndices.get(item.sectionId);
+        if (mapped === undefined) throw new LinkPackError('Section de meuble introuvable.');
+        sectionIndex = mapped;
+      }
       packFurnitureItem(
         packer,
         item,
         item.groupId === undefined ? 0 : (groups.get(item.groupId) ?? 0) + 1,
-      ),
-    );
+        sectionIndex,
+      );
+    });
   }
 }
 
@@ -1012,6 +1033,11 @@ export function unpackShareDocument(data: Uint8Array): ShareDocument {
         levels: {},
       };
       for (const levelId of levelIds) {
+        const sectionCount = reader.count(MAX_FURNITURE_SECTIONS);
+        const sections: FurnitureSection[] = [];
+        for (let s = 0; s < sectionCount; s++)
+          sections.push({ id: `section-${s}`, name: reader.str() });
+        if (sections.length) (variant.sections ??= {})[levelId] = sections;
         variant.levels[levelId] = [];
         const itemCount = reader.count(200);
         for (let it = 0; it < itemCount; it++) {
@@ -1109,6 +1135,12 @@ export function unpackShareDocument(data: Uint8Array): ShareDocument {
           item.color = `#${reader.u().toString(16).padStart(6, '0')}`;
           const groupFirstIndex = reader.u();
           if (groupFirstIndex > 0) item.groupId = `groupe-${groupFirstIndex - 1}`;
+          const sectionIndex = reader.u();
+          if (sectionIndex > 0) {
+            const section = sections[sectionIndex - 1];
+            if (!section) throw new LinkPackError('Section de meuble introuvable.');
+            item.sectionId = section.id;
+          }
           if (reader.u() === 1) {
             item.clearances = {
               front: reader.mm(),

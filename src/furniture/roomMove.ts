@@ -1,6 +1,12 @@
 import type { Level, Point2, Room, Wall } from '../model/types';
 import { bounds, pointInPolygon } from '../model/geometry';
-import { footprint, footprintParts, validateFurnitureList, type FurnitureItem } from './model';
+import {
+  footprint,
+  footprintParts,
+  validateFurnitureList,
+  type FurnitureItem,
+  type FurnitureSection,
+} from './model';
 import { groupMembers } from './groups';
 import { findFurniturePlacement, getBuildingPlacementIssues } from './placement';
 
@@ -19,6 +25,8 @@ export function moveFurnitureBetweenLevels(
   targetLevel: Level,
   id: string,
   roomId: string,
+  sourceSections?: FurnitureSection[],
+  targetSections?: FurnitureSection[],
 ): CrossLevelMoveResult {
   const room = targetLevel.rooms.find((candidate) => candidate.id === roomId);
   const item = sourceItems.find((candidate) => candidate.id === id);
@@ -27,6 +35,21 @@ export function moveFurnitureBetweenLevels(
   if (members.some((member) => member.locked))
     return { ok: false, reason: 'Un meuble verrouillé ne peut pas être déplacé.' };
   const memberIds = new Set(members.map((member) => member.id));
+  const sourceSectionById = new Map(
+    (sourceSections ?? []).map((section) => [section.id, section.name.trim().toLocaleLowerCase()]),
+  );
+  const targetSectionByName = new Map(
+    (targetSections ?? []).map((section) => [section.name.trim().toLocaleLowerCase(), section.id]),
+  );
+  const remapSection = (member: FurnitureItem): FurnitureItem => {
+    if (member.sectionId === undefined) return member;
+    const sourceName = sourceSectionById.get(member.sectionId);
+    const targetId = sourceName !== undefined ? targetSectionByName.get(sourceName) : undefined;
+    if (targetId) return { ...member, sectionId: targetId };
+    const copy = { ...member };
+    delete copy.sectionId;
+    return copy;
+  };
   const shifted = (anchor: FurnitureItem, member: FurnitureItem): FurnitureItem => ({
     ...member,
     position: [
@@ -46,12 +69,12 @@ export function moveFurnitureBetweenLevels(
       ok: false,
       reason: explainNoPlace(item, targetLevel, targetItems, room, members.length > 1, setFits),
     };
-  const moved = members.map((member) => shifted(placed, member));
+  const moved = members.map((member) => remapSection(shifted(placed, member)));
   const remaining = sourceItems.filter((candidate) => !memberIds.has(candidate.id));
   return {
     ok: true,
-    sourceItems: validateFurnitureList(remaining),
-    targetItems: validateFurnitureList([...targetItems, ...moved]),
+    sourceItems: validateFurnitureList(remaining, sourceSections),
+    targetItems: validateFurnitureList([...targetItems, ...moved], targetSections),
   };
 }
 
