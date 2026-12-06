@@ -64,6 +64,9 @@ test('a level change keeps the view, a project change resets it', async ({ page 
     await expect(page.locator('#viewport')).toHaveClass(/walking/);
     await expect(page.locator('[data-view=walk]')).toHaveAttribute('aria-pressed', 'true');
   }
+  // The toggle only shows in Vue 3D: leave Visite first.
+  await page.locator('[data-view=overview]').click();
+  await expect(page.locator('#view-title')).toHaveText('Vue 3D');
   await page.locator('#house-closed').click();
   await expect(page.locator('#view-title')).toHaveText('Vue 3D');
   await page.locator('[data-floor-direction=down]').click();

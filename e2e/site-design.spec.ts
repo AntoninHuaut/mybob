@@ -67,7 +67,7 @@ test('« Modifier l’extérieur » draws a plot, gravel, a hedge and a gate, th
   await expect(hint).toContainText('Terrain dessiné');
   await expect(inspector.getByRole('heading', { level: 2 })).toHaveText('Terrain');
   await expect(inspector.getByLabel('Largeur')).toHaveValue('540');
-  await expect(page.locator('#house-closed')).toBeVisible();
+  await expect(page.locator('#house-closed')).toBeHidden();
 
   await page.locator('#site-surface').click();
   await expect(page.locator('[data-surface=gravel]')).toHaveAttribute('aria-pressed', 'true');
