@@ -52,7 +52,7 @@ export function toolOptionsHtml(): string {
   ).join('');
   return (
     `<div id="plan-tool-options" class="plan-edit-bar plan-tool-options" role="toolbar" aria-label="Options de l’outil" hidden>` +
-    `<span id="wall-options" class="plan-edit-options" hidden>${walls}<label>Épaisseur <span class="plan-edit-unit"><input id="wall-thickness" type="number" min="1" max="100" step="1" value="20"><span>cm</span></span></label><button type="button" id="wall-grid" aria-pressed="true" title="Aimanter les angles à une grille de 5 cm">Grille 5 cm</button></span>` +
+    `<span id="wall-options" class="plan-edit-options" hidden>${walls}<label>Épaisseur <span class="plan-edit-unit"><input id="wall-thickness" class="input" type="number" min="1" max="100" step="1" value="20"><span>cm</span></span></label><button type="button" id="wall-grid" aria-pressed="true" title="Aimanter les angles à une grille de 5 cm">Grille 5 cm</button></span>` +
     `<span id="opening-options" class="plan-edit-options" hidden>${choices('Type d’ouverture', openings)}</span>` +
     `<span id="stair-options" class="plan-edit-options" hidden><span class="plan-edit-lead">Forme :</span>${choices('Forme de l’escalier', stairs)}</span>` +
     `<span id="roof-options" class="plan-edit-options" hidden><span class="plan-edit-lead">Un clic sur un pan place :</span>${choices('Un clic sur un pan place', roofs)}</span>` +

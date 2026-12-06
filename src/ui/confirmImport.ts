@@ -15,9 +15,9 @@ export function confirmImportReplacement(
         : '<p>Pour exporter la version actuelle, annulez puis sélectionnez ce projet.</p>'
     }<form method="dialog" class="dialog-actions">${
       onExport
-        ? '<button type="button" data-export class="text-button dialog-actions-start">Exporter la version actuelle</button>'
+        ? '<button type="button" data-export class="btn text-button dialog-actions-start" data-variant="ghost">Exporter la version actuelle</button>'
         : ''
-    }<button type="submit" value="cancel" class="text-button" autofocus>Annuler</button><button type="submit" value="replace" class="danger-button">Remplacer le projet</button></form>`;
+    }<button type="submit" value="cancel" class="btn text-button" data-variant="outline" autofocus>Annuler</button><button type="submit" value="replace" class="btn danger-button" data-variant="destructive">Remplacer le projet</button></form>`;
   document.body.append(dialog);
   dialog.querySelector('[data-export]')?.addEventListener('click', () => onExport?.());
   return new Promise((resolve) => {

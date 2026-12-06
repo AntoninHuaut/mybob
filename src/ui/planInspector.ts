@@ -103,7 +103,7 @@ function joinableNeighbor(level: Level, wall: Wall): Wall | undefined {
 /** Centimetres to the millimetre, as in furniture; the stored metres stay exact until edited. */
 const centimetres = (metres: number) => String(Number((metres * 100).toFixed(1)));
 const cmField = (name: string, label: string, metres: number, min = 0) =>
-  `<label>${label}<span class="plan-inspector-unit"><input name="${name}" type="number" min="${min}" step="1" value="${centimetres(metres)}"><span>cm</span></span></label>`;
+  `<label>${label}<span class="plan-inspector-unit"><input name="${name}" class="input" type="number" min="${min}" step="1" value="${centimetres(metres)}"><span>cm</span></span></label>`;
 const colorField = (name: string, label: string, value: string) =>
   `<label>${label}<input name="${name}" type="color" value="${value}"></label>`;
 const options = (entries: [string, string][], current: string) =>
@@ -117,7 +117,7 @@ const options = (entries: [string, string][], current: string) =>
 /** The one-button side changes an opening offers: where it swings, hangs or slides from. */
 function sideButtons(opening: Opening) {
   const button = (action: string, label: string) =>
-    `<button type="button" class="text-button" data-action="${action}">${label}</button>`;
+    `<button type="button" class="btn text-button" data-variant="ghost" data-size="sm" data-action="${action}">${label}</button>`;
   const buttons =
     opening.kind === 'door'
       ? button('swing', 'Ouvrir de l’autre côté du mur') +
@@ -178,7 +178,7 @@ export class PlanInspector {
     const key = `level:${level.id}`;
     if (key !== this.key) {
       this.key = key;
-      this.root.innerHTML = `<form class="plan-inspector-form"><h2>Niveau</h2><label>Nom<input name="levelName" type="text" maxlength="80" value="${escapeHtml(level.name)}"></label>${cmField('ceilingHeight', 'Hauteur sous plafond', level.ceilingHeight)}${cmField('elevation', 'Hauteur du sol', level.elevation, -1000)}<button type="button" class="plan-inspector-action" data-action="add-level">Ajouter un étage au-dessus de la maison</button>${this.host.onAddBasement ? '<button type="button" class="plan-inspector-action" data-action="add-basement">Ajouter un sous-sol</button>' : ''}<p role="alert" class="plan-inspector-error"></p><button type="button" class="text-button plan-inspector-danger" data-action="delete-level">Supprimer ce niveau</button><h3>Finitions de toute la maison</h3>${colorField('wallColor', 'Murs intérieurs', finishes.wallColor ?? DEFAULT_PLASTER_COLOR)}${colorField('floorTint', 'Teinte du parquet', finishes.floorTint ?? '#ffffff')}<label>Parquet<select name="floorFinish">${options(
+      this.root.innerHTML = `<form class="plan-inspector-form"><h2>Niveau</h2><label>Nom<input name="levelName" class="input" type="text" maxlength="80" value="${escapeHtml(level.name)}"></label>${cmField('ceilingHeight', 'Hauteur sous plafond', level.ceilingHeight)}${cmField('elevation', 'Hauteur du sol', level.elevation, -1000)}<button type="button" class="btn plan-inspector-action" data-variant="outline" data-size="sm" data-action="add-level">Ajouter un étage au-dessus de la maison</button>${this.host.onAddBasement ? '<button type="button" class="btn plan-inspector-action" data-variant="outline" data-size="sm" data-action="add-basement">Ajouter un sous-sol</button>' : ''}<p role="alert" class="plan-inspector-error"></p><button type="button" class="btn text-button plan-inspector-danger" data-variant="destructive-ghost" data-size="sm" data-action="delete-level">Supprimer ce niveau</button><h3>Finitions de toute la maison</h3>${colorField('wallColor', 'Murs intérieurs', finishes.wallColor ?? DEFAULT_PLASTER_COLOR)}${colorField('floorTint', 'Teinte du parquet', finishes.floorTint ?? '#ffffff')}<label>Parquet<select name="floorFinish" class="select" data-size="sm">${options(
         [
           ['', 'Chêne naturel'],
           ['blond-parquet', 'Parquet blond'],
@@ -266,13 +266,13 @@ export class PlanInspector {
       const neighbor = this.level ? joinableNeighbor(this.level, target.wall) : undefined;
       title = target.wall.exterior ? 'Mur extérieur' : 'Cloison';
       body =
-        `<label class="plan-inspector-check"><input name="exterior" type="checkbox"${target.wall.exterior ? ' checked' : ''}> Mur extérieur (façade)</label>` +
+        `<label class="plan-inspector-check"><input name="exterior" class="input" type="checkbox"${target.wall.exterior ? ' checked' : ''}> Mur extérieur (façade)</label>` +
         cmField('length', 'Longueur', wallLength(target.wall)) +
         cmField('thickness', 'Épaisseur', target.wall.thickness) +
-        `<label>Hauteur<span class="plan-inspector-unit"><input name="wallHeight" type="number" min="50" max="${centimetres(this.level?.ceilingHeight ?? 2.5)}" step="1" placeholder="${centimetres(this.level?.ceilingHeight ?? 2.5)}" value="${target.wall.height === undefined ? '' : centimetres(target.wall.height)}"><span>cm</span></span></label>` +
-        `<button type="button" class="text-button" data-action="split" title="Coupe le mur en deux au trait marqué sur le plan, pour en déplacer une partie.">Couper le mur au trait marqué</button>` +
+        `<label>Hauteur<span class="plan-inspector-unit"><input name="wallHeight" class="input" type="number" min="50" max="${centimetres(this.level?.ceilingHeight ?? 2.5)}" step="1" placeholder="${centimetres(this.level?.ceilingHeight ?? 2.5)}" value="${target.wall.height === undefined ? '' : centimetres(target.wall.height)}"><span>cm</span></span></label>` +
+        `<button type="button" class="btn text-button" data-variant="ghost" data-size="sm" data-action="split" title="Coupe le mur en deux au trait marqué sur le plan, pour en déplacer une partie.">Couper le mur au trait marqué</button>` +
         (neighbor && this.host.onJoin
-          ? `<button type="button" class="text-button" data-action="join" data-neighbor="${escapeHtml(neighbor.id)}" title="Réunit ce mur avec son prolongement aligné.">Réunir avec le mur voisin</button>`
+          ? `<button type="button" class="btn text-button" data-variant="ghost" data-size="sm" data-action="join" data-neighbor="${escapeHtml(neighbor.id)}" title="Réunit ce mur avec son prolongement aligné.">Réunir avec le mur voisin</button>`
           : '');
       remove = 'Supprimer le mur (Suppr)';
     } else if (target.kind === 'hatch') {
@@ -293,27 +293,27 @@ export class PlanInspector {
       const turn = stair.quarterTurn;
       title = 'Escalier';
       body =
-        `<label>Forme<select name="stairShape">${options(STAIR_SHAPES, turn?.kind ?? '')}</select></label>` +
+        `<label>Forme<select name="stairShape" class="select" data-size="sm">${options(STAIR_SHAPES, turn?.kind ?? '')}</select></label>` +
         (turn
-          ? `<label>Sens<select name="stairSide">${options(STAIR_SIDES, turn.side)}</select></label>` +
-            `<label>Tournant<select name="stairTurnAt">${options(STAIR_TURN_AT, turn.at)}</select></label>`
+          ? `<label>Sens<select name="stairSide" class="select" data-size="sm">${options(STAIR_SIDES, turn.side)}</select></label>` +
+            `<label>Tournant<select name="stairTurnAt" class="select" data-size="sm">${options(STAIR_TURN_AT, turn.at)}</select></label>`
           : '') +
         cmField('stairWidth', 'Largeur', stair.width) +
-        `<label>Marches<input name="steps" type="number" min="2" max="40" step="1" value="${stair.steps}"></label>` +
+        `<label>Marches<input name="steps" class="input" type="number" min="2" max="40" step="1" value="${stair.steps}"></label>` +
         `<p class="plan-inspector-value">Hauteur de marche <strong data-value="riser"></strong></p>` +
         // A straight flight's length sets its going; a turning one's follows its winders.
         (turn
           ? `<p class="plan-inspector-value">Longueur <strong data-value="run"></strong></p>`
           : cmField('stairLength', 'Longueur', stairWalkLength(stair))) +
-        `<div class="plan-inspector-actions"><button type="button" class="text-button" data-action="quarter">Tourner d’un quart de tour</button><button type="button" class="text-button" data-action="reverse">Monter dans l’autre sens</button></div>`;
+        `<div class="plan-inspector-actions"><button type="button" class="btn text-button" data-variant="ghost" data-size="sm" data-action="quarter">Tourner d’un quart de tour</button><button type="button" class="btn text-button" data-variant="ghost" data-size="sm" data-action="reverse">Monter dans l’autre sens</button></div>`;
       remove = 'Supprimer l’escalier (Suppr)';
     } else if (target.kind === 'room') {
       const { room } = target;
       title = 'Pièce';
       body =
-        `<label>Nom<input name="name" type="text" maxlength="80" value="${escapeHtml(room.name)}"></label>` +
-        `<label>Type<select name="kind">${options(Object.entries(ROOM_KINDS), room.kind)}</select></label>` +
-        `<label>Niveau du sol<span class="plan-inspector-unit"><input name="floorOffset" type="number" min="-100" max="0" step="1" value="${centimetres(room.floorOffset ?? 0)}"><span>cm</span></span></label>` +
+        `<label>Nom<input name="name" class="input" type="text" maxlength="80" value="${escapeHtml(room.name)}"></label>` +
+        `<label>Type<select name="kind" class="select" data-size="sm">${options(Object.entries(ROOM_KINDS), room.kind)}</select></label>` +
+        `<label>Niveau du sol<span class="plan-inspector-unit"><input name="floorOffset" class="input" type="number" min="-100" max="0" step="1" value="${centimetres(room.floorOffset ?? 0)}"><span>cm</span></span></label>` +
         // Filled by `refresh`: the lines change with the room's type and its ceiling.
         '<div class="plan-inspector-areas" data-areas></div>' +
         (room.planArea !== undefined
@@ -324,9 +324,9 @@ export class PlanInspector {
       const type = openingType(opening);
       title = OPENING_CATALOGUE[type].label;
       body =
-        `<label>Type<select name="type">${options(TYPE_OPTIONS, type)}</select></label>` +
+        `<label>Type<select name="type" class="select" data-size="sm">${options(TYPE_OPTIONS, type)}</select></label>` +
         (type === 'french-window'
-          ? `<label>Vantaux<select name="leaves">${options(
+          ? `<label>Vantaux<select name="leaves" class="select" data-size="sm">${options(
               [
                 ['1', 'Un vantail'],
                 ['2', 'Deux vantaux'],
@@ -340,7 +340,7 @@ export class PlanInspector {
           ? cmField('sill', 'Hauteur d’allège', opening.sill ?? 0)
           : '') +
         sideButtons(opening) +
-        `<label>Mesurer depuis<select name="reference">${options(
+        `<label>Mesurer depuis<select name="reference" class="select" data-size="sm">${options(
           [
             ['start', 'Le début du mur'],
             ['end', 'La fin du mur'],
@@ -352,7 +352,7 @@ export class PlanInspector {
     }
     return `<form class="plan-inspector-form"><h2>${escapeHtml(title)}</h2>${body}<p role="alert" class="plan-inspector-error"></p>${
       remove
-        ? `<button type="button" class="text-button" data-action="delete">${remove}</button>`
+        ? `<button type="button" class="btn text-button" data-variant="destructive-ghost" data-size="sm" data-action="delete">${remove}</button>`
         : ''
     }</form>`;
   }

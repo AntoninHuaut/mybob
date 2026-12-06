@@ -219,7 +219,7 @@ async function exportedTexts(t: TestContext, shown: Level) {
 test('a room without viewpoint offers no visit and says why', () => {
   const { viewpoint: _, ...strip } = room('comble', 'storage');
   const card = roomDetailHtml(strip, level([strip]), icon);
-  assert.match(card, /<button id="visit-room" class="visit-room" disabled>/);
+  assert.match(card, /<button id="visit-room" class="[^"]*\bvisit-room\b[^"]*"[^>]* disabled>/);
   assert.match(card, /Pas de visite : moins de 1,80 m de plafond partout/);
   const visited = room('sejour', 'living');
   assert.doesNotMatch(roomDetailHtml(visited, level([visited]), icon), /disabled/);

@@ -29,7 +29,7 @@ export function reportProgressHtml(done: number, total: number, seconds = 30): s
 }
 
 export function reportResultHtml(text: string): string {
-  return `<h2>Rapport prêt</h2><p>Copiez-le et envoyez-le à la personne qui vous a donné le lien. Il décrit l’ordinateur et la vitesse d’affichage, rien sur la maison.</p><pre id="report-text" class="report-text">${escapeHtml(text)}</pre><button type="button" class="primary-button" id="copy-report">Copier le rapport</button>`;
+  return `<h2>Rapport prêt</h2><p>Copiez-le et envoyez-le à la personne qui vous a donné le lien. Il décrit l’ordinateur et la vitesse d’affichage, rien sur la maison.</p><pre id="report-text" class="report-text">${escapeHtml(text)}</pre><button type="button" class="btn primary-button" id="copy-report">Copier le rapport</button>`;
 }
 
 /**

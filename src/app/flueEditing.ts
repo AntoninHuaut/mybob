@@ -175,11 +175,11 @@ export function syncFlueEditing() {
         )
           .map(
             ([field, { label, min, max }]) =>
-              `<label>${label}<span class="plan-inspector-unit"><input type="number" name="${field}" min="${min * 100}" max="${max * 100}" step="0.1" value="${cm(flue[field as FlueField])}"><span>cm</span></span></label>`,
+              `<label>${label}<span class="plan-inspector-unit"><input class="input" type="number" name="${field}" min="${min * 100}" max="${max * 100}" step="0.1" value="${cm(flue[field as FlueField])}"><span>cm</span></span></label>`,
           )
           .join(
             '',
-          )}<p role="alert" class="plan-inspector-error"></p><button type="button" class="text-button plan-inspector-danger">Supprimer le conduit (Suppr)</button></div>`
+          )}<p role="alert" class="plan-inspector-error"></p><button type="button" class="btn text-button plan-inspector-danger" data-variant="destructive-ghost" data-size="sm">Supprimer le conduit (Suppr)</button></div>`
       : '';
     if (flue) {
       for (const input of panel.querySelectorAll('input'))

@@ -290,7 +290,7 @@ function openMoveToRoom(id: string) {
       const buttons = walkable
         .map((room) => {
           const isCurrent = lvl.id === level.id && room.id === currentRoom?.id;
-          return `<button type="button" class="move-room" data-move-level="${esc(lvl.id)}" data-move-room="${esc(room.id)}"${isCurrent ? ' disabled title="Le meuble est déjà dans cette pièce"' : ''}>${esc(room.name)}${isCurrent ? ' (pièce actuelle)' : ''}</button>`;
+          return `<button type="button" class="btn move-room" data-variant="outline" data-move-level="${esc(lvl.id)}" data-move-room="${esc(room.id)}"${isCurrent ? ' disabled title="Le meuble est déjà dans cette pièce"' : ''}>${esc(room.name)}${isCurrent ? ' (pièce actuelle)' : ''}</button>`;
         })
         .join('');
       return `${heading}<div class="move-room-list" role="group" aria-label="Pièces de ${esc(lvl.name)}">${buttons}</div>`;
@@ -300,9 +300,9 @@ function openMoveToRoom(id: string) {
     'Déplacer le meuble',
     `<h2>Déplacer « ${esc(item.name)} » vers…</h2><p>Le meuble garde ses dimensions et prend la place libre de la pièce la plus proche de sa position actuelle. Un meuble lié emmène son ensemble. Vous pouvez aussi le glisser directement dans une autre pièce.</p>${
       partition
-        ? '<button type="button" id="flip-partition" class="move-room">Retourner contre l’autre face de la cloison</button>'
+        ? '<button type="button" id="flip-partition" class="btn move-room" data-variant="outline">Retourner contre l’autre face de la cloison</button>'
         : ''
-    }${roomsHtml ? `<div id="move-room-lists">${roomsHtml}</div>` : '<p>Cette maison ne décrit aucune pièce.</p>'}<p id="move-room-status" role="status"></p><div class="furniture-dialog-footer"><button type="button" id="cancel-move-room" class="text-button">Annuler</button></div>`,
+    }${roomsHtml ? `<div id="move-room-lists">${roomsHtml}</div>` : '<p>Cette maison ne décrit aucune pièce.</p>'}<p id="move-room-status" role="status"></p><div class="furniture-dialog-footer"><button type="button" id="cancel-move-room" class="btn text-button" data-variant="outline">Annuler</button></div>`,
   );
   el('#cancel-move-room').addEventListener('click', closeDialog);
   document.querySelector('#flip-partition')?.addEventListener('click', () => {
@@ -377,7 +377,7 @@ function openTableChairs() {
   if (!currentFurniture().some((item) => item.id === tableId && item.kind === 'table')) return;
   openDialog(
     'Chaises autour de la table',
-    `<h2>Installer des chaises</h2><p>Ajoutez des chaises orientées vers la table, réparties sur ses quatre côtés. Les meubles existants restent en place.</p><form id="table-chairs-form"><div class="furniture-field-grid two"><label class="furniture-field">Nombre de chaises<input name="count" type="number" min="1" max="16" step="1" value="8" required></label><label class="furniture-field">Écart à la table <span>cm</span><input name="gap" type="number" min="0" max="100" step="1" value="5" required></label><label class="furniture-field">Largeur d’une chaise <span>cm</span><input name="width" type="number" min="5" max="2000" step="0.1" value="45" required></label><label class="furniture-field">Profondeur d’une chaise <span>cm</span><input name="depth" type="number" min="5" max="2000" step="0.1" value="50" required></label></div><label><input name="linked" type="checkbox" checked> Lier les chaises à la table</label><p id="table-chairs-status" role="status"></p><div class="furniture-dialog-footer"><button type="button" id="cancel-table-chairs" class="text-button">Annuler</button><button type="submit" class="primary-button">Ajouter les chaises</button></div></form>`,
+    `<h2>Installer des chaises</h2><p>Ajoutez des chaises orientées vers la table, réparties sur ses quatre côtés. Les meubles existants restent en place.</p><form id="table-chairs-form"><div class="furniture-field-grid two"><label class="furniture-field">Nombre de chaises<input name="count" class="input" type="number" min="1" max="16" step="1" value="8" required></label><label class="furniture-field">Écart à la table <span>cm</span><input name="gap" class="input" type="number" min="0" max="100" step="1" value="5" required></label><label class="furniture-field">Largeur d’une chaise <span>cm</span><input name="width" class="input" type="number" min="5" max="2000" step="0.1" value="45" required></label><label class="furniture-field">Profondeur d’une chaise <span>cm</span><input name="depth" class="input" type="number" min="5" max="2000" step="0.1" value="50" required></label></div><label class="furniture-lock"><input name="linked" class="input" type="checkbox" checked> Lier les chaises à la table</label><p id="table-chairs-status" role="status"></p><div class="furniture-dialog-footer"><button type="button" id="cancel-table-chairs" class="btn text-button" data-variant="outline">Annuler</button><button type="submit" class="btn primary-button">Ajouter les chaises</button></div></form>`,
   );
   el('#cancel-table-chairs').addEventListener('click', closeDialog);
   el('#table-chairs-form').addEventListener('submit', (event) => {

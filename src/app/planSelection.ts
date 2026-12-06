@@ -349,7 +349,7 @@ export function wirePlanSelection() {
         .join(' et ');
       openDialog(
         'SUPPRIMER CE NIVEAU',
-        `<h2>Supprimer « ${escapeHtml(doomed.name)} » ?</h2><p>Ce niveau, ses murs, ses pièces${extra ? ` ainsi que ${extra}` : ''} seront supprimés. Vous pourrez revenir en arrière avec Annuler.</p><div class="dialog-actions"><button type="button" class="text-button" id="cancel-delete-level">Annuler</button><button type="button" class="danger-button" id="confirm-delete-level">Supprimer ce niveau</button></div>`,
+        `<h2>Supprimer « ${escapeHtml(doomed.name)} » ?</h2><p>Ce niveau, ses murs, ses pièces${extra ? ` ainsi que ${extra}` : ''} seront supprimés. Vous pourrez revenir en arrière avec Annuler.</p><div class="dialog-actions"><button type="button" class="btn text-button" data-variant="outline" id="cancel-delete-level">Annuler</button><button type="button" class="btn danger-button" data-variant="destructive" id="confirm-delete-level">Supprimer ce niveau</button></div>`,
       );
       el('#cancel-delete-level').addEventListener('click', closeDialog);
       el('#confirm-delete-level').addEventListener('click', () => {

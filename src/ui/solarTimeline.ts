@@ -1,5 +1,6 @@
 import type { SolarSettings } from '../model/types';
 import { localDateTimeToInstant } from '../scene/solar';
+import { syncRangeProgress } from './rangeSync';
 import { solarDay, solarLocalDate, solarLocalTime, type SolarDay } from './solarDay';
 
 /** Compact scene controls; native inputs stay mounted while the slider moves. */
@@ -26,9 +27,9 @@ export class SolarTimeline {
     this.element.hidden = true;
     this.element.innerHTML = `<summary>Soleil <span data-solar-timeline-time></span></summary>
       <div class="solar-timeline-body">
-        <div class="solar-timeline-date-row"><label>Date sur place<input type="date" min="0001-01-01" max="9999-12-30" data-solar-timeline-date></label><button type="button" data-solar-season="summer">Été</button><button type="button" data-solar-season="winter">Hiver</button><button type="button" data-solar-timeline-settings aria-label="Localisation et orientation du soleil" title="Localisation et orientation">Réglages</button></div>
-        <label class="solar-timeline-slider">Heure sur place<input type="range" min="0" step="1" data-solar-timeline-slider></label>
-        <div class="solar-timeline-play-row"><button type="button" data-solar-timeline-play aria-pressed="false" title="Dérouler la journée en 12 secondes">Animer la journée</button></div>
+        <div class="solar-timeline-date-row"><label>Date sur place<input type="date" class="input" min="0001-01-01" max="9999-12-30" data-solar-timeline-date></label><button type="button" class="btn" data-variant="outline" data-size="sm" data-solar-season="summer">Été</button><button type="button" class="btn" data-variant="outline" data-size="sm" data-solar-season="winter">Hiver</button><button type="button" class="btn" data-variant="outline" data-size="sm" data-solar-timeline-settings aria-label="Localisation et orientation du soleil" title="Localisation et orientation">Réglages</button></div>
+        <label class="solar-timeline-slider">Heure sur place<input type="range" class="input" min="0" step="1" data-solar-timeline-slider></label>
+        <div class="solar-timeline-play-row"><button type="button" class="btn" data-variant="outline" data-size="sm" data-solar-timeline-play aria-pressed="false" title="Dérouler la journée en 12 secondes">Animer la journée</button></div>
         <p data-solar-timeline-day></p><p class="solar-timeline-note">Lever / coucher approximatifs · Plan : éclairage neutre</p>
         <p class="solar-timeline-status" data-solar-timeline-status role="status"></p>
       </div>`;
@@ -97,6 +98,7 @@ export class SolarTimeline {
     const slider = this.control<HTMLInputElement>('[data-solar-timeline-slider]');
     slider.max = String(Math.ceil((day.end.getTime() - day.start.getTime()) / 60000) - 1);
     slider.value = String(Math.floor((instant.getTime() - day.start.getTime()) / 60000));
+    syncRangeProgress(slider);
     slider.setAttribute('aria-valuetext', `${clock}, ${zone}`);
     this.control('[data-solar-timeline-day]').textContent =
       day.state === 'polar-day'

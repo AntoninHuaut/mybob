@@ -15,7 +15,7 @@ export function surfaceField(name: string, label: string, value?: FurnitureSurfa
         `<option value="${surface}"${surface === value ? ' selected' : ''}>${LABELS[surface]}</option>`,
     ),
   ];
-  return `<label class="furniture-field">${label}<select name="${name}">${options.join('')}</select></label>`;
+  return `<label class="furniture-field">${label}<select name="${name}" class="select">${options.join('')}</select></label>`;
 }
 
 /** The form value as a surface, or undefined for plain matte and unknown values. */

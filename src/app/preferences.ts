@@ -18,6 +18,7 @@ import { QUALITIES, qualitySeed, type Quality } from '../scene/adaptiveResolutio
 import { engineInfo, gpuName, type DiagnosticEngine } from '../scene/diagnostics';
 import { gpuClass } from '../scene/deviceProfile';
 import { number } from '../ui/format';
+import { syncRangeProgress } from '../ui/rangeSync';
 import { el } from './dom';
 import { app } from './state';
 
@@ -165,8 +166,12 @@ export function applyNavigationPreferences() {
 }
 
 export function updateNavigationPreferences(save = true) {
-  const speed = Number(el<HTMLInputElement>('#walk-speed').value);
-  const sensitivity = Number(el<HTMLInputElement>('#look-sensitivity').value);
+  const speedInput = el<HTMLInputElement>('#walk-speed');
+  const sensitivityInput = el<HTMLInputElement>('#look-sensitivity');
+  const speed = Number(speedInput.value);
+  const sensitivity = Number(sensitivityInput.value);
+  syncRangeProgress(speedInput);
+  syncRangeProgress(sensitivityInput);
   app.viewer.setWalkSpeed(speed);
   app.viewer.setLookSensitivity(sensitivity / 100);
   el('#walk-speed-value').textContent = `${number(speed)} m/s`;
