@@ -1,6 +1,7 @@
 import { userMessage } from '../errorMessage';
 import { pointInPolygon } from '../model/geometry';
 import { escapeHtml as esc } from '../ui/format';
+import { furnitureContextButtonClass } from '../ui/appTemplate';
 import { FurnitureLayer, type FurnitureOverlays } from '../furniture/layer';
 import type { FurnitureViewState } from '../furniture/viewState';
 import { FurniturePanel } from '../furniture/panel';
@@ -712,11 +713,14 @@ export function clearProjectHistories(projectId: string) {
 export function wireFurnitureToolbar() {
   const groupCount = document.createElement('span');
   groupCount.id = 'furniture-group-count';
+  groupCount.className =
+    'shrink-0 rounded-[var(--radius-pill)] bg-[var(--surface-soft)] px-[7px] py-[3px] text-[11px] font-semibold text-[var(--green)]';
   groupCount.hidden = true;
   el('#furniture-context-name').insertAdjacentElement('afterend', groupCount);
   const chairsButton = document.createElement('button');
   chairsButton.id = 'table-chairs';
   chairsButton.type = 'button';
+  chairsButton.className = furnitureContextButtonClass;
   chairsButton.hidden = true;
   chairsButton.textContent = 'Chaises';
   chairsButton.title = 'Ajouter des chaises autour de la table';

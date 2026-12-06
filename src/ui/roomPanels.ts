@@ -169,7 +169,10 @@ export function sceneLabelsHtml(level: Level, selectedId: string | undefined): s
     .join('');
   // The foot of each flight's walking line, shown in Plan only.
   const stairs = (level.stairs ?? [])
-    .map((s) => `<span class="stair-mark" data-stair-mark="${esc(s.id)}" hidden>${STAIR_UP}</span>`)
+    .map(
+      (s) =>
+        `<span class="stair-mark absolute -translate-x-1/2 -translate-y-1/2 rounded-[var(--radius-xs)] bg-[var(--surface-floating)] px-[5px] py-px text-[11px] font-semibold whitespace-nowrap text-[var(--ink)]" data-stair-mark="${esc(s.id)}" hidden>${STAIR_UP}</span>`,
+    )
     .join('');
   return rooms + stairs;
 }

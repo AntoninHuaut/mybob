@@ -52,24 +52,6 @@ dialog p {
   :root {
     --sidebar-panel-width: 292px;
   }
-  .view-heading {
-    max-width: 220px;
-  }
-  .view-switch button {
-    padding-inline: 10px;
-  }
-}
-@media (max-width: 1050px) {
-  .view-heading {
-    display: none;
-  }
-  .viewport-top {
-    justify-content: center;
-    right: 82px;
-  }
-  .scale-note {
-    display: none;
-  }
 }
 @media (max-width: 900px) {
   .text-button {
@@ -102,43 +84,11 @@ dialog p {
     background: var(--backdrop);
     backdrop-filter: blur(2px);
   }
-  .viewport-top {
-    left: 12px;
-    right: 66px;
-    top: 13px;
-  }
-  .view-controls {
-    width: min(100%, 440px);
-  }
-  .view-switch {
-    width: 100%;
-    max-width: 440px;
-    gap: 2px;
-    padding: 3px;
-  }
-  .view-switch button {
-    flex: 1;
-    min-height: 40px;
-    padding: 8px;
-    font-size: 13px;
-    gap: 4px;
-  }
-  .view-switch button > svg {
-    display: none;
-  }
   .navigation-panel {
     top: 64px;
     right: 12px;
     max-width: calc(100% - 24px);
     max-height: calc(100% - 130px);
-  }
-  .furniture-context-toolbar {
-    max-width: calc(100% - 24px);
-  }
-  .floating-tools {
-    top: 13px;
-    right: 11px;
-    padding: 4px;
   }
   .plan-edit-stack {
     top: 66px;
@@ -150,50 +100,14 @@ dialog p {
   .viewport:has(#floor-navigation:not([hidden])) .plan-edit-stack {
     top: 108px;
   }
-  .plan-edit-bar {
-    padding: 4px;
-  }
   .plan-edit-bar > button {
     min-width: 34px;
     min-height: 36px;
     padding: 4px;
   }
-  .plan-hint {
-    font-size: 12px;
-  }
   .plan-edit-bar kbd,
   .plan-edit-bar > button > .plan-edit-label {
     display: none;
-  }
-  .tool-button {
-    width: 40px;
-    height: 40px;
-  }
-  .orientation {
-    display: none;
-  }
-  .mini-card {
-    bottom: 78px;
-    right: 72px;
-    width: 140px;
-    padding: 9px;
-  }
-  .mini-heading > span {
-    font-size: 9px;
-  }
-  .minimap-svg {
-    max-height: 111px;
-  }
-  .mini-caption {
-    font-size: 10px;
-  }
-  .bottom-controls {
-    padding: 9px 12px;
-    min-height: 51px;
-  }
-  .control-hint {
-    font-size: 10px;
-    gap: 6px;
   }
   .scene-label {
     padding: 4px 6px;
@@ -204,24 +118,6 @@ dialog p {
   .scene-label > small {
     font-size: 9px;
   }
-  .measure-instructions {
-    left: 12px;
-    right: 12px;
-    bottom: 79px;
-    transform: none;
-    max-width: none;
-    font-size: 12px;
-  }
-  .resume-walk {
-    font-size: 12px;
-    bottom: 80px;
-  }
-  .walk-start {
-    padding: 22px;
-  }
-  .walk-start h2 {
-    font-size: 22px;
-  }
   dialog {
     padding: 21px;
   }
@@ -229,53 +125,17 @@ dialog p {
     font-size: 24px;
   }
 }
-@media (max-width: 480px) {
-  #furniture-context-name {
-    display: none;
-  }
-  .furniture-context-toolbar {
-    gap: 3px;
-    padding: 4px;
-  }
-}
 @media (max-height: 600px) {
   .plan-edit-stack {
     top: 79px;
   }
-  .mini-card {
-    display: none;
-  }
   .viewport:has(.solar-timeline:not([hidden])) .orientation {
     display: none;
   }
-  /* Keep tooltips visible (no overflow-y clipping) by compacting tool buttons on short screens. */
-  .floating-tools {
-    top: 76px;
-    gap: 1px;
-    padding: 3px;
-  }
-  .tool-button {
-    flex-shrink: 0;
-    width: 34px;
-    height: 30px;
-  }
-  .tool-button > svg {
-    width: 17px;
-  }
-  .tool-divider {
-    margin: 2px 0;
-  }
 }
 @media (max-width: 760px) and (max-height: 600px) {
-  .floating-tools {
-    top: 13px;
-  }
   .plan-edit-stack {
     top: 60px;
-  }
-  .tool-button {
-    width: 34px;
-    height: 30px;
   }
 }
 /* Beside an open sidebar, the tool names stay and their keys move to the tooltips. */

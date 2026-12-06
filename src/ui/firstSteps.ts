@@ -7,13 +7,13 @@ import { icon } from './icons';
  */
 export function startCardHtml(): string {
   return `
-  <aside class="start-card" id="start-card" aria-labelledby="start-card-title" hidden>
-    <div class="start-card-heading"><span class="eyebrow">PREMIERS PAS</span><button type="button" id="close-start-card" class="icon-button" aria-label="Masquer les premiers pas">${icon('close', 16)}</button></div>
-    <h2 id="start-card-title">Trois gestes pour commencer.</h2>
-    <div class="start-card-actions">
-      <button type="button" data-start-action="orbit">${icon('cube', 19)}<span><strong>Tourner autour de la maison</strong><small>Glissez avec le bouton gauche, ou cliquez ici.</small></span></button>
-      <button type="button" data-start-action="plan">${icon('plan', 19)}<span><strong>Voir le plan</strong><small>Les pièces, à l’échelle.</small></span></button>
-      <button type="button" data-start-action="walk">${icon('walk', 19)}<span><strong>Entrer dans la visite</strong><small>ZQSD pour marcher, souris pour regarder.</small></span></button>
+  <aside class="start-card absolute left-[22px] top-[132px] z-[6] w-[min(320px,calc(100%-44px))] rounded-[var(--radius-md)] border border-[var(--line)] bg-[var(--surface-floating)] pt-[15px] pr-4 pb-4 pl-4 shadow-[var(--shadow-md)] backdrop-blur-[10px] max-[760px]:top-auto max-[760px]:bottom-[62px] max-[760px]:left-3 max-[760px]:right-3 max-[760px]:w-auto [@media(max-height:600px)]:hidden" id="start-card" aria-labelledby="start-card-title" hidden>
+    <div class="start-card-heading flex items-start justify-between gap-2.5"><span class="eyebrow">PREMIERS PAS</span><button type="button" id="close-start-card" class="icon-button" aria-label="Masquer les premiers pas">${icon('close', 16)}</button></div>
+    <h2 id="start-card-title" class="mb-[13px] mt-1 text-[17px] leading-[1.3] text-[var(--ink)]">Trois gestes pour commencer.</h2>
+    <div class="start-card-actions grid gap-2">
+      <button type="button" data-start-action="orbit" class="flex w-full items-start gap-[11px] rounded-[var(--radius-sm)] border border-[var(--field-border)] bg-[var(--surface)] px-[11px] py-2.5 text-left text-[var(--ink)] hover:border-[var(--field-border-hover)] hover:bg-[var(--surface-soft)] [&>svg]:mt-0.5 [&>svg]:shrink-0 [&>svg]:text-[var(--green)]">${icon('cube', 19)}<span><strong class="block text-[13px] font-semibold">Tourner autour de la maison</strong><small class="mt-[3px] block text-[11.5px] leading-[1.45] text-[var(--muted-foreground)]">Glissez avec le bouton gauche, ou cliquez ici.</small></span></button>
+      <button type="button" data-start-action="plan" class="flex w-full items-start gap-[11px] rounded-[var(--radius-sm)] border border-[var(--field-border)] bg-[var(--surface)] px-[11px] py-2.5 text-left text-[var(--ink)] hover:border-[var(--field-border-hover)] hover:bg-[var(--surface-soft)] [&>svg]:mt-0.5 [&>svg]:shrink-0 [&>svg]:text-[var(--green)]">${icon('plan', 19)}<span><strong class="block text-[13px] font-semibold">Voir le plan</strong><small class="mt-[3px] block text-[11.5px] leading-[1.45] text-[var(--muted-foreground)]">Les pièces, à l’échelle.</small></span></button>
+      <button type="button" data-start-action="walk" class="flex w-full items-start gap-[11px] rounded-[var(--radius-sm)] border border-[var(--field-border)] bg-[var(--surface)] px-[11px] py-2.5 text-left text-[var(--ink)] hover:border-[var(--field-border-hover)] hover:bg-[var(--surface-soft)] [&>svg]:mt-0.5 [&>svg]:shrink-0 [&>svg]:text-[var(--green)]">${icon('walk', 19)}<span><strong class="block text-[13px] font-semibold">Entrer dans la visite</strong><small class="mt-[3px] block text-[11.5px] leading-[1.45] text-[var(--muted-foreground)]">ZQSD pour marcher, souris pour regarder.</small></span></button>
     </div>
   </aside>`;
 }

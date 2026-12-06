@@ -30,7 +30,29 @@ const ROOF_PLACES: [RoofPlace, string][] = [
 ];
 
 const choices = (label: string, buttons: string) =>
-  `<span class="plan-wall-types" role="group" aria-label="${label}">${buttons}</span>`;
+  `<span class="plan-wall-types inline-flex max-w-full flex-wrap gap-0.5" role="group" aria-label="${label}">${buttons}</span>`;
+
+/**
+ * Dressing of the plan/exterior edit bars, shared with `appTemplate.ts`; the bars' buttons
+ * keep their scene.css rules because the compact mode must keep overriding them.
+ */
+export const planEditBarClass =
+  'plan-edit-bar pointer-events-auto flex max-w-full flex-none items-center gap-[3px] overflow-x-auto rounded-[var(--radius-md)] border border-[var(--line)] bg-[rgb(255,255,255,0.95)] p-1 shadow-[var(--shadow-sm)] backdrop-blur-[10px] [scrollbar-width:thin]';
+
+/** An options group of the second row: it wraps instead of scrolling, without the bar's border. */
+const toolOptionsGroupClass =
+  'plan-edit-options inline-flex grow basis-auto min-w-0 max-w-full flex-wrap items-center gap-[3px]';
+
+/** The row as wide as the bar, wrapping rather than scrolling (`ui/editBarFit.ts`). */
+const toolOptionsRowClass =
+  'plan-edit-bar plan-tool-options pointer-events-auto flex max-w-full flex-none items-center gap-[3px] overflow-x-visible rounded-[var(--radius-md)] border border-[var(--line)] bg-[rgb(255,255,255,0.95)] p-1 shadow-[var(--shadow-sm)] backdrop-blur-[10px] self-stretch flex-wrap [scrollbar-width:thin]';
+
+/** The option fields' dressing, migrated from scene.css. */
+const toolOptionsLabelClass =
+  'inline-flex items-center gap-[5px] whitespace-nowrap text-[13px] text-[var(--ink)]';
+const toolOptionsLeadClass =
+  'plan-edit-lead whitespace-nowrap pl-1.5 pr-1 text-[13px] text-[var(--muted-foreground)]';
+const toolOptionsUnitClass = 'plan-edit-unit inline-flex items-center gap-1';
 
 /** The second row's markup, one group per tool that has something to choose. */
 export function toolOptionsHtml(): string {
@@ -51,11 +73,11 @@ export function toolOptionsHtml(): string {
       `<button type="button" data-roof-place="${place}" aria-pressed="false">${label}</button>`,
   ).join('');
   return (
-    `<div id="plan-tool-options" class="plan-edit-bar plan-tool-options" role="toolbar" aria-label="Options de l’outil" hidden>` +
-    `<span id="wall-options" class="plan-edit-options" hidden>${walls}<label>Épaisseur <span class="plan-edit-unit"><input id="wall-thickness" class="input" type="number" min="1" max="100" step="1" value="20"><span>cm</span></span></label><button type="button" id="wall-grid" aria-pressed="true" title="Aimanter les angles à une grille de 5 cm">Grille 5 cm</button></span>` +
-    `<span id="opening-options" class="plan-edit-options" hidden>${choices('Type d’ouverture', openings)}</span>` +
-    `<span id="stair-options" class="plan-edit-options" hidden><span class="plan-edit-lead">Forme :</span>${choices('Forme de l’escalier', stairs)}</span>` +
-    `<span id="roof-options" class="plan-edit-options" hidden><span class="plan-edit-lead">Un clic sur un pan place :</span>${choices('Un clic sur un pan place', roofs)}</span>` +
+    `<div id="plan-tool-options" class="${toolOptionsRowClass}" role="toolbar" aria-label="Options de l’outil" hidden>` +
+    `<span id="wall-options" class="${toolOptionsGroupClass}" hidden>${walls}<label class="${toolOptionsLabelClass}">Épaisseur <span class="${toolOptionsUnitClass}"><input id="wall-thickness" class="input" type="number" min="1" max="100" step="1" value="20"><span>cm</span></span></label><button type="button" id="wall-grid" aria-pressed="true" title="Aimanter les angles à une grille de 5 cm">Grille 5 cm</button></span>` +
+    `<span id="opening-options" class="${toolOptionsGroupClass}" hidden>${choices('Type d’ouverture', openings)}</span>` +
+    `<span id="stair-options" class="${toolOptionsGroupClass}" hidden><span class="${toolOptionsLeadClass}">Forme :</span>${choices('Forme de l’escalier', stairs)}</span>` +
+    `<span id="roof-options" class="${toolOptionsGroupClass}" hidden><span class="${toolOptionsLeadClass}">Un clic sur un pan place :</span>${choices('Un clic sur un pan place', roofs)}</span>` +
     `</div>`
   );
 }
