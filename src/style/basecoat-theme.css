@@ -1,0 +1,532 @@
+/* MyBob design tokens mapped onto Basecoat UI (shadcn/ui tokens) and component extensions. */
+@theme {
+  --font-sans: system-ui, -apple-system, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+:root {
+  /* Basecoat / shadcn semantic palette */
+  --radius: 0.625rem;
+  --background: #f7f6f1;
+  --foreground: #20312e;
+  --card: #ffffff;
+  --card-foreground: #20312e;
+  --popover: #ffffff;
+  --popover-foreground: #20312e;
+  --primary: #2f5e52;
+  --primary-foreground: #ffffff;
+  --secondary: #eef2ee;
+  --secondary-foreground: #20312e;
+  --muted: #eef2ee;
+  --muted-foreground: #53665e;
+  --accent: #e3ebe6;
+  --accent-foreground: #2f5e52;
+  --destructive: #9b3727;
+  --border: #d6ded9;
+  --input: #c5d1ca;
+  --ring: #37695c;
+  --sidebar: #f7f6f1;
+  --sidebar-foreground: #20312e;
+  --sidebar-primary: #2f5e52;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #e3ebe6;
+  --sidebar-accent-foreground: #2f5e52;
+  --sidebar-border: #d6ded9;
+  --sidebar-ring: #37695c;
+  --chevron-down-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2353665e' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  --chevron-down-icon-50: var(--chevron-down-icon);
+  --check-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5 10 17.5 19 7'/%3E%3C/svg%3E");
+
+  /* App aliases referencing Basecoat tokens as single source of truth */
+  --ink: var(--foreground);
+  --chalk: var(--background);
+  --paper: var(--background);
+  --surface: var(--card);
+  --surface-floating: rgb(255 255 255 / 95%);
+  --surface-subtle: #f4f6f4;
+  --surface-soft: var(--muted);
+  --surface-hover: var(--accent);
+  --green: var(--primary);
+  --green-dark: #23493f;
+  --green-soft: #dce8e2;
+  --coral: #c85a3e;
+  --danger: var(--destructive);
+  --danger-dark: #7d291c;
+  --danger-soft: #fbeee9;
+  --danger-border: #e4c2b8;
+  --warning: #875b22;
+  --warning-soft: #f9f1e2;
+  --warning-border: #e5d2ae;
+  --success: var(--primary);
+  --success-soft: #e6f0ec;
+  --success-border: #aac7bc;
+  --line: var(--border);
+  --field-border: var(--input);
+  --field-border-hover: #8ea99d;
+  --focus-ring: var(--ring);
+  --focus-ring-soft: rgb(55 105 92 / 18%);
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 12px;
+  --radius-pill: 999px;
+  --shadow-sm: 0 2px 10px rgb(32 49 46 / 8%);
+  --shadow-md: 0 10px 28px rgb(32 49 46 / 14%);
+  --shadow-lg: 0 20px 64px rgb(32 49 46 / 22%);
+  --backdrop: rgb(32 49 46 / 44%);
+  --control-height-sm: 34px;
+  --control-height: 38px;
+  --sidebar-panel-width: 304px;
+  --header: 56px;
+
+  font-family: var(--font-sans);
+  font-synthesis: none;
+  font-weight: 400;
+  font-size: 14px;
+  color: var(--foreground);
+  background: var(--background);
+}
+
+@layer components {
+  .btn {
+    cursor: pointer;
+    border-radius: var(--radius-sm);
+    font-size: 13px;
+  }
+
+  .btn:not([data-variant]),
+  .btn[data-variant='primary'] {
+    background-color: var(--primary);
+    color: var(--primary-foreground);
+  }
+  .btn:not([data-variant]):hover:not(:disabled),
+  .btn[data-variant='primary']:hover:not(:disabled) {
+    background-color: var(--green-dark);
+    color: var(--primary-foreground);
+  }
+
+  .btn[data-variant='outline'] {
+    border-color: var(--input);
+    background-color: var(--card);
+    color: var(--foreground);
+    box-shadow: none;
+  }
+  .btn[data-variant='outline']:hover:not(:disabled) {
+    border-color: var(--field-border-hover);
+    background-color: var(--muted);
+    color: var(--primary);
+  }
+
+  .btn[data-variant='ghost'] {
+    color: var(--foreground);
+  }
+  .btn[data-variant='ghost']:hover:not(:disabled) {
+    background-color: var(--muted);
+    color: var(--primary);
+  }
+
+  .btn[data-variant='destructive'] {
+    background-color: var(--destructive);
+    color: var(--primary-foreground);
+  }
+  .btn[data-variant='destructive']:hover:not(:disabled) {
+    background-color: var(--danger-dark);
+    color: var(--primary-foreground);
+  }
+
+  .btn[data-variant='destructive-ghost'] {
+    background-color: transparent;
+    color: var(--destructive);
+  }
+  .btn[data-variant='destructive-ghost']:hover:not(:disabled) {
+    background-color: var(--danger-soft);
+    color: var(--danger-dark);
+  }
+
+  .btn[data-size='sm'] {
+    height: var(--control-height-sm);
+    min-height: var(--control-height-sm);
+    padding: 0 10px;
+    border-radius: var(--radius-sm);
+  }
+
+  .btn[data-size='icon-sm'] {
+    width: var(--control-height-sm);
+    height: var(--control-height-sm);
+    min-width: var(--control-height-sm);
+    min-height: var(--control-height-sm);
+    border-radius: var(--radius-sm);
+  }
+
+  /* Layout-specific button modifiers owned in the component layer so they compose with .btn. */
+  .visit-room.btn {
+    width: 100%;
+    justify-content: space-between;
+    text-align: left;
+    padding-inline: 11px;
+  }
+  .move-room.btn {
+    width: 100%;
+    min-height: 40px;
+    justify-content: flex-start;
+    text-align: left;
+    padding: 9px 14px;
+    font-size: 13.5px;
+  }
+  .furniture-add.btn,
+  .walk-start .primary-button.btn,
+  .plan-inspector-sticky .primary-button.btn {
+    width: 100%;
+  }
+  .dressing-add-run.btn {
+    border-style: dashed;
+    color: var(--primary);
+    margin-top: 10px;
+  }
+  .furniture-locked-banner .btn {
+    flex-shrink: 0;
+    border-color: var(--warning-border);
+    color: var(--warning);
+    font-size: 12px;
+  }
+  .solar-timeline .btn {
+    height: 30px;
+    min-height: 30px;
+    padding: 0 8px;
+    font-size: 12px;
+  }
+  .solar-timeline-play-row .btn {
+    flex: 1;
+  }
+  .solar-timeline-play-row .btn[aria-pressed='true'] {
+    border-color: transparent;
+    background-color: var(--primary);
+    color: var(--primary-foreground);
+  }
+  .solar-timeline-play-row .btn[aria-pressed='true']:hover {
+    background-color: var(--green-dark);
+    color: var(--primary-foreground);
+  }
+  .furniture-history .btn {
+    width: 30px;
+    height: 30px;
+    min-width: 30px;
+    min-height: 30px;
+  }
+  .variant-actions .btn {
+    height: 30px;
+    min-height: 30px;
+    padding: 0 9px;
+    font-size: 12px;
+  }
+  .arrangement-panel .btn {
+    min-height: 32px;
+    height: auto;
+    padding: 6px 9px;
+    font-size: 12px;
+  }
+  .plan-inspector-form .btn[data-variant='destructive-ghost'] {
+    justify-self: start;
+    padding-inline: 8px;
+  }
+  .kitchen-slot-actions .btn {
+    height: 30px;
+    min-height: 30px;
+    padding: 0 8px;
+    font-size: 12px;
+  }
+  .dressing-remove-run.btn {
+    width: 30px;
+    height: var(--control-height);
+    min-width: 30px;
+    min-height: var(--control-height);
+    padding: 0;
+  }
+
+  /* Surface fields: white card fill against chalk background, Basecoat focus rings. */
+  .input:not([type='checkbox']):not([type='range']):not([type='color']),
+  select.select {
+    background-color: var(--card);
+    border-color: var(--input);
+    border-radius: var(--radius-sm);
+    color: var(--foreground);
+    box-shadow: none;
+  }
+  .input:not([type='checkbox']):not([type='range']):not([type='color']):hover:not(:disabled) {
+    border-color: var(--field-border-hover);
+  }
+  .input:not([type='checkbox']):not([type='range']):not([type='color']):disabled {
+    background-color: var(--muted);
+    color: var(--muted-foreground);
+    cursor: default;
+  }
+  .furniture-field input[type='number'].input {
+    padding-right: 36px;
+    appearance: textfield;
+    -moz-appearance: textfield;
+  }
+  .furniture-tv-fields .furniture-field input[type='number'].input {
+    padding-right: 61px;
+  }
+  .solar-unit input.input {
+    padding-right: 30px;
+  }
+  .plan-edit-options input.input {
+    width: 62px;
+    height: 32px;
+    padding: 4px 6px;
+  }
+  .solar-timeline input[type='date'].input {
+    height: 30px;
+    min-height: 30px;
+    padding: 4px 7px;
+    font-size: 12px;
+  }
+  .plan-inspector-form .input:not([type='checkbox']):not([type='color']),
+  .plan-inspector-form select.select {
+    height: var(--control-height-sm);
+    min-height: var(--control-height-sm);
+    font-size: 13px;
+  }
+
+  .input[type='checkbox'] {
+    background-color: var(--card);
+    cursor: pointer;
+  }
+  .input[type='checkbox']:hover:not(:disabled) {
+    border-color: var(--field-border-hover);
+  }
+  .input[type='checkbox']:checked {
+    background-color: var(--primary);
+    border-color: var(--primary);
+  }
+
+  .input[type='range'] {
+    cursor: pointer;
+  }
+
+  /* Unified Basecoat native select + customizable base-select popover matching .dropdown-menu. */
+  select.select {
+    --select-bg: var(--card);
+    background-color: var(--select-bg);
+    background-image: var(--chevron-down-icon);
+    background-repeat: no-repeat;
+    background-position: right 9px center;
+    background-size: 12px 12px;
+    padding: 5px 30px 5px 10px;
+    min-height: var(--control-height-sm);
+    font-size: 13px;
+    cursor: pointer;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  select.select[data-size='sm'] {
+    height: var(--control-height-sm);
+    min-height: var(--control-height-sm);
+  }
+  select.select:hover:not(:disabled) {
+    --select-bg: var(--muted);
+    border-color: var(--field-border-hover);
+  }
+  select.select:disabled {
+    --select-bg: var(--muted);
+    color: var(--muted-foreground);
+    cursor: default;
+  }
+
+  /* Full-width selects inside forms and panels (header #quality stays content-sized). */
+  .navigation-settings-body select.select,
+  .variants-panel select.select,
+  .arrangement-panel select.select,
+  .furniture-field select.select,
+  .dialog-form select.select,
+  .solar-form select.select,
+  .plan-inspector-form select.select {
+    width: 100%;
+  }
+
+  /* Project header select sits inside .header-select-wrap which owns border, house icon & focus ring. */
+  .header-select-wrap select.select {
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    border: 0;
+    border-radius: 0;
+    background-color: transparent;
+    padding: 0 30px 0 30px;
+    font-weight: 500;
+    box-shadow: none;
+  }
+  .header-select-wrap select.select:focus-visible {
+    outline: none;
+    border-color: transparent;
+    box-shadow: none;
+    --tw-ring-shadow: 0 0 #0000;
+  }
+  .header-select-wrap:hover select.select {
+    --select-bg: var(--muted);
+  }
+
+  @supports (appearance: base-select) {
+    select.select,
+    select,
+    ::picker(select) {
+      appearance: base-select;
+    }
+    select.select,
+    select {
+      position: relative;
+      align-items: center;
+      background-image: none;
+    }
+    select.select::picker-icon,
+    select::picker-icon {
+      position: absolute;
+      inset: 0 0 0 auto;
+      width: 30px;
+      margin: 0;
+      content: '';
+      background-image:
+        var(--chevron-down-icon),
+        linear-gradient(to right, transparent, var(--select-bg, var(--card)) 8px);
+      background-repeat: no-repeat;
+      background-position:
+        right 9px center,
+        right 0 center;
+      background-size:
+        12px 12px,
+        100% 100%;
+      pointer-events: none;
+    }
+    ::picker(select) {
+      margin-block: 6px;
+      min-width: anchor-size(width);
+      max-height: min(320px, 50dvh);
+      overflow-y: auto;
+      padding: 4px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      background: var(--popover);
+      color: var(--popover-foreground);
+      box-shadow: var(--shadow-md);
+      scrollbar-width: thin;
+      scrollbar-color: var(--input) transparent;
+    }
+    select option {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 10px;
+      border-radius: var(--radius-sm);
+      color: var(--popover-foreground);
+      font-size: 13px;
+      font-weight: 400;
+      line-height: 1.35;
+      cursor: pointer;
+      transition:
+        background-color 0.12s,
+        color 0.12s;
+    }
+    select option::checkmark {
+      display: none;
+    }
+    select option:hover:not(:disabled),
+    select option:focus-visible {
+      outline: none;
+      background: var(--muted);
+    }
+    select option:checked,
+    select option:checked:hover,
+    select option:checked:focus-visible {
+      outline: none;
+      background: var(--accent);
+      color: var(--accent-foreground);
+      font-weight: 600;
+    }
+    select option:disabled {
+      color: var(--muted-foreground);
+      opacity: 0.6;
+      cursor: default;
+    }
+    select optgroup + optgroup {
+      margin-top: 4px;
+      padding-top: 4px;
+      border-top: 1px solid var(--border);
+    }
+    select optgroup legend {
+      padding: 4px 10px 3px;
+      color: var(--muted-foreground);
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+  }
+
+  /* Badges */
+  .status-pill.badge {
+    border-color: var(--warning-border);
+    background-color: var(--warning-soft);
+    color: var(--warning);
+    padding: 5px 10px;
+    border-radius: var(--radius-sm);
+    font-size: 12px;
+    font-weight: 500;
+  }
+  #furniture-tab-count.badge {
+    min-width: 20px;
+    height: 20px;
+    padding: 0 5px;
+    color: var(--primary);
+    font-size: 11.5px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .project-breadcrumb .project-quota.badge {
+    color: var(--muted-foreground);
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+  }
+  .project-breadcrumb .project-quota.badge:empty {
+    display: none;
+  }
+
+  /* Keep toast on dark ink pill styling rather than Basecoat's light card toast. */
+  #toast.toast {
+    border: 0;
+    border-radius: var(--radius-md);
+    background: var(--foreground);
+    color: var(--card);
+    box-shadow: var(--shadow-md);
+  }
+
+  /* Responsive header button/select compaction matching app breakpoints. */
+  @media (max-width: 760px) {
+    .app-header .text-button.btn {
+      width: 40px;
+      padding: 0;
+      justify-content: center;
+    }
+    .dialog-actions .text-button.btn {
+      width: auto;
+      padding: 10px 12px;
+    }
+  }
+  @media (max-width: 480px) {
+    .app-header .icon-button.btn,
+    .app-header .text-button.btn {
+      flex: 0 0 34px;
+      width: 34px;
+      height: 34px;
+      min-height: 34px;
+    }
+    .header-quality select.select {
+      max-width: 92px;
+      min-height: 32px;
+      height: 32px;
+      padding: 3px 24px 3px 6px;
+      font-size: 12px;
+    }
+  }
+}

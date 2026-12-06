@@ -25,7 +25,7 @@ export interface SiteInspectorHost {
 
 const centimetres = (metres: number) => String(Number((metres * 100).toFixed(1)));
 const cmField = (name: string, label: string, metres: number | undefined, extra = '') =>
-  `<label>${label}<span class="plan-inspector-unit"><input name="${name}" type="number" step="1"${extra} value="${metres === undefined ? '' : centimetres(metres)}"><span>cm</span></span></label>`;
+  `<label>${label}<span class="plan-inspector-unit"><input name="${name}" class="input" type="number" step="1"${extra} value="${metres === undefined ? '' : centimetres(metres)}"><span>cm</span></span></label>`;
 const options = (entries: [string, string][], current: string) =>
   entries
     .map(
@@ -186,7 +186,7 @@ function html(target: Target) {
     body =
       size +
       `<p class="plan-inspector-value">Surface <strong data-value="area"></strong></p>` +
-      `<label>Surface déclarée<span class="plan-inspector-unit"><input name="declaredArea" type="number" min="0.01" step="0.01" placeholder="Non renseignée"><span>m²</span></span></label>` +
+      `<label>Surface déclarée<span class="plan-inspector-unit"><input name="declaredArea" class="input" type="number" min="0.01" step="0.01" placeholder="Non renseignée"><span>m²</span></span></label>` +
       cmField('elevation', 'Hauteur du terrain', undefined, ' min="-1000" max="500"') +
       `<h3>Couleurs de la maison</h3>` +
       `<label>Façade<input name="facadeColor" type="color" value="${DEFAULT_FACADE_COLOR}"></label>` +
@@ -194,7 +194,7 @@ function html(target: Target) {
   } else if (target.kind === 'surface') {
     title = SURFACE_KINDS[target.surface.kind];
     body =
-      `<label>Type<select name="kind">${options(SURFACE_OPTIONS, target.surface.kind)}</select></label>` +
+      `<label>Type<select name="kind" class="select" data-size="sm">${options(SURFACE_OPTIONS, target.surface.kind)}</select></label>` +
       (target.surface.kind === 'terrace'
         ? cmField('surfaceHeight', 'Hauteur', undefined, ' min="0" max="150"')
         : '') +
@@ -204,16 +204,16 @@ function html(target: Target) {
   } else {
     title = BOUNDARY_TYPES[boundaryType(target.line)].label;
     body =
-      `<label>Type<select name="type">${options(BOUNDARY_OPTIONS, boundaryType(target.line))}</select></label>` +
+      `<label>Type<select name="type" class="select" data-size="sm">${options(BOUNDARY_OPTIONS, boundaryType(target.line))}</select></label>` +
       cmField('height', 'Hauteur', undefined, ' min="10" max="400"') +
-      `<label>Épaisseur<span class="plan-inspector-unit"><input name="thickness" type="number" min="2" max="200" step="1" placeholder="${centimetres(boundaryThickness({ ...target.line, thickness: undefined }))}"><span>cm</span></span></label>` +
+      `<label>Épaisseur<span class="plan-inspector-unit"><input name="thickness" class="input" type="number" min="2" max="200" step="1" placeholder="${centimetres(boundaryThickness({ ...target.line, thickness: undefined }))}"><span>cm</span></span></label>` +
       size +
       `<p class="plan-inspector-value">Longueur <strong data-value="length"></strong></p>`;
     remove = 'Supprimer la limite (Suppr)';
   }
   return `<form class="plan-inspector-form"><h2>${escapeHtml(title)}</h2>${body}<p role="alert" class="plan-inspector-error"></p>${
     remove
-      ? `<button type="button" class="text-button" data-action="delete">${remove}</button>`
+      ? `<button type="button" class="btn text-button" data-variant="destructive-ghost" data-size="sm" data-action="delete">${remove}</button>`
       : ''
   }</form>`;
 }

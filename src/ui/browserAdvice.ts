@@ -15,7 +15,7 @@ export function adviseChromium(userAgent: string, storage: Storage | undefined):
   dialog.innerHTML = `<h2 id="browser-advice-title">MyBob est plus fluide dans Chrome ou Edge</h2>
     <p>Vous êtes sur Firefox : MyBob y fonctionne, mais la 3D risque d’être saccadée. Pour une navigation fluide, ouvrez cette page dans Google Chrome ou Microsoft Edge.</p>
     <p>Vos projets sont enregistrés dans ce navigateur : exportez-les avec le bouton Exporter pour les retrouver dans l’autre.</p>
-    <form method="dialog" class="dialog-actions"><button type="submit" class="primary-button" autofocus>Continuer avec Firefox</button></form>`;
+    <form method="dialog" class="dialog-actions"><button type="submit" class="btn primary-button" autofocus>Continuer avec Firefox</button></form>`;
   document.body.append(dialog);
   return new Promise((resolve) => {
     dialog.addEventListener(

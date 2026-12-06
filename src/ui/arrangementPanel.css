@@ -1,119 +1,106 @@
-.arrangement-panel {
-  border-top: 1px solid var(--line);
-  margin: 16px;
-  padding-top: 12px;
-  font-size: 12px;
-}
-.arrangement-panel > summary {
-  cursor: pointer;
-  font-weight: 600;
-  color: var(--ink);
-}
-.arrangement-body {
-  display: grid;
-  gap: 10px;
-  padding-top: 8px;
-}
-.arrangement-body p {
-  margin: 0;
-  color: var(--secondary);
-  line-height: 1.5;
-}
-.arrangement-items {
-  display: grid;
-  gap: 6px;
-}
-.arrangement-panel .arrangement-check {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.arrangement-check input {
-  flex: 0 0 auto;
-}
-.arrangement-check span {
-  overflow-wrap: anywhere;
-}
-.arrangement-row,
-.arrangement-note {
-  display: block;
-  margin: 4px 0;
-  font-size: 12px;
-  color: var(--secondary);
-}
-.arrangement-actions {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-}
-.arrangement-row label,
-.arrangement-body fieldset {
-  display: grid;
-  gap: 6px;
-  min-width: 0;
-}
-.arrangement-panel button,
-.arrangement-grid-size {
-  border: 1px solid var(--field-border);
-  border-radius: var(--radius-sm);
-  background: var(--surface);
-  padding: 6px 9px;
-  color: var(--ink);
-  font: inherit;
-  min-width: 0;
-}
-.arrangement-panel select {
-  width: 100%;
-  min-height: 34px;
-  font: inherit;
-}
-.arrangement-panel button {
-  cursor: pointer;
-  min-height: 32px;
-  font-weight: 500;
-}
-.arrangement-panel button:hover:not(:disabled) {
-  background: var(--surface-soft);
-  border-color: var(--field-border-hover);
-  color: var(--green);
-}
-.arrangement-panel button:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-.arrangement-selection {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-.arrangement-body fieldset {
-  margin: 0;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  background: var(--surface-subtle);
-}
-.arrangement-grid-size {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin-left: 6px;
-}
-.arrangement-grid-size input {
-  width: 52px;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-}
-.arrangement-grid-size input:focus {
-  outline: none;
-  box-shadow: none;
-}
-.arrangement-grid-size:focus-within {
-  border-color: var(--focus-ring);
-  box-shadow: 0 0 0 2px var(--focus-ring-soft);
-}
-.arrangement-panel [role='status'] {
-  color: var(--ink);
+@layer app {
+  .arrangement-panel {
+    border-top: 1px solid var(--line);
+    margin: 16px;
+    padding-top: 12px;
+    font-size: 12px;
+  }
+  .arrangement-panel > summary {
+    cursor: pointer;
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .arrangement-body {
+    display: grid;
+    gap: 10px;
+    padding-top: 8px;
+  }
+  .arrangement-body p {
+    margin: 0;
+    color: var(--muted-foreground);
+    line-height: 1.5;
+  }
+  .arrangement-items {
+    display: grid;
+    gap: 6px;
+  }
+  .arrangement-panel .arrangement-check {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .arrangement-check input {
+    flex: 0 0 auto;
+  }
+  .arrangement-check span {
+    overflow-wrap: anywhere;
+  }
+  .arrangement-row,
+  .arrangement-note {
+    display: block;
+    margin: 4px 0;
+    font-size: 12px;
+    color: var(--muted-foreground);
+  }
+  .arrangement-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .arrangement-row label,
+  .arrangement-body fieldset {
+    display: grid;
+    gap: 6px;
+    min-width: 0;
+  }
+  .arrangement-grid-size {
+    border: 1px solid var(--field-border);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    padding: 6px 9px;
+    color: var(--ink);
+    font: inherit;
+    min-width: 0;
+  }
+  .arrangement-panel select {
+    width: 100%;
+    min-height: 34px;
+    font: inherit;
+  }
+  .arrangement-selection {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .arrangement-body fieldset {
+    margin: 0;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    background: var(--surface-subtle);
+  }
+  .arrangement-grid-size {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-left: 6px;
+  }
+  .arrangement-grid-size input {
+    width: 52px;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+  }
+  .arrangement-grid-size input:focus {
+    outline: none;
+    box-shadow: none;
+  }
+  .arrangement-grid-size:focus-within {
+    border-color: var(--focus-ring);
+    box-shadow: 0 0 0 2px var(--focus-ring-soft);
+  }
+  .arrangement-panel [role='status'] {
+    color: var(--ink);
+  }
 }

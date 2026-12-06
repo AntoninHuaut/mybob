@@ -10,7 +10,7 @@ const numberField = (
   max = 2000,
   unit = 'cm',
 ) =>
-  `<label class="furniture-field">${label}${unit ? ` <span>${unit}</span>` : ''}<input type="number" name="${name}" value="${value}" min="${min}" max="${max}" step="0.1" required></label>`;
+  `<label class="furniture-field">${label}${unit ? ` <span>${unit}</span>` : ''}<input type="number" class="input" name="${name}" value="${value}" min="${min}" max="${max}" step="0.1" required></label>`;
 
 export function kitchenFields(item: FurnitureItem): string {
   const k = item.kitchen;
@@ -19,7 +19,7 @@ export function kitchenFields(item: FurnitureItem): string {
     ${numberField('worktopHeight', 'Hauteur du plan', cm(k?.worktopHeight ?? 0.9), 30)}
     <label class="furniture-field furniture-tone-field">Teinte du plan<input type="color" name="worktopColor" value="${k?.worktopColor ?? '#b58d62'}"></label>
     ${surfaceField('worktopSurface', 'Matière du plan', k?.worktopSurface)}
-    <label class="furniture-lock"><input type="checkbox" name="kitchenWallUnits"${wallOn ? ' checked' : ''}> Meubles hauts</label>
+    <label class="furniture-lock"><input type="checkbox" class="input" name="kitchenWallUnits"${wallOn ? ' checked' : ''}> Meubles hauts</label>
     <div data-kitchen-wall-fields class="furniture-field-grid"${wallOn ? '' : ' hidden'}>${numberField('kitchenWallBottom', 'Bas des meubles hauts', cm(k?.wallUnits?.bottom ?? 1.4))}
     ${numberField('kitchenWallHeight', 'Hauteur meubles hauts', cm(k?.wallUnits?.height ?? 0.7), 10)}
     ${numberField('kitchenWallDepth', 'Profondeur meubles hauts', cm(k?.wallUnits?.depth ?? 0.35), 10)}</div>
@@ -36,12 +36,12 @@ export function syncKitchenWallUnits(form: HTMLFormElement): void {
   for (const input of group.querySelectorAll<HTMLInputElement>('input')) input.disabled = !active;
 }
 function slotRow(slot: KitchenSlot, i: number, original = false): string {
-  return `<div data-kitchen-slot data-original-slot="${original ? i : ''}" class="kitchen-slot-card"><div class="furniture-field-grid two"><label class="furniture-field">Équipement<select name="kitchenKind${i}">${(['sink', 'hob', 'oven', 'fridge'] as const).map((kind, n) => `<option value="${kind}"${slot.kind === kind ? ' selected' : ''}>${['Évier', 'Plaque', 'Colonne four', 'Colonne réfrigérateur'][n]}</option>`).join('')}</select></label>
+  return `<div data-kitchen-slot data-original-slot="${original ? i : ''}" class="kitchen-slot-card"><div class="furniture-field-grid two"><label class="furniture-field">Équipement<select name="kitchenKind${i}" class="select">${(['sink', 'hob', 'oven', 'fridge'] as const).map((kind, n) => `<option value="${kind}"${slot.kind === kind ? ' selected' : ''}>${['Évier', 'Plaque', 'Colonne four', 'Colonne réfrigérateur'][n]}</option>`).join('')}</select></label>
     ${numberField(`kitchenRun${i}`, 'Tronçon', slot.run + 1, 1, 12, '')}
     ${numberField(`kitchenOffset${i}`, 'Position', cm(slot.offset))}
     ${numberField(`kitchenWidth${i}`, 'Largeur', cm(slot.width), 20)}</div>
-    <div class="kitchen-slot-actions"><label data-kitchen-microwave${slot.kind === 'oven' ? '' : ' hidden'}><input type="checkbox" name="kitchenMicrowave${i}"${slot.microwave ? ' checked' : ''}${slot.kind === 'oven' ? '' : ' disabled'}> Micro-ondes au-dessus du four</label>
-    <button type="button" class="text-button" data-kitchen-remove="${i}">Retirer cet équipement</button></div></div>`;
+    <div class="kitchen-slot-actions"><label data-kitchen-microwave${slot.kind === 'oven' ? '' : ' hidden'}><input type="checkbox" class="input" name="kitchenMicrowave${i}"${slot.microwave ? ' checked' : ''}${slot.kind === 'oven' ? '' : ' disabled'}> Micro-ondes au-dessus du four</label>
+    <button type="button" class="btn text-button" data-variant="destructive-ghost" data-size="sm" data-kitchen-remove="${i}">Retirer cet équipement</button></div></div>`;
 }
 function nextFreeSlot(form: HTMLFormElement): KitchenSlot {
   const existing = kitchenSlotsFromForm(new FormData(form));

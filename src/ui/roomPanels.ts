@@ -133,8 +133,8 @@ export function roomSummaryHtml(
 
 const visitButton = (room: Room, icon: PanelIcon) =>
   room.viewpoint
-    ? `<button id="visit-room" class="visit-room">Visiter cette pièce ${icon('arrow', 16)}</button>`
-    : `<button id="visit-room" class="visit-room" disabled>Pas de visite : moins de 1,80 m de plafond partout</button>`;
+    ? `<button id="visit-room" class="btn visit-room" data-variant="outline">Visiter cette pièce ${icon('arrow', 16)}</button>`
+    : `<button id="visit-room" class="btn visit-room" data-variant="outline" disabled>Pas de visite : moins de 1,80 m de plafond partout</button>`;
 
 export function roomDetailHtml(room: Room, level: Level, icon: PanelIcon): string {
   const computed = computedFromCeiling(room, level);
@@ -180,7 +180,7 @@ export function roomPaintHtml(room: Room): string {
       `<button type="button" class="paint-swatch" data-paint="${color}" style="--swatch: ${color}" title="${esc(name)}" aria-label="${esc(name)}" aria-pressed="${current === color}"></button>`,
   ).join('');
   const custom = current !== undefined && !PAINT_PALETTE.some(({ color }) => color === current);
-  return `<div class="room-paint" role="group" aria-labelledby="room-paint-title"><div class="room-paint-head"><span id="room-paint-title">Peinture des murs</span><button type="button" class="text-button" data-paint-clear${current ? '' : ' hidden'}>Retirer</button></div><div class="room-paint-swatches">${swatches}<label class="paint-swatch paint-custom" title="Autre couleur" data-active="${custom}"><input type="color" data-paint-custom value="${current ?? '#eeede8'}" aria-label="Autre couleur"></label></div><button type="button" class="text-button" data-paint-brush aria-pressed="false">Peindre un mur</button><button type="button" class="text-button" data-paint-sample aria-pressed="false" hidden>Prélever une teinte</button><p data-brush-hint hidden>Choisissez une teinte puis cliquez sur un mur de cette pièce. Échap ou clic droit pour terminer.</p></div>`;
+  return `<div class="room-paint" role="group" aria-labelledby="room-paint-title"><div class="room-paint-head"><span id="room-paint-title">Peinture des murs</span><button type="button" class="btn text-button" data-variant="ghost" data-size="sm" data-paint-clear${current ? '' : ' hidden'}>Retirer</button></div><div class="room-paint-swatches">${swatches}<label class="paint-swatch paint-custom" title="Autre couleur" data-active="${custom}"><input type="color" data-paint-custom value="${current ?? '#eeede8'}" aria-label="Autre couleur"></label></div><button type="button" class="btn text-button" data-variant="ghost" data-size="sm" data-paint-brush aria-pressed="false">Peindre un mur</button><button type="button" class="btn text-button" data-variant="ghost" data-size="sm" data-paint-sample aria-pressed="false" hidden>Prélever une teinte</button><p data-brush-hint hidden>Choisissez une teinte puis cliquez sur un mur de cette pièce. Échap ou clic droit pour terminer.</p></div>`;
 }
 
 /** Updates the paint controls in place: the native colour input is never replaced. */

@@ -20,7 +20,7 @@ export function startCardHtml(): string {
 
 /** Short help: three gestures, the rest behind « Tout voir ». */
 export function shortHelpHtml(): string {
-  return `<div class="bob-help"><img src="${bobPlan}" alt=""><div><h2>Faites comme chez vous.</h2><p>Moi, c’est Bob. Trois gestes suffisent pour commencer.</p></div></div><ul class="first-steps-list"><li>${icon('cube', 20)}<div><strong>Tourner</strong><p>Glissez avec le bouton gauche. Molette pour zoomer.</p></div></li><li>${icon('walk', 20)}<div><strong>Visiter</strong><p>Ouvrez Visite, puis ZQSD pour marcher. Échap libère la souris.</p></div></li><li>${icon('layers', 20)}<div><strong>Aménager</strong><p>Onglet Meubles, Ajouter un meuble, puis glissez-le dans la scène.</p></div></li></ul><button type="button" class="text-button" id="show-full-help">Tout voir : mesures, portes, peinture, import, raccourcis${icon('chevron', 15)}</button>`;
+  return `<div class="bob-help"><img src="${bobPlan}" alt=""><div><h2>Faites comme chez vous.</h2><p>Moi, c’est Bob. Trois gestes suffisent pour commencer.</p></div></div><ul class="first-steps-list"><li>${icon('cube', 20)}<div><strong>Tourner</strong><p>Glissez avec le bouton gauche. Molette pour zoomer.</p></div></li><li>${icon('walk', 20)}<div><strong>Visiter</strong><p>Ouvrez Visite, puis ZQSD pour marcher. Échap libère la souris.</p></div></li><li>${icon('layers', 20)}<div><strong>Aménager</strong><p>Onglet Meubles, Ajouter un meuble, puis glissez-le dans la scène.</p></div></li></ul><button type="button" class="btn text-button" data-variant="ghost" id="show-full-help">Tout voir : mesures, portes, peinture, import, raccourcis${icon('chevron', 15)}</button>`;
 }
 
 /** Full help: the detailed text, reached from the short help. Nothing is removed. */

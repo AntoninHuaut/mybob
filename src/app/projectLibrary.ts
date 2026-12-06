@@ -84,12 +84,16 @@ function showStaleBanner() {
   text.textContent = 'Ce projet a été modifié dans un autre onglet. Rechargez avant de continuer.';
   const exportBtn = document.createElement('button');
   exportBtn.type = 'button';
-  exportBtn.className = 'text-button';
+  exportBtn.className = 'btn text-button';
+  exportBtn.dataset.variant = 'outline';
+  exportBtn.dataset.size = 'sm';
   exportBtn.textContent = 'Exporter';
   exportBtn.addEventListener('click', () => downloadProject());
   const reload = document.createElement('button');
   reload.type = 'button';
-  reload.className = 'text-button';
+  reload.className = 'btn text-button';
+  reload.dataset.variant = 'outline';
+  reload.dataset.size = 'sm';
   reload.textContent = 'Recharger';
   reload.addEventListener('click', () => location.reload());
   banner.append(text, exportBtn, reload);
@@ -122,14 +126,18 @@ export function showQuarantineBanner(count: number) {
       : `${count} projets locaux n’ont pas pu être ouverts. Ils sont conservés : exportez-les pour les récupérer.`;
   const download = document.createElement('button');
   download.type = 'button';
-  download.className = 'text-button';
+  download.className = 'btn text-button';
+  download.dataset.variant = 'outline';
+  download.dataset.size = 'sm';
   download.textContent = 'Télécharger';
   download.addEventListener('click', () =>
     downloadText('projets-non-restaures.json', quarantineExport(localStorage, STORAGE)),
   );
   const discard = document.createElement('button');
   discard.type = 'button';
-  discard.className = 'text-button';
+  discard.className = 'btn text-button';
+  discard.dataset.variant = 'outline';
+  discard.dataset.size = 'sm';
   discard.textContent = 'Supprimer la quarantaine';
   discard.addEventListener('click', () => {
     clearQuarantine(localStorage, STORAGE);
@@ -138,7 +146,9 @@ export function showQuarantineBanner(count: number) {
   });
   const close = document.createElement('button');
   close.type = 'button';
-  close.className = 'text-button';
+  close.className = 'btn text-button';
+  close.dataset.variant = 'outline';
+  close.dataset.size = 'sm';
   close.textContent = 'Fermer';
   close.addEventListener('click', () => banner.remove());
   banner.append(text, download, discard, close);
@@ -469,7 +479,7 @@ export function promptDuplicateDemo(kind: 'plan' | 'site', afterOpen: () => void
   const target = kind === 'plan' ? 'le plan' : 'l’extérieur';
   openDialog(
     'EXEMPLE EN LECTURE SEULE',
-    `<h2>Dupliquer « ${esc(app.current.name)} » pour modifier ${target} ?</h2><p>Les exemples fournis restent intacts. Une copie locale modifiable reprend la maison, ses meubles et ses finitions dans ce navigateur.</p><div class="dialog-actions"><button type="button" class="text-button" id="cancel-duplicate-demo">Annuler</button><button type="button" class="primary-button" id="confirm-duplicate-demo">Dupliquer pour modifier</button></div>`,
+    `<h2>Dupliquer « ${esc(app.current.name)} » pour modifier ${target} ?</h2><p>Les exemples fournis restent intacts. Une copie locale modifiable reprend la maison, ses meubles et ses finitions dans ce navigateur.</p><div class="dialog-actions"><button type="button" class="btn text-button" data-variant="outline" id="cancel-duplicate-demo">Annuler</button><button type="button" class="btn primary-button" id="confirm-duplicate-demo">Dupliquer pour modifier</button></div>`,
   );
   el('#cancel-duplicate-demo').addEventListener('click', closeDialog);
   el('#confirm-duplicate-demo').addEventListener('click', () => {
@@ -507,7 +517,7 @@ export function openRemoveProject() {
   if (!project) return;
   openDialog(
     'SUPPRIMER CE PROJET',
-    `<h2>Supprimer « ${esc(project.name)} » ?</h2><p>Ce projet et les aménagements de ses niveaux seront supprimés de cet ordinateur. Exportez une copie pour les conserver.</p><div class="dialog-actions"><button type="button" class="text-button dialog-actions-start" id="export-before-delete">${icon('export', 17)} Exporter une copie</button><button type="button" class="text-button" id="cancel-delete-project">Annuler</button><button type="button" class="danger-button" id="confirm-delete-project">Supprimer le projet</button></div>`,
+    `<h2>Supprimer « ${esc(project.name)} » ?</h2><p>Ce projet et les aménagements de ses niveaux seront supprimés de cet ordinateur. Exportez une copie pour les conserver.</p><div class="dialog-actions"><button type="button" class="btn text-button dialog-actions-start" data-variant="ghost" id="export-before-delete">${icon('export', 17)} Exporter une copie</button><button type="button" class="btn text-button" data-variant="outline" id="cancel-delete-project">Annuler</button><button type="button" class="btn danger-button" data-variant="destructive" id="confirm-delete-project">Supprimer le projet</button></div>`,
   );
   el('#export-before-delete').addEventListener('click', downloadProject);
   el('#cancel-delete-project').addEventListener('click', closeDialog);

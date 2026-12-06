@@ -6,6 +6,8 @@
 
 export const quote = (value: string) => `"${value.replace(/["\\]/g, '\\$&')}"`;
 
+const PRESENTATION_DATA = new Set(['data-variant', 'data-size', 'data-basecoat-component']);
+
 /** A selector that finds the equivalent control in a freshly rendered `root`, if one is focused. */
 export function captureFocus(root: HTMLElement): string | undefined {
   const active = root.ownerDocument.activeElement as HTMLElement | null;
@@ -14,7 +16,14 @@ export function captureFocus(root: HTMLElement): string | undefined {
   if (active.id) return `[id=${quote(active.id)}]`;
   const name = active.getAttribute('name');
   if (name) return `${tag}[name=${quote(name)}]`;
-  const data = active.getAttributeNames().find((attribute) => attribute.startsWith('data-'));
+  const data = active
+    .getAttributeNames()
+    .find(
+      (attribute) =>
+        attribute.startsWith('data-') &&
+        !PRESENTATION_DATA.has(attribute) &&
+        !attribute.endsWith('-initialized'),
+    );
   if (data) return `${tag}[${data}=${quote(active.getAttribute(data) ?? '')}]`;
   return undefined;
 }

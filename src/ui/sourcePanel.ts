@@ -54,5 +54,5 @@ export function sourceDialogHtml(project: HouseProject, level: Level): string {
   const site = project.site
     ? `<h3>Terrain et extérieur</h3><ul class="source-notes">${project.site.notes.map((note) => `<li>${esc(note)}</li>`).join('')}</ul>`
     : '';
-  return `<h2>Les dimensions d’abord.</h2><p class="source-title">${esc(project.source.title)}${project.source.date ? ` · ${esc(project.source.date)}` : ''}</p><span class="status-pill">${esc(project.source.status)}</span><h3>Surfaces au sol : plan et reconstruction</h3>${areaTableHtml(level)}<p class="area-note">${caveat}${floorNote}</p><h3>Ce que dit le document</h3><ul class="source-notes">${project.source.notes.map((note) => `<li>${esc(note)}</li>`).join('')}</ul>${site}`;
+  return `<h2>Les dimensions d’abord.</h2><p class="source-title">${esc(project.source.title)}${project.source.date ? ` · ${esc(project.source.date)}` : ''}</p><span class="badge status-pill" data-variant="secondary">${esc(project.source.status)}</span><h3>Surfaces au sol : plan et reconstruction</h3>${areaTableHtml(level)}<p class="area-note">${caveat}${floorNote}</p><h3>Ce que dit le document</h3><ul class="source-notes">${project.source.notes.map((note) => `<li>${esc(note)}</li>`).join('')}</ul>${site}`;
 }

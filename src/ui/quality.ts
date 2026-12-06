@@ -115,7 +115,7 @@ export function qualityFieldHtml(): string {
   const options = QUALITIES.map(
     (quality) => `<option value="${quality}">${LABELS[quality]}</option>`,
   );
-  return `<label class="header-quality"><span>Qualité</span><select id="quality">${options.join('')}</select></label>`;
+  return `<label class="header-quality"><span>Qualité</span><select id="quality" class="select" data-size="sm">${options.join('')}</select></label>`;
 }
 
 const percent = (scale: number) => `${Math.round(scale * 100)} %`;

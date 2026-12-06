@@ -24,12 +24,12 @@ export function chooseProjectToReplace(
     )
     .join('');
   const exportButton = onExport
-    ? '<button type="button" data-export-candidate class="text-button dialog-actions-start">Exporter ce projet</button>'
+    ? '<button type="button" data-export-candidate class="btn text-button dialog-actions-start" data-variant="ghost">Exporter ce projet</button>'
     : '';
   dialog.innerHTML = `<h2 id="choose-replace-title">Limite de ${limit} projets atteinte</h2>
     <p>Pour ajouter ce projet, choisissez celui qu’il remplacera. Le projet choisi et ses aménagements seront supprimés de cet ordinateur, seulement si l’ajout réussit.</p>
-    <form method="dialog"><label>Projet à remplacer <select name="replaced">${options}</select></label>
-    <div class="dialog-actions">${exportButton}<button type="submit" value="cancel" class="text-button" autofocus>Annuler</button><button type="submit" value="replace" class="danger-button">Remplacer ce projet</button></div></form>`;
+    <form method="dialog" class="dialog-form"><label>Projet à remplacer <select name="replaced" class="select">${options}</select></label>
+    <div class="dialog-actions">${exportButton}<button type="submit" value="cancel" class="btn text-button" data-variant="outline" autofocus>Annuler</button><button type="submit" value="replace" class="btn danger-button" data-variant="destructive">Remplacer ce projet</button></div></form>`;
   dialog.querySelector('[data-export-candidate]')?.addEventListener('click', () => {
     const id = dialog.querySelector<HTMLSelectElement>('select[name="replaced"]')?.value;
     if (id) onExport?.(id);

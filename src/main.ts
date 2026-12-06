@@ -1,5 +1,7 @@
 import { userMessage } from './errorMessage';
 import './style.css';
+import 'basecoat-css/basecoat';
+import 'basecoat-css/range';
 import { SolarPanel } from './ui/solarPanel';
 import { appTemplate } from './ui/appTemplate';
 import { solarPosition } from './scene/solar';
@@ -71,6 +73,8 @@ import { renderSiteEdit, siteEditOpen } from './app/siteEditing';
  */
 
 el('#app').innerHTML = appTemplate();
+window.basecoat?.initAll();
+window.basecoat?.start();
 
 const SOFTWARE_RENDER_HELP =
   'Le navigateur dessine la 3D sans la carte graphique, d’où la lenteur. Activez l’accélération graphique (Chrome, Edge : Paramètres → Système ; Firefox : Paramètres → Performances), puis relancez le navigateur.';
@@ -371,7 +375,7 @@ async function start() {
     el('#loading').classList.remove('loading-startup');
     el('#fatal-error').hidden = false;
     el('#fatal-error').innerHTML =
-      `${icon('info', 30)}<h2>La vue 3D n’a pas pu démarrer.</h2><p>${esc(userMessage(error, 'Erreur de chargement.'))}</p><p>Utilisez une version récente de Chrome ou Edge, avec l’accélération graphique activée.</p><button class="primary-button" id="reload">Réessayer</button>`;
+      `${icon('info', 30)}<h2>La vue 3D n’a pas pu démarrer.</h2><p>${esc(userMessage(error, 'Erreur de chargement.'))}</p><p>Utilisez une version récente de Chrome ou Edge, avec l’accélération graphique activée.</p><button class="btn primary-button" id="reload">Réessayer</button>`;
     el('#reload').addEventListener('click', () => location.reload());
     console.error(error);
   }
