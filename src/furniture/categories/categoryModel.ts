@@ -48,4 +48,6 @@ export interface CategoryModel {
   footprintParts?(item: FurnitureItem): Point2[][] | undefined;
   /** Solid sub-volumes, when the piece is not one full-height block. */
   solidVolumes?(item: FurnitureItem): SolidVolume[] | undefined;
+  /** Volumes that can block a window, when open parts of the piece cannot. */
+  windowVolumes?(item: FurnitureItem): SolidVolume[];
 }

@@ -146,6 +146,10 @@ function solidVolumes(item: FurnitureItem): SolidVolume[] {
   );
 }
 
+/** Volumes that can block a window; most categories use their solid volumes. */
+const windowVolumes = (item: FurnitureItem): SolidVolume[] =>
+  CATEGORY_MODELS[item.kind].windowVolumes?.(item) ?? solidVolumes(item);
+
 const volumesOverlap = (
   a: SolidVolume[],
   floorA: number,
@@ -254,7 +258,7 @@ export function checkFurniture(items: FurnitureItem[], level: Level): FurnitureI
             (opening.sill ?? 0) + openingBase(wall, opening.offset + opening.width / 2, level);
           const zone = wallRectangle(wall, opening.offset, opening.offset + opening.width, 0.12);
           if (
-            volumes.some(
+            windowVolumes(item).some(
               (v) =>
                 floor + v.top > sill + EPS &&
                 floor + v.bottom < sill + opening.height - EPS &&
