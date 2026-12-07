@@ -1,6 +1,6 @@
 import { Color3 } from '@babylonjs/core/Maths/math.color';
-import { showerPanelRects } from '../showerPanels';
-import type { PieceBuilder } from './context';
+import { showerPanelRects } from './panels';
+import type { PieceBuilder } from '../geometryContext';
 
 export const shower: PieceBuilder = (c) => {
   const { item, w, d, h, roles, box, material } = c;

@@ -1,6 +1,6 @@
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
-import { dressingBounds, dressingPlacements } from '../model';
-import type { PieceBuilder } from './context';
+import { dressingBounds, dressingPlacements } from '../../model';
+import type { PieceBuilder } from '../geometryContext';
 
 export const dressing: PieceBuilder = (c) => {
   const { item, scene, root, w, d, h, roles, box } = c;

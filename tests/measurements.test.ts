@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { measurementsFromForm, sofaDiagram } from '../src/furniture/measurements';
+import { sofaDiagram } from '../src/furniture/categories/sofa/diagram';
+import { measurementsFromForm } from '../src/furniture/measurements';
 import { createFurniture, footprintParts } from '../src/furniture/model';
 import { polygonArea } from '../src/model/geometry';
 

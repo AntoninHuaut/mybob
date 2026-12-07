@@ -24,7 +24,7 @@ import { footprintParts, type FurnitureItem, type FurnitureSurface } from './mod
 import { furnitureDistances, type SnapGuide, type SnapResult } from './checks';
 import { circulationBands, CIRCULATION_TIGHT } from './circulation';
 import { constrainGroupDrag, groupMembers } from './groups';
-import { PIECE_BUILDERS } from './builders';
+import { PIECE_BUILDERS } from './categories/geometry';
 import { dropFurnitureInRoom } from './roomMove';
 import { layoutLabels, type LabelRect } from '../ui/labelLayout';
 import type { FurnitureViewState } from './viewState';

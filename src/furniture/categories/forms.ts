@@ -1,0 +1,108 @@
+import { minFurnitureDimension, type FurnitureItem, type FurnitureKind } from '../model';
+import type { CategoryForm, FormMeasurements, Unchanged } from './categoryForm';
+import { kitchenForm } from './kitchen/form';
+import { runsForm } from './runs/form';
+import { showerForm } from './shower/form';
+import { sofaForm } from './sofa/form';
+import { tvForm } from './tv/form';
+
+/** Dialog fields of each category, in display order; most categories have none. */
+export const CATEGORY_FORMS: Record<FurnitureKind, readonly CategoryForm[]> = {
+  tv: [tvForm],
+  sofa: [sofaForm],
+  dressing: [runsForm],
+  kitchen: [runsForm, kitchenForm],
+  shower: [showerForm],
+  table: [],
+  desk: [],
+  'coffee-table': [],
+  'side-table': [],
+  chair: [],
+  stool: [],
+  bed: [],
+  ottoman: [],
+  wardrobe: [],
+  cabinet: [],
+  'tv-stand': [],
+  bookcase: [],
+  toilet: [],
+  bathtub: [],
+  vanity: [],
+  'wood-stove': [],
+  'pellet-stove': [],
+  fireplace: [],
+  custom: [],
+};
+
+/** Each family once, in display order. */
+const FORMS: readonly CategoryForm[] = [...new Set(Object.values(CATEGORY_FORMS).flat())];
+const active = (kind: string) => CATEGORY_FORMS[kind as FurnitureKind] ?? [];
+
+export const categorySizeFields = (item: FurnitureItem) =>
+  FORMS.map((form) => form.sizeFields?.(item) ?? '').join('');
+export const categoryFields = (item: FurnitureItem) =>
+  FORMS.map((form) => form.fields?.(item) ?? '').join('');
+
+export const depthField = (kind: string) =>
+  active(kind).find((form) => form.depth)?.depth ?? { label: 'Profondeur' };
+export const sizeIsDerived = (kind: string) => active(kind).some((form) => form.derivedSize);
+
+/** Shows the active category's fields, hides the others, and relabels the dimensions. */
+export function syncCategoryFields(form: HTMLFormElement, kind: string, reset = false) {
+  const owners = active(kind);
+  for (const family of FORMS)
+    family.sync(form, owners.includes(family) ? (kind as FurnitureKind) : undefined, reset);
+  const label = form.querySelector<HTMLElement>('[data-depth-label]');
+  if (label) label.textContent = depthField(kind).label;
+  const minCm = String(minFurnitureDimension(kind as FurnitureKind) * 100);
+  for (const name of ['width', 'depth', 'height']) {
+    const input = form.elements.namedItem(name) as HTMLInputElement | null;
+    if (input) input.min = minCm;
+  }
+}
+
+export function initializeCategoryFields(form: HTMLFormElement, item: FurnitureItem) {
+  for (const family of active(item.kind)) family.initialize?.(form, item);
+}
+
+/** The add dialog switched to `preset.kind`: every family starts over from its defaults. */
+export function resetCategoryFields(form: HTMLFormElement, preset: FurnitureItem) {
+  const owners = active(preset.kind);
+  for (const family of FORMS) family.reset?.(form, preset, owners.includes(family));
+}
+
+export function categoryInput(form: HTMLFormElement, kind: string, name: string) {
+  for (const family of active(kind)) family.input?.(form, name);
+}
+
+export function categoryChange(form: HTMLFormElement, input: HTMLInputElement) {
+  for (const family of FORMS) family.change?.(form, input);
+}
+
+/** A click handled by the active fields refreshes them, so totals and diagrams follow. */
+export function categoryClick(target: HTMLElement, form: HTMLFormElement, kind: string) {
+  if (!active(kind).some((family) => family.click?.(target, form))) return false;
+  syncCategoryFields(form, kind);
+  return true;
+}
+
+export function readCategoryFields(
+  data: FormData,
+  measurements: FormMeasurements,
+  kind: FurnitureKind,
+) {
+  for (const family of active(kind)) family.read?.(data, measurements, kind);
+}
+
+/** Restores exact metres behind untouched controls; true when a family settled the depth. */
+export function keepExactCategoryFields(
+  next: FurnitureItem,
+  item: FurnitureItem,
+  unchanged: Unchanged,
+  form: HTMLFormElement,
+) {
+  let depthKept = false;
+  for (const family of active(item.kind))
+    depthKept = family.keepExact?.(next, item, unchanged, form) || depthKept;
+  return depthKept;
+}

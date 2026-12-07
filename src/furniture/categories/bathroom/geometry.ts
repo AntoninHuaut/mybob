@@ -1,4 +1,4 @@
-import type { PieceBuilder } from './context';
+import type { PieceBuilder } from '../geometryContext';
 
 export const toilet: PieceBuilder = (c) => {
   const { w, d, h, roles, box } = c;

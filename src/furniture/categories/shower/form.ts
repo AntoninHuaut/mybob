@@ -1,0 +1,137 @@
+import {
+  showerPanelField,
+  showerPanelFromField,
+  showerPanelLengthField,
+  type FurnitureItem,
+  type ShowerPanelSide,
+  type ShowerPanelSpan,
+} from '../../model';
+import { cm, control, type CategoryForm } from '../categoryForm';
+import { showerDiagram } from './diagram';
+import { SHOWER_PANEL_SIDES } from './model';
+
+const SHOWER_PANEL_LABELS: Record<ShowerPanelSide, string> = {
+  left: 'Gauche',
+  right: 'Droite',
+  front: 'Avant',
+  back: 'Arrière',
+};
+
+function showerSpanRow(item: FurnitureItem, side: ShowerPanelSide) {
+  const span = item.showerPanelSpans?.[side];
+  const ticked = (item.showerPanels ?? ['left']).includes(side);
+  const from =
+    side === 'front' || side === 'back'
+      ? `<label class="furniture-field">Départ de la paroi <select name="${showerPanelFromField(side)}" class="select"><option value="left"${span?.from === 'right' ? '' : ' selected'}>Depuis la gauche</option><option value="right"${span?.from === 'right' ? ' selected' : ''}>Depuis la droite</option></select></label>`
+      : '';
+  return `<div class="furniture-panel-span furniture-field-grid two" data-shower-span="${side}"${ticked ? '' : ' hidden'}><label class="furniture-field">Longueur, paroi ${SHOWER_PANEL_LABELS[side].toLowerCase()} <span>cm</span><input name="${showerPanelLengthField(side)}" class="input" type="number" min="5" max="2000" step="0.1" placeholder="Entière" value="${span ? cm(span.length) : ''}"${ticked ? '' : ' disabled'}></label>${from}</div>`;
+}
+
+function showerFields(item: FurnitureItem) {
+  const tray = item.showerTray ?? 0.06;
+  const panels = item.showerPanels ?? ['left'];
+  const sides = SHOWER_PANEL_SIDES.map(
+    (side) =>
+      `<label class="furniture-panel-side flex min-h-[30px] items-center gap-2"><input type="checkbox" class="input" name="${showerPanelField(side)}"${panels.includes(side) ? ' checked' : ''}> ${SHOWER_PANEL_LABELS[side]}</label>`,
+  ).join('');
+  const spans = SHOWER_PANEL_SIDES.map((side) => showerSpanRow(item, side)).join('');
+  return `<fieldset class="furniture-shape-fields" data-shower-fields${item.locked ? ' disabled' : ''}><legend>Douche</legend><label class="furniture-field">Hauteur du bac <span>cm</span><input name="showerTray" class="input" type="number" min="0" max="40" step="0.5" value="${cm(tray)}"></label><div class="furniture-panel-sides-field mt-3 text-[13px] leading-[1.4] text-[var(--ink)]"><span>Parois vitrées</span><div class="furniture-panel-sides mt-1.5 grid grid-cols-2 gap-x-2.5 gap-y-1">${sides}</div></div>${spans}<div class="shape-diagram mt-2.5 rounded-[var(--radius-sm)] border border-[var(--line)] bg-[var(--surface)] p-2 max-[480px]:p-[5px] [&>svg]:mx-auto [&>svg]:block [&>svg]:h-auto [&>svg]:max-h-[170px] [&>svg]:w-full" data-shower-diagram></div><p class="furniture-form-note">0 cm de bac donne une douche italienne. Le pommeau est au fond du volume ; tournez la douche pour changer de mur. Laissez la longueur vide pour une paroi sur tout le côté ; une paroi plus courte laisse l’entrée ouverte. Elle part du fond pour les côtés gauche et droit.</p></fieldset>`;
+}
+/** A length field only applies to a ticked side: the others are hidden and left out of the form. */
+function syncShowerSpans(form: HTMLFormElement) {
+  const activeSides: ShowerPanelSide[] = [];
+  const spans: Partial<Record<ShowerPanelSide, { length: number; from?: 'right' }>> = {};
+  for (const side of SHOWER_PANEL_SIDES) {
+    const ticked = Boolean(
+      (form.elements.namedItem(showerPanelField(side)) as HTMLInputElement | null)?.checked,
+    );
+    const row = form.querySelector<HTMLElement>(`[data-shower-span="${side}"]`);
+    if (row) {
+      row.hidden = !ticked;
+      for (const control of row.querySelectorAll<HTMLInputElement | HTMLSelectElement>(
+        'input, select',
+      ))
+        control.disabled = !ticked;
+    }
+    if (ticked) {
+      activeSides.push(side);
+      const lenInput = form.elements.namedItem(
+        showerPanelLengthField(side),
+      ) as HTMLInputElement | null;
+      const lenCm = lenInput?.value.trim() ? Number(lenInput.value) : NaN;
+      if (Number.isFinite(lenCm) && lenCm > 0) {
+        const fromVal = (
+          form.elements.namedItem(showerPanelFromField(side)) as HTMLSelectElement | null
+        )?.value;
+        spans[side] = {
+          length: lenCm / 100,
+          ...(fromVal === 'right' && (side === 'front' || side === 'back')
+            ? { from: 'right' as const }
+            : {}),
+        };
+      }
+    }
+  }
+  const diagram = form.querySelector<HTMLElement>('[data-shower-diagram]');
+  if (diagram) {
+    const w = Number((form.elements.namedItem('width') as HTMLInputElement | null)?.value);
+    const d = Number((form.elements.namedItem('depth') as HTMLInputElement | null)?.value);
+    diagram.innerHTML = showerDiagram(w, d, activeSides, spans);
+  }
+}
+
+/** A ticked side with a length in centimetres is a short panel; a blank length is the whole side. */
+function showerSpansFromForm(
+  data: FormData,
+): Partial<Record<ShowerPanelSide, ShowerPanelSpan>> | undefined {
+  const spans: Partial<Record<ShowerPanelSide, ShowerPanelSpan>> = {};
+  for (const side of SHOWER_PANEL_SIDES) {
+    if (!data.has(showerPanelField(side))) continue;
+    const raw = String(data.get(showerPanelLengthField(side)) ?? '').trim();
+    if (!raw) continue;
+    const span: ShowerPanelSpan = { length: Number(raw) / 100 };
+    if ((side === 'front' || side === 'back') && data.get(showerPanelFromField(side)) === 'right')
+      span.from = 'right';
+    spans[side] = span;
+  }
+  return Object.keys(spans).length ? spans : undefined;
+}
+
+export const showerForm: CategoryForm = {
+  fields: showerFields,
+  sync(form, kind) {
+    const fields = form.querySelector<HTMLFieldSetElement>('[data-shower-fields]');
+    if (!fields) return;
+    fields.hidden = kind === undefined;
+    fields.disabled = kind === undefined || form.dataset.geometryLocked === 'true';
+    syncShowerSpans(form);
+  },
+  reset(form, preset) {
+    control(form, 'showerTray')!.value = String(cm(preset.showerTray ?? 0.06));
+    for (const side of SHOWER_PANEL_SIDES) {
+      control(form, showerPanelField(side))!.checked = (preset.showerPanels ?? ['left']).includes(
+        side,
+      );
+      control(form, showerPanelLengthField(side))!.value = '';
+    }
+  },
+  change(form, input) {
+    if (input.name?.startsWith('showerPanel')) syncShowerSpans(form);
+  },
+  read(data, measurements) {
+    measurements.showerTray = Number(data.get('showerTray') ?? 0) / 100;
+    measurements.showerPanels = SHOWER_PANEL_SIDES.filter((side) =>
+      data.has(showerPanelField(side)),
+    );
+    measurements.showerPanelSpans = showerSpansFromForm(data);
+  },
+  keepExact(next, item, unchanged) {
+    if (!next.showerPanelSpans || !item.showerPanelSpans) return false;
+    for (const side of SHOWER_PANEL_SIDES) {
+      const before = item.showerPanelSpans[side];
+      const after = next.showerPanelSpans[side];
+      if (before && after && unchanged(showerPanelLengthField(side))) after.length = before.length;
+    }
+    return false;
+  },
+};

@@ -20,7 +20,7 @@ import {
   snapFurniture,
 } from '../src/furniture/checks';
 import { validateProject } from '../src/model/validate';
-import { showerOpening } from '../src/furniture/showerPanels';
+import { showerOpening } from '../src/furniture/categories/shower/panels';
 import type { Level } from '../src/model/types';
 
 const near = (a: number, b: number, epsilon = 0.001) =>

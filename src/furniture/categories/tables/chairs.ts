@@ -1,7 +1,13 @@
-import type { Level } from '../model/types';
-import { createFurniture, localToWorld, validateFurnitureList, type FurnitureItem } from './model';
-import { checkFurniture } from './checks';
-import { linkFurniture } from './groups';
+import type { Level } from '../../../model/types';
+import {
+  createFurniture,
+  localToWorld,
+  validateFurnitureList,
+  type FurnitureItem,
+} from '../../model';
+import { checkFurniture } from '../../checks';
+import { linkFurniture } from '../../groups';
+import { offersAction } from '../models';
 
 export interface TableChairOptions {
   width: number;
@@ -20,7 +26,8 @@ export function chairsAroundTable(
 ): FurnitureItem[] {
   let next = validateFurnitureList(items);
   const table = next.find((item) => item.id === tableId);
-  if (!table || table.kind !== 'table') throw new Error('Sélectionnez une table.');
+  if (!table || !offersAction(table.kind, 'table-chairs'))
+    throw new Error('Sélectionnez une table.');
   if (!Number.isInteger(count) || count < 1 || count > 16)
     throw new Error('Choisissez de 1 à 16 chaises.');
   if (!Number.isFinite(options.gap) || options.gap < 0 || options.gap > 1)

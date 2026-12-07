@@ -1,0 +1,41 @@
+import type { FurnitureKind } from '../model';
+import type { PieceBuilder } from './geometryContext';
+import { bathtub, toilet, vanity } from './bathroom/geometry';
+import { plainBlock } from './custom/geometry';
+import { dressing } from './runs/geometry';
+import { kitchen } from './kitchen/geometry';
+import { bed, chair, ottoman, stool } from './seating/geometry';
+import { shower } from './shower/geometry';
+import { sofa } from './sofa/geometry';
+import { stove } from './stoves/geometry';
+import { bookcase, tvStand, wardrobe } from './storage/geometry';
+import { table } from './tables/geometry';
+import { tv } from './tv/geometry';
+
+/** One geometry builder per furniture kind; the compiler flags a kind without one. */
+export const PIECE_BUILDERS: Record<FurnitureKind, PieceBuilder> = {
+  sofa,
+  table,
+  chair,
+  stool,
+  bed,
+  wardrobe,
+  dressing,
+  kitchen,
+  desk: table,
+  cabinet: wardrobe,
+  custom: plainBlock,
+  'tv-stand': tvStand,
+  tv,
+  'coffee-table': table,
+  bookcase,
+  ottoman,
+  'side-table': table,
+  toilet,
+  shower,
+  bathtub,
+  vanity,
+  'wood-stove': stove,
+  'pellet-stove': stove,
+  fireplace: stove,
+};

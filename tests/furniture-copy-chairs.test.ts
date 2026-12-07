@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { FurnitureClipboard } from '../src/furniture/clipboard';
-import { chairsAroundTable } from '../src/furniture/tableChairs';
+import { chairsAroundTable } from '../src/furniture/categories/tables/chairs';
 import { createFurniture, FurnitureHistory, localToWorld } from '../src/furniture/model';
 import { checkFurniture } from '../src/furniture/checks';
 import type { Level } from '../src/model/types';

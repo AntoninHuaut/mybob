@@ -1,4 +1,4 @@
-import type { FurnitureItem, ShowerPanelSide } from './model';
+import type { FurnitureItem, ShowerPanelSide } from '../../model';
 
 /** Glass thickness of a shower panel, in metres. */
 export const SHOWER_PANEL_THICKNESS = 0.02;

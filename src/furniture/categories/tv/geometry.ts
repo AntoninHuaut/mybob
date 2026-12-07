@@ -1,6 +1,6 @@
 import { Color3 } from '@babylonjs/core/Maths/math.color';
-import { televisionDimensions } from '../model';
-import type { PieceBuilder } from './context';
+import { televisionDimensions } from '../../model';
+import type { PieceBuilder } from '../geometryContext';
 
 export const tv: PieceBuilder = (c) => {
   const { item, w, d, h, box, material } = c;

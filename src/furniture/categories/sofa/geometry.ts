@@ -2,8 +2,8 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import earcut from 'earcut';
 import type { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
-import type { Point2 } from '../../model/types';
-import type { PieceBuilder } from './context';
+import type { Point2 } from '../../../model/types';
+import type { PieceBuilder } from '../geometryContext';
 
 export const sofa: PieceBuilder = (c) => {
   const { item, scene, root, w, d, h, roles, box, legs } = c;
