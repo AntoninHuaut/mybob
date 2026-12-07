@@ -1,5 +1,5 @@
 import type { FurnitureKind } from '../model';
-import type { CategoryModel, FurniturePreset } from './categoryModel';
+import type { CategoryAction, CategoryModel, FurniturePreset } from './categoryModel';
 import { bathroomModel } from './bathroom/model';
 import { customModel } from './custom/model';
 import { kitchenModel } from './kitchen/model';
@@ -48,3 +48,6 @@ export const CATEGORY_FAMILIES: readonly CategoryModel[] = [
 
 export const categoryPreset = (kind: FurnitureKind): FurniturePreset =>
   CATEGORY_MODELS[kind].presets[kind]!;
+
+export const offersAction = (kind: FurnitureKind, action: CategoryAction) =>
+  categoryPreset(kind).actions?.includes(action) ?? false;

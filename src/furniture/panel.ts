@@ -20,7 +20,7 @@ import {
   sizeIsDerived,
   syncCategoryFields,
 } from './categories/forms';
-import { categoryPreset } from './categories/models';
+import { categoryPreset, offersAction } from './categories/models';
 import {
   createFurniture,
   createFurnitureSection,
@@ -363,7 +363,7 @@ export class FurniturePanel {
       </form>
       <div data-group-controls>${this.groupControls(item)}</div>
       <div class="furniture-edit-status mt-3 empty:hidden rounded-[var(--radius-sm)] border border-[var(--danger-border)] bg-[var(--danger-soft)] px-3 py-2.5 text-[13px] leading-[1.5] text-[var(--danger)]" role="status"></div>
-      <div class="furniture-dialog-footer sticky bottom-[-24px] z-[4] mt-[21px] flex flex-wrap items-center justify-between gap-3 border-t border-[var(--line)] bg-[var(--surface)] pb-3 pt-4 [box-shadow:0_-8px_10px_var(--surface)]"><div class="furniture-footer-actions flex flex-wrap gap-1">${item.kind === 'tv-stand' ? '<button type="button" class="btn" data-variant="ghost" data-size="sm" data-furniture-action="add-tv">Ajouter une TV dessus</button>' : ''}<button type="button" class="btn" data-variant="ghost" data-size="sm" data-furniture-action="duplicate">Dupliquer</button><button type="button" data-furniture-action="delete" class="btn furniture-delete" data-variant="destructive-ghost" data-size="sm">Retirer le meuble</button></div><div class="furniture-footer-submit ml-auto flex items-center gap-2"><button type="button" class="btn furniture-cancel" data-variant="outline" data-edit-close>Annuler</button><button class="btn primary-button" type="submit" form="furniture-edit-form">Enregistrer</button></div></div></section>`;
+      <div class="furniture-dialog-footer sticky bottom-[-24px] z-[4] mt-[21px] flex flex-wrap items-center justify-between gap-3 border-t border-[var(--line)] bg-[var(--surface)] pb-3 pt-4 [box-shadow:0_-8px_10px_var(--surface)]"><div class="furniture-footer-actions flex flex-wrap gap-1">${offersAction(item.kind, 'add-tv') ? '<button type="button" class="btn" data-variant="ghost" data-size="sm" data-furniture-action="add-tv">Ajouter une TV dessus</button>' : ''}<button type="button" class="btn" data-variant="ghost" data-size="sm" data-furniture-action="duplicate">Dupliquer</button><button type="button" data-furniture-action="delete" class="btn furniture-delete" data-variant="destructive-ghost" data-size="sm">Retirer le meuble</button></div><div class="furniture-footer-submit ml-auto flex items-center gap-2"><button type="button" class="btn furniture-cancel" data-variant="outline" data-edit-close>Annuler</button><button class="btn primary-button" type="submit" form="furniture-edit-form">Enregistrer</button></div></div></section>`;
   }
 
   private dimensionsInput() {

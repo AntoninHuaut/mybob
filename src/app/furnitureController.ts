@@ -9,7 +9,8 @@ import { STALE_MESSAGE } from '../furniture/variants';
 import { VariantsPanel } from '../ui/variantsPanel';
 import { ArrangementPanel } from '../ui/arrangementPanel';
 import { FurnitureClipboard } from '../furniture/clipboard';
-import { chairsAroundTable } from '../furniture/tableChairs';
+import { chairsAroundTable } from '../furniture/categories/tables/chairs';
+import { offersAction } from '../furniture/categories/models';
 import { snapDraggedFurniture, defaultSnapSettings } from '../furniture/arrangement';
 import { FurnitureHistory, type FurnitureItem, type FurnitureSection } from '../furniture/model';
 import { checkFurniture } from '../furniture/checks';
@@ -394,7 +395,12 @@ function openMoveToRoom(id: string) {
 
 function openTableChairs() {
   const tableId = selectedFurnitureId;
-  if (!currentFurniture().some((item) => item.id === tableId && item.kind === 'table')) return;
+  if (
+    !currentFurniture().some(
+      (item) => item.id === tableId && offersAction(item.kind, 'table-chairs'),
+    )
+  )
+    return;
   openDialog(
     'Chaises autour de la table',
     `<h2>Installer des chaises</h2><p>Ajoutez des chaises orientées vers la table, réparties sur ses quatre côtés. Les meubles existants restent en place.</p><form id="table-chairs-form"><div class="furniture-field-grid two"><label class="furniture-field">Nombre de chaises<input name="count" class="input" type="number" min="1" max="16" step="1" value="8" required></label><label class="furniture-field">Écart à la table <span>cm</span><input name="gap" class="input" type="number" min="0" max="100" step="1" value="5" required></label><label class="furniture-field">Largeur d’une chaise <span>cm</span><input name="width" class="input" type="number" min="5" max="2000" step="0.1" value="45" required></label><label class="furniture-field">Profondeur d’une chaise <span>cm</span><input name="depth" class="input" type="number" min="5" max="2000" step="0.1" value="50" required></label></div><label class="furniture-lock"><input name="linked" class="input" type="checkbox" checked> Lier les chaises à la table</label><p id="table-chairs-status" role="status" class="min-h-[1.4em] text-[13px] text-[var(--warning)] empty:hidden"></p><div class="mt-[21px] flex flex-wrap items-center justify-between gap-3"><button type="button" id="cancel-table-chairs" class="btn text-button" data-variant="outline">Annuler</button><button type="submit" class="btn primary-button">Ajouter les chaises</button></div></form>`,
@@ -462,7 +468,7 @@ export function updateFurnitureContext() {
     .forEach((button) => setDisabled(button, groupLocked));
   setDisabled(el<HTMLButtonElement>('#undo-selected-furniture'), !furnitureHistory.canUndo);
   setDisabled(el<HTMLButtonElement>('#redo-selected-furniture'), !furnitureHistory.canRedo);
-  setHidden(el('#table-chairs'), item.kind !== 'table');
+  setHidden(el('#table-chairs'), !offersAction(item.kind, 'table-chairs'));
   setDisabled(el<HTMLButtonElement>('#move-selected-furniture'), groupLocked);
   const delBtn = el<HTMLButtonElement>('#delete-selected-furniture');
   setDisabled(delBtn, item.locked);

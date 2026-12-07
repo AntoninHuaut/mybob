@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createFurniture, validateFurnitureList } from '../src/furniture/model';
-import { showerOpening, showerPanelRects } from '../src/furniture/showerPanels';
+import { showerOpening, showerPanelRects } from '../src/furniture/categories/shower/panels';
 import { measurementsFromForm } from '../src/furniture/measurements';
 
 const near = (actual: number, expected: number) =>

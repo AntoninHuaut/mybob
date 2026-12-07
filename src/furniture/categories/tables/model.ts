@@ -3,7 +3,14 @@ import type { CategoryModel, SolidVolume } from '../categoryModel';
 
 export const tablesModel: CategoryModel = {
   presets: {
-    table: { name: 'Table', label: 'Table', width: 1.6, depth: 0.9, height: 0.75 },
+    table: {
+      name: 'Table',
+      label: 'Table',
+      width: 1.6,
+      depth: 0.9,
+      height: 0.75,
+      actions: ['table-chairs'],
+    },
     desk: { name: 'Bureau', label: 'Bureau', width: 1.2, depth: 0.6, height: 0.75 },
     'coffee-table': {
       name: 'Table basse',

@@ -3,8 +3,6 @@ import type { FormMeasurements } from './categories/categoryForm';
 import { CATEGORY_FAMILIES } from './categories/models';
 import type { FurnitureItem } from './model';
 
-export { sofaDiagram } from './categories/sofa/diagram';
-
 /** UI measurements use centimetres; the model stores metres and overall depth. */
 export function measurementsFromForm(
   data: FormData,

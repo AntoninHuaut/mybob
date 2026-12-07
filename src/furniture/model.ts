@@ -140,10 +140,15 @@ export interface FurnitureItem {
 /** Default name and size of a new item, per category. */
 export const FURNITURE_PRESETS = Object.fromEntries(
   (Object.keys(CATEGORY_MODELS) as FurnitureKind[]).map((kind) => {
-    const { label: _label, minDimension: _minDimension, ...preset } = categoryPreset(kind);
+    const {
+      label: _label,
+      minDimension: _minDimension,
+      actions: _actions,
+      ...preset
+    } = categoryPreset(kind);
     return [kind, preset];
   }),
-) as Record<FurnitureKind, Omit<FurniturePreset, 'label' | 'minDimension'>>;
+) as Record<FurnitureKind, Omit<FurniturePreset, 'label' | 'minDimension' | 'actions'>>;
 
 /** Menu order. Every kind must appear exactly once; the panel renders these groups. */
 export const FURNITURE_CATEGORIES: { title: string; kinds: FurnitureKind[] }[] = [

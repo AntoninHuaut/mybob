@@ -15,6 +15,7 @@ import {
   linkFurniture,
   unlinkFurniture,
 } from './groups';
+import { offersAction } from './categories/models';
 import { fitFurnitureResize } from './resize';
 import { checkFurniture } from './checks';
 import { findFurniturePlacement, getBuildingPlacementIssues } from './placement';
@@ -182,7 +183,7 @@ export class FurnitureEditorDraft {
 
   addTelevision(): void {
     const stand = this.requireSelected();
-    if (stand.kind !== 'tv-stand')
+    if (!offersAction(stand.kind, 'add-tv'))
       throw new Error('Sélectionnez un meuble TV pour poser un téléviseur dessus.');
     const tv = createFurniture({
       kind: 'tv',

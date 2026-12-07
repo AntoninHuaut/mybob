@@ -1,6 +1,9 @@
 import type { Point2 } from '../../model/types';
 import type { FurnitureInput, FurnitureItem, FurnitureKind } from '../model';
 
+/** Seat chairs around a table, or stand a TV on a TV unit. */
+export type CategoryAction = 'table-chairs' | 'add-tv';
+
 export interface FurniturePreset {
   name: string;
   /** Category name in the type menu. */
@@ -10,6 +13,8 @@ export interface FurniturePreset {
   height: number;
   elevation?: number;
   tvDiagonalInches?: number;
+  /** Extra actions offered on a selected piece of this category. */
+  actions?: readonly CategoryAction[];
   /** Smallest accepted dimension and its message, when it differs from 5 cm. */
   minDimension?: { size: number; message: string };
 }
