@@ -15,6 +15,7 @@ import {
   localToWorld,
   type FurnitureItem,
 } from './model';
+import { showerPanelRects } from './showerPanels';
 import { lowestCeiling } from '../model/ceiling';
 
 export { polygonsOverlap };
@@ -262,6 +263,31 @@ function solidVolumes(item: FurnitureItem): SolidVolume[] {
     : footprintParts(item).map((polygon) => ({ polygon, bottom: 0, top: item.height }));
 }
 
+/**
+ * Volumes that can block a window: a shower is open air above its tray except for its glass
+ * panels and shower column, so only those count. Everything else uses its solid volumes.
+ */
+function windowVolumes(item: FurnitureItem): SolidVolume[] {
+  if (item.kind !== 'shower') return solidVolumes(item);
+  const { depth: d, height: h } = item;
+  const tray = item.showerTray ?? 0.06;
+  const rect = (x: number, z: number, sizeX: number, sizeZ: number): Point2[] => [
+    localToWorld(item, x - sizeX / 2, z - sizeZ / 2),
+    localToWorld(item, x + sizeX / 2, z - sizeZ / 2),
+    localToWorld(item, x + sizeX / 2, z + sizeZ / 2),
+    localToWorld(item, x - sizeX / 2, z + sizeZ / 2),
+  ];
+  const volumes: SolidVolume[] = footprintParts(item).map((polygon) => ({
+    polygon,
+    bottom: 0,
+    top: tray,
+  }));
+  for (const p of showerPanelRects(item))
+    volumes.push({ polygon: rect(p.x, p.z, p.sizeX, p.sizeZ), bottom: tray, top: h });
+  volumes.push({ polygon: rect(0, -d / 2 + 0.05, 0.04, 0.04), bottom: h * 0.4, top: h * 0.95 });
+  return volumes.filter((v) => v.top > v.bottom);
+}
+
 const volumesOverlap = (
   a: SolidVolume[],
   floorA: number,
@@ -370,7 +396,7 @@ export function checkFurniture(items: FurnitureItem[], level: Level): FurnitureI
             (opening.sill ?? 0) + openingBase(wall, opening.offset + opening.width / 2, level);
           const zone = wallRectangle(wall, opening.offset, opening.offset + opening.width, 0.12);
           if (
-            volumes.some(
+            windowVolumes(item).some(
               (v) =>
                 floor + v.top > sill + EPS &&
                 floor + v.bottom < sill + opening.height - EPS &&
