@@ -1,6 +1,7 @@
 import type { FurnitureKind } from '../model';
 import type { PieceBuilder } from './geometryContext';
 import { bathtub, toilet, vanity } from './bathroom/geometry';
+import { plainBlock } from './custom/geometry';
 import { dressing } from './runs/geometry';
 import { kitchen } from './kitchen/geometry';
 import { bed, chair, ottoman, stool } from './seating/geometry';
@@ -10,8 +11,6 @@ import { stove } from './stoves/geometry';
 import { bookcase, tvStand, wardrobe } from './storage/geometry';
 import { table } from './tables/geometry';
 import { tv } from './tv/geometry';
-
-const plainBlock: PieceBuilder = ({ box, w, h, d }) => box(w, h, d, 0, h / 2, 0);
 
 /** One geometry builder per furniture kind; the compiler flags a kind without one. */
 export const PIECE_BUILDERS: Record<FurnitureKind, PieceBuilder> = {

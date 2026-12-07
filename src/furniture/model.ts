@@ -1,6 +1,19 @@
 import type { Point2 } from '../model/types';
 import { televisionDimensions } from './television';
+import { CATEGORY_FAMILIES, CATEGORY_MODELS, categoryPreset } from './categories/models';
+import type { FurniturePreset } from './categories/categoryModel';
+import { footprint } from './localFrame';
+import { fail, finite, FURNITURE_SURFACES, record } from './validation';
 export { televisionDimensions };
+export { FurnitureValidationError, FURNITURE_SURFACES } from './validation';
+export { footprint, localToWorld } from './localFrame';
+export { SHOWER_PANEL_SIDES, SHOWER_SPAN_LIMITS } from './categories/shower/model';
+export {
+  dressingBounds,
+  dressingPlacements,
+  dressingStrips,
+  type DressingPlacement,
+} from './categories/runs/model';
 
 export type FurnitureKind =
   | 'sofa'
@@ -57,7 +70,6 @@ export interface KitchenSlot {
 }
 /** Material effect on a finish colour; absent is plain matte. */
 export type FurnitureSurface = 'wood' | 'stone' | 'gloss';
-export const FURNITURE_SURFACES: FurnitureSurface[] = ['wood', 'stone', 'gloss'];
 export interface KitchenConfiguration extends DressingConfiguration {
   worktopHeight: number;
   worktopColor: string;
@@ -76,12 +88,11 @@ export interface ShowerPanelSpan {
   length: number;
   from?: 'right';
 }
-export const SHOWER_SPAN_LIMITS = { min: 0.05, max: 20 };
 
 /** Minimum piece dimension in metres: custom panels/fronts go down to 5 mm, typed pieces stay at 5 cm. */
-export const minFurnitureDimension = (kind: FurnitureKind) => (kind === 'custom' ? 0.005 : 0.05);
+export const minFurnitureDimension = (kind: FurnitureKind) =>
+  categoryPreset(kind).minDimension?.size ?? 0.05;
 /** Checkbox order in the shower form. */
-export const SHOWER_PANEL_SIDES: ShowerPanelSide[] = ['left', 'right', 'front', 'back'];
 /** Form field name for one shower panel checkbox. */
 export const showerPanelField = (side: ShowerPanelSide) =>
   `showerPanel${side.charAt(0).toUpperCase()}${side.slice(1)}`;
@@ -126,50 +137,13 @@ export interface FurnitureItem {
   opening?: { kind: 'hinged' | 'drawer'; reach: number };
 }
 
-const DEFAULT_TELEVISION = televisionDimensions(55);
-export const FURNITURE_PRESETS: Record<
-  FurnitureKind,
-  {
-    name: string;
-    width: number;
-    depth: number;
-    height: number;
-    elevation?: number;
-    tvDiagonalInches?: number;
-  }
-> = {
-  sofa: { name: 'Canapé', width: 2.1, depth: 0.9, height: 0.85 },
-  table: { name: 'Table', width: 1.6, depth: 0.9, height: 0.75 },
-  chair: { name: 'Chaise', width: 0.45, depth: 0.5, height: 0.85 },
-  stool: { name: 'Tabouret haut', width: 0.45, depth: 0.45, height: 1 },
-  bed: { name: 'Lit', width: 1.6, depth: 2, height: 0.55 },
-  wardrobe: { name: 'Armoire', width: 1.2, depth: 0.6, height: 2 },
-  kitchen: { name: 'Cuisine', width: 3.2, depth: 0.6, height: 2.2 },
-  dressing: { name: 'Dressing', width: 1.8, depth: 0.6, height: 2.2 },
-  desk: { name: 'Bureau', width: 1.2, depth: 0.6, height: 0.75 },
-  cabinet: { name: 'Commode', width: 0.9, depth: 0.45, height: 0.9 },
-  custom: { name: 'Meuble sur mesure', width: 1, depth: 0.6, height: 0.8 },
-  'tv-stand': { name: 'Meuble TV', width: 1.6, depth: 0.4, height: 0.55 },
-  tv: {
-    name: 'Téléviseur',
-    width: DEFAULT_TELEVISION.width,
-    depth: DEFAULT_TELEVISION.depth,
-    height: DEFAULT_TELEVISION.height,
-    elevation: 0.6,
-    tvDiagonalInches: 55,
-  },
-  'coffee-table': { name: 'Table basse', width: 1.1, depth: 0.6, height: 0.4 },
-  bookcase: { name: 'Bibliothèque', width: 0.8, depth: 0.3, height: 1.8 },
-  ottoman: { name: 'Pouf', width: 0.65, depth: 0.65, height: 0.42 },
-  'side-table': { name: 'Table d’appoint', width: 0.5, depth: 0.5, height: 0.5 },
-  toilet: { name: 'WC', width: 0.38, depth: 0.65, height: 0.78 },
-  shower: { name: 'Douche', width: 0.9, depth: 0.9, height: 2 },
-  bathtub: { name: 'Baignoire', width: 1.7, depth: 0.75, height: 0.58 },
-  vanity: { name: 'Meuble vasque', width: 0.8, depth: 0.5, height: 0.85 },
-  'wood-stove': { name: 'Poêle à bois', width: 0.55, depth: 0.48, height: 0.92 },
-  'pellet-stove': { name: 'Poêle à granulés', width: 0.52, depth: 0.55, height: 1.05 },
-  fireplace: { name: 'Cheminée / insert', width: 1.05, depth: 0.55, height: 1.1 },
-};
+/** Default name and size of a new item, per category. */
+export const FURNITURE_PRESETS = Object.fromEntries(
+  (Object.keys(CATEGORY_MODELS) as FurnitureKind[]).map((kind) => {
+    const { label: _label, minDimension: _minDimension, ...preset } = categoryPreset(kind);
+    return [kind, preset];
+  }),
+) as Record<FurnitureKind, Omit<FurniturePreset, 'label' | 'minDimension'>>;
 
 /** Menu order. Every kind must appear exactly once; the panel renders these groups. */
 export const FURNITURE_CATEGORIES: { title: string; kinds: FurnitureKind[] }[] = [
@@ -186,15 +160,6 @@ export const FURNITURE_CATEGORIES: { title: string; kinds: FurnitureKind[] }[] =
   { title: 'Chauffage', kinds: ['wood-stove', 'pellet-stove', 'fireplace'] },
   { title: 'Autre', kinds: ['custom'] },
 ];
-
-export class FurnitureValidationError extends Error {}
-const finite = (value: unknown): value is number =>
-  typeof value === 'number' && Number.isFinite(value);
-const record = (value: unknown): value is Record<string, unknown> =>
-  !!value && typeof value === 'object' && !Array.isArray(value);
-function fail(message: string): never {
-  throw new FurnitureValidationError(message);
-}
 
 export const MAX_FURNITURE_SECTIONS = 30;
 
@@ -296,29 +261,9 @@ export function validateFurnitureList(
     const minSize = minFurnitureDimension(item.kind);
     if (![item.width, item.depth, item.height].every((v) => finite(v) && v >= minSize && v <= 20))
       fail(
-        item.kind === 'custom'
-          ? 'Les dimensions du meuble personnalisé doivent être comprises entre 0,5 cm et 20 m.'
-          : 'Les dimensions du meuble doivent être comprises entre 5 cm et 20 m.',
+        categoryPreset(item.kind).minDimension?.message ??
+          'Les dimensions du meuble doivent être comprises entre 5 cm et 20 m.',
       );
-    if (item.tvDiagonalInches !== undefined) {
-      if (
-        item.kind !== 'tv' ||
-        !finite(item.tvDiagonalInches) ||
-        item.tvDiagonalInches < 5 ||
-        item.tvDiagonalInches > 300
-      )
-        fail(
-          'La diagonale est réservée aux téléviseurs et doit être comprise entre 5 et 300 pouces.',
-        );
-      const screen = televisionDimensions(item.tvDiagonalInches);
-      if (
-        screen.screenWidth > item.width + 0.000001 ||
-        screen.screenHeight > item.height + 0.000001
-      )
-        fail(
-          'L’écran indiqué ne tient pas dans les dimensions du téléviseur. Corrigez les mesures ou retirez la diagonale.',
-        );
-    }
     if (
       item.elevation !== undefined &&
       (!finite(item.elevation) || item.elevation < 0 || item.elevation > 20)
@@ -326,153 +271,8 @@ export function validateFurnitureList(
       fail('La hauteur de pose doit être comprise entre 0 et 20 m.');
     if (item.surface !== undefined && !FURNITURE_SURFACES.includes(item.surface))
       fail('Matière de meuble inconnue.');
-    if (item.sofa !== undefined) {
-      const sofa = item.sofa;
-      if (
-        item.kind !== 'sofa' ||
-        !record(sofa) ||
-        !['corner', 'chaise'].includes(sofa.shape) ||
-        !['left', 'right'].includes(sofa.side) ||
-        !finite(sofa.seatDepth) ||
-        sofa.seatDepth < 0.2 ||
-        sofa.seatDepth > item.depth - 0.05 ||
-        !finite(sofa.returnWidth) ||
-        sofa.returnWidth < 0.2 ||
-        sofa.returnWidth > item.width - 0.05
-      )
-        fail(
-          'Vérifiez les mesures : la profondeur totale du côté allongé doit dépasser celle du corps du canapé, et la largeur du retour doit être inférieure à la largeur totale.',
-        );
-    }
-    if (item.dressing !== undefined || item.kitchen !== undefined) {
-      const dressing = item.dressing ?? item.kitchen!;
-      if (!record(dressing)) fail('La configuration des tronçons est invalide.');
-      const runs = dressing.runs;
-      if (
-        (item.dressing !== undefined ? item.kind !== 'dressing' : item.kind !== 'kitchen') ||
-        !finite(dressing.runDepth) ||
-        dressing.runDepth < 0.2 ||
-        dressing.runDepth > 20 ||
-        !Array.isArray(runs) ||
-        runs.length < 1 ||
-        runs.length > 12 ||
-        !runs.every(
-          (run, index) =>
-            record(run) &&
-            finite(run.length) &&
-            run.length >= 0.2 &&
-            run.length <= 20 &&
-            (run.turn === undefined
-              ? index === runs.length - 1
-              : index < runs.length - 1 && (run.turn === 'left' || run.turn === 'right')),
-        )
-      )
-        fail(
-          'Décrivez un à douze tronçons de 20 cm à 20 m, avec un angle uniquement entre deux tronçons.',
-        );
-      const bounds = dressingBounds(dressing.runDepth, runs);
-      if (
-        Math.abs(bounds.width - item.width) > 0.001 ||
-        Math.abs(bounds.depth - item.depth) > 0.001
-      )
-        fail('Les dimensions hors tout ne correspondent pas aux tronçons.');
-    }
-    if (item.kind === 'kitchen' && item.kitchen === undefined)
-      fail('Décrivez les tronçons de la cuisine.');
-    if (item.kitchen !== undefined && item.dressing !== undefined)
-      fail('Une cuisine ne décrit pas un dressing.');
-    if (item.kitchen !== undefined) {
-      const k = item.kitchen;
-      if (
-        item.kind !== 'kitchen' ||
-        !record(k) ||
-        !finite(k.worktopHeight) ||
-        k.worktopHeight < 0.3 ||
-        k.worktopHeight > item.height ||
-        typeof k.worktopColor !== 'string' ||
-        !/^#[\da-f]{6}$/i.test(k.worktopColor) ||
-        !Array.isArray(k.slots) ||
-        k.slots.length > 48
-      )
-        fail('Vérifiez le plan de travail et les équipements de la cuisine.');
-      if (k.worktopSurface !== undefined && !FURNITURE_SURFACES.includes(k.worktopSurface))
-        fail('Matière du plan de travail inconnue.');
-      if (
-        k.wallUnits !== undefined &&
-        (!record(k.wallUnits) ||
-          !finite(k.wallUnits.bottom) ||
-          !finite(k.wallUnits.height) ||
-          !finite(k.wallUnits.depth) ||
-          k.wallUnits.bottom < k.worktopHeight ||
-          k.wallUnits.height < 0.1 ||
-          k.wallUnits.bottom + k.wallUnits.height > item.height ||
-          k.wallUnits.depth < 0.1 ||
-          k.wallUnits.depth > k.runDepth)
-      )
-        fail('Vérifiez les dimensions des meubles hauts.');
-      for (const slot of k.slots) {
-        if (
-          !record(slot) ||
-          !Number.isInteger(slot.run) ||
-          !k.runs[slot.run] ||
-          !finite(slot.offset) ||
-          slot.offset < 0 ||
-          !finite(slot.width) ||
-          slot.width < 0.2 ||
-          slot.offset + slot.width > k.runs[slot.run].length + 0.000001 ||
-          !['sink', 'hob', 'oven', 'fridge'].includes(slot.kind) ||
-          (slot.microwave !== undefined &&
-            (slot.kind !== 'oven' || typeof slot.microwave !== 'boolean'))
-        )
-          fail('Un équipement doit rester dans son tronçon de cuisine.');
-      }
-      for (let i = 0; i < k.slots.length; i++)
-        for (let j = i + 1; j < k.slots.length; j++) {
-          const a = k.slots[i],
-            b = k.slots[j];
-          if (a.run === b.run && a.offset < b.offset + b.width && b.offset < a.offset + a.width)
-            fail('Deux équipements de cuisine se chevauchent.');
-        }
-    }
-    if (item.showerTray !== undefined) {
-      if (
-        item.kind !== 'shower' ||
-        !finite(item.showerTray) ||
-        item.showerTray < 0 ||
-        item.showerTray > 0.4 ||
-        item.showerTray >= item.height
-      )
-        fail('La hauteur du bac doit rester sous la hauteur de la douche, entre 0 et 40 cm.');
-    }
-    if (item.showerPanels !== undefined) {
-      if (
-        item.kind !== 'shower' ||
-        !Array.isArray(item.showerPanels) ||
-        item.showerPanels.length > SHOWER_PANEL_SIDES.length ||
-        !item.showerPanels.every((side) => SHOWER_PANEL_SIDES.includes(side)) ||
-        new Set(item.showerPanels).size !== item.showerPanels.length
-      )
-        fail('Les parois de la douche sont invalides.');
-    }
-    if (item.showerPanelSpans !== undefined) {
-      const spans = item.showerPanelSpans;
-      if (
-        item.kind !== 'shower' ||
-        !record(spans) ||
-        !Object.entries(spans).every(
-          ([side, span]) =>
-            SHOWER_PANEL_SIDES.includes(side as ShowerPanelSide) &&
-            (item.showerPanels ?? ['left']).includes(side as ShowerPanelSide) &&
-            record(span) &&
-            finite(span.length) &&
-            span.length >= SHOWER_SPAN_LIMITS.min &&
-            span.length <= SHOWER_SPAN_LIMITS.max &&
-            (span.from === undefined ||
-              (span.from === 'right' && (side === 'front' || side === 'back'))),
-        )
-      )
-        fail('La longueur d’une paroi de douche est invalide.');
-    }
+    const owner = CATEGORY_MODELS[item.kind];
+    for (const family of CATEGORY_FAMILIES) family.validate?.(item, family === owner);
     if (
       !Array.isArray(item.position) ||
       item.position.length !== 2 ||
@@ -522,10 +322,7 @@ export function createFurniture(input: FurnitureInput = {}): FurnitureItem {
     Object.entries(input).filter(([, value]) => value !== undefined),
   ) as FurnitureInput;
   const kind = input.kind ?? (input.sofa ? 'sofa' : 'custom');
-  const preset =
-    input.sofa && kind === 'sofa'
-      ? { ...FURNITURE_PRESETS.sofa, width: 2.8, depth: 1.8 }
-      : (FURNITURE_PRESETS[kind] ?? FURNITURE_PRESETS.custom);
+  const preset = FURNITURE_PRESETS[kind] ?? FURNITURE_PRESETS.custom;
   const id =
     globalThis.crypto?.randomUUID?.() ??
     `meuble-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
@@ -539,180 +336,13 @@ export function createFurniture(input: FurnitureInput = {}): FurnitureItem {
     color: '#a5a18a',
     ...supplied,
   } as FurnitureItem;
-  if (kind === 'tv') {
-    if (input.tvDiagonalInches !== undefined) {
-      const dimensions = televisionDimensions(input.tvDiagonalInches);
-      if (input.width === undefined) item.width = dimensions.width;
-      if (input.depth === undefined) item.depth = dimensions.depth;
-      if (input.height === undefined) item.height = dimensions.height;
-      if (
-        dimensions.screenWidth > item.width + 0.000001 ||
-        dimensions.screenHeight > item.height + 0.000001
-      )
-        delete item.tvDiagonalInches;
-    } else if (input.width !== undefined || input.height !== undefined)
-      delete item.tvDiagonalInches;
-  }
-  if (input.sofa)
-    item.sofa = {
-      shape: 'corner',
-      side: 'left',
-      seatDepth: Math.min(0.9, item.depth * 0.55),
-      returnWidth: Math.min(0.9, item.width / 3),
-      ...input.sofa,
-    };
-  if (kind === 'dressing') {
-    item.dressing = {
-      runDepth: Math.min(0.6, item.depth),
-      runs: [{ length: item.width }],
-      ...input.dressing,
-    };
-    const bounds = dressingBounds(item.dressing.runDepth, item.dressing.runs);
-    item.width = bounds.width;
-    item.depth = bounds.depth;
-  }
-  if (kind === 'kitchen') {
-    item.kitchen = {
-      runDepth: 0.6,
-      runs: [{ length: item.width }],
-      worktopHeight: 0.9,
-      worktopColor: '#b58d62',
-      slots: [],
-      ...input.kitchen,
-    };
-    const bounds = dressingBounds(item.kitchen.runDepth, item.kitchen.runs);
-    item.width = bounds.width;
-    item.depth = bounds.depth;
-  }
-  if (kind === 'shower') {
-    item.showerTray = input.showerTray ?? 0.06;
-    item.showerPanels = input.showerPanels ?? ['left'];
-    if (input.showerPanelSpans && Object.keys(input.showerPanelSpans).length)
-      item.showerPanelSpans = input.showerPanelSpans;
-  }
+  CATEGORY_MODELS[kind]?.complete?.(item, input);
   return validateFurnitureList([item])[0];
-}
-
-export function localToWorld(item: FurnitureItem, x: number, z: number): Point2 {
-  const c = Math.cos(item.rotation),
-    s = Math.sin(item.rotation);
-  return [item.position[0] + c * x + s * z, item.position[1] - s * x + c * z];
-}
-
-export function footprint(item: FurnitureItem): Point2[] {
-  return [
-    localToWorld(item, -item.width / 2, -item.depth / 2),
-    localToWorld(item, item.width / 2, -item.depth / 2),
-    localToWorld(item, item.width / 2, item.depth / 2),
-    localToWorld(item, -item.width / 2, item.depth / 2),
-  ];
-}
-
-function rectangle(
-  item: FurnitureItem,
-  left: number,
-  back: number,
-  right: number,
-  front: number,
-): Point2[] {
-  return [
-    localToWorld(item, left, back),
-    localToWorld(item, right, back),
-    localToWorld(item, right, front),
-    localToWorld(item, left, front),
-  ];
-}
-
-/** Two convex pieces: the full-width back run and the forward return. */
-function cornerParts(
-  item: FurnitureItem,
-  runDepth: number,
-  returnWidth: number,
-  side: 'left' | 'right',
-): Point2[][] {
-  const runFront = -item.depth / 2 + runDepth;
-  const left = side === 'left' ? -item.width / 2 : item.width / 2 - returnWidth;
-  return [
-    rectangle(item, -item.width / 2, -item.depth / 2, item.width / 2, runFront),
-    rectangle(item, left, runFront, left + returnWidth, item.depth / 2),
-  ];
-}
-
-export interface DressingPlacement {
-  /** Start of the run on the wall side, in the chain's own frame. */
-  start: Point2;
-  /** Unit direction along the run. */
-  direction: Point2;
-  length: number;
-  depth: number;
-}
-
-/**
- * Walks the chain from the origin: the wall stays on the left of the direction,
- * so the run extends into the room and each turn is a quarter turn at its end.
- */
-export function dressingPlacements(runDepth: number, runs: DressingRun[]): DressingPlacement[] {
-  const placements: DressingPlacement[] = [];
-  let x = 0,
-    z = 0,
-    dx = 1,
-    dz = 0;
-  for (const run of runs) {
-    placements.push({ start: [x, z], direction: [dx, dz], length: run.length, depth: runDepth });
-    x += dx * run.length;
-    z += dz * run.length;
-    if (run.turn === 'left') [dx, dz] = [dz, -dx];
-    else if (run.turn === 'right') [dx, dz] = [-dz, dx];
-  }
-  return placements;
-}
-
-/** One convex rectangle per run, in the chain's own frame. Corners are shared. */
-export function dressingStrips(runDepth: number, runs: DressingRun[]): Point2[][] {
-  return dressingPlacements(runDepth, runs).map(({ start, direction, length, depth }) => {
-    const [dx, dz] = direction;
-    const rx = -dz,
-      rz = dx;
-    const end: Point2 = [start[0] + dx * length, start[1] + dz * length];
-    return [
-      start,
-      [start[0] + rx * depth, start[1] + rz * depth],
-      [end[0] + rx * depth, end[1] + rz * depth],
-      end,
-    ];
-  });
-}
-
-/** Overall size of the chain, plus the offset that centres it on the item position. */
-export function dressingBounds(runDepth: number, runs: DressingRun[]) {
-  const points = dressingStrips(runDepth, runs).flat();
-  if (!points.length) return { width: 0, depth: 0, centerX: 0, centerZ: 0 };
-  const minX = Math.min(...points.map((point) => point[0]));
-  const maxX = Math.max(...points.map((point) => point[0]));
-  const minZ = Math.min(...points.map((point) => point[1]));
-  const maxZ = Math.max(...points.map((point) => point[1]));
-  return {
-    width: maxX - minX,
-    depth: maxZ - minZ,
-    centerX: (minX + maxX) / 2,
-    centerZ: (minZ + maxZ) / 2,
-  };
 }
 
 /** Convex occupied pieces. The empty inside corner of an L is deliberately excluded. */
 export function footprintParts(item: FurnitureItem): Point2[][] {
-  if (item.kind === 'sofa' && item.sofa) {
-    const { seatDepth, returnWidth, side } = item.sofa;
-    return cornerParts(item, seatDepth, returnWidth, side);
-  }
-  if (item.dressing || item.kitchen) {
-    const { runDepth, runs } = (item.dressing ?? item.kitchen)!;
-    const { centerX, centerZ } = dressingBounds(runDepth, runs);
-    return dressingStrips(runDepth, runs).map((strip) =>
-      strip.map(([x, z]) => localToWorld(item, x - centerX, z - centerZ)),
-    );
-  }
-  return [footprint(item)];
+  return CATEGORY_MODELS[item.kind].footprintParts?.(item) ?? [footprint(item)];
 }
 
 interface FurnitureSnapshot {

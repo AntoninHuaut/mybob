@@ -7,15 +7,10 @@ import {
   polygonsOverlap,
   wallSections,
 } from '../model/geometry';
-import {
-  dressingBounds,
-  dressingPlacements,
-  footprint,
-  footprintParts,
-  localToWorld,
-  type FurnitureItem,
-} from './model';
+import { footprint, footprintParts, localToWorld, type FurnitureItem } from './model';
 import { lowestCeiling } from '../model/ceiling';
+import type { SolidVolume } from './categories/categoryModel';
+import { CATEGORY_MODELS } from './categories/models';
 
 export { polygonsOverlap };
 
@@ -140,126 +135,15 @@ export function wallSolids(level: Level) {
   });
 }
 
-interface SolidVolume {
-  polygon: Point2[];
-  bottom: number;
-  top: number;
-}
-
 /**
- * Actual 3D solid sub-volumes of a piece (heights relative to the piece's base): separates
- * low worktops from tall kitchen columns, seats from backrests, and tabletops from legs so
- * backsplashes, hoods, windows above counters, or seating tucked under overhangs are not
- * falsely flagged as overlaps.
+ * Actual 3D solid sub-volumes of a piece (heights relative to the piece's base): each category
+ * separates what can stand above or below its parts, such as a worktop under a window.
  */
 function solidVolumes(item: FurnitureItem): SolidVolume[] {
-  const localRect = (x0: number, x1: number, z0: number, z1: number): Point2[] => [
-    localToWorld(item, x0, z0),
-    localToWorld(item, x1, z0),
-    localToWorld(item, x1, z1),
-    localToWorld(item, x0, z1),
-  ];
-  const { width: w, depth: d, height: h } = item;
-  if (item.kind === 'stool') {
-    const seatTop = h * 0.71;
-    return [
-      { polygon: localRect(-w / 2, w / 2, -d / 2, d / 2), bottom: 0, top: seatTop },
-      { polygon: localRect(-w * 0.45, w * 0.45, -d / 2, -d * 0.4), bottom: seatTop, top: h },
-    ];
-  }
-  if (item.kind === 'chair') {
-    const seatTop = h * 0.53;
-    return [
-      { polygon: localRect(-w / 2, w / 2, -d / 2, d / 2), bottom: 0, top: seatTop },
-      { polygon: localRect(-w / 2, w / 2, -d / 2, -d * 0.4), bottom: seatTop, top: h },
-    ];
-  }
-  if (
-    item.kind === 'table' ||
-    item.kind === 'desk' ||
-    item.kind === 'coffee-table' ||
-    item.kind === 'side-table'
-  ) {
-    const top = Math.min(h * 0.1, 0.07);
-    const legTop = h - top;
-    const t = Math.min(w, d) * 0.08;
-    const volumes: SolidVolume[] = [
-      { polygon: localRect(-w / 2, w / 2, -d / 2, d / 2), bottom: legTop, top: h },
-    ];
-    for (const sx of [-1, 1]) {
-      for (const sz of [-1, 1]) {
-        const cx = sx * (w / 2 - t);
-        const cz = sz * (d / 2 - t);
-        volumes.push({
-          polygon: localRect(cx - t / 2, cx + t / 2, cz - t / 2, cz + t / 2),
-          bottom: 0,
-          top: legTop,
-        });
-      }
-    }
-    if (item.kind === 'desk') {
-      volumes.push({
-        polygon: localRect(w * 0.17, w * 0.47, -d * 0.4, d * 0.4),
-        bottom: h * 0.645,
-        top: Math.min(h, h * 0.915),
-      });
-    }
-    return volumes;
-  }
-  if (item.kind !== 'kitchen' || !item.kitchen) {
-    return footprintParts(item).map((polygon) => ({ polygon, bottom: 0, top: h }));
-  }
-  const k = item.kitchen;
-  const { centerX, centerZ } = dressingBounds(k.runDepth, k.runs);
-  const volumes: SolidVolume[] = [];
-  dressingPlacements(k.runDepth, k.runs).forEach((placement, index) => {
-    const [sx, sz] = placement.start;
-    const [dx, dz] = placement.direction;
-    const [rx, rz] = [-dz, dx];
-    const point = (along: number, inward: number): Point2 =>
-      localToWorld(
-        item,
-        sx + dx * along + rx * inward - centerX,
-        sz + dz * along + rz * inward - centerZ,
-      );
-    const rect = (offset: number, length: number, depth: number): Point2[] => [
-      point(offset, 0),
-      point(offset, depth),
-      point(offset + length, depth),
-      point(offset + length, 0),
-    ];
-    const columns = k.slots
-      .filter((slot) => slot.run === index && (slot.kind === 'oven' || slot.kind === 'fridge'))
-      .sort((a, b) => a.offset - b.offset);
-    let cursor = 0;
-    for (const column of [...columns, { offset: placement.length, width: 0 }]) {
-      const length = column.offset - cursor;
-      if (length > EPS) {
-        volumes.push({
-          polygon: rect(cursor, length, k.runDepth),
-          bottom: 0,
-          top: k.worktopHeight,
-        });
-        if (k.wallUnits)
-          volumes.push({
-            polygon: rect(cursor, length, k.wallUnits.depth),
-            bottom: k.wallUnits.bottom,
-            top: k.wallUnits.bottom + k.wallUnits.height,
-          });
-      }
-      if (column.width > EPS) {
-        volumes.push({
-          polygon: rect(column.offset, column.width, k.runDepth),
-          bottom: 0,
-          top: item.height,
-        });
-      }
-      cursor = column.offset + column.width;
-    }
-  });
-  return volumes.length
-    ? volumes
-    : footprintParts(item).map((polygon) => ({ polygon, bottom: 0, top: item.height }));
+  return (
+    CATEGORY_MODELS[item.kind].solidVolumes?.(item) ??
+    footprintParts(item).map((polygon) => ({ polygon, bottom: 0, top: item.height }))
+  );
 }
 
 const volumesOverlap = (
