@@ -47,7 +47,7 @@ read the function.
 | --------------------------------------- | --------------- | ------------------------------------------------------------------------------ |
 | `src/app/furnitureController.ts`        | ~730 lines      | `grep -nE "^(export )?function" src/app/furnitureController.ts`                |
 | `src/scene/viewer.ts`                   | ~2,100 lines    | `grep -nE "^  [a-zA-Z]+\(.*\) \{" src/scene/viewer.ts` (`HouseViewer` methods) |
-| `src/furniture/layer.ts`, `panel.ts`    | ~1,070 / 860 l. | by method name or HTML `id`                                                    |
+| `src/furniture/layer.ts`, `panel.ts`    | ~1,070 / 950 l. | by method name or HTML `id`                                                    |
 | `.agents/skills/mybob-plan-conversion/` | ~95 KB          | by section: `grep -n '^##'`, see its Claude pointer                            |
 | `scripts/*.py`                          | 2–55 KB         | only for plan conversion; `--help` first                                       |
 
