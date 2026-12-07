@@ -3,8 +3,6 @@ import type { Scene } from '@babylonjs/core/scene';
 import { CreateLines } from '@babylonjs/core/Meshes/Builders/linesBuilder';
 import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
-import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
-import earcut from 'earcut';
 import { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { furnitureMapData, surfaceMapData, type SurfaceMapData } from '../scene/surfaceTextures';
@@ -22,18 +20,11 @@ import { PointerEventTypes, type PointerInfo } from '@babylonjs/core/Events/poin
 import type { Observer } from '@babylonjs/core/Misc/observable';
 import { floorElevationAt, pointInPolygon } from '../model/geometry';
 import type { Level, Point2, Room } from '../model/types';
-import {
-  dressingBounds,
-  dressingPlacements,
-  footprintParts,
-  televisionDimensions,
-  type FurnitureItem,
-  type FurnitureSurface,
-} from './model';
+import { footprintParts, type FurnitureItem, type FurnitureSurface } from './model';
 import { furnitureDistances, type SnapGuide, type SnapResult } from './checks';
 import { circulationBands, CIRCULATION_TIGHT } from './circulation';
 import { constrainGroupDrag, groupMembers } from './groups';
-import { showerPanelRects } from './showerPanels';
+import { PIECE_BUILDERS } from './builders';
 import { dropFurnitureInRoom } from './roomMove';
 import { layoutLabels, type LabelRect } from '../ui/labelLayout';
 import type { FurnitureViewState } from './viewState';
@@ -391,84 +382,94 @@ export class FurnitureLayer {
     }
   }
 
+  /** Shared PBR material for this piece; `owned` collects the ones the piece must release. */
+  private pieceMaterial(
+    item: FurnitureItem,
+    owned: PBRMaterial[],
+    name: string,
+    color: Color3,
+    surface?: FurnitureSurface,
+  ): PBRMaterial {
+    const key = JSON.stringify([name, color.r, color.g, color.b, surface ?? null]);
+    const cached = this.materialCache.get(key);
+    if (cached) {
+      if (owned.includes(cached.material)) return cached.material;
+      cached.owners++;
+      owned.push(cached.material);
+      return cached.material;
+    }
+    const mat = new PBRMaterial(`furniture:${item.id}:${name}`, this.scene);
+    mat.albedoColor = color;
+    const shared = (key: string, create: () => RawTexture) => {
+      let texture = this.textures.get(key);
+      if (!texture) this.textures.set(key, (texture = create()));
+      return texture;
+    };
+    if (name === 'fabric' || name === 'feet') {
+      mat.bumpTexture = shared(name, () => {
+        const maps = surfaceMapData();
+        const map = name === 'fabric' ? maps.plasterNormal : maps.woodNormal;
+        const texture = RawTexture.CreateRGBATexture(
+          map.data,
+          map.size,
+          map.size,
+          this.scene,
+          true,
+        );
+        texture.uScale = texture.vScale = name === 'fabric' ? 12 : 1;
+        return texture;
+      });
+    }
+    // Trilinear and anisotropic, like the house surfaces: seen at a grazing angle the grain
+    // would otherwise blur away in the distance while aliasing into stripes up close.
+    const upload = (key: string, map: SurfaceMapData, level = 1) =>
+      shared(key, () => {
+        const texture = RawTexture.CreateRGBATexture(
+          map.data,
+          map.size,
+          map.size,
+          this.scene,
+          true,
+          false,
+          Texture.TRILINEAR_SAMPLINGMODE,
+        );
+        texture.anisotropicFilteringLevel = 8;
+        texture.level = level;
+        return texture;
+      });
+    if (surface === 'wood' || surface === 'stone') {
+      const maps = furnitureMapData();
+      mat.albedoTexture = upload(
+        `${surface}:albedo`,
+        surface === 'wood' ? maps.woodAlbedo : maps.stoneAlbedo,
+      );
+      mat.bumpTexture = upload(
+        `${surface}:normal`,
+        surface === 'wood' ? maps.woodNormal : maps.stoneNormal,
+        surface === 'wood' ? 0.35 : 0.3,
+      );
+    }
+    mat.metallic = name === 'handles' ? 0.9 : 0;
+    mat.roughness =
+      (
+        { finish: 0.6, fabric: 0.95, feet: 0.55, linen: 0.9, handles: 0.35 } as Record<
+          string,
+          number
+        >
+      )[name] ?? 0.35;
+    if (surface) mat.roughness = { wood: 0.72, stone: 0.78, gloss: 0.12 }[surface];
+    if (surface === 'gloss') mat.clearCoat.isEnabled = true;
+    owned.push(mat);
+    this.materialCache.set(key, { material: mat, owners: 1 });
+    return mat;
+  }
+
   private build(item: FurnitureItem, signature: string): Visual {
     const root = new TransformNode(`furniture:${item.id}`, this.scene);
     root.metadata = { kind: 'furniture', id: item.id };
     const materials: PBRMaterial[] = [];
-    const material = (name: string, color: Color3, surface?: FurnitureSurface) => {
-      const key = JSON.stringify([name, color.r, color.g, color.b, surface ?? null]);
-      const cached = this.materialCache.get(key);
-      if (cached) {
-        if (materials.includes(cached.material)) return cached.material;
-        cached.owners++;
-        materials.push(cached.material);
-        return cached.material;
-      }
-      const mat = new PBRMaterial(`furniture:${item.id}:${name}`, this.scene);
-      mat.albedoColor = color;
-      const shared = (key: string, create: () => RawTexture) => {
-        let texture = this.textures.get(key);
-        if (!texture) this.textures.set(key, (texture = create()));
-        return texture;
-      };
-      if (name === 'fabric' || name === 'feet') {
-        mat.bumpTexture = shared(name, () => {
-          const maps = surfaceMapData();
-          const map = name === 'fabric' ? maps.plasterNormal : maps.woodNormal;
-          const texture = RawTexture.CreateRGBATexture(
-            map.data,
-            map.size,
-            map.size,
-            this.scene,
-            true,
-          );
-          texture.uScale = texture.vScale = name === 'fabric' ? 12 : 1;
-          return texture;
-        });
-      }
-      // Trilinear and anisotropic, like the house surfaces: seen at a grazing angle the grain
-      // would otherwise blur away in the distance while aliasing into stripes up close.
-      const upload = (key: string, map: SurfaceMapData, level = 1) =>
-        shared(key, () => {
-          const texture = RawTexture.CreateRGBATexture(
-            map.data,
-            map.size,
-            map.size,
-            this.scene,
-            true,
-            false,
-            Texture.TRILINEAR_SAMPLINGMODE,
-          );
-          texture.anisotropicFilteringLevel = 8;
-          texture.level = level;
-          return texture;
-        });
-      if (surface === 'wood' || surface === 'stone') {
-        const maps = furnitureMapData();
-        mat.albedoTexture = upload(
-          `${surface}:albedo`,
-          surface === 'wood' ? maps.woodAlbedo : maps.stoneAlbedo,
-        );
-        mat.bumpTexture = upload(
-          `${surface}:normal`,
-          surface === 'wood' ? maps.woodNormal : maps.stoneNormal,
-          surface === 'wood' ? 0.35 : 0.3,
-        );
-      }
-      mat.metallic = name === 'handles' ? 0.9 : 0;
-      mat.roughness =
-        (
-          { finish: 0.6, fabric: 0.95, feet: 0.55, linen: 0.9, handles: 0.35 } as Record<
-            string,
-            number
-          >
-        )[name] ?? 0.35;
-      if (surface) mat.roughness = { wood: 0.72, stone: 0.78, gloss: 0.12 }[surface];
-      if (surface === 'gloss') mat.clearCoat.isEnabled = true;
-      materials.push(mat);
-      this.materialCache.set(key, { material: mat, owners: 1 });
-      return mat;
-    };
+    const material = (name: string, color: Color3, surface?: FurnitureSurface) =>
+      this.pieceMaterial(item, materials, name, color, surface);
     const baseColor = Color3.FromHexString(
       /^#[\da-f]{6}$/i.test(item.color) ? item.color : '#c4b39f',
     );
@@ -532,561 +533,18 @@ export class FurnitureLayer {
             roles.wood,
           );
     };
-    if (item.kind === 'sofa' && item.sofa) {
-      const { side, seatDepth, returnWidth, shape } = item.sofa;
-      const sideSign = side === 'left' ? -1 : 1;
-      const rowZ = -d / 2 + seatDepth / 2;
-      const returnDepth = d - seatDepth;
-      const returnX = sideSign * (w / 2 - returnWidth / 2);
-      const returnZ = seatDepth / 2;
-      const regionalLegs = (width: number, depth: number, x: number, z: number) => {
-        const t = Math.min(width, depth, h) * 0.08;
-        for (const sx of [-1, 1])
-          for (const sz of [-1, 1])
-            box(
-              t,
-              h * 0.12,
-              t,
-              x + sx * (width / 2 - t),
-              h * 0.06,
-              z + sz * (depth / 2 - t),
-              roles.wood,
-            );
-      };
-      regionalLegs(w, seatDepth, 0, rowZ);
-      regionalLegs(returnWidth, returnDepth, returnX, returnZ);
-      const join = -d / 2 + seatDepth;
-      const outline = (inset: number): Point2[] =>
-        [
-          [-w / 2 + inset, -d / 2 + inset],
-          [w / 2 - inset, -d / 2 + inset],
-          [w / 2 - inset, join - inset],
-          [-w / 2 + returnWidth - inset, join - inset],
-          [-w / 2 + returnWidth - inset, d / 2 - inset],
-          [-w / 2 + inset, d / 2 - inset],
-        ].map(([x, z]) => [side === 'left' ? x : -x, z] as Point2);
-      // One closed prism per upholstery layer: no internal seam or empty slit at the elbow.
-      const upholstery = (
-        name: string,
-        polygon: Point2[],
-        bottom: number,
-        thickness: number,
-        mat: PBRMaterial,
-      ) => {
-        const positions: number[] = [],
-          indices: number[] = [],
-          count = polygon.length;
-        for (const y of [bottom, bottom + thickness])
-          for (const [x, z] of polygon) positions.push(x, y, z);
-        const caps = earcut(polygon.flat());
-        const capNormals: number[] = [];
-        VertexData.ComputeNormals(
-          polygon.flatMap(([x, z]) => [x, 0, z]),
-          caps,
-          capNormals,
-        );
-        if (capNormals[1] < 0)
-          for (let i = 0; i < caps.length; i += 3)
-            [caps[i + 1], caps[i + 2]] = [caps[i + 2], caps[i + 1]];
-        for (let i = 0; i < caps.length; i += 3) {
-          indices.push(caps[i] + count, caps[i + 1] + count, caps[i + 2] + count);
-          indices.push(caps[i], caps[i + 2], caps[i + 1]);
-        }
-        const signedArea = polygon.reduce((area, p, i) => {
-          const q = polygon[(i + 1) % count];
-          return area + p[0] * q[1] - q[0] * p[1];
-        }, 0);
-        for (let i = 0; i < count; i++) {
-          const a = polygon[i],
-            b = polygon[(i + 1) % count],
-            start = positions.length / 3;
-          positions.push(
-            a[0],
-            bottom,
-            a[1],
-            b[0],
-            bottom,
-            b[1],
-            b[0],
-            bottom + thickness,
-            b[1],
-            a[0],
-            bottom + thickness,
-            a[1],
-          );
-          const faces = signedArea > 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2];
-          indices.push(...faces.map((index) => start + index));
-        }
-        const normals: number[] = [];
-        VertexData.ComputeNormals(positions, indices, normals);
-        const data = new VertexData();
-        data.positions = positions;
-        data.indices = indices;
-        data.normals = normals;
-        data.uvs = positions.flatMap((_, i) => {
-          if (i % 3 !== 0) return [];
-          const x = positions[i],
-            y = positions[i + 1],
-            z = positions[i + 2];
-          return Math.abs(normals[i]) > 0.5
-            ? [z, y]
-            : Math.abs(normals[i + 1]) > 0.5
-              ? [x, z]
-              : [x, y];
-        });
-        const mesh = new Mesh(`furniture:${item.id}:${name}`, this.scene);
-        data.applyToMesh(mesh);
-        mesh.parent = root;
-        mesh.material = mat;
-        mesh.checkCollisions = true;
-        mesh.receiveShadows = true;
-        mesh.metadata = { kind: 'furniture', id: item.id };
-      };
-      upholstery('continuous-base', outline(0), h * 0.12, h * 0.28, roles.main);
-      upholstery(
-        'continuous-seat',
-        outline(Math.min(0.015, seatDepth * 0.02, returnWidth * 0.02, returnDepth * 0.02)),
-        h * 0.4,
-        h * 0.16,
-        roles.soft,
-      );
-      box(w, h * 0.6, seatDepth * 0.18, 0, h * 0.7, -d / 2 + seatDepth * 0.09);
-      const arm = Math.min(w * 0.08, returnWidth * 0.15);
-      for (const sx of [-1, 1]) {
-        if (shape === 'corner' && sx === sideSign) continue;
-        box(
-          arm,
-          h * 0.37,
-          seatDepth * 0.83,
-          sx * (w / 2 - arm / 2),
-          h * 0.585,
-          rowZ + seatDepth * 0.085,
-        );
-      }
-      if (shape === 'corner')
-        box(
-          arm,
-          h * 0.6,
-          d - seatDepth * 0.18,
-          sideSign * (w / 2 - arm / 2),
-          h * 0.7,
-          seatDepth * 0.09,
-        );
-    } else if (item.kind === 'sofa') {
-      legs(h * 0.12);
-      box(w, h * 0.28, d, 0, h * 0.26, 0);
-      box(w * 0.84, h * 0.16, d * 0.77, 0, h * 0.48, d * 0.06, roles.soft);
-      box(w, h * 0.6, d * 0.18, 0, h * 0.7, -d * 0.41);
-      for (const side of [-1, 1])
-        box(w * 0.08, h * 0.37, d * 0.83, side * w * 0.46, h * 0.585, d * 0.085);
-      // A discreet seam makes the seating direction legible from above.
-      box(w * 0.012, h * 0.004, d * 0.7, 0, h * 0.563, d * 0.07);
-    } else if (item.kind === 'bed') {
-      const legT = Math.min(w, d) * 0.08;
-      for (const sx of [-1, 1])
-        for (const z of [-d * 0.45 + legT, d / 2 - legT])
-          box(legT, h * 0.12, legT, sx * (w / 2 - legT), h * 0.06, z, roles.wood);
-      box(w, h, d * 0.05, 0, h / 2, -d * 0.475);
-      box(w, h * 0.28, d * 0.95, 0, h * 0.26, d * 0.025);
-      box(w * 0.96, h * 0.27, d * 0.93, 0, h * 0.535, d * 0.025, roles.pale);
-      box(w * 0.94, h * 0.035, d * 0.58, 0, h * 0.6875, d * 0.17, roles.soft);
-      for (const side of [-1, 1])
-        box(w * 0.38, h * 0.12, d * 0.17, side * w * 0.23, h * 0.73, -d * 0.3, roles.pale);
-    } else if (
-      item.kind === 'table' ||
-      item.kind === 'desk' ||
-      item.kind === 'coffee-table' ||
-      item.kind === 'side-table'
-    ) {
-      const top = Math.min(h * 0.1, 0.07);
-      legs(h - top);
-      box(w, top, d, 0, h - top / 2, 0);
-      if (item.kind === 'desk') box(w * 0.3, h * 0.27, d * 0.8, w * 0.32, h * 0.78, 0);
-    } else if (item.kind === 'chair') {
-      legs(h * 0.44);
-      box(w, h * 0.09, d, 0, h * 0.485, 0);
-      box(w, h * 0.47, d * 0.1, 0, h * 0.765, -d * 0.45);
-    } else if (item.kind === 'stool') {
-      // Counter stool: thin black legs and footrest, a seat and a low back in the item's finish.
-      const frame = material('frame', new Color3(0.05, 0.05, 0.05));
-      const seat = h * 0.64;
-      const bar = Math.min(w, d) * 0.05;
-      for (const x of [-1, 1])
-        for (const z of [-1, 1])
-          box(bar, seat, bar, x * (w / 2 - bar), seat / 2, z * (d / 2 - bar), frame);
-      for (const z of [-1, 1]) box(w - 2 * bar, bar, bar, 0, h * 0.28, z * (d / 2 - bar), frame);
-      for (const x of [-1, 1]) box(bar, bar, d - 2 * bar, x * (w / 2 - bar), h * 0.28, 0, frame);
-      box(w, h * 0.07, d, 0, seat + h * 0.035, 0);
-      box(w * 0.9, h - seat - h * 0.07, d * 0.1, 0, (h + seat + h * 0.07) / 2, -d * 0.45);
-    } else if (item.kind === 'ottoman') {
-      legs(h * 0.12);
-      box(w, h * 0.63, d, 0, h * 0.435, 0);
-      box(w, h * 0.25, d, 0, h * 0.875, 0, roles.soft);
-    } else if (item.kind === 'bookcase') {
-      const panel = Math.min(w, d, h) * 0.06;
-      for (const sx of [-1, 1]) box(panel, h, d, sx * (w / 2 - panel / 2), h / 2, 0);
-      box(w - 2 * panel, h, panel, 0, h / 2, -d / 2 + panel / 2);
-      for (let shelf = 0; shelf <= 4; shelf++)
-        box(w - 2 * panel, panel, d - panel, 0, panel / 2 + (shelf * (h - panel)) / 4, panel / 2);
-    } else if (item.kind === 'tv-stand') {
-      const panel = Math.min(w, d, h) * 0.08;
-      const innerH = h * 0.88 - 2 * panel;
-      const bodyY = h * 0.56;
-      const doorGap = Math.min(0.002, innerH * 0.05);
-      const handleD = Math.min(0.015, panel * 0.5);
-      const doorW = w / 3 - 1.5 * panel - 2 * doorGap;
-      const doorH = innerH - 2 * doorGap;
-      legs(h * 0.12);
-      for (const y of [h * 0.12 + panel / 2, h - panel / 2]) box(w, panel, d, 0, y, 0);
-      for (const sx of [-1, 1]) box(panel, innerH, d, sx * (w / 2 - panel / 2), bodyY, 0);
-      box(w - 2 * panel, innerH, panel, 0, bodyY, -d / 2 + panel / 2);
-      for (const sx of [-1, 1]) box(panel, innerH, d - panel, (sx * w) / 6, bodyY, panel / 2);
-      box(w / 3 - panel, panel, d - panel, 0, bodyY, panel / 2);
-      for (const sx of [-1, 1]) {
-        const cx = sx * (w / 3 - panel / 4);
-        box(doorW, doorH, panel, cx, bodyY, d / 2 - handleD - panel / 2);
-        box(
-          Math.min(w * 0.08, doorW * 0.5),
-          Math.min(0.018, panel * 0.6),
-          handleD,
-          cx,
-          h * 0.7,
-          d / 2 - handleD / 2,
-          roles.metal,
-        );
-      }
-    } else if (item.kind === 'tv') {
-      const frame = material('screen-frame', new Color3(0.055, 0.06, 0.065));
-      const screen = material('screen', new Color3(0.1, 0.14, 0.18));
-      screen.reflectivityColor = new Color3(0.25, 0.28, 0.3);
-      if (item.tvDiagonalInches !== undefined) {
-        const display = televisionDimensions(item.tvDiagonalInches);
-        // The quoted diagonal describes the visible 16:9 screen, excluding frame and feet.
-        const baseHeight = Math.min(0.06, Math.max(0, h - display.screenHeight));
-        const screenBottom = Math.min(0.07, Math.max(0, h - display.screenHeight));
-        const footHeight = Math.min(0.015, h * 0.1);
-        box(w * 0.45, footHeight, d, 0, footHeight / 2, 0, frame);
-        box(
-          w * 0.08,
-          Math.max(0.005, baseHeight - footHeight),
-          d * 0.18,
-          0,
-          Math.max(footHeight, baseHeight / 2 + footHeight / 2),
-          0,
-          frame,
-        );
-        box(w, h - baseHeight, d * 0.2, 0, baseHeight + (h - baseHeight) / 2, -d * 0.1, frame);
-        box(
-          display.screenWidth,
-          display.screenHeight,
-          d * 0.015,
-          0,
-          screenBottom + display.screenHeight / 2,
-          d * 0.0075,
-          screen,
-        );
-      } else {
-        // Preserve the appearance of imported TVs entered directly in metres.
-        box(w * 0.45, h * 0.035, d, 0, h * 0.0175, 0, frame);
-        box(w * 0.08, h * 0.09, d * 0.18, 0, h * 0.08, 0, frame);
-        box(w, h * 0.9, d * 0.2, 0, h * 0.55, -d * 0.1, frame);
-        box(w * 0.96, h * 0.84, d * 0.015, 0, h * 0.55, d * 0.0075, screen);
-      }
-    } else if (item.kind === 'wardrobe' || item.kind === 'cabinet') {
-      box(w, h, d * 0.95, 0, h / 2, -d * 0.025);
-      for (const side of [-1, 1]) {
-        box(w * 0.492, h * 0.97, d * 0.015, side * w * 0.25, h * 0.5, d * 0.46);
-        box(
-          Math.min(0.025, w * 0.03),
-          Math.min(0.2, h * 0.2),
-          Math.min(0.025, d * 0.025),
-          side * w * 0.055,
-          h * 0.56,
-          d * 0.485,
-          roles.metal,
-        );
-      }
-    } else if (item.kind === 'kitchen' && item.kitchen) {
-      const k = item.kitchen;
-      const plinthHeight = 0.1;
-      const bounds = dressingBounds(k.runDepth, k.runs);
-      const top = material('worktop', Color3.FromHexString(k.worktopColor), k.worktopSurface);
-      const appliance = () => {
-        const finish = material('appliance', new Color3(0.12, 0.13, 0.14));
-        finish.zOffset = -1;
-        return finish;
-      };
-      dressingPlacements(k.runDepth, k.runs).forEach((placement, index) => {
-        const [dx, dz] = placement.direction;
-        const run = new TransformNode(`furniture:${item.id}:run`, this.scene);
-        run.parent = root;
-        run.position.set(
-          placement.start[0] - bounds.centerX,
-          0,
-          placement.start[1] - bounds.centerZ,
-        );
-        run.rotation.y = Math.atan2(-dz, dx);
-        const part = (
-          start: number,
-          length: number,
-          bottom: number,
-          height: number,
-          depth: number,
-          mat = roles.main,
-        ) =>
-          box(length, height, depth, start + length / 2, bottom + height / 2, depth / 2, mat, run);
-        const slots = k.slots
-          .filter((slot) => slot.run === index)
-          .sort((a, b) => a.offset - b.offset);
-        const columns = slots.filter((slot) => slot.kind === 'oven' || slot.kind === 'fridge');
-        // Keep hob/sink surfaces 5 mm proud of the worktop so they never Z-fight from afar.
-        const surfaceLift = 0.005;
-        const hasSurfaceSlot = slots.some((slot) => slot.kind === 'sink' || slot.kind === 'hob');
-        const worktopTop =
-          hasSurfaceSlot && k.worktopHeight + surfaceLift > h
-            ? Math.max(plinthHeight + 0.05, h - surfaceLift)
-            : k.worktopHeight;
-        // One straight recessed base per run, including under tall columns.
-        // Recess all edges so an exposed island has no floating underside either.
-        const recess = Math.min(0.04, k.runDepth / 4, placement.length / 4);
-        const prevTurn = index > 0 ? k.runs[index - 1].turn : undefined;
-        // The corner square belongs to the previous run: drawn twice, its surfaces would flicker.
-        const corner = prevTurn ? Math.min(k.runDepth, placement.length) : 0;
-        const prevHasCornerColumn =
-          prevTurn === 'right' &&
-          k.wallUnits !== undefined &&
-          k.slots.some(
-            (slot) =>
-              slot.run === index - 1 &&
-              (slot.kind === 'oven' || slot.kind === 'fridge') &&
-              slot.offset + slot.width > k.runs[index - 1].length - k.wallUnits!.depth + 1e-6,
-          );
-        // Wall units are shallower than base cabinets, so after an inside turn they meet at wall-unit depth.
-        const wallCorner =
-          prevTurn === 'right' && k.wallUnits && !prevHasCornerColumn
-            ? Math.min(k.wallUnits.depth, placement.length)
-            : corner;
-        // After a corner the plinth starts flush against the previous one, avoiding corner Z-fighting.
-        const plinthStart = corner ? corner - recess : recess;
-        box(
-          placement.length - recess - plinthStart,
-          plinthHeight,
-          k.runDepth - 2 * recess,
-          (plinthStart + placement.length - recess) / 2,
-          plinthHeight / 2,
-          k.runDepth / 2,
-          roles.main,
-          run,
-        );
-        let baseStart = corner;
-        let wallStart = wallCorner;
-        for (const column of [...columns, { offset: placement.length, width: 0 }]) {
-          const baseLength = column.offset - baseStart;
-          if (baseLength > 0) {
-            part(baseStart, baseLength, plinthHeight, worktopTop - 0.04 - plinthHeight, k.runDepth);
-            part(baseStart, baseLength, worktopTop - 0.04, 0.04, k.runDepth, top);
-          }
-          if (k.wallUnits) {
-            const wallLength = column.offset - wallStart;
-            if (wallLength > 0)
-              part(
-                wallStart,
-                wallLength,
-                k.wallUnits.bottom,
-                k.wallUnits.height,
-                k.wallUnits.depth,
-              );
-          }
-          if (column.width > 0) {
-            if ('kind' in column && column.kind === 'oven') {
-              const scale = Math.min(1, h / 1.8);
-              // The cabinet ends behind the appliance fronts, never in their visible plane.
-              part(column.offset, column.width, plinthHeight, h - plinthHeight, k.runDepth - 0.012);
-              const front = (
-                left: number,
-                width: number,
-                base: number,
-                height: number,
-                mat = roles.main,
-              ) =>
-                box(
-                  width,
-                  height,
-                  0.012,
-                  left + width / 2,
-                  base + height / 2,
-                  k.runDepth - 0.006,
-                  mat,
-                  run,
-                );
-              const openings = [{ bottom: 0.775 * scale, height: 0.55 * scale }];
-              if (column.microwave) openings.push({ bottom: 1.35 * scale, height: 0.4 * scale });
-              let bottom = plinthHeight;
-              for (const opening of openings) {
-                front(column.offset, column.width, bottom, opening.bottom - bottom);
-                for (const left of [column.offset, column.offset + column.width * 0.925])
-                  front(left, column.width * 0.075, opening.bottom, opening.height);
-                front(
-                  column.offset + column.width * 0.075,
-                  column.width * 0.85,
-                  opening.bottom,
-                  opening.height,
-                  roles.metal,
-                );
-                bottom = opening.bottom + opening.height;
-              }
-              front(column.offset, column.width, bottom, h - bottom);
-            } else part(column.offset, column.width, plinthHeight, h - plinthHeight, k.runDepth);
-          }
-          baseStart = Math.max(baseStart, column.offset + column.width);
-          wallStart = Math.max(wallStart, column.offset + column.width);
-        }
-        for (const slot of slots) {
-          if (slot.kind !== 'sink' && slot.kind !== 'hob') continue;
-          box(
-            slot.width * 0.85,
-            surfaceLift,
-            k.runDepth * 0.7,
-            slot.offset + slot.width / 2,
-            worktopTop + surfaceLift / 2,
-            k.runDepth / 2,
-            appliance(),
-            run,
-          );
-          const tapHeight = Math.min(0.25, h - worktopTop - surfaceLift);
-          if (slot.kind === 'sink' && tapHeight > 0) {
-            box(
-              0.025,
-              tapHeight,
-              0.025,
-              slot.offset + slot.width / 2,
-              worktopTop + surfaceLift + tapHeight / 2,
-              k.runDepth * 0.15,
-              roles.metal,
-              run,
-            );
-          }
-        }
-      });
-    } else if (item.kind === 'dressing') {
-      const panel = Math.min(w, d, h) * 0.05;
-      const runDepth = item.dressing?.runDepth ?? d;
-      const runs = item.dressing?.runs ?? [{ length: w }];
-      const bounds = dressingBounds(runDepth, runs);
-      // One open carcass per run, turned to follow the chain without redrawing inside corners.
-      dressingPlacements(runDepth, runs).forEach((placement, index) => {
-        const prevTurn = index > 0 ? runs[index - 1].turn : undefined;
-        const corner = prevTurn === 'right' ? Math.min(runDepth, placement.length) : 0;
-        const length = placement.length - corner;
-        if (length <= 1e-4) return;
-        const [dx, dz] = placement.direction;
-        const rx = -dz,
-          rz = dx;
-        const startX = placement.start[0] - bounds.centerX;
-        const startZ = placement.start[1] - bounds.centerZ;
-        const run = new TransformNode(`furniture:${item.id}:run`, this.scene);
-        run.parent = root;
-        run.position.set(
-          startX + dx * (corner + length / 2) + (rx * runDepth) / 2,
-          0,
-          startZ + dz * (corner + length / 2) + (rz * runDepth) / 2,
-        );
-        run.rotation.y = Math.atan2(-dz, dx);
-        const depth = runDepth;
-        const part = (
-          width: number,
-          height: number,
-          thickness: number,
-          x: number,
-          y: number,
-          z: number,
-          mat = roles.main,
-        ) => box(width, height, thickness, x, y, z, mat, run);
-        const side = Math.min(panel, length / 3);
-        const innerLen = length - 2 * side;
-        for (const sx of [-1, 1]) part(side, h, depth, sx * (length / 2 - side / 2), h / 2, 0);
-        part(innerLen, h, panel, 0, h / 2, -depth / 2 + panel / 2);
-        part(innerLen, panel, depth - panel, 0, h - panel / 2, panel / 2);
-        part(innerLen, panel, depth - panel, 0, panel / 2, panel / 2);
-        part(innerLen, 0.025, 0.025, 0, h * 0.88, 0, roles.metal);
-        part(innerLen, panel, depth - panel, 0, h * 0.55, panel / 2);
-      });
-    } else if (item.kind === 'toilet') {
-      box(w * 0.5, h * 0.3, d * 0.35, 0, h * 0.15, -d * 0.1);
-      box(w, h * 0.22, d * 0.6, 0, h * 0.41, d * 0.1);
-      box(w * 0.98, h * 0.05, d * 0.55, 0, h * 0.545, d * 0.12, roles.pale);
-      box(w, h * 0.42, d * 0.24, 0, h * 0.72, -d * 0.36);
-      box(w * 0.2, h * 0.02, d * 0.06, 0, h * 0.94, -d * 0.36, roles.metal);
-    } else if (item.kind === 'shower') {
-      const tray = item.showerTray ?? 0.06;
-      const glass = material('glass', new Color3(0.72, 0.84, 0.88));
-      glass.alpha = 0.32;
-      glass.backFaceCulling = false;
-      if (tray > 0) box(w, tray, d, 0, tray / 2, 0, roles.pale);
-      box(w * 0.12, 0.004, w * 0.12, 0, tray + 0.002, 0, roles.metal);
-      const panelBottom = tray > 0 ? Math.min(h - 0.005, tray + 0.001) : 0;
-      const panelHeight = h - panelBottom;
-      const panelY = panelBottom + panelHeight / 2;
-      const rects = showerPanelRects(item);
-      const horizontal = rects.filter((rect) => rect.side === 'front' || rect.side === 'back');
-      for (const rect of rects) {
-        if (rect.side === 'left' || rect.side === 'right') {
-          let zMin = rect.z - rect.sizeZ / 2;
-          let zMax = rect.z + rect.sizeZ / 2;
-          for (const hRect of horizontal) {
-            const touchesX =
-              hRect.x - hRect.sizeX / 2 < rect.x + rect.sizeX / 2 - 1e-6 &&
-              hRect.x + hRect.sizeX / 2 > rect.x - rect.sizeX / 2 + 1e-6;
-            if (!touchesX) continue;
-            if (hRect.side === 'back') zMin = Math.max(zMin, hRect.z + hRect.sizeZ / 2 + 0.001);
-            else zMax = Math.min(zMax, hRect.z - hRect.sizeZ / 2 - 0.001);
-          }
-          if (zMax - zMin > 1e-4)
-            box(rect.sizeX, panelHeight, zMax - zMin, rect.x, panelY, (zMin + zMax) / 2, glass);
-        } else {
-          box(rect.sizeX, panelHeight, rect.sizeZ, rect.x, panelY, rect.z, glass);
-        }
-      }
-      box(0.04, h * 0.5, 0.04, 0, h * 0.65, -d / 2 + 0.05, roles.metal);
-      box(w * 0.22, 0.03, w * 0.22, 0, h * 0.92, -d / 2 + 0.15, roles.metal);
-    } else if (item.kind === 'bathtub') {
-      box(w * 0.9, h * 0.12, d * 0.8, 0, h * 0.06, 0, roles.pale);
-      box(w, h, d * 0.1, 0, h / 2, -d * 0.45);
-      box(w, h, d * 0.1, 0, h / 2, d * 0.45);
-      for (const sx of [-1, 1]) box(w * 0.05, h, d * 0.8, sx * w * 0.475, h / 2, 0);
-      box(0.04, h * 0.18, 0.04, 0, h * 0.91, -d * 0.42, roles.metal);
-    } else if (
-      item.kind === 'wood-stove' ||
-      item.kind === 'pellet-stove' ||
-      item.kind === 'fireplace'
-    ) {
-      const fireplace = item.kind === 'fireplace';
-      const glass = material('firebox', new Color3(0.06, 0.065, 0.07));
-      const base = fireplace ? h * 0.12 : h * 0.18;
-      if (fireplace) box(w, base, d, 0, base / 2, 0);
-      else legs(base, w * 0.08);
-      box(w * 0.98, h - base, d * 0.96, 0, (h + base) / 2, 0, fireplace ? roles.main : roles.metal);
-      box(w * 0.7, h * 0.42, d * 0.045, 0, h * 0.58, d * 0.4675, glass);
-      box(w * 0.18, h * 0.025, d * 0.04, w * 0.19, h * 0.39, d * 0.48, roles.metal);
-      if (item.kind === 'pellet-stove')
-        box(w * 0.52, h * 0.045, d * 0.03, 0, h * 0.89, d * 0.48, glass);
-    } else if (item.kind === 'vanity') {
-      box(w, h * 0.82, d * 0.95, 0, h * 0.41, -d * 0.025);
-      for (const side of [-1, 1]) {
-        box(w * 0.48, h * 0.76, d * 0.02, side * w * 0.245, h * 0.41, d * 0.46);
-        box(
-          Math.min(0.02, w * 0.03),
-          Math.min(0.16, h * 0.18),
-          Math.min(0.02, d * 0.03),
-          side * w * 0.06,
-          h * 0.5,
-          d * 0.475,
-          roles.metal,
-        );
-      }
-      box(w * 0.72, h * 0.1, d * 0.66, 0, h * 0.87, d * 0.02, roles.pale);
-      box(0.035, h * 0.12, 0.035, 0, h * 0.93, -d * 0.18, roles.metal);
-    } else box(w, h, d, 0, h / 2, 0);
+    PIECE_BUILDERS[item.kind]({
+      item,
+      scene: this.scene,
+      root,
+      w,
+      d,
+      h,
+      roles,
+      material,
+      box,
+      legs,
+    });
     // Bake child transforms (including dressing runs) while the piece root is
     // still identity, then retain one collidable triangle mesh per finish.
     const parts = root.getChildMeshes() as Mesh[];

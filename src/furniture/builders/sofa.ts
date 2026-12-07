@@ -1,0 +1,160 @@
+import { Mesh } from '@babylonjs/core/Meshes/mesh';
+import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
+import earcut from 'earcut';
+import type { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
+import type { Point2 } from '../../model/types';
+import type { PieceBuilder } from './context';
+
+export const sofa: PieceBuilder = (c) => {
+  const { item, scene, root, w, d, h, roles, box, legs } = c;
+  if (item.sofa) {
+    const { side, seatDepth, returnWidth, shape } = item.sofa;
+    const sideSign = side === 'left' ? -1 : 1;
+    const rowZ = -d / 2 + seatDepth / 2;
+    const returnDepth = d - seatDepth;
+    const returnX = sideSign * (w / 2 - returnWidth / 2);
+    const returnZ = seatDepth / 2;
+    const regionalLegs = (width: number, depth: number, x: number, z: number) => {
+      const t = Math.min(width, depth, h) * 0.08;
+      for (const sx of [-1, 1])
+        for (const sz of [-1, 1])
+          box(
+            t,
+            h * 0.12,
+            t,
+            x + sx * (width / 2 - t),
+            h * 0.06,
+            z + sz * (depth / 2 - t),
+            roles.wood,
+          );
+    };
+    regionalLegs(w, seatDepth, 0, rowZ);
+    regionalLegs(returnWidth, returnDepth, returnX, returnZ);
+    const join = -d / 2 + seatDepth;
+    const outline = (inset: number): Point2[] =>
+      [
+        [-w / 2 + inset, -d / 2 + inset],
+        [w / 2 - inset, -d / 2 + inset],
+        [w / 2 - inset, join - inset],
+        [-w / 2 + returnWidth - inset, join - inset],
+        [-w / 2 + returnWidth - inset, d / 2 - inset],
+        [-w / 2 + inset, d / 2 - inset],
+      ].map(([x, z]) => [side === 'left' ? x : -x, z] as Point2);
+    // One closed prism per upholstery layer: no internal seam or empty slit at the elbow.
+    const upholstery = (
+      name: string,
+      polygon: Point2[],
+      bottom: number,
+      thickness: number,
+      mat: PBRMaterial,
+    ) => {
+      const positions: number[] = [],
+        indices: number[] = [],
+        count = polygon.length;
+      for (const y of [bottom, bottom + thickness])
+        for (const [x, z] of polygon) positions.push(x, y, z);
+      const caps = earcut(polygon.flat());
+      const capNormals: number[] = [];
+      VertexData.ComputeNormals(
+        polygon.flatMap(([x, z]) => [x, 0, z]),
+        caps,
+        capNormals,
+      );
+      if (capNormals[1] < 0)
+        for (let i = 0; i < caps.length; i += 3)
+          [caps[i + 1], caps[i + 2]] = [caps[i + 2], caps[i + 1]];
+      for (let i = 0; i < caps.length; i += 3) {
+        indices.push(caps[i] + count, caps[i + 1] + count, caps[i + 2] + count);
+        indices.push(caps[i], caps[i + 2], caps[i + 1]);
+      }
+      const signedArea = polygon.reduce((area, p, i) => {
+        const q = polygon[(i + 1) % count];
+        return area + p[0] * q[1] - q[0] * p[1];
+      }, 0);
+      for (let i = 0; i < count; i++) {
+        const a = polygon[i],
+          b = polygon[(i + 1) % count],
+          start = positions.length / 3;
+        positions.push(
+          a[0],
+          bottom,
+          a[1],
+          b[0],
+          bottom,
+          b[1],
+          b[0],
+          bottom + thickness,
+          b[1],
+          a[0],
+          bottom + thickness,
+          a[1],
+        );
+        const faces = signedArea > 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2];
+        indices.push(...faces.map((index) => start + index));
+      }
+      const normals: number[] = [];
+      VertexData.ComputeNormals(positions, indices, normals);
+      const data = new VertexData();
+      data.positions = positions;
+      data.indices = indices;
+      data.normals = normals;
+      data.uvs = positions.flatMap((_, i) => {
+        if (i % 3 !== 0) return [];
+        const x = positions[i],
+          y = positions[i + 1],
+          z = positions[i + 2];
+        return Math.abs(normals[i]) > 0.5
+          ? [z, y]
+          : Math.abs(normals[i + 1]) > 0.5
+            ? [x, z]
+            : [x, y];
+      });
+      const mesh = new Mesh(`furniture:${item.id}:${name}`, scene);
+      data.applyToMesh(mesh);
+      mesh.parent = root;
+      mesh.material = mat;
+      mesh.checkCollisions = true;
+      mesh.receiveShadows = true;
+      mesh.metadata = { kind: 'furniture', id: item.id };
+    };
+    upholstery('continuous-base', outline(0), h * 0.12, h * 0.28, roles.main);
+    upholstery(
+      'continuous-seat',
+      outline(Math.min(0.015, seatDepth * 0.02, returnWidth * 0.02, returnDepth * 0.02)),
+      h * 0.4,
+      h * 0.16,
+      roles.soft,
+    );
+    box(w, h * 0.6, seatDepth * 0.18, 0, h * 0.7, -d / 2 + seatDepth * 0.09);
+    const arm = Math.min(w * 0.08, returnWidth * 0.15);
+    for (const sx of [-1, 1]) {
+      if (shape === 'corner' && sx === sideSign) continue;
+      box(
+        arm,
+        h * 0.37,
+        seatDepth * 0.83,
+        sx * (w / 2 - arm / 2),
+        h * 0.585,
+        rowZ + seatDepth * 0.085,
+      );
+    }
+    if (shape === 'corner')
+      box(
+        arm,
+        h * 0.6,
+        d - seatDepth * 0.18,
+        sideSign * (w / 2 - arm / 2),
+        h * 0.7,
+        seatDepth * 0.09,
+      );
+  } else {
+    legs(h * 0.12);
+    box(w, h * 0.28, d, 0, h * 0.26, 0);
+    box(w * 0.84, h * 0.16, d * 0.77, 0, h * 0.48, d * 0.06, roles.soft);
+    box(w, h * 0.6, d * 0.18, 0, h * 0.7, -d * 0.41);
+    for (const side of [-1, 1])
+      box(w * 0.08, h * 0.37, d * 0.83, side * w * 0.46, h * 0.585, d * 0.085);
+    // A discreet seam makes the seating direction legible from above.
+    box(w * 0.012, h * 0.004, d * 0.7, 0, h * 0.563, d * 0.07);
+  }
+};
