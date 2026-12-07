@@ -1,7 +1,7 @@
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
-import { dressingBounds, dressingPlacements } from '../model';
-import type { PieceBuilder } from './context';
+import { dressingBounds, dressingPlacements } from '../../model';
+import type { PieceBuilder } from '../geometryContext';
 
 export const kitchen: PieceBuilder = (c) => {
   const { item, scene, root, w, d, h, roles, box, material } = c;

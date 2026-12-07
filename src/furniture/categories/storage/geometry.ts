@@ -1,4 +1,4 @@
-import type { PieceBuilder } from './context';
+import type { PieceBuilder } from '../geometryContext';
 
 export const bookcase: PieceBuilder = (c) => {
   const { w, d, h, box } = c;

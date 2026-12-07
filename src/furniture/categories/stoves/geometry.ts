@@ -1,5 +1,5 @@
 import { Color3 } from '@babylonjs/core/Maths/math.color';
-import type { PieceBuilder } from './context';
+import type { PieceBuilder } from '../geometryContext';
 
 export const stove: PieceBuilder = (c) => {
   const { item, w, d, h, roles, box, legs, material } = c;

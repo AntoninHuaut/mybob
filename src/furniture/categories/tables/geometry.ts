@@ -1,4 +1,4 @@
-import type { PieceBuilder } from './context';
+import type { PieceBuilder } from '../geometryContext';
 
 export const table: PieceBuilder = (c) => {
   const { item, w, d, h, box, legs } = c;

@@ -1,15 +1,15 @@
 import type { FurnitureKind } from '../model';
-import type { PieceBuilder } from './context';
-import { bathtub, toilet, vanity } from './bathroom';
-import { dressing } from './dressing';
-import { kitchen } from './kitchen';
-import { bed, chair, ottoman, stool } from './seating';
-import { shower } from './shower';
-import { sofa } from './sofa';
-import { stove } from './stoves';
-import { bookcase, tvStand, wardrobe } from './storage';
-import { table } from './tables';
-import { tv } from './tv';
+import type { PieceBuilder } from './geometryContext';
+import { bathtub, toilet, vanity } from './bathroom/geometry';
+import { dressing } from './runs/geometry';
+import { kitchen } from './kitchen/geometry';
+import { bed, chair, ottoman, stool } from './seating/geometry';
+import { shower } from './shower/geometry';
+import { sofa } from './sofa/geometry';
+import { stove } from './stoves/geometry';
+import { bookcase, tvStand, wardrobe } from './storage/geometry';
+import { table } from './tables/geometry';
+import { tv } from './tv/geometry';
 
 const plainBlock: PieceBuilder = ({ box, w, h, d }) => box(w, h, d, 0, h / 2, 0);
 
