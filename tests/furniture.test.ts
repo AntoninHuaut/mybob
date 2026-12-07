@@ -704,3 +704,65 @@ test('the demo house places the kitchen fridge flush at run start and faces the 
   );
   assert.equal(showerOpening(shower, 'right'), 0);
 });
+
+test('shower window proximity only counts its tray, glass panels and column', () => {
+  const windowed = (sill: number, height: number) => {
+    const level = structuredClone(room);
+    level.walls[0].openings = [
+      { id: 'win', kind: 'window', offset: 2.2, width: 1.6, height, sill },
+    ];
+    return level;
+  };
+  const glassWarnings = (items: ReturnType<typeof createFurniture>[], level: Level) =>
+    checkFurniture(items, level).filter((issue) => issue.message.includes('vitrage'));
+  // Window wall on the shower's left; the only panel is on the right, opposite.
+  const sideShower = createFurniture({
+    kind: 'shower',
+    position: [3, 0.75],
+    rotation: -Math.PI / 2,
+    width: 0.9,
+    depth: 1.6,
+    height: 2,
+    showerTray: 0.03,
+    showerPanels: ['right'],
+  });
+  assert.equal(glassWarnings([sideShower], windowed(1.1, 1.05)).length, 0);
+  // Window on the back wall; the column stays clear of the 12 cm zone.
+  const backShower = createFurniture({
+    kind: 'shower',
+    position: [3, 1.07],
+    width: 1.22,
+    depth: 1.3,
+    height: 2,
+    showerTray: 0.03,
+    showerPanels: ['front'],
+  });
+  assert.equal(glassWarnings([backShower], windowed(1.2, 0.95)).length, 0);
+  // A glass panel on the window wall itself still warns.
+  const panelOnWindow = createFurniture({
+    kind: 'shower',
+    position: [3, 1],
+    width: 1.22,
+    depth: 1.3,
+    height: 2,
+    showerTray: 0.03,
+    showerPanels: ['back'],
+  });
+  assert.equal(glassWarnings([panelOnWindow], windowed(1.2, 0.95)).length, 1);
+  // The full shower volume still collides with a wall-hung piece.
+  const vanity = createFurniture({
+    id: 'wall-vanity',
+    kind: 'custom',
+    name: 'Vasque',
+    position: [3, 1.07],
+    width: 0.5,
+    depth: 0.4,
+    height: 0.5,
+    elevation: 0.4,
+  });
+  assert.ok(
+    checkFurniture([backShower, vanity], windowed(1.2, 0.95)).some((issue) =>
+      issue.message.includes('Chevauche'),
+    ),
+  );
+});
