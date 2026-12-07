@@ -3,6 +3,7 @@ import { fail, finite, record } from '../../validation';
 import type { CategoryModel } from '../categoryModel';
 
 export const sofaModel: CategoryModel = {
+  fields: ['sofa'],
   presets: {
     sofa: { name: 'Canapé', label: 'Canapé', width: 2.1, depth: 0.9, height: 0.85 },
   },

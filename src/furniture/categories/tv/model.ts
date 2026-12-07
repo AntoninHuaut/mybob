@@ -5,6 +5,7 @@ import type { CategoryModel } from '../categoryModel';
 const DEFAULT_TELEVISION = televisionDimensions(55);
 
 export const tvModel: CategoryModel = {
+  fields: ['tvDiagonalInches'],
   presets: {
     tv: {
       name: 'Téléviseur',

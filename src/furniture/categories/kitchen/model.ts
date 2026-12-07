@@ -13,6 +13,7 @@ import {
 const EPS = 0.002;
 
 export const kitchenModel: CategoryModel = {
+  fields: ['kitchen'],
   presets: {
     kitchen: { name: 'Cuisine', label: 'Cuisine', width: 3.2, depth: 0.6, height: 2.2 },
   },

@@ -117,6 +117,7 @@ export function runFootprint(item: FurnitureItem, chain: DressingConfiguration):
 }
 
 export const dressingModel: CategoryModel = {
+  fields: ['dressing'],
   presets: {
     dressing: { name: 'Dressing', label: 'Dressing', width: 1.8, depth: 0.6, height: 2.2 },
   },

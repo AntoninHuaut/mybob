@@ -1,7 +1,7 @@
-import type { FurnitureItem, KitchenSlot } from './model';
-import { surfaceField } from './surfaceField';
-
-const cm = (value: number) => Math.round(value * 1000) / 10;
+import type { FurnitureItem, KitchenSlot } from '../../model';
+import { surfaceField, surfaceFromForm } from '../../surfaceField';
+import { cm, control, type CategoryForm } from '../categoryForm';
+import { readRunChain, syncRunTotals } from '../runs/form';
 const numberField = (
   name: string,
   label: string,
@@ -12,10 +12,10 @@ const numberField = (
 ) =>
   `<label class="furniture-field">${label}${unit ? ` <span>${unit}</span>` : ''}<input type="number" class="input" name="${name}" value="${value}" min="${min}" max="${max}" step="0.1" required></label>`;
 
-export function kitchenFields(item: FurnitureItem): string {
+function kitchenFields(item: FurnitureItem): string {
   const k = item.kitchen;
   const wallOn = Boolean(k?.wallUnits);
-  return `<fieldset data-kitchen-fields class="furniture-shape-fields"${item.kind === 'kitchen' ? '' : ' hidden disabled'}><legend>Plan de travail et équipements</legend>
+  return `<fieldset data-kitchen-fields class="furniture-shape-fields"><legend>Plan de travail et équipements</legend>
     ${numberField('worktopHeight', 'Hauteur du plan', cm(k?.worktopHeight ?? 0.9), 30)}
     <label class="furniture-field furniture-tone-field">Teinte du plan<input type="color" name="worktopColor" value="${k?.worktopColor ?? '#b58d62'}"></label>
     ${surfaceField('worktopSurface', 'Matière du plan', k?.worktopSurface)}
@@ -27,7 +27,7 @@ export function kitchenFields(item: FurnitureItem): string {
     <div data-kitchen-slots>${(k?.slots ?? []).map((slot, i) => slotRow(slot, i, true)).join('')}</div>
     <button type="button" class="dressing-add-run" data-kitchen-add>Ajouter un équipement</button></fieldset>`;
 }
-export function syncKitchenWallUnits(form: HTMLFormElement): void {
+function syncKitchenWallUnits(form: HTMLFormElement): void {
   const box = form.elements.namedItem('kitchenWallUnits') as HTMLInputElement | null;
   const group = form.querySelector<HTMLElement>('[data-kitchen-wall-fields]');
   if (!box || !group) return;
@@ -64,7 +64,7 @@ function nextFreeSlot(form: HTMLFormElement): KitchenSlot {
   }
   return { kind: 'sink', run: 0, offset: 0, width };
 }
-export function kitchenSlotClick(target: HTMLElement): boolean {
+function kitchenSlotClick(target: HTMLElement): boolean {
   const form = target.closest('form');
   const container = form?.querySelector('[data-kitchen-slots]');
   if (!form || !container) return false;
@@ -84,14 +84,14 @@ export function kitchenSlotClick(target: HTMLElement): boolean {
   );
   return true;
 }
-export function initializeKitchenSlots(form: HTMLFormElement, slots: KitchenSlot[]): void {
+function initializeKitchenSlots(form: HTMLFormElement, slots: KitchenSlot[]): void {
   slots.forEach((slot, i) => {
     const select = form.elements.namedItem(`kitchenKind${i}`) as HTMLSelectElement;
     select.value = slot.kind;
     kitchenSlotChange(select);
   });
 }
-export function kitchenSlotChange(target: HTMLElement): void {
+function kitchenSlotChange(target: HTMLElement): void {
   const select = target as HTMLSelectElement;
   if (!select.name?.startsWith('kitchenKind')) return;
   const row = select.closest('[data-kitchen-slot]');
@@ -103,7 +103,7 @@ export function kitchenSlotChange(target: HTMLElement): void {
   input.disabled = !oven;
   if (!oven) input.checked = false;
 }
-export function kitchenSlotsFromForm(data: FormData): KitchenSlot[] {
+function kitchenSlotsFromForm(data: FormData): KitchenSlot[] {
   const slots: KitchenSlot[] = [];
   for (let i = 0; data.has(`kitchenKind${i}`); i++)
     slots.push({
@@ -117,3 +117,81 @@ export function kitchenSlotsFromForm(data: FormData): KitchenSlot[] {
     });
   return slots;
 }
+
+/** Redraws the run diagram with the equipment slots. */
+const drawSlots = (form: HTMLFormElement) =>
+  syncRunTotals(form, true, kitchenSlotsFromForm(new FormData(form)));
+
+/** Worktop, wall units and equipment; the run chain itself comes from the runs form. */
+export const kitchenForm: CategoryForm = {
+  fields: kitchenFields,
+  sync(form, kind) {
+    const fields = form.querySelector<HTMLFieldSetElement>('[data-kitchen-fields]');
+    if (!fields) return;
+    const active = kind !== undefined;
+    fields.hidden = !active;
+    fields.disabled = !active || form.dataset.geometryLocked === 'true';
+    if (!active) return;
+    syncKitchenWallUnits(form);
+    drawSlots(form);
+  },
+  initialize: (form, item) => initializeKitchenSlots(form, item.kitchen?.slots ?? []),
+  reset(form) {
+    const wallBox = control(form, 'kitchenWallUnits');
+    if (wallBox) wallBox.checked = false;
+    form.querySelector<HTMLElement>('[data-kitchen-slots]')?.replaceChildren();
+  },
+  change(form, input) {
+    kitchenSlotChange(input);
+    if (input.name === 'kitchenWallUnits') syncKitchenWallUnits(form);
+    if (input.name?.startsWith('kitchen')) drawSlots(form);
+  },
+  click: (target) => kitchenSlotClick(target),
+  read(data, measurements) {
+    measurements.kitchen = {
+      ...readRunChain(data),
+      worktopHeight: Number(data.get('worktopHeight')) / 100,
+      worktopColor: String(data.get('worktopColor')),
+      ...(surfaceFromForm(data.get('worktopSurface'))
+        ? { worktopSurface: surfaceFromForm(data.get('worktopSurface')) }
+        : {}),
+      slots: kitchenSlotsFromForm(data),
+      ...(data.has('kitchenWallUnits')
+        ? {
+            wallUnits: {
+              bottom: Number(data.get('kitchenWallBottom')) / 100,
+              height: Number(data.get('kitchenWallHeight')) / 100,
+              depth: Number(data.get('kitchenWallDepth')) / 100,
+            },
+          }
+        : {}),
+    };
+  },
+  keepExact(next, item, unchanged, form) {
+    if (!next.kitchen || !item.kitchen) return false;
+    const k = next.kitchen,
+      before = item.kitchen;
+    if (unchanged('worktopHeight')) k.worktopHeight = before.worktopHeight;
+    if (unchanged('worktopColor')) k.worktopColor = before.worktopColor;
+    if (k.wallUnits && before.wallUnits) {
+      for (const [key, field] of [
+        ['bottom', 'kitchenWallBottom'],
+        ['height', 'kitchenWallHeight'],
+        ['depth', 'kitchenWallDepth'],
+      ] as const)
+        if (unchanged(field)) k.wallUnits[key] = before.wallUnits[key];
+    }
+    k.slots.forEach((slot, i) => {
+      const field = control(form, `kitchenOffset${i}`)!;
+      const originalIndex = field.closest<HTMLElement>('[data-kitchen-slot]')?.dataset.originalSlot;
+      const old =
+        originalIndex !== undefined && originalIndex !== ''
+          ? before.slots[Number(originalIndex)]
+          : undefined;
+      if (!old || old.kind !== slot.kind || old.run !== slot.run) return;
+      if (unchanged(`kitchenOffset${i}`)) slot.offset = old.offset;
+      if (unchanged(`kitchenWidth${i}`)) slot.width = old.width;
+    });
+    return false;
+  },
+};

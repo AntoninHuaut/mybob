@@ -14,6 +14,15 @@ export interface FurniturePreset {
   minDimension?: { size: number; message: string };
 }
 
+export type CategoryField =
+  | 'sofa'
+  | 'dressing'
+  | 'kitchen'
+  | 'showerTray'
+  | 'showerPanels'
+  | 'showerPanelSpans'
+  | 'tvDiagonalInches';
+
 /** A solid part of a piece, heights relative to the piece's base. */
 export interface SolidVolume {
   polygon: Point2[];
@@ -24,6 +33,8 @@ export interface SolidVolume {
 /** Pure data rules of one family of categories; no DOM or Babylon here. */
 export interface CategoryModel {
   presets: Partial<Record<FurnitureKind, FurniturePreset>>;
+  /** Optional item fields that only this family's categories may carry. */
+  fields?: readonly CategoryField[];
   /** Checks the optional fields this family owns; `owner` is false when another category carries them. */
   validate?(item: FurnitureItem, owner: boolean): void;
   /** Fills this family's defaults on a new item of one of its categories. */

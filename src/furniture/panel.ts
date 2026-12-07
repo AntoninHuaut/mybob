@@ -1,44 +1,36 @@
-import {
-  kitchenFields,
-  kitchenSlotClick,
-  kitchenSlotChange,
-  kitchenSlotsFromForm,
-  initializeKitchenSlots,
-  syncKitchenWallUnits,
-} from './kitchenForm';
 import './panel.css';
-import type { Level, Point2 } from '../model/types';
+import type { Level, Point2, Room } from '../model/types';
 import { escapeHtml as esc } from '../ui/format';
 import { icon } from '../ui/icons';
 import { captureFocus, quote, restoreFocus } from '../ui/focusKeeper';
-import {
-  measurementsFromForm,
-  dressingDiagram,
-  readDressingRuns,
-  showerDiagram,
-  sofaDiagram,
-} from './measurements';
+import { measurementsFromForm } from './measurements';
 import { groupMembers } from './groups';
 import { surfaceField, surfaceFromForm } from './surfaceField';
 import { FurnitureEditorDraft } from './editorDraft';
-import { televisionDimensions } from './television';
+import {
+  categoryChange,
+  categoryClick,
+  categoryFields,
+  categoryInput,
+  categorySizeFields,
+  depthField,
+  initializeCategoryFields,
+  keepExactCategoryFields,
+  resetCategoryFields,
+  sizeIsDerived,
+  syncCategoryFields,
+} from './categories/forms';
+import { categoryPreset } from './categories/models';
 import {
   createFurniture,
   createFurnitureSection,
   deleteFurnitureSection,
-  dressingBounds,
   FURNITURE_CATEGORIES,
   MAX_FURNITURE_SECTIONS,
   minFurnitureDimension,
-  SHOWER_PANEL_SIDES,
-  showerPanelField,
-  showerPanelFromField,
-  showerPanelLengthField,
   validateSectionList,
-  type DressingRun,
   type FurnitureItem,
   type FurnitureSection,
-  type ShowerPanelSide,
 } from './model';
 
 export interface FurniturePanelAdapter {
@@ -72,32 +64,6 @@ export interface FurniturePanelAdapter {
   onDialogState?(open: boolean): void;
 }
 
-const KINDS: Record<FurnitureItem['kind'], string> = {
-  sofa: 'Canapé',
-  table: 'Table',
-  chair: 'Chaise',
-  stool: 'Tabouret haut',
-  bed: 'Lit',
-  wardrobe: 'Armoire',
-  dressing: 'Dressing',
-  kitchen: 'Cuisine',
-  desk: 'Bureau',
-  cabinet: 'Commode',
-  custom: 'Volume sur mesure',
-  'tv-stand': 'Meuble TV',
-  tv: 'Téléviseur',
-  'coffee-table': 'Table basse',
-  bookcase: 'Bibliothèque',
-  ottoman: 'Pouf',
-  'side-table': 'Table d’appoint',
-  toilet: 'WC',
-  shower: 'Douche',
-  bathtub: 'Baignoire',
-  vanity: 'Meuble vasque',
-  'wood-stove': 'Poêle à bois',
-  'pellet-stove': 'Poêle à granulés',
-  fireplace: 'Cheminée / insert',
-};
 const cm = (meters: number) => Math.round(meters * 1000) / 10;
 const degrees = (radians: number) =>
   Math.round((((((radians * 180) / Math.PI) % 360) + 360) % 360) * 10) / 10;
@@ -110,6 +76,12 @@ function disabled(value: boolean) {
 }
 
 const NEW_SECTION_VALUE = '__new__';
+
+/** Category offered first when adding a piece to a room of this usage. */
+const ROOM_DEFAULT_CATEGORY: Partial<Record<Room['kind'], FurnitureItem['kind']>> = {
+  bedroom: 'bed',
+  bathroom: 'shower',
+};
 
 function sectionField(sections: FurnitureSection[], selectedSectionId?: string) {
   const options = sections
@@ -141,227 +113,17 @@ function kindOptions(selected: FurnitureItem['kind']) {
       `<optgroup label="${esc(category.title)}">${category.kinds
         .map(
           (kind) =>
-            `<option value="${kind}"${kind === selected ? ' selected' : ''}>${KINDS[kind]}</option>`,
+            `<option value="${kind}"${kind === selected ? ' selected' : ''}>${categoryPreset(kind).label}</option>`,
         )
         .join('')}</optgroup>`,
   ).join('');
 }
 
-/** Depth of the main body: a sofa stores it in its shape, everything else in depth. */
-const bodyDepth = (item: FurnitureItem) => item.sofa?.seatDepth ?? item.depth;
-
+/** Exact dimensions; a category's own size fields may fold them away. */
 function dimensionsFields(item: FurnitureItem) {
   const minCm = minFurnitureDimension(item.kind) * 100;
-  return `<fieldset class="furniture-tv-fields my-3.5 rounded-[6px] border border-[var(--line)] p-3" data-tv-fields${item.kind === 'tv' ? '' : ' hidden disabled'}${item.locked ? ' disabled' : ''}><legend class="text-sm font-[550]">Taille de l’écran</legend><label class="furniture-field">Diagonale <span>pouces</span><input name="tvDiagonal" class="input" type="number" min="5" max="300" step="0.1" placeholder="Ex. 55" value="${item.tvDiagonalInches ?? ''}"></label><p class="furniture-form-note" data-tv-size-note>Écran 16:9. Le pied et les bordures sont estimés ; les dimensions exactes restent ajustables ci-dessous.</p></fieldset><details class="furniture-dimensions mt-2.5" data-dimensions${item.kind === 'tv' ? '' : ' open'}><summary class="min-h-9 cursor-pointer px-0 py-2 text-[13px]"${item.kind === 'tv' ? '' : ' hidden'}>Dimensions exactes (facultatif)</summary><div class="furniture-field-grid"><label class="furniture-field">Largeur <span>cm</span><input name="width" class="input" type="number" min="${minCm}" max="2000" step="0.1" value="${cm(item.width)}" required${disabled(item.locked)}></label><label class="furniture-field"><span data-depth-label>${depthLabel(item.kind)}</span><span>cm</span><input name="depth" class="input" type="number" min="${minCm}" max="2000" step="0.1" value="${cm(bodyDepth(item))}" required${disabled(item.locked)}></label><label class="furniture-field">Hauteur <span>cm</span><input name="height" class="input" type="number" min="${minCm}" max="1000" step="0.1" value="${cm(item.height)}" required${disabled(item.locked)}></label></div></details>`;
-}
-function depthLabel(kind: string) {
-  if (kind === 'sofa') return 'Profondeur du corps';
-  if (kind === 'dressing' || kind === 'kitchen') return 'Profondeur hors tout';
-  return 'Profondeur';
-}
-function syncDepthLabel(form: HTMLFormElement, kind: string) {
-  const label = form.querySelector<HTMLElement>('[data-depth-label]');
-  if (label) label.textContent = depthLabel(kind);
-  const minCm = String(minFurnitureDimension(kind === 'custom' ? 'custom' : 'table') * 100);
-  for (const name of ['width', 'depth', 'height']) {
-    const input = form.elements.namedItem(name) as HTMLInputElement | null;
-    if (input) input.min = minCm;
-  }
-}
-function updateTelevisionFields(form: HTMLFormElement, kind: string, reset = false) {
-  const fields = form.querySelector<HTMLFieldSetElement>('[data-tv-fields]');
-  if (!fields) return;
-  fields.hidden = kind !== 'tv';
-  fields.disabled = kind !== 'tv' || form.dataset.geometryLocked === 'true';
-  const dimensions = form.querySelector<HTMLDetailsElement>('[data-dimensions]')!;
-  dimensions.querySelector('summary')!.hidden = kind !== 'tv';
-  if (reset) dimensions.open = kind !== 'tv';
-  if (kind === 'tv') {
-    const note = form.querySelector<HTMLElement>('[data-tv-size-note]')!;
-    const w = (form.elements.namedItem('width') as HTMLInputElement).value;
-    const h = (form.elements.namedItem('height') as HTMLInputElement).value;
-    note.textContent = `Encombrement estimé : ${w} cm de large, ${h} cm de haut. Écran 16:9 ; pied et bordures estimés. Ajustez les dimensions exactes si nécessaire.`;
-  }
-}
-
-function sofaFields(item: FurnitureItem) {
-  const sofa = item.sofa;
-  return `<fieldset class="furniture-shape-fields" data-sofa-fields${item.locked ? ' disabled' : ''}${item.kind === 'sofa' ? '' : ' hidden'}><legend>Forme du canapé</legend><label class="furniture-field">Configuration<select name="sofaShape" class="select"><option value="straight"${!sofa ? ' selected' : ''}>Canapé droit</option><option value="corner"${sofa?.shape === 'corner' ? ' selected' : ''}>Canapé d’angle avec dossier en retour</option><option value="chaise"${sofa?.shape === 'chaise' ? ' selected' : ''}>Canapé avec méridienne</option></select></label><div class="furniture-shape-config mt-3 border-t border-[var(--line)] pt-[3px]" data-sofa-config${sofa ? '' : ' hidden'}><label class="furniture-field">Retour vu de face<select name="sofaSide" class="select"><option value="left"${sofa?.side !== 'right' ? ' selected' : ''}>À gauche</option><option value="right"${sofa?.side === 'right' ? ' selected' : ''}>À droite</option></select></label><div class="furniture-field-grid two"><label class="furniture-field">Profondeur totale <span>cm</span><input type="number" class="input" name="returnDepth" min="5" max="2000" step="0.1" value="${cm(sofa ? item.depth : Math.max(1.8, item.depth + 0.6))}"></label><label class="furniture-field">Largeur du retour <span>cm</span><input type="number" class="input" name="returnWidth" min="5" max="2000" step="0.1" value="${cm(sofa?.returnWidth ?? 0.9)}"></label></div><p class="furniture-form-note">Les deux profondeurs partent de l’arrière du dossier. Saisissez la profondeur totale du côté allongé, pas la différence. La largeur du retour est celle de la place allongée vue de face.</p><div class="shape-diagram mt-2.5 rounded-[var(--radius-sm)] border border-[var(--line)] bg-[var(--surface)] p-2 max-[480px]:p-[5px] [&>svg]:mx-auto [&>svg]:block [&>svg]:h-auto [&>svg]:max-h-[170px] [&>svg]:w-full" data-sofa-diagram></div></div></fieldset>`;
-}
-function updateSofaFields(form: HTMLFormElement, kind: string, expandDepth = false) {
-  const fields = form.querySelector<HTMLFieldSetElement>('[data-sofa-fields]');
-  if (!fields) return;
-  fields.hidden = kind !== 'sofa';
-  fields.disabled = kind !== 'sofa' || form.dataset.geometryLocked === 'true';
-  const shape = (form.elements.namedItem('sofaShape') as HTMLSelectElement).value;
-  form.querySelector<HTMLElement>('[data-sofa-config]')!.hidden =
-    kind !== 'sofa' || shape === 'straight';
-  form
-    .querySelectorAll<HTMLInputElement | HTMLSelectElement>(
-      '[data-sofa-config] input, [data-sofa-config] select',
-    )
-    .forEach((input) => (input.disabled = kind !== 'sofa' || shape === 'straight'));
-  if (expandDepth && kind === 'sofa' && shape !== 'straight') {
-    const total = form.elements.namedItem('returnDepth') as HTMLInputElement;
-    const body = Number((form.elements.namedItem('depth') as HTMLInputElement).value);
-    if (Number(total.value) <= body + 5) total.value = String(Math.max(180, body + 60));
-  }
-  const diagram = form.querySelector<HTMLElement>('[data-sofa-diagram]');
-  if (diagram && kind === 'sofa' && shape !== 'straight')
-    diagram.innerHTML = sofaDiagram(new FormData(form));
-}
-
-function dressingRunRow(run: DressingRun, index: number, count: number) {
-  const last = index === count - 1;
-  return `<div class="dressing-run grid items-end gap-2 [grid-template-columns:20px_minmax(0,1fr)_minmax(0,1fr)_30px]" data-dressing-run="${index}"><span class="dressing-run-index grid h-[var(--control-height)] place-items-center text-xs tabular-nums text-[var(--muted-foreground)]">${index + 1}</span><label class="furniture-field mt-0 items-end self-stretch [grid-template-rows:minmax(1.4em,1fr)_auto]">Longueur <span>cm</span><input name="dressingRunLength${index}" class="input" data-exact-length="${run.length}" type="number" min="20" max="2000" step="0.1" value="${cm(run.length)}" required></label><label class="furniture-field mt-0 items-end self-stretch [grid-template-rows:minmax(1.4em,1fr)_auto]">Ensuite<select name="dressingRunTurn${index}" class="select"${last ? ' disabled' : ''}><option value="end"${!run.turn ? ' selected' : ''}>Fin</option><option value="left"${run.turn === 'left' ? ' selected' : ''}>Angle à gauche</option><option value="right"${run.turn === 'right' ? ' selected' : ''}>Angle à droite</option></select></label>${count > 1 ? `<button type="button" class="btn dressing-remove-run" data-variant="destructive-ghost" data-size="icon-sm" data-dressing-remove="${index}" aria-label="Retirer le tronçon ${index + 1}" title="Retirer ce tronçon">${icon('close', 14)}</button>` : ''}</div>`;
-}
-function dressingFields(item: FurnitureItem) {
-  return `<fieldset class="furniture-shape-fields" data-dressing-fields${item.locked ? ' disabled' : ''}${item.kind === 'dressing' || item.kind === 'kitchen' ? '' : ' hidden'}><legend>${item.kind === 'kitchen' ? 'Tronçons de la cuisine' : 'Tronçons du dressing'}</legend><label class="furniture-field">Profondeur <span>cm</span><input name="dressingRunDepth" class="input" type="number" min="20" max="2000" step="0.1" value="${cm((item.dressing ?? item.kitchen)?.runDepth ?? 0.6)}"></label><div class="dressing-runs mt-2.5 grid gap-2" data-dressing-runs></div><button type="button" class="dressing-add-run" data-dressing-add>Ajouter un tronçon</button><p class="furniture-form-note">Chaque tronçon longe un mur ; l’angle part à gauche ou à droite en avançant. Les tronçons partagent leur angle et gardent la même profondeur.</p><div class="shape-diagram mt-2.5 rounded-[var(--radius-sm)] border border-[var(--line)] bg-[var(--surface)] p-2 max-[480px]:p-[5px] [&>svg]:mx-auto [&>svg]:block [&>svg]:h-auto [&>svg]:max-h-[170px] [&>svg]:w-full" data-dressing-diagram></div></fieldset>`;
-}
-function readRunsFromForm(form: HTMLFormElement): DressingRun[] {
-  return readDressingRuns(
-    (name) => (form.elements.namedItem(name) as HTMLInputElement | null)?.value ?? null,
-  ).map((run, index) => {
-    // Before its rows are drawn (a type chosen sends input before change), the default run.
-    const input = form.elements.namedItem(`dressingRunLength${index}`) as HTMLInputElement | null;
-    return input?.dataset.exactLength && input.value === input.defaultValue
-      ? { ...run, length: Number(input.dataset.exactLength) }
-      : run;
-  });
-}
-/** Renders the run rows and sets each corner select explicitly. */
-function applyDressingRuns(form: HTMLFormElement, runs: DressingRun[], syncTotals = true) {
-  const container = form.querySelector<HTMLElement>('[data-dressing-runs]');
-  if (!container) return;
-  container.innerHTML = runs.map((run, index) => dressingRunRow(run, index, runs.length)).join('');
-  runs.forEach((run, index) => {
-    const select = form.elements.namedItem(`dressingRunTurn${index}`) as HTMLSelectElement | null;
-    if (select) select.value = run.turn ?? 'end';
-  });
-  if (syncTotals) syncDressingTotals(form);
-}
-/** Overall width and depth follow the runs, so they are shown but never typed. */
-function syncDressingTotals(form: HTMLFormElement, kind?: string) {
-  const runDepth = Number(
-    (form.elements.namedItem('dressingRunDepth') as HTMLInputElement | null)?.value,
-  );
-  const depth = Number.isFinite(runDepth) && runDepth > 0 ? runDepth / 100 : 0.6;
-  const runs = readRunsFromForm(form);
-  const bounds = dressingBounds(depth, runs);
-  const width = form.elements.namedItem('width') as HTMLInputElement | null;
-  const overall = form.elements.namedItem('depth') as HTMLInputElement | null;
-  if (width) width.value = String(cm(bounds.width));
-  if (overall) overall.value = String(cm(bounds.depth));
-  const resolvedKind =
-    kind ??
-    (form.elements.namedItem('kind') as HTMLSelectElement | null)?.value ??
-    (form.querySelector<HTMLElement>('[data-kitchen-fields]:not([hidden])')
-      ? 'kitchen'
-      : 'dressing');
-  const diagram = form.querySelector<HTMLElement>('[data-dressing-diagram]');
-  if (diagram)
-    diagram.innerHTML = dressingDiagram(depth, runs, {
-      kind: resolvedKind === 'kitchen' ? 'kitchen' : 'dressing',
-      slots: resolvedKind === 'kitchen' ? kitchenSlotsFromForm(new FormData(form)) : undefined,
-    });
-}
-function updateDressingFields(form: HTMLFormElement, kind: string) {
-  const fields = form.querySelector<HTMLFieldSetElement>('[data-dressing-fields]');
-  if (!fields) return;
-  const legend = fields.querySelector('legend');
-  if (legend)
-    legend.textContent = kind === 'kitchen' ? 'Tronçons de la cuisine' : 'Tronçons du dressing';
-  const locked = form.dataset.geometryLocked === 'true';
-  const kitchen = form.querySelector<HTMLFieldSetElement>('[data-kitchen-fields]');
-  if (kitchen) {
-    kitchen.hidden = kind !== 'kitchen';
-    kitchen.disabled = kind !== 'kitchen' || locked;
-    if (kind === 'kitchen') syncKitchenWallUnits(form);
-  }
-  fields.hidden = kind !== 'dressing' && kind !== 'kitchen';
-  fields.disabled = (kind !== 'dressing' && kind !== 'kitchen') || locked;
-  for (const name of ['width', 'depth']) {
-    const input = form.elements.namedItem(name) as HTMLInputElement | null;
-    if (input) input.disabled = locked || kind === 'dressing' || kind === 'kitchen';
-  }
-  if (kind === 'dressing' || kind === 'kitchen') syncDressingTotals(form, kind);
-}
-
-const SHOWER_PANEL_LABELS: Record<ShowerPanelSide, string> = {
-  left: 'Gauche',
-  right: 'Droite',
-  front: 'Avant',
-  back: 'Arrière',
-};
-
-function showerSpanRow(item: FurnitureItem, side: ShowerPanelSide) {
-  const span = item.showerPanelSpans?.[side];
-  const ticked = (item.showerPanels ?? ['left']).includes(side);
-  const from =
-    side === 'front' || side === 'back'
-      ? `<label class="furniture-field">Départ de la paroi <select name="${showerPanelFromField(side)}" class="select"><option value="left"${span?.from === 'right' ? '' : ' selected'}>Depuis la gauche</option><option value="right"${span?.from === 'right' ? ' selected' : ''}>Depuis la droite</option></select></label>`
-      : '';
-  return `<div class="furniture-panel-span furniture-field-grid two" data-shower-span="${side}"${ticked ? '' : ' hidden'}><label class="furniture-field">Longueur, paroi ${SHOWER_PANEL_LABELS[side].toLowerCase()} <span>cm</span><input name="${showerPanelLengthField(side)}" class="input" type="number" min="5" max="2000" step="0.1" placeholder="Entière" value="${span ? cm(span.length) : ''}"${ticked ? '' : ' disabled'}></label>${from}</div>`;
-}
-
-function showerFields(item: FurnitureItem) {
-  const tray = item.showerTray ?? 0.06;
-  const panels = item.showerPanels ?? ['left'];
-  const sides = SHOWER_PANEL_SIDES.map(
-    (side) =>
-      `<label class="furniture-panel-side flex min-h-[30px] items-center gap-2"><input type="checkbox" class="input" name="${showerPanelField(side)}"${panels.includes(side) ? ' checked' : ''}> ${SHOWER_PANEL_LABELS[side]}</label>`,
-  ).join('');
-  const spans = SHOWER_PANEL_SIDES.map((side) => showerSpanRow(item, side)).join('');
-  return `<fieldset class="furniture-shape-fields" data-shower-fields${item.locked ? ' disabled' : ''}${item.kind === 'shower' ? '' : ' hidden'}><legend>Douche</legend><label class="furniture-field">Hauteur du bac <span>cm</span><input name="showerTray" class="input" type="number" min="0" max="40" step="0.5" value="${cm(tray)}"></label><div class="furniture-panel-sides-field mt-3 text-[13px] leading-[1.4] text-[var(--ink)]"><span>Parois vitrées</span><div class="furniture-panel-sides mt-1.5 grid grid-cols-2 gap-x-2.5 gap-y-1">${sides}</div></div>${spans}<div class="shape-diagram mt-2.5 rounded-[var(--radius-sm)] border border-[var(--line)] bg-[var(--surface)] p-2 max-[480px]:p-[5px] [&>svg]:mx-auto [&>svg]:block [&>svg]:h-auto [&>svg]:max-h-[170px] [&>svg]:w-full" data-shower-diagram></div><p class="furniture-form-note">0 cm de bac donne une douche italienne. Le pommeau est au fond du volume ; tournez la douche pour changer de mur. Laissez la longueur vide pour une paroi sur tout le côté ; une paroi plus courte laisse l’entrée ouverte. Elle part du fond pour les côtés gauche et droit.</p></fieldset>`;
-}
-/** A length field only applies to a ticked side: the others are hidden and left out of the form. */
-function syncShowerSpans(form: HTMLFormElement) {
-  const activeSides: ShowerPanelSide[] = [];
-  const spans: Partial<Record<ShowerPanelSide, { length: number; from?: 'right' }>> = {};
-  for (const side of SHOWER_PANEL_SIDES) {
-    const ticked = Boolean(
-      (form.elements.namedItem(showerPanelField(side)) as HTMLInputElement | null)?.checked,
-    );
-    const row = form.querySelector<HTMLElement>(`[data-shower-span="${side}"]`);
-    if (row) {
-      row.hidden = !ticked;
-      for (const control of row.querySelectorAll<HTMLInputElement | HTMLSelectElement>(
-        'input, select',
-      ))
-        control.disabled = !ticked;
-    }
-    if (ticked) {
-      activeSides.push(side);
-      const lenInput = form.elements.namedItem(
-        showerPanelLengthField(side),
-      ) as HTMLInputElement | null;
-      const lenCm = lenInput?.value.trim() ? Number(lenInput.value) : NaN;
-      if (Number.isFinite(lenCm) && lenCm > 0) {
-        const fromVal = (
-          form.elements.namedItem(showerPanelFromField(side)) as HTMLSelectElement | null
-        )?.value;
-        spans[side] = {
-          length: lenCm / 100,
-          ...(fromVal === 'right' && (side === 'front' || side === 'back')
-            ? { from: 'right' as const }
-            : {}),
-        };
-      }
-    }
-  }
-  const diagram = form.querySelector<HTMLElement>('[data-shower-diagram]');
-  if (diagram) {
-    const w = Number((form.elements.namedItem('width') as HTMLInputElement | null)?.value);
-    const d = Number((form.elements.namedItem('depth') as HTMLInputElement | null)?.value);
-    diagram.innerHTML = showerDiagram(w, d, activeSides, spans);
-  }
-}
-function updateShowerFields(form: HTMLFormElement, kind: string) {
-  const fields = form.querySelector<HTMLFieldSetElement>('[data-shower-fields]');
-  if (!fields) return;
-  fields.hidden = kind !== 'shower';
-  fields.disabled = kind !== 'shower' || form.dataset.geometryLocked === 'true';
-  syncShowerSpans(form);
+  const depth = depthField(item.kind);
+  return `<details class="furniture-dimensions mt-2.5" data-dimensions open><summary class="min-h-9 cursor-pointer px-0 py-2 text-[13px]" hidden>Dimensions exactes (facultatif)</summary><div class="furniture-field-grid"><label class="furniture-field">Largeur <span>cm</span><input name="width" class="input" type="number" min="${minCm}" max="2000" step="0.1" value="${cm(item.width)}" required${disabled(item.locked)}></label><label class="furniture-field"><span data-depth-label>${depth.label}</span><span>cm</span><input name="depth" class="input" type="number" min="${minCm}" max="2000" step="0.1" value="${cm(depth.value?.(item) ?? item.depth)}" required${disabled(item.locked)}></label><label class="furniture-field">Hauteur <span>cm</span><input name="height" class="input" type="number" min="${minCm}" max="1000" step="0.1" value="${cm(item.height)}" required${disabled(item.locked)}></label></div></details>`;
 }
 
 export interface PanelCheckRow {
@@ -590,10 +352,8 @@ export class FurniturePanel {
         <label class="furniture-field furniture-tone-field">Teinte du volume<input name="color" type="color" value="${esc(item.color.toLowerCase())}"></label>
         ${surfaceField('surface', 'Matière', item.surface)}
         ${sectionField(sections, item.sectionId)}
-        ${dimensionsFields(item)}
-        ${sofaFields(item)}
-        ${dressingFields(item)}${kitchenFields(item)}
-        ${showerFields(item)}
+        ${categorySizeFields(item)}${dimensionsFields(item)}
+        ${categoryFields(item)}
         <details class="furniture-placement mt-4 border-t border-[var(--line)] pt-2"><summary class="min-h-9 cursor-pointer px-0 py-2 text-[13px] font-[550] text-[var(--ink)]">Placement et options</summary>
         <label class="furniture-field">Hauteur de pose au-dessus du sol <span>cm</span><input name="elevation" class="input" type="number" min="0" max="2000" step="0.1" value="${cm(item.elevation ?? 0)}"${disabled(item.locked)}></label>
         <div class="furniture-field-grid"><label class="furniture-field">Position X <span>cm</span><input name="x" class="input" type="number" min="-100000" max="100000" step="0.1" value="${cm(item.position[0])}" required${disabled(item.locked)}></label><label class="furniture-field">Position Z <span>cm</span><input name="z" class="input" type="number" min="-100000" max="100000" step="0.1" value="${cm(item.position[1])}" required${disabled(item.locked)}></label><label class="furniture-field">Rotation <span>°</span><input name="rotation" class="input" type="number" min="-3600" max="3600" step="0.1" value="${degrees(item.rotation)}" required${disabled(item.locked)}></label></div>
@@ -657,14 +417,8 @@ export class FurniturePanel {
     this.editDialog.innerHTML = `<div class="furniture-dialog-heading mb-4 flex items-center justify-between gap-3"><h2 id="furniture-edit-title" class="m-0 text-[20px]">${item ? `Modifier ${esc(item.name)}` : 'Retirer le meuble'}</h2><button type="button" class="btn icon-button" data-variant="ghost" data-size="icon-sm" data-edit-close aria-label="Fermer">${icon('close', 20)}</button></div>${item ? this.details(item) : '<p>Le meuble sera retiré lorsque vous enregistrerez.</p><div class="furniture-edit-status mt-3 empty:hidden rounded-[var(--radius-sm)] border border-[var(--danger-border)] bg-[var(--danger-soft)] px-3 py-2.5 text-[13px] leading-[1.5] text-[var(--danger)]" role="status"></div><div class="furniture-dialog-footer sticky bottom-[-24px] z-[4] mt-[21px] flex flex-wrap items-center justify-between gap-3 border-t border-[var(--line)] bg-[var(--surface)] pb-3 pt-4 [box-shadow:0_-8px_10px_var(--surface)]"><button type="button" class="btn furniture-cancel" data-variant="outline" data-edit-close>Annuler</button><button type="button" class="btn primary-button" data-save-draft>Enregistrer</button></div>'}`;
     if (item) {
       const form = this.editDialog.querySelector<HTMLFormElement>('form')!;
-      initializeKitchenSlots(form, item.kitchen?.slots ?? []);
-      if (item.kind === 'dressing' || item.kind === 'kitchen')
-        applyDressingRuns(form, (item.dressing ?? item.kitchen)?.runs ?? [{ length: item.width }]);
-      updateSofaFields(form, item.kind);
-      updateDressingFields(form, item.kind);
-      updateShowerFields(form, item.kind);
-      updateTelevisionFields(form, item.kind, true);
-      syncDepthLabel(form, item.kind);
+      initializeCategoryFields(form, item);
+      syncCategoryFields(form, item.kind, true);
     }
     this.setEditStatus(message);
     if (focused && !restoreFocus(this.editDialog, focused)) this.focusDimensions();
@@ -711,37 +465,22 @@ export class FurniturePanel {
     if (id) this.adapter.onEdit(id);
   };
 
-  /** Adding or removing a run rebuilds only the run rows, never the whole form. */
-  private dressingRunClick(target: HTMLElement): boolean {
-    if (kitchenSlotClick(target)) {
-      const form = target.closest<HTMLFormElement>('form');
-      if (form) syncDressingTotals(form, 'kitchen');
-      return true;
-    }
+  private categoryClick(target: HTMLElement): boolean {
     const form = target.closest<HTMLFormElement>('form');
-    if (!form) return false;
-    if (target.closest('[data-dressing-add]')) {
-      const runs = readRunsFromForm(form);
-      if (runs.length >= 12) return true;
-      const last = runs[runs.length - 1];
-      runs[runs.length - 1] = { ...last, turn: last.turn ?? 'right' };
-      runs.push({ length: 1.2 });
-      applyDressingRuns(form, runs);
-      return true;
-    }
-    const remove = target.closest<HTMLElement>('[data-dressing-remove]');
-    if (!remove) return false;
-    const runs = readRunsFromForm(form);
-    if (runs.length <= 1) return true;
-    runs.splice(Number(remove.dataset.dressingRemove), 1);
-    delete runs[runs.length - 1].turn;
-    applyDressingRuns(form, runs);
-    return true;
+    return !!form && categoryClick(target, form, this.formKind(form));
+  }
+
+  /** The add dialog names its category; the edit dialog shows a stored piece. */
+  private formKind(form: HTMLFormElement): FurnitureItem['kind'] {
+    return ((form.elements.namedItem('kind') as HTMLSelectElement | null)?.value ??
+      this.draft?.items.find((item) => item.id === form.dataset.furnitureEdit)?.kind ??
+      this.adapter.getItems().find((item) => item.id === form.dataset.furnitureEdit)?.kind ??
+      'custom') as FurnitureItem['kind'];
   }
 
   private click = (event: Event) => {
     const target = event.target as HTMLElement;
-    if (this.dressingRunClick(target)) return;
+    if (this.categoryClick(target)) return;
     if (target.closest('.furniture-section-actions')) {
       event.preventDefault();
       event.stopPropagation();
@@ -913,36 +652,16 @@ export class FurniturePanel {
   private measurementInput = (event: Event) => {
     const form = (event.target as HTMLElement).closest<HTMLFormElement>('form');
     if (!form) return;
-    const kind =
-      (form.elements.namedItem('kind') as HTMLSelectElement | null)?.value ??
-      this.draft?.items.find((item) => item.id === form.dataset.furnitureEdit)?.kind ??
-      this.adapter.getItems().find((item) => item.id === form.dataset.furnitureEdit)?.kind ??
-      'custom';
-    const name = (event.target as HTMLInputElement).name;
-    if (kind === 'tv' && name === 'tvDiagonal') {
-      const inches = Number((form.elements.namedItem('tvDiagonal') as HTMLInputElement).value);
-      if (inches >= 5 && inches <= 300) {
-        const dims = televisionDimensions(inches);
-        for (const key of ['width', 'depth', 'height'] as const)
-          (form.elements.namedItem(key) as HTMLInputElement).value = String(cm(dims[key]));
-      }
-    } else if (kind === 'tv' && ['width', 'height'].includes(name)) {
-      (form.elements.namedItem('tvDiagonal') as HTMLInputElement).value = '';
-    }
-    updateSofaFields(form, kind);
-    updateDressingFields(form, kind);
-    updateShowerFields(form, kind);
-    updateTelevisionFields(form, kind);
-    syncDepthLabel(form, kind);
+    const kind = this.formKind(form);
+    categoryInput(form, kind, (event.target as HTMLInputElement).name);
+    syncCategoryFields(form, kind);
   };
 
   private change = (event: Event) => {
-    kitchenSlotChange(event.target as HTMLElement);
     const input = event.target as HTMLInputElement;
     const form = input.closest<HTMLFormElement>('form');
+    if (form) categoryChange(form, input);
     if (input.name === 'sectionId' && form) syncNewSectionField(form);
-    if (input.name === 'kitchenWallUnits' && form) syncKitchenWallUnits(form);
-    if (input.name?.startsWith('kitchen') && form) syncDressingTotals(form, 'kitchen');
     if (input.name === 'locked' && this.editDialog.contains(input)) {
       const item = this.draft?.selected;
       if (item && form) {
@@ -956,20 +675,8 @@ export class FurniturePanel {
           const field = form.elements.namedItem(name) as HTMLInputElement | null;
           if (field) field.disabled = locked;
         }
-        updateSofaFields(form, item.kind);
-        updateDressingFields(form, item.kind);
-        updateShowerFields(form, item.kind);
-        updateTelevisionFields(form, item.kind);
-        syncDepthLabel(form, item.kind);
+        syncCategoryFields(form, item.kind);
       }
-    }
-    if (input.name === 'sofaShape') {
-      const form = input.closest<HTMLFormElement>('form');
-      if (form) updateSofaFields(form, 'sofa', true);
-    }
-    if (input.name?.startsWith('showerPanel')) {
-      const form = input.closest<HTMLFormElement>('form');
-      if (form) syncShowerSpans(form);
     }
     const key = input.dataset.furnitureOverlay as keyof typeof this.overlays | undefined;
     if (key) {
@@ -990,16 +697,8 @@ export class FurniturePanel {
       name: String(data.get('name')).trim(),
       // Colour is not geometry: a locked piece can still be repainted.
       color: data.has('color') ? String(data.get('color')) : item.color,
-      ...(item.locked
-        ? {
-            width: item.width,
-            depth: item.depth,
-            height: item.height,
-            elevation: item.elevation,
-            sofa: item.sofa,
-            tvDiagonalInches: item.tvDiagonalInches,
-          }
-        : measurementsFromForm(data, item.kind)),
+      // A locked piece keeps its geometry, already copied from the item.
+      ...(item.locked ? {} : measurementsFromForm(data, item.kind)),
       position: [
         value('x', item.position[0] * 100) / 100,
         value('z', item.position[1] * 100) / 100,
@@ -1030,57 +729,11 @@ export class FurniturePanel {
       }
       return field.value === field.defaultValue;
     };
-    if (item.kind !== 'dressing' && item.kind !== 'kitchen' && unchanged('width'))
-      next.width = item.width;
+    if (!sizeIsDerived(item.kind) && unchanged('width')) next.width = item.width;
     if (unchanged('height')) next.height = item.height;
     if (unchanged('elevation')) next.elevation = item.elevation;
-    if (next.sofa) {
-      if (unchanged('depth')) next.sofa.seatDepth = item.sofa?.seatDepth ?? item.depth;
-      if (item.sofa && unchanged('returnWidth')) next.sofa.returnWidth = item.sofa.returnWidth;
-      if (item.sofa && unchanged('returnDepth')) next.depth = item.depth;
-    } else if (next.dressing || next.kitchen) {
-      const chain = (next.dressing ?? next.kitchen)!;
-      const originalChain = item.dressing ?? item.kitchen;
-      chain.runs = readRunsFromForm(form);
-      if (originalChain && unchanged('dressingRunDepth')) chain.runDepth = originalChain.runDepth;
-      const bounds = dressingBounds(chain.runDepth, chain.runs);
-      next.width = bounds.width;
-      next.depth = bounds.depth;
-    } else if (unchanged('depth')) next.depth = bodyDepth(item);
-    if (next.showerPanelSpans && item.showerPanelSpans) {
-      for (const side of SHOWER_PANEL_SIDES) {
-        const before = item.showerPanelSpans[side];
-        const after = next.showerPanelSpans[side];
-        if (before && after && unchanged(showerPanelLengthField(side)))
-          after.length = before.length;
-      }
-    }
-    if (next.kitchen && item.kitchen) {
-      const k = next.kitchen,
-        before = item.kitchen;
-      if (unchanged('worktopHeight')) k.worktopHeight = before.worktopHeight;
-      if (unchanged('worktopColor')) k.worktopColor = before.worktopColor;
-      if (k.wallUnits && before.wallUnits) {
-        for (const [key, field] of [
-          ['bottom', 'kitchenWallBottom'],
-          ['height', 'kitchenWallHeight'],
-          ['depth', 'kitchenWallDepth'],
-        ] as const)
-          if (unchanged(field)) k.wallUnits[key] = before.wallUnits[key];
-      }
-      k.slots.forEach((slot, i) => {
-        const field = form.elements.namedItem(`kitchenOffset${i}`) as HTMLInputElement;
-        const originalIndex =
-          field.closest<HTMLElement>('[data-kitchen-slot]')?.dataset.originalSlot;
-        const old =
-          originalIndex !== undefined && originalIndex !== ''
-            ? before.slots[Number(originalIndex)]
-            : undefined;
-        if (!old || old.kind !== slot.kind || old.run !== slot.run) return;
-        if (unchanged(`kitchenOffset${i}`)) slot.offset = old.offset;
-        if (unchanged(`kitchenWidth${i}`)) slot.width = old.width;
-      });
-    }
+    if (!keepExactCategoryFields(next, item, unchanged, form) && unchanged('depth'))
+      next.depth = depthField(item.kind).value?.(item) ?? item.depth;
     // The colour control reports lowercase hex: an untouched one keeps the stored spelling.
     if (unchanged('color')) next.color = item.color;
     // Like colour, the material is not geometry: a locked piece can change it.
@@ -1162,26 +815,17 @@ export class FurniturePanel {
     const rooms = level.rooms.filter((room) => room.kind !== 'unused');
     const preferredName = this.adapter.getAddRoomName?.();
     const defaultRoom = rooms.find((room) => room.name === preferredName) ?? rooms[0];
-    const defaultKind: FurnitureItem['kind'] =
-      defaultRoom?.kind === 'bedroom'
-        ? 'bed'
-        : defaultRoom?.kind === 'bathroom'
-          ? 'shower'
-          : 'sofa';
+    const defaultKind = (defaultRoom && ROOM_DEFAULT_CATEGORY[defaultRoom.kind]) ?? 'sofa';
     const initial = createFurniture({ kind: defaultKind });
     const roomPicker =
       rooms.length > 0
         ? `<label class="furniture-field">Pièce de placement<select name="targetRoom" class="select">${rooms.map((room) => `<option value="${esc(room.id)}"${room.id === defaultRoom?.id ? ' selected' : ''}>${esc(room.name)}</option>`).join('')}</select></label>`
         : '';
     this.dialog.innerHTML = `<div class="furniture-dialog-heading"><h2 id="furniture-add-title">Ajouter un meuble</h2><button type="button" class="btn icon-button" data-variant="ghost" data-size="icon-sm" data-add-close aria-label="Fermer">${icon('close', 20)}</button></div><p>Renseignez ses dimensions réelles.${!rooms.length && preferredName ? ` Placement dans : <strong>${esc(preferredName)}</strong>.` : ''} Vous pourrez ensuite le déplacer dans la maison.</p>
-      <form id="furniture-add-form">${roomPicker}<div class="furniture-field-grid two"><label class="furniture-field">Type de meuble<select name="kind" class="select">${kindOptions(initial.kind)}</select></label><label class="furniture-field">Nom<input name="name" class="input" value="${esc(initial.name)}" data-preset-name="${esc(initial.name)}" maxlength="100" required></label></div>${sectionField(sections, defaultSectionId)}${dimensionsFields(initial)}<label class="furniture-field">Hauteur de pose au-dessus du sol <span>cm</span><input name="elevation" class="input" type="number" min="0" max="2000" step="0.1" value="${cm(initial.elevation ?? 0)}"></label>${sofaFields(initial)}${dressingFields(initial)}${kitchenFields(initial)}${showerFields(initial)}<p class="furniture-form-note">Les valeurs proposées sont des exemples. Remplacez-les par les mesures du meuble, poignées et accoudoirs compris.</p><label class="furniture-field furniture-tone-field">Teinte du volume<input name="color" type="color" value="${initial.color}"><span>Une teinte de repérage pour le volume simplifié.</span></label>${surfaceField('surface', 'Matière')}
+      <form id="furniture-add-form">${roomPicker}<div class="furniture-field-grid two"><label class="furniture-field">Type de meuble<select name="kind" class="select">${kindOptions(initial.kind)}</select></label><label class="furniture-field">Nom<input name="name" class="input" value="${esc(initial.name)}" data-preset-name="${esc(initial.name)}" maxlength="100" required></label></div>${sectionField(sections, defaultSectionId)}${categorySizeFields(initial)}${dimensionsFields(initial)}<label class="furniture-field">Hauteur de pose au-dessus du sol <span>cm</span><input name="elevation" class="input" type="number" min="0" max="2000" step="0.1" value="${cm(initial.elevation ?? 0)}"></label>${categoryFields(initial)}<p class="furniture-form-note">Les valeurs proposées sont des exemples. Remplacez-les par les mesures du meuble, poignées et accoudoirs compris.</p><label class="furniture-field furniture-tone-field">Teinte du volume<input name="color" type="color" value="${initial.color}"><span>Une teinte de repérage pour le volume simplifié.</span></label>${surfaceField('surface', 'Matière')}
       <div class="furniture-add-status" role="status"></div><div class="furniture-dialog-footer"><button type="button" class="btn furniture-cancel" data-variant="outline" data-add-close>Annuler</button><button type="submit" class="btn primary-button">Ajouter dans la maison ${icon('arrow', 17)}</button></div></form>`;
     const form = this.dialog.querySelector<HTMLFormElement>('form')!;
-    updateSofaFields(form, initial.kind);
-    updateDressingFields(form, initial.kind);
-    updateShowerFields(form, initial.kind);
-    updateTelevisionFields(form, initial.kind, true);
-    syncDepthLabel(form, initial.kind);
+    syncCategoryFields(form, initial.kind, true);
     this.dialog.showModal();
     this.adapter.onDialogState?.(true);
   }
@@ -1192,33 +836,18 @@ export class FurniturePanel {
       this.dialog.close();
       return;
     }
-    this.dressingRunClick(target);
+    this.categoryClick(target);
   };
 
   private dialogChange = (event: Event) => {
-    kitchenSlotChange(event.target as HTMLElement);
     const input = event.target as HTMLInputElement;
     const form = this.dialog.querySelector<HTMLFormElement>('form')!;
+    categoryChange(form, input);
     if (input.name === 'kind') {
       const preset = createFurniture({ kind: input.value as FurnitureItem['kind'] });
-      (form.elements.namedItem('sofaShape') as HTMLSelectElement).value = 'straight';
-      (form.elements.namedItem('sofaSide') as HTMLSelectElement).value = 'left';
-      (form.elements.namedItem('returnDepth') as HTMLInputElement).value = '180';
-      (form.elements.namedItem('returnWidth') as HTMLInputElement).value = '90';
-      (form.elements.namedItem('showerTray') as HTMLInputElement).value = String(
-        cm(preset.showerTray ?? 0.06),
-      );
-      for (const side of SHOWER_PANEL_SIDES)
-        (form.elements.namedItem(showerPanelField(side)) as HTMLInputElement).checked = (
-          preset.showerPanels ?? ['left']
-        ).includes(side);
-      for (const side of SHOWER_PANEL_SIDES)
-        (form.elements.namedItem(showerPanelLengthField(side)) as HTMLInputElement).value = '';
       (form.elements.namedItem('elevation') as HTMLInputElement).value = String(
         cm(preset.elevation ?? 0),
       );
-      updateSofaFields(form, input.value);
-      updateShowerFields(form, input.value);
       for (const key of ['width', 'depth', 'height'] as const)
         (form.elements.namedItem(key) as HTMLInputElement).value = String(cm(preset[key]));
       const nameInput = form.elements.namedItem('name') as HTMLInputElement;
@@ -1228,33 +857,10 @@ export class FurniturePanel {
       (form.elements.namedItem('color') as HTMLInputElement).value = preset.color;
       const surfaceInput = form.elements.namedItem('surface') as HTMLSelectElement | null;
       if (surfaceInput) surfaceInput.value = preset.surface ?? 'matte';
-      const wallBox = form.elements.namedItem('kitchenWallUnits') as HTMLInputElement | null;
-      if (wallBox) wallBox.checked = false;
-      const slotBox = form.querySelector<HTMLElement>('[data-kitchen-slots]');
-      if (slotBox) slotBox.replaceChildren();
-      (form.elements.namedItem('tvDiagonal') as HTMLInputElement).value = String(
-        preset.tvDiagonalInches ?? '',
-      );
-      updateTelevisionFields(form, input.value, true);
-      // A fresh dressing starts as a single run matching the preset width.
-      (form.elements.namedItem('dressingRunDepth') as HTMLInputElement).value = String(
-        cm((preset.dressing ?? preset.kitchen)?.runDepth ?? 0.6),
-      );
-      // Only a dressing derives its overall size from the runs; other kinds keep the preset.
-      applyDressingRuns(
-        form,
-        (preset.dressing ?? preset.kitchen)?.runs ?? [{ length: preset.width }],
-        input.value === 'dressing' || input.value === 'kitchen',
-      );
-      updateDressingFields(form, input.value);
-      syncDepthLabel(form, input.value);
+      resetCategoryFields(form, preset);
+      syncCategoryFields(form, preset.kind, true);
     }
     if (input.name === 'sectionId') syncNewSectionField(form);
-    if (input.name === 'kitchenWallUnits') syncKitchenWallUnits(form);
-    if (input.name?.startsWith('kitchen')) syncDressingTotals(form, 'kitchen');
-    if (input.name === 'sofaShape')
-      updateSofaFields(form, (form.elements.namedItem('kind') as HTMLSelectElement).value, true);
-    if (input.name?.startsWith('showerPanel')) syncShowerSpans(form);
   };
 
   private submitAdd = (event: Event) => {

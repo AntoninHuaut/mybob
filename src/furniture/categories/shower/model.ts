@@ -6,6 +6,7 @@ export const SHOWER_SPAN_LIMITS = { min: 0.05, max: 20 };
 export const SHOWER_PANEL_SIDES: ShowerPanelSide[] = ['left', 'right', 'front', 'back'];
 
 export const showerModel: CategoryModel = {
+  fields: ['showerTray', 'showerPanels', 'showerPanelSpans'],
   presets: {
     shower: { name: 'Douche', label: 'Douche', width: 0.9, depth: 0.9, height: 2 },
   },
