@@ -138,6 +138,80 @@ test('a room with its own floor finish gets its own floor, cut out of the house 
   engine.dispose();
 });
 
+test('a finished room’s floor runs under its doorways to the wall axis', () => {
+  const level = structuredClone(project.levels[0]);
+  const bathroom = level.rooms.find((room) => room.id === 'piece-sdb')!;
+  // The bathroom's door: its two faces open onto the bathroom and another room.
+  const probe = (wall: Level['walls'][number], offset: number, side: number): [number, number] => {
+    const length = Math.hypot(wall.end[0] - wall.start[0], wall.end[1] - wall.start[1]);
+    const [ux, uz] = [
+      (wall.end[0] - wall.start[0]) / length,
+      (wall.end[1] - wall.start[1]) / length,
+    ];
+    return [wall.start[0] + ux * offset - uz * side, wall.start[1] + uz * offset + ux * side];
+  };
+  const inside = (point: [number, number], polygon: [number, number][]) => {
+    let hit = false;
+    for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+      const [xi, zi] = polygon[i],
+        [xj, zj] = polygon[j];
+      if (
+        zi > point[1] !== zj > point[1] &&
+        point[0] < ((xj - xi) * (point[1] - zi)) / (zj - zi) + xi
+      )
+        hit = !hit;
+    }
+    return hit;
+  };
+  const roomAt = (point: [number, number]) =>
+    level.rooms.find((room) => inside(point, room.polygon as [number, number][]));
+  const [wall, door, side] = level.walls
+    .flatMap((w) =>
+      (w.openings ?? [])
+        .filter((o) => o.kind === 'door' && (o.sill ?? 0) === 0)
+        .map(
+          (o) =>
+            [w, o, roomAt(probe(w, o.offset + o.width / 2, w.thickness / 2 + 0.05))?.id] as const,
+        ),
+    )
+    .filter(([w, o, id]) => {
+      const other = roomAt(probe(w, o.offset + o.width / 2, -(w.thickness / 2 + 0.05)));
+      return other && (id === bathroom.id) !== (other.id === bathroom.id);
+    })
+    .map(([w, o, id]) => [w, o, id === bathroom.id ? 1 : -1] as const)[0];
+  const neighbour = roomAt(
+    probe(wall, door.offset + door.width / 2, -side * (wall.thickness / 2 + 0.05)),
+  )!;
+  bathroom.floorFinish = { pattern: 'tiles', color: '#4a4b4d', length: 0.45, width: 0.45 };
+  neighbour.floorFinish = { pattern: 'planks', color: '#cfa97f', length: 1.2, width: 0.23 };
+  const engine = new NullEngine(),
+    scene = new Scene(engine);
+  const plain = new StandardMaterial('plain', scene);
+  const materials = {
+    ...Object.fromEntries(
+      ['plaster', 'wood', 'concrete', 'frame', 'glass', 'metal', 'slab', 'glow', 'selection'].map(
+        (name) => [name, plain],
+      ),
+    ),
+    floor: () => plain,
+  } as unknown as Materials;
+  buildHouse(level, scene, materials);
+  scene.meshes.forEach((mesh) => mesh.computeWorldMatrix(true));
+  const floorAt = (across: number) => {
+    const [x, z] = probe(wall, door.offset + door.width / 2, across);
+    const hits = scene.multiPickWithRay(
+      new Ray(new Vector3(x, 1, z), new Vector3(0, -1, 0), 2),
+      (mesh) => mesh.metadata?.kind === 'floor',
+    )!;
+    return hits.map((hit) => hit.pickedMesh!.name);
+  };
+  const quarter = wall.thickness / 4;
+  assert.deepEqual(floorAt(side * quarter), [`floor:${bathroom.id}`]);
+  assert.deepEqual(floorAt(-side * quarter), [`floor:${neighbour.id}`]);
+  scene.dispose();
+  engine.dispose();
+});
+
 test('garage walls reach the lower floor and service-door datum remains the higher house floor', () => {
   const { engine, scene, house } = garageScene();
   const north = scene.getMeshByName('wall:garage-nord:0')!.getBoundingInfo().boundingBox;
