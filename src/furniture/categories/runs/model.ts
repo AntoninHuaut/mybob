@@ -2,7 +2,13 @@ import type { Point2 } from '../../../model/types';
 import type { DressingConfiguration, DressingRun, FurnitureItem } from '../../model';
 import { localToWorld } from '../../localFrame';
 import { fail, finite, record } from '../../validation';
-import type { CategoryModel } from '../categoryModel';
+import {
+  anyParamsCodec,
+  optionalCodec,
+  type CategoryModel,
+  type ParamsReader,
+  type ParamsWriter,
+} from '../categoryModel';
 
 export interface DressingPlacement {
   /** Start of the run on the wall side, in the chain's own frame. */
@@ -115,7 +121,32 @@ export function runFootprint(item: FurnitureItem, chain: DressingConfiguration):
   );
 }
 
+/** Wire of a run chain: the depth, each turn (0 none, 1 left, 2 right), then each length. */
+export function packRuns(writer: ParamsWriter, runDepth: number, runs: DressingRun[]) {
+  writer.mm(runDepth);
+  writer.u(runs.length);
+  for (const run of runs) writer.u(run.turn === undefined ? 0 : run.turn === 'left' ? 1 : 2);
+  for (const run of runs) writer.mm(run.length);
+}
+export function unpackRuns(reader: ParamsReader): { runDepth: number; runs: DressingRun[] } {
+  const runDepth = reader.mm();
+  const runs: DressingRun[] = Array.from({ length: reader.count(12) }, () => ({ length: 0 }));
+  const turns = runs.map(() => reader.u());
+  runs.forEach((run, index) => {
+    run.length = reader.mm();
+    // The last run has nothing to turn into.
+    if ((turns[index] === 1 || turns[index] === 2) && index < runs.length - 1)
+      run.turn = turns[index] === 1 ? 'left' : 'right';
+  });
+  return { runDepth, runs };
+}
+const dressingCodec = optionalCodec<DressingConfiguration>({
+  pack: (writer, dressing) => packRuns(writer, dressing.runDepth, dressing.runs),
+  unpack: unpackRuns,
+});
+
 export const dressingModel: CategoryModel = {
+  codec: anyParamsCodec(dressingCodec),
   presets: {
     dressing: { name: 'Dressing', label: 'Dressing', width: 1.8, depth: 0.6, height: 2.2 },
   },

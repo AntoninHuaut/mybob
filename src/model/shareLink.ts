@@ -6,13 +6,14 @@ import {
 } from './linkPacker';
 
 /**
- * Share link: `#p2:<base64url(deflate-raw(semantic pack))>`. The prefix isolates the
+ * Share link: `#p3:<base64url(deflate-raw(semantic pack))>`. The prefix isolates the
  * format for a future migration without reading ambiguity. The fragment is never
  * sent to the hosting server.
  */
-export const LINK_PREFIX = 'p2';
+export const LINK_PREFIX = 'p3';
 const LINK_MARKER = `#${LINK_PREFIX}:`;
-const LEGACY_LINK_MARKER = '#p1:';
+// Earlier wire formats are rejected, never read (ADR-0001).
+const LEGACY_LINK_MARKERS = ['#p1:', '#p2:'];
 export const LEGACY_SHARE_LINK_MESSAGE =
   'Ce lien de partage provient d’une ancienne version et ne peut plus être ouvert.';
 /** Strict base64url: `-` and `_`, no `=` padding. */
@@ -27,7 +28,8 @@ export interface DecodedShareLink {
 }
 
 export const isShareLink = (hash: string) => hash.startsWith(LINK_MARKER);
-export const isLegacyShareLink = (hash: string) => hash.startsWith(LEGACY_LINK_MARKER);
+export const isLegacyShareLink = (hash: string) =>
+  LEGACY_LINK_MARKERS.some((marker) => hash.startsWith(marker));
 
 export async function encodeShareLinkHash(document: ShareDocument): Promise<string> {
   return LINK_MARKER + toBase64Url(await deflate(packShareDocument(document)));

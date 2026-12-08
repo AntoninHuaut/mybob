@@ -23,7 +23,7 @@ import {
 import { loadProject } from './projectView';
 
 /*
- * The #p2: hash. For an owned project it is rewritten (debounced) after every change, so the
+ * The #p3: hash. For an owned project it is rewritten (debounced) after every change, so the
  * URL is always a snapshot of the state; a received project's link stays the one that was
  * shared.
  */
@@ -172,7 +172,7 @@ export async function copyShareLink() {
 /* ---------------------------------------------------------------------------------------------- */
 
 /**
- * A #p2: link opened at start-up. For the project's owner: identical = silence,
+ * A #p3: link opened at start-up. For the project's owner: identical = silence,
  * different = three outcomes (replace, keep both, ignore) — never a silent
  * loss. For a visitor: the project lives in memory only, read-only,
  * until « Ajouter à mes projets ».

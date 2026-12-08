@@ -9,4 +9,4 @@ Each category used to add its own flat fields to every furniture item (`sofa`, `
 - `sameShape` and `visualSignature` compare `params` as a whole, so a new category needs no edit to them.
 - The house `schemaVersion` stays 1: only the furnishing part of the format breaks.
 - A v1 export, or a book under the `variants:v1:` key, is upgraded on read by `upgradeV1.ts`, and rejected when a legacy field belongs to another category. New saves go to `variants:v2:`; the v1 key is only read as a fallback.
-- The `#p2` share link wire is unchanged: `linkPacker` converts to and from `params`. Per-category codecs follow in #525.
+- The `#p2` share link wire was unchanged here; `#p3` (#525) replaced it with per-category codecs.

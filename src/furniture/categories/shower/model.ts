@@ -1,7 +1,12 @@
-import type { ShowerPanelSide } from '../../model';
+import type { ShowerPanelSide, ShowerParams, ShowerPanelSpan } from '../../model';
 import { footprint, localRectangle } from '../../localFrame';
 import { fail, finite, record } from '../../validation';
-import type { CategoryModel, SolidVolume } from '../categoryModel';
+import {
+  anyParamsCodec,
+  type CategoryModel,
+  type ParamsCodec,
+  type SolidVolume,
+} from '../categoryModel';
 import { showerPanelRects } from './panels';
 
 /** Default tray height of a shower, in metres. */
@@ -11,7 +16,39 @@ export const DEFAULT_SHOWER_PANELS: readonly ShowerPanelSide[] = ['left'];
 export const SHOWER_SPAN_LIMITS = { min: 0.05, max: 20 };
 export const SHOWER_PANEL_SIDES: ShowerPanelSide[] = ['left', 'right', 'front', 'back'];
 
+const showerCodec: ParamsCodec<ShowerParams> = {
+  pack(writer, { tray, panels, panelSpans }) {
+    writer.mm(tray);
+    writer.u(panels.length);
+    for (const side of panels) writer.oneOf(SHOWER_PANEL_SIDES, side);
+    const spans = SHOWER_PANEL_SIDES.flatMap((side) =>
+      panelSpans?.[side] ? [[side, panelSpans[side]] as const] : [],
+    );
+    writer.u(spans.length);
+    for (const [side, span] of spans) {
+      writer.oneOf(SHOWER_PANEL_SIDES, side);
+      writer.mm(span.length);
+      writer.b(span.from === 'right');
+    }
+  },
+  unpack(reader) {
+    const tray = reader.mm();
+    const panels = Array.from({ length: reader.count(4) }, () => reader.oneOf(SHOWER_PANEL_SIDES));
+    const params: ShowerParams = { tray, panels };
+    const spanCount = reader.count(4);
+    if (spanCount > 0) params.panelSpans = {};
+    for (let n = 0; n < spanCount; n++) {
+      const side = reader.oneOf(SHOWER_PANEL_SIDES);
+      const span: ShowerPanelSpan = { length: reader.mm() };
+      if (reader.b()) span.from = 'right';
+      params.panelSpans![side] = span;
+    }
+    return params;
+  },
+};
+
 export const showerModel: CategoryModel = {
+  codec: anyParamsCodec(showerCodec),
   presets: {
     shower: { name: 'Douche', label: 'Douche', width: 0.9, depth: 0.9, height: 2 },
   },

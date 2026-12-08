@@ -27,9 +27,48 @@ export interface SolidVolume {
   top: number;
 }
 
+/** What a params codec writes into a share link; the link's packer satisfies it. */
+export interface ParamsWriter {
+  u(value: number): void;
+  mm(value: number): void;
+  b(value: boolean): void;
+  color(hex: string): void;
+  oneOf<T extends string>(list: readonly T[], value: T): void;
+  optOneOf<T extends string>(list: readonly T[], value: T | undefined): void;
+}
+/** What a params codec reads from a share link; a malformed value ends in `fail`. */
+export interface ParamsReader {
+  u(): number;
+  mm(): number;
+  b(): boolean;
+  color(): string;
+  count(max: number): number;
+  oneOf<T extends string>(list: readonly T[]): T;
+  optOneOf<T extends string>(list: readonly T[]): T | undefined;
+  fail(message: string): never;
+}
+/** Wire form of one category's parameters in a share link, declared next to its schema. */
+export interface ParamsCodec<P> {
+  pack(writer: ParamsWriter, params: P): void;
+  unpack(reader: ParamsReader): P;
+}
+/** A codec for parameters an item may omit: a presence flag, then the parameters. */
+export const optionalCodec = <P>(codec: ParamsCodec<P>): ParamsCodec<P | undefined> => ({
+  pack(writer, params) {
+    writer.b(params !== undefined);
+    if (params !== undefined) codec.pack(writer, params);
+  },
+  unpack: (reader) => (reader.b() ? codec.unpack(reader) : undefined),
+});
+/** Erases a category's parameter type so the registry can hold every codec. */
+export const anyParamsCodec = <P>(codec: ParamsCodec<P>) =>
+  codec as unknown as ParamsCodec<FurnitureParams | undefined>;
+
 /** Pure data rules of one family of categories; no DOM or Babylon here. */
 export interface CategoryModel {
   presets: Partial<Record<FurnitureKind, FurniturePreset>>;
+  /** Share-link wire of the parameters, for a family whose items carry any. */
+  codec?: ParamsCodec<FurnitureParams | undefined>;
   /** Checks the parameters of an item of this family. */
   validate?(item: FurnitureItem): void;
   /** Fills this family's defaults on a new item of one of its categories. */

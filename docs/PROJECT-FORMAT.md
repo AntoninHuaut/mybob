@@ -195,7 +195,7 @@ Settings applied in the interface stay in `maison-atelier:solar:<projectId>` and
 ## Sharing by link
 
 The **Lien** button puts a snapshot of the current state in the URL fragment, in the form
-`#p2:<base64url(deflate-raw(semantic pack))>`. The `p2` prefix isolates the format version (earlier `#p1:` links are rejected as an unsupported older version). The fragment never leaves the browser:
+`#p3:<base64url(deflate-raw(semantic pack))>`. The `p3` prefix isolates the format version (earlier `#p1:` and `#p2:` links are rejected as an unsupported older version). Each category writes its own `params` through a codec declared in its `model.ts`. The fragment never leaves the browser:
 it is neither sent to the hosting server nor recorded in the history
 (`history.replaceState`).
 

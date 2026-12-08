@@ -1,19 +1,78 @@
 import type { Point2 } from '../../../model/types';
 import { localToWorld } from '../../localFrame';
-import type { KitchenConfiguration } from '../../model';
+import type { KitchenConfiguration, KitchenSlot } from '../../model';
 import { fail, finite, FURNITURE_SURFACES, record } from '../../validation';
-import type { CategoryModel, SolidVolume } from '../categoryModel';
+import {
+  anyParamsCodec,
+  type CategoryModel,
+  type ParamsCodec,
+  type SolidVolume,
+} from '../categoryModel';
 import {
   dressingBounds,
   dressingPlacements,
   fitToRuns,
+  packRuns,
+  unpackRuns,
   runFootprint,
   validateRunChain,
 } from '../runs/model';
 
 const EPS = 0.002;
 
+const SLOT_KINDS: KitchenSlot['kind'][] = ['sink', 'hob', 'oven', 'fridge'];
+
+const kitchenCodec: ParamsCodec<KitchenConfiguration> = {
+  pack(writer, k) {
+    packRuns(writer, k.runDepth, k.runs);
+    writer.mm(k.worktopHeight);
+    writer.color(k.worktopColor);
+    writer.b(k.wallUnits !== undefined);
+    if (k.wallUnits) {
+      writer.mm(k.wallUnits.bottom);
+      writer.mm(k.wallUnits.height);
+      writer.mm(k.wallUnits.depth);
+    }
+    writer.u(k.slots.length);
+    for (const slot of k.slots) {
+      writer.u(slot.run);
+      writer.mm(slot.offset);
+      writer.mm(slot.width);
+      writer.oneOf(SLOT_KINDS, slot.kind);
+      // Absent, without, with.
+      writer.u(slot.microwave === undefined ? 0 : slot.microwave ? 2 : 1);
+    }
+    writer.optOneOf(FURNITURE_SURFACES, k.worktopSurface);
+  },
+  unpack(reader) {
+    const kitchen: KitchenConfiguration = {
+      ...unpackRuns(reader),
+      worktopHeight: reader.mm(),
+      worktopColor: reader.color(),
+      slots: [],
+    };
+    if (reader.b())
+      kitchen.wallUnits = { bottom: reader.mm(), height: reader.mm(), depth: reader.mm() };
+    kitchen.slots = Array.from({ length: reader.count(48) }, () => {
+      const slot: KitchenSlot = {
+        run: reader.u(),
+        offset: reader.mm(),
+        width: reader.mm(),
+        kind: reader.oneOf(SLOT_KINDS),
+      };
+      const microwave = reader.u();
+      if (microwave > 2) reader.fail('Option micro-ondes invalide.');
+      if (microwave > 0) slot.microwave = microwave === 2;
+      return slot;
+    });
+    kitchen.worktopSurface = reader.optOneOf(FURNITURE_SURFACES);
+    if (kitchen.worktopSurface === undefined) delete kitchen.worktopSurface;
+    return kitchen;
+  },
+};
+
 export const kitchenModel: CategoryModel = {
+  codec: anyParamsCodec(kitchenCodec),
   presets: {
     kitchen: { name: 'Cuisine', label: 'Cuisine', width: 3.2, depth: 0.6, height: 2.2 },
   },

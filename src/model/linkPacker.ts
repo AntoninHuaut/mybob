@@ -19,27 +19,10 @@ import {
   TURN_KINDS,
   TURN_SIDES,
 } from './schema';
-import type {
-  DressingConfiguration,
-  DressingRun,
-  FurnitureItem,
-  FurnitureKind,
-  FurnitureParams,
-  FurnitureSection,
-  KitchenConfiguration,
-  KitchenSlot,
-  ShowerPanelSide,
-  ShowerPanelSpan,
-  SofaConfiguration,
-} from '../furniture/model';
-import {
-  DEFAULT_SHOWER_PANELS,
-  DEFAULT_SHOWER_TRAY,
-  FURNITURE_SURFACES,
-  MAX_FURNITURE_SECTIONS,
-  SHOWER_PANEL_SIDES,
-} from '../furniture/model';
+import type { FurnitureItem, FurnitureKind, FurnitureSection } from '../furniture/model';
+import { FURNITURE_SURFACES, MAX_FURNITURE_SECTIONS } from '../furniture/model';
 import type { FurnitureSurface } from '../furniture/model';
+import { CATEGORY_MODELS } from '../furniture/categories/models';
 import type { LayoutVariant, VariantBook } from '../furniture/variants';
 
 /**
@@ -59,8 +42,8 @@ export interface UnpackedShare {
   variants: VariantBook;
 }
 
-/** Wire version of the `#p2:` share link pack. */
-export const LINK_PACK_VERSION = 1;
+/** Wire version of the `#p3:` share link pack. */
+export const LINK_PACK_VERSION = 2;
 
 const QUARTER_TURN_CODES = TURN_KINDS.length * TURN_SIDES.length * TURN_AT.length;
 /** 0 for a straight flight, then one code per kind, side and corner position. */
@@ -210,6 +193,18 @@ class Packer {
     if (value === undefined) this.u(0);
     else this.str(value);
   }
+  /** A colour as a 24-bit integer. */
+  color(hex: string): void {
+    this.u(parseIntColor(hex));
+  }
+  /** An index into `list`, which stays append only. */
+  oneOf<T extends string>(list: readonly T[], value: T): void {
+    this.u(enumInt(list, value));
+  }
+  /** Zero for absent, otherwise one plus the index. */
+  optOneOf<T extends string>(list: readonly T[], value: T | undefined): void {
+    this.u(value === undefined ? 0 : enumInt(list, value) + 1);
+  }
   point(value: Point2): void {
     this.mm(value[0]);
     this.mm(value[1]);
@@ -217,46 +212,6 @@ class Packer {
   polygon(points: Point2[]): void {
     this.u(points.length);
     for (const point of points) this.point(point);
-  }
-}
-
-function packSofa(packer: Packer, sofa: SofaConfiguration): void {
-  packer.u(enumInt(['corner', 'chaise'], sofa.shape));
-  packer.u(enumInt(['left', 'right'], sofa.side));
-  packer.mm(sofa.seatDepth);
-  packer.mm(sofa.returnWidth);
-}
-
-function packDressing(packer: Packer, dressing: DressingConfiguration): void {
-  packer.mm(dressing.runDepth);
-  packer.u(dressing.runs.length);
-  for (const run of dressing.runs)
-    packer.u(run.turn === undefined ? 0 : run.turn === 'left' ? 1 : 2);
-  for (const run of dressing.runs) packer.mm(run.length);
-}
-
-function packShowerPanels(packer: Packer, sides: ShowerPanelSide[]): void {
-  packer.u(sides.length);
-  for (const side of sides) {
-    const index = SHOWER_PANEL_SIDES.indexOf(side);
-    if (index < 0) throw new LinkPackError('Paroi de douche inconnue du pack.');
-    packer.u(index);
-  }
-}
-
-function packShowerSpans(
-  packer: Packer,
-  spans: Partial<Record<ShowerPanelSide, ShowerPanelSpan>> | undefined,
-): void {
-  const entries = SHOWER_PANEL_SIDES.flatMap((side) => {
-    const span = spans?.[side];
-    return span ? [[side, span] as const] : [];
-  });
-  packer.u(entries.length);
-  for (const [side, span] of entries) {
-    packer.u(SHOWER_PANEL_SIDES.indexOf(side));
-    packer.mm(span.length);
-    packer.u(span.from === 'right' ? 1 : 0);
   }
 }
 
@@ -278,55 +233,7 @@ function packFurnitureItem(
   packer.mm(item.depth);
   packer.mm(item.height);
   packer.optMM(item.elevation);
-  // The `#p2:` wire still lists each category's parameters as separate fields.
-  const sofa = item.kind === 'sofa' ? item.params : undefined;
-  const dressing = item.kind === 'dressing' ? item.params : undefined;
-  const kitchen = item.kind === 'kitchen' ? item.params : undefined;
-  const shower = item.kind === 'shower' ? item.params : undefined;
-  const tv = item.kind === 'tv' ? item.params : undefined;
-  if (sofa === undefined) packer.u(0);
-  else {
-    packer.u(1);
-    packSofa(packer, sofa);
-  }
-  if (dressing === undefined) packer.u(0);
-  else {
-    packer.u(1);
-    packDressing(packer, dressing);
-  }
-  packer.u(kitchen ? 1 : 0);
-  if (kitchen) {
-    const k = kitchen;
-    packDressing(packer, k);
-    packer.mm(k.worktopHeight);
-    packer.u(parseIntColor(k.worktopColor));
-    packer.u(k.wallUnits ? 1 : 0);
-    if (k.wallUnits) {
-      packer.mm(k.wallUnits.bottom);
-      packer.mm(k.wallUnits.height);
-      packer.mm(k.wallUnits.depth);
-    }
-    packer.u(k.slots.length);
-    for (const slot of k.slots) {
-      packer.u(slot.run);
-      packer.mm(slot.offset);
-      packer.mm(slot.width);
-      packer.u(enumInt(['sink', 'hob', 'oven', 'fridge'], slot.kind));
-      packer.u(slot.microwave === undefined ? 0 : slot.microwave ? 2 : 1);
-    }
-  }
-  packer.optMM(shower?.tray);
-  if (shower?.panels === undefined) packer.u(0);
-  else {
-    packer.u(1);
-    packShowerPanels(packer, shower!.panels);
-  }
-  packShowerSpans(packer, shower?.panelSpans);
-  if (tv?.diagonalInches === undefined) packer.u(0);
-  else {
-    packer.u(1);
-    packer.u(Math.round(tv!.diagonalInches * 100));
-  }
+  CATEGORY_MODELS[item.kind].codec?.pack(packer, item.params);
   packer.point(item.position);
   packer.angle(item.rotation);
   packer.b(item.locked);
@@ -348,40 +255,6 @@ function packFurnitureItem(
     packer.mm(item.opening.reach);
   }
   packer.u(surfaceCode(item.surface));
-  if (kitchen) packer.u(surfaceCode(kitchen.worktopSurface));
-}
-
-/** The parameter fields of the `#p2:` wire, before they are gathered into `params`. */
-interface WireParams {
-  sofa?: SofaConfiguration;
-  dressing?: DressingConfiguration;
-  kitchen?: KitchenConfiguration;
-  showerTray?: number;
-  showerPanels?: ShowerPanelSide[];
-  showerPanelSpans?: Partial<Record<ShowerPanelSide, ShowerPanelSpan>>;
-  tvDiagonalInches?: number;
-}
-function paramsFromWire(kind: FurnitureKind, wire: WireParams): FurnitureParams | undefined {
-  switch (kind) {
-    case 'sofa':
-      return wire.sofa;
-    case 'dressing':
-      return wire.dressing;
-    case 'kitchen':
-      return wire.kitchen;
-    case 'shower':
-      return {
-        tray: wire.showerTray ?? DEFAULT_SHOWER_TRAY,
-        panels: wire.showerPanels ?? [...DEFAULT_SHOWER_PANELS],
-        ...(wire.showerPanelSpans ? { panelSpans: wire.showerPanelSpans } : {}),
-      };
-    case 'tv':
-      return wire.tvDiagonalInches === undefined
-        ? undefined
-        : { diagonalInches: wire.tvDiagonalInches };
-    default:
-      return undefined;
-  }
 }
 
 // 0 is plain matte; the others are their index in FURNITURE_SURFACES, plus one.
@@ -742,6 +615,19 @@ class Unpacker {
     if (this.offset >= this.data.length) throw new LinkPackError('Lien tronqué.');
     return this.data[this.offset] === 0 ? (this.take(1), undefined) : this.str();
   }
+  color(): string {
+    return `#${this.u().toString(16).padStart(6, '0')}`;
+  }
+  oneOf<T extends string>(list: readonly T[]): T {
+    return enumValue(list, this.u());
+  }
+  optOneOf<T extends string>(list: readonly T[]): T | undefined {
+    const index = this.u();
+    return index === 0 ? undefined : enumValue(list, index - 1);
+  }
+  fail(message: string): never {
+    throw new LinkPackError(message);
+  }
   point(): Point2 {
     return [this.mm(), this.mm()];
   }
@@ -1079,7 +965,6 @@ export function unpackShareDocument(data: Uint8Array): ShareDocument {
         variant.levels[levelId] = [];
         const itemCount = reader.count(200);
         for (let it = 0; it < itemCount; it++) {
-          const wire: WireParams = {};
           const item = {
             // The link's identifier is its position in the list: renumbered on unpacking.
             id: `meuble-${it}`,
@@ -1094,80 +979,7 @@ export function unpackShareDocument(data: Uint8Array): ShareDocument {
             locked: false,
             color: '#000000',
           } as FurnitureItem;
-          if (reader.u() === 1) {
-            wire.sofa = {
-              shape: enumValue(['corner', 'chaise'], reader.u()),
-              side: enumValue(['left', 'right'], reader.u()),
-              seatDepth: reader.mm(),
-              returnWidth: reader.mm(),
-            };
-          }
-          if (reader.u() === 1) {
-            wire.dressing = {
-              runDepth: reader.mm(),
-              runs: Array.from({ length: reader.count(12) }, () => ({ length: 0 })),
-            };
-            const turns = wire.dressing.runs.map(() => reader.u());
-            wire.dressing.runs.forEach((run, index) => {
-              run.length = reader.mm();
-              const turn = turns[index];
-              if (turn === 1 || turn === 2)
-                if (index < wire.dressing!.runs.length - 1)
-                  run.turn = turn === 1 ? 'left' : 'right';
-            });
-          }
-          if (reader.u() === 1) {
-            const runDepth = reader.mm();
-            const runs = Array.from(
-              { length: reader.count(12) },
-              () => ({ length: 0 }) as DressingRun,
-            );
-            const turns = runs.map(() => reader.u());
-            runs.forEach((run, i) => {
-              run.length = reader.mm();
-              if (turns[i] !== 0) run.turn = enumValue(['left', 'right'] as const, turns[i] - 1);
-            });
-            wire.kitchen = {
-              runDepth,
-              runs,
-              worktopHeight: reader.mm(),
-              worktopColor: `#${reader.u().toString(16).padStart(6, '0')}`,
-              slots: [],
-            };
-            if (reader.u() === 1)
-              wire.kitchen.wallUnits = {
-                bottom: reader.mm(),
-                height: reader.mm(),
-                depth: reader.mm(),
-              };
-            wire.kitchen.slots = Array.from({ length: reader.count(48) }, () => {
-              const slot: KitchenSlot = {
-                run: reader.u(),
-                offset: reader.mm(),
-                width: reader.mm(),
-                kind: enumValue(['sink', 'hob', 'oven', 'fridge'] as const, reader.u()),
-              };
-              const microwave = reader.u();
-              if (microwave > 2) throw new LinkPackError('Option micro-ondes invalide.');
-              if (microwave > 0) slot.microwave = microwave === 2;
-              return slot;
-            });
-          }
-          wire.showerTray = reader.optMM();
-          if (reader.u() === 1) {
-            wire.showerPanels = Array.from({ length: reader.count(4) }, () =>
-              enumValue(SHOWER_PANEL_SIDES, reader.u()),
-            );
-          }
-          const spanCount = reader.count(4);
-          if (spanCount > 0) wire.showerPanelSpans = {};
-          for (let index = 0; index < spanCount; index++) {
-            const side = enumValue(SHOWER_PANEL_SIDES, reader.u());
-            const span: ShowerPanelSpan = { length: reader.mm() };
-            if (reader.u() === 1) span.from = 'right';
-            wire.showerPanelSpans![side] = span;
-          }
-          if (reader.u() === 1) wire.tvDiagonalInches = reader.u() / 100;
+          item.params = CATEGORY_MODELS[item.kind].codec?.unpack(reader);
           item.position = reader.point();
           item.rotation = reader.angle();
           item.locked = reader.b();
@@ -1196,12 +1008,6 @@ export function unpackShareDocument(data: Uint8Array): ShareDocument {
           }
           const surface = reader.u();
           if (surface > 0) item.surface = enumValue(FURNITURE_SURFACES, surface - 1);
-          if (wire.kitchen) {
-            const worktop = reader.u();
-            if (worktop > 0)
-              wire.kitchen.worktopSurface = enumValue(FURNITURE_SURFACES, worktop - 1);
-          }
-          item.params = paramsFromWire(item.kind, wire);
           variant.levels[levelId].push(item);
         }
       }

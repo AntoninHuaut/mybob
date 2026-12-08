@@ -1,10 +1,18 @@
 import { televisionDimensions } from '../../television';
 import { fail, finite } from '../../validation';
-import type { CategoryModel } from '../categoryModel';
+import type { TvParams } from '../../model';
+import { anyParamsCodec, optionalCodec, type CategoryModel } from '../categoryModel';
 
 const DEFAULT_TELEVISION = televisionDimensions(55);
 
+const tvCodec = optionalCodec<TvParams>({
+  // Hundredths of an inch.
+  pack: (writer, tv) => writer.u(Math.round(tv.diagonalInches * 100)),
+  unpack: (reader) => ({ diagonalInches: reader.u() / 100 }),
+});
+
 export const tvModel: CategoryModel = {
+  codec: anyParamsCodec(tvCodec),
   presets: {
     tv: {
       name: 'Téléviseur',
