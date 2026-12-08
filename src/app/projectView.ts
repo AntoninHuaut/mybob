@@ -1,8 +1,5 @@
 import type { HouseProject } from '../model/types';
 import type { ViewMode } from '../scene/viewer';
-import type { WallDisplay } from '../scene/wallCutaway';
-import { number } from '../ui/format';
-import { syncRangeProgress } from '../ui/rangeSync';
 import { icon } from '../ui/icons';
 import { minimap } from '../ui/minimap';
 import {
@@ -27,7 +24,7 @@ import {
 import { applyNavigationPreferences, applyQuality } from './preferences';
 import { scheduleLinkHashUpdate } from './shareLinkSync';
 import { endWallBrush, mountRoomPaint, paintedProject } from './roomPaint';
-import { setMode, setSidebar, setSidebarTab } from './viewChrome';
+import { renderSectionRange, setMode, setSidebar, setSidebarTab } from './viewChrome';
 
 /*
  * The displayed project and level: loading them into the viewer, and the room panels (list,
@@ -66,17 +63,7 @@ export function loadProject(
   viewer.setLights(app.display.lights);
   viewer.setDimensions(app.display.dimensions);
   mountFurniture();
-  viewer.setEyeHeight(Number(el<HTMLSelectElement>('#eye-height').value));
-  viewer.setWallDisplay(el<HTMLSelectElement>('#wall-display').value as WallDisplay);
-  const sectionInput = el<HTMLInputElement>('#section-height');
-  sectionInput.max = String(viewer.level.ceilingHeight);
-  syncRangeProgress(sectionInput);
-  el('#section-value').textContent = `${number(Number(sectionInput.value))} m`;
-  viewer.setSectionHeight(
-    el<HTMLInputElement>('#section-enable').checked
-      ? Number(el<HTMLInputElement>('#section-height').value)
-      : undefined,
-  );
+  renderSectionRange(viewer.level.ceilingHeight);
   const projectSelect = el<HTMLSelectElement>('#project-select');
   if (received) {
     // The received project is not in the list: a dedicated entry, removed on the next
@@ -149,9 +136,7 @@ export function handleStairLevelChange() {
 /** Everything in the chrome that describes the displayed level. */
 function renderLevelChrome() {
   const level = app.viewer.level;
-  const sectionInput = el<HTMLInputElement>('#section-height');
-  sectionInput.max = String(level.ceilingHeight);
-  syncRangeProgress(sectionInput);
+  renderSectionRange(level.ceilingHeight);
   const levelButton = el<HTMLButtonElement>('#header-level');
   levelButton.textContent = level.name;
   const multiLevel = app.current.levels.length > 1;
