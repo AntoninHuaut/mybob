@@ -150,13 +150,26 @@ test('a door’s colour and leaf design survive export, import, a share link and
   assert.equal(window.color, '#263038', 'the colour follows a retype');
   assert.equal(window.leafDesign, undefined, 'a design belongs to a solid door');
   assert.equal(retypeOpening(front, 'door').leafDesign, 'glazed-strip');
+  const pane = { ...window, frosted: true as const };
+  project.levels[0].walls[0].openings = [pane];
+  const frostedReads = [
+    validateProject(JSON.parse(JSON.stringify(project))),
+    validateProject(unpackShareDocument(packShareDocument(project))),
+  ];
+  for (const read of frostedReads) assert.equal(read.levels[0].walls[0].openings![0].frosted, true);
+  assert.equal(retypeOpening(pane, 'window').frosted, true, 'frosting follows a glazed retype');
+  assert.equal(retypeOpening(pane, 'door').frosted, undefined, 'a solid door has no glass');
   for (const bad of [
     { ...front, leafDesign: 'stars' },
     { ...front, color: 'blue' },
     { ...front, glazed: true },
+    { ...front, leafDesign: undefined, frosted: true },
     { ...front, kind: 'window', height: 1.2, sill: 0.9 },
   ]) {
     project.levels[0].walls[0].openings = [bad as Opening];
-    assert.throws(() => validateProject(JSON.parse(JSON.stringify(project))), /porte|couleur/i);
+    assert.throws(
+      () => validateProject(JSON.parse(JSON.stringify(project))),
+      /porte|couleur|vitrage/i,
+    );
   }
 });

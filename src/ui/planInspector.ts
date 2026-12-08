@@ -1,6 +1,7 @@
 import { userMessage } from '../errorMessage';
 import { wallLength } from '../model/geometry';
 import {
+  hasGlass,
   OPENING_CATALOGUE,
   OPENING_TYPES,
   openingType,
@@ -395,6 +396,9 @@ export class PlanInspector {
         (opening.kind === 'door' && !opening.glazed
           ? `<label>Modèle<select name="leafDesign" class="select" data-size="sm">${options(LEAF_DESIGN_OPTIONS, opening.leafDesign ?? '')}</select></label>`
           : '') +
+        (hasGlass(opening)
+          ? `<label class="plan-inspector-check"><input name="frosted" class="input" type="checkbox"${opening.frosted ? ' checked' : ''}> Vitrage dépoli</label>`
+          : '') +
         sideButtons(opening) +
         `<label>Mesurer depuis<select name="reference" class="select" data-size="sm">${options(
           [
@@ -565,14 +569,19 @@ export class PlanInspector {
       }
       return;
     }
-    if (selection.kind === 'opening' && (name === 'openingColor' || name === 'leafDesign')) {
+    if (
+      selection.kind === 'opening' &&
+      (name === 'openingColor' || name === 'leafDesign' || name === 'frosted')
+    ) {
       try {
         this.host.onOpeningFinish(
           selection.wallId,
           selection.id,
           name === 'openingColor'
             ? { color: field.value }
-            : { leafDesign: field.value === '' ? null : (field.value as LeafDesign) },
+            : name === 'frosted'
+              ? { frosted: (field as HTMLInputElement).checked }
+              : { leafDesign: field.value === '' ? null : (field.value as LeafDesign) },
         );
       } catch (failure) {
         this.refresh(target, true);

@@ -732,6 +732,7 @@ export function buildHouse(
 
   function addOpening(wall: Wall, o: Opening, parent: TransformNode, openingBase: number) {
     const joinery = o.color ? materials.joinery(o.color) : materials.frame;
+    const glazing = o.frosted ? materials.frosted : materials.glass;
     const sill = (o.sill ?? 0) + openingBase;
     const x = o.offset + o.width / 2;
     const frameThickness = o.kind === 'door' ? 0.025 : 0.045;
@@ -816,7 +817,7 @@ export function buildHouse(
         movingAt,
         o.height / 2,
         -0.035,
-        o.exterior ? materials.glass : joinery,
+        o.exterior ? glazing : joinery,
         pivot,
         true,
       );
@@ -828,7 +829,7 @@ export function buildHouse(
         fixedAt,
         o.height / 2,
         0.035,
-        o.exterior ? materials.glass : joinery,
+        o.exterior ? glazing : joinery,
         pivot,
         true,
       );
@@ -904,7 +905,7 @@ export function buildHouse(
         (direction * clear) / 2,
         o.height / 2,
         0,
-        materials.glass,
+        glazing,
         pivot,
         true,
       );
@@ -1034,7 +1035,7 @@ export function buildHouse(
             (dir * w) / 2,
             o.height / 2,
             0,
-            materials.glass,
+            glazing,
             node,
           );
           pane.receiveShadows = false;

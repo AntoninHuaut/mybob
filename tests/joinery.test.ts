@@ -242,6 +242,41 @@ test('a window is a casement: closed at first, it swings into the house from its
   }
 });
 
+test('a frosted window glazes its leaf with sandblasted glass', () => {
+  let frosted: StandardMaterial | undefined;
+  // Built once the scene exists: a material needs one.
+  const extra = {
+    get frosted() {
+      return (frosted ??= new StandardMaterial('frosted'));
+    },
+  };
+  const window = {
+    id: 'sdb',
+    kind: 'window' as const,
+    offset: 2,
+    width: 0.6,
+    height: 1.05,
+    sill: 1.1,
+    frosted: true as const,
+  };
+  const { engine, scene } = sceneFor(
+    [
+      {
+        id: 'est',
+        start: [0, 0.15],
+        end: [8, 0.15],
+        thickness: 0.3,
+        exterior: true,
+        openings: [window],
+      },
+    ],
+    extra,
+  );
+  assert.equal(scene.getMeshByName('glass:sdb')!.material, extra.frosted);
+  scene.dispose();
+  engine.dispose();
+});
+
 test('a bay slides its leaf from the side its hinge names', () => {
   const { engine, scene, house } = facadeWith({
     id: 'baie',

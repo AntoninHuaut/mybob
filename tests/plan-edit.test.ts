@@ -414,6 +414,32 @@ test('an opening takes its own colour and leaf design, and drops them back', () 
   assert.throws(() => setOpeningFinish(level, wall.id, door.id, { color: 'blue' }), /couleur/);
 });
 
+test('only glass can be frosted, and the frosting comes off again', () => {
+  const level = house();
+  const wall = level.walls.find((w) => w.openings?.some((o) => o.kind === 'door'))!;
+  const door = wall.openings!.find((o) => o.kind === 'door')!;
+  assert.throws(() => setOpeningFinish(level, wall.id, door.id, { frosted: true }), /vitrage/);
+  const glazed: Level = {
+    ...level,
+    walls: level.walls.map((w) =>
+      w.id === wall.id
+        ? {
+            ...w,
+            openings: w.openings!.map((o) => (o.id === door.id ? { ...o, glazed: true } : o)),
+          }
+        : w,
+    ),
+  };
+  const read = (l: Level) =>
+    l.walls.find((w) => w.id === wall.id)!.openings!.find((o) => o.id === door.id)!;
+  const frosted = setOpeningFinish(glazed, wall.id, door.id, { frosted: true });
+  assert.equal(read(frosted).frosted, true);
+  assert.equal(
+    'frosted' in read(setOpeningFinish(frosted, wall.id, door.id, { frosted: false })),
+    false,
+  );
+});
+
 test('a room takes its own floor finish, and drops it back to the house floor', () => {
   const level = house();
   const room = rightRoom(level);
