@@ -71,13 +71,17 @@ export function withUniqueWallIds(previous: HouseProject, next: HouseProject): H
     });
     if (!names.size) return level;
     changed = true;
+    const rename = <T extends { wallId: string }>(list: T[] | undefined) =>
+      list?.map((item) =>
+        names.has(item.wallId) ? { ...item, wallId: names.get(item.wallId)! } : item,
+      );
     const rooms = level.rooms.map((room) =>
-      room.wallFaces?.some((f) => names.has(f.wallId))
+      room.wallFaces?.some((f) => names.has(f.wallId)) ||
+      room.wallTiles?.some((t) => names.has(t.wallId))
         ? {
             ...room,
-            wallFaces: room.wallFaces.map((f) =>
-              names.has(f.wallId) ? { ...f, wallId: names.get(f.wallId)! } : f,
-            ),
+            ...(room.wallFaces && { wallFaces: rename(room.wallFaces) }),
+            ...(room.wallTiles && { wallTiles: rename(room.wallTiles) }),
           }
         : room,
     );

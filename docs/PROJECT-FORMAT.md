@@ -137,6 +137,8 @@ A room may declare `wallColor` (`#rrggbb`): the paint of its side of every wall 
 
 A room's optional `wallFaces` array overrides its colour for individual wall faces. Each entry has a `wallId` from the same level, a `side` of +1 or −1 (the sign of the offset in the perpendicular direction `[-dz, dx]` from wall start to end), and a `color` in `#rrggbb`. Each wall and side pair occurs once per room. Clearing the face restores the room finish.
 
+A room's optional `wallTiles` array (up to 50) lays faïence over part of its side of a wall: each zone has a `wallId` and `side` as above, `from` and `to` in metres along the wall from its start, `bottom` and `top` in metres above the room's own floor, the tile `color` and the size of one tile, `length` (along the wall) and `width`, 2 cm to 3 m, with pale grout. Tiles stand 8 mm in front of the plaster, around the openings and under a sloping wall top; a zone is clipped at the wall's end and the ceiling, and the reveals keep the room's paint. Splitting a wall cuts its zones in two, joining it puts them back. The project file sets it: the editor has no control for it yet.
+
 A room may declare `floorOffset`, between −1 and 0 m, for a floor lower than the level. The reference surface is then actually cut out, then replaced by a floor at that height; collisions and the viewpoint follow that floor. The ceiling keeps its level height: a lowered room therefore gains headroom under an unchanged ceiling. Thresholds up to 20 cm get a local stepping aid if no door or wall blocks the way. Beyond that, a flight declared in `stairs` describes the crossing.
 
 ## Sloping ceilings

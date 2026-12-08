@@ -62,6 +62,10 @@ export function deriveRooms(walls: Wall[], previous: Room[], level?: Level): Roo
     }
     const room = withRoomPolygon(previous[index], polygon, level);
     if (room.wallFaces) room.wallFaces = room.wallFaces.filter((f) => wallIds.has(f.wallId));
+    if (room.wallTiles) {
+      room.wallTiles = room.wallTiles.filter((t) => wallIds.has(t.wallId));
+      if (!room.wallTiles.length) delete room.wallTiles;
+    }
     kept.push({ index, room });
   });
   const rooms = kept.sort((x, y) => x.index - y.index).map((k) => k.room);

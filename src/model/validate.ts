@@ -10,6 +10,7 @@ import {
   RoofWindowSchema,
   RoomBoundarySchema,
   RoomShapeSchema,
+  WallTilesSchema,
   SiteBoundarySchema,
   SiteRoofShapeSchema,
   SiteSurfaceSchema,
@@ -403,6 +404,20 @@ export function validateProject(
         fail(`La note de pièce doit être un texte : ${r.id}`);
       if (!matches(RoomShapeSchema.entries.wallColor, r.wallColor))
         fail(`La peinture des murs doit être une couleur #rrggbb : ${r.id}`);
+      if (r.wallTiles !== undefined) {
+        if (!Array.isArray(r.wallTiles) || r.wallTiles.length > 50)
+          fail(`Faïence invalide : ${r.id}`);
+        for (const zone of r.wallTiles) {
+          const wall = record(zone) ? l.walls.find((w) => w.id === zone.wallId) : undefined;
+          if (
+            !wall ||
+            !matches(WallTilesSchema, zone) ||
+            zone.from >= zone.to ||
+            zone.bottom >= zone.top
+          )
+            fail(`Faïence invalide (mur, étendue ou carreau) : ${r.id}`);
+        }
+      }
       if (!matches(RoomShapeSchema.entries.floorFinish, r.floorFinish))
         fail(`Revêtement de sol invalide (lames ou carreaux de 5 à 300 cm) : ${r.id}`);
       if (r.wallFaces !== undefined) {

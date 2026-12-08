@@ -397,6 +397,16 @@ export function packShareDocument(document: ShareDocument): Uint8Array {
         packer.mm(room.floorFinish.length);
         packer.mm(room.floorFinish.width);
       }
+      packer.u(room.wallTiles?.length ?? 0);
+      for (const zone of room.wallTiles ?? []) {
+        const index = level.walls.findIndex((wall) => wall.id === zone.wallId);
+        if (index < 0) throw new LinkPackError('Mur de faïence introuvable.');
+        packer.u(2 * index + (zone.side === 1 ? 1 : 0));
+        for (const value of [zone.from, zone.to, zone.bottom, zone.top]) packer.mm(value);
+        packer.color(zone.color);
+        packer.mm(zone.length);
+        packer.mm(zone.width);
+      }
     }
     const stairs = level.stairs ?? [];
     packer.u(stairs.length);
@@ -799,6 +809,23 @@ export function unpackShareDocument(data: Uint8Array): ShareDocument {
           length: reader.mm(),
           width: reader.mm(),
         };
+      const zones = reader.count(50);
+      for (let i = 0; i < zones; i++) {
+        const index = reader.u();
+        const wall = level.walls[Math.floor(index / 2)];
+        if (!wall) throw new LinkPackError('Faïence illisible.');
+        (room.wallTiles ??= []).push({
+          wallId: wall.id,
+          side: index % 2 ? 1 : -1,
+          from: reader.mm(),
+          to: reader.mm(),
+          bottom: reader.mm(),
+          top: reader.mm(),
+          color: reader.color(),
+          length: reader.mm(),
+          width: reader.mm(),
+        });
+      }
       level.rooms.push(room);
     }
     const stairCount = reader.count(20);

@@ -268,14 +268,15 @@ function renameWall(level: Level, from: string, to: string): Level {
   return {
     ...level,
     walls: level.walls.map((w) => (w.id === from ? { ...w, id: to } : w)),
-    rooms: level.rooms.map((room) =>
-      room.wallFaces?.some((f) => f.wallId === from)
-        ? {
-            ...room,
-            wallFaces: room.wallFaces.map((f) => (f.wallId === from ? { ...f, wallId: to } : f)),
-          }
-        : room,
-    ),
+    rooms: level.rooms.map((room) => ({
+      ...room,
+      ...(room.wallFaces && {
+        wallFaces: room.wallFaces.map((f) => (f.wallId === from ? { ...f, wallId: to } : f)),
+      }),
+      ...(room.wallTiles && {
+        wallTiles: room.wallTiles.map((t) => (t.wallId === from ? { ...t, wallId: to } : t)),
+      }),
+    })),
   };
 }
 
