@@ -110,7 +110,7 @@ test('failed variant writes remain exportable across project switches and explic
     );
     const previous = session.capture('one');
     session.install('one', {
-      version: 1,
+      version: 2,
       activeId: 'empty',
       variants: [{ id: 'empty', name: 'Import', levels: { ground: [] } }],
     });
@@ -127,14 +127,14 @@ test('failed variant writes remain exportable across project switches and explic
 
 test('variant JSON rejects malformed identity, active IDs, furniture and unknown levels', () => {
   const book = {
-    version: 1,
+    version: 2,
     activeId: 'a',
     variants: [{ id: 'a', name: 'A', levels: { ground: [] } }],
   };
   assert.doesNotThrow(() => validateVariantBook(book, ['ground']));
   for (const bad of [
     null,
-    { ...book, version: 2 },
+    { ...book, version: 3 },
     { ...book, activeId: 'missing' },
     { ...book, variants: [...book.variants, ...book.variants] },
     { ...book, variants: [{ id: 'a', name: '', levels: { ground: [] } }] },
@@ -151,7 +151,7 @@ test('prepareImport accepts valid variant books and rejects imports without vari
     session.register('house', ['ground', 'new-level']);
     const sofa = createFurniture({ kind: 'sofa' });
     const valid: VariantBook = {
-      version: 1,
+      version: 2,
       activeId: 'initial',
       variants: [
         { id: 'initial', name: 'Aménagement initial', levels: { ground: [sofa], 'new-level': [] } },
@@ -174,7 +174,7 @@ test('bundled default furniture seeds the initial variant only when storage is e
     const sofa = createFurniture({ id: 'demo-sofa', kind: 'sofa', position: [3, 3] });
     const bed = createFurniture({ id: 'demo-bed', kind: 'bed', position: [2, 2] });
     const defaults: VariantBook = {
-      version: 1,
+      version: 2,
       activeId: 'initial',
       variants: [
         { id: 'initial', name: 'Aménagement initial', levels: { ground: [sofa], upper: [bed] } },
@@ -218,7 +218,7 @@ test('sections persist per variant and level, reject dangling sectionId, and clo
     assert.throws(() =>
       validateVariantBook(
         {
-          version: 1,
+          version: 2,
           activeId: 'a',
           variants: [
             {
@@ -235,7 +235,7 @@ test('sections persist per variant and level, reject dangling sectionId, and clo
     assert.throws(() =>
       validateVariantBook(
         {
-          version: 1,
+          version: 2,
           activeId: 'a',
           variants: [
             {

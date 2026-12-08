@@ -49,7 +49,7 @@ test('visit destinations respect the empty L corner and rotated furniture with v
     depth: 2.5,
     height: 1,
     position: [4, 3],
-    sofa: { shape: 'chaise', side: 'left', seatDepth: 1, returnWidth: 1 },
+    params: { shape: 'chaise', side: 'left', seatDepth: 1, returnWidth: 1 },
   });
   for (const rotation of [0, Math.PI / 4]) {
     layer.setItems([{ ...sofa, rotation }]);

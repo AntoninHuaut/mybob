@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import type { ShowerParams } from '../src/furniture/model';
 import test from 'node:test';
 import { createFurniture, validateFurnitureList } from '../src/furniture/model';
 import { showerOpening, showerPanelRects } from '../src/furniture/categories/shower/panels';
@@ -12,7 +13,7 @@ test('a panel without a span covers its whole side, as before', () => {
     kind: 'shower',
     width: 1.2,
     depth: 0.9,
-    showerPanels: ['left', 'front'],
+    params: { panels: ['left', 'front'] },
   });
   const [left, front] = showerPanelRects(shower);
   near(left.sizeZ, 0.9);
@@ -28,8 +29,7 @@ test('a 120 cm shower with an 80 cm front panel leaves 40 cm open', () => {
     kind: 'shower',
     width: 1.2,
     depth: 0.9,
-    showerPanels: ['front'],
-    showerPanelSpans: { front: { length: 0.8 } },
+    params: { panels: ['front'], panelSpans: { front: { length: 0.8 } } },
   });
   const [front] = showerPanelRects(shower);
   near(front.sizeX, 0.8);
@@ -44,8 +44,10 @@ test('a front panel can start from the right, a side panel always starts at the 
     kind: 'shower',
     width: 1.2,
     depth: 0.9,
-    showerPanels: ['front', 'left'],
-    showerPanelSpans: { front: { length: 0.8, from: 'right' }, left: { length: 0.5 } },
+    params: {
+      panels: ['front', 'left'],
+      panelSpans: { front: { length: 0.8, from: 'right' }, left: { length: 0.5 } },
+    },
   });
   const [front, left] = showerPanelRects(shower);
   near(front.x + front.sizeX / 2, 0.6);
@@ -59,8 +61,7 @@ test('a span longer than its side is clamped, so shrinking a shower never invali
   const shower = createFurniture({
     kind: 'shower',
     width: 1.2,
-    showerPanels: ['front'],
-    showerPanelSpans: { front: { length: 1.1 } },
+    params: { panels: ['front'], panelSpans: { front: { length: 1.1 } } },
   });
   const shrunk = validateFurnitureList([{ ...shower, width: 0.7 }])[0];
   near(showerPanelRects(shrunk)[0].sizeX, 0.7);
@@ -70,8 +71,7 @@ test('spans are validated: only ticked sides, sane lengths, direction only on fr
   const spans = (value: unknown, panels = ['front']) =>
     createFurniture({
       kind: 'shower',
-      showerPanels: panels as never,
-      showerPanelSpans: value as never,
+      params: { panels: panels as never, panelSpans: value as never },
     });
   assert.throws(() => spans({ back: { length: 0.5 } }), /longueur/);
   assert.throws(() => spans({ front: { length: 0 } }), /longueur/);
@@ -80,7 +80,10 @@ test('spans are validated: only ticked sides, sane lengths, direction only on fr
   assert.throws(() => spans({ left: { length: 0.5, from: 'right' } }, ['left']), /longueur/);
   assert.throws(() => spans({ top: { length: 0.5 } }), /longueur/);
   assert.throws(() =>
-    createFurniture({ kind: 'table', showerPanelSpans: { front: { length: 1 } } }),
+    createFurniture({
+      kind: 'table',
+      params: { panelSpans: { front: { length: 1 } } },
+    }),
   );
   assert.doesNotThrow(() => spans({ front: { length: 0.5, from: 'right' } }));
 });
@@ -98,8 +101,10 @@ test('the form reads a length per ticked side and ignores blanks and unticked si
   data.set('showerPanelLeftLength', '');
   data.set('showerPanelBackLength', '30');
   const read = measurementsFromForm(data, 'shower');
-  assert.deepEqual(read.showerPanels, ['left', 'front']);
-  assert.deepEqual(read.showerPanelSpans, { front: { length: 0.8, from: 'right' } });
+  assert.deepEqual((read.params as ShowerParams).panels, ['left', 'front']);
+  assert.deepEqual((read.params as ShowerParams).panelSpans, {
+    front: { length: 0.8, from: 'right' },
+  });
   data.delete('showerPanelFrontLength');
-  assert.equal(measurementsFromForm(data, 'shower').showerPanelSpans, undefined);
+  assert.equal((measurementsFromForm(data, 'shower').params as ShowerParams).panelSpans, undefined);
 });

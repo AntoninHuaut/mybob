@@ -4,11 +4,12 @@ import {
   showerPanelLengthField,
   type FurnitureItem,
   type ShowerPanelSide,
+  type ShowerParams,
   type ShowerPanelSpan,
 } from '../../model';
 import { cm, control, type CategoryForm } from '../categoryForm';
 import { showerDiagram } from './diagram';
-import { SHOWER_PANEL_SIDES } from './model';
+import { DEFAULT_SHOWER_PANELS, DEFAULT_SHOWER_TRAY, SHOWER_PANEL_SIDES } from './model';
 
 const SHOWER_PANEL_LABELS: Record<ShowerPanelSide, string> = {
   left: 'Gauche',
@@ -17,9 +18,13 @@ const SHOWER_PANEL_LABELS: Record<ShowerPanelSide, string> = {
   back: 'Arrière',
 };
 
+const showerOf = (item: FurnitureItem): ShowerParams | undefined =>
+  item.kind === 'shower' ? item.params : undefined;
+
 function showerSpanRow(item: FurnitureItem, side: ShowerPanelSide) {
-  const span = item.showerPanelSpans?.[side];
-  const ticked = (item.showerPanels ?? ['left']).includes(side);
+  const params = showerOf(item);
+  const span = params?.panelSpans?.[side];
+  const ticked = (params?.panels ?? DEFAULT_SHOWER_PANELS).includes(side);
   const from =
     side === 'front' || side === 'back'
       ? `<label class="furniture-field">Départ de la paroi <select name="${showerPanelFromField(side)}" class="select"><option value="left"${span?.from === 'right' ? '' : ' selected'}>Depuis la gauche</option><option value="right"${span?.from === 'right' ? ' selected' : ''}>Depuis la droite</option></select></label>`
@@ -28,8 +33,9 @@ function showerSpanRow(item: FurnitureItem, side: ShowerPanelSide) {
 }
 
 function showerFields(item: FurnitureItem) {
-  const tray = item.showerTray ?? 0.06;
-  const panels = item.showerPanels ?? ['left'];
+  const params = showerOf(item);
+  const tray = params?.tray ?? DEFAULT_SHOWER_TRAY;
+  const panels = params?.panels ?? DEFAULT_SHOWER_PANELS;
   const sides = SHOWER_PANEL_SIDES.map(
     (side) =>
       `<label class="furniture-panel-side flex min-h-[30px] items-center gap-2"><input type="checkbox" class="input" name="${showerPanelField(side)}"${panels.includes(side) ? ' checked' : ''}> ${SHOWER_PANEL_LABELS[side]}</label>`,
@@ -107,11 +113,12 @@ export const showerForm: CategoryForm = {
     syncShowerSpans(form);
   },
   reset(form, preset) {
-    control(form, 'showerTray')!.value = String(cm(preset.showerTray ?? 0.06));
+    const params = showerOf(preset);
+    control(form, 'showerTray')!.value = String(cm(params?.tray ?? DEFAULT_SHOWER_TRAY));
     for (const side of SHOWER_PANEL_SIDES) {
-      control(form, showerPanelField(side))!.checked = (preset.showerPanels ?? ['left']).includes(
-        side,
-      );
+      control(form, showerPanelField(side))!.checked = (
+        params?.panels ?? DEFAULT_SHOWER_PANELS
+      ).includes(side);
       control(form, showerPanelLengthField(side))!.value = '';
     }
   },
@@ -119,17 +126,20 @@ export const showerForm: CategoryForm = {
     if (input.name?.startsWith('showerPanel')) syncShowerSpans(form);
   },
   read(data, measurements) {
-    measurements.showerTray = Number(data.get('showerTray') ?? 0) / 100;
-    measurements.showerPanels = SHOWER_PANEL_SIDES.filter((side) =>
-      data.has(showerPanelField(side)),
-    );
-    measurements.showerPanelSpans = showerSpansFromForm(data);
+    const panelSpans = showerSpansFromForm(data);
+    measurements.params = {
+      tray: Number(data.get('showerTray') ?? 0) / 100,
+      panels: SHOWER_PANEL_SIDES.filter((side) => data.has(showerPanelField(side))),
+      ...(panelSpans ? { panelSpans } : {}),
+    };
   },
   keepExact(next, item, unchanged) {
-    if (!next.showerPanelSpans || !item.showerPanelSpans) return false;
+    const spans = showerOf(next)?.panelSpans;
+    const previous = showerOf(item)?.panelSpans;
+    if (!spans || !previous) return false;
     for (const side of SHOWER_PANEL_SIDES) {
-      const before = item.showerPanelSpans[side];
-      const after = next.showerPanelSpans[side];
+      const before = previous[side];
+      const after = spans[side];
       if (before && after && unchanged(showerPanelLengthField(side))) after.length = before.length;
     }
     return false;

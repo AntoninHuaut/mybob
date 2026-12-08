@@ -5,8 +5,9 @@ import type { PieceBuilder } from '../geometryContext';
 export const dressing: PieceBuilder = (c) => {
   const { item, scene, root, w, d, h, roles, box } = c;
   const panel = Math.min(w, d, h) * 0.05;
-  const runDepth = item.dressing?.runDepth ?? d;
-  const runs = item.dressing?.runs ?? [{ length: w }];
+  const chain = item.kind === 'dressing' ? item.params : undefined;
+  const runDepth = chain?.runDepth ?? d;
+  const runs = chain?.runs ?? [{ length: w }];
   const bounds = dressingBounds(runDepth, runs);
   // One open carcass per run, turned to follow the chain without redrawing inside corners.
   dressingPlacements(runDepth, runs).forEach((placement, index) => {

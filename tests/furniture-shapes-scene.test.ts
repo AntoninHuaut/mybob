@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { paramsFor } from '../src/furniture/model';
 import test from 'node:test';
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import { Scene } from '@babylonjs/core/scene';
@@ -86,7 +87,7 @@ test('corner and chaise sofas have no pickable or colliding mesh in the L void o
           depth: 2,
           height: 0.9,
           rotation,
-          sofa: { side, shape, seatDepth: 0.9, returnWidth: 1 },
+          params: { side, shape, seatDepth: 0.9, returnWidth: 1 },
         });
         layer.setItems([item]);
         boundsCheck(scene, item);
@@ -118,7 +119,7 @@ test('a dressing chain builds one run per segment and leaves the inside corner e
       position: [4, 4],
       height: 2.2,
       rotation,
-      dressing: { runDepth: 0.8, runs: [{ length: 3, turn: 'right' }, { length: 2 }] },
+      params: { runDepth: 0.8, runs: [{ length: 3, turn: 'right' }, { length: 2 }] },
     });
     layer.setItems([item]);
     boundsCheck(scene, item);
@@ -145,14 +146,16 @@ test('changing sofa side rebuilds its actual mesh while moving or elevating reus
     kind: 'sofa',
     width: 3,
     depth: 2,
-    sofa: { shape: 'chaise', side: 'left', seatDepth: 0.9, returnWidth: 1 },
+    params: { shape: 'chaise', side: 'left', seatDepth: 0.9, returnWidth: 1 },
   });
   layer.setItems([item]);
   const original = scene.getTransformNodeByName(`furniture:${item.id}`)!;
   layer.setItems([{ ...item, position: [3, 3], elevation: 0.4 }]);
   assert.equal(scene.getTransformNodeByName(`furniture:${item.id}`), original);
   assert.equal(original.position.y, 2.4);
-  layer.setItems([{ ...item, sofa: { ...item.sofa!, side: 'right' } }]);
+  layer.setItems([
+    { ...item, params: { ...paramsFor(item, 'sofa')!, side: 'right' } } as FurnitureItem,
+  ]);
   assert.notEqual(scene.getTransformNodeByName(`furniture:${item.id}`), original);
   cleanup();
 });
@@ -167,7 +170,7 @@ test('the L upholstery is continuous across the elbow with one base and one seat
         width: 3,
         depth: 2,
         height: 0.9,
-        sofa: { side, shape, seatDepth: 0.9, returnWidth: 1 },
+        params: { side, shape, seatDepth: 0.9, returnWidth: 1 },
       });
       layer.setItems([item]);
       const seat = scene.getMeshByName(`furniture:${item.id}:continuous-seat`)!;

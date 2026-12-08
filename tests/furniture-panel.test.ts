@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { paramsFor } from '../src/furniture/model';
 import test from 'node:test';
 import { registerHooks } from 'node:module';
 import {
@@ -242,8 +243,8 @@ test('the addition dialog accepts body depth and extended total depth as display
       window.document.querySelector('.furniture-add-status')?.textContent ?? '',
     );
     assert.equal(added[0].depth, 2.36);
-    assert.equal(added[0].sofa?.seatDepth, 1.15);
-    assert.equal(added[0].sofa?.returnWidth, 1.16);
+    assert.equal(paramsFor(added[0], 'sofa')?.seatDepth, 1.15);
+    assert.equal(paramsFor(added[0], 'sofa')?.returnWidth, 1.16);
     assert.equal(window.document.querySelector('[data-source-mode]'), null);
   } finally {
     cleanup();
@@ -345,7 +346,7 @@ test('a dressing is added as a chain of runs with derived overall dimensions', (
     form.reportValidity = () => true;
     form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
     assert.equal(added.length, 1);
-    assert.deepEqual(added[0].dressing, {
+    assert.deepEqual(paramsFor(added[0], 'dressing'), {
       runDepth: 0.6,
       runs: [{ length: 1.8, turn: 'right' }, { length: 1.2 }],
     });
@@ -396,7 +397,7 @@ test('editing a dressing keeps untouched run lengths exact', () => {
     form.reportValidity = () => true;
     form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
     const saved = getItems()[0];
-    assert.deepEqual(saved.dressing, {
+    assert.deepEqual(paramsFor(saved, 'dressing'), {
       runDepth: 0.6,
       runs: [{ length: 1.8, turn: 'right' }, { length: 0.9 }],
     });
@@ -426,8 +427,8 @@ test('a shower asks for a tray height and the glass sides', () => {
     front.checked = true;
     form.reportValidity = () => true;
     form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
-    assert.equal(added[0].showerTray, 0);
-    assert.deepEqual(added[0].showerPanels, ['left', 'front']);
+    assert.equal(paramsFor(added[0], 'shower')?.tray, 0);
+    assert.deepEqual(paramsFor(added[0], 'shower')?.panels, ['left', 'front']);
   } finally {
     cleanup();
   }
@@ -472,7 +473,7 @@ test('TV creation asks for inches and keeps raw dimensions collapsed', () => {
     form.reportValidity = () => true;
     form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
     assert.equal(added.length, 1);
-    assert.equal(added[0].tvDiagonalInches, 65);
+    assert.equal(paramsFor(added[0], 'tv')?.diagonalInches, 65);
     assert.ok(added[0].width > 1.45 && added[0].width < 1.47);
     assert.equal(added[0].depth, 0.18);
   } finally {
@@ -803,8 +804,8 @@ for (const shape of ['corner', 'chaise'] as const) {
       form.reportValidity = () => true;
       form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
       assert.equal(applied.length, 1);
-      assert.equal(getItems()[0].sofa?.shape, shape);
-      assert.equal(getItems()[0].sofa?.seatDepth, original.depth);
+      assert.equal(paramsFor(getItems()[0], 'sofa')?.shape, shape);
+      assert.equal(paramsFor(getItems()[0], 'sofa')?.seatDepth, original.depth);
       assert.equal(getItems()[0].depth, 1.8);
     } finally {
       cleanup();
@@ -820,7 +821,7 @@ test('editing an L sofa into a straight sofa preserves its exact body depth', ()
       id: 'sofa',
       position: [3, 3],
       depth: 1.876543,
-      sofa: { seatDepth: 0.912345, returnWidth: 0.876543 },
+      params: { seatDepth: 0.912345, returnWidth: 0.876543 },
     });
     setItems([original]);
     panel.openEdit(original.id);
@@ -831,8 +832,8 @@ test('editing an L sofa into a straight sofa preserves its exact body depth', ()
     form.reportValidity = () => true;
     form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
     assert.equal(applied.length, 1);
-    assert.equal(getItems()[0].sofa, undefined);
-    assert.equal(getItems()[0].depth, original.sofa!.seatDepth);
+    assert.equal(getItems()[0].params, undefined);
+    assert.equal(getItems()[0].depth, paramsFor(original, 'sofa')!.seatDepth);
   } finally {
     cleanup();
   }
@@ -1038,9 +1039,11 @@ test('a shower panel length is a draft: exact when untouched, saved when edited'
         id: 'sofa',
         position: [3, 3],
         width: 1.2,
-        showerPanels: ['front', 'left'],
         // Sub-millimetre value: the displayed 80.5 cm must not overwrite it when untouched.
-        showerPanelSpans: { front: { length: 0.80449, from: 'right' } },
+        params: {
+          panels: ['front', 'left'],
+          panelSpans: { front: { length: 0.80449, from: 'right' } },
+        },
       }),
     ]);
     panel.openEdit('sofa');
@@ -1066,7 +1069,7 @@ test('a shower panel length is a draft: exact when untouched, saved when edited'
     };
     save();
     assert.equal(editor.querySelector('.furniture-edit-status')!.textContent, '');
-    assert.deepEqual(applied.at(-1)![0].showerPanelSpans, {
+    assert.deepEqual(paramsFor(applied.at(-1)![0], 'shower')?.panelSpans, {
       front: { length: 0.80449, from: 'right' },
     });
 
@@ -1074,7 +1077,7 @@ test('a shower panel length is a draft: exact when untouched, saved when edited'
     field('showerPanelLeftLength').value = '55';
     field('showerPanelFrontFrom').value = 'left';
     save();
-    assert.deepEqual(applied.at(-1)![0].showerPanelSpans, {
+    assert.deepEqual(paramsFor(applied.at(-1)![0], 'shower')?.panelSpans, {
       front: { length: 0.80449 },
       left: { length: 0.55 },
     });
@@ -1143,11 +1146,13 @@ test('kitchen popup saves runs, equipment and materials together and Cancel disc
     form.reportValidity = () => true;
     form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
     const saved = getItems()[0];
-    assert.equal(saved.kitchen?.worktopHeight, 0.92);
-    assert.equal(saved.kitchen?.worktopColor, '#654321');
+    assert.equal(paramsFor(saved, 'kitchen')?.worktopHeight, 0.92);
+    assert.equal(paramsFor(saved, 'kitchen')?.worktopColor, '#654321');
     assert.equal(saved.surface, 'stone');
-    assert.equal(saved.kitchen?.worktopSurface, 'wood');
-    assert.deepEqual(saved.kitchen?.slots, [{ kind: 'sink', run: 1, offset: 0.8, width: 0.6 }]);
+    assert.equal(paramsFor(saved, 'kitchen')?.worktopSurface, 'wood');
+    assert.deepEqual(paramsFor(saved, 'kitchen')?.slots, [
+      { kind: 'sink', run: 1, offset: 0.8, width: 0.6 },
+    ]);
     panel.openEdit(saved.id);
     const again = editor.querySelector<DOMForm>('form')!;
     (again.elements.namedItem('worktopHeight') as unknown as DOMInput).value = '99';
@@ -1168,7 +1173,7 @@ test('removing a kitchen slot preserves the exact measurements of the remaining 
       kind: 'kitchen',
       id: 'sofa',
       position: [3, 3],
-      kitchen: {
+      params: {
         slots: [
           { kind: 'sink', run: 0, offset: 0.12345, width: 0.5 },
           { kind: 'sink', run: 0, offset: 1.23456, width: 0.51234 },
@@ -1183,7 +1188,9 @@ test('removing a kitchen slot preserves the exact measurements of the remaining 
       .dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
     form.reportValidity = () => true;
     form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
-    assert.deepEqual(getItems()[0].kitchen?.slots, [kitchen.kitchen!.slots[1]]);
+    assert.deepEqual(paramsFor(getItems()[0], 'kitchen')?.slots, [
+      paramsFor(kitchen, 'kitchen')!.slots[1],
+    ]);
   } finally {
     cleanup();
   }
@@ -1196,7 +1203,7 @@ test('adding a kitchen run preserves the exact unedited first run', () => {
       kind: 'kitchen',
       id: 'sofa',
       position: [3, 3],
-      kitchen: {
+      params: {
         runs: [{ length: 3.23456 }],
         runDepth: 0.61234,
       },
@@ -1209,8 +1216,8 @@ test('adding a kitchen run preserves the exact unedited first run', () => {
       .dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
     form.reportValidity = () => true;
     form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
-    assert.equal(getItems()[0].kitchen?.runs[0].length, 3.23456);
-    assert.equal(getItems()[0].kitchen?.runDepth, 0.61234);
+    assert.equal(paramsFor(getItems()[0], 'kitchen')?.runs[0].length, 3.23456);
+    assert.equal(paramsFor(getItems()[0], 'kitchen')?.runDepth, 0.61234);
   } finally {
     cleanup();
   }
@@ -1223,7 +1230,7 @@ test('the oven column microwave is an optional popup draft', () => {
       kind: 'kitchen',
       id: 'sofa',
       position: [3, 3],
-      kitchen: {
+      params: {
         slots: [{ kind: 'oven', run: 0, offset: 0, width: 0.6 }],
       },
     });
@@ -1243,7 +1250,7 @@ test('the oven column microwave is an optional popup draft', () => {
     assert.equal(new window.FormData(form).has('kitchenMicrowave0'), true);
     form.reportValidity = () => true;
     form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
-    assert.equal(getItems()[0].kitchen?.slots[0].microwave, true);
+    assert.equal(paramsFor(getItems()[0], 'kitchen')?.slots[0].microwave, true);
     panel.openEdit(kitchen.id);
     const kind = editor.querySelector<DOMSelect>('[name=kitchenKind0]')!;
     kind.value = 'fridge';

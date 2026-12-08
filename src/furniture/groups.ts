@@ -1,5 +1,5 @@
 import type { Level, Point2 } from '../model/types';
-import { validateFurnitureList, type FurnitureItem } from './model';
+import { sameParams, validateFurnitureList, type FurnitureItem } from './model';
 import { constrainFurnitureDrag, getBuildingPlacementIssues } from './placement';
 
 const EPS = 1e-8;
@@ -82,12 +82,7 @@ function geometryChanged(a: FurnitureItem, b: FurnitureItem): boolean {
     !sameNumber(a.width, b.width) ||
     !sameNumber(a.depth, b.depth) ||
     !sameNumber(a.height, b.height) ||
-    JSON.stringify(a.sofa) !== JSON.stringify(b.sofa) ||
-    JSON.stringify(a.dressing) !== JSON.stringify(b.dressing) ||
-    JSON.stringify(a.kitchen) !== JSON.stringify(b.kitchen) ||
-    (a.showerTray ?? 0.06) !== (b.showerTray ?? 0.06) ||
-    JSON.stringify(a.showerPanels) !== JSON.stringify(b.showerPanels) ||
-    JSON.stringify(a.showerPanelSpans) !== JSON.stringify(b.showerPanelSpans)
+    !sameParams(a, b)
   );
 }
 

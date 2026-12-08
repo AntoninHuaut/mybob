@@ -39,7 +39,7 @@ async function addFurniture(page: Page, name: string) {
 const stored = (page: Page) =>
   page.evaluate(() =>
     Object.entries(localStorage)
-      .filter(([key]) => key.startsWith('maison-atelier:variants:v1:'))
+      .filter(([key]) => key.startsWith('maison-atelier:variants:v2:'))
       .map(([, value]) => value)
       .join('\n'),
   );

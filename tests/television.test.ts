@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { paramsFor } from '../src/furniture/model';
 import test from 'node:test';
 import { televisionDimensions } from '../src/furniture/television';
 import { createFurniture, FURNITURE_PRESETS, validateFurnitureList } from '../src/furniture/model';
@@ -24,33 +25,33 @@ test('invalid diagonal values fail explicitly', () => {
 test('new TVs default to 55 inches and derive chassis dimensions from another chosen diagonal', () => {
   const defaults = createFurniture({ kind: 'tv' }),
     size55 = televisionDimensions(55);
-  assert.equal(defaults.tvDiagonalInches, 55);
+  assert.equal(paramsFor(defaults, 'tv')?.diagonalInches, 55);
   near(defaults.width, size55.width);
   near(defaults.height, size55.height);
   near(defaults.depth, size55.depth);
-  assert.equal(FURNITURE_PRESETS.tv.tvDiagonalInches, 55);
-  const large = createFurniture({ kind: 'tv', tvDiagonalInches: 65 }),
+  assert.deepEqual(FURNITURE_PRESETS.tv.params, { diagonalInches: 55 });
+  const large = createFurniture({ kind: 'tv', params: { diagonalInches: 65 } }),
     size65 = televisionDimensions(65);
   near(large.width, size65.width);
   near(large.height, size65.height);
-  assert.equal(large.tvDiagonalInches, 65);
+  assert.equal(paramsFor(large, 'tv')?.diagonalInches, 65);
 });
 
 test('explicit advanced dimensions stay authoritative and incompatible diagonal metadata is removed', () => {
   const size = televisionDimensions(65);
   const wider = createFurniture({
     kind: 'tv',
-    tvDiagonalInches: 65,
+    params: { diagonalInches: 65 },
     width: size.width + 0.2,
     depth: 0.25,
   });
   near(wider.width, size.width + 0.2);
   near(wider.depth, 0.25);
   near(wider.height, size.height);
-  assert.equal(wider.tvDiagonalInches, 65);
+  assert.equal(paramsFor(wider, 'tv')?.diagonalInches, 65);
   const custom = createFurniture({
     kind: 'tv',
-    tvDiagonalInches: 65,
+    params: { diagonalInches: 65 },
     width: 1,
     height: 0.7,
     depth: 0.1,
@@ -58,7 +59,7 @@ test('explicit advanced dimensions stay authoritative and incompatible diagonal 
   assert.equal(custom.width, 1);
   assert.equal(custom.height, 0.7);
   assert.equal(custom.depth, 0.1);
-  assert.equal(custom.tvDiagonalInches, undefined);
+  assert.equal(paramsFor(custom, 'tv')?.diagonalInches, undefined);
 });
 
 test('legacy TV dimensions without diagonal metadata survive validation and duplication', () => {
@@ -69,28 +70,31 @@ test('legacy TV dimensions without diagonal metadata survive validation and dupl
     height: 0.75,
     elevation: 0,
   });
-  assert.equal(legacy.tvDiagonalInches, undefined);
+  assert.equal(paramsFor(legacy, 'tv')?.diagonalInches, undefined);
   assert.deepEqual(validateFurnitureList([legacy])[0], legacy);
   const duplicate = createFurniture({ ...legacy, id: undefined });
   assert.notEqual(duplicate.id, legacy.id);
-  assert.equal(duplicate.tvDiagonalInches, undefined);
+  assert.equal(paramsFor(duplicate, 'tv')?.diagonalInches, undefined);
   assert.equal(duplicate.width, 1.23);
   assert.equal(duplicate.height, 0.75);
   assert.equal(duplicate.depth, 0.12);
-  const known = createFurniture({ kind: 'tv', tvDiagonalInches: 75 });
+  const known = createFurniture({ kind: 'tv', params: { diagonalInches: 75 } });
   const copied = createFurniture({ ...known, id: undefined });
-  assert.equal(copied.tvDiagonalInches, 75);
+  assert.equal(paramsFor(copied, 'tv')?.diagonalInches, 75);
   near(copied.width, known.width);
   near(copied.height, known.height);
 });
 
 test('imported diagonal metadata must describe an actual TV screen fitting within the declared chassis', () => {
   assert.throws(
-    () => validateFurnitureList([{ ...createFurniture(), tvDiagonalInches: 55 }]),
-    /diagonale/,
+    () => validateFurnitureList([{ ...createFurniture(), params: { diagonalInches: 55 } }]),
+    /catégorie/,
   );
   assert.throws(
-    () => validateFurnitureList([{ ...createFurniture({ kind: 'tv' }), tvDiagonalInches: 301 }]),
+    () =>
+      validateFurnitureList([
+        { ...createFurniture({ kind: 'tv' }), params: { diagonalInches: 301 } },
+      ]),
     /diagonale/,
   );
   assert.throws(
@@ -102,7 +106,7 @@ test('imported diagonal metadata must describe an actual TV screen fitting withi
     height: televisionDimensions(55).screenHeight,
   };
   assert.equal(
-    validateFurnitureList([panelOnly])[0].tvDiagonalInches,
+    paramsFor(validateFurnitureList([panelOnly])[0], 'tv')?.diagonalInches,
     55,
     'custom bezels/feet are not constrained to the approximate default',
   );

@@ -66,15 +66,10 @@ export function dressingBounds(runDepth: number, runs: DressingRun[]) {
 }
 
 /** Shared by dressing and kitchen: the run chain and its agreement with the overall size. */
-export function validateRunChain(
-  item: FurnitureItem,
-  chain: DressingConfiguration,
-  owner: boolean,
-) {
+export function validateRunChain(item: FurnitureItem, chain: DressingConfiguration) {
   if (!record(chain)) fail('La configuration des tronçons est invalide.');
   const runs = chain.runs;
   if (
-    !owner ||
     !finite(chain.runDepth) ||
     chain.runDepth < 0.2 ||
     chain.runDepth > 20 ||
@@ -100,6 +95,10 @@ export function validateRunChain(
     fail('Les dimensions hors tout ne correspondent pas aux tronçons.');
 }
 
+/** The run chain of a dressing or a kitchen; other categories have none. */
+export const runChainOf = (item: FurnitureItem): DressingConfiguration | undefined =>
+  item.kind === 'dressing' || item.kind === 'kitchen' ? item.params : undefined;
+
 /** Overall width and depth follow the chain. */
 export function fitToRuns(item: FurnitureItem, chain: DressingConfiguration) {
   const bounds = dressingBounds(chain.runDepth, chain.runs);
@@ -117,20 +116,21 @@ export function runFootprint(item: FurnitureItem, chain: DressingConfiguration):
 }
 
 export const dressingModel: CategoryModel = {
-  fields: ['dressing'],
   presets: {
     dressing: { name: 'Dressing', label: 'Dressing', width: 1.8, depth: 0.6, height: 2.2 },
   },
-  validate(item, owner) {
-    if (item.dressing !== undefined) validateRunChain(item, item.dressing, owner);
+  validate(item) {
+    if (item.kind === 'dressing' && item.params !== undefined) validateRunChain(item, item.params);
   },
   complete(item, input) {
-    item.dressing = {
+    if (item.kind !== 'dressing') return;
+    item.params = {
       runDepth: Math.min(0.6, item.depth),
       runs: [{ length: item.width }],
-      ...input.dressing,
+      ...(input.params as Partial<DressingConfiguration>),
     };
-    fitToRuns(item, item.dressing);
+    fitToRuns(item, item.params);
   },
-  footprintParts: (item) => (item.dressing ? runFootprint(item, item.dressing) : undefined),
+  footprintParts: (item) =>
+    item.kind === 'dressing' && item.params ? runFootprint(item, item.params) : undefined,
 };

@@ -485,9 +485,9 @@
     }
   ],
   "furnishing": {
-    "version": 1,
+    "version": 2,
     "variants": {
-      "version": 1,
+      "version": 2,
       "activeId": "initial",
       "variants": [
         {
@@ -506,7 +506,7 @@
                 "rotation": 1.5707963267948966,
                 "locked": false,
                 "color": "#d8cfc4",
-                "kitchen": {
+                "params": {
                   "runDepth": 0.62,
                   "runs": [
                     {
@@ -659,9 +659,15 @@
                 "rotation": 0,
                 "locked": false,
                 "color": "#e8e4dc",
-                "showerPanels": ["front", "right"],
-                "showerPanelSpans": { "front": { "length": 0.4 } },
-                "showerTray": 0.06
+                "params": {
+                  "tray": 0.06,
+                  "panels": ["front", "right"],
+                  "panelSpans": {
+                    "front": {
+                      "length": 0.4
+                    }
+                  }
+                }
               },
               {
                 "name": "Meuble vasque",

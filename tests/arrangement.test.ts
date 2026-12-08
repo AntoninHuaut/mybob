@@ -2,7 +2,12 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { Level } from '../src/model/types';
 import { bounds } from '../src/model/geometry';
-import { createFurniture, footprintParts, FurnitureHistory } from '../src/furniture/model';
+import {
+  createFurniture,
+  footprintParts,
+  FurnitureHistory,
+  type FurnitureItem,
+} from '../src/furniture/model';
 import {
   alignFurniture,
   distributeFurniture,
@@ -139,7 +144,7 @@ test('magnet suspended or grid-only keeps control, default settings magnetize to
 });
 
 test('magnet aligns centres and edges with a neighbour and reports the guide', () => {
-  const sofa = { ...chair('a', 4.05, 2), kind: 'sofa' as const };
+  const sofa = { ...chair('a', 4.05, 2), kind: 'sofa' } as FurnitureItem;
   const neighbour = chair('b', 4.02, 4);
   const centreAligned = snapDraggedFurniture(sofa, level, [sofa, neighbour], defaultSnapSettings);
   near(centreAligned.item.position[0], 4.02);

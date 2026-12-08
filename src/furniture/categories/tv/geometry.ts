@@ -7,8 +7,8 @@ export const tv: PieceBuilder = (c) => {
   const frame = material('screen-frame', new Color3(0.055, 0.06, 0.065));
   const screen = material('screen', new Color3(0.1, 0.14, 0.18));
   screen.reflectivityColor = new Color3(0.25, 0.28, 0.3);
-  if (item.tvDiagonalInches !== undefined) {
-    const display = televisionDimensions(item.tvDiagonalInches);
+  if (item.kind === 'tv' && item.params) {
+    const display = televisionDimensions(item.params.diagonalInches);
     // The quoted diagonal describes the visible 16:9 screen, excluding frame and feet.
     const baseHeight = Math.min(0.06, Math.max(0, h - display.screenHeight));
     const screenBottom = Math.min(0.07, Math.max(0, h - display.screenHeight));

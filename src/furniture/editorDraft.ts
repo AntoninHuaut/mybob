@@ -4,6 +4,7 @@ import {
   createFurniture,
   createFurnitureSection,
   footprintParts,
+  sameShape,
   validateFurnitureList,
   validateSectionList,
   type FurnitureItem,
@@ -22,19 +23,10 @@ import { findFurniturePlacement, getBuildingPlacementIssues } from './placement'
 
 const geometryChanged = (before: FurnitureItem | undefined, after: FurnitureItem) =>
   !before ||
-  before.width !== after.width ||
-  before.depth !== after.depth ||
-  before.height !== after.height ||
-  (before.elevation ?? 0) !== (after.elevation ?? 0) ||
+  !sameShape(before, after) ||
   before.rotation !== after.rotation ||
   before.position[0] !== after.position[0] ||
-  before.position[1] !== after.position[1] ||
-  JSON.stringify(before.sofa) !== JSON.stringify(after.sofa) ||
-  JSON.stringify(before.dressing) !== JSON.stringify(after.dressing) ||
-  JSON.stringify(before.kitchen) !== JSON.stringify(after.kitchen) ||
-  before.showerTray !== after.showerTray ||
-  JSON.stringify(before.showerPanels) !== JSON.stringify(after.showerPanels) ||
-  JSON.stringify(before.showerPanelSpans) !== JSON.stringify(after.showerPanelSpans);
+  before.position[1] !== after.position[1];
 
 /** Isolated popup transaction. Only the caller's explicit Save commits this snapshot. */
 export class FurnitureEditorDraft {

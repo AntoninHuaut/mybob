@@ -1,17 +1,16 @@
 import { localRectangle } from '../../localFrame';
+import type { SofaConfiguration } from '../../model';
 import { fail, finite, record } from '../../validation';
 import type { CategoryModel } from '../categoryModel';
 
 export const sofaModel: CategoryModel = {
-  fields: ['sofa'],
   presets: {
     sofa: { name: 'Canapé', label: 'Canapé', width: 2.1, depth: 0.9, height: 0.85 },
   },
-  validate(item, owner) {
-    if (item.sofa === undefined) return;
-    const sofa = item.sofa;
+  validate(item) {
+    if (item.kind !== 'sofa' || item.params === undefined) return;
+    const sofa = item.params;
     if (
-      !owner ||
       !record(sofa) ||
       !['corner', 'chaise'].includes(sofa.shape) ||
       !['left', 'right'].includes(sofa.side) ||
@@ -27,22 +26,22 @@ export const sofaModel: CategoryModel = {
       );
   },
   complete(item, input) {
-    if (!input.sofa) return;
+    if (item.kind !== 'sofa' || !input.params) return;
     // A shaped sofa starts larger than a straight one.
     if (input.width === undefined) item.width = 2.8;
     if (input.depth === undefined) item.depth = 1.8;
-    item.sofa = {
+    item.params = {
       shape: 'corner',
       side: 'left',
       seatDepth: Math.min(0.9, item.depth * 0.55),
       returnWidth: Math.min(0.9, item.width / 3),
-      ...input.sofa,
+      ...(input.params as Partial<SofaConfiguration>),
     };
   },
   // Two convex pieces: the full-width back run and the forward return.
   footprintParts(item) {
-    if (!item.sofa) return undefined;
-    const { seatDepth, returnWidth, side } = item.sofa;
+    if (item.kind !== 'sofa' || !item.params) return undefined;
+    const { seatDepth, returnWidth, side } = item.params;
     const runFront = -item.depth / 2 + seatDepth;
     const left = side === 'left' ? -item.width / 2 : item.width / 2 - returnWidth;
     return [

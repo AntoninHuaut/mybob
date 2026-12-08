@@ -1,4 +1,4 @@
-import type { FurnitureItem, KitchenSlot } from '../../model';
+import type { FurnitureItem, KitchenConfiguration, KitchenSlot } from '../../model';
 import { surfaceField, surfaceFromForm } from '../../surfaceField';
 import { cm, control, type CategoryForm } from '../categoryForm';
 import { readRunChain, syncRunTotals } from '../runs/form';
@@ -12,8 +12,11 @@ const numberField = (
 ) =>
   `<label class="furniture-field">${label}${unit ? ` <span>${unit}</span>` : ''}<input type="number" class="input" name="${name}" value="${value}" min="${min}" max="${max}" step="0.1" required></label>`;
 
+const kitchenOf = (item: FurnitureItem): KitchenConfiguration | undefined =>
+  item.kind === 'kitchen' ? item.params : undefined;
+
 function kitchenFields(item: FurnitureItem): string {
-  const k = item.kitchen;
+  const k = kitchenOf(item);
   const wallOn = Boolean(k?.wallUnits);
   return `<fieldset data-kitchen-fields class="furniture-shape-fields"><legend>Plan de travail et équipements</legend>
     ${numberField('worktopHeight', 'Hauteur du plan', cm(k?.worktopHeight ?? 0.9), 30)}
@@ -135,7 +138,7 @@ export const kitchenForm: CategoryForm = {
     syncKitchenWallUnits(form);
     drawSlots(form);
   },
-  initialize: (form, item) => initializeKitchenSlots(form, item.kitchen?.slots ?? []),
+  initialize: (form, item) => initializeKitchenSlots(form, kitchenOf(item)?.slots ?? []),
   reset(form) {
     const wallBox = control(form, 'kitchenWallUnits');
     if (wallBox) wallBox.checked = false;
@@ -148,7 +151,7 @@ export const kitchenForm: CategoryForm = {
   },
   click: (target) => kitchenSlotClick(target),
   read(data, measurements) {
-    measurements.kitchen = {
+    measurements.params = {
       ...readRunChain(data),
       worktopHeight: Number(data.get('worktopHeight')) / 100,
       worktopColor: String(data.get('worktopColor')),
@@ -168,9 +171,9 @@ export const kitchenForm: CategoryForm = {
     };
   },
   keepExact(next, item, unchanged, form) {
-    if (!next.kitchen || !item.kitchen) return false;
-    const k = next.kitchen,
-      before = item.kitchen;
+    const k = kitchenOf(next),
+      before = kitchenOf(item);
+    if (!k || !before) return false;
     if (unchanged('worktopHeight')) k.worktopHeight = before.worktopHeight;
     if (unchanged('worktopColor')) k.worktopColor = before.worktopColor;
     if (k.wallUnits && before.wallUnits) {

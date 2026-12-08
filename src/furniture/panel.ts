@@ -692,7 +692,7 @@ export class FurniturePanel {
     const value = (key: string, fallback: number) =>
       data.has(key) ? Number(data.get(key)) : fallback;
     const openingKind = String(data.get('openingKind'));
-    const next: FurnitureItem = {
+    const next = {
       ...item,
       name: String(data.get('name')).trim(),
       // Colour is not geometry: a locked piece can still be repainted.
@@ -715,7 +715,7 @@ export class FurniturePanel {
         openingKind === 'none'
           ? undefined
           : { kind: openingKind as 'hinged' | 'drawer', reach: value('reach', 60) / 100 },
-    };
+    } as FurnitureItem;
     // Displayed centimetres are rounded for readability. Untouched controls must
     // preserve the original metres, particularly for objects flush against a wall.
     const unchanged = (name: string) => {

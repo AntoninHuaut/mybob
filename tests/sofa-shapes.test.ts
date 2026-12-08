@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { paramsFor } from '../src/furniture/model';
 import test from 'node:test';
 import {
   createFurniture,
@@ -53,13 +54,13 @@ const lSofa = () =>
     depth: 2,
     height: 0.85,
     position: [3, 3],
-    sofa: { shape: 'corner', side: 'left', seatDepth: 0.8, returnWidth: 1 },
+    params: { shape: 'corner', side: 'left', seatDepth: 0.8, returnWidth: 1 },
   });
 
 test('corner and chaise have real occupied L footprints, with the empty corner excluded', () => {
   for (const shape of ['corner', 'chaise'] as const) {
     const sofa = lSofa();
-    sofa.sofa!.shape = shape;
+    paramsFor(sofa, 'sofa')!.shape = shape;
     const parts = footprintParts(sofa);
     assert.equal(parts.length, 2);
     assert.ok(Math.abs(parts.reduce((a, p) => a + polygonArea(p), 0) - 3.6) < 0.0001);
@@ -88,7 +89,7 @@ test('left return is local negative X and follows rotation while overall dimensi
   const sofa = lSofa();
   const extension = footprintParts(sofa)[1];
   assert.ok(extension.every((p) => p[0] <= 2.5));
-  sofa.sofa!.side = 'right';
+  paramsFor(sofa, 'sofa')!.side = 'right';
   assert.ok(footprintParts(sofa)[1].every((p) => p[0] >= 3.5));
   sofa.rotation = Math.PI / 2;
   assert.ok(footprintParts(sofa)[1].every((p) => p[1] <= 2.5));
@@ -187,15 +188,15 @@ test('variants and elevation validate without altering legacy rectangular sofas'
   const old = createFurniture({ kind: 'sofa' });
   assert.equal(old.width, 2.1);
   assert.equal(old.depth, 0.9);
-  assert.equal(old.sofa, undefined);
+  assert.equal(old.params, undefined);
   assert.equal(footprintParts(old).length, 1);
-  const defaultL = createFurniture({ kind: 'sofa', sofa: { shape: 'corner', side: 'right' } });
+  const defaultL = createFurniture({ kind: 'sofa', params: { shape: 'corner', side: 'right' } });
   assert.equal(defaultL.width, 2.8);
   assert.equal(defaultL.depth, 1.8);
-  assert.ok(defaultL.sofa!.seatDepth > 0);
-  assert.throws(() => createFurniture({ kind: 'table', sofa: { shape: 'corner' } }));
-  assert.throws(() => createFurniture({ kind: 'sofa', sofa: { seatDepth: 10 } }));
-  assert.throws(() => createFurniture({ kind: 'sofa', sofa: { returnWidth: 10 } }));
+  assert.ok(paramsFor(defaultL, 'sofa')!.seatDepth > 0);
+  assert.throws(() => createFurniture({ kind: 'table', params: { shape: 'corner' } }));
+  assert.throws(() => createFurniture({ kind: 'sofa', params: { seatDepth: 10 } }));
+  assert.throws(() => createFurniture({ kind: 'sofa', params: { returnWidth: 10 } }));
   assert.throws(() => createFurniture({ elevation: -0.01 }));
   assert.throws(() => createFurniture({ elevation: Infinity }));
   for (const kind of [

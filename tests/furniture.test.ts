@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { paramsFor } from '../src/furniture/model';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import {
@@ -290,7 +291,7 @@ test('duplicating with an undefined id creates a fresh id without discarding fac
 test('an L kitchen keeps its empty corner free and validates appliance positions', () => {
   const kitchen = createFurniture({
     kind: 'kitchen',
-    kitchen: {
+    params: {
       runDepth: 0.6,
       runs: [{ length: 3.2, turn: 'right' }, { length: 2.1 }],
       worktopHeight: 0.9,
@@ -310,8 +311,8 @@ test('an L kitchen keeps its empty corner free and validates appliance positions
     validateFurnitureList([
       {
         ...kitchen,
-        kitchen: {
-          ...kitchen.kitchen!,
+        params: {
+          ...paramsFor(kitchen, 'kitchen')!,
           slots: [{ run: 1, offset: 2, width: 0.6, kind: 'sink' }],
         },
       },
@@ -323,7 +324,7 @@ test('an L kitchen fits against two walls without filling the free inside corner
   const kitchen = createFurniture({
     kind: 'kitchen',
     position: [1.9, 1.35],
-    kitchen: {
+    params: {
       runs: [{ length: 3.2, turn: 'right' }, { length: 2.1 }],
     },
   });
@@ -339,7 +340,7 @@ test('an L kitchen fits against two walls without filling the free inside corner
 test('only oven columns accept a boolean microwave option', () => {
   const kitchen = createFurniture({
     kind: 'kitchen',
-    kitchen: {
+    params: {
       slots: [{ kind: 'oven', run: 0, offset: 0, width: 0.6, microwave: true }],
     },
   });
@@ -348,7 +349,9 @@ test('only oven columns accept a boolean microwave option', () => {
     { kind: 'oven', run: 0, offset: 0, width: 0.6, microwave: 'yes' },
   ])
     assert.throws(() =>
-      validateFurnitureList([{ ...kitchen, kitchen: { ...kitchen.kitchen, slots: [slot] } }]),
+      validateFurnitureList([
+        { ...kitchen, params: { ...paramsFor(kitchen, 'kitchen'), slots: [slot] } },
+      ]),
     );
 });
 
@@ -357,7 +360,7 @@ test('a furniture surface and a kitchen worktop surface accept only known materi
   const valid = {
     ...kitchen,
     surface: 'stone',
-    kitchen: { ...kitchen.kitchen!, worktopSurface: 'wood' },
+    params: { ...paramsFor(kitchen, 'kitchen')!, worktopSurface: 'wood' },
   };
   assert.deepEqual(validateFurnitureList([valid])[0], valid);
   for (const surface of ['wood', 'stone', 'gloss'])
@@ -366,7 +369,7 @@ test('a furniture surface and a kitchen worktop surface accept only known materi
   assert.throws(
     () =>
       validateFurnitureList([
-        { ...kitchen, kitchen: { ...kitchen.kitchen!, worktopSurface: 'marble' } },
+        { ...kitchen, params: { ...paramsFor(kitchen, 'kitchen')!, worktopSurface: 'marble' } },
       ]),
     /matière/i,
   );
@@ -385,7 +388,7 @@ test('a kitchen allows backsplashes and hoods above the worktop while catching c
     kind: 'kitchen',
     position: [3, 1.5],
     height: 2.1,
-    kitchen: {
+    params: {
       runDepth: 0.6,
       worktopHeight: 0.9,
       worktopColor: '#b58d62',
@@ -457,7 +460,7 @@ test('window proximity inspects 3D kitchen volumes and ignores counters flush at
     kind: 'kitchen',
     position: [3.0, 0.6],
     height: 2.1,
-    kitchen: {
+    params: {
       runDepth: 0.6,
       worktopHeight: 0.9,
       worktopColor: '#b58d62',
@@ -478,7 +481,7 @@ test('window proximity inspects 3D kitchen volumes and ignores counters flush at
     kind: 'kitchen',
     position: [3.0, 0.6],
     height: 2.1,
-    kitchen: {
+    params: {
       runDepth: 0.6,
       worktopHeight: 0.9,
       worktopColor: '#b58d62',
@@ -683,7 +686,7 @@ test('the demo house places the kitchen fridge flush at run start and faces the 
   }
   const rdcItems = validateFurnitureList(variant.levels['studio-rdc']);
   const kitchen = rdcItems.find((item) => item.id === 'demo-cuisine')!;
-  const fridge = kitchen.kitchen!.slots.find((slot) => slot.kind === 'fridge')!;
+  const fridge = paramsFor(kitchen, 'kitchen')!.slots.find((slot) => slot.kind === 'fridge')!;
   assert.equal(fridge.offset, 0);
   const kitchenBox = polygonBounds(footprintParts(kitchen).flat());
   assert.ok(kitchenBox.minX >= 2.4 && kitchenBox.minX <= 2.41, `minX=${kitchenBox.minX}`);
@@ -723,8 +726,7 @@ test('shower window proximity only counts its tray, glass panels and column', ()
     width: 0.9,
     depth: 1.6,
     height: 2,
-    showerTray: 0.03,
-    showerPanels: ['right'],
+    params: { tray: 0.03, panels: ['right'] },
   });
   assert.equal(glassWarnings([sideShower], windowed(1.1, 1.05)).length, 0);
   // Window on the back wall; the column stays clear of the 12 cm zone.
@@ -734,8 +736,7 @@ test('shower window proximity only counts its tray, glass panels and column', ()
     width: 1.22,
     depth: 1.3,
     height: 2,
-    showerTray: 0.03,
-    showerPanels: ['front'],
+    params: { tray: 0.03, panels: ['front'] },
   });
   assert.equal(glassWarnings([backShower], windowed(1.2, 0.95)).length, 0);
   // A glass panel on the window wall itself still warns.
@@ -745,8 +746,7 @@ test('shower window proximity only counts its tray, glass panels and column', ()
     width: 1.22,
     depth: 1.3,
     height: 2,
-    showerTray: 0.03,
-    showerPanels: ['back'],
+    params: { tray: 0.03, panels: ['back'] },
   });
   assert.equal(glassWarnings([panelOnWindow], windowed(1.2, 0.95)).length, 1);
   // The full shower volume still collides with a wall-hung piece.
