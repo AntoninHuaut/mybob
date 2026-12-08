@@ -55,3 +55,62 @@ test('parquet scales the colour, grain and fine joints to the same strips', (t) 
     engine.dispose();
   }
 });
+
+const oakPlanks = { pattern: 'planks', color: '#c8a27a', length: 1.2, width: 0.23 } as const;
+const slateTiles = { pattern: 'tiles', color: '#4a4b4d', length: 0.45, width: 0.45 } as const;
+
+test('import and sharing preserve a room floor finish, and refuse a malformed one', async () => {
+  const project = JSON.parse(
+    await readFile(new URL('../public/projects/studio-demo.json', import.meta.url), 'utf8'),
+  );
+  project.levels[0].rooms[0].floorFinish = oakPlanks;
+  const imported = validateProject(project);
+  assert.deepEqual(imported.levels[0].rooms[0].floorFinish, oakPlanks);
+  const shared = unpackShareDocument(packShareDocument(imported));
+  assert.deepEqual(shared.levels[0].rooms[0].floorFinish, oakPlanks);
+  assert.equal(shared.levels[0].rooms[1]?.floorFinish, undefined);
+  for (const bad of [
+    { ...oakPlanks, pattern: 'herringbone' },
+    { ...oakPlanks, color: 'oak' },
+    { ...oakPlanks, length: 0.01 },
+    { ...oakPlanks, width: 4 },
+  ]) {
+    project.levels[0].rooms[0].floorFinish = bad;
+    assert.throws(() => validateProject(project), /Revêtement de sol/);
+  }
+});
+
+test('a room finish tiles its boards or tiles at their real size on the floor UVs', (t) => {
+  const engine = new NullEngine();
+  t.mock.method(engine, 'createCanvas', (width: number, height: number) => ({
+    width,
+    height,
+    getContext: () => ({
+      fillRect() {},
+      beginPath() {},
+      moveTo() {},
+      bezierCurveTo() {},
+      stroke() {},
+    }),
+  }));
+  const scene = new Scene(engine);
+  try {
+    const materials = createMaterials(scene);
+    const planks = materials.floor(oakPlanks);
+    assert.equal(materials.floor({ ...oakPlanks }), planks, 'one material per finish');
+    // Floor UVs span 4.8 × 3.2 m; a plank texture repeats one board length by three rows.
+    const texture = planks.albedoTexture as Texture;
+    near(texture.uScale, 4.8 / 1.2);
+    near(texture.vScale, 3.2 / (3 * 0.23));
+    const tiles = materials.floor(slateTiles).albedoTexture as Texture;
+    near(tiles.uScale, 4.8 / (4 * 0.45));
+    near(tiles.vScale, 3.2 / (4 * 0.45));
+    assert.notEqual(materials.floor(slateTiles), planks);
+  } finally {
+    scene.dispose();
+    engine.dispose();
+  }
+});
+
+const near = (actual: number, expected: number) =>
+  assert.ok(Math.abs(actual - expected) < 1e-9, `${actual} ≠ ${expected}`);

@@ -4,7 +4,7 @@ import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import type { Scene } from '@babylonjs/core/scene';
-import type { HouseProject } from '../model/types';
+import type { HouseProject, RoomFloorFinish } from '../model/types';
 import { DEFAULT_PLASTER_COLOR } from '../model/paint';
 import { createSurfaceTextures } from './surfaceTextures';
 
@@ -142,9 +142,20 @@ export function createMaterials(scene: Scene, finishes: HouseProject['finishes']
     }
     return material;
   };
+  const floors = new Map<string, PBRMaterial>();
+  const floor = (finish: RoomFloorFinish) => {
+    const key = `${finish.pattern}:${finish.color}:${finish.length}:${finish.width}`;
+    let material = floors.get(key);
+    if (!material) {
+      material = roomFloorMaterial(scene, finish, key);
+      floors.set(key, material);
+    }
+    return material;
+  };
   return {
     plaster,
     paint,
+    floor,
     wood,
     concrete,
     frame,
@@ -158,3 +169,73 @@ export function createMaterials(scene: Scene, finishes: HouseProject['finishes']
   };
 }
 export type Materials = ReturnType<typeof createMaterials>;
+
+/** Floor UVs span this many metres per unit (`polygonMesh`'s default tile). */
+const FLOOR_UV_TILE = [4.8, 3.2] as const;
+
+/**
+ * A room's boards or tiles drawn at their real size. One texture repeats a board length by
+ * three staggered rows, or four by four tiles, so neighbouring pieces vary in tone.
+ */
+function roomFloorMaterial(scene: Scene, finish: RoomFloorFinish, key: string) {
+  const planks = finish.pattern === 'planks';
+  const [columns, rows] = planks ? [1, 3] : [4, 4];
+  const period = [columns * finish.length, rows * finish.width] as const;
+  const scale = Math.min(1024 / period[0], 1024 / period[1]);
+  const size = { width: Math.round(period[0] * scale), height: Math.round(period[1] * scale) };
+  const texture = new DynamicTexture(`floor-finish:${key}`, size, scene, true);
+  const ctx = texture.getContext() as CanvasRenderingContext2D;
+  const base = Color3.FromHexString(finish.color);
+  const shade = (factor: number) => {
+    const c = base.scale(factor);
+    return `rgb(${[c.r, c.g, c.b].map((x) => Math.round(Math.min(1, x) * 255)).join(',')})`;
+  };
+  let seed = 2024;
+  const random = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  // Joints: dark between boards, pale grout between tiles, about 2 mm and 3 mm wide.
+  ctx.fillStyle = planks ? shade(0.62) : '#b9b6ae';
+  ctx.fillRect(0, 0, size.width, size.height);
+  const piece = [finish.length * scale, finish.width * scale];
+  const joint = (planks ? 0.002 : 0.003) * scale;
+  for (let row = 0; row < rows; row++) {
+    const stagger = planks ? (row * piece[0]) / 3 : 0;
+    for (let col = -1; col < columns; col++) {
+      const x = col * piece[0] + stagger,
+        y = row * piece[1];
+      ctx.fillStyle = shade(0.9 + random() * 0.2);
+      ctx.fillRect(x + joint / 2, y + joint / 2, piece[0] - joint, piece[1] - joint);
+      if (!planks) continue;
+      for (let grain = 0; grain < 24; grain++) {
+        const gy = y + joint + random() * (piece[1] - 2 * joint);
+        ctx.beginPath();
+        ctx.moveTo(x, gy);
+        ctx.bezierCurveTo(
+          x + piece[0] * 0.3,
+          gy + random() * 2,
+          x + piece[0] * 0.6,
+          gy - random() * 2,
+          x + piece[0],
+          gy,
+        );
+        ctx.strokeStyle = `rgba(70,48,25,${0.03 + random() * 0.06})`;
+        ctx.lineWidth = 0.5 + random();
+        ctx.stroke();
+      }
+    }
+  }
+  texture.wrapU = Texture.WRAP_ADDRESSMODE;
+  texture.wrapV = Texture.WRAP_ADDRESSMODE;
+  texture.anisotropicFilteringLevel = 8;
+  texture.update();
+  const u = FLOOR_UV_TILE[0] / period[0],
+    v = FLOOR_UV_TILE[1] / period[1];
+  const material = new PBRMaterial(`floor-finish:${key}`, scene);
+  material.albedoTexture = tile(texture, u, v);
+  material.roughness = planks ? 0.72 : 0.5;
+  material.metallic = 0;
+  material.maxSimultaneousLights = 6;
+  return material;
+}

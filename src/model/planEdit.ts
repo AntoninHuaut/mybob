@@ -1,10 +1,12 @@
+import * as v from 'valibot';
 import { pointInPolygon, wallLength } from './geometry';
 import { OPENING_CATALOGUE, retypeOpening, type OpeningType } from './openingCatalogue';
 import { editOpening, type OpeningMeasurements } from './openingEdit';
 import { deriveRooms, exteriorOutline } from './roomDerivation';
 import { checkJunctionOpening } from './roomPartition';
+import { RoomFloorFinishSchema } from './schema';
 import { stairAt } from './stairEdit';
-import type { Level, Opening, Point2, Room, Wall } from './types';
+import type { Level, Opening, Point2, Room, RoomFloorFinish, Wall } from './types';
 import { simplePolygon } from './validate';
 
 export type PlanSelection =
@@ -385,13 +387,16 @@ export function deleteWall(level: Level, id: string): Level {
   );
 }
 
-export function updateRoom(
-  level: Level,
-  id: string,
-  change: Partial<Pick<Room, 'name' | 'kind' | 'floorOffset'>>,
-): Level {
+/** `floorFinish: null` gives the room the house floor again. */
+export type RoomChange = Partial<Pick<Room, 'name' | 'kind' | 'floorOffset'>> & {
+  floorFinish?: RoomFloorFinish | null;
+};
+
+export function updateRoom(level: Level, id: string, change: RoomChange): Level {
   if (change.name !== undefined && !change.name.trim())
     throw new Error('Le nom de la pièce ne peut pas être vide.');
+  if (change.floorFinish && !v.is(RoomFloorFinishSchema, change.floorFinish))
+    throw new Error('Revêtement de sol invalide : lames ou carreaux de 5 à 300 cm.');
   if (change.floorOffset !== undefined && !(change.floorOffset >= -1 && change.floorOffset <= 0))
     throw new Error('Le sol de la pièce descend de 0 à 100 cm sous le niveau.');
   const name = change.name?.trim();
@@ -402,7 +407,8 @@ export function updateRoom(
       const room = { ...r, ...change, ...(name !== undefined ? { name } : {}) };
       // A floor back at the level's height is no offset at all.
       if (room.floorOffset === 0) delete room.floorOffset;
-      return room;
+      if (room.floorFinish === null) delete room.floorFinish;
+      return room as Room;
     }),
   };
 }
