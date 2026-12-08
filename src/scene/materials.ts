@@ -99,6 +99,24 @@ export function createMaterials(scene: Scene, finishes: HouseProject['finishes']
   frame.albedoColor = Color3.FromHexString(finishes.joineryColor ?? '#f3f2ec');
   frame.roughness = 0.42;
   frame.metallic = 0;
+  const joineries = new Map<string, PBRMaterial>();
+  const joinery = (color: string) => {
+    let material = joineries.get(color);
+    if (!material) {
+      material = frame.clone(`joinery:${color}`);
+      material.albedoColor = Color3.FromHexString(color);
+      joineries.set(color, material);
+    }
+    return material;
+  };
+  // Sandblasted glass: light passes, shapes do not.
+  const frosted = new PBRMaterial('frosted-glass', scene);
+  frosted.albedoColor = Color3.FromHexString('#e9eeeb');
+  frosted.alpha = 0.82;
+  frosted.roughness = 0.9;
+  frosted.metallic = 0;
+  frosted.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
+  frosted.backFaceCulling = false;
   const glass = new PBRMaterial('clear-glass', scene);
   glass.albedoColor = Color3.FromHexString('#bfd7d0');
   glass.alpha = 0.18;
@@ -148,6 +166,8 @@ export function createMaterials(scene: Scene, finishes: HouseProject['finishes']
     wood,
     concrete,
     frame,
+    joinery,
+    frosted,
     glass,
     metal,
     slab,

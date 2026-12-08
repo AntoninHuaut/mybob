@@ -531,6 +531,39 @@ export function updateOpening(
   };
 }
 
+/** `null` gives back the house joinery colour, or a plain leaf. */
+export interface OpeningFinish {
+  color?: string | null;
+  leafDesign?: Opening['leafDesign'] | null;
+}
+
+/** An opening's own joinery colour and leaf design, checked as on import. */
+export function setOpeningFinish(
+  level: Level,
+  wallId: string,
+  id: string,
+  change: OpeningFinish,
+): Level {
+  const wall = findWall(level, wallId);
+  const source = wall.openings?.find((o) => o.id === id);
+  if (!source) throw new Error('Cette ouverture n’existe plus.');
+  if (change.color && !/^#[0-9a-fA-F]{6}$/.test(change.color))
+    throw new Error('La couleur d’une menuiserie doit être #rrggbb.');
+  if (change.leafDesign && (source.kind !== 'door' || source.glazed))
+    throw new Error('Seule une porte pleine peut avoir un modèle de vantail.');
+  const opening: Opening = { ...source };
+  if (change.color === null) delete opening.color;
+  else if (change.color !== undefined) opening.color = change.color;
+  if (change.leafDesign === null) delete opening.leafDesign;
+  else if (change.leafDesign !== undefined) opening.leafDesign = change.leafDesign;
+  return {
+    ...level,
+    walls: level.walls.map((w) =>
+      w.id === wallId ? { ...w, openings: w.openings!.map((o) => (o.id === id ? opening : o)) } : w,
+    ),
+  };
+}
+
 /** Turns an opening into another catalogue type, in place (`retypeOpening`). */
 export function setOpeningType(level: Level, wallId: string, id: string, type: OpeningType): Level {
   const wall = findWall(level, wallId);

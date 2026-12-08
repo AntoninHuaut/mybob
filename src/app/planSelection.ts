@@ -33,6 +33,7 @@ import {
   setWallThickness,
   splitWall,
   updateOpening,
+  setOpeningFinish,
   updateRoom,
   type OpeningPlacement,
   type PlanSelection,
@@ -295,6 +296,8 @@ export function wirePlanSelection() {
       ),
     onRoom: (id, change) => edit((level) => updateRoom(level, id, change)),
     onOpening: (wallId, id, change) => edit((level) => updateOpening(level, wallId, id, change)),
+    onOpeningFinish: (wallId, id, change) =>
+      edit((level) => setOpeningFinish(level, wallId, id, change)),
     onType: (wallId, id, type) => edit((level) => setOpeningType(level, wallId, id, type)),
     onDelete: removeSelection,
     onHatch: (index, change) => edit((level) => resizeHatch(level, index, change)),

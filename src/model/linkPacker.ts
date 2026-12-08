@@ -11,6 +11,7 @@ import type {
 import {
   BOUNDARY_KINDS,
   FENCE_INFILLS,
+  LEAF_DESIGNS,
   MAX_CEILING_SLOPES,
   OPENING_KINDS,
   ROOM_KINDS,
@@ -369,6 +370,8 @@ export function packShareDocument(document: ShareDocument): Uint8Array {
         packer.tri(opening.exterior);
         packer.tri(opening.glazed);
         packer.u(opening.leaves === undefined ? 0 : opening.leaves);
+        packer.optColor(opening.color);
+        packer.optOneOf(LEAF_DESIGNS, opening.leafDesign);
       }
     }
     packer.u(level.rooms.length);
@@ -756,6 +759,10 @@ export function unpackShareDocument(data: Uint8Array): ShareDocument {
         if (leaves > 2) throw new LinkPackError('Lien illisible.');
         if (glazed !== undefined) read.glazed = glazed;
         if (leaves !== 0) read.leaves = leaves as 1 | 2;
+        const color = reader.optColor();
+        if (color !== undefined) read.color = color;
+        const leafDesign = reader.optOneOf(LEAF_DESIGNS);
+        if (leafDesign !== undefined) read.leafDesign = leafDesign;
         openings.push(read);
       }
       if (openings.length) wall.openings = openings;

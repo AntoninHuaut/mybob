@@ -70,6 +70,7 @@ function setup(t: TestContext) {
     onWall: record('wall'),
     onRoom: record('room'),
     onOpening: record('opening'),
+    onOpeningFinish: record('opening-finish'),
     onDelete: record('delete'),
     onSplit: record('split'),
     onType: record('type'),
@@ -324,4 +325,26 @@ test('a room’s area lines follow its type and ceiling without replacing its fi
   show('garage', true);
   assert.deepEqual(lines(), ['Surface au sol 4,50 m²']);
   assert.equal(field('kind'), select, 'the focused select is never replaced');
+});
+
+test('an opening takes its own colour and a door its leaf design, or the house’s back', (t) => {
+  const { root, inspector, calls, change, field } = setup(t);
+  const reset = () => root.querySelector('[data-action="opening-color-reset"]');
+  inspector.show(level, { kind: 'opening', wallId: 'wall-5', id: 'door' });
+  assert.equal(field('leafDesign').value, '');
+  assert.equal(reset(), null);
+  change('leafDesign', 'grooves');
+  change('openingColor', '#263038');
+  const painted = structuredClone(level);
+  Object.assign(painted.walls[0].openings![0], { color: '#263038', leafDesign: 'grooves' });
+  inspector.show(painted, { kind: 'opening', wallId: 'wall-5', id: 'door' });
+  assert.equal(field('openingColor').value, '#263038');
+  (reset() as unknown as HTMLButtonElement).click();
+  change('leafDesign', '');
+  assert.deepEqual(calls, [
+    ['opening-finish', 'wall-5', 'door', { leafDesign: 'grooves' }],
+    ['opening-finish', 'wall-5', 'door', { color: '#263038' }],
+    ['opening-finish', 'wall-5', 'door', { color: null }],
+    ['opening-finish', 'wall-5', 'door', { leafDesign: null }],
+  ]);
 });

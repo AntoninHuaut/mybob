@@ -99,6 +99,9 @@ export function retypeOpening(opening: Opening, type: OpeningType): Opening {
     ...(sameKind ? { height: opening.height } : {}),
   };
   if (opening.exterior !== undefined) next.exterior = opening.exterior;
+  if (opening.color !== undefined) next.color = opening.color;
+  if (opening.leafDesign !== undefined && next.kind === 'door' && !next.glazed)
+    next.leafDesign = opening.leafDesign;
   if (sameKind && template.sill !== undefined && opening.sill !== undefined)
     next.sill = opening.sill;
   if (template.kind === 'door' && opening.kind === 'door' && opening.swing !== undefined)

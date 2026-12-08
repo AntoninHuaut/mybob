@@ -35,6 +35,8 @@ export const TURN_AT = ['bottom', 'middle', 'top'] as const;
 export const SURFACE_KINDS = ['gravel', 'path', 'terrace', 'lawn'] as const;
 export const BOUNDARY_KINDS = ['wall', 'fence', 'hedge', 'gate'] as const;
 export const FENCE_INFILLS = ['mesh', 'slats'] as const;
+/** A solid door's face: three vertical grooves, one groove curving to the top, a frosted strip. */
+export const LEAF_DESIGNS = ['grooves', 'arc', 'glazed-strip'] as const;
 
 /** `passage`: a bay with a casing and no leaf. */
 export const OpeningSchema = v.object({
@@ -51,6 +53,10 @@ export const OpeningSchema = v.object({
   glazed: v.optional(v.boolean()),
   /** A `door` that hangs one leaf per jamb, meeting at the middle stile. */
   leaves: v.optional(v.picklist([1, 2])),
+  /** Frame and leaf colour of this opening, both faces, instead of `finishes.joineryColor`. */
+  color: v.optional(color),
+  /** The face of a solid (not glazed) `door` leaf; plain when absent. */
+  leafDesign: v.optional(v.picklist(LEAF_DESIGNS)),
 });
 export const WallShapeSchema = v.object({
   id: text,

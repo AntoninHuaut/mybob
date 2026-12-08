@@ -369,6 +369,15 @@ export function validateProject(
         if (!matches(OpeningSchema.entries.hinge, o.hinge)) fail(`Charnière invalide : ${o.id}`);
         if (!matches(OpeningSchema.entries.swing, o.swing))
           fail(`Sens de porte invalide : ${o.id}`);
+        if (!matches(OpeningSchema.entries.color, o.color))
+          fail(`La couleur d’une menuiserie doit être #rrggbb : ${o.id}`);
+        if (
+          o.leafDesign !== undefined &&
+          (!matches(OpeningSchema.entries.leafDesign, o.leafDesign) ||
+            o.kind !== 'door' ||
+            o.glazed)
+        )
+          fail(`Seule une porte pleine peut avoir un modèle de vantail : ${o.id}`);
       }
       let previousEnd = 0;
       for (const o of [...openings].sort((a, b) => a.offset - b.offset)) {

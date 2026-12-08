@@ -115,3 +115,48 @@ test('a window’s and a bay’s hinge survive export, import and a share link',
       ['end', 'end'],
     );
 });
+
+test('a door’s colour and leaf design survive export, import, a share link and a retype', () => {
+  const project = emptyHouse('portes');
+  project.levels[0] = addWallChain(
+    project.levels[0],
+    [
+      [1, 1],
+      [7, 1],
+      [7, 5],
+      [1, 5],
+    ],
+    true,
+    0.2,
+  );
+  const front: Opening = {
+    id: 'p',
+    kind: 'door',
+    offset: 1,
+    width: 0.9,
+    height: 2.15,
+    color: '#263038',
+    leafDesign: 'glazed-strip',
+  };
+  project.levels[0].walls[0].openings = [front];
+  const exported = validateProject(JSON.parse(JSON.stringify(project)));
+  const linked = validateProject(unpackShareDocument(packShareDocument(project)));
+  for (const read of [exported, linked]) {
+    const door = read.levels[0].walls[0].openings![0];
+    assert.equal(door.color, '#263038');
+    assert.equal(door.leafDesign, 'glazed-strip');
+  }
+  const window = retypeOpening(front, 'window');
+  assert.equal(window.color, '#263038', 'the colour follows a retype');
+  assert.equal(window.leafDesign, undefined, 'a design belongs to a solid door');
+  assert.equal(retypeOpening(front, 'door').leafDesign, 'glazed-strip');
+  for (const bad of [
+    { ...front, leafDesign: 'stars' },
+    { ...front, color: 'blue' },
+    { ...front, glazed: true },
+    { ...front, kind: 'window', height: 1.2, sill: 0.9 },
+  ]) {
+    project.levels[0].walls[0].openings = [bad as Opening];
+    assert.throws(() => validateProject(JSON.parse(JSON.stringify(project))), /porte|couleur/i);
+  }
+});

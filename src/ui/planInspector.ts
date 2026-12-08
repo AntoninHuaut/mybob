@@ -10,7 +10,7 @@ import type { Finishes, LevelChange } from '../model/levelEdit';
 import { DEFAULT_PLASTER_COLOR } from '../model/paint';
 import type { OpeningMeasurements } from '../model/openingEdit';
 import { DEFAULT_QUARTER_TURN, type StairChange } from '../model/stairEdit';
-import type { PlanSelection } from '../model/planEdit';
+import type { OpeningFinish, PlanSelection } from '../model/planEdit';
 import { stairWalkLength } from '../model/stairGeometry';
 import type { Level, Opening, Point2, QuarterTurn, Room, Wall } from '../model/types';
 import { area, escapeHtml } from './format';
@@ -25,6 +25,7 @@ export interface PlanInspectorHost {
   onRoom(id: string, change: Partial<Pick<Room, 'name' | 'kind' | 'floorOffset'>>): void;
   onFinishes(change: Partial<Finishes>): void;
   onOpening(wallId: string, id: string, change: Partial<OpeningMeasurements>): void;
+  onOpeningFinish(wallId: string, id: string, change: OpeningFinish): void;
   /** Turns the opening into another catalogue type. */
   onType(wallId: string, id: string, type: OpeningType): void;
   onDelete(): void;
@@ -106,6 +107,15 @@ const cmField = (name: string, label: string, metres: number, min = 0) =>
   `<label>${label}<span class="plan-inspector-unit"><input name="${name}" class="input" type="number" min="${min}" step="1" value="${centimetres(metres)}"><span>cm</span></span></label>`;
 const colorField = (name: string, label: string, value: string) =>
   `<label>${label}<input name="${name}" type="color" value="${value}"></label>`;
+type LeafDesign = NonNullable<Opening['leafDesign']>;
+const LEAF_DESIGN_OPTIONS: [string, string][] = [
+  ['', 'Lisse'],
+  ['grooves', 'Rainures verticales'],
+  ['arc', 'Rainure en arc'],
+  ['glazed-strip', 'Oculus vertical dépoli'],
+];
+/** The joinery colour a house has without `finishes.joineryColor`. */
+const HOUSE_JOINERY_COLOR = '#f3f2ec';
 const options = (entries: [string, string][], current: string) =>
   entries
     .map(
@@ -162,7 +172,10 @@ export class PlanInspector {
         } else if (action.dataset.action === 'add-level') host.onAddLevel();
         else if (action.dataset.action === 'add-basement') host.onAddBasement?.();
         else if (action.dataset.action === 'delete-level') host.onDeleteLevel();
-        else this.flip(action.dataset.action);
+        else if (action.dataset.action === 'opening-color-reset') {
+          if (this.selection?.kind === 'opening')
+            host.onOpeningFinish(this.selection.wallId, this.selection.id, { color: null });
+        } else this.flip(action.dataset.action);
       } catch (failure) {
         if (error) error.textContent = userMessage(failure, 'Modification impossible.');
       }
@@ -218,7 +231,7 @@ export class PlanInspector {
     const key =
       JSON.stringify(selection) +
       (target.kind === 'opening'
-        ? `:${openingType(target.opening)}:${target.opening.leaves ?? 1}`
+        ? `:${openingType(target.opening)}:${target.opening.leaves ?? 1}:${!!target.opening.color}`
         : target.kind === 'wall'
           ? `:${!!target.wall.exterior}`
           : target.kind === 'stair'
@@ -338,6 +351,13 @@ export class PlanInspector {
         cmField('height', 'Hauteur', opening.height) +
         (opening.kind === 'window' || opening.kind === 'sliding'
           ? cmField('sill', 'Hauteur d’allège', opening.sill ?? 0)
+          : '') +
+        colorField('openingColor', 'Couleur', opening.color ?? HOUSE_JOINERY_COLOR) +
+        (opening.color
+          ? `<button type="button" class="btn text-button" data-variant="ghost" data-size="sm" data-action="opening-color-reset">Couleur de la maison</button>`
+          : '') +
+        (opening.kind === 'door' && !opening.glazed
+          ? `<label>Modèle<select name="leafDesign" class="select" data-size="sm">${options(LEAF_DESIGN_OPTIONS, opening.leafDesign ?? '')}</select></label>`
           : '') +
         sideButtons(opening) +
         `<label>Mesurer depuis<select name="reference" class="select" data-size="sm">${options(
@@ -496,6 +516,21 @@ export class PlanInspector {
           this.host.onOpening(selection.wallId, selection.id, {
             leaves: field.value === '2' ? 2 : 1,
           });
+      } catch (failure) {
+        this.refresh(target, true);
+        error.textContent = userMessage(failure, 'Modification impossible.');
+      }
+      return;
+    }
+    if (selection.kind === 'opening' && (name === 'openingColor' || name === 'leafDesign')) {
+      try {
+        this.host.onOpeningFinish(
+          selection.wallId,
+          selection.id,
+          name === 'openingColor'
+            ? { color: field.value }
+            : { leafDesign: field.value === '' ? null : (field.value as LeafDesign) },
+        );
       } catch (failure) {
         this.refresh(target, true);
         error.textContent = userMessage(failure, 'Modification impossible.');
