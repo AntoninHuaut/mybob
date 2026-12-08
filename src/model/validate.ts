@@ -44,6 +44,7 @@ import {
   resolveRoofWindow,
   wallLength,
 } from './geometry';
+import { hasGlass } from './openingCatalogue';
 import { isFacePaint } from './paint';
 import { roomWithViewpoint } from './roomViewpoint';
 import { minStairSteps, stairLayout } from './stairGeometry';
@@ -379,6 +380,8 @@ export function validateProject(
             o.glazed)
         )
           fail(`Seule une porte pleine peut avoir un modèle de vantail : ${o.id}`);
+        if (o.frosted !== undefined && (o.frosted !== true || !hasGlass(o)))
+          fail(`Seul un vitrage peut être dépoli : ${o.id}`);
       }
       let previousEnd = 0;
       for (const o of [...openings].sort((a, b) => a.offset - b.offset)) {

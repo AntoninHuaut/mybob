@@ -373,6 +373,7 @@ export function packShareDocument(document: ShareDocument): Uint8Array {
         packer.u(opening.leaves === undefined ? 0 : opening.leaves);
         packer.optColor(opening.color);
         packer.optOneOf(LEAF_DESIGNS, opening.leafDesign);
+        packer.b(opening.frosted === true);
       }
     }
     packer.u(level.rooms.length);
@@ -780,6 +781,7 @@ export function unpackShareDocument(data: Uint8Array): ShareDocument {
         if (color !== undefined) read.color = color;
         const leafDesign = reader.optOneOf(LEAF_DESIGNS);
         if (leafDesign !== undefined) read.leafDesign = leafDesign;
+        if (reader.b()) read.frosted = true;
         openings.push(read);
       }
       if (openings.length) wall.openings = openings;

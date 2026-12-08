@@ -1,6 +1,6 @@
 import * as v from 'valibot';
 import { pointInPolygon, wallLength } from './geometry';
-import { OPENING_CATALOGUE, retypeOpening, type OpeningType } from './openingCatalogue';
+import { hasGlass, OPENING_CATALOGUE, retypeOpening, type OpeningType } from './openingCatalogue';
 import { editOpening, type OpeningMeasurements } from './openingEdit';
 import { deriveRooms, exteriorOutline } from './roomDerivation';
 import { checkJunctionOpening } from './roomPartition';
@@ -569,10 +569,11 @@ export function updateOpening(
   };
 }
 
-/** `null` gives back the house joinery colour, or a plain leaf. */
+/** `null` gives back the house joinery colour, or a plain leaf; `false` clears the panes. */
 export interface OpeningFinish {
   color?: string | null;
   leafDesign?: Opening['leafDesign'] | null;
+  frosted?: boolean;
 }
 
 /** An opening's own joinery colour and leaf design, checked as on import. */
@@ -589,11 +590,14 @@ export function setOpeningFinish(
     throw new Error('La couleur d’une menuiserie doit être #rrggbb.');
   if (change.leafDesign && (source.kind !== 'door' || source.glazed))
     throw new Error('Seule une porte pleine peut avoir un modèle de vantail.');
+  if (change.frosted && !hasGlass(source)) throw new Error('Seul un vitrage peut être dépoli.');
   const opening: Opening = { ...source };
   if (change.color === null) delete opening.color;
   else if (change.color !== undefined) opening.color = change.color;
   if (change.leafDesign === null) delete opening.leafDesign;
   else if (change.leafDesign !== undefined) opening.leafDesign = change.leafDesign;
+  if (change.frosted) opening.frosted = true;
+  else if (change.frosted === false) delete opening.frosted;
   return {
     ...level,
     walls: level.walls.map((w) =>

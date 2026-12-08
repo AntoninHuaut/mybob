@@ -17,6 +17,15 @@ interface CatalogueEntry {
   template: Template;
 }
 
+/** Whether the opening has panes: a window, a glazed door, or a bay on the outside. */
+export function hasGlass(opening: Opening): boolean {
+  return (
+    opening.kind === 'window' ||
+    (opening.kind === 'door' && opening.glazed === true) ||
+    (opening.kind === 'sliding' && opening.exterior === true)
+  );
+}
+
 export const OPENING_CATALOGUE: Record<OpeningType, CatalogueEntry> = {
   door: {
     label: 'Porte',
@@ -102,6 +111,7 @@ export function retypeOpening(opening: Opening, type: OpeningType): Opening {
   if (opening.color !== undefined) next.color = opening.color;
   if (opening.leafDesign !== undefined && next.kind === 'door' && !next.glazed)
     next.leafDesign = opening.leafDesign;
+  if (opening.frosted && hasGlass(next)) next.frosted = true;
   if (sameKind && template.sill !== undefined && opening.sill !== undefined)
     next.sill = opening.sill;
   if (template.kind === 'door' && opening.kind === 'door' && opening.swing !== undefined)

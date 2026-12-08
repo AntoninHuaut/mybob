@@ -88,7 +88,11 @@ function setup(t: TestContext) {
     field(name).dispatchEvent(new window.Event('input', { bubbles: true }) as unknown as Event);
     field(name).dispatchEvent(new window.Event('change', { bubbles: true }) as unknown as Event);
   };
-  return { root, inspector, calls, field, change, failWith: (m?: string) => (fail = m) };
+  const check = (name: string, checked: boolean) => {
+    field(name).checked = checked;
+    field(name).dispatchEvent(new window.Event('change', { bubbles: true }) as unknown as Event);
+  };
+  return { root, inspector, calls, field, change, check, failWith: (m?: string) => (fail = m) };
 }
 
 test('a wall shows its exact values and commits one edit per changed field', (t) => {
@@ -325,6 +329,18 @@ test('a room’s area lines follow its type and ceiling without replacing its fi
   show('garage', true);
   assert.deepEqual(lines(), ['Surface au sol 4,50 m²']);
   assert.equal(field('kind'), select, 'the focused select is never replaced');
+});
+
+test('a glazed opening can be frosted, a solid door cannot', (t) => {
+  const { inspector, calls, field, check } = setup(t);
+  inspector.show(level, { kind: 'opening', wallId: 'wall-5', id: 'door' });
+  assert.equal(field('frosted'), null);
+  const glazed = structuredClone(level);
+  glazed.walls[0].openings![0].glazed = true;
+  inspector.show(glazed, { kind: 'opening', wallId: 'wall-5', id: 'door' });
+  assert.equal(field('frosted').checked, false);
+  check('frosted', true);
+  assert.deepEqual(calls, [['opening-finish', 'wall-5', 'door', { frosted: true }]]);
 });
 
 test('an opening takes its own colour and a door its leaf design, or the house’s back', (t) => {
