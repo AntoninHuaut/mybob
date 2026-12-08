@@ -702,6 +702,20 @@ export class HouseViewer {
     if (frame) this.onRendered?.(frame);
   }
 
+  /**
+   * Freezes the orbit camera for a drag and returns the release: it gives the camera back
+   * unless the visit has taken over meanwhile, and does nothing when called twice.
+   */
+  beginGesture(): () => void {
+    this.orbit.detachControl();
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      if (this.currentMode !== 'walk') this.orbit.attachControl(this.canvas, true);
+    };
+  }
+
   setMode(mode: ViewMode, exterior = false, destination?: Point2): boolean {
     if (!this.scene || this.canChangeMode?.(mode) === false) return false;
     if (this.immersive && mode === 'walk') return true;

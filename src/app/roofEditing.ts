@@ -49,6 +49,11 @@ let active = false;
 let selected: string | undefined;
 let place: RoofPlace = 'window';
 let pressed: [number, number] | undefined;
+let releaseCamera: (() => void) | undefined;
+function grabCamera() {
+  releaseCamera?.();
+  releaseCamera = app.viewer.beginGesture();
+}
 let drag: { id: string; origin: Point2; to?: Point2 } | undefined;
 let inspector: RoofInspector | undefined;
 
@@ -182,7 +187,7 @@ export function roofPointer(type: PlanPointerKind, at: Point2, event: PointerEve
     const hit = pressed && itemAt(project, at);
     if (!hit || hit.id !== selected) return false;
     drag = { id: hit.id, origin: at };
-    app.viewer.orbit.detachControl();
+    grabCamera();
     return true;
   }
   const from = pressed;
@@ -190,7 +195,8 @@ export function roofPointer(type: PlanPointerKind, at: Point2, event: PointerEve
   if (drag) {
     const { id, to } = drag;
     drag = undefined;
-    app.viewer.orbit.attachControl(app.viewer.canvas, true);
+    releaseCamera?.();
+    releaseCamera = undefined;
     const window = findRoofWindow(project, id);
     if (to && Math.hypot(to[0], to[1]) > 1e-9)
       try {

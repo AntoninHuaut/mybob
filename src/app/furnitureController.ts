@@ -6,37 +6,30 @@ import { FurnitureLayer, type FurnitureOverlays } from '../furniture/layer';
 import type { FurnitureViewState } from '../furniture/viewState';
 import { FurniturePanel } from '../furniture/panel';
 import { STALE_MESSAGE } from '../furniture/variants';
+import {
+  FurnitureSession,
+  FurnitureSessions,
+  MemoryLayoutStore,
+  sessionKey,
+  type Result,
+} from '../furniture/session';
+import { variantLayoutStore } from './layoutStore';
 import { VariantsPanel } from '../ui/variantsPanel';
 import { ArrangementPanel } from '../ui/arrangementPanel';
 import { FurnitureClipboard } from '../furniture/clipboard';
 import { chairsAroundTable } from '../furniture/categories/tables/chairs';
 import { offersAction } from '../furniture/categories/models';
 import { snapDraggedFurniture, defaultSnapSettings } from '../furniture/arrangement';
-import {
-  FurnitureHistory,
-  sameShape,
-  type FurnitureItem,
-  type FurnitureSection,
-} from '../furniture/model';
+import { FurnitureHistory, type FurnitureItem, type FurnitureSection } from '../furniture/model';
 import { checkFurniture } from '../furniture/checks';
-import {
-  findFurniturePlacement,
-  getBuildingPlacementIssues,
-  placementLevel,
-} from '../furniture/placement';
+import { placementLevel } from '../furniture/placement';
 import {
   flipAgainstPartition,
   moveFurnitureBetweenLevels,
   moveFurnitureToRoom,
   partitionBehind,
 } from '../furniture/roomMove';
-import {
-  applyFurnitureTransform,
-  constrainGroupDrag,
-  linkFurniture,
-  removeFurnitureItem,
-  unlinkFurniture,
-} from '../furniture/groups';
+import { constrainGroupDrag } from '../furniture/groups';
 import { closeDialog, el, openDialog, pauseForDialog, toast } from './dom';
 import { setDisabled, setHidden, setText, setTitle } from '../ui/domWrites';
 import { app, READ_ONLY_TOAST } from './state';
@@ -46,14 +39,16 @@ import { scheduleLinkHashUpdate } from './shareLinkSync';
 import { planSelectionKey } from './planSelection';
 
 /*
- * The furniture of the displayed level: its undo history, selection, scene layer and panels.
- * Every change goes through `commitFurniture`, which checks the building constraints, records
- * the history step and saves the variant.
+ * The furniture of the displayed level: wires its `FurnitureSession` (items, Sections, history,
+ * saving) to the selection, scene layer and panels, and turns refusals into toasts.
  */
 
-let furnitureHistory = new FurnitureHistory();
+// Before the first mount the session holds nothing and writes nowhere.
+let session = new FurnitureSession(new FurnitureHistory(), new MemoryLayoutStore(), () =>
+  furnitureLevel(),
+);
+const sessions = new FurnitureSessions();
 const furnitureClipboard = new FurnitureClipboard();
-const furnitureHistories = new Map<string, FurnitureHistory>();
 let variantsPanel: VariantsPanel | undefined;
 let arrangementPanel: ArrangementPanel | undefined;
 let arrangedIds: string[] = [];
@@ -66,6 +61,7 @@ let furnitureContextItem: FurnitureItem | undefined;
 let furnitureContextMembers: FurnitureItem[] = [];
 let previewFurniture: FurnitureItem[] | undefined;
 let draggingFurniture = false;
+let endGesture: (() => void) | undefined;
 let overlays: FurnitureOverlays = { distances: true, clearances: false, openings: false };
 
 /** The displayed level as the furniture rules read it: the ground floor reaches the plot. */
@@ -73,12 +69,12 @@ const furnitureLevel = () => placementLevel(app.current, app.viewer.level);
 
 /** The arrangement on screen, including an uncommitted drag preview. */
 export function currentFurniture() {
-  return previewFurniture ?? furnitureHistory.items;
+  return previewFurniture ?? session.items;
 }
 
 /** The committed arrangement of the displayed level: what is saved, exported and linked. */
 export function committedFurniture() {
-  return furnitureHistory.items;
+  return session.items;
 }
 
 export function setFurnitureView(state: FurnitureViewState) {
@@ -110,22 +106,6 @@ export function setLayoutStatus(
   status.classList.toggle('unsaved', unsaved);
 }
 
-function persistFurniture() {
-  try {
-    app.layoutSession.save(
-      app.current.id,
-      app.viewer.level.id,
-      furnitureHistory.items,
-      furnitureHistory.sections,
-    );
-    refreshLayoutStatus();
-    scheduleLinkHashUpdate();
-  } catch (error) {
-    setLayoutStatus('Aménagement non sauvegardé · exportez le projet', true);
-    toast(userMessage(error, 'Sauvegarde indisponible.'));
-  }
-}
-
 function refreshLayoutStatus() {
   if (app.readOnlyLink) {
     setLayoutStatus(
@@ -143,21 +123,22 @@ function refreshLayoutStatus() {
   );
 }
 
-function syncFurniture(save = true) {
+function syncFurniture() {
   previewFurniture = undefined;
-  if (!furnitureHistory.items.some((item) => item.id === selectedFurnitureId))
+  if (!session.items.some((item) => item.id === selectedFurnitureId))
     selectedFurnitureId = undefined;
-  furnitureLayer?.setItems(furnitureHistory.items);
+  furnitureLayer?.setItems(session.items);
   furnitureLayer?.select(selectedFurnitureId);
-  furnitureContextItem = furnitureHistory.items.find((item) => item.id === selectedFurnitureId);
+  furnitureContextItem = session.items.find((item) => item.id === selectedFurnitureId);
   furnitureContextMembers = furnitureContextItem?.groupId
-    ? furnitureHistory.items.filter((item) => item.groupId === furnitureContextItem!.groupId)
+    ? session.items.filter((item) => item.groupId === furnitureContextItem!.groupId)
     : [];
   furniturePanel?.render();
-  el('#furniture-tab-count').textContent = String(furnitureHistory.items.length);
-  arrangedIds = arrangedIds.filter((id) => furnitureHistory.items.some((item) => item.id === id));
+  el('#furniture-tab-count').textContent = String(session.items.length);
+  arrangedIds = arrangedIds.filter((id) => session.items.some((item) => item.id === id));
   arrangementPanel?.render();
-  if (save) persistFurniture();
+  refreshLayoutStatus();
+  scheduleLinkHashUpdate();
 }
 
 /** Another tab has written this project: no more changes here, popup draft included. */
@@ -167,66 +148,33 @@ function furnitureStale(): boolean {
   return true;
 }
 
+/** Turns a session result into a toast, and puts the screen back on the committed layout. */
+function report(result: Result): boolean {
+  if (result.ok) {
+    if (result.warning) toast(result.warning);
+    return true;
+  }
+  previewFurniture = undefined;
+  furnitureLayer?.setItems(session.items);
+  furniturePanel?.render();
+  toast(result.message);
+  return false;
+}
+
 function undoFurniture() {
-  if (!furnitureStale() && furnitureHistory.undo()) syncFurniture();
+  if (session.canUndo) report(session.undo());
 }
 
 function redoFurniture() {
-  if (!furnitureStale() && furnitureHistory.redo()) syncFurniture();
+  if (session.canRedo) report(session.redo());
 }
 
-function commitFurniture(
-  items: FurnitureItem[],
-  sections: FurnitureSection[] = furnitureHistory.sections,
-): boolean {
-  if (furnitureStale()) {
-    previewFurniture = undefined;
-    furnitureLayer?.setItems(furnitureHistory.items);
-    furniturePanel?.render();
-    return false;
-  }
-  if (app.readOnlyLink) {
-    previewFurniture = undefined;
-    furnitureLayer?.setItems(furnitureHistory.items);
-    furniturePanel?.render();
-    toast(READ_ONLY_TOAST);
-    return false;
-  }
-  try {
-    // An unreadable saved book must be restored by import before editing an empty fallback.
-    app.layoutSession.active(app.current.id);
-    const previousItems = new Map(furnitureHistory.items.map((item) => [item.id, item]));
-    for (const item of items) {
-      const previous = previousItems.get(item.id);
-      const geometryChanged =
-        !previous ||
-        !sameShape(previous, item) ||
-        previous.rotation !== item.rotation ||
-        previous.position[0] !== item.position[0] ||
-        previous.position[1] !== item.position[1];
-      if (!geometryChanged) continue;
-      const issue = getBuildingPlacementIssues(item, furnitureLevel())[0];
-      if (issue) throw new Error(`Placement impossible : ${issue.message}`);
-    }
-    furnitureHistory.commit(items, sections);
-  } catch (error) {
-    previewFurniture = undefined;
-    furnitureLayer?.setItems(furnitureHistory.items);
-    furniturePanel?.render();
-    toast(userMessage(error, 'Modification invalide.'));
-    return false;
-  }
-  syncFurniture();
-  return true;
+function commitFurniture(items: FurnitureItem[], sections?: FurnitureSection[]): boolean {
+  return report(session.commit(items, sections));
 }
 
 function updateFurniture(item: FurnitureItem) {
-  try {
-    return commitFurniture(applyFurnitureTransform(currentFurniture(), item));
-  } catch (error) {
-    toast(userMessage(error, 'Déplacement de l’ensemble impossible.'));
-    return false;
-  }
+  return report(session.update(item));
 }
 
 function rotateSelectedFurniture(degrees: number) {
@@ -236,51 +184,13 @@ function rotateSelectedFurniture(degrees: number) {
 }
 
 function duplicateFurniture(id: string) {
-  const items = currentFurniture();
-  if (!items.some((candidate) => candidate.id === id)) return;
-  const clipboard = new FurnitureClipboard();
-  clipboard.copyGroup(items, id);
-  const copies = clipboard.pasteGroup();
-  if (copies) placeFurnitureCopies(copies);
+  const result = session.duplicate(id);
+  if (report(result) && result.ok && result.ids) selectFurniture(result.ids[0]);
 }
 
 function placeFurnitureCopies(copies: FurnitureItem[]) {
-  const anchor = copies[0];
-  const level = furnitureLevel();
-  const room = level.rooms.find((r) => pointInPolygon(anchor.position, r.polygon));
-  const shifted = (placedAnchor: FurnitureItem, member: FurnitureItem): FurnitureItem => ({
-    ...member,
-    position: [
-      member.position[0] + placedAnchor.position[0] - anchor.position[0],
-      member.position[1] + placedAnchor.position[1] - anchor.position[1],
-    ],
-  });
-  const setFits = (placedAnchor: FurnitureItem) =>
-    copies.every(
-      (member) => !getBuildingPlacementIssues(shifted(placedAnchor, member), level).length,
-    );
-  const placed = findFurniturePlacement(
-    { ...anchor, position: [anchor.position[0] + 0.2, anchor.position[1] + 0.2] },
-    level,
-    currentFurniture(),
-    room,
-    copies.length > 1 ? setFits : undefined,
-  );
-  if (!placed) {
-    toast(
-      copies.length > 1
-        ? 'Pas de place libre pour copier tout l’ensemble dans cette pièce.'
-        : 'Pas de place libre pour la copie dans cette pièce.',
-    );
-    return;
-  }
-  const validSections = new Set(furnitureHistory.sections.map((section) => section.id));
-  const placedAll = copies.map((member) => {
-    const next = shifted(placed, member);
-    if (next.sectionId && !validSections.has(next.sectionId)) delete next.sectionId;
-    return next;
-  });
-  if (commitFurniture([...currentFurniture(), ...placedAll])) selectFurniture(placedAll[0].id);
+  const result = session.placeCopies(copies);
+  if (report(result) && result.ok && result.ids) selectFurniture(result.ids[0]);
 }
 
 /** « Déplacer vers… »: moves a piece (and its linked group) into another room or level. */
@@ -361,7 +271,7 @@ function openMoveToRoom(id: string) {
       destPlacement,
       id,
       targetRoomId,
-      furnitureHistory.sections,
+      session.sections,
       destSections,
     );
     if (!result.ok) {
@@ -370,12 +280,12 @@ function openMoveToRoom(id: string) {
     }
     try {
       app.layoutSession.save(app.current.id, destLevel.id, result.targetItems, destSections);
-      const destKey = JSON.stringify([
+      const destKey = sessionKey(
         app.current.id,
         app.layoutSession.active(app.current.id).id,
         destLevel.id,
-      ]);
-      furnitureHistories.delete(destKey);
+      );
+      sessions.drop(destKey);
     } catch (error) {
       el('#move-room-status').textContent = userMessage(error, 'Sauvegarde indisponible.');
       return;
@@ -462,8 +372,8 @@ export function updateFurnitureContext() {
   toolbar
     .querySelectorAll<HTMLButtonElement>('[data-rotate-selected]')
     .forEach((button) => setDisabled(button, groupLocked));
-  setDisabled(el<HTMLButtonElement>('#undo-selected-furniture'), !furnitureHistory.canUndo);
-  setDisabled(el<HTMLButtonElement>('#redo-selected-furniture'), !furnitureHistory.canRedo);
+  setDisabled(el<HTMLButtonElement>('#undo-selected-furniture'), !session.canUndo);
+  setDisabled(el<HTMLButtonElement>('#redo-selected-furniture'), !session.canRedo);
   setHidden(el('#table-chairs'), !offersAction(item.kind, 'table-chairs'));
   setDisabled(el<HTMLButtonElement>('#move-selected-furniture'), groupLocked);
   const delBtn = el<HTMLButtonElement>('#delete-selected-furniture');
@@ -524,18 +434,15 @@ export function mountFurniture() {
     restoreError = true;
     toast(userMessage(error, 'Aménagement illisible.'));
   }
-  const historyKey = JSON.stringify([
-    current.id,
-    restoreError ? '' : layoutSession.active(current.id).id,
-    viewer.level.id,
-  ]);
-  furnitureHistory = furnitureHistories.get(historyKey) ?? new FurnitureHistory(items, sections);
-  if (
-    JSON.stringify(furnitureHistory.items) !== JSON.stringify(items) ||
-    JSON.stringify(furnitureHistory.sections) !== JSON.stringify(sections)
-  )
-    furnitureHistory.reset(items, sections);
-  if (!restoreError) furnitureHistories.set(historyKey, furnitureHistory);
+  session = sessions.open(
+    restoreError
+      ? undefined
+      : sessionKey(current.id, layoutSession.active(current.id).id, viewer.level.id),
+    { items, sections },
+    variantLayoutStore(current.id, viewer.level.id),
+    furnitureLevel,
+  );
+  session.onChange(syncFurniture);
   arrangedIds = [];
   selectedFurnitureId = undefined;
   previewFurniture = undefined;
@@ -556,8 +463,8 @@ export function mountFurniture() {
     snapDraggedFurniture(item, furnitureLevel(), candidates, snapSettings, !magnetSuspended);
   furnitureLayer.onDragState = (dragging) => {
     draggingFurniture = dragging;
-    if (dragging) app.viewer.orbit.detachControl();
-    else if (app.viewer.mode !== 'walk') app.viewer.orbit.attachControl(app.viewer.canvas, true);
+    endGesture?.();
+    endGesture = dragging ? app.viewer.beginGesture() : undefined;
   };
   furnitureLayer.onChange = (next, final) => {
     if (final) commitFurniture(next);
@@ -567,7 +474,7 @@ export function mountFurniture() {
   furniturePanel.render();
   arrangementPanel ??= new ArrangementPanel(el('#arrangement-panel'), {
     getItems: currentFurniture,
-    getSections: () => furnitureHistory.sections,
+    getSections: () => session.sections,
     getSelectedIds: () => arrangedIds,
     getLevel: furnitureLevel,
     onApply: commitFurniture,
@@ -598,7 +505,7 @@ export function mountFurniture() {
 function createFurniturePanel() {
   return new FurniturePanel(el('#furniture-panel'), {
     getItems: currentFurniture,
-    getSections: () => furnitureHistory.sections,
+    getSections: () => session.sections,
     getSelectedId: () => selectedFurnitureId,
     getLevel: furnitureLevel,
     getAddPosition: () =>
@@ -608,59 +515,31 @@ function createFurniturePanel() {
       app.viewer.level.rooms.find((room) =>
         pointInPolygon(app.viewer.level.spawn.position, room.polygon),
       )?.name,
-    canUndo: () => furnitureHistory.canUndo,
-    canRedo: () => furnitureHistory.canRedo,
+    canUndo: () => session.canUndo,
+    canRedo: () => session.canRedo,
     onAdd: (item, linkedTo, newSection) => {
       if (app.viewer.exteriorView) setMode('overview');
-      const level = furnitureLevel();
-      const room =
-        level.rooms.find((room) => pointInPolygon(item.position, room.polygon)) ?? app.selectedRoom;
-      const placed = findFurniturePlacement(item, level, currentFurniture(), room);
-      if (!placed)
-        throw new Error(
-          'Aucune place disponible pour ces dimensions dans cette pièce. Choisissez une autre pièce ou ajustez les dimensions.',
-        );
-      if (
-        linkedTo &&
-        Math.hypot(placed.position[0] - item.position[0], placed.position[1] - item.position[1]) >
-          0.001
-      )
-        throw new Error('Pas de place sur ce meuble : retirez ou déplacez l’objet déjà présent.');
-      const next = [...currentFurniture(), placed];
-      const nextSections = newSection
-        ? [...furnitureHistory.sections, newSection]
-        : furnitureHistory.sections;
-      if (
-        !commitFurniture(linkedTo ? linkFurniture(next, placed.id, linkedTo) : next, nextSections)
-      )
-        throw new Error(
-          app.layoutSession.isStale(app.current.id)
-            ? STALE_MESSAGE
-            : 'Ce meuble ne peut pas être placé ici. Vérifiez ses dimensions.',
-        );
-      selectFurniture(placed.id);
+      const result = session.add(item, { fallbackRoom: app.selectedRoom, linkedTo, newSection });
+      if (!result.ok) throw new Error(result.message);
+      if (result.warning) toast(result.warning);
+      selectFurniture(result.ids![0]);
       if (!matchMedia('(min-width: 761px)').matches) setSidebar(false);
     },
     onUpdate: updateFurniture,
     onApplyDraft: (items, selectedId, sections) => {
-      if (!commitFurniture(items, sections)) return false;
+      if (!report(session.applyDraft(items, sections))) return false;
       selectFurniture(selectedId);
       return true;
     },
     onCommitLayout: commitFurniture,
     onLink: (id, other) => {
-      try {
-        if (commitFurniture(linkFurniture(currentFurniture(), id, other)))
-          toast('Meubles liés : déplacez ou tournez l’un pour déplacer l’ensemble.');
-      } catch (error) {
-        toast(userMessage(error, 'Liaison impossible.'));
-      }
+      if (report(session.link(id, other)))
+        toast('Meubles liés : déplacez ou tournez l’un pour déplacer l’ensemble.');
     },
     onUnlink: (id) => {
-      if (commitFurniture(unlinkFurniture(currentFurniture(), id)))
-        toast('Les meubles sont maintenant indépendants.');
+      if (report(session.unlink(id))) toast('Les meubles sont maintenant indépendants.');
     },
-    onDelete: (id) => commitFurniture(currentFurniture().filter((item) => item.id !== id)),
+    onDelete: (id) => report(session.remove(id)),
     onDuplicate: duplicateFurniture,
     onSelect: selectFurniture,
     onEdit: openFurnitureEditor,
@@ -707,8 +586,7 @@ function changeVariant(action: () => void, remount: boolean) {
 }
 
 export function clearProjectHistories(projectId: string) {
-  for (const key of furnitureHistories.keys())
-    if (JSON.parse(key)[0] === projectId) furnitureHistories.delete(key);
+  sessions.forgetProject(projectId);
 }
 
 /** The floating bar over the selected piece, and the guard against closing with unsaved work. */
@@ -751,7 +629,7 @@ export function wireFurnitureToolbar() {
       toast(`« ${item.name} » est verrouillé. Déverrouillez-le pour le supprimer.`);
       return;
     }
-    if (commitFurniture(removeFurnitureItem(currentFurniture(), item.id)))
+    if (report(session.remove(item.id)))
       toast('Meuble retiré. Annulez depuis Meubles ou avec Ctrl Z.');
   });
   document
@@ -830,10 +708,8 @@ function handleFurnitureKey(event: KeyboardEvent) {
   if (modifier && !event.altKey && ['z', 'y'].includes(shortcut)) {
     event.preventDefault();
     event.stopImmediatePropagation();
-    if (furnitureStale()) return;
-    const changed =
-      shortcut === 'y' || event.shiftKey ? furnitureHistory.redo() : furnitureHistory.undo();
-    if (changed) syncFurniture();
+    if (shortcut === 'y' || event.shiftKey) redoFurniture();
+    else undoFurniture();
     return;
   }
   if (viewer.mode === 'walk' || viewer.exteriorView) return;
@@ -845,7 +721,7 @@ function handleFurnitureKey(event: KeyboardEvent) {
     if (item.locked) {
       if (!event.repeat)
         toast(`« ${item.name} » est verrouillé. Déverrouillez-le pour le supprimer.`);
-    } else commitFurniture(removeFurnitureItem(currentFurniture(), item.id));
+    } else report(session.remove(item.id));
     return;
   }
   if (

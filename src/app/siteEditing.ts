@@ -59,6 +59,11 @@ let pending: Point2 | undefined;
 let selection: SiteSelection | undefined;
 let pressed: [number, number] | undefined;
 /** A point of the selected element being dragged, and where it would land. */
+let releaseCamera: (() => void) | undefined;
+function grabCamera() {
+  releaseCamera?.();
+  releaseCamera = app.viewer.beginGesture();
+}
 let drag: { index: number; to?: Point2 } | undefined;
 let inspector: SiteInspector | undefined;
 
@@ -295,7 +300,7 @@ export function sitePointer(type: PlanPointerKind, at: Point2, event: PointerEve
     const index = tool === 'select' && pressed ? pointAt(at, tolerance) : undefined;
     if (index === undefined) return false;
     drag = { index };
-    app.viewer.orbit.detachControl();
+    grabCamera();
     return true;
   }
   const from = pressed;
@@ -303,7 +308,8 @@ export function sitePointer(type: PlanPointerKind, at: Point2, event: PointerEve
   if (drag) {
     const { index, to } = drag;
     drag = undefined;
-    app.viewer.orbit.attachControl(app.viewer.canvas, true);
+    releaseCamera?.();
+    releaseCamera = undefined;
     const target = selection;
     if (to && target)
       try {
