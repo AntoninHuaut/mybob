@@ -463,7 +463,7 @@ export function buildHouse(
   };
 
   const separateFloorRooms = level.rooms.filter(
-    (room) => room.kind === 'garage' || (room.floorOffset ?? 0) !== 0,
+    (room) => room.kind === 'garage' || (room.floorOffset ?? 0) !== 0 || room.floorFinish,
   );
   const garageRecessesByRoom = new Map(
     separateFloorRooms.map((room) => [room.id, garageExteriorRecesses(room, level)]),
@@ -520,7 +520,7 @@ export function buildHouse(
   const highlights = new Map<string, Mesh>();
   for (const room of level.rooms) {
     const floorOffset = room.floorOffset ?? 0;
-    if (room.kind === 'garage' || floorOffset !== 0) {
+    if (room.kind === 'garage' || floorOffset !== 0 || room.floorFinish) {
       const surface = polygonMesh(
         `floor:${room.id}`,
         extendGaragePolygon(room.polygon, garageRecessesByRoom.get(room.id) ?? [], 0),
@@ -529,7 +529,11 @@ export function buildHouse(
         flueHolesIn(room),
       );
       surface.parent = root;
-      surface.material = room.kind === 'garage' ? materials.concrete : materials.wood;
+      surface.material = room.floorFinish
+        ? materials.floor(room.floorFinish)
+        : room.kind === 'garage'
+          ? materials.concrete
+          : materials.wood;
       surface.receiveShadows = true;
       surface.checkCollisions = true;
       surface.metadata = { kind: 'floor' };

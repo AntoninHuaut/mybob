@@ -10,9 +10,17 @@ import type { Finishes, LevelChange } from '../model/levelEdit';
 import { DEFAULT_PLASTER_COLOR } from '../model/paint';
 import type { OpeningMeasurements } from '../model/openingEdit';
 import { DEFAULT_QUARTER_TURN, type StairChange } from '../model/stairEdit';
-import type { OpeningFinish, PlanSelection } from '../model/planEdit';
+import type { OpeningFinish, PlanSelection, RoomChange } from '../model/planEdit';
 import { stairWalkLength } from '../model/stairGeometry';
-import type { Level, Opening, Point2, QuarterTurn, Room, Wall } from '../model/types';
+import type {
+  Level,
+  Opening,
+  Point2,
+  QuarterTurn,
+  Room,
+  RoomFloorFinish,
+  Wall,
+} from '../model/types';
 import { area, escapeHtml } from './format';
 import { UNUSED_SPACE, surfaceRows } from './roomPanels';
 
@@ -22,7 +30,7 @@ export interface PlanInspectorHost {
     id: string,
     change: { length?: number; thickness?: number; exterior?: boolean; height?: number | null },
   ): void;
-  onRoom(id: string, change: Partial<Pick<Room, 'name' | 'kind' | 'floorOffset'>>): void;
+  onRoom(id: string, change: RoomChange): void;
   onFinishes(change: Partial<Finishes>): void;
   onOpening(wallId: string, id: string, change: Partial<OpeningMeasurements>): void;
   onOpeningFinish(wallId: string, id: string, change: OpeningFinish): void;
@@ -116,6 +124,16 @@ const LEAF_DESIGN_OPTIONS: [string, string][] = [
 ];
 /** The joinery colour a house has without `finishes.joineryColor`. */
 const HOUSE_JOINERY_COLOR = '#f3f2ec';
+const FLOOR_PATTERN_OPTIONS: [string, string][] = [
+  ['', 'Sol de la maison'],
+  ['planks', 'Lames'],
+  ['tiles', 'Carreaux'],
+];
+const DEFAULT_FLOOR_FINISHES: Record<RoomFloorFinish['pattern'], RoomFloorFinish> = {
+  planks: { pattern: 'planks', color: '#c8a27a', length: 1.2, width: 0.2 },
+  tiles: { pattern: 'tiles', color: '#d9d6cf', length: 0.6, width: 0.6 },
+};
+const FLOOR_FIELDS = new Set(['floorPattern', 'floorColor', 'floorLength', 'floorWidth']);
 const options = (entries: [string, string][], current: string) =>
   entries
     .map(
@@ -236,7 +254,9 @@ export class PlanInspector {
           ? `:${!!target.wall.exterior}`
           : target.kind === 'stair'
             ? `:${!!target.stair.quarterTurn}`
-            : '');
+            : target.kind === 'room'
+              ? `:${target.room.floorFinish?.pattern ?? ''}`
+              : '');
     if (key !== this.key) {
       this.key = key;
       this.reference = 'start';
@@ -327,6 +347,22 @@ export class PlanInspector {
         `<label>Nom<input name="name" class="input" type="text" maxlength="80" value="${escapeHtml(room.name)}"></label>` +
         `<label>Type<select name="kind" class="select" data-size="sm">${options(Object.entries(ROOM_KINDS), room.kind)}</select></label>` +
         `<label>Niveau du sol<span class="plan-inspector-unit"><input name="floorOffset" class="input" type="number" min="-100" max="0" step="1" value="${centimetres(room.floorOffset ?? 0)}"><span>cm</span></span></label>` +
+        `<label>Revêtement de sol<select name="floorPattern" class="select" data-size="sm">${options(FLOOR_PATTERN_OPTIONS, room.floorFinish?.pattern ?? '')}</select></label>` +
+        (room.floorFinish
+          ? colorField('floorColor', 'Couleur', room.floorFinish.color) +
+            cmField(
+              'floorLength',
+              room.floorFinish.pattern === 'planks'
+                ? 'Longueur des lames'
+                : 'Longueur des carreaux',
+              room.floorFinish.length,
+            ) +
+            cmField(
+              'floorWidth',
+              room.floorFinish.pattern === 'planks' ? 'Largeur des lames' : 'Largeur des carreaux',
+              room.floorFinish.width,
+            )
+          : '') +
         // Filled by `refresh`: the lines change with the room's type and its ceiling.
         '<div class="plan-inspector-areas" data-areas></div>' +
         (room.planArea !== undefined
@@ -417,6 +453,13 @@ export class PlanInspector {
       set('name', target.room.name);
       set('kind', target.room.kind);
       set('floorOffset', centimetres(target.room.floorOffset ?? 0));
+      const finish = target.room.floorFinish;
+      set('floorPattern', finish?.pattern ?? '');
+      if (finish) {
+        set('floorColor', finish.color);
+        set('floorLength', centimetres(finish.length));
+        set('floorWidth', centimetres(finish.width));
+      }
       const write = (name: string, text: string) => {
         const node = this.root.querySelector(`[data-value="${name}"]`);
         if (node && node.textContent !== text) node.textContent = text;
@@ -531,6 +574,29 @@ export class PlanInspector {
             ? { color: field.value }
             : { leafDesign: field.value === '' ? null : (field.value as LeafDesign) },
         );
+      } catch (failure) {
+        this.refresh(target, true);
+        error.textContent = userMessage(failure, 'Modification impossible.');
+      }
+      return;
+    }
+    if (target.kind === 'room' && FLOOR_FIELDS.has(name)) {
+      const current = target.room.floorFinish;
+      let floorFinish: RoomFloorFinish | null;
+      if (name === 'floorPattern')
+        floorFinish =
+          field.value === ''
+            ? null
+            : { ...DEFAULT_FLOOR_FINISHES[field.value as RoomFloorFinish['pattern']] };
+      else if (!current || field.value === '') return;
+      else if (name === 'floorColor') floorFinish = { ...current, color: field.value };
+      else
+        floorFinish = {
+          ...current,
+          [name === 'floorLength' ? 'length' : 'width']: Number(field.value) / 100,
+        };
+      try {
+        this.host.onRoom(selection.id, { floorFinish });
       } catch (failure) {
         this.refresh(target, true);
         error.textContent = userMessage(failure, 'Modification impossible.');

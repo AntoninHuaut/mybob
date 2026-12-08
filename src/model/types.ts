@@ -12,6 +12,7 @@ import type {
   RoofDormerSchema,
   RoofWindowSchema,
   RoomBoundarySchema,
+  RoomFloorFinishSchema,
   RoomSchema,
   SiteBoundarySchema,
   SiteRoofSchema,
@@ -28,6 +29,7 @@ export type OpeningKind = Opening['kind'];
 export type Wall = v.InferOutput<typeof WallSchema>;
 export type WallFacePaint = v.InferOutput<typeof WallFacePaintSchema>;
 export type Room = v.InferOutput<typeof RoomSchema>;
+export type RoomFloorFinish = v.InferOutput<typeof RoomFloorFinishSchema>;
 export type QuarterTurn = v.InferOutput<typeof QuarterTurnSchema>;
 export type Stair = v.InferOutput<typeof StairSchema>;
 export type CeilingSlope = v.InferOutput<typeof CeilingSlopeSchema>;

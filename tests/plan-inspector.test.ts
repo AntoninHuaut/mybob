@@ -348,3 +348,27 @@ test('an opening takes its own colour and a door its leaf design, or the houseâ€
     ['opening-finish', 'wall-5', 'door', { leafDesign: null }],
   ]);
 });
+
+test('a room takes its own floor covering, sized and coloured, or the house floor back', (t) => {
+  const { inspector, calls, change, field } = setup(t);
+  inspector.show(level, { kind: 'room', id: 'room-1' });
+  assert.equal(field('floorPattern').value, '');
+  assert.equal(field('floorColor'), null);
+  change('floorPattern', 'tiles');
+  const tiles = { pattern: 'tiles', color: '#d9d6cf', length: 0.6, width: 0.6 } as const;
+  const tiled = structuredClone(level);
+  tiled.rooms[0].floorFinish = tiles;
+  inspector.show(tiled, { kind: 'room', id: 'room-1' });
+  assert.equal(field('floorColor').value, '#d9d6cf');
+  assert.equal(field('floorLength').value, '60');
+  change('floorLength', '45');
+  change('floorWidth', '');
+  change('floorColor', '#4a4b4d');
+  change('floorPattern', '');
+  assert.deepEqual(calls, [
+    ['room', 'room-1', { floorFinish: tiles }],
+    ['room', 'room-1', { floorFinish: { ...tiles, length: 0.45 } }],
+    ['room', 'room-1', { floorFinish: { ...tiles, color: '#4a4b4d' } }],
+    ['room', 'room-1', { floorFinish: null }],
+  ]);
+});

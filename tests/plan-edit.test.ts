@@ -380,6 +380,20 @@ test('an opening takes its own colour and leaf design, and drops them back', () 
   assert.throws(() => setOpeningFinish(level, wall.id, door.id, { color: 'blue' }), /couleur/);
 });
 
+test('a room takes its own floor finish, and drops it back to the house floor', () => {
+  const level = house();
+  const room = rightRoom(level);
+  const finish = { pattern: 'tiles', color: '#4a4b4d', length: 0.45, width: 0.45 } as const;
+  const tiled = updateRoom(level, room.id, { floorFinish: finish });
+  assert.deepEqual(tiled.rooms.find((r) => r.id === room.id)!.floorFinish, finish);
+  const back = updateRoom(tiled, room.id, { floorFinish: null });
+  assert.equal('floorFinish' in back.rooms.find((r) => r.id === room.id)!, false);
+  assert.throws(
+    () => updateRoom(level, room.id, { floorFinish: { ...finish, length: 0.01 } }),
+    /Revêtement de sol/,
+  );
+});
+
 test('a room floor lowers within a metre, and a wall height must clear its openings', () => {
   const level = house();
   const room = rightRoom(level);
