@@ -233,8 +233,8 @@ function piecesTexture(scene: Scene, finish: PieceFinish, key: string) {
     seed = (seed * 1664525 + 1013904223) >>> 0;
     return seed / 4294967296;
   };
-  // Joints: dark between boards, pale grout between tiles, about 2 mm and 3 mm wide.
-  ctx.fillStyle = planks ? shade(0.62) : '#b9b6ae';
+  // Joints about 2 mm (boards) and 3 mm (tiles) wide: a slightly darker line, pale grout.
+  ctx.fillStyle = planks ? shade(0.8) : '#b9b6ae';
   ctx.fillRect(0, 0, size.width, size.height);
   const piece = [finish.length * scale, finish.width * scale];
   const joint = (planks ? 0.002 : 0.003) * scale;
@@ -243,7 +243,8 @@ function piecesTexture(scene: Scene, finish: PieceFinish, key: string) {
     for (let col = -1; col < columns; col++) {
       const x = col * piece[0] + stagger,
         y = row * piece[1];
-      ctx.fillStyle = shade(0.9 + random() * 0.2);
+      // Pieces of one batch: a few percent apart, not a checkerboard.
+      ctx.fillStyle = shade(0.96 + random() * 0.08);
       ctx.fillRect(x + joint / 2, y + joint / 2, piece[0] - joint, piece[1] - joint);
       if (!planks) continue;
       for (let grain = 0; grain < 24; grain++) {
