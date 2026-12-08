@@ -17,8 +17,8 @@ test('the report runs only on a link carrying ?diagnostic, and a reload does not
   assert.equal(reportRequested('?diag'), false);
   // The share link lives in the hash: it survives, only the parameter goes.
   assert.equal(
-    withoutReportParameter('https://example.test/?diagnostic&x=2#p2:abc'),
-    '/?x=2#p2:abc',
+    withoutReportParameter('https://example.test/?diagnostic&x=2#p3:abc'),
+    '/?x=2#p3:abc',
   );
   assert.equal(withoutReportParameter('https://example.test/?diagnostic'), '/');
 });
@@ -29,8 +29,8 @@ test('?diagnostic=passes asks for the pass breakdown instead of the views', () =
   assert.equal(passesRequested('?passes'), false);
   assert.match(reportProgressHtml(0, 2, 60), /environ 60 secondes/);
   assert.equal(
-    withoutReportParameter('https://example.test/?diagnostic=passes#p2:abc'),
-    '/#p2:abc',
+    withoutReportParameter('https://example.test/?diagnostic=passes#p3:abc'),
+    '/#p3:abc',
   );
 });
 

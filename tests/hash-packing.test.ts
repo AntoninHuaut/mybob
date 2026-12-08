@@ -248,7 +248,7 @@ test('pack / unpack round trip on both plans: identical project, up to quantisat
     const project = readPlan(plan);
     const doc = shareDocument(project, planFurnishing(project));
     const hash = await encodeShareLinkHash(doc);
-    assert.ok(hash.startsWith('#p2:'));
+    assert.ok(hash.startsWith('#p3:'));
     const decoded = await decodeShareLinkHash(hash);
     assert.equal('levels' in decoded.document.furnishing!, false);
     // The import pipeline applies to the unpacked document, never short-circuited.
@@ -308,12 +308,16 @@ test('unknown prefix, legacy #p1:, truncated hash or invalid base64url: readable
     () => decodeShareLinkHash(`#p1:${hash.slice(4)}`),
     new ShareLinkError(LEGACY_SHARE_LINK_MESSAGE),
   );
+  await assert.rejects(
+    () => decodeShareLinkHash(`#p2:${hash.slice(4)}`),
+    new ShareLinkError(LEGACY_SHARE_LINK_MESSAGE),
+  );
   for (const bad of [
-    `#p3:${hash.slice(4)}`,
-    '#p2:abc',
+    `#p4:${hash.slice(4)}`,
+    '#p3:abc',
     hash.slice(0, Math.max(8, Math.floor(hash.length / 2))),
-    '#p2::AAA',
-    '#p2:AAAA==',
+    '#p3::AAA',
+    '#p3:AAAA==',
   ]) {
     await assert.rejects(() => decodeShareLinkHash(bad), ShareLinkError, bad);
   }
@@ -547,7 +551,7 @@ test('#125: a link altered by one character never decodes into another project',
   const hash = await encodeShareLinkHash(doc);
   const original = (await decodeShareLinkHash(hash)).packed;
   const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
-  const start = '#p2:'.length;
+  const start = '#p3:'.length;
   // Deterministic generator: the run is reproducible.
   let seed = 12345;
   const next = (bound: number) => {
@@ -946,4 +950,41 @@ test('ordered furniture sections and item sectionId round-trip cleanly with iden
   const badDoc = structuredClone(doc);
   badDoc.furnishing!.variants.variants[0].levels[levelId][0].sectionId = 'dangling';
   assert.throws(() => packShareDocument(badDoc), LinkPackError);
+});
+
+test('every parametric category round-trips its params through #p3:, present or absent', async () => {
+  const project = readPlan(PLANS[0]);
+  const levelId = project.levels[0].id;
+  const items = validateFurnitureList([
+    createFurniture({ kind: 'sofa' }),
+    createFurniture({
+      kind: 'sofa',
+      width: 3,
+      depth: 3,
+      params: { shape: 'chaise', side: 'right', seatDepth: 0.7, returnWidth: 0.8 },
+    }),
+    createFurniture({ kind: 'dressing' }),
+    createFurniture({ kind: 'kitchen' }),
+    createFurniture({ kind: 'shower' }),
+    createFurniture({ kind: 'tv', params: { diagonalInches: 65 } }),
+    createFurniture({ kind: 'table' }),
+  ]);
+  const book = validateVariantBook(
+    {
+      version: 2,
+      activeId: 'initial',
+      variants: [{ id: 'initial', name: 'Initial', levels: { [levelId]: items } }],
+    },
+    project.levels.map((level) => level.id),
+  );
+  const decoded = await decodeShareLinkHash(
+    await encodeShareLinkHash(shareDocument(project, book)),
+  );
+  const back = validateFurnitureList(
+    Object.values(decoded.document.furnishing!.variants.variants[0].levels)[0],
+  );
+  assert.deepEqual(
+    back.map((item) => item.params),
+    items.map((item) => item.params),
+  );
 });

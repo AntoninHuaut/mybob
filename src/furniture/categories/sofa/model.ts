@@ -1,9 +1,25 @@
 import { localRectangle } from '../../localFrame';
 import type { SofaConfiguration } from '../../model';
 import { fail, finite, record } from '../../validation';
-import type { CategoryModel } from '../categoryModel';
+import { anyParamsCodec, optionalCodec, type CategoryModel } from '../categoryModel';
+
+const sofaCodec = optionalCodec<SofaConfiguration>({
+  pack(writer, sofa) {
+    writer.oneOf(['corner', 'chaise'], sofa.shape);
+    writer.oneOf(['left', 'right'], sofa.side);
+    writer.mm(sofa.seatDepth);
+    writer.mm(sofa.returnWidth);
+  },
+  unpack: (reader) => ({
+    shape: reader.oneOf(['corner', 'chaise']),
+    side: reader.oneOf(['left', 'right']),
+    seatDepth: reader.mm(),
+    returnWidth: reader.mm(),
+  }),
+});
 
 export const sofaModel: CategoryModel = {
+  codec: anyParamsCodec(sofaCodec),
   presets: {
     sofa: { name: 'Canapé', label: 'Canapé', width: 2.1, depth: 0.9, height: 0.85 },
   },

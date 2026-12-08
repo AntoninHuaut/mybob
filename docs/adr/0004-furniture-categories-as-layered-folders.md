@@ -14,3 +14,7 @@ Everything specific to a furniture category (presets, validation, creation defau
 - Adding a category means writing its folder, then adding it to the three registries. The compiler rejects a `FurnitureKind` missing from any of them.
 - A family's `model.ts` imports only types from `furniture/model.ts`, which itself derives `FURNITURE_PRESETS`, validation and footprints from the registry: never add a value import in the other direction, or the modules become circular.
 - `FurnitureKind` and the stored `kind` field keep their names; only new code says "category", as the glossary does.
+
+## Amendment: share-link codec in `model.ts`
+
+A family that carries `params` declares their share-link wire next to its schema, in its `model.ts`, as a `ParamsCodec` exposed through `CategoryModel.codec` (no fourth registry). `linkPacker.ts` calls `CATEGORY_MODELS[kind].codec` and never branches on a kind. A codec sees only the `ParamsWriter` / `ParamsReader` interfaces from `categoryModel.ts`, which the link's packer implements.
