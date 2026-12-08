@@ -102,9 +102,25 @@ export const RoomShapeSchema = v.object({
   /** Replaces the house floor of `finishes` in this room. */
   floorFinish: v.optional(RoomFloorFinishSchema),
 });
+/**
+ * A tiled zone (faïence) on one side of a wall: `from`/`to` in metres along the wall from its
+ * start, `bottom`/`top` above the room's floor, and the size of one tile.
+ */
+export const WallTilesSchema = v.object({
+  wallId: v.string(),
+  side: v.picklist([-1, 1]),
+  from: v.pipe(finite, v.minValue(0)),
+  to: positive,
+  bottom: v.pipe(finite, v.minValue(0)),
+  top: positive,
+  color,
+  length: v.pipe(finite, v.minValue(0.02), v.maxValue(3)),
+  width: v.pipe(finite, v.minValue(0.02), v.maxValue(3)),
+});
 export const RoomSchema = v.object({
   ...RoomShapeSchema.entries,
   wallFaces: v.optional(v.array(WallFacePaintSchema)),
+  wallTiles: v.optional(v.pipe(v.array(WallTilesSchema), v.maxLength(50))),
 });
 /** A flight that turns a quarter, its corner square filled with winders or a landing. */
 export const QuarterTurnSchema = v.object({

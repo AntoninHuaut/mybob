@@ -183,7 +183,8 @@ export function buildWallPaint(
   wallNodes: ReadonlyMap<string, TransformNode>,
   pieces: ReadonlyMap<string, readonly WallPiece[]>,
 ): Mesh[] {
-  if (!level.rooms.some((room) => room.wallColor || room.wallFaces?.length)) return [];
+  const tiles = buildWallTiles(level, scene, materials, wallNodes, pieces);
+  if (!level.rooms.some((room) => room.wallColor || room.wallFaces?.length)) return tiles;
   const meshes: Mesh[] = [];
   for (const wall of level.walls) {
     const node = wallNodes.get(wall.id);
@@ -338,6 +339,99 @@ export function buildWallPaint(
         mesh.checkCollisions = false;
         mesh.receiveShadows = true;
         mesh.metadata = { kind: 'paint', roomId };
+        mesh.freezeWorldMatrix();
+        meshes.push(mesh);
+      }
+    }
+  }
+  return [...meshes, ...tiles];
+}
+
+/** Faïence stands this far in front of the plaster. */
+const TILE_THICKNESS = 0.008;
+
+/**
+ * The tiled zones of a level (`room.wallTiles`): one mesh per room and wall, named
+ * `wall:<id>:tiles:<room>` so the cutaway clips it with its wall, around the openings and
+ * under a sloping wall top. Reveals keep the room's plaster or paint.
+ */
+function buildWallTiles(
+  level: Level,
+  scene: Scene,
+  materials: Materials,
+  wallNodes: ReadonlyMap<string, TransformNode>,
+  pieces: ReadonlyMap<string, readonly WallPiece[]>,
+): Mesh[] {
+  const meshes: Mesh[] = [];
+  for (const room of level.rooms) {
+    const byWall = new Map<string, NonNullable<Room['wallTiles']>>();
+    for (const zone of room.wallTiles ?? [])
+      byWall.set(zone.wallId, [...(byWall.get(zone.wallId) ?? []), zone]);
+    for (const [wallId, zones] of byWall) {
+      const wall = level.walls.find((w) => w.id === wallId);
+      const node = wallNodes.get(wallId);
+      const wallPieces = pieces.get(wallId);
+      if (!wall || !node || !wallPieces?.length) continue;
+      const floor = room.floorOffset ?? 0;
+      // One material per tile finish, so a wall's zones of one finish share a mesh.
+      const byFinish = new Map<string, { zones: typeof zones; finish: (typeof zones)[number] }>();
+      for (const zone of zones) {
+        const key = `${zone.color}:${zone.length}:${zone.width}`;
+        const entry = byFinish.get(key) ?? { zones: [], finish: zone };
+        entry.zones.push(zone);
+        byFinish.set(key, entry);
+      }
+      let part = 0;
+      for (const { zones: group, finish } of byFinish.values()) {
+        const positions: number[] = [],
+          normals: number[] = [],
+          uvs: number[] = [],
+          indices: number[] = [];
+        for (const zone of group) {
+          const z = zone.side * (wall.thickness / 2 + TILE_THICKNESS);
+          for (const piece of wallPieces) {
+            const x0 = Math.max(piece.start, zone.from),
+              x1 = Math.min(piece.end, zone.to);
+            if (x1 - x0 < EPSILON) continue;
+            const bottom = Math.max(piece.bottom, floor + zone.bottom);
+            const top0 = Math.min(pieceTop(piece, x0), floor + zone.top),
+              top1 = Math.min(pieceTop(piece, x1), floor + zone.top);
+            if (top0 - bottom < EPSILON && top1 - bottom < EPSILON) continue;
+            const first = positions.length / 3;
+            for (const [x, y] of [
+              [x0, bottom],
+              [x1, bottom],
+              [x1, Math.max(top1, bottom)],
+              [x0, Math.max(top0, bottom)],
+            ]) {
+              positions.push(x, y, z);
+              normals.push(0, 0, zone.side);
+              uvs.push(x, y);
+            }
+            indices.push(first, first + 1, first + 2, first, first + 2, first + 3);
+          }
+        }
+        if (!indices.length) continue;
+        const mesh = new Mesh(
+          part++ ? `wall:${wallId}:tiles:${room.id}:${part}` : `wall:${wallId}:tiles:${room.id}`,
+          scene,
+        );
+        const vertexData = new VertexData();
+        vertexData.positions = positions;
+        vertexData.normals = normals;
+        vertexData.uvs = uvs;
+        vertexData.indices = indices;
+        vertexData.applyToMesh(mesh);
+        mesh.parent = node;
+        mesh.material = materials.wallTiles({
+          color: finish.color,
+          length: finish.length,
+          width: finish.width,
+        });
+        mesh.isPickable = false;
+        mesh.checkCollisions = false;
+        mesh.receiveShadows = true;
+        mesh.metadata = { kind: 'tiles', roomId: room.id };
         mesh.freezeWorldMatrix();
         meshes.push(mesh);
       }

@@ -362,6 +362,40 @@ test('walls drawn as partitions on an empty level leave the outline alone', () =
   assert.notDeepEqual(facade.outline, empty.outline);
 });
 
+test('wall tiles follow a wall split in two, and back when it is joined again', () => {
+  const level = house();
+  const room = rightRoom(level);
+  const zone = {
+    wallId: 'wall-2',
+    side: 1 as const,
+    from: 0.5,
+    to: 2.5,
+    bottom: 0,
+    top: 2,
+    color: '#55595c',
+    length: 0.2,
+    width: 0.6,
+  };
+  level.rooms = level.rooms.map((r) => (r.id === room.id ? { ...r, wallTiles: [zone] } : r));
+  const cut = splitWall(level, 'wall-2', 1.5);
+  const second = cut.walls.at(-1)!.id;
+  const tiles = (l: Level) => l.rooms.find((r) => r.id === room.id)!.wallTiles!;
+  const near = (a: number, b: number) => Math.abs(a - b) < 1e-9;
+  const parts = tiles(cut);
+  assert.equal(parts.length, 2);
+  assert.ok(parts.some((t) => t.wallId === 'wall-2' && near(t.from, 0.5) && near(t.to, 1.5)));
+  assert.ok(parts.some((t) => t.wallId === second && near(t.from, 0) && near(t.to, 1)));
+  const joined = tiles(joinWall(cut, 'wall-2'));
+  assert.ok(joined.every((t) => t.wallId === 'wall-2'));
+  assert.deepEqual(
+    joined.map((t) => [t.from, t.to].map((x) => Math.round(x * 1000) / 1000)),
+    [
+      [0.5, 1.5],
+      [1.5, 2.5],
+    ],
+  );
+});
+
 test('an opening takes its own colour and leaf design, and drops them back', () => {
   const level = house();
   const wall = level.walls.find((w) => w.openings?.some((o) => o.kind === 'door'))!;

@@ -165,8 +165,19 @@ export function createMaterials(scene: Scene, finishes: HouseProject['finishes']
     const key = `${finish.pattern}:${finish.color}:${finish.length}:${finish.width}`;
     let material = floors.get(key);
     if (!material) {
-      material = roomFloorMaterial(scene, finish, key);
+      material = piecesMaterial(scene, finish, `floor-finish:${key}`, FLOOR_UV_TILE);
       floors.set(key, material);
+    }
+    return material;
+  };
+  const wallTileMaterials = new Map<string, PBRMaterial>();
+  // Wall UVs are in metres (`worldScaleUvs`): one unit is one metre.
+  const wallTiles = (finish: Pick<RoomFloorFinish, 'color' | 'length' | 'width'>) => {
+    const key = `wall-tiles:${finish.color}:${finish.length}:${finish.width}`;
+    let material = wallTileMaterials.get(key);
+    if (!material) {
+      material = piecesMaterial(scene, { ...finish, pattern: 'tiles' }, key, [1, 1]);
+      wallTileMaterials.set(key, material);
     }
     return material;
   };
@@ -174,6 +185,7 @@ export function createMaterials(scene: Scene, finishes: HouseProject['finishes']
     plaster,
     paint,
     floor,
+    wallTiles,
     wood,
     concrete,
     frame,
@@ -193,17 +205,23 @@ export type Materials = ReturnType<typeof createMaterials>;
 /** Floor UVs span this many metres per unit (`polygonMesh`'s default tile). */
 const FLOOR_UV_TILE = [4.8, 3.2] as const;
 
+/** One board or tile size and colour; `planks` staggers rows, tiles sit on a grid. */
+type PieceFinish = Pick<RoomFloorFinish, 'color' | 'length' | 'width'> & {
+  pattern: RoomFloorFinish['pattern'];
+};
+
 /**
  * A room's boards or tiles drawn at their real size. One texture repeats a board length by
  * three staggered rows, or four by four tiles, so neighbouring pieces vary in tone.
+ * Returns the texture and the metres it spans.
  */
-function roomFloorMaterial(scene: Scene, finish: RoomFloorFinish, key: string) {
+function piecesTexture(scene: Scene, finish: PieceFinish, key: string) {
   const planks = finish.pattern === 'planks';
   const [columns, rows] = planks ? [1, 3] : [4, 4];
   const period = [columns * finish.length, rows * finish.width] as const;
   const scale = Math.min(1024 / period[0], 1024 / period[1]);
   const size = { width: Math.round(period[0] * scale), height: Math.round(period[1] * scale) };
-  const texture = new DynamicTexture(`floor-finish:${key}`, size, scene, true);
+  const texture = new DynamicTexture(`pieces:${key}`, size, scene, true);
   const ctx = texture.getContext() as CanvasRenderingContext2D;
   const base = Color3.FromHexString(finish.color);
   const shade = (factor: number) => {
@@ -250,12 +268,23 @@ function roomFloorMaterial(scene: Scene, finish: RoomFloorFinish, key: string) {
   texture.wrapV = Texture.WRAP_ADDRESSMODE;
   texture.anisotropicFilteringLevel = 8;
   texture.update();
-  const u = FLOOR_UV_TILE[0] / period[0],
-    v = FLOOR_UV_TILE[1] / period[1];
-  const material = new PBRMaterial(`floor-finish:${key}`, scene);
-  material.albedoTexture = tile(texture, u, v);
-  material.roughness = planks ? 0.72 : 0.5;
+  return { texture, period };
+}
+
+/** `uvMetres`: how many metres one UV unit spans on the surface, along u and v. */
+function piecesMaterial(
+  scene: Scene,
+  finish: PieceFinish,
+  key: string,
+  uvMetres: readonly [number, number],
+) {
+  const { texture, period } = piecesTexture(scene, finish, key);
+  const material = new PBRMaterial(key, scene);
+  material.albedoTexture = tile(texture, uvMetres[0] / period[0], uvMetres[1] / period[1]);
+  material.roughness = finish.pattern === 'planks' ? 0.72 : 0.5;
   material.metallic = 0;
   material.maxSimultaneousLights = 6;
+  // A wall zone is one-sided geometry on either face of its wall.
+  material.backFaceCulling = false;
   return material;
 }

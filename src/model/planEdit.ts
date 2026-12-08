@@ -325,17 +325,35 @@ export function splitWall(level: Level, id: string, offset: number): Level {
       .filter((o) => o.offset >= offset)
       .map((o) => ({ ...o, offset: o.offset - offset })),
   };
-  // Paint on the cut wall's faces carries over to both parts.
-  const rooms = level.rooms.map((room) =>
-    room.wallFaces?.some((f) => f.wallId === id)
-      ? {
-          ...room,
-          wallFaces: room.wallFaces.flatMap((f) =>
-            f.wallId === id ? [f, { ...f, wallId: second.id }] : [f],
-          ),
-        }
-      : room,
-  );
+  // Paint on the cut wall's faces carries over to both parts; a tiled zone is cut in two.
+  const rooms = level.rooms.map((room) => {
+    let next = room;
+    if (room.wallFaces?.some((f) => f.wallId === id))
+      next = {
+        ...next,
+        wallFaces: room.wallFaces.flatMap((f) =>
+          f.wallId === id ? [f, { ...f, wallId: second.id }] : [f],
+        ),
+      };
+    if (room.wallTiles?.some((t) => t.wallId === id))
+      next = {
+        ...next,
+        wallTiles: room.wallTiles.flatMap((t) => {
+          if (t.wallId !== id) return [t];
+          const parts: typeof room.wallTiles = [];
+          if (t.from < offset - 1e-9) parts.push({ ...t, to: Math.min(t.to, offset) });
+          if (t.to > offset + 1e-9)
+            parts.push({
+              ...t,
+              wallId: second.id,
+              from: Math.max(t.from - offset, 0),
+              to: t.to - offset,
+            });
+          return parts;
+        }),
+      };
+    return next;
+  });
   const walls = [...level.walls.map((w) => (w === wall ? first : w)), second];
   return withWalls({ ...level, rooms }, walls);
 }
@@ -367,12 +385,26 @@ export function joinWall(level: Level, id: string): Level {
   const { openings: _, ...rest } = first;
   const merged: Wall = { ...rest, end: last.end, ...(openings.length ? { openings } : {}) };
   const removed = new Set(pieces.slice(1).map((w) => w.id));
-  // Paint on the removed pieces was copied from the first one by `splitWall`.
-  const rooms = level.rooms.map((room) =>
-    room.wallFaces?.some((f) => removed.has(f.wallId))
-      ? { ...room, wallFaces: room.wallFaces.filter((f) => !removed.has(f.wallId)) }
-      : room,
-  );
+  // Paint on the removed pieces was copied from the first one by `splitWall`; their tiled
+  // zones move onto the merged wall at their distance along it.
+  const starts = new Map<string, number>();
+  pieces.reduce((start, piece) => (starts.set(piece.id, start), start + wallLength(piece)), 0);
+  const rooms = level.rooms.map((room) => {
+    let next = room;
+    if (room.wallFaces?.some((f) => removed.has(f.wallId)))
+      next = { ...next, wallFaces: room.wallFaces.filter((f) => !removed.has(f.wallId)) };
+    if (room.wallTiles?.some((t) => starts.has(t.wallId) && t.wallId !== first.id))
+      next = {
+        ...next,
+        wallTiles: room.wallTiles.map((t) => {
+          const start = starts.get(t.wallId);
+          return start === undefined
+            ? t
+            : { ...t, wallId: first.id, from: t.from + start, to: t.to + start };
+        }),
+      };
+    return next;
+  });
   const walls = level.walls
     .filter((w) => !removed.has(w.id))
     .map((w) => (w === first ? merged : w));
