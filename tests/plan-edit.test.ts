@@ -11,6 +11,7 @@ import {
   moveWall,
   pickPlan,
   placeOpening,
+  setOpeningFinish,
   setWallExterior,
   setWallHeight,
   setWallLength,
@@ -393,6 +394,24 @@ test('wall tiles follow a wall split in two, and back when it is joined again', 
       [1.5, 2.5],
     ],
   );
+});
+
+test('an opening takes its own colour and leaf design, and drops them back', () => {
+  const level = house();
+  const wall = level.walls.find((w) => w.openings?.some((o) => o.kind === 'door'))!;
+  const door = wall.openings!.find((o) => o.kind === 'door')!;
+  const finished = setOpeningFinish(level, wall.id, door.id, {
+    color: '#263038',
+    leafDesign: 'grooves',
+  });
+  const read = (l: Level) =>
+    l.walls.find((w) => w.id === wall.id)!.openings!.find((o) => o.id === door.id)!;
+  assert.equal(read(finished).color, '#263038');
+  assert.equal(read(finished).leafDesign, 'grooves');
+  const back = setOpeningFinish(finished, wall.id, door.id, { color: null, leafDesign: null });
+  assert.equal('color' in read(back), false);
+  assert.equal('leafDesign' in read(back), false);
+  assert.throws(() => setOpeningFinish(level, wall.id, door.id, { color: 'blue' }), /couleur/);
 });
 
 test('a room takes its own floor finish, and drops it back to the house floor', () => {

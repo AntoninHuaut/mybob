@@ -10,7 +10,7 @@ import type { Level } from '../src/model/types';
 const near = (actual: number, expected: number, tolerance = 0.001) =>
   assert.ok(Math.abs(actual - expected) <= tolerance, `${actual} ≠ ${expected}`);
 
-function sceneFor(walls: Level['walls']) {
+function sceneFor(walls: Level['walls'], extra: Record<string, unknown> = {}) {
   const engine = new NullEngine(),
     scene = new Scene(engine);
   scene.useRightHandedSystem = true;
@@ -25,6 +25,7 @@ function sceneFor(walls: Level['walls']) {
     slab: material,
     glow: material,
     selection: material,
+    ...extra,
   } as unknown as Materials;
   const level: Level = {
     id: 'rdc',
@@ -262,6 +263,63 @@ test('a bay slides its leaf from the side its hinge names', () => {
   poseDoor(door);
   near(panel.position.x, 0.5);
   near(door.leaves[1].position.x, 0);
+  scene.dispose();
+  engine.dispose();
+});
+
+test('a door takes its own joinery colour and draws its leaf design on both faces', () => {
+  const joinery = new Map<string, StandardMaterial>();
+  const extra = {
+    joinery: (color: string) => {
+      if (!joinery.has(color)) joinery.set(color, new StandardMaterial(`joinery:${color}`));
+      return joinery.get(color)!;
+    },
+    // Built once the scene exists: a material needs one.
+    get frosted() {
+      return (frosted ??= new StandardMaterial('frosted'));
+    },
+  };
+  let frosted: StandardMaterial | undefined;
+  const door = (id: string, offset: number, more: object) => ({
+    id,
+    kind: 'door' as const,
+    offset,
+    width: 0.83,
+    height: 2.04,
+    ...more,
+  });
+  const { engine, scene } = sceneFor(
+    [
+      {
+        id: 'cloison',
+        start: [0, 3],
+        end: [8, 3],
+        thickness: 0.07,
+        openings: [
+          door('rainures', 0.5, { leafDesign: 'grooves' }),
+          door('arc', 2, { leafDesign: 'arc' }),
+          door('entree', 4, { leafDesign: 'glazed-strip', color: '#263038' }),
+          door('lisse', 6, {}),
+        ],
+      },
+    ],
+    extra,
+  );
+  const named = (prefix: string) => scene.meshes.filter((mesh) => mesh.name.startsWith(prefix));
+  assert.equal(named('door-groove:rainures:').length, 6, 'three grooves on each face');
+  assert.ok(named('door-groove:arc:').length >= 10, 'the arc is drawn in segments');
+  assert.equal(named('door-groove:lisse').length, 0);
+  const entrance = joinery.get('#263038')!;
+  // Its jambs and lintel are baked into the wall's trim, apart from the house joinery.
+  assert.ok(
+    scene.meshes.some((mesh) => mesh.name.startsWith('trim:') && mesh.material === entrance),
+  );
+  // The strip is a hole through the leaf: the slab is split around a frosted pane.
+  assert.equal(scene.getMeshByName('door-pane:entree')!.material, extra.frosted);
+  const slab = named('door-leaf:entree');
+  assert.ok(slab.length >= 4 && slab.every((mesh) => mesh.material === entrance));
+  assert.equal(named('door-groove:entree:').length, 8, 'four chevron grooves on each face');
+  assert.notEqual(scene.getMeshByName('door-leaf:lisse')!.material, entrance);
   scene.dispose();
   engine.dispose();
 });

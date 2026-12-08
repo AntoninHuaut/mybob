@@ -731,6 +731,7 @@ export function buildHouse(
   }
 
   function addOpening(wall: Wall, o: Opening, parent: TransformNode, openingBase: number) {
+    const joinery = o.color ? materials.joinery(o.color) : materials.frame;
     const sill = (o.sill ?? 0) + openingBase;
     const x = o.offset + o.width / 2;
     const frameThickness = o.kind === 'door' ? 0.025 : 0.045;
@@ -746,7 +747,7 @@ export function buildHouse(
           x + (side * (o.width - frameThickness)) / 2,
           sill + o.height / 2,
           0,
-          materials.frame,
+          joinery,
           parent,
         ),
       );
@@ -760,7 +761,7 @@ export function buildHouse(
         x,
         sill + o.height - frameThickness / 2,
         0,
-        materials.frame,
+        joinery,
         parent,
       ),
     );
@@ -776,7 +777,7 @@ export function buildHouse(
           x,
           sill + frameThickness / 2,
           0,
-          materials.frame,
+          joinery,
           parent,
         ),
       );
@@ -815,7 +816,7 @@ export function buildHouse(
         movingAt,
         o.height / 2,
         -0.035,
-        o.exterior ? materials.glass : materials.frame,
+        o.exterior ? materials.glass : joinery,
         pivot,
         true,
       );
@@ -827,7 +828,7 @@ export function buildHouse(
         fixedAt,
         o.height / 2,
         0.035,
-        o.exterior ? materials.glass : materials.frame,
+        o.exterior ? materials.glass : joinery,
         pivot,
         true,
       );
@@ -839,7 +840,7 @@ export function buildHouse(
         width / 2,
         o.height / 2,
         -0.035,
-        materials.frame,
+        joinery,
         pivot,
         true,
       );
@@ -851,7 +852,7 @@ export function buildHouse(
         width / 2,
         o.height / 2,
         0.035,
-        materials.frame,
+        joinery,
         pivot,
       );
       leaves.push(leaf, movingFrame);
@@ -868,7 +869,7 @@ export function buildHouse(
         0,
         0,
         0,
-        materials.frame,
+        joinery,
         pivot,
       );
       leaves.push(leaf);
@@ -882,7 +883,7 @@ export function buildHouse(
             0,
             0,
             0,
-            materials.frame,
+            joinery,
             pivot,
           ),
         );
@@ -935,7 +936,7 @@ export function buildHouse(
       surround.name = `casement:${o.id}`;
       worldScaleUvs(surround);
       surround.parent = pivot;
-      surround.material = materials.frame;
+      surround.material = joinery;
       surround.checkCollisions = true;
       surround.receiveShadows = true;
       shadow?.addShadowCaster(surround);
@@ -949,6 +950,77 @@ export function buildHouse(
     } else {
       const stile = 0.05;
       const rail = 0.05;
+      // A solid leaf, its slab split around the frosted strip of `glazed-strip`, its grooves
+      // drawn a shade darker on both faces. Leaf coordinates run from the hinge (0) to `w`.
+      const solidLeaf = (dir: 1 | -1, w: number, node: TransformNode, tag: string): Mesh => {
+        const h = o.height - 0.035;
+        const base = 0.0175;
+        const strip =
+          o.leafDesign === 'glazed-strip'
+            ? { from: w * 0.7, to: w * 0.87, bottom: h * 0.1, top: h * 0.9 }
+            : undefined;
+        const pieces: [number, number, number, number][] = strip
+          ? [
+              [0, strip.from, 0, h],
+              [strip.to, w, 0, h],
+              [strip.from, strip.to, 0, strip.bottom],
+              [strip.from, strip.to, strip.top, h],
+            ]
+          : [[0, w, 0, h]];
+        const slabs = pieces.map(([u0, u1, y0, y1], i) =>
+          box(
+            i ? `door-leaf:${tag}:${i}` : `door-leaf:${tag}`,
+            u1 - u0,
+            y1 - y0,
+            0.04,
+            (dir * (u0 + u1)) / 2,
+            base + (y0 + y1) / 2,
+            0,
+            joinery,
+            node,
+          ),
+        );
+        leaves.push(...slabs);
+        if (strip) {
+          const pane = box(
+            `door-pane:${tag}`,
+            strip.to - strip.from,
+            strip.top - strip.bottom,
+            0.012,
+            (dir * (strip.from + strip.to)) / 2,
+            base + (strip.bottom + strip.top) / 2,
+            0,
+            materials.frosted,
+            node,
+          );
+          pane.receiveShadows = false;
+          leaves.push(pane);
+        }
+        const grooves = leafGrooves(o.leafDesign, w, h);
+        if (grooves.length) {
+          const shade = materials.joinery(darker(o.color ?? joineryHex(materials.frame), 0.8));
+          let index = 0;
+          for (const [u0, y0, u1, y1] of grooves)
+            for (const side of [-1, 1]) {
+              const groove = box(
+                `door-groove:${tag}:${index++}`,
+                Math.hypot(u1 - u0, y1 - y0),
+                0.005,
+                0.003,
+                (dir * (u0 + u1)) / 2,
+                base + (y0 + y1) / 2,
+                side * 0.0215,
+                shade,
+                node,
+                false,
+              );
+              groove.rotation.z = Math.atan2(y1 - y0, dir * (u1 - u0));
+              groove.isPickable = false;
+              leaves.push(groove);
+            }
+        }
+        return slabs[0];
+      };
       const batant = (dir: 1 | -1, w: number, node: TransformNode, tag: string): Mesh => {
         let frame: Mesh;
         if (o.glazed) {
@@ -978,7 +1050,7 @@ export function buildHouse(
                 dir * (end ? w - stile / 2 : stile / 2),
                 o.height / 2,
                 0,
-                materials.frame,
+                joinery,
                 node,
               ),
             );
@@ -991,24 +1063,13 @@ export function buildHouse(
                 (dir * w) / 2,
                 o.height / 2 + (end ? 1 : -1) * ((o.height - 0.035 - rail) / 2),
                 0,
-                materials.frame,
+                joinery,
                 node,
               ),
             );
           }
         } else {
-          frame = box(
-            `door-leaf:${tag}`,
-            w,
-            o.height - 0.035,
-            0.04,
-            (dir * w) / 2,
-            o.height / 2,
-            0,
-            materials.frame,
-            node,
-          );
-          leaves.push(frame);
+          frame = solidLeaf(dir, w, node, tag);
         }
         for (const sign of [-1, 1]) {
           const handle = box(
@@ -1265,3 +1326,37 @@ export function poseDoor(door: DoorInstance) {
       (door.opening.hinge === 'end' ? -1 : 1);
   }
 }
+
+/** Groove segments `[u0, y0, u1, y1]` of a leaf design, from the hinge (`u` 0) to `w`. */
+export function leafGrooves(
+  design: Opening['leafDesign'],
+  w: number,
+  h: number,
+): [number, number, number, number][] {
+  if (design === 'grooves')
+    return [0.83, 0.73, 0.64].map((u) => [u * w, 0.04 * h, u * w, 0.96 * h]);
+  if (design === 'glazed-strip')
+    return [0.2, 0.4, 0.6, 0.8].map((y) => [0.15 * w, y * h, 0.55 * w, y * h]);
+  if (design !== 'arc') return [];
+  // Up from the floor on the handle side, then a quarter circle reaching the hinge side.
+  const radius = 0.62 * w;
+  const centre = [0.05 * w, 0.9 * h - radius];
+  const segments: [number, number, number, number][] = [[0.67 * w, 0, 0.67 * w, centre[1]]];
+  const steps = 12;
+  for (let i = 0; i < steps; i++) {
+    const a0 = (i / steps) * (Math.PI / 2),
+      a1 = ((i + 1) / steps) * (Math.PI / 2);
+    segments.push([
+      centre[0] + radius * Math.cos(a0),
+      centre[1] + radius * Math.sin(a0),
+      centre[0] + radius * Math.cos(a1),
+      centre[1] + radius * Math.sin(a1),
+    ]);
+  }
+  return segments;
+}
+
+const joineryHex = (material: Material) =>
+  (material as { albedoColor?: Color3 }).albedoColor?.toHexString() ?? '#f3f2ec';
+const darker = (hex: string, factor: number) =>
+  Color3.FromHexString(hex).scale(factor).toHexString();
