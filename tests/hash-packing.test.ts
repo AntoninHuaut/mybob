@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { paramsFor } from '../src/furniture/model';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { createFurniture, validateFurnitureList, type FurnitureItem } from '../src/furniture/model';
@@ -49,7 +50,7 @@ function planFurnishing(project: HouseProject): VariantBook {
   ];
   const groups = validateFurnitureList(
     [
-      createFurniture({ kind: 'sofa', sofa: { shape: 'corner' }, sectionId: 'sec-salon' }),
+      createFurniture({ kind: 'sofa', params: { shape: 'corner' }, sectionId: 'sec-salon' }),
       createFurniture({ kind: 'table', sectionId: 'sec-repas' }),
       createFurniture({ kind: 'dressing' }),
       createFurniture({ kind: 'shower' }),
@@ -96,7 +97,7 @@ function shareDocument(project: HouseProject, book: VariantBook): ShareDocument 
   return {
     ...project,
     furnishing: {
-      version: 1,
+      version: 2,
       variants: book,
     },
   };
@@ -390,7 +391,7 @@ test('maison-atelier with two levels and 60 pieces: the heaviest link fits under
   }));
   const book = validateVariantBook(
     {
-      version: 1,
+      version: 2,
       activeId: 'initial',
       variants: [
         {
@@ -512,14 +513,16 @@ test('shower panel lengths survive the link', async () => {
     createFurniture({
       kind: 'shower',
       width: 1.2,
-      showerPanels: ['left', 'front'],
-      showerPanelSpans: { left: { length: 0.55 }, front: { length: 0.8, from: 'right' } },
+      params: {
+        panels: ['left', 'front'],
+        panelSpans: { left: { length: 0.55 }, front: { length: 0.8, from: 'right' } },
+      },
     }),
-    createFurniture({ kind: 'shower', showerPanels: ['back'] }),
+    createFurniture({ kind: 'shower', params: { panels: ['back'] } }),
   ]);
   const book = validateVariantBook(
     {
-      version: 1,
+      version: 2,
       activeId: 'initial',
       variants: [{ id: 'initial', name: 'Initial', levels: { [levelId]: items } }],
     },
@@ -531,11 +534,11 @@ test('shower panel lengths survive the link', async () => {
   const [partial, whole] = validateFurnitureList(
     Object.values(decoded.document.furnishing!.variants.variants[0].levels)[0],
   );
-  assert.deepEqual(partial.showerPanelSpans, {
+  assert.deepEqual(paramsFor(partial, 'shower')?.panelSpans, {
     left: { length: 0.55 },
     front: { length: 0.8, from: 'right' },
   });
-  assert.equal(whole.showerPanelSpans, undefined);
+  assert.equal(paramsFor(whole, 'shower')?.panelSpans, undefined);
 });
 
 test('#125: a link altered by one character never decodes into another project', async () => {
@@ -585,7 +588,7 @@ test('kitchen runs, finishes, wall units and equipment survive a share link', as
   const project = readPlan('public/projects/studio-demo.json');
   const kitchen = createFurniture({
     kind: 'kitchen',
-    kitchen: {
+    params: {
       runDepth: 0.65,
       runs: [{ length: 3.2, turn: 'right' }, { length: 2.1 }],
       worktopColor: '#987654',
@@ -595,7 +598,7 @@ test('kitchen runs, finishes, wall units and equipment survive a share link', as
     },
   });
   const variants: VariantBook = {
-    version: 1,
+    version: 2,
     activeId: 'k',
     variants: [
       {
@@ -611,15 +614,18 @@ test('kitchen runs, finishes, wall units and equipment survive a share link', as
     exported.furnishing.variants,
     project.levels.map((l) => l.id),
   );
-  assert.deepEqual(imported.variants[0].levels[project.levels[0].id][0].kitchen, kitchen.kitchen);
+  assert.deepEqual(
+    imported.variants[0].levels[project.levels[0].id][0].params,
+    paramsFor(kitchen, 'kitchen'),
+  );
   const hash = await encodeShareLinkHash(shareDocument(project, variants));
   const restored = await decodeShareLinkHash(hash);
   assert.deepEqual(
     validateVariantBook(
       restored.document.furnishing!.variants,
       restored.document.levels.map((l) => l.id),
-    ).variants[0].levels[restored.document.levels[0].id][0].kitchen,
-    kitchen.kitchen,
+    ).variants[0].levels[restored.document.levels[0].id][0].params,
+    paramsFor(kitchen, 'kitchen'),
   );
 });
 
@@ -628,7 +634,7 @@ test('microwave choices survive kitchen export and share links', async () => {
   for (const microwave of [undefined, false, true]) {
     const kitchen = createFurniture({
       kind: 'kitchen',
-      kitchen: {
+      params: {
         slots: [
           {
             kind: 'oven',
@@ -641,7 +647,7 @@ test('microwave choices survive kitchen export and share links', async () => {
       },
     });
     const book: VariantBook = {
-      version: 1,
+      version: 2,
       activeId: 'initial',
       variants: [
         {
@@ -655,8 +661,8 @@ test('microwave choices survive kitchen export and share links', async () => {
     assert.deepEqual(
       validateFurnitureList(
         imported.furnishing.variants.variants[0].levels[project.levels[0].id],
-      )[0].kitchen,
-      kitchen.kitchen,
+      )[0].params,
+      paramsFor(kitchen, 'kitchen'),
     );
     const restored = await decodeShareLinkHash(await encodeShareLinkHash(imported));
     const outputBook = validateVariantBook(
@@ -664,8 +670,8 @@ test('microwave choices survive kitchen export and share links', async () => {
       restored.document.levels.map((l) => l.id),
     );
     assert.deepEqual(
-      outputBook.variants[0].levels[restored.document.levels[0].id][0].kitchen,
-      kitchen.kitchen,
+      outputBook.variants[0].levels[restored.document.levels[0].id][0].params,
+      paramsFor(kitchen, 'kitchen'),
     );
   }
 });
@@ -673,14 +679,14 @@ test('microwave choices survive kitchen export and share links', async () => {
 test('furniture surfaces and the worktop surface survive export and share links', async () => {
   const project = readPlan('public/projects/studio-demo.json');
   const kitchen = createFurniture({ kind: 'kitchen', surface: 'stone' });
-  kitchen.kitchen!.worktopSurface = 'wood';
+  paramsFor(kitchen, 'kitchen')!.worktopSurface = 'wood';
   const items = [
     kitchen,
     createFurniture({ kind: 'custom', surface: 'gloss' }),
     createFurniture({ kind: 'custom' }),
   ];
   const book: VariantBook = {
-    version: 1,
+    version: 2,
     activeId: 'initial',
     variants: [
       {
@@ -691,7 +697,7 @@ test('furniture surfaces and the worktop surface survive export and share links'
     ],
   };
   const surfaces = (list: FurnitureItem[]) =>
-    list.map((item) => [item.surface, item.kitchen?.worktopSurface]);
+    list.map((item) => [item.surface, paramsFor(item, 'kitchen')?.worktopSurface]);
   const expected = [
     ['stone', 'wood'],
     ['gloss', undefined],
@@ -719,7 +725,7 @@ test('a bar stool keeps its kind through a share link', async () => {
   const project = readPlan('public/projects/studio-demo.json');
   const stool = createFurniture({ kind: 'stool', color: '#36403d' });
   const book: VariantBook = {
-    version: 1,
+    version: 2,
     activeId: 'initial',
     variants: [
       {
@@ -902,7 +908,7 @@ test('ordered furniture sections and item sectionId round-trip cleanly with iden
   );
   const book = validateVariantBook(
     {
-      version: 1,
+      version: 2,
       activeId: 'initial',
       variants: [
         {

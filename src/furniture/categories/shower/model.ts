@@ -4,44 +4,37 @@ import { fail, finite, record } from '../../validation';
 import type { CategoryModel, SolidVolume } from '../categoryModel';
 import { showerPanelRects } from './panels';
 
+/** Default tray height of a shower, in metres. */
+export const DEFAULT_SHOWER_TRAY = 0.06;
+/** Sides closed by glass on a shower whose panels are not stated. */
+export const DEFAULT_SHOWER_PANELS: readonly ShowerPanelSide[] = ['left'];
 export const SHOWER_SPAN_LIMITS = { min: 0.05, max: 20 };
 export const SHOWER_PANEL_SIDES: ShowerPanelSide[] = ['left', 'right', 'front', 'back'];
 
 export const showerModel: CategoryModel = {
-  fields: ['showerTray', 'showerPanels', 'showerPanelSpans'],
   presets: {
     shower: { name: 'Douche', label: 'Douche', width: 0.9, depth: 0.9, height: 2 },
   },
-  validate(item, owner) {
-    if (item.showerTray !== undefined) {
+  validate(item) {
+    if (item.kind !== 'shower') return;
+    if (item.params === undefined) fail('Les paramètres de la douche sont manquants.');
+    const { tray, panels, panelSpans } = item.params;
+    if (!finite(tray) || tray < 0 || tray > 0.4 || tray >= item.height)
+      fail('La hauteur du bac doit rester sous la hauteur de la douche, entre 0 et 40 cm.');
+    if (
+      !Array.isArray(panels) ||
+      panels.length > SHOWER_PANEL_SIDES.length ||
+      !panels.every((side) => SHOWER_PANEL_SIDES.includes(side)) ||
+      new Set(panels).size !== panels.length
+    )
+      fail('Les parois de la douche sont invalides.');
+    if (panelSpans !== undefined) {
       if (
-        !owner ||
-        !finite(item.showerTray) ||
-        item.showerTray < 0 ||
-        item.showerTray > 0.4 ||
-        item.showerTray >= item.height
-      )
-        fail('La hauteur du bac doit rester sous la hauteur de la douche, entre 0 et 40 cm.');
-    }
-    if (item.showerPanels !== undefined) {
-      if (
-        !owner ||
-        !Array.isArray(item.showerPanels) ||
-        item.showerPanels.length > SHOWER_PANEL_SIDES.length ||
-        !item.showerPanels.every((side) => SHOWER_PANEL_SIDES.includes(side)) ||
-        new Set(item.showerPanels).size !== item.showerPanels.length
-      )
-        fail('Les parois de la douche sont invalides.');
-    }
-    if (item.showerPanelSpans !== undefined) {
-      const spans = item.showerPanelSpans;
-      if (
-        !owner ||
-        !record(spans) ||
-        !Object.entries(spans).every(
+        !record(panelSpans) ||
+        !Object.entries(panelSpans).every(
           ([side, span]) =>
             SHOWER_PANEL_SIDES.includes(side as ShowerPanelSide) &&
-            (item.showerPanels ?? ['left']).includes(side as ShowerPanelSide) &&
+            panels.includes(side as ShowerPanelSide) &&
             record(span) &&
             finite(span.length) &&
             span.length >= SHOWER_SPAN_LIMITS.min &&
@@ -56,7 +49,7 @@ export const showerModel: CategoryModel = {
   // Open air above the tray: only the tray, the glass panels and the shower column block a window.
   windowVolumes(item) {
     const { depth: d, height: h } = item;
-    const tray = item.showerTray ?? 0.06;
+    const tray = item.kind === 'shower' ? item.params.tray : 0;
     const rect = (x: number, z: number, sizeX: number, sizeZ: number) =>
       localRectangle(item, x - sizeX / 2, z - sizeZ / 2, x + sizeX / 2, z + sizeZ / 2);
     const volumes: SolidVolume[] = [{ polygon: footprint(item), bottom: 0, top: tray }];
@@ -66,9 +59,12 @@ export const showerModel: CategoryModel = {
     return volumes.filter((v) => v.top > v.bottom);
   },
   complete(item, input) {
-    item.showerTray = input.showerTray ?? 0.06;
-    item.showerPanels = input.showerPanels ?? ['left'];
-    if (input.showerPanelSpans && Object.keys(input.showerPanelSpans).length)
-      item.showerPanelSpans = input.showerPanelSpans;
+    if (item.kind !== 'shower') return;
+    const { tray, panels, panelSpans } = input.params ?? {};
+    item.params = {
+      tray: tray ?? DEFAULT_SHOWER_TRAY,
+      panels: panels ?? [...DEFAULT_SHOWER_PANELS],
+    };
+    if (panelSpans && Object.keys(panelSpans).length) item.params.panelSpans = panelSpans;
   },
 };

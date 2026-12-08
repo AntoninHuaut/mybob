@@ -20,7 +20,12 @@ import { PointerEventTypes, type PointerInfo } from '@babylonjs/core/Events/poin
 import type { Observer } from '@babylonjs/core/Misc/observable';
 import { floorElevationAt, pointInPolygon } from '../model/geometry';
 import type { Level, Point2, Room } from '../model/types';
-import { footprintParts, type FurnitureItem, type FurnitureSurface } from './model';
+import {
+  footprintParts,
+  visualSignature,
+  type FurnitureItem,
+  type FurnitureSurface,
+} from './model';
 import { furnitureDistances, type SnapGuide, type SnapResult } from './checks';
 import { circulationBands, CIRCULATION_TIGHT } from './circulation';
 import { constrainGroupDrag, groupMembers } from './groups';
@@ -138,21 +143,7 @@ export class FurnitureLayer {
       }
     }
     for (const item of this.items) {
-      const signature = JSON.stringify([
-        item.kind,
-        item.width,
-        item.depth,
-        item.height,
-        item.color,
-        item.surface,
-        item.sofa,
-        item.dressing,
-        item.kitchen,
-        item.showerTray,
-        item.showerPanels,
-        item.showerPanelSpans,
-        item.tvDiagonalInches,
-      ]);
+      const signature = visualSignature(item);
       let visual = this.visuals.get(item.id);
       if (visual?.signature !== signature) {
         if (visual) this.destroyVisual(visual);

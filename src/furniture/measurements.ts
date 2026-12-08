@@ -1,6 +1,5 @@
 import { readCategoryFields } from './categories/forms';
 import type { FormMeasurements } from './categories/categoryForm';
-import { CATEGORY_FAMILIES } from './categories/models';
 import type { FurnitureItem } from './model';
 
 /** UI measurements use centimetres; the model stores metres and overall depth. */
@@ -14,9 +13,8 @@ export function measurementsFromForm(
     height: Number(data.get('height')) / 100,
     elevation: Number(data.get('elevation') ?? 0) / 100,
   };
-  // Fields of other categories are cleared, so an edit never keeps a stale shape.
-  for (const family of CATEGORY_FAMILIES)
-    for (const field of family.fields ?? []) measurements[field] = undefined;
+  // A category that sets no parameters clears the previous ones, so an edit never keeps a stale shape.
+  measurements.params = undefined;
   readCategoryFields(data, measurements, kind);
   return measurements;
 }

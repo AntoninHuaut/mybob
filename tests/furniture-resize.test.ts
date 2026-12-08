@@ -62,7 +62,7 @@ test('depth growth follows the free side for a rotated corner sofa', () => {
     depth: 1.8,
     position: [1.1, 3],
     rotation: Math.PI / 2,
-    sofa: { shape: 'corner', side: 'right', seatDepth: 0.9, returnWidth: 0.9 },
+    params: { shape: 'corner', side: 'right', seatDepth: 0.9, returnWidth: 0.9 },
   });
   const draft = new FurnitureEditorDraft([sofa], level, sofa.id);
   draft.update({ ...draft.selected!, depth: 2.4 });

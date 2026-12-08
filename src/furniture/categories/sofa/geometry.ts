@@ -7,8 +7,8 @@ import type { PieceBuilder } from '../geometryContext';
 
 export const sofa: PieceBuilder = (c) => {
   const { item, scene, root, w, d, h, roles, box, legs } = c;
-  if (item.sofa) {
-    const { side, seatDepth, returnWidth, shape } = item.sofa;
+  if (item.kind === 'sofa' && item.params) {
+    const { side, seatDepth, returnWidth, shape } = item.params;
     const sideSign = side === 'left' ? -1 : 1;
     const rowZ = -d / 2 + seatDepth / 2;
     const returnDepth = d - seatDepth;

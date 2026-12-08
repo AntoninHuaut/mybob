@@ -1,5 +1,6 @@
 import type { Point2 } from '../../../model/types';
 import { localToWorld } from '../../localFrame';
+import type { KitchenConfiguration } from '../../model';
 import { fail, finite, FURNITURE_SURFACES, record } from '../../validation';
 import type { CategoryModel, SolidVolume } from '../categoryModel';
 import {
@@ -13,19 +14,15 @@ import {
 const EPS = 0.002;
 
 export const kitchenModel: CategoryModel = {
-  fields: ['kitchen'],
   presets: {
     kitchen: { name: 'Cuisine', label: 'Cuisine', width: 3.2, depth: 0.6, height: 2.2 },
   },
-  validate(item, owner) {
-    if (item.kitchen !== undefined) validateRunChain(item, item.kitchen, owner);
-    if (owner && item.kitchen === undefined) fail('Décrivez les tronçons de la cuisine.');
-    if (item.kitchen !== undefined && item.dressing !== undefined)
-      fail('Une cuisine ne décrit pas un dressing.');
-    if (item.kitchen === undefined) return;
-    const k = item.kitchen;
+  validate(item) {
+    if (item.kind !== 'kitchen') return;
+    if (item.params === undefined) fail('Décrivez les tronçons de la cuisine.');
+    validateRunChain(item, item.params);
+    const k = item.params;
     if (
-      !owner ||
       !record(k) ||
       !finite(k.worktopHeight) ||
       k.worktopHeight < 0.3 ||
@@ -76,21 +73,23 @@ export const kitchenModel: CategoryModel = {
       }
   },
   complete(item, input) {
-    item.kitchen = {
+    if (item.kind !== 'kitchen') return;
+    item.params = {
       runDepth: 0.6,
       runs: [{ length: item.width }],
       worktopHeight: 0.9,
       worktopColor: '#b58d62',
       slots: [],
-      ...input.kitchen,
+      ...(input.params as Partial<KitchenConfiguration>),
     };
-    fitToRuns(item, item.kitchen);
+    fitToRuns(item, item.params);
   },
-  footprintParts: (item) => (item.kitchen ? runFootprint(item, item.kitchen) : undefined),
+  footprintParts: (item) =>
+    item.kind === 'kitchen' && item.params ? runFootprint(item, item.params) : undefined,
   // Low worktops and wall units apart from tall columns, so a window or hood above a counter fits.
   solidVolumes(item) {
-    if (!item.kitchen) return undefined;
-    const k = item.kitchen;
+    if (item.kind !== 'kitchen') return undefined;
+    const k = item.params;
     const { centerX, centerZ } = dressingBounds(k.runDepth, k.runs);
     const volumes: SolidVolume[] = [];
     dressingPlacements(k.runDepth, k.runs).forEach((placement, index) => {

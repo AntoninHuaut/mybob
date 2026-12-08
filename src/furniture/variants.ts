@@ -4,6 +4,7 @@ import {
   type FurnitureItem,
   type FurnitureSection,
 } from './model';
+import { upgradeVariantBookV1 } from './upgradeV1';
 
 export interface LayoutVariant {
   id: string;
@@ -12,7 +13,7 @@ export interface LayoutVariant {
   sections?: Record<string, FurnitureSection[]>;
 }
 export interface VariantBook {
-  version: 1;
+  version: 2;
   activeId: string;
   variants: LayoutVariant[];
 }
@@ -21,6 +22,9 @@ interface Entry {
   dirty: boolean;
 }
 export const variantsStorageKey = (projectId: string) =>
+  `maison-atelier:variants:v2:${encodeURIComponent(projectId)}`;
+/** Where books were stored before furnishing v2; read once, never written. */
+export const legacyVariantsStorageKey = (projectId: string) =>
   `maison-atelier:variants:v1:${encodeURIComponent(projectId)}`;
 const record = (value: unknown): value is Record<string, unknown> =>
   !!value && typeof value === 'object' && !Array.isArray(value);
@@ -32,10 +36,11 @@ function variantName(value: unknown): string {
   return value.trim();
 }
 
-export function validateVariantBook(input: unknown, levelIds: string[]): VariantBook {
+export function validateVariantBook(rawInput: unknown, levelIds: string[]): VariantBook {
+  const input = upgradeVariantBookV1(rawInput);
   if (
     !record(input) ||
-    input.version !== 1 ||
+    input.version !== 2 ||
     !identifier(input.activeId) ||
     !Array.isArray(input.variants) ||
     !input.variants.length ||
@@ -74,12 +79,12 @@ export function validateVariantBook(input: unknown, levelIds: string[]): Variant
     };
   });
   if (!ids.has(input.activeId)) throw new Error('La variante active est introuvable.');
-  return { version: 1, activeId: input.activeId, variants };
+  return { version: 2, activeId: input.activeId, variants };
 }
 
 export function emptyVariantBook(levelIds: string[]): VariantBook {
   return {
-    version: 1,
+    version: 2,
     activeId: 'initial',
     variants: [
       {
@@ -131,9 +136,10 @@ export class VariantSession {
     const levelIds = this.levels.get(projectId);
     if (!levelIds) throw new Error('Projet de variantes non chargé.');
     const text = localStorage.getItem(variantsStorageKey(projectId));
+    const stored = text ?? localStorage.getItem(legacyVariantsStorageKey(projectId));
     const bundled = this.defaults.get(projectId);
-    const book: VariantBook = text
-      ? validateVariantBook(JSON.parse(text), levelIds)
+    const book: VariantBook = stored
+      ? validateVariantBook(JSON.parse(stored), levelIds)
       : bundled
         ? validateVariantBook(structuredClone(bundled), levelIds)
         : emptyVariantBook(levelIds);

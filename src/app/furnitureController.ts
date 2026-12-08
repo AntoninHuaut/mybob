@@ -12,7 +12,12 @@ import { FurnitureClipboard } from '../furniture/clipboard';
 import { chairsAroundTable } from '../furniture/categories/tables/chairs';
 import { offersAction } from '../furniture/categories/models';
 import { snapDraggedFurniture, defaultSnapSettings } from '../furniture/arrangement';
-import { FurnitureHistory, type FurnitureItem, type FurnitureSection } from '../furniture/model';
+import {
+  FurnitureHistory,
+  sameShape,
+  type FurnitureItem,
+  type FurnitureSection,
+} from '../furniture/model';
 import { checkFurniture } from '../furniture/checks';
 import {
   findFurniturePlacement,
@@ -195,16 +200,7 @@ function commitFurniture(
       const previous = previousItems.get(item.id);
       const geometryChanged =
         !previous ||
-        previous.width !== item.width ||
-        previous.depth !== item.depth ||
-        previous.height !== item.height ||
-        (previous.elevation ?? 0) !== (item.elevation ?? 0) ||
-        JSON.stringify(previous.sofa) !== JSON.stringify(item.sofa) ||
-        JSON.stringify(previous.dressing) !== JSON.stringify(item.dressing) ||
-        JSON.stringify(previous.kitchen) !== JSON.stringify(item.kitchen) ||
-        (previous.showerTray ?? 0.06) !== (item.showerTray ?? 0.06) ||
-        JSON.stringify(previous.showerPanels) !== JSON.stringify(item.showerPanels) ||
-        JSON.stringify(previous.showerPanelSpans) !== JSON.stringify(item.showerPanelSpans) ||
+        !sameShape(previous, item) ||
         previous.rotation !== item.rotation ||
         previous.position[0] !== item.position[0] ||
         previous.position[1] !== item.position[1];

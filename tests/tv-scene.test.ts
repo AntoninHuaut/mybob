@@ -56,7 +56,7 @@ test('the visible screen has exactly the stated diagonal and 16:9 ratio across T
         kind: 'tv',
         ...dimensions,
         depth,
-        tvDiagonalInches: inches,
+        params: { diagonalInches: inches },
         position: [5, 5],
         elevation: 0.6,
       });
@@ -93,13 +93,12 @@ test('legacy TV dimensions keep their existing generic rendering and metadata ch
     id: 'tv',
     kind: 'tv',
     ...dimensions,
-    tvDiagonalInches: 55,
+    params: { diagonalInches: 55 },
     position: [5, 5],
   });
   layer.setItems([item]);
   const previous = scene.getTransformNodeByName('furniture:tv');
-  const legacy = { ...item };
-  delete legacy.tvDiagonalInches;
+  const legacy = { ...item, params: undefined } as FurnitureItem;
   layer.setItems([legacy]);
   assert.notEqual(scene.getTransformNodeByName('furniture:tv'), previous);
   const box = screenBounds(scene, 'tv');
@@ -114,7 +113,7 @@ test('a custom outer size that just contains the screen keeps its diagonal witho
   const item = createFurniture({
     id: 'tv',
     kind: 'tv',
-    tvDiagonalInches: 55,
+    params: { diagonalInches: 55 },
     width: dimensions.screenWidth,
     height: dimensions.screenHeight,
     depth: 0.11,

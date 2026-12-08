@@ -1,8 +1,13 @@
-import type { FurnitureItem, FurnitureKind } from '../model';
+import type { FurnitureItem, FurnitureKind, FurnitureParams } from '../model';
 
-/** Measurements read from a dialog, in metres; category fields left undefined are cleared. */
-export type FormMeasurements = Pick<FurnitureItem, 'width' | 'depth' | 'height' | 'elevation'> &
-  Partial<FurnitureItem>;
+/** Measurements read from a dialog, in metres; `params` stays undefined unless the category sets it. */
+export interface FormMeasurements {
+  width: number;
+  depth: number;
+  height: number;
+  elevation?: number;
+  params?: FurnitureParams;
+}
 
 /** Tells whether a control still shows its initial, rounded value. */
 export type Unchanged = (name: string) => boolean;

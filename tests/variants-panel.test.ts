@@ -20,7 +20,7 @@ test('variant naming keeps native input while typing, cancels without callbacks 
     const host = window.document.createElement('section');
     window.document.body.append(host);
     const book: VariantBook = {
-      version: 1,
+      version: 2,
       activeId: 'a',
       variants: [
         { id: 'a', name: 'A', levels: {} },
@@ -149,7 +149,7 @@ test('variant thumbnails preview each layout of the current level and select on 
       color,
     });
     const book: VariantBook = {
-      version: 1,
+      version: 2,
       activeId: 'a',
       variants: [
         { id: 'a', name: 'Salon', levels: { rdc: [item('a1', 1, '#5e7f6f')] } },
@@ -191,7 +191,7 @@ test('variant actions keep keyboard focus on a control after every rebuild', () 
     const host = window.document.createElement('section');
     window.document.body.append(host);
     const book: VariantBook = {
-      version: 1,
+      version: 2,
       activeId: 'a',
       variants: [
         { id: 'a', name: 'A', levels: {} },

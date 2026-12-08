@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { paramsFor } from '../src/furniture/model';
 import test from 'node:test';
 import { createFurniture, FurnitureHistory } from '../src/furniture/model';
 import { FurnitureEditorDraft } from '../src/furniture/editorDraft';
@@ -119,7 +120,7 @@ test('adding a television stages its exact support position, pose and group befo
   draft.addTelevision();
   const television = draft.selected!;
   assert.equal(television.kind, 'tv');
-  assert.equal(television.tvDiagonalInches, 55);
+  assert.equal(paramsFor(television, 'tv')?.diagonalInches, 55);
   assert.deepEqual(television.position, [3, 3]);
   near(television.rotation, Math.PI / 2);
   near(television.elevation!, source[0].elevation! + source[0].height);

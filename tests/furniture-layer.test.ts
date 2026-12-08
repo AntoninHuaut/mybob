@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { paramsFor } from '../src/furniture/model';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
@@ -51,18 +52,20 @@ const level: Level = {
   lights: [],
   spawn: { position: [6, 6], yaw: 0 },
 };
-const item = (kind: FurnitureItem['kind'] = 'sofa'): FurnitureItem => ({
-  id: 'f',
-  name: 'Furniture',
-  kind,
-  width: 2,
-  depth: 1,
-  height: 0.9,
-  position: [2, 2],
-  rotation: 0,
-  locked: false,
-  color: '#aabbcc',
-});
+const item = (kind: FurnitureItem['kind'] = 'sofa'): FurnitureItem =>
+  ({
+    id: 'f',
+    name: 'Furniture',
+    kind,
+    width: 2,
+    depth: 1,
+    height: 0.9,
+    position: [2, 2],
+    rotation: 0,
+    locked: false,
+    color: '#aabbcc',
+    ...(kind === 'shower' ? { params: { tray: 0.06, panels: ['left'] } } : {}),
+  }) as FurnitureItem;
 function setup() {
   const engine = new NullEngine();
   const scene = new Scene(engine);
@@ -526,7 +529,7 @@ test('kitchen renders the two runs, tall column and separate worktop finish with
       id: 'k',
       kind: 'kitchen',
       position: [5, 5],
-      kitchen: {
+      params: {
         runDepth: 0.6,
         runs: [{ length: 3.2, turn: 'right' }, { length: 2.1 }],
         worktopHeight: 0.9,
@@ -574,7 +577,7 @@ test('a continuous recessed kitchen plinth reaches the floor under base units an
       id: 'plinth',
       kind: 'kitchen',
       position: [7, 7],
-      kitchen: {
+      params: {
         runDepth: 0.6,
         runs: [{ length: 2.4 }],
         slots: [
@@ -621,7 +624,7 @@ test('the oven front has no cabinet surface at the same depth', async () => {
         id: 'oven',
         kind: 'kitchen',
         position: [6, 6],
-        kitchen: {
+        params: {
           runs: [{ length: 1.8 }],
           slots: [{ kind: 'oven', run: 0, offset: 0.6, width: 0.6 }],
         },
@@ -652,7 +655,7 @@ test('an optional microwave is visible above the oven without competing cabinet 
         id: 'stack',
         kind: 'kitchen',
         position: [6, 6],
-        kitchen: {
+        params: {
           runs: [{ length: 1.8 }],
           slots: [{ kind: 'oven', run: 0, offset: 0.6, width: 0.6, microwave }],
         },
@@ -688,8 +691,8 @@ test('a furniture surface gives its finish grain, relief or gloss, and the workt
       surface: 'stone',
       color: '#c6bcb2',
     });
-    kitchen.kitchen!.worktopColor = '#8a6a59';
-    kitchen.kitchen!.worktopSurface = 'wood';
+    paramsFor(kitchen, 'kitchen')!.worktopColor = '#8a6a59';
+    paramsFor(kitchen, 'kitchen')!.worktopSurface = 'wood';
     layer.setItems([
       createFurniture({ id: 'plain', position: [2, 2] }),
       createFurniture({ id: 'wood', position: [4, 2], surface: 'wood' }),
@@ -757,7 +760,7 @@ test('an L kitchen draws its corner square once, so two runs never fight over th
         id: 'L',
         kind: 'kitchen',
         position: [5, 5],
-        kitchen: {
+        params: {
           runDepth: 0.6,
           runs: [{ length: 2, turn: 'right' }, { length: 1.5 }],
           worktopColor,
@@ -801,7 +804,7 @@ test('kitchen hob and sink sit strictly above the worktop so their top faces nev
         kind: 'kitchen',
         position: [5, 5],
         height: 2.1,
-        kitchen: {
+        params: {
           runDepth: 0.6,
           worktopHeight: 0.9,
           worktopColor,
@@ -868,7 +871,7 @@ test('an L kitchen closes its wall-unit corner without leaving a gap or overlapp
       kind: 'kitchen',
       position: [7, 7],
       height: 2.2,
-      kitchen: kConfig,
+      params: kConfig,
     });
     layer.setItems([kitchen]);
     scene.meshes.forEach((mesh) => mesh.computeWorldMatrix(true));
@@ -901,7 +904,7 @@ test('an L kitchen closes its wall-unit corner without leaving a gap or overlapp
         kind: 'kitchen',
         position: [7, 7],
         height: 2.2,
-        kitchen: {
+        params: {
           ...kConfig,
           slots: [{ kind: 'fridge', run: 0, offset: 1.5, width: 0.6 }],
         },
@@ -1061,13 +1064,13 @@ test('furniture pieces avoid overlapping coplanar faces across the demo house an
         id: 'dr-l',
         kind: 'dressing',
         position: [3, 3],
-        dressing: { runDepth: 0.6, runs: [{ length: 2, turn: 'right' }, { length: 1.5 }] },
+        params: { runDepth: 0.6, runs: [{ length: 2, turn: 'right' }, { length: 1.5 }] },
       }),
       createFurniture({
         id: 'sh-corner',
         kind: 'shower',
         position: [3, 3],
-        showerPanels: ['front', 'right'],
+        params: { panels: ['front', 'right'] },
       }),
     ];
     for (const piece of extraPieces) {

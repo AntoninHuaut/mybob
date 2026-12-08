@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { paramsFor } from '../src/furniture/model';
 import test from 'node:test';
 import {
   createFurniture,
@@ -52,12 +53,12 @@ const dressing = (runs: { length: number; turn?: 'left' | 'right' }[], runDepth 
     kind: 'dressing',
     height: 2.2,
     position: [3, 3],
-    dressing: { runDepth, runs },
+    params: { runDepth, runs },
   });
 
 test('a straight dressing is one run and keeps the preset depth', () => {
   const item = createFurniture({ kind: 'dressing', position: [3, 3] });
-  assert.deepEqual(item.dressing, { runDepth: 0.6, runs: [{ length: 1.8 }] });
+  assert.deepEqual(paramsFor(item, 'dressing'), { runDepth: 0.6, runs: [{ length: 1.8 }] });
   near(item.width, FURNITURE_PRESETS.dressing.width);
   near(item.depth, FURNITURE_PRESETS.dressing.depth);
   const parts = footprintParts(item);
@@ -151,18 +152,18 @@ test('the chain geometry is measured from the wall side and centred on the item'
 });
 
 test('a dressing rejects impossible runs and inconsistent overall dimensions', () => {
-  assert.throws(() => createFurniture({ kind: 'dressing', dressing: { runs: [] } }));
-  assert.throws(() => createFurniture({ kind: 'dressing', dressing: { runs: [{ length: 0.1 }] } }));
+  assert.throws(() => createFurniture({ kind: 'dressing', params: { runs: [] } }));
+  assert.throws(() => createFurniture({ kind: 'dressing', params: { runs: [{ length: 0.1 }] } }));
   assert.throws(() =>
-    createFurniture({ kind: 'dressing', dressing: { runs: [{ length: 1.8, turn: 'right' }] } }),
+    createFurniture({ kind: 'dressing', params: { runs: [{ length: 1.8, turn: 'right' }] } }),
   );
   assert.throws(() =>
     createFurniture({
       kind: 'dressing',
-      dressing: { runs: Array.from({ length: 13 }, () => ({ length: 1 })) },
+      params: { runs: Array.from({ length: 13 }, () => ({ length: 1 })) },
     }),
   );
-  assert.throws(() => createFurniture({ kind: 'table', dressing: {} }));
+  assert.throws(() => createFurniture({ kind: 'table', params: {} }));
   const valid = dressing([{ length: 1.8 }]);
   assert.throws(() => validateFurnitureList([{ ...valid, width: 5 }]));
   assert.throws(() => validateFurnitureList([{ ...valid, depth: 5 }]));
@@ -171,47 +172,47 @@ test('a dressing rejects impossible runs and inconsistent overall dimensions', (
 test('a dressing survives validation and duplication with its exact runs', () => {
   const item = dressing([{ length: 1.8, turn: 'right' }, { length: 1.2 }]);
   const [validated] = validateFurnitureList([item]);
-  assert.deepEqual(validated.dressing, item.dressing);
+  assert.deepEqual(paramsFor(validated, 'dressing'), paramsFor(item, 'dressing'));
   const copy = createFurniture({ ...item, id: undefined, name: 'Dressing (copie)' });
-  assert.deepEqual(copy.dressing, item.dressing);
+  assert.deepEqual(paramsFor(copy, 'dressing'), paramsFor(item, 'dressing'));
   assert.equal(copy.width, item.width);
   assert.equal(copy.depth, item.depth);
 });
 
 test('a shower separates its tray height from its glass panels', () => {
   const shower = createFurniture({ kind: 'shower' });
-  assert.equal(shower.showerTray, 0.06);
-  assert.deepEqual(shower.showerPanels, ['left']);
+  assert.equal(paramsFor(shower, 'shower')?.tray, 0.06);
+  assert.deepEqual(paramsFor(shower, 'shower')?.panels, ['left']);
   const walkIn = createFurniture({
     kind: 'shower',
-    showerTray: 0,
-    showerPanels: ['left', 'front'],
+    params: { tray: 0, panels: ['left', 'front'] },
   });
-  assert.equal(walkIn.showerTray, 0);
-  assert.deepEqual(walkIn.showerPanels, ['left', 'front']);
-  assert.throws(() => createFurniture({ kind: 'table', showerTray: 0.06 }));
-  assert.throws(() => createFurniture({ kind: 'shower', showerTray: 0.5 }));
-  assert.throws(() => createFurniture({ kind: 'shower', showerTray: 2 }));
+  assert.equal(paramsFor(walkIn, 'shower')?.tray, 0);
+  assert.deepEqual(paramsFor(walkIn, 'shower')?.panels, ['left', 'front']);
+  assert.throws(() => createFurniture({ kind: 'table', params: { tray: 0.06 } }));
+  assert.throws(() => createFurniture({ kind: 'shower', params: { tray: 0.5 } }));
+  assert.throws(() => createFurniture({ kind: 'shower', params: { tray: 2 } }));
   assert.throws(() =>
-    createFurniture({ kind: 'shower', showerPanels: ['top'] as unknown as ShowerPanelSide[] }),
+    createFurniture({
+      kind: 'shower',
+      params: { panels: ['top'] as unknown as ShowerPanelSide[] },
+    }),
   );
-  assert.throws(() => createFurniture({ kind: 'shower', showerPanels: ['left', 'left'] }));
+  assert.throws(() => createFurniture({ kind: 'shower', params: { panels: ['left', 'left'] } }));
 });
 
-test('canonical shower tray and panels validate without legacy showerType migration', () => {
+test('a shower without parameters is rejected, with no legacy showerType migration', () => {
   const canonical = createFurniture({
     kind: 'shower',
-    showerTray: 0,
-    showerPanels: ['left', 'back'],
+    params: { tray: 0, panels: ['left', 'back'] },
   });
   const [validated] = validateFurnitureList([canonical]);
-  assert.equal(validated.showerTray, 0);
-  assert.deepEqual(validated.showerPanels, ['left', 'back']);
-  const legacyOnly = createFurniture({ kind: 'shower' }) as FurnitureItem & { showerType?: string };
-  delete legacyOnly.showerTray;
-  delete legacyOnly.showerPanels;
-  legacyOnly.showerType = 'italienne';
-  const [unmigrated] = validateFurnitureList([legacyOnly]);
-  assert.equal(unmigrated.showerTray, undefined);
-  assert.equal(unmigrated.showerPanels, undefined);
+  assert.equal(paramsFor(validated, 'shower')?.tray, 0);
+  assert.deepEqual(paramsFor(validated, 'shower')?.panels, ['left', 'back']);
+  const legacyOnly = {
+    ...createFurniture({ kind: 'shower' }),
+    params: undefined,
+    showerType: 'italienne',
+  } as unknown as FurnitureItem;
+  assert.throws(() => validateFurnitureList([legacyOnly]), /paramètres de la douche/);
 });

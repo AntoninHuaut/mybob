@@ -259,7 +259,7 @@ test('the table moves into the sofa hollow with mouse and arrows and its distanc
     width: 3,
     depth: 3,
     position: [4, 3],
-    sofa: { shape: 'corner', side: 'left', seatDepth: 0.6, returnWidth: 0.6 },
+    params: { shape: 'corner', side: 'left', seatDepth: 0.6, returnWidth: 0.6 },
   });
   const table = createFurniture({
     id: 'table',

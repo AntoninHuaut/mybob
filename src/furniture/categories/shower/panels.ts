@@ -22,8 +22,8 @@ export function showerPanelRects(item: FurnitureItem): ShowerPanelRect[] {
   if (item.kind !== 'shower') return [];
   const { width: w, depth: d } = item;
   const t = SHOWER_PANEL_THICKNESS;
-  return (item.showerPanels ?? ['left']).map((side) => {
-    const span = item.showerPanelSpans?.[side];
+  return item.params.panels.map((side) => {
+    const span = item.params.panelSpans?.[side];
     if (side === 'front' || side === 'back') {
       const length = Math.min(span?.length ?? w, w);
       const x = span?.from === 'right' ? w / 2 - length / 2 : -w / 2 + length / 2;

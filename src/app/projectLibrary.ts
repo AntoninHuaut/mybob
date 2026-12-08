@@ -14,6 +14,7 @@ import {
   emptyVariantBook,
   STALE_MESSAGE,
   validateVariantBook,
+  legacyVariantsStorageKey,
   variantsStorageKey,
   type VariantBook,
 } from '../furniture/variants';
@@ -231,7 +232,7 @@ export function currentDocument(): ShareDocument {
     ...current,
     solar: app.solarPanel.settings,
     furnishing: {
-      version: 1,
+      version: 2,
       variants: layoutSession.book(current.id),
     },
   };
@@ -251,7 +252,7 @@ export function storedDocumentFor(stored: HouseProject): ShareDocument {
       ...project,
       solar: solarPanel.settingsFor(project),
       furnishing: {
-        version: 1,
+        version: 2,
         variants: layoutSession.book(project.id),
       },
     };
@@ -314,7 +315,7 @@ export function readProjectDocument(input: unknown): ProjectDocument {
       !furnishing ||
       typeof furnishing !== 'object' ||
       Array.isArray(furnishing) ||
-      furnishing.version !== 1 ||
+      (furnishing.version !== 1 && furnishing.version !== 2) ||
       !furnishing.variants
     )
       throw new Error(
@@ -333,6 +334,7 @@ export function readProjectDocument(input: unknown): ProjectDocument {
 function projectStorageKeys(project: HouseProject) {
   return [
     variantsStorageKey(project.id),
+    legacyVariantsStorageKey(project.id),
     `maison-atelier:solar:${project.id}`,
     paintStorageKey(project.id),
   ];

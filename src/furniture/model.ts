@@ -1,13 +1,19 @@
 import type { Point2 } from '../model/types';
 import { televisionDimensions } from './television';
-import { CATEGORY_FAMILIES, CATEGORY_MODELS, categoryPreset } from './categories/models';
+import { CATEGORY_MODELS, categoryPreset } from './categories/models';
 import type { FurniturePreset } from './categories/categoryModel';
 import { footprint } from './localFrame';
+import { hasLegacyFields } from './upgradeV1';
 import { fail, finite, FURNITURE_SURFACES, record } from './validation';
 export { televisionDimensions };
 export { FurnitureValidationError, FURNITURE_SURFACES } from './validation';
 export { footprint, localToWorld } from './localFrame';
-export { SHOWER_PANEL_SIDES, SHOWER_SPAN_LIMITS } from './categories/shower/model';
+export {
+  DEFAULT_SHOWER_PANELS,
+  DEFAULT_SHOWER_TRAY,
+  SHOWER_PANEL_SIDES,
+  SHOWER_SPAN_LIMITS,
+} from './categories/shower/model';
 export {
   dressingBounds,
   dressingPlacements,
@@ -103,26 +109,42 @@ export interface FurnitureSection {
   name: string;
 }
 
-export interface FurnitureItem {
+/** Shower parameters: the tray, the glass panels and the panels shorter than their side. */
+export interface ShowerParams {
+  /** Tray height in metres; 0 is a walk-in shower with no tray. */
+  tray: number;
+  /** Sides closed by a glass panel. */
+  panels: ShowerPanelSide[];
+  /** Sides whose panel is shorter than the side. Absent means the whole side. */
+  panelSpans?: Partial<Record<ShowerPanelSide, ShowerPanelSpan>>;
+}
+/** Television parameters; chassis dimensions remain editable approximations. */
+export interface TvParams {
+  /** Display diagonal in inches. */
+  diagonalInches: number;
+}
+
+/** The parameters a category carries, by kind; every other kind carries none. */
+export interface FurnitureParamsByKind {
+  /** Absent: a straight sofa. */
+  sofa?: SofaConfiguration;
+  dressing?: DressingConfiguration;
+  kitchen: KitchenConfiguration;
+  shower: ShowerParams;
+  /** Absent: a television with no stated diagonal. */
+  tv?: TvParams;
+}
+export type ParametricKind = keyof FurnitureParamsByKind;
+export type FurnitureParams = NonNullable<FurnitureParamsByKind[ParametricKind]>;
+
+interface FurnitureBase {
   id: string;
   name: string;
-  kind: FurnitureKind;
   width: number;
   depth: number;
   height: number;
   /** Height of the object's base above the finished floor, in metres. */
   elevation?: number;
-  sofa?: SofaConfiguration;
-  dressing?: DressingConfiguration;
-  kitchen?: KitchenConfiguration;
-  /** Shower only: tray height in metres; 0 is a walk-in shower with no tray. */
-  showerTray?: number;
-  /** Shower only: sides closed by a glass panel. */
-  showerPanels?: ShowerPanelSide[];
-  /** Shower only: sides whose panel is shorter than the side. Absent means the whole side. */
-  showerPanelSpans?: Partial<Record<ShowerPanelSide, ShowerPanelSpan>>;
-  /** Display diagonal only; chassis dimensions remain editable approximations. */
-  tvDiagonalInches?: number;
   position: Point2;
   /** Babylon Y rotation, in radians; front is local +Z. */
   rotation: number;
@@ -136,6 +158,64 @@ export interface FurnitureItem {
   clearances?: { front: number; back: number; left: number; right: number };
   opening?: { kind: 'hinged' | 'drawer'; reach: number };
 }
+type ParametricItem = {
+  [K in ParametricKind]: { kind: K } & (undefined extends FurnitureParamsByKind[K]
+    ? { params?: NonNullable<FurnitureParamsByKind[K]> }
+    : { params: FurnitureParamsByKind[K] });
+}[ParametricKind];
+type PlainItem = { kind: Exclude<FurnitureKind, ParametricKind>; params?: undefined };
+export type FurnitureItem = FurnitureBase & (ParametricItem | PlainItem);
+/** An item narrowed to one kind, for a family that edits its own parameters. */
+export type ItemOf<K extends FurnitureKind> = Extract<FurnitureItem, { kind: K }>;
+/** The parameters of an item of kind `kind`, undefined for any other kind or when it has none. */
+export const paramsFor = <K extends ParametricKind>(
+  item: FurnitureItem,
+  kind: K,
+): FurnitureParamsByKind[K] | undefined =>
+  item.kind === kind ? (item.params as FurnitureParamsByKind[K]) : undefined;
+const PARAMETRIC: Record<ParametricKind, true> = {
+  sofa: true,
+  dressing: true,
+  kitchen: true,
+  shower: true,
+  tv: true,
+};
+/** The kinds that carry parameters; the record above makes the compiler flag a missing kind. */
+export const PARAMETRIC_KINDS = Object.keys(PARAMETRIC) as ParametricKind[];
+
+const deepEqual = (a: unknown, b: unknown): boolean => {
+  if (a === b) return true;
+  if (typeof a !== 'object' || typeof b !== 'object' || !a || !b) return false;
+  const keys = Object.keys(a);
+  return (
+    keys.length === Object.keys(b).length &&
+    keys.every((key) =>
+      deepEqual((a as Record<string, unknown>)[key], (b as Record<string, unknown>)[key]),
+    )
+  );
+};
+
+export const sameParams = (a: FurnitureItem, b: FurnitureItem) => deepEqual(a.params, b.params);
+
+/** Same size, elevation and parameters; position and rotation are the caller's to compare. */
+export const sameShape = (a: FurnitureItem, b: FurnitureItem) =>
+  a.width === b.width &&
+  a.depth === b.depth &&
+  a.height === b.height &&
+  (a.elevation ?? 0) === (b.elevation ?? 0) &&
+  sameParams(a, b);
+
+/** Changes when what the piece looks like changes: the render layer rebuilds on it. */
+export const visualSignature = (item: FurnitureItem) =>
+  JSON.stringify([
+    item.kind,
+    item.width,
+    item.depth,
+    item.height,
+    item.color,
+    item.surface,
+    item.params,
+  ]);
 
 /** Default name and size of a new item, per category. */
 export const FURNITURE_PRESETS = Object.fromEntries(
@@ -276,8 +356,16 @@ export function validateFurnitureList(
       fail('La hauteur de pose doit être comprise entre 0 et 20 m.');
     if (item.surface !== undefined && !FURNITURE_SURFACES.includes(item.surface))
       fail('Matière de meuble inconnue.');
-    const owner = CATEGORY_MODELS[item.kind];
-    for (const family of CATEGORY_FAMILIES) family.validate?.(item, family === owner);
+    if (hasLegacyFields(item as unknown as Record<string, unknown>))
+      fail(
+        'Ce meuble provient d’une ancienne version : ses paramètres doivent être dans « params ».',
+      );
+    if (
+      item.params !== undefined &&
+      (!(PARAMETRIC_KINDS as readonly FurnitureKind[]).includes(item.kind) || !record(item.params))
+    )
+      fail('Les paramètres du meuble ne conviennent pas à sa catégorie.');
+    CATEGORY_MODELS[item.kind].validate?.(item);
     if (
       !Array.isArray(item.position) ||
       item.position.length !== 2 ||
@@ -316,17 +404,21 @@ export function validateFurnitureList(
   return structuredClone(items);
 }
 
-export type FurnitureInput = Omit<Partial<FurnitureItem>, 'sofa' | 'dressing' | 'kitchen'> & {
-  sofa?: Partial<SofaConfiguration>;
-  dressing?: Partial<DressingConfiguration>;
-  kitchen?: Partial<KitchenConfiguration>;
+/** What a caller supplies to create a piece; `params` may be partial, `complete` fills the rest. */
+export type FurnitureInput = Partial<FurnitureBase> & {
+  kind?: FurnitureKind;
+  params?: Partial<SofaConfiguration> &
+    Partial<DressingConfiguration> &
+    Partial<KitchenConfiguration> &
+    Partial<ShowerParams> &
+    Partial<TvParams>;
 };
 
 export function createFurniture(input: FurnitureInput = {}): FurnitureItem {
   const supplied = Object.fromEntries(
     Object.entries(input).filter(([, value]) => value !== undefined),
   ) as FurnitureInput;
-  const kind = input.kind ?? (input.sofa ? 'sofa' : 'custom');
+  const kind = input.kind ?? 'custom';
   const preset = FURNITURE_PRESETS[kind] ?? FURNITURE_PRESETS.custom;
   const id =
     globalThis.crypto?.randomUUID?.() ??

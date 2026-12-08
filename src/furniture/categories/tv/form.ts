@@ -4,7 +4,7 @@ import { cm, control, type CategoryForm } from '../categoryForm';
 /** The diagonal is the main size control; exact dimensions fold away under it. */
 export const tvForm: CategoryForm = {
   sizeFields: (item) =>
-    `<fieldset class="furniture-tv-fields my-3.5 rounded-[6px] border border-[var(--line)] p-3" data-tv-fields${item.locked ? ' disabled' : ''}><legend class="text-sm font-[550]">Taille de l’écran</legend><label class="furniture-field">Diagonale <span>pouces</span><input name="tvDiagonal" class="input" type="number" min="5" max="300" step="0.1" placeholder="Ex. 55" value="${item.tvDiagonalInches ?? ''}"></label><p class="furniture-form-note" data-tv-size-note>Écran 16:9. Le pied et les bordures sont estimés ; les dimensions exactes restent ajustables ci-dessous.</p></fieldset>`,
+    `<fieldset class="furniture-tv-fields my-3.5 rounded-[6px] border border-[var(--line)] p-3" data-tv-fields${item.locked ? ' disabled' : ''}><legend class="text-sm font-[550]">Taille de l’écran</legend><label class="furniture-field">Diagonale <span>pouces</span><input name="tvDiagonal" class="input" type="number" min="5" max="300" step="0.1" placeholder="Ex. 55" value="${item.kind === 'tv' ? (item.params?.diagonalInches ?? '') : ''}"></label><p class="furniture-form-note" data-tv-size-note>Écran 16:9. Le pied et les bordures sont estimés ; les dimensions exactes restent ajustables ci-dessous.</p></fieldset>`,
   sync(form, kind, reset) {
     const fields = form.querySelector<HTMLFieldSetElement>('[data-tv-fields]');
     if (!fields) return;
@@ -22,7 +22,9 @@ export const tvForm: CategoryForm = {
     }
   },
   reset(form, preset) {
-    control(form, 'tvDiagonal')!.value = String(preset.tvDiagonalInches ?? '');
+    control(form, 'tvDiagonal')!.value = String(
+      preset.kind === 'tv' ? (preset.params?.diagonalInches ?? '') : '',
+    );
   },
   input(form, name) {
     if (name === 'tvDiagonal') {
@@ -36,6 +38,6 @@ export const tvForm: CategoryForm = {
   },
   read(data, measurements) {
     if (Number(data.get('tvDiagonal')) > 0)
-      measurements.tvDiagonalInches = Number(data.get('tvDiagonal'));
+      measurements.params = { diagonalInches: Number(data.get('tvDiagonal')) };
   },
 };

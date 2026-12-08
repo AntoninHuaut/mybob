@@ -4,7 +4,7 @@ import type { PieceBuilder } from '../geometryContext';
 
 export const shower: PieceBuilder = (c) => {
   const { item, w, d, h, roles, box, material } = c;
-  const tray = item.showerTray ?? 0.06;
+  const tray = item.kind === 'shower' ? item.params.tray : 0;
   const glass = material('glass', new Color3(0.72, 0.84, 0.88));
   glass.alpha = 0.32;
   glass.backFaceCulling = false;

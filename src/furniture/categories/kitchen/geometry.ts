@@ -5,11 +5,11 @@ import type { PieceBuilder } from '../geometryContext';
 
 export const kitchen: PieceBuilder = (c) => {
   const { item, scene, root, w, d, h, roles, box, material } = c;
-  if (!item.kitchen) {
+  if (item.kind !== 'kitchen') {
     box(w, h, d, 0, h / 2, 0);
     return;
   }
-  const k = item.kitchen;
+  const k = item.params;
   const plinthHeight = 0.1;
   const bounds = dressingBounds(k.runDepth, k.runs);
   const top = material('worktop', Color3.FromHexString(k.worktopColor), k.worktopSurface);
