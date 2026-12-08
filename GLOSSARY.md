@@ -22,6 +22,10 @@ _Avoid_: Zone, space, polygon, cell
 The functional usage group of a room or furniture piece, such as living, bedroom, sofa, or kitchen.
 _Avoid_: Type, kind, tag, class
 
+**Parameters**:
+The category-specific shape settings of a furniture piece, such as a sofa layout, a kitchen run, a shower tray and panels, or a TV diagonal.
+_Avoid_: Configuration, options, settings
+
 ### Furnishing & Sharing
 
 **Variant**:
