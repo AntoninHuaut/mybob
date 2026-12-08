@@ -9,7 +9,7 @@ Deliver a faithful, traceable reconstruction in the current schema. An importabl
 the first technical gate: do not promote a guessed geometry to a finished conversion because it
 passes validation.
 
-Read `AGENTS.md`, `docs/PROJECT-FORMAT.md`, `src/model/types.ts` and `src/model/validate.ts`.
+Read `AGENTS.md`, `docs/PROJECT-FORMAT.md`, `src/model/schema.ts` and `src/model/validate.ts`.
 Follow the maintenance skill for any change to the repository. Keep the original plans,
 rendered pages, evidence registries, overlays and personal bundles in the ignored directories
 (`reference-documents/`, `artifacts/plan-review/`). A personal project that must live under

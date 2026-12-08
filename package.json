@@ -22,7 +22,8 @@
   },
   "dependencies": {
     "@babylonjs/core": "^9.38.1",
-    "earcut": "^3.2.4"
+    "earcut": "^3.2.4",
+    "valibot": "1.6.0"
   },
   "devDependencies": {
     "@playwright/test": "1.65.2",

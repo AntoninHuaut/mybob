@@ -1,6 +1,6 @@
 # House project format
 
-The TypeScript contract is in `src/model/types.ts`; `validateProject()` runs on load and on import. A project is a UTF-8 JSON file, under 32 MB for import from the interface. Names and labels inside a project are shown in the interface, so they are written in French.
+The contract is the Valibot schemas in `src/model/schema.ts` (the TypeScript types in `src/model/types.ts` are inferred from them); `validateProject()` runs on load and on import. A project is a UTF-8 JSON file, under 32 MB for import from the interface. Names and labels inside a project are shown in the interface, so they are written in French.
 
 ## Frame of reference and units
 

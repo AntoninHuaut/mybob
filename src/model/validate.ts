@@ -1,4 +1,30 @@
+import * as v from 'valibot';
 import type { CeilingSlope, HouseProject, Level, Room, Point2, ProjectSite } from './types';
+import {
+  CeilingSlopeSchema,
+  FlueShapeSchema,
+  LevelShapeSchema,
+  PointSchema,
+  ProjectSiteShapeSchema,
+  RoofDormerSchema,
+  RoofWindowSchema,
+  RoomBoundarySchema,
+  RoomShapeSchema,
+  SiteBoundarySchema,
+  SiteRoofShapeSchema,
+  SiteSurfaceSchema,
+  StairShapeSchema,
+  WallShapeSchema,
+  OpeningSchema,
+  LightSchema,
+  QuarterTurnSchema,
+  FinishesSchema,
+  FiniteSchema,
+  MAX_CEILING_SLOPES,
+  PolygonSchema,
+  SpawnSchema,
+  SourceSchema,
+} from './schema';
 import {
   ceilingHeightAt,
   ceilingProfile,
@@ -27,14 +53,31 @@ export class ProjectValidationError extends Error {}
 const fail = (message: string): never => {
   throw new ProjectValidationError(message);
 };
-const finite = (x: unknown): x is number =>
-  typeof x === 'number' && Number.isFinite(x) && Math.abs(x) < 10000;
-const point = (p: unknown): p is Point2 => Array.isArray(p) && p.length === 2 && p.every(finite);
+const finite = (x: unknown): x is number => v.is(FiniteSchema, x);
+const point = (p: unknown): p is Point2 => matches(PointSchema, p);
+/** Boolean on purpose: a type guard would narrow the checked value to `never` on failure. */
+function matches(schema: v.GenericSchema, value: unknown): boolean {
+  return v.is(schema, value);
+}
 const text = (x: unknown): x is string => typeof x === 'string' && x.length > 0 && x.length <= 500;
-const positive = (x: unknown): x is number => finite(x) && x > 0;
+/**
+ * Fails with the message for the first field the schema rejects, `fallback` when the
+ * field has none. `suffix` carries the entity id.
+ */
+function expectShape(
+  schema: v.GenericSchema,
+  value: unknown,
+  messages: Record<string, string>,
+  fallback: string,
+  suffix = '',
+): void {
+  const result = v.safeParse(schema, value, { abortEarly: true });
+  if (result.success) return;
+  const key = result.issues[0].path?.[0]?.key;
+  fail((typeof key === 'string' ? (messages[key] ?? fallback) : fallback) + suffix);
+}
 const record = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === 'object' && !Array.isArray(value);
-const optionalBoolean = (value: unknown) => value === undefined || typeof value === 'boolean';
 const MIN_CEILING_HEIGHT = 1.8;
 // Technical minimums for the fixed-size joinery profiles, not construction standards.
 const MIN_OPENING_SIZE = 0.1;
@@ -70,14 +113,7 @@ export function simplePolygon(points: Point2[]): boolean {
   return true;
 }
 function validPolygon(value: unknown): value is Point2[] {
-  return (
-    Array.isArray(value) &&
-    value.length >= 3 &&
-    value.length <= 500 &&
-    value.every(point) &&
-    polygonArea(value) >= 0.01 &&
-    simplePolygon(value)
-  );
+  return v.is(PolygonSchema, value) && polygonArea(value) >= 0.01 && simplePolygon(value);
 }
 
 function validRoofFace(face: unknown, vertices: [number, number, number][]): boolean {
@@ -122,9 +158,6 @@ function convexPolygon(points: Point2[]): boolean {
   return true;
 }
 
-/** Most sloping parts on one level: a roof with wings splits its faces into pieces. */
-export const MAX_CEILING_SLOPES = 60;
-
 /**
  * Sloping ceiling parts of a level: a foot line, a height under the flat ceiling,
  * a rise towards the inside of the level, ordered gaps along the foot line, and an
@@ -144,38 +177,22 @@ function validateCeilingSlopes(l: Level, id: (value: unknown) => void) {
       point(s.start) && point(s.end) ? Math.hypot(s.end[0] - s.start[0], s.end[1] - s.start[1]) : 0;
     if (
       length < 0.1 ||
-      !positive(s.height) ||
-      s.height > l.ceilingHeight ||
-      !positive(s.rise) ||
-      s.rise > 20
+      !matches(v.pick(CeilingSlopeSchema, ['height', 'rise']), s) ||
+      s.height > l.ceilingHeight
     )
       fail(`Rampant invalide : ${s.id}`);
     if (s.gaps !== undefined) {
-      if (!Array.isArray(s.gaps) || s.gaps.length > 20)
+      if (!matches(CeilingSlopeSchema.entries.gaps, s.gaps))
         fail(`Interruptions de rampant invalides : ${s.id}`);
       let previous = 0;
-      for (const gap of s.gaps as unknown[]) {
-        if (
-          !Array.isArray(gap) ||
-          gap.length !== 2 ||
-          !finite(gap[0]) ||
-          !finite(gap[1]) ||
-          gap[0] < previous ||
-          gap[1] - gap[0] < 0.1 ||
-          gap[1] > length + 0.001
-        )
+      for (const gap of s.gaps) {
+        if (gap[0] < previous || gap[1] - gap[0] < 0.1 || gap[1] > length + 0.001)
           fail(`Interruptions de rampant invalides : ${s.id}`);
-        previous = (gap as [number, number])[1];
+        previous = gap[1];
       }
     }
     if (s.extent !== undefined) {
-      if (
-        !Array.isArray(s.extent) ||
-        s.extent.length < 3 ||
-        s.extent.length > 20 ||
-        !s.extent.every(point) ||
-        !convexPolygon(s.extent)
-      )
+      if (!matches(CeilingSlopeSchema.entries.extent, s.extent) || !convexPolygon(s.extent))
         fail(`Emprise de rampant invalide : ${s.id}`);
       const centre: Point2 = [
         s.extent.reduce((sum, p) => sum + p[0], 0) / s.extent.length,
@@ -230,18 +247,10 @@ export function validateProject(
       )
     )
       fail('Les couleurs de finition doivent être un objet de couleurs au format #rrggbb.');
-    if (p.finishes.floorFinish !== undefined && p.finishes.floorFinish !== 'blond-parquet')
+    if (!matches(FinishesSchema.entries.floorFinish, p.finishes.floorFinish))
       fail('Finition de sol inconnue.');
   }
-  if (
-    !record(p.source) ||
-    !text(p.source.title) ||
-    !text(p.source.status) ||
-    !Array.isArray(p.source.notes) ||
-    !p.source.notes.every((n) => typeof n === 'string') ||
-    (p.source.date !== undefined && typeof p.source.date !== 'string')
-  )
-    fail('Les informations de référence sont invalides.');
+  if (!matches(SourceSchema, p.source)) fail('Les informations de référence sont invalides.');
   if (!Array.isArray(p.levels) || !p.levels.length || p.levels.length > 20)
     fail('Le projet doit contenir entre 1 et 20 niveaux.');
   // A dormer back wall crosses its level's ceiling: it is the
@@ -264,15 +273,16 @@ export function validateProject(
   for (const l of p.levels) {
     if (!record(l)) fail('Chaque niveau doit être un objet.');
     id(l.id);
-    if (!text(l.name) || !finite(l.elevation) || !positive(l.ceilingHeight) || l.ceilingHeight > 20)
-      fail('Nom ou hauteur de niveau invalide.');
+    expectShape(
+      v.pick(LevelShapeSchema, ['name', 'elevation', 'ceilingHeight']),
+      l,
+      {},
+      'Nom ou hauteur de niveau invalide.',
+    );
     if (l.ceilingHeight < MIN_CEILING_HEIGHT)
       fail(`La hauteur du niveau doit être d’au moins 1,80 m pour la caméra de visite : ${l.id}`);
     if (
-      !Array.isArray(l.outline) ||
-      l.outline.length < 3 ||
-      l.outline.length > 1000 ||
-      !l.outline.every(point) ||
+      !matches(LevelShapeSchema.entries.outline, l.outline) ||
       polygonArea(l.outline) < 1 ||
       !simplePolygon(l.outline)
     )
@@ -288,14 +298,25 @@ export function validateProject(
     for (const w of l.walls) {
       if (!record(w)) fail(`Chaque mur du niveau ${l.id} doit être un objet.`);
       id(w.id);
-      if (!point(w.start) || !point(w.end) || !positive(w.thickness) || wallLength(w) < 0.01)
-        fail(`Mur invalide : ${w.id}`);
-      if (!optionalBoolean(w.exterior))
-        fail(`Le statut extérieur du mur doit être un booléen : ${w.id}`);
-      if (
-        w.height !== undefined &&
-        (!positive(w.height) || (w.height > l.ceilingHeight && !dormerWallIds.has(w.id)))
-      )
+      expectShape(
+        v.pick(WallShapeSchema, ['start', 'end', 'thickness']),
+        w,
+        {},
+        'Mur invalide',
+        ` : ${w.id}`,
+      );
+      if (wallLength(w) < 0.01) fail(`Mur invalide : ${w.id}`);
+      expectShape(
+        v.pick(WallShapeSchema, ['exterior', 'height']),
+        w,
+        {
+          exterior: 'Le statut extérieur du mur doit être un booléen',
+          height: 'Hauteur de mur invalide',
+        },
+        'Mur invalide',
+        ` : ${w.id}`,
+      );
+      if (w.height !== undefined && w.height > l.ceilingHeight && !dormerWallIds.has(w.id))
         fail(`Hauteur de mur invalide : ${w.id}`);
       if (w.openings !== undefined && (!Array.isArray(w.openings) || w.openings.length > 100))
         fail(`Ouvertures invalides : ${w.id}`);
@@ -303,15 +324,15 @@ export function validateProject(
       for (const o of openings) {
         if (!record(o)) fail(`Chaque ouverture du mur ${w.id} doit être un objet.`);
         id(o.id);
+        expectShape(
+          v.pick(OpeningSchema, ['kind', 'offset', 'width', 'height', 'sill']),
+          o,
+          {},
+          'Dimensions d’ouverture invalides',
+          ` : ${o.id}`,
+        );
         if (
-          !['door', 'window', 'sliding', 'garage', 'passage'].includes(o.kind) ||
-          !finite(o.offset) ||
-          o.offset < 0 ||
-          !positive(o.width) ||
           o.offset + o.width > wallLength(w) + 0.001 ||
-          !positive(o.height) ||
-          (o.sill !== undefined && !finite(o.sill)) ||
-          (o.sill ?? 0) < 0 ||
           o.height + (o.sill ?? 0) > (w.height ?? l.ceilingHeight) + 0.001
         )
           fail(`Dimensions d’ouverture invalides : ${o.id}`);
@@ -338,13 +359,15 @@ export function validateProject(
           fail(`Les portes et portes de garage doivent partir du sol (allège de 0 m) : ${o.id}`);
         if (o.glazed !== undefined && (typeof o.glazed !== 'boolean' || o.kind !== 'door'))
           fail(`Seule une porte battante peut être vitrée : ${o.id}`);
-        if (o.leaves !== undefined && ((o.leaves !== 1 && o.leaves !== 2) || o.kind !== 'door'))
+        if (
+          o.leaves !== undefined &&
+          (!matches(OpeningSchema.entries.leaves, o.leaves) || o.kind !== 'door')
+        )
           fail(`Seule une porte battante peut avoir un ou deux vantaux : ${o.id}`);
-        if (!optionalBoolean(o.exterior))
+        if (!matches(OpeningSchema.entries.exterior, o.exterior))
           fail(`Le statut extérieur de l’ouverture doit être un booléen : ${o.id}`);
-        if (o.hinge !== undefined && !['start', 'end'].includes(o.hinge))
-          fail(`Charnière invalide : ${o.id}`);
-        if (o.swing !== undefined && o.swing !== 1 && o.swing !== -1)
+        if (!matches(OpeningSchema.entries.hinge, o.hinge)) fail(`Charnière invalide : ${o.id}`);
+        if (!matches(OpeningSchema.entries.swing, o.swing))
           fail(`Sens de porte invalide : ${o.id}`);
       }
       let previousEnd = 0;
@@ -358,21 +381,14 @@ export function validateProject(
       if (!record(r)) fail(`Chaque pièce du niveau ${l.id} doit être un objet.`);
       id(r.id);
       if (
-        !text(r.name) ||
-        !['living', 'bedroom', 'bathroom', 'circulation', 'garage', 'storage', 'unused'].includes(
-          r.kind,
+        !matches(
+          v.pick(RoomShapeSchema, ['name', 'kind', 'polygon', 'label', 'viewpoint', 'planArea']),
+          r,
         ) ||
-        !Array.isArray(r.polygon) ||
-        r.polygon.length < 3 ||
-        r.polygon.length > 1000 ||
-        !r.polygon.every(point) ||
         polygonArea(r.polygon) < 0.01 ||
         !simplePolygon(r.polygon) ||
-        !point(r.label) ||
-        (r.viewpoint !== undefined && !point(r.viewpoint)) ||
         !pointInPolygon(r.label, r.polygon) ||
-        (r.viewpoint !== undefined && !pointInPolygon(r.viewpoint, r.polygon)) ||
-        (r.planArea !== undefined && !positive(r.planArea))
+        (r.viewpoint !== undefined && !pointInPolygon(r.viewpoint, r.polygon))
       )
         fail(`Pièce invalide : ${r.id}`);
       if (
@@ -383,12 +399,9 @@ export function validateProject(
         fail(
           `La pièce, son repère et son point de visite doivent rester dans le contour du niveau : ${r.id}`,
         );
-      if (r.note !== undefined && typeof r.note !== 'string')
+      if (!matches(RoomShapeSchema.entries.note, r.note))
         fail(`La note de pièce doit être un texte : ${r.id}`);
-      if (
-        r.wallColor !== undefined &&
-        (typeof r.wallColor !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(r.wallColor))
-      )
+      if (!matches(RoomShapeSchema.entries.wallColor, r.wallColor))
         fail(`La peinture des murs doit être une couleur #rrggbb : ${r.id}`);
       if (r.wallFaces !== undefined) {
         const faces = r.wallFaces;
@@ -431,16 +444,7 @@ export function validateProject(
       for (const stair of l.stairs) {
         if (!record(stair)) fail(`Chaque escalier du niveau ${l.id} doit être un objet.`);
         id(stair.id);
-        if (
-          !point(stair.start) ||
-          !point(stair.end) ||
-          !positive(stair.width) ||
-          !Number.isInteger(stair.steps) ||
-          stair.steps < 1 ||
-          stair.steps > 40 ||
-          !positive(stair.rise) ||
-          stair.rise > 10
-        )
+        if (!matches(v.pick(StairShapeSchema, ['start', 'end', 'width', 'steps', 'rise']), stair))
           fail(`Escalier invalide : ${stair.id}`);
         const run = Math.hypot(stair.end[0] - stair.start[0], stair.end[1] - stair.start[1]);
         if (run < 0.5) fail(`La volée doit mesurer au moins 50 cm de long : ${stair.id}`);
@@ -450,20 +454,14 @@ export function validateProject(
           fail(`Hauteur de marche supérieure à 25 cm : ${stair.id}`);
         const turn: unknown = stair.quarterTurn;
         if (turn !== undefined) {
-          if (
-            !record(turn) ||
-            !['winders', 'landing'].includes(turn.kind as string) ||
-            !['left', 'right'].includes(turn.side as string) ||
-            !['bottom', 'middle', 'top'].includes(turn.at as string)
-          )
-            fail(`Quart tournant invalide : ${stair.id}`);
+          if (!matches(QuarterTurnSchema, turn)) fail(`Quart tournant invalide : ${stair.id}`);
           if (stair.steps < minStairSteps(stair.quarterTurn))
             fail(`Pas assez de marches pour ce quart tournant : ${stair.id}`);
         }
         const line = stairLayout(stair).line;
         if (!pointInPolygon(line[0], l.outline) || !pointInPolygon(line.at(-1)!, l.outline))
           fail(`L’escalier doit rester dans le contour du niveau : ${stair.id}`);
-        if (stair.note !== undefined && typeof stair.note !== 'string')
+        if (!matches(StairShapeSchema.entries.note, stair.note))
           fail(`La note d’escalier doit être un texte : ${stair.id}`);
       }
     }
@@ -484,27 +482,20 @@ export function validateProject(
         if (!record(boundary)) fail(`Séparation de pièces invalide : ${l.id}`);
         id(boundary.id);
         if (
-          !point(boundary.start) ||
-          !point(boundary.end) ||
+          !matches(RoomBoundarySchema, boundary) ||
           Math.hypot(boundary.end[0] - boundary.start[0], boundary.end[1] - boundary.start[1]) <
             0.01
         )
           fail(`Séparation de pièces invalide : ${boundary.id}`);
       }
     }
-    if (
-      !record(l.spawn) ||
-      !point(l.spawn.position) ||
-      !finite(l.spawn.yaw) ||
-      !pointInPolygon(l.spawn.position, l.outline)
-    )
+    if (!matches(SpawnSchema, l.spawn) || !pointInPolygon(l.spawn.position, l.outline))
       fail('Position de départ invalide ou en dehors du niveau.');
     if (!Array.isArray(l.lights) || l.lights.length > 500) fail('Éclairages invalides.');
     for (const light of l.lights) {
       if (!record(light)) fail(`Chaque éclairage du niveau ${l.id} doit être un objet.`);
       id(light.id);
-      if (!point(light.position) || !optionalBoolean(light.provisional))
-        fail('Position ou statut de luminaire invalide.');
+      if (!matches(LightSchema, light)) fail('Position ou statut de luminaire invalide.');
     }
   }
   if (p.site !== undefined) {
@@ -512,18 +503,11 @@ export function validateProject(
     if (
       !record(site) ||
       !validPolygon(site.boundary) ||
-      !finite(site.elevation) ||
-      site.elevation < -10 ||
-      site.elevation > 5 ||
-      !Array.isArray(site.notes) ||
-      site.notes.length > 100 ||
-      !site.notes.every(text) ||
-      (site.declaredArea !== undefined && !positive(site.declaredArea))
+      !matches(v.pick(ProjectSiteShapeSchema, ['elevation', 'notes', 'declaredArea']), site)
     )
       fail('Le terrain doit contenir un contour simple, une altitude et des notes valides.');
-    for (const color of [site.facadeColor, site.roofColor])
-      if (color !== undefined && (typeof color !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(color)))
-        fail('Les couleurs extérieures doivent respecter le format #rrggbb.');
+    if (!matches(v.pick(ProjectSiteShapeSchema, ['facadeColor', 'roofColor']), site))
+      fail('Les couleurs extérieures doivent respecter le format #rrggbb.');
     if (!polygonInsidePolygon(p.levels[0].outline, site.boundary))
       fail('La maison doit rester à l’intérieur de la parcelle.');
     if (site.surfaces !== undefined) {
@@ -533,17 +517,14 @@ export function validateProject(
         if (!record(surface)) fail('Une surface extérieure doit être un objet.');
         id(surface.id);
         if (
-          !['gravel', 'path', 'terrace', 'lawn'].includes(surface.kind) ||
+          !matches(v.pick(SiteSurfaceSchema, ['kind']), surface) ||
           !validPolygon(surface.polygon) ||
           !polygonInsidePolygon(surface.polygon, site.boundary)
         )
           fail(`Surface extérieure invalide : ${surface.id}`);
         if (
           surface.height !== undefined &&
-          (surface.kind !== 'terrace' ||
-            !finite(surface.height) ||
-            surface.height < 0 ||
-            surface.height > 1.5)
+          (surface.kind !== 'terrace' || !matches(SiteSurfaceSchema.entries.height, surface.height))
         )
           fail(`Seule une terrasse porte une hauteur, entre 0 et 1,5 m : ${surface.id}`);
       }
@@ -554,13 +535,9 @@ export function validateProject(
       for (const line of site.boundaries) {
         if (!record(line)) fail('Un mur de clôture, une clôture ou une haie doit être un objet.');
         id(line.id);
-        const points: unknown = line.points;
+        const points = line.points;
         if (
-          !['wall', 'fence', 'hedge', 'gate'].includes(line.kind) ||
-          !Array.isArray(points) ||
-          points.length < 2 ||
-          points.length > 200 ||
-          !points.every(point) ||
+          !matches(v.pick(SiteBoundarySchema, ['kind', 'points']), line) ||
           !points.every((p) => pointInOrOnPolygon(p, site.boundary)) ||
           points.some(
             (p, i) => i > 0 && Math.hypot(p[0] - points[i - 1][0], p[1] - points[i - 1][1]) < 0.01,
@@ -571,16 +548,14 @@ export function validateProject(
           );
         if (line.kind === 'gate' && line.points.length !== 2)
           fail(`Un portillon a exactement deux points, ses deux poteaux : ${line.id}`);
-        if (!finite(line.height) || line.height < 0.1 || line.height > 4)
+        if (!matches(SiteBoundarySchema.entries.height, line.height))
           fail(`La hauteur doit être comprise entre 0,1 et 4 m : ${line.id}`);
-        if (
-          line.thickness !== undefined &&
-          (!finite(line.thickness) || line.thickness < 0.02 || line.thickness > 2)
-        )
+        if (!matches(SiteBoundarySchema.entries.thickness, line.thickness))
           fail(`L’épaisseur doit être comprise entre 2 cm et 2 m : ${line.id}`);
         if (
           line.infill !== undefined &&
-          (!['mesh', 'slats'].includes(line.infill) || !['fence', 'gate'].includes(line.kind))
+          (!matches(SiteBoundarySchema.entries.infill, line.infill) ||
+            (line.kind !== 'fence' && line.kind !== 'gate'))
         )
           fail(
             `Seuls une clôture ou un portillon ont un remplissage, grillage ou lames : ${line.id}`,
@@ -593,22 +568,12 @@ export function validateProject(
         if (!record(roof)) fail('Une toiture doit être un objet.');
         id(roof.id);
         if (
-          !Array.isArray(roof.vertices) ||
-          roof.vertices.length < 3 ||
-          roof.vertices.length > 500 ||
-          !roof.vertices.every(
-            (v) => Array.isArray(v) && v.length === 3 && v.every(finite) && v[1] >= 0 && v[1] <= 30,
+          !matches(
+            v.pick(SiteRoofShapeSchema, ['vertices', 'faces', 'gables', 'thickness']),
+            roof,
           ) ||
-          !Array.isArray(roof.faces) ||
-          !roof.faces.length ||
-          roof.faces.length > 500 ||
           !roof.faces.every((f) => validRoofFace(f, roof.vertices)) ||
-          (roof.gables !== undefined &&
-            (!Array.isArray(roof.gables) ||
-              roof.gables.length > 500 ||
-              !roof.gables.every((f) => validRoofFace(f, roof.vertices)))) ||
-          (roof.thickness !== undefined &&
-            !(finite(roof.thickness) && roof.thickness > 0 && roof.thickness <= 1))
+          !(roof.gables ?? []).every((f) => validRoofFace(f, roof.vertices))
         )
           fail(`Géométrie de toiture invalide : ${roof.id}`);
         if (roof.dormers !== undefined) {
@@ -617,12 +582,7 @@ export function validateProject(
           for (const dormer of roof.dormers) {
             if (!record(dormer)) fail('Une lucarne de toiture doit être un objet.');
             id(dormer.id);
-            if (
-              !point(dormer.start) ||
-              !point(dormer.end) ||
-              !text(dormer.wallId) ||
-              (dormer.slope !== undefined && !finite(dormer.slope))
-            )
+            if (!matches(v.pick(RoofDormerSchema, ['start', 'end', 'wallId', 'slope']), dormer))
               fail(`Lucarne invalide : ${dormer.id}`);
             const resolved = resolveRoofDormer(p, roof.vertices, roof.faces, dormer);
             if (resolved.error) fail(resolved.error);
@@ -634,7 +594,7 @@ export function validateProject(
           for (const window of roof.windows) {
             if (!record(window)) fail('Une fenêtre de toit doit être un objet.');
             id(window.id);
-            if (!point(window.center) || !positive(window.width) || !positive(window.height))
+            if (!matches(v.pick(RoofWindowSchema, ['center', 'width', 'height']), window))
               fail(`Fenêtre de toit invalide : ${window.id}`);
             // The minimum size, the carrying roof face and the overflow are resolved
             // with the same function as the renderer: a single rule.
@@ -648,7 +608,7 @@ export function validateProject(
   if (p.flues !== undefined) {
     if (!Array.isArray(p.flues) || p.flues.length > MAX_FLUES) fail('Conduits invalides.');
     for (const flue of p.flues) {
-      if (!record(flue) || !text(flue.levelId) || !point(flue.position)) fail('Conduit invalide.');
+      if (!record(flue) || !matches(FlueShapeSchema, flue)) fail('Conduit invalide.');
       id(flue.id);
       try {
         checkFlue(p, flue);
