@@ -93,3 +93,59 @@ test('only the displayed level is built until Vue 3D or the maison fermée state
     });
   }
 });
+
+test('eye height, wall display and section survive load() and a change of level', async () => {
+  const window = new Window({ url: 'http://localhost' });
+  const names = ['window', 'document', 'ResizeObserver'] as const;
+  const previous = names.map((name) => Object.getOwnPropertyDescriptor(globalThis, name));
+  const define = (name: string, value: unknown) =>
+    Object.defineProperty(globalThis, name, { configurable: true, writable: true, value });
+  define('window', window);
+  define('document', window.document);
+  define(
+    'ResizeObserver',
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+  const engine = new NullEngine();
+  const context = new Proxy(
+    {},
+    { get: (_target, key) => (key === 'measureText' ? () => ({ width: 10 }) : () => {}) },
+  );
+  (engine as unknown as { createCanvas: unknown }).createCanvas = (
+    width: number,
+    height: number,
+  ) => ({ width, height, getContext: () => context });
+  const { HouseViewer } = await import('../src/scene/viewer');
+  const canvas = window.document.createElement('canvas');
+  window.document.body.append(canvas);
+  const viewer = new HouseViewer(canvas as unknown as HTMLCanvasElement, engine);
+  try {
+    const project = await stackedHouse();
+    viewer.load(project, 'rdc');
+    assert.deepEqual(viewer.displaySettings, {
+      eyeHeight: 1.65,
+      wallDisplay: 'auto',
+      sectionHeight: undefined,
+    });
+    viewer.setEyeHeight(1.15);
+    viewer.setWallDisplay('low');
+    viewer.setSectionHeight(1.4);
+    viewer.load(project, 'etage');
+    assert.deepEqual(viewer.displaySettings, {
+      eyeHeight: 1.15,
+      wallDisplay: 'low',
+      sectionHeight: 1.4,
+    });
+  } finally {
+    viewer.dispose();
+    names.forEach((name, index) => {
+      const descriptor = previous[index];
+      if (descriptor) Object.defineProperty(globalThis, name, descriptor);
+      else Reflect.deleteProperty(globalThis, name);
+    });
+  }
+});

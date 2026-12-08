@@ -5,6 +5,7 @@ import type { ViewMode } from '../scene/viewer';
 import { furnitureViewState } from '../furniture/viewState';
 import { desktopHint, modeTitle, touchHint as touchHintText } from '../ui/modeChrome';
 import { number } from '../ui/format';
+import { syncRangeProgress } from '../ui/rangeSync';
 import { icon } from '../ui/icons';
 import { activeButton, el, openDialog } from './dom';
 import { app } from './state';
@@ -206,4 +207,12 @@ export function syncViewChrome() {
   el('#door-prompt').hidden = true;
   el('#stair-prompt').hidden = true;
   el('#furniture-edit-prompt').hidden = true;
+}
+
+/** The section slider spans the displayed level's height; its value is the viewer's own. */
+export function renderSectionRange(ceilingHeight: number) {
+  const input = el<HTMLInputElement>('#section-height');
+  input.max = String(ceilingHeight);
+  syncRangeProgress(input);
+  el('#section-value').textContent = `${number(Number(input.value))} m`;
 }

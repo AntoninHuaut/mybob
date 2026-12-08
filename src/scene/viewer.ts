@@ -1241,6 +1241,15 @@ export class HouseViewer {
     this.clearKeys();
   }
 
+  /** The display settings the viewer keeps across `load()` and a stair; the app sets them on a user change. */
+  get displaySettings() {
+    return {
+      eyeHeight: this.eyeHeight,
+      wallDisplay: this.wallDisplay,
+      sectionHeight: this.sectionHeight,
+    };
+  }
+
   setEyeHeight(heightMeters: number) {
     this.eyeHeight = applyEyeHeight(
       this.walk,
