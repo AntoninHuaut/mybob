@@ -38,8 +38,7 @@ import {
   type PlanSelection,
 } from '../model/planEdit';
 import { levelAbove, levelBelow } from '../model/stairs';
-import type { HouseProject, Level, Opening, Point2, Wall } from '../model/types';
-import { anchorDormers } from '../model/roofDormer';
+import type { Level, Opening, Point2, Wall } from '../model/types';
 import { GRID_STEPS_PER_METRE, removeRoomBoundary, snapDraftPoint } from '../model/wallDraft';
 import type { PlanPointerKind } from '../scene/viewer';
 import { centimetres, escapeHtml } from '../ui/format';
@@ -289,17 +288,14 @@ export const planSelectionLive = () =>
 export function wirePlanSelection() {
   inspector = new PlanInspector(el('#plan-inspector'), {
     onWall: (id, change) =>
-      edit(
-        (level) =>
-          change.height !== undefined
-            ? setWallHeight(level, id, change.height ?? undefined)
-            : change.exterior !== undefined
-              ? setWallExterior(level, id, change.exterior)
-              : change.length !== undefined
-                ? setWallLength(level, id, change.length)
-                : setWallThickness(level, id, change.thickness!),
-        // A dormer standing on the wall follows its inner face.
-        (project) => (change.thickness !== undefined ? anchorDormers(project, id) : project),
+      edit((level) =>
+        change.height !== undefined
+          ? setWallHeight(level, id, change.height ?? undefined)
+          : change.exterior !== undefined
+            ? setWallExterior(level, id, change.exterior)
+            : change.length !== undefined
+              ? setWallLength(level, id, change.length)
+              : setWallThickness(level, id, change.thickness!),
       ),
     onRoom: (id, change) => edit((level) => updateRoom(level, id, change)),
     onOpening: (wallId, id, change) => edit((level) => updateOpening(level, wallId, id, change)),
@@ -380,17 +376,14 @@ export function wirePlanSelection() {
 }
 
 /** One undoable plan edit of the displayed level; a refusal throws with its French message. */
-function edit(change: (level: Level) => Level, then = (project: HouseProject) => project) {
+function edit(change: (level: Level) => Level) {
   const project = editableProject();
   if (!project) return;
   const levelId = app.viewer.level.id;
-  applyPlanEdit(
-    project,
-    then({
-      ...project,
-      levels: project.levels.map((level) => (level.id === levelId ? change(level) : level)),
-    }),
-  );
+  applyPlanEdit(project, {
+    ...project,
+    levels: project.levels.map((level) => (level.id === levelId ? change(level) : level)),
+  });
 }
 
 function removeSelection() {

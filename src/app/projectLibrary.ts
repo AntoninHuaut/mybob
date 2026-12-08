@@ -23,7 +23,6 @@ import { app, MAX_IMPORTED, STORAGE } from './state';
 import { clearProjectHistories, setLayoutStatus } from './furnitureController';
 import { loadProject } from './projectView';
 import { paintedProject, paintStorageKey } from './roomPaint';
-import { transferPlanHistory } from './planHistory';
 
 /*
  * The project list: bundled projects, projects imported into this browser (localStorage), and
@@ -506,7 +505,6 @@ export async function renameProject() {
     const next = imported.map((project) => (project === before ? after : project));
     writeProjects(next);
     imported = next;
-    transferPlanHistory(before, after);
     app.current = { ...app.current, name };
     renderProjectOptions();
     el<HTMLSelectElement>('#project-select').value = after.id;
