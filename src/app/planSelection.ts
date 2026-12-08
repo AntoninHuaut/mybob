@@ -57,11 +57,12 @@ import {
   syncPlanEditBar,
 } from './planEditBar';
 import { applyPlanEdit } from './planHistory';
-import { flueKey, flueToolActive, pickFlueAt, selectFlueFromPlan } from './flueEditing';
-import { roofKey, roofToolActive } from './roofEditing';
+import { flueKey, pickFlueAt, selectFlueFromPlan } from './flueEditing';
+import { planTools } from './planTools';
+import { roofKey } from './roofEditing';
 import { siteEditKey, siteEditOpen } from './siteEditing';
 import { app } from './state';
-import { ARROWS, screenDirection, wallGridOn, wallToolActive } from './wallDrawing';
+import { ARROWS, screenDirection, wallGridOn } from './wallDrawing';
 
 /** Pointer distance, in CSS pixels, within which a click still lands on a wall. */
 const PICK_PIXELS = 6;
@@ -278,12 +279,7 @@ function hoverAt(at: Point2, tolerance: number) {
 
 /** Selecting is on in Plan with the edit bar open, unless a drawing tool takes the clicks. */
 export const planSelectionLive = () =>
-  !!editableProject() &&
-  planEditBarOpen() &&
-  !wallToolActive() &&
-  !flueToolActive() &&
-  !roofToolActive() &&
-  !app.viewer.measureMode;
+  !!editableProject() && planEditBarOpen() && !planTools.drawingActive() && !app.viewer.measureMode;
 
 export function wirePlanSelection() {
   inspector = new PlanInspector(el('#plan-inspector'), {
@@ -549,12 +545,13 @@ export function syncPlanSelection() {
   // A plan edit reloads the project, passing through states where editing is off: the
   // selection and an armed « Porte » / « Fenêtre » survive as long as their level does.
   const current = `${app.current?.id}/${app.viewer.level.id}`;
-  if (current !== scope || !planEditBarOpen() || wallToolActive()) {
+  if (current !== scope || !planEditBarOpen() || planTools.isActive('wall')) {
     selection = undefined;
     placing = undefined;
     placingStair = false;
   }
-  if (!planEditBarOpen() || wallToolActive() || roofToolActive() || placing) levelPanel = false;
+  if (!planEditBarOpen() || planTools.isActive('wall') || planTools.isActive('roof') || placing)
+    levelPanel = false;
   scope = current;
   const live = planSelectionLive();
   if (live && levelPanel && !selection)

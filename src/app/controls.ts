@@ -19,6 +19,7 @@ import {
 } from './planEditBar';
 import { watchPlanHistory } from './planHistory';
 import { setStairShape, showLevelPanel, wirePlanSelection } from './planSelection';
+import { registerPlanTools } from './planToolSet';
 import { setRoofPlace, wireRoofEditing } from './roofEditing';
 import type { StairTool } from '../model/stairEdit';
 import type { RoofPlace } from '../ui/planToolOptions';
@@ -269,6 +270,7 @@ export function wireProjectControls() {
     else if (button?.dataset.stairShape) setStairShape(button.dataset.stairShape as StairTool);
     else if (button?.dataset.roofPlace) setRoofPlace(button.dataset.roofPlace as RoofPlace);
   });
+  registerPlanTools();
   wirePlanSelection();
   wireRoofEditing();
   watchPlanHistory(syncPlanEditBar);

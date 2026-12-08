@@ -60,12 +60,8 @@ import { readOnboarding, showStartCard } from './app/preferences';
 import { adviseChromium } from './ui/browserAdvice';
 import { openSharedLink, wireLinkHashFlush } from './app/shareLinkSync';
 import { canChangeMode, setSidebar, syncViewChrome } from './app/viewChrome';
-import { render as renderWallDraft, wallToolActive } from './app/wallDrawing';
+import { planTools } from './app/planTools';
 import { wireNavigationControls, wireProjectControls, wireViewportControls } from './app/controls';
-import { renderPlanSelection } from './app/planSelection';
-import { renderRoofEditing, roofToolActive } from './app/roofEditing';
-import { renderFlueEditing } from './app/flueEditing';
-import { renderSiteEdit, siteEditOpen } from './app/siteEditing';
 
 /*
  * Start-up: the template, the bundled and stored projects, the viewer and its callbacks, then
@@ -212,11 +208,7 @@ function wireViewer(viewer: HouseViewer) {
       northAngleDeg: app.solarPanel.settings?.northAngleDeg ?? 0,
     });
     stairNavigation.update(app.current, viewer, frame.cameraMoved !== false);
-    if (frame.cameraMoved !== false) renderPlanSelection();
-    if (wallToolActive() && frame.cameraMoved !== false) renderWallDraft();
-    if (roofToolActive() && frame.cameraMoved !== false) renderRoofEditing();
-    if (frame.cameraMoved !== false) renderFlueEditing();
-    if (siteEditOpen() && frame.cameraMoved !== false) renderSiteEdit();
+    if (frame.cameraMoved !== false) planTools.render();
   };
 }
 

@@ -4,7 +4,7 @@ import { fitEditBar } from '../ui/editBarFit';
 import { showToolOptions, tallestToolOptions } from '../ui/planToolOptions';
 import { planHint, planHintHtml, siteHint, type PlanNotice, type PlanTool } from '../ui/planHint';
 import { activeButton, el, toast } from './dom';
-import { fluePointer, flueToolActive, setFlueTool, syncFlueEditing } from './flueEditing';
+import { flueToolActive, setFlueTool } from './flueEditing';
 import { planHistory, restorePlanEdit } from './planHistory';
 import { findProject, isImported, promptDuplicateDemo } from './projectLibrary';
 import {
@@ -14,36 +14,19 @@ import {
   placingType,
   levelPanelOpen,
   selectedKind,
-  selectionPointer,
   setPlacing,
   setStairTool,
   stairFootState,
-  syncPlanSelection,
 } from './planSelection';
-import {
-  roofHintState,
-  hasRoof,
-  roofPlace,
-  roofPointer,
-  roofToolActive,
-  setRoofTool,
-  syncRoofEditing,
-} from './roofEditing';
-import {
-  closeSiteEdit,
-  siteEditOpen,
-  siteHintState,
-  sitePointer,
-  syncSiteEdit,
-} from './siteEditing';
+import { roofHintState, hasRoof, roofPlace, roofToolActive, setRoofTool } from './roofEditing';
+import { closeSiteEdit, siteEditOpen, siteHintState } from './siteEditing';
+import { planTools } from './planTools';
 import { app } from './state';
 import {
-  render as renderWallDraft,
   startWallTool,
   stopWallTool,
   wallDraftState,
   wallGridOn,
-  wallPointer,
   wallToolActive,
 } from './wallDrawing';
 
@@ -293,26 +276,10 @@ export function syncPlanEditBar() {
       roofExists: hasRoof(project),
     });
   activeButton('#wall-grid', wallGridOn());
-  app.viewer.planPointer = !project
-    ? undefined
-    : open
-      ? tool === 'wall'
-        ? wallPointer
-        : tool === 'roof'
-          ? roofPointer
-          : tool === 'flue'
-            ? fluePointer
-            : selectionPointer
-      : siteEditOpen()
-        ? sitePointer
-        : undefined;
+  app.viewer.planPointer = project ? planTools.pointer() : undefined;
   if (!project || (!open && !siteEditOpen())) setPlanCursor('');
-  syncSiteEdit();
+  planTools.sync();
   fitEditBars();
-  renderWallDraft();
-  syncPlanSelection();
-  syncRoofEditing();
-  syncFlueEditing();
   renderPlanHint();
   syncPlanReserve(!!project && (open || siteEditOpen()));
   if (!project) return;
