@@ -8,7 +8,17 @@ import type {
   Room,
   Stair,
 } from './types';
-import { MAX_CEILING_SLOPES } from './validate';
+import {
+  BOUNDARY_KINDS,
+  FENCE_INFILLS,
+  MAX_CEILING_SLOPES,
+  OPENING_KINDS,
+  ROOM_KINDS,
+  SURFACE_KINDS,
+  TURN_AT,
+  TURN_KINDS,
+  TURN_SIDES,
+} from './schema';
 import type {
   DressingConfiguration,
   DressingRun,
@@ -44,9 +54,6 @@ export interface UnpackedShare {
 /** Wire version of the `#p2:` share link pack. */
 export const LINK_PACK_VERSION = 1;
 
-const TURN_KINDS: QuarterTurn['kind'][] = ['winders', 'landing'];
-const TURN_SIDES: QuarterTurn['side'][] = ['left', 'right'];
-const TURN_AT: QuarterTurn['at'][] = ['bottom', 'middle', 'top'];
 const QUARTER_TURN_CODES = TURN_KINDS.length * TURN_SIDES.length * TURN_AT.length;
 /** 0 for a straight flight, then one code per kind, side and corner position. */
 const quarterTurnCode = (turn: QuarterTurn | undefined) =>
@@ -74,23 +81,7 @@ export function crc32(data: Uint8Array): number {
   return (crc ^ 0xffffffff) >>> 0;
 }
 
-type OpeningKind = 'door' | 'window' | 'sliding' | 'garage' | 'passage';
-type RoomKind = 'living' | 'bedroom' | 'bathroom' | 'circulation' | 'garage' | 'storage' | 'unused';
-// Append only: a link stores the index.
-const OPENING_KINDS: OpeningKind[] = ['door', 'window', 'sliding', 'garage', 'passage'];
-const ROOM_KINDS: RoomKind[] = [
-  'living',
-  'bedroom',
-  'bathroom',
-  'circulation',
-  'garage',
-  'storage',
-  'unused',
-];
-// Append only: a kind's index is its code in every link already shared.
-const SURFACE_KINDS = ['gravel', 'path', 'terrace', 'lawn'] as const;
-const BOUNDARY_KINDS = ['wall', 'fence', 'hedge', 'gate'] as const;
-const FENCE_INFILLS = ['mesh', 'slats'] as const;
+// The enum lists come from the schema, which keeps them append only: a link stores the index.
 const FURNITURE_KIND_ORDER: FurnitureKind[] = [
   'sofa',
   'table',

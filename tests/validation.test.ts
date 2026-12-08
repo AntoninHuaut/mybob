@@ -472,3 +472,17 @@ test('a room whose only headroom is too narrow to stand in has no visit point, a
   assert.equal(level.rooms[0].viewpoint, undefined);
   validateProject({ ...house, levels: [level] });
 });
+
+test('import rejects a point with a third coordinate', () => {
+  expectInvalid((p) => {
+    (p.levels[0].walls[0].start as number[]).push(0);
+  }, /Mur invalide/);
+});
+
+test('a short wall with a bad exterior flag reports the wall, not the flag', () => {
+  expectInvalid((p) => {
+    const wall = p.levels[0].walls[0];
+    wall.end = [wall.start[0], wall.start[1]];
+    (wall as { exterior: unknown }).exterior = 'yes';
+  }, /Mur invalide/);
+});
