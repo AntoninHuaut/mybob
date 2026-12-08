@@ -1,5 +1,5 @@
 // Furnishing v1 kept each category's fields flat on the item; v2 gathers them in `params`.
-// Drop this module, and its call in `validateVariantBook`, once no v1 data is left to read.
+// Drop this module, and its calls in `validateVariantBook` and `validateFurnitureList`, once no v1 data is left to read.
 import { DEFAULT_SHOWER_PANELS, DEFAULT_SHOWER_TRAY } from './categories/shower/model';
 
 const LEGACY_FIELDS = [

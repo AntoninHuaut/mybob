@@ -4,6 +4,7 @@ import { createFurniture } from '../src/furniture/model';
 import {
   validateVariantBook,
   VariantSession,
+  legacyVariantsStorageKey,
   variantsStorageKey,
   type VariantBook,
 } from '../src/furniture/variants';
@@ -51,6 +52,27 @@ test('deleting a variant keeps the other layouts and always leaves one active', 
     restored.register('house', ['ground', 'upper']);
     assert.equal(restored.book('house').variants.length, 1);
     assert.equal(restored.load('house', 'upper')[0].id, 'sofa');
+  } finally {
+    cleanup();
+  }
+});
+
+test('a book saved under the v1 key is upgraded on load and rewritten under v2', () => {
+  const { data, cleanup } = setup();
+  try {
+    data.set(
+      legacyVariantsStorageKey('house'),
+      JSON.stringify({
+        version: 1,
+        activeId: 'a',
+        variants: [{ id: 'a', name: 'A', levels: { ground: [] } }],
+      }),
+    );
+    const session = new VariantSession();
+    session.register('house', ['ground']);
+    assert.equal(session.book('house').version, 2);
+    session.save('house', 'ground', [createFurniture({ kind: 'tv' })]);
+    assert.ok(data.has(variantsStorageKey('house')));
   } finally {
     cleanup();
   }

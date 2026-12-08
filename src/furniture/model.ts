@@ -173,14 +173,15 @@ export const paramsFor = <K extends ParametricKind>(
   kind: K,
 ): FurnitureParamsByKind[K] | undefined =>
   item.kind === kind ? (item.params as FurnitureParamsByKind[K]) : undefined;
-/** The kinds that carry parameters, as a list for runtime checks. */
-export const PARAMETRIC_KINDS: readonly FurnitureKind[] = [
-  'sofa',
-  'dressing',
-  'kitchen',
-  'shower',
-  'tv',
-];
+const PARAMETRIC: Record<ParametricKind, true> = {
+  sofa: true,
+  dressing: true,
+  kitchen: true,
+  shower: true,
+  tv: true,
+};
+/** The kinds that carry parameters; the record above makes the compiler flag a missing kind. */
+export const PARAMETRIC_KINDS = Object.keys(PARAMETRIC) as ParametricKind[];
 
 const deepEqual = (a: unknown, b: unknown): boolean => {
   if (a === b) return true;
@@ -361,7 +362,7 @@ export function validateFurnitureList(
       );
     if (
       item.params !== undefined &&
-      (!PARAMETRIC_KINDS.includes(item.kind) || !record(item.params))
+      (!(PARAMETRIC_KINDS as readonly FurnitureKind[]).includes(item.kind) || !record(item.params))
     )
       fail('Les paramètres du meuble ne conviennent pas à sa catégorie.');
     CATEGORY_MODELS[item.kind].validate?.(item);
