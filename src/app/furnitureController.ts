@@ -66,6 +66,7 @@ let furnitureContextItem: FurnitureItem | undefined;
 let furnitureContextMembers: FurnitureItem[] = [];
 let previewFurniture: FurnitureItem[] | undefined;
 let draggingFurniture = false;
+let endGesture: (() => void) | undefined;
 let overlays: FurnitureOverlays = { distances: true, clearances: false, openings: false };
 
 /** The displayed level as the furniture rules read it: the ground floor reaches the plot. */
@@ -556,8 +557,8 @@ export function mountFurniture() {
     snapDraggedFurniture(item, furnitureLevel(), candidates, snapSettings, !magnetSuspended);
   furnitureLayer.onDragState = (dragging) => {
     draggingFurniture = dragging;
-    if (dragging) app.viewer.orbit.detachControl();
-    else if (app.viewer.mode !== 'walk') app.viewer.orbit.attachControl(app.viewer.canvas, true);
+    endGesture?.();
+    endGesture = dragging ? app.viewer.beginGesture() : undefined;
   };
   furnitureLayer.onChange = (next, final) => {
     if (final) commitFurniture(next);

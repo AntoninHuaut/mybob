@@ -40,6 +40,12 @@ let held: string | undefined;
 
 export const dragging = () => !!drag;
 
+let releaseCamera: (() => void) | undefined;
+function grabCamera() {
+  releaseCamera?.();
+  releaseCamera = app.viewer.beginGesture();
+}
+
 /**
  * A press on the selected opening drags it along its wall, on a corner drags the corner, on
  * the selected wall drags it across its axis. The camera stops panning until release.
@@ -50,7 +56,7 @@ export function startDrag(at: Point2, selection: PlanSelection | undefined, tole
   if (selection?.kind === 'stair' && hit?.kind === 'stair' && hit.id === selection.id) {
     drag = { kind: 'stair', id: selection.id, origin: at };
     preview = undefined;
-    app.viewer.orbit.detachControl();
+    grabCamera();
     return true;
   }
   if (selection?.kind === 'opening' && hit?.kind === 'opening' && hit.id === selection.id) {
@@ -66,7 +72,7 @@ export function startDrag(at: Point2, selection: PlanSelection | undefined, tole
       offset: opening.offset,
     };
     preview = undefined;
-    app.viewer.orbit.detachControl();
+    grabCamera();
     return true;
   }
   const corner = level.walls
@@ -84,7 +90,7 @@ export function startDrag(at: Point2, selection: PlanSelection | undefined, tole
     drag = { kind: 'wall', id: wall.id, origin: at, normal };
   } else return false;
   preview = undefined;
-  app.viewer.orbit.detachControl();
+  grabCamera();
   return true;
 }
 
@@ -185,7 +191,8 @@ export function endDrag(): ((level: Level) => Level) | undefined {
   const result = preview?.apply;
   drag = undefined;
   preview = undefined;
-  if (app.viewer.mode !== 'walk') app.viewer.orbit.attachControl(app.viewer.canvas, true);
+  releaseCamera?.();
+  releaseCamera = undefined;
   return result;
 }
 

@@ -99,3 +99,40 @@ test('replacing scene resources clears old input observers and disposes the scen
     engine.dispose();
   }
 });
+
+function gestureViewer(mode: string) {
+  const calls: string[] = [];
+  const viewer = Object.assign(Object.create(HouseViewer.prototype), {
+    currentMode: mode,
+    canvas: {},
+    orbit: {
+      detachControl: () => calls.push('detach'),
+      attachControl: () => calls.push('attach'),
+    },
+  }) as HouseViewer;
+  return { viewer, calls };
+}
+
+test('a gesture freezes the orbit camera and gives it back on release', () => {
+  const { viewer, calls } = gestureViewer('overview');
+  const release = viewer.beginGesture();
+  assert.deepEqual(calls, ['detach']);
+  release();
+  assert.deepEqual(calls, ['detach', 'attach']);
+});
+
+test('releasing a gesture in walk mode leaves the orbit camera detached', () => {
+  const { viewer, calls } = gestureViewer('overview');
+  const release = viewer.beginGesture();
+  Object.assign(viewer, { currentMode: 'walk' });
+  release();
+  assert.deepEqual(calls, ['detach']);
+});
+
+test('releasing a gesture twice does nothing the second time', () => {
+  const { viewer, calls } = gestureViewer('plan');
+  const release = viewer.beginGesture();
+  release();
+  release();
+  assert.deepEqual(calls, ['detach', 'attach']);
+});
