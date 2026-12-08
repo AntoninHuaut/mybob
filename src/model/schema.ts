@@ -35,6 +35,7 @@ export const TURN_AT = ['bottom', 'middle', 'top'] as const;
 export const SURFACE_KINDS = ['gravel', 'path', 'terrace', 'lawn'] as const;
 export const BOUNDARY_KINDS = ['wall', 'fence', 'hedge', 'gate'] as const;
 export const FENCE_INFILLS = ['mesh', 'slats'] as const;
+export const FLOOR_PATTERNS = ['planks', 'tiles'] as const;
 
 /** `passage`: a bay with a casing and no leaf. */
 export const OpeningSchema = v.object({
@@ -70,6 +71,13 @@ export const WallFacePaintSchema = v.object({
   /** Paint of one side of a wall, `#rrggbb`. */
   color,
 });
+/** A room's own floor covering: boards or tiles of one size, their length along the plan's x. */
+export const RoomFloorFinishSchema = v.object({
+  pattern: v.picklist(FLOOR_PATTERNS),
+  color,
+  length: v.pipe(finite, v.minValue(0.05), v.maxValue(3)),
+  width: v.pipe(finite, v.minValue(0.05), v.maxValue(3)),
+});
 export const RoomShapeSchema = v.object({
   id: text,
   name: text,
@@ -85,6 +93,8 @@ export const RoomShapeSchema = v.object({
   wallColor: v.optional(color),
   /** Finished floor elevation relative to the level datum (metres). */
   floorOffset: v.optional(finite),
+  /** Replaces the house floor of `finishes` in this room. */
+  floorFinish: v.optional(RoomFloorFinishSchema),
 });
 export const RoomSchema = v.object({
   ...RoomShapeSchema.entries,

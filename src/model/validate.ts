@@ -403,6 +403,8 @@ export function validateProject(
         fail(`La note de pièce doit être un texte : ${r.id}`);
       if (!matches(RoomShapeSchema.entries.wallColor, r.wallColor))
         fail(`La peinture des murs doit être une couleur #rrggbb : ${r.id}`);
+      if (!matches(RoomShapeSchema.entries.floorFinish, r.floorFinish))
+        fail(`Revêtement de sol invalide (lames ou carreaux de 5 à 300 cm) : ${r.id}`);
       if (r.wallFaces !== undefined) {
         const faces = r.wallFaces;
         if (!Array.isArray(faces) || faces.length > 2 * l.walls.length)

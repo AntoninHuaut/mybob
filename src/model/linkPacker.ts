@@ -11,6 +11,7 @@ import type {
 import {
   BOUNDARY_KINDS,
   FENCE_INFILLS,
+  FLOOR_PATTERNS,
   MAX_CEILING_SLOPES,
   OPENING_KINDS,
   ROOM_KINDS,
@@ -389,6 +390,12 @@ export function packShareDocument(document: ShareDocument): Uint8Array {
         if (index < 0) throw new LinkPackError('Mur de peinture introuvable.');
         packer.u(2 * index + (face.side === 1 ? 1 : 0));
         packer.optColor(face.color);
+      }
+      packer.optOneOf(FLOOR_PATTERNS, room.floorFinish?.pattern);
+      if (room.floorFinish) {
+        packer.color(room.floorFinish.color);
+        packer.mm(room.floorFinish.length);
+        packer.mm(room.floorFinish.width);
       }
     }
     const stairs = level.stairs ?? [];
@@ -784,6 +791,14 @@ export function unpackShareDocument(data: Uint8Array): ShareDocument {
         if (!wall || !color) throw new LinkPackError('Face de mur illisible.');
         (room.wallFaces ??= []).push({ wallId: wall.id, side: index % 2 ? 1 : -1, color });
       }
+      const pattern = reader.optOneOf(FLOOR_PATTERNS);
+      if (pattern)
+        room.floorFinish = {
+          pattern,
+          color: reader.color(),
+          length: reader.mm(),
+          width: reader.mm(),
+        };
       level.rooms.push(room);
     }
     const stairCount = reader.count(20);

@@ -325,3 +325,27 @@ test('a room’s area lines follow its type and ceiling without replacing its fi
   assert.deepEqual(lines(), ['Surface au sol 4,50 m²']);
   assert.equal(field('kind'), select, 'the focused select is never replaced');
 });
+
+test('a room takes its own floor covering, sized and coloured, or the house floor back', (t) => {
+  const { inspector, calls, change, field } = setup(t);
+  inspector.show(level, { kind: 'room', id: 'room-1' });
+  assert.equal(field('floorPattern').value, '');
+  assert.equal(field('floorColor'), null);
+  change('floorPattern', 'tiles');
+  const tiles = { pattern: 'tiles', color: '#d9d6cf', length: 0.6, width: 0.6 } as const;
+  const tiled = structuredClone(level);
+  tiled.rooms[0].floorFinish = tiles;
+  inspector.show(tiled, { kind: 'room', id: 'room-1' });
+  assert.equal(field('floorColor').value, '#d9d6cf');
+  assert.equal(field('floorLength').value, '60');
+  change('floorLength', '45');
+  change('floorWidth', '');
+  change('floorColor', '#4a4b4d');
+  change('floorPattern', '');
+  assert.deepEqual(calls, [
+    ['room', 'room-1', { floorFinish: tiles }],
+    ['room', 'room-1', { floorFinish: { ...tiles, length: 0.45 } }],
+    ['room', 'room-1', { floorFinish: { ...tiles, color: '#4a4b4d' } }],
+    ['room', 'room-1', { floorFinish: null }],
+  ]);
+});

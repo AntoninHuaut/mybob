@@ -103,6 +103,41 @@ test('garage floor is 12 cm lower, with no hidden zero-level floor or collision 
   }
 });
 
+test('a room with its own floor finish gets its own floor, cut out of the house floor', () => {
+  const level = structuredClone(project.levels[0]);
+  const bathroom = level.rooms.find((room) => room.id === 'piece-sdb')!;
+  bathroom.floorFinish = { pattern: 'tiles', color: '#4a4b4d', length: 0.45, width: 0.45 };
+  const engine = new NullEngine(),
+    scene = new Scene(engine);
+  const plain = new StandardMaterial('plain', scene);
+  const tiled = new StandardMaterial('tiled', scene);
+  const materials = {
+    ...Object.fromEntries(
+      ['plaster', 'wood', 'concrete', 'frame', 'glass', 'metal', 'slab', 'glow', 'selection'].map(
+        (name) => [name, plain],
+      ),
+    ),
+    floor: (finish: unknown) => {
+      assert.deepEqual(finish, bathroom.floorFinish);
+      return tiled;
+    },
+  } as unknown as Materials;
+  buildHouse(level, scene, materials);
+  scene.meshes.forEach((mesh) => mesh.computeWorldMatrix(true));
+  const ray = new Ray(
+    new Vector3(...[bathroom.label[0], 1, bathroom.label[1]]),
+    new Vector3(0, -1, 0),
+    2,
+  );
+  const hits = ray.intersectsMeshes(scene.meshes.filter((mesh) => mesh.metadata?.kind === 'floor'));
+  assert.equal(hits.length, 1);
+  assert.equal(hits[0].pickedMesh!.name, 'floor:piece-sdb');
+  assert.equal(hits[0].pickedMesh!.material, tiled);
+  near(hits[0].pickedPoint!.y, 0);
+  scene.dispose();
+  engine.dispose();
+});
+
 test('garage walls reach the lower floor and service-door datum remains the higher house floor', () => {
   const { engine, scene, house } = garageScene();
   const north = scene.getMeshByName('wall:garage-nord:0')!.getBoundingInfo().boundingBox;
