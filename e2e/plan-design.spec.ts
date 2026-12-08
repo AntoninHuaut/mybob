@@ -501,8 +501,13 @@ for (const [width, height] of [
     };
     const flue = await pagePoint(page, [x0 + 1, z0 + 1]);
     await page.locator('#flue-tool').click();
-    await clickPlan(page, flue);
-    await expect(page.locator('#flue-inspector')).toBeVisible();
+    await expect(page.locator('#flue-tool')).toHaveAttribute('aria-pressed', 'true');
+    // A click that reaches the Plan before it renders the armed tool is dropped: retry it. A repeat
+    // on a flue already placed only selects it.
+    await expect(async () => {
+      await clickPlan(page, flue);
+      await expect(page.locator('#flue-inspector')).toBeVisible({ timeout: 2_000 });
+    }, 'the flue click places or selects a flue').toPass({ timeout: 20_000 });
     for (const selector of ['#plan-edit-bar', '#plan-hint', '#flue-inspector']) {
       const box = (await page.locator(selector).boundingBox())!;
       expect(overlaps(box, outline), `${selector} over the level outline`).toBe(false);
