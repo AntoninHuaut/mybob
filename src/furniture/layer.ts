@@ -2,6 +2,7 @@ import { refreshFixtureLights } from '../scene/fixtureLights';
 import type { Scene } from '@babylonjs/core/scene';
 import { CreateLines } from '@babylonjs/core/Meshes/Builders/linesBuilder';
 import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder';
+import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
@@ -524,6 +525,27 @@ export class FurnitureLayer {
             roles.wood,
           );
     };
+    const cylinder = (
+      diameter: number,
+      height: number,
+      x: number,
+      y: number,
+      z: number,
+      mat = roles.main,
+    ) => {
+      const mesh = CreateCylinder(
+        `furniture:${item.id}:part:${part++}`,
+        { diameter, height },
+        this.scene,
+      );
+      mesh.parent = root;
+      mesh.position.set(x, y, z);
+      mesh.material = mat;
+      mesh.checkCollisions = true;
+      mesh.receiveShadows = true;
+      mesh.metadata = { kind: 'furniture', id: item.id };
+      return mesh;
+    };
     PIECE_BUILDERS[item.kind]({
       item,
       scene: this.scene,
@@ -534,6 +556,7 @@ export class FurnitureLayer {
       roles,
       material,
       box,
+      cylinder,
       legs,
     });
     // Bake child transforms (including dressing runs) while the piece root is
