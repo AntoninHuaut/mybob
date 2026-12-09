@@ -1,4 +1,4 @@
-import type { ShowerPanelSide, ShowerParams, ShowerPanelSpan } from '../../model';
+import type { ShowerColumn, ShowerPanelSide, ShowerParams, ShowerPanelSpan } from '../../model';
 import { footprint, localRectangle } from '../../localFrame';
 import { fail, finite, record } from '../../validation';
 import {
@@ -7,6 +7,7 @@ import {
   type ParamsCodec,
   type SolidVolume,
 } from '../categoryModel';
+import { showerColumnLayout } from './column';
 import { showerPanelRects } from './panels';
 
 /** Default tray height of a shower, in metres. */
@@ -15,9 +16,21 @@ export const DEFAULT_SHOWER_TRAY = 0.06;
 export const DEFAULT_SHOWER_PANELS: readonly ShowerPanelSide[] = ['left'];
 export const SHOWER_SPAN_LIMITS = { min: 0.05, max: 20 };
 export const SHOWER_PANEL_SIDES: ShowerPanelSide[] = ['left', 'right', 'front', 'back'];
+export const SHOWER_HEAD_SHAPES = ['round', 'square'] as const;
+export const SHOWER_COLUMN_SIDES = ['back', 'left', 'right'] as const;
+export const SHOWER_HEAD_LIMITS = { min: 0.05, max: 0.6 };
+
+/** Column of a shower whose settings are not stated: today's fixed square head. */
+export const defaultShowerColumn = (width: number, height: number): ShowerColumn => ({
+  headShape: 'square',
+  headSize: Math.round(width * 220) / 1000,
+  height: Math.round(height * 920) / 1000,
+  handShower: false,
+  side: 'back',
+});
 
 const showerCodec: ParamsCodec<ShowerParams> = {
-  pack(writer, { tray, panels, panelSpans }) {
+  pack(writer, { tray, panels, panelSpans, column }) {
     writer.mm(tray);
     writer.u(panels.length);
     for (const side of panels) writer.oneOf(SHOWER_PANEL_SIDES, side);
@@ -29,6 +42,14 @@ const showerCodec: ParamsCodec<ShowerParams> = {
       writer.oneOf(SHOWER_PANEL_SIDES, side);
       writer.mm(span.length);
       writer.b(span.from === 'right');
+    }
+    writer.b(column !== undefined);
+    if (column) {
+      writer.oneOf(SHOWER_HEAD_SHAPES, column.headShape);
+      writer.mm(column.headSize);
+      writer.mm(column.height);
+      writer.b(column.handShower);
+      writer.oneOf(SHOWER_COLUMN_SIDES, column.side);
     }
   },
   unpack(reader) {
@@ -43,6 +64,15 @@ const showerCodec: ParamsCodec<ShowerParams> = {
       if (reader.b()) span.from = 'right';
       params.panelSpans![side] = span;
     }
+    if (reader.b()) {
+      params.column = {
+        headShape: reader.oneOf(SHOWER_HEAD_SHAPES),
+        headSize: reader.mm(),
+        height: reader.mm(),
+        handShower: reader.b(),
+        side: reader.oneOf(SHOWER_COLUMN_SIDES),
+      };
+    }
     return params;
   },
 };
@@ -55,7 +85,7 @@ export const showerModel: CategoryModel = {
   validate(item) {
     if (item.kind !== 'shower') return;
     if (item.params === undefined) fail('Les paramètres de la douche sont manquants.');
-    const { tray, panels, panelSpans } = item.params;
+    const { tray, panels, panelSpans, column } = item.params;
     if (!finite(tray) || tray < 0 || tray > 0.4 || tray >= item.height)
       fail('La hauteur du bac doit rester sous la hauteur de la douche, entre 0 et 40 cm.');
     if (
@@ -82,6 +112,21 @@ export const showerModel: CategoryModel = {
       )
         fail('La longueur d’une paroi de douche est invalide.');
     }
+    if (column !== undefined) {
+      if (
+        !record(column) ||
+        !SHOWER_HEAD_SHAPES.includes(column.headShape) ||
+        !SHOWER_COLUMN_SIDES.includes(column.side) ||
+        !finite(column.headSize) ||
+        column.headSize < SHOWER_HEAD_LIMITS.min ||
+        column.headSize > SHOWER_HEAD_LIMITS.max ||
+        !finite(column.height) ||
+        column.height <= tray ||
+        column.height > item.height ||
+        typeof column.handShower !== 'boolean'
+      )
+        fail('La colonne de douche est invalide.');
+    }
   },
   // Open air above the tray: only the tray, the glass panels and the shower column block a window.
   windowVolumes(item) {
@@ -92,16 +137,35 @@ export const showerModel: CategoryModel = {
     const volumes: SolidVolume[] = [{ polygon: footprint(item), bottom: 0, top: tray }];
     for (const p of showerPanelRects(item))
       volumes.push({ polygon: rect(p.x, p.z, p.sizeX, p.sizeZ), bottom: tray, top: h });
-    volumes.push({ polygon: rect(0, -d / 2 + 0.05, 0.04, 0.04), bottom: h * 0.4, top: h * 0.95 });
+    const column = showerColumnLayout(item);
+    if (column) {
+      volumes.push({
+        polygon: rect(column.barX, column.barZ, 0.04, 0.04),
+        bottom: h * 0.4,
+        top: column.headCenterY,
+      });
+      volumes.push({
+        polygon: rect(column.headX, column.headZ, column.headSize, column.headSize),
+        bottom: column.headCenterY - 0.02,
+        top: column.headCenterY + 0.02,
+      });
+    } else {
+      volumes.push({
+        polygon: rect(0, -d / 2 + 0.05, 0.04, 0.04),
+        bottom: h * 0.4,
+        top: h * 0.95,
+      });
+    }
     return volumes.filter((v) => v.top > v.bottom);
   },
   complete(item, input) {
     if (item.kind !== 'shower') return;
-    const { tray, panels, panelSpans } = input.params ?? {};
+    const { tray, panels, panelSpans, column } = input.params ?? {};
     item.params = {
       tray: tray ?? DEFAULT_SHOWER_TRAY,
       panels: panels ?? [...DEFAULT_SHOWER_PANELS],
     };
     if (panelSpans && Object.keys(panelSpans).length) item.params.panelSpans = panelSpans;
+    if (column) item.params.column = column;
   },
 };

@@ -1,9 +1,10 @@
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { showerPanelRects } from './panels';
+import { showerColumnLayout } from './column';
 import type { PieceBuilder } from '../geometryContext';
 
 export const shower: PieceBuilder = (c) => {
-  const { item, w, d, h, roles, box, material } = c;
+  const { item, w, d, h, roles, box, cylinder, material } = c;
   const tray = item.kind === 'shower' ? item.params.tray : 0;
   const glass = material('glass', new Color3(0.72, 0.84, 0.88));
   glass.alpha = 0.32;
@@ -33,6 +34,40 @@ export const shower: PieceBuilder = (c) => {
       box(rect.sizeX, panelHeight, rect.sizeZ, rect.x, panelY, rect.z, glass);
     }
   }
-  box(0.04, h * 0.5, 0.04, 0, h * 0.65, -d / 2 + 0.05, roles.metal);
-  box(w * 0.22, 0.03, w * 0.22, 0, h * 0.92, -d / 2 + 0.15, roles.metal);
+  const column = showerColumnLayout(item);
+  if (column === undefined) {
+    box(0.04, h * 0.5, 0.04, 0, h * 0.65, -d / 2 + 0.05, roles.metal);
+    box(w * 0.22, 0.03, w * 0.22, 0, h * 0.92, -d / 2 + 0.15, roles.metal);
+    return;
+  }
+  const barBottom = h * 0.4;
+  const barTop = Math.max(barBottom + 0.02, column.headCenterY - 0.02);
+  box(
+    0.04,
+    barTop - barBottom,
+    0.04,
+    column.barX,
+    (barBottom + barTop) / 2,
+    column.barZ,
+    roles.metal,
+  );
+  if (column.headShape === 'round')
+    cylinder(column.headSize, 0.03, column.headX, column.headCenterY, column.headZ, roles.metal);
+  else
+    box(
+      column.headSize,
+      0.03,
+      column.headSize,
+      column.headX,
+      column.headCenterY,
+      column.headZ,
+      roles.metal,
+    );
+  if (column.handShower) {
+    // The hand shower hangs on the slide bar, towards the inside of the shower.
+    const nx = Math.sign(column.barX);
+    const nz = column.barZ === 0 ? 0 : 1;
+    const handY = Math.max(barBottom + 0.15, Math.min(1.15, barTop - 0.15));
+    box(0.04, 0.18, 0.04, column.barX + nx * 0.05, handY, column.barZ + nz * 0.05, roles.metal);
+  }
 };

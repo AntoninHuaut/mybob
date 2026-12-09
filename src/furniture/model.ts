@@ -109,6 +109,20 @@ export interface FurnitureSection {
   name: string;
 }
 
+/** Shower only: the fixed column above the piece. */
+export interface ShowerColumn {
+  /** Shape of the rain head. */
+  headShape: 'round' | 'square';
+  /** Rain-head size in metres. */
+  headSize: number;
+  /** Rain-head height above the floor, in metres. */
+  height: number;
+  /** A hand shower hangs under the column. */
+  handShower: boolean;
+  /** Side of the tray carrying the column. */
+  side: 'back' | 'left' | 'right';
+}
+
 /** Shower parameters: the tray, the glass panels and the panels shorter than their side. */
 export interface ShowerParams {
   /** Tray height in metres; 0 is a walk-in shower with no tray. */
@@ -117,6 +131,8 @@ export interface ShowerParams {
   panels: ShowerPanelSide[];
   /** Sides whose panel is shorter than the side. Absent means the whole side. */
   panelSpans?: Partial<Record<ShowerPanelSide, ShowerPanelSpan>>;
+  /** Absent: today's fixed column, drawn from the piece's own dimensions. */
+  column?: ShowerColumn;
 }
 /** Television parameters; chassis dimensions remain editable approximations. */
 export interface TvParams {
