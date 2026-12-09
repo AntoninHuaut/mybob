@@ -59,7 +59,7 @@ function showerFields(item: FurnitureItem) {
     (side) =>
       `<option value="${side}"${column.side === side ? ' selected' : ''}>${SHOWER_COLUMN_SIDE_LABELS[side]}</option>`,
   ).join('');
-  return `<fieldset class="furniture-shape-fields" data-shower-fields${item.locked ? ' disabled' : ''}><legend>Douche</legend><label class="furniture-field">Hauteur du bac <span>cm</span><input name="showerTray" class="input" type="number" min="0" max="40" step="0.5" value="${cm(tray)}"></label><div class="furniture-panel-sides-field mt-3 text-[13px] leading-[1.4] text-[var(--ink)]"><span>Parois vitrées</span><div class="furniture-panel-sides mt-1.5 grid grid-cols-2 gap-x-2.5 gap-y-1">${sides}</div></div>${spans}<div class="furniture-field-grid two mt-3"><label class="furniture-field">Pommeau<select name="showerHeadShape" class="select"><option value="square"${column.headShape === 'square' ? ' selected' : ''}>Carré</option><option value="round"${column.headShape === 'round' ? ' selected' : ''}>Rond</option></select></label><label class="furniture-field">Côté de la colonne<select name="showerColumnSide" class="select">${columnSides}</select></label></div><div class="furniture-field-grid two mt-3"><label class="furniture-field">Dimension du pommeau <span>cm</span><input name="showerHeadSize" class="input" type="number" min="5" max="60" step="0.1" value="${cm(column.headSize)}"></label><label class="furniture-field">Hauteur de colonne <span>cm</span><input name="showerColumnHeight" class="input" type="number" min="10" max="300" step="0.1" value="${cm(column.height)}"></label></div><label class="furniture-panel-side mt-3 flex min-h-[30px] items-center gap-2"><input type="checkbox" class="input" name="showerHandShower"${column.handShower ? ' checked' : ''}> Pommeau à main sur barre</label><div class="shape-diagram mt-2.5 rounded-[var(--radius-sm)] border border-[var(--line)] bg-[var(--surface)] p-2 max-[480px]:p-[5px] [&>svg]:mx-auto [&>svg]:block [&>svg]:h-auto [&>svg]:max-h-[170px] [&>svg]:w-full" data-shower-diagram></div><p class="furniture-form-note">0 cm de bac donne une douche italienne. Laissez la longueur vide pour une paroi sur tout le côté ; une paroi plus courte laisse l’entrée ouverte. Elle part du fond pour les côtés gauche et droit. Le pommeau est au bout de la colonne ; choisissez son côté sur le bac.</p></fieldset>`;
+  return `<fieldset class="furniture-shape-fields" data-shower-fields${item.locked ? ' disabled' : ''}><legend>Douche</legend><label class="furniture-field">Hauteur du bac <span>cm</span><input name="showerTray" class="input" type="number" min="0" max="40" step="0.5" value="${cm(tray)}"></label><div class="furniture-panel-sides-field mt-3 text-[13px] leading-[1.4] text-[var(--ink)]"><span>Parois vitrées</span><div class="furniture-panel-sides mt-1.5 grid grid-cols-2 gap-x-2.5 gap-y-1">${sides}</div></div>${spans}<div class="furniture-field-grid two mt-3"><label class="furniture-field">Pommeau<select name="showerHeadShape" class="select"><option value="square"${column.headShape === 'square' ? ' selected' : ''}>Carré</option><option value="round"${column.headShape === 'round' ? ' selected' : ''}>Rond</option></select></label><label class="furniture-field">Côté de la colonne<select name="showerColumnSide" class="select">${columnSides}</select></label></div><div class="furniture-field-grid two mt-3"><label class="furniture-field">Dimension du pommeau <span>cm</span><input name="showerHeadSize" class="input" type="number" min="5" max="60" step="0.1" value="${cm(column.headSize)}"></label><label class="furniture-field">Hauteur de colonne <span>cm</span><input name="showerColumnHeight" class="input" type="number" min="${Math.ceil(cm(tray)) + 5}" max="300" step="0.1" value="${cm(column.height)}"></label></div><label class="furniture-panel-side mt-3 flex min-h-[30px] items-center gap-2"><input type="checkbox" class="input" name="showerHandShower"${column.handShower ? ' checked' : ''}> Pommeau à main sur barre</label><div class="shape-diagram mt-2.5 rounded-[var(--radius-sm)] border border-[var(--line)] bg-[var(--surface)] p-2 max-[480px]:p-[5px] [&>svg]:mx-auto [&>svg]:block [&>svg]:h-auto [&>svg]:max-h-[170px] [&>svg]:w-full" data-shower-diagram></div><p class="furniture-form-note">0 cm de bac donne une douche italienne. Laissez la longueur vide pour une paroi sur tout le côté ; une paroi plus courte laisse l’entrée ouverte. Elle part du fond pour les côtés gauche et droit. Le pommeau est au bout de la colonne ; choisissez son côté sur le bac.</p></fieldset>`;
 }
 /** A length field only applies to a ticked side: the others are hidden and left out of the form. */
 function syncShowerSpans(form: HTMLFormElement) {
@@ -151,6 +151,7 @@ export const showerForm: CategoryForm = {
   },
   read(data, measurements) {
     const panelSpans = showerSpansFromForm(data);
+    const side = String(data.get('showerColumnSide') ?? '');
     measurements.params = {
       tray: Number(data.get('showerTray') ?? 0) / 100,
       panels: SHOWER_PANEL_SIDES.filter((side) => data.has(showerPanelField(side))),
@@ -160,31 +161,38 @@ export const showerForm: CategoryForm = {
         headSize: Number(data.get('showerHeadSize') ?? 0) / 100,
         height: Number(data.get('showerColumnHeight') ?? 0) / 100,
         handShower: data.has('showerHandShower'),
-        side:
-          data.get('showerColumnSide') === 'left'
-            ? 'left'
-            : data.get('showerColumnSide') === 'right'
-              ? 'right'
-              : 'back',
+        side: (SHOWER_COLUMN_SIDES as readonly string[]).includes(side)
+          ? (side as ShowerColumn['side'])
+          : 'back',
       },
     };
   },
-  keepExact(next, item, unchanged) {
+  keepExact(next, item, unchanged, form) {
+    // A piece saved without touching the column controls keeps its absent column,
+    // so re-saving an older shower never moves it onto the parametric rendering.
+    const nextShower = showerOf(next);
+    if (showerOf(item)?.column === undefined && nextShower?.column) {
+      const defaults = defaultShowerColumn(item.width, item.height);
+      const col = nextShower.column;
+      const ticked = (form.elements.namedItem('showerHandShower') as HTMLInputElement | null)
+        ?.checked;
+      if (
+        !col.handShower &&
+        !ticked &&
+        col.headShape === defaults.headShape &&
+        col.headSize === defaults.headSize &&
+        col.height === defaults.height &&
+        col.side === defaults.side
+      )
+        delete (next as { params?: ShowerParams }).params?.column;
+    }
     const spans = showerOf(next)?.panelSpans;
     const previous = showerOf(item)?.panelSpans;
-    if (spans && previous) {
-      for (const side of SHOWER_PANEL_SIDES) {
-        const before = previous[side];
-        const after = spans[side];
-        if (before && after && unchanged(showerPanelLengthField(side)))
-          after.length = before.length;
-      }
-    }
-    const previousColumn = showerOf(item)?.column;
-    const nextColumn = showerOf(next)?.column;
-    if (previousColumn && nextColumn) {
-      if (unchanged('showerHeadSize')) nextColumn.headSize = previousColumn.headSize;
-      if (unchanged('showerColumnHeight')) nextColumn.height = previousColumn.height;
+    if (!spans || !previous) return false;
+    for (const side of SHOWER_PANEL_SIDES) {
+      const before = previous[side];
+      const after = spans[side];
+      if (before && after && unchanged(showerPanelLengthField(side))) after.length = before.length;
     }
     return false;
   },

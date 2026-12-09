@@ -142,12 +142,12 @@ export const showerModel: CategoryModel = {
       volumes.push({
         polygon: rect(column.barX, column.barZ, 0.04, 0.04),
         bottom: h * 0.4,
-        top: column.top,
+        top: column.headCenterY,
       });
       volumes.push({
         polygon: rect(column.headX, column.headZ, column.headSize, column.headSize),
-        bottom: column.top - 0.02,
-        top: column.top + 0.02,
+        bottom: column.headCenterY - 0.02,
+        top: column.headCenterY + 0.02,
       });
     } else {
       volumes.push({

@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { CATEGORY_MODELS } from '../src/furniture/categories/models';
+import { showerForm } from '../src/furniture/categories/shower/form';
+import { defaultShowerColumn } from '../src/furniture/categories/shower/model';
 import {
   createFurniture,
   paramsFor,
@@ -8,7 +11,6 @@ import {
   type FurnitureItem,
   type ShowerParams,
 } from '../src/furniture/model';
-import { CATEGORY_MODELS } from '../src/furniture/categories/models';
 import { measurementsFromForm } from '../src/furniture/measurements';
 import { validateVariantBook } from '../src/furniture/variants';
 import { decodeShareLinkHash, encodeShareLinkHash } from '../src/model/shareLink';
@@ -121,6 +123,32 @@ test('a shower without a column keeps its legacy column volume', () => {
   assert.ok(legacy, 'the fixed column still blocks the window as before');
   const xs = legacy.polygon.map((point) => point[0]);
   assert.ok(Math.max(...xs) - Math.min(...xs) < 0.1, 'no 26 cm head volume appeared');
+});
+
+test('a shower saved with untouched column controls keeps its absent column', () => {
+  const shower = createFurniture({ kind: 'shower', width: 0.9, params: {} });
+  const next = structuredClone(shower);
+  (next.params! as ShowerParams).column = { ...defaultShowerColumn(0.9, shower.height) };
+  const untouchedForm = {
+    elements: {
+      namedItem: (name: string) => (name === 'showerHandShower' ? { checked: false } : null),
+    },
+  };
+  showerForm.keepExact!(next, shower, () => true, untouchedForm as never);
+  assert.equal((next.params! as ShowerParams).column, undefined);
+  // A ticked hand shower is a real edit: the column stays.
+  const ticked = structuredClone(shower);
+  (ticked.params! as ShowerParams).column = {
+    ...defaultShowerColumn(0.9, shower.height),
+    handShower: true,
+  };
+  const tickedForm = {
+    elements: {
+      namedItem: (name: string) => (name === 'showerHandShower' ? { checked: true } : null),
+    },
+  };
+  showerForm.keepExact!(ticked, shower, () => true, tickedForm as never);
+  assert.ok((ticked.params! as ShowerParams).column);
 });
 
 test('the shower form reads the column settings', () => {

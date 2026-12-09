@@ -35,15 +35,13 @@ export const shower: PieceBuilder = (c) => {
     }
   }
   const column = showerColumnLayout(item);
-  const settings = item.kind === 'shower' ? item.params.column : undefined;
-  if (column === undefined || settings === undefined) {
+  if (column === undefined) {
     box(0.04, h * 0.5, 0.04, 0, h * 0.65, -d / 2 + 0.05, roles.metal);
     box(w * 0.22, 0.03, w * 0.22, 0, h * 0.92, -d / 2 + 0.15, roles.metal);
     return;
   }
-  const { headShape, height, handShower, side } = settings;
   const barBottom = h * 0.4;
-  const barTop = Math.max(barBottom + 0.02, height - 0.02);
+  const barTop = Math.max(barBottom + 0.02, column.headCenterY - 0.02);
   box(
     0.04,
     barTop - barBottom,
@@ -53,13 +51,22 @@ export const shower: PieceBuilder = (c) => {
     column.barZ,
     roles.metal,
   );
-  if (headShape === 'round')
-    cylinder(column.headSize, 0.03, column.headX, height, column.headZ, roles.metal);
-  else box(column.headSize, 0.03, column.headSize, column.headX, height, column.headZ, roles.metal);
-  if (handShower) {
+  if (column.headShape === 'round')
+    cylinder(column.headSize, 0.03, column.headX, column.headCenterY, column.headZ, roles.metal);
+  else
+    box(
+      column.headSize,
+      0.03,
+      column.headSize,
+      column.headX,
+      column.headCenterY,
+      column.headZ,
+      roles.metal,
+    );
+  if (column.handShower) {
     // The hand shower hangs on the slide bar, towards the inside of the shower.
-    const nx = side === 'left' ? 1 : side === 'right' ? -1 : 0;
-    const nz = side === 'back' ? 1 : 0;
+    const nx = Math.sign(column.barX);
+    const nz = column.barZ === 0 ? 0 : 1;
     const handY = Math.max(barBottom + 0.15, Math.min(1.15, barTop - 0.15));
     box(0.04, 0.18, 0.04, column.barX + nx * 0.05, handY, column.barZ + nz * 0.05, roles.metal);
   }

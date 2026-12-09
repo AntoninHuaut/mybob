@@ -1,15 +1,27 @@
 import type { FurnitureItem, ShowerColumn } from '../../model';
 
-/** Position of the column and its rain head, in the shower's local frame. */
+/** Position and settings of the column and its rain head, in the shower's local frame. */
 export interface ShowerColumnLayout {
   barX: number;
   barZ: number;
   headX: number;
   headZ: number;
   headSize: number;
+  headShape: ShowerColumn['headShape'];
+  handShower: boolean;
+  side: ShowerColumn['side'];
   /** Height of the head's centre above the finished floor, in metres. */
-  top: number;
+  headCenterY: number;
 }
+
+/** Defaults of a shower whose column settings are not stated: today's fixed column, a square head of 22 % of the width at 92 % of the height. */
+export const defaultShowerColumn = (width: number, height: number): ShowerColumn => ({
+  headShape: 'square',
+  headSize: Math.round(width * 220) / 1000,
+  height: Math.round(height * 920) / 1000,
+  handShower: false,
+  side: 'back',
+});
 
 /**
  * Where the column and its rain head stand. A stated head size is clamped to the tray, so
@@ -19,7 +31,7 @@ export interface ShowerColumnLayout {
 export function showerColumnLayout(item: FurnitureItem): ShowerColumnLayout | undefined {
   if (item.kind !== 'shower' || item.params.column === undefined) return undefined;
   const { width: w, depth: d } = item;
-  const column: ShowerColumn = item.params.column;
+  const column = item.params.column;
   const sideX = column.side === 'left' ? -1 : column.side === 'right' ? 1 : 0;
   const headSize = Math.max(
     0.05,
@@ -33,6 +45,9 @@ export function showerColumnLayout(item: FurnitureItem): ShowerColumnLayout | un
     headX: sideX === 0 ? 0 : sideX * (w / 2 - inset),
     headZ: sideX === 0 ? -d / 2 + inset : 0,
     headSize,
-    top: column.height,
+    headShape: column.headShape,
+    handShower: column.handShower,
+    side: column.side,
+    headCenterY: column.height,
   };
 }
