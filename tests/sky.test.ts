@@ -3,8 +3,16 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { Window } from 'happy-dom';
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
+import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Scene } from '@babylonjs/core/scene';
-import { createSkyLayer, SKY_STOPS, skyPixels, WALK_SKY_GAIN } from '../src/scene/sky';
+import {
+  createSkyLayer,
+  createWalkHorizon,
+  horizonPixels,
+  SKY_STOPS,
+  skyPixels,
+  WALK_SKY_GAIN,
+} from '../src/scene/sky';
 import { validateProject } from '../src/model/validate';
 
 const hex = (data: Uint8Array, row: number) =>
@@ -38,6 +46,37 @@ test('the sky layer is a disabled background layer until the viewer turns it on'
     assert.equal(layer.isEnabled, false);
     const size = layer.texture!.getSize();
     assert.deepEqual([size.width, size.height], [1, 64]);
+  } finally {
+    scene.dispose();
+    engine.dispose();
+  }
+});
+
+test('horizonPixels fades smoothly from opaque meadow center to transparent edges', () => {
+  const size = 64;
+  const data = horizonPixels(size);
+  const at = (x: number, y: number) => {
+    const idx = (y * size + x) * 4;
+    return [data[idx], data[idx + 1], data[idx + 2], data[idx + 3]];
+  };
+  const center = at(32, 32);
+  assert.deepEqual(center, [0x9a, 0xa8, 0x88, 255]);
+  assert.equal(at(0, 0)[3], 0, 'corners are fully transparent');
+  assert.equal(at(0, 32)[3], 0, 'outer rim fades to transparent');
+  assert.ok(at(58, 32)[3] <= at(52, 32)[3], 'alpha decreases outward');
+});
+
+test('createWalkHorizon creates a disabled, unlit, non-colliding disc', () => {
+  const engine = new NullEngine();
+  const scene = new Scene(engine);
+  try {
+    const disc = createWalkHorizon(scene, [4, 5], -0.08);
+    assert.equal(disc.isPickable, false);
+    assert.equal(disc.checkCollisions, false);
+    assert.equal(disc.isEnabled(false), false);
+    assert.deepEqual([disc.position.x, disc.position.y, disc.position.z], [4, -0.08, 5]);
+    assert.ok(disc.material instanceof StandardMaterial);
+    assert.equal(disc.material.disableLighting, true);
   } finally {
     scene.dispose();
     engine.dispose();
@@ -85,22 +124,23 @@ test('the sky shows everywhere but the plan, brighter in Visite, and a transpare
       ),
     );
     const sky = () => viewer.scene.layers.find((layer) => layer.name === 'sky')!;
+    const horizon = () => viewer.scene.getMeshByName('walk-horizon')!;
     assert.equal(sky().isEnabled, true, 'the landing Vue 3D shows the sky');
+    assert.equal(horizon().isEnabled(false), false, 'overview stays floating without horizon');
     viewer.setMode('plan');
     assert.equal(sky().isEnabled, false, 'the plan keeps its flat background');
+    assert.equal(horizon().isEnabled(false), false, 'plan keeps horizon hidden');
     assert.ok(viewer.setMode('walk'), 'the demo has a visit destination');
     assert.equal(sky().isEnabled, true, 'Visite shows the sky through the windows');
     assert.equal(sky().color.r, WALK_SKY_GAIN, 'brighter in Visite, so a window still blooms');
-    viewer.setMode('overview', true);
-    assert.equal(sky().isEnabled, true, 'the maison fermée state shows the sky');
-    assert.equal(sky().color.r, 1, 'the overview shows the stops as they are');
+    assert.equal(horizon().isEnabled(false), true, 'Visite shows the distant ground horizon');
 
-    // Watch the layer during the capture's render: hidden for a transparent export only.
-    const seen: boolean[] = [];
-    const render = viewer.scene.render.bind(viewer.scene);
-    viewer.scene.render = (...args: Parameters<typeof render>) => {
-      seen.push(sky().isEnabled);
-      return render(...args);
+    // Transparent capture while in Visite hides both the sky layer and the horizon disc.
+    const walkHorizonSeen: boolean[] = [];
+    const baseRender = viewer.scene.render.bind(viewer.scene);
+    viewer.scene.render = (...args: Parameters<typeof baseRender>) => {
+      walkHorizonSeen.push(horizon().isEnabled(false));
+      return baseRender(...args);
     };
     const drawImage = () => {};
     const create = window.document.createElement.bind(window.document);
@@ -109,12 +149,35 @@ test('the sky shows everywhere but the plan, brighter in Visite, and a transpare
         ? { width: 0, height: 0, getContext: () => ({ drawImage }) }
         : create(tag)) as typeof window.document.createElement;
     viewer.captureCanvas(false, false);
+    assert.ok(walkHorizonSeen.length > 0 && walkHorizonSeen.every((on) => !on));
+    assert.equal(horizon().isEnabled(false), true, 'horizon restored after Visite capture');
+    viewer.scene.render = baseRender;
+    window.document.createElement = create;
+
+    viewer.setMode('overview', true);
+    assert.equal(sky().isEnabled, true, 'the maison fermée state shows the sky');
+    assert.equal(sky().color.r, 1, 'the overview shows the stops as they are');
+    assert.equal(horizon().isEnabled(false), false, 'maison fermée hides the Visite horizon disc');
+
+    // Watch the layer during the capture's render: hidden for a transparent export only.
+    const seen: boolean[] = [];
+    const render = viewer.scene.render.bind(viewer.scene);
+    viewer.scene.render = (...args: Parameters<typeof render>) => {
+      seen.push(sky().isEnabled);
+      return render(...args);
+    };
+    const create2 = window.document.createElement.bind(window.document);
+    window.document.createElement = ((tag: string) =>
+      tag === 'canvas'
+        ? { width: 0, height: 0, getContext: () => ({ drawImage }) }
+        : create2(tag)) as typeof window.document.createElement;
+    viewer.captureCanvas(false, false);
     assert.ok(seen.length > 0 && seen.every((on) => !on), 'transparent: no sky in the image');
     assert.equal(sky().isEnabled, true, 'restored after the capture');
     seen.length = 0;
     viewer.captureCanvas(false, true);
     assert.ok(seen.length > 0 && seen.every((on) => on), 'opaque: the sky is in the image');
-    window.document.createElement = create;
+    window.document.createElement = create2;
   } finally {
     viewer.dispose();
     names.forEach((name, index) => {

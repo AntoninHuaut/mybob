@@ -1,6 +1,10 @@
 import { Layer } from '@babylonjs/core/Layers/layer';
+import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
+import { Color3 } from '@babylonjs/core/Maths/math.color';
+import { CreateDisc } from '@babylonjs/core/Meshes/Builders/discBuilder';
+import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { Scene } from '@babylonjs/core/scene';
 
 /**
@@ -80,4 +84,85 @@ export function createSkyLayer(scene: Scene): Layer {
   layer.texture = texture;
   layer.isEnabled = false;
   return layer;
+}
+
+const HORIZON_SIZE = 64;
+
+/**
+ * Radial outdoor ground fade for Visite windows: muted meadow near the house blending into
+ * soft mist and sky horizon before reaching transparent edges, avoiding a sharp disc rim.
+ */
+export function horizonPixels(size = HORIZON_SIZE): Uint8Array {
+  const data = new Uint8Array(size * size * 4);
+  const meadow = rgb('#9aa888');
+  const mist = rgb('#cfd8d4');
+  const horizon = rgb('#e5e5dc');
+  const mix = (a: [number, number, number], b: [number, number, number], k: number, c: number) =>
+    Math.round(a[c] + (b[c] - a[c]) * k);
+  const smoothstep = (edge0: number, edge1: number, x: number) => {
+    const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
+    return t * t * (3 - 2 * t);
+  };
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const nx = ((x + 0.5) / size) * 2 - 1;
+      const ny = ((y + 0.5) / size) * 2 - 1;
+      const r = Math.hypot(nx, ny);
+      const idx = (y * size + x) * 4;
+      if (r <= 0.62) {
+        const k = smoothstep(0.28, 0.62, r);
+        for (let c = 0; c < 3; c++) data[idx + c] = mix(meadow, mist, k, c);
+      } else {
+        const k = smoothstep(0.62, 0.85, r);
+        for (let c = 0; c < 3; c++) data[idx + c] = mix(mist, horizon, k, c);
+      }
+      const fade = 1 - smoothstep(0.65, 0.98, r);
+      data[idx + 3] = Math.round(255 * fade);
+    }
+  }
+  return data;
+}
+
+/**
+ * Lightweight unlit ground horizon disc visible only in Visite so windows never look out
+ * onto an empty void beyond the parcel while keeping Vue 3D cutaway floating.
+ */
+export function createWalkHorizon(
+  scene: Scene,
+  center: readonly [number, number],
+  groundY: number,
+): Mesh {
+  const texture = RawTexture.CreateRGBATexture(
+    horizonPixels(),
+    HORIZON_SIZE,
+    HORIZON_SIZE,
+    scene,
+    false,
+    false,
+    Texture.BILINEAR_SAMPLINGMODE,
+  );
+  texture.name = 'walk-horizon-gradient';
+  texture.hasAlpha = true;
+  texture.wrapU = Texture.CLAMP_ADDRESSMODE;
+  texture.wrapV = Texture.CLAMP_ADDRESSMODE;
+  const material = new StandardMaterial('walk-horizon', scene);
+  material.diffuseTexture = texture;
+  material.useAlphaFromDiffuseTexture = true;
+  material.diffuseColor = Color3.White();
+  material.emissiveColor = Color3.White();
+  material.specularColor = Color3.Black();
+  material.disableLighting = true;
+  material.fogEnabled = false;
+  material.backFaceCulling = false;
+  const disc = CreateDisc('walk-horizon', { radius: 220, tessellation: 48 }, scene);
+  disc.position.set(center[0], groundY, center[1]);
+  disc.rotation.x = Math.PI / 2;
+  disc.material = material;
+  disc.isPickable = false;
+  disc.checkCollisions = false;
+  disc.receiveShadows = false;
+  disc.metadata = { kind: 'walk-horizon' };
+  disc.freezeWorldMatrix();
+  disc.setEnabled(false);
+  return disc;
 }
