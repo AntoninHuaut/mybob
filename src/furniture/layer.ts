@@ -7,7 +7,13 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { furnitureMapData, surfaceMapData, type SurfaceMapData } from '../scene/surfaceTextures';
-import { contactMaterial, contactShadow } from './contactShadow';
+import {
+  CONTACT_ALPHA_WITHOUT_AO,
+  CONTACT_ALPHA_WITH_AO,
+  contactMaterial,
+  contactShadow,
+  hasContactShadow,
+} from './contactShadow';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import { beveledBox } from '../scene/beveledBox';
@@ -102,6 +108,7 @@ export class FurnitureLayer {
   private selected?: string;
   private mode: 'overview' | 'plan' | 'walk' = 'overview';
   private interactive = true;
+  private occlusionActive = true;
   private overlays: FurnitureOverlays = { distances: false, clearances: false, openings: false };
   private overlayRoot?: TransformNode;
   private circulation = false;
@@ -152,7 +159,24 @@ export class FurnitureLayer {
         this.visuals.set(item.id, visual);
       }
       this.applyViewMaterials(visual);
-      if (visual.contact) visual.contact.position.y = 0.002 - (item.elevation ?? 0);
+      if (hasContactShadow(item)) {
+        if (!visual.contact && signature !== 'ghost') {
+          this.contactMaterial ??= contactMaterial(this.scene, this.contactAlpha());
+          visual.contact = contactShadow(item, visual.root, this.contactMaterial);
+          this.contactOwners++;
+        }
+        if (visual.contact) {
+          visual.contact.position.y = 0.002 - (item.elevation ?? 0);
+          visual.contact.setEnabled(this.mode !== 'plan');
+        }
+      } else if (visual.contact) {
+        visual.contact.dispose();
+        visual.contact = undefined;
+        if (--this.contactOwners === 0) {
+          this.contactMaterial?.dispose(false, true);
+          this.contactMaterial = undefined;
+        }
+      }
       this.pose(visual, item);
     }
     if (
@@ -171,10 +195,12 @@ export class FurnitureLayer {
     this.drawOverlays();
   }
 
-  setView({ mode, interactive }: FurnitureViewState): void {
+  setView({ mode, interactive, occlusionActive }: FurnitureViewState): void {
     this.finishDrag(false);
     this.mode = mode;
     this.interactive = interactive && mode !== 'walk';
+    this.occlusionActive = occlusionActive ?? true;
+    if (this.contactMaterial) this.contactMaterial.alpha = this.contactAlpha();
     for (const visual of this.visuals.values()) {
       visual.contact?.setEnabled(mode !== 'plan');
       this.applyViewMaterials(visual);
@@ -577,8 +603,8 @@ export class FurnitureLayer {
       merged.receiveShadows = true;
     }
     let contact: Mesh | undefined;
-    if (signature !== 'ghost') {
-      this.contactMaterial ??= contactMaterial(this.scene);
+    if (signature !== 'ghost' && hasContactShadow(item)) {
+      this.contactMaterial ??= contactMaterial(this.scene, this.contactAlpha());
       contact = contactShadow(item, root, this.contactMaterial);
       contact.setEnabled(this.mode !== 'plan');
       this.contactOwners++;
@@ -1011,6 +1037,10 @@ export class FurnitureLayer {
     this.overlaySignature = undefined;
     for (const material of this.labelMaterials.values()) material.dispose(false, true);
     this.labelMaterials.clear();
+  }
+
+  private contactAlpha(): number {
+    return this.occlusionActive ? CONTACT_ALPHA_WITH_AO : CONTACT_ALPHA_WITHOUT_AO;
   }
 
   private destroyVisual(visual: Visual): void {

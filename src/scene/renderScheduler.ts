@@ -3,6 +3,8 @@
  * 16 jittered samples, twice over, before the still image is final.
  */
 export const RENDER_SETTLE_FRAMES = 32;
+/** Frames drawn after a change when temporal smoothing is inactive (Plan or lower tiers). */
+export const STATIC_SETTLE_FRAMES = 3;
 
 /**
  * At rest, one image this often anyway. A change that forgot to ask for an image
@@ -62,6 +64,7 @@ export function wakesScene(
  * scene busy (keys held, doors swinging, shaders compiling) or calls `request()`.
  */
 export class RenderScheduler {
+  private settleCount = RENDER_SETTLE_FRAMES;
   private remaining = RENDER_SETTLE_FRAMES;
   /** The last signature, rounded: the caller refills its own buffer every turn. */
   private signature: number[] = [];
@@ -69,8 +72,8 @@ export class RenderScheduler {
   private moved = false;
 
   /** Something on screen changed: render until the image is settled again. */
-  request(): void {
-    this.remaining = RENDER_SETTLE_FRAMES;
+  request(settleFrames?: number): void {
+    this.remaining = Math.max(1, settleFrames ?? this.settleCount);
   }
 
   /**
@@ -83,10 +86,13 @@ export class RenderScheduler {
     signature: ArrayLike<number>,
     busy: () => boolean,
     refreshIdle: boolean = true,
+    settleFrames: number = RENDER_SETTLE_FRAMES,
   ): boolean {
+    this.settleCount = Math.max(1, settleFrames);
+    if (this.remaining > this.settleCount) this.remaining = this.settleCount;
     this.moved = this.compare(signature);
-    if (this.moved) this.remaining = RENDER_SETTLE_FRAMES;
-    if (this.remaining === 0 && busy()) this.remaining = RENDER_SETTLE_FRAMES;
+    if (this.moved) this.remaining = this.settleCount;
+    if (this.remaining === 0 && busy()) this.remaining = this.settleCount;
     if (this.remaining > 0) {
       this.remaining--;
       this.lastRender = now;

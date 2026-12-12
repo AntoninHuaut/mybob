@@ -3,6 +3,7 @@ import type { ViewMode } from '../scene/viewer';
 export interface FurnitureViewState {
   mode: ViewMode;
   interactive: boolean;
+  occlusionActive?: boolean;
 }
 
 /** Camera projection and editing permission are independent. */
@@ -12,6 +13,7 @@ export function furnitureViewState(state: {
   readOnly: boolean;
   measuring: boolean;
   pickingDestination: boolean;
+  occlusionActive?: boolean;
 }): FurnitureViewState {
   return {
     mode: state.mode,
@@ -21,5 +23,6 @@ export function furnitureViewState(state: {
       !state.readOnly &&
       !state.measuring &&
       !state.pickingDestination,
+    occlusionActive: state.occlusionActive,
   };
 }

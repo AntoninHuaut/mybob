@@ -59,7 +59,7 @@ import { handleStairLevelChange, loadLevel, loadProject, selectRoom } from './ap
 import { readOnboarding, showStartCard } from './app/preferences';
 import { adviseChromium } from './ui/browserAdvice';
 import { openSharedLink, wireLinkHashFlush } from './app/shareLinkSync';
-import { canChangeMode, setSidebar, syncViewChrome } from './app/viewChrome';
+import { canChangeMode, setSidebar, syncDisplayControls, syncViewChrome } from './app/viewChrome';
 import { planTools } from './app/planTools';
 import { wireNavigationControls, wireProjectControls, wireViewportControls } from './app/controls';
 
@@ -152,6 +152,7 @@ function wireViewer(viewer: HouseViewer) {
   const frameRate = new FrameRateMeter(el('#frame-rate'));
   viewer.canChangeMode = canChangeMode;
   viewer.onViewChange = syncViewChrome;
+  viewer.onAmbienceChange = () => syncDisplayControls();
   viewer.onDestination = () => {
     activeButton('#go-to', false);
     el('#walk-start').hidden = true;

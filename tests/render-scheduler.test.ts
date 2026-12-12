@@ -4,6 +4,7 @@ import {
   IDLE_REFRESH_MS,
   RENDER_SETTLE_FRAMES,
   RenderScheduler,
+  STATIC_SETTLE_FRAMES,
   wakesScene,
 } from '../src/scene/renderScheduler';
 
@@ -144,4 +145,21 @@ test('a NaN in the camera signature is no endless motion', () => {
   run(scheduler, RENDER_SETTLE_FRAMES + 5, 0, () => values);
   assert.equal(scheduler.cameraMoved, false);
   assert.equal(scheduler.idle, true);
+});
+
+test('non-temporal views settle in fewer frames and clamp pending temporal frames', () => {
+  const scheduler = new RenderScheduler();
+  let drawn = 0;
+  for (let frame = 0; frame < 10; frame++) {
+    if (scheduler.shouldRender(frame * 16, [1], still, true, STATIC_SETTLE_FRAMES)) drawn++;
+  }
+  assert.equal(drawn, STATIC_SETTLE_FRAMES);
+  assert.equal(scheduler.idle, true);
+
+  scheduler.request(RENDER_SETTLE_FRAMES);
+  assert.equal(scheduler.shouldRender(500, [1], still, true, RENDER_SETTLE_FRAMES), true);
+  assert.equal(scheduler.shouldRender(516, [1], still, true, STATIC_SETTLE_FRAMES), true);
+  assert.equal(scheduler.shouldRender(532, [1], still, true, STATIC_SETTLE_FRAMES), true);
+  assert.equal(scheduler.shouldRender(548, [1], still, true, STATIC_SETTLE_FRAMES), true);
+  assert.equal(scheduler.shouldRender(564, [1], still, true, STATIC_SETTLE_FRAMES), false);
 });

@@ -67,7 +67,13 @@ import { buildPlanOpenings, type PlanOpenings } from './planOpenings';
 import { HeldFrame } from './heldFrame';
 import { ShadowRefresh } from './shadowRefresh';
 import { furnitureRevision, furnitureObstaclesRevision } from '../furniture/layer';
-import { RenderScheduler, WAKE_EVENTS, wakesScene } from './renderScheduler';
+import {
+  RENDER_SETTLE_FRAMES,
+  RenderScheduler,
+  STATIC_SETTLE_FRAMES,
+  WAKE_EVENTS,
+  wakesScene,
+} from './renderScheduler';
 import {
   isSoftwareRenderer,
   nextPaint,
@@ -313,7 +319,8 @@ export class HouseViewer {
     // A locked pointer turns the walk camera, which Babylon applies only while rendering:
     // its signature cannot change before an image is drawn, so the move itself must wake.
     const hover = this.measureMode || document.pointerLockElement === this.canvas;
-    if (!event || wakesScene(event, this.canvas, hover)) this.renderScheduler.request();
+    if (!event || wakesScene(event, this.canvas, hover))
+      this.renderScheduler.request(this.settleFrames());
   };
   private sectionHeight?: number;
   private planOpenings?: PlanOpenings;
@@ -411,6 +418,7 @@ export class HouseViewer {
           this.cameraSignature(),
           () => this.busy(),
           !this.viewEffects?.temporalActive,
+          this.settleFrames(),
         );
       // A profile forces images the user did not ask for: they are not the machine's
       // cadence, and a scale taken for them would be kept for the session.
@@ -436,6 +444,7 @@ export class HouseViewer {
     this.planOpenings = undefined;
     this.viewEffects?.dispose();
     this.viewEffects = undefined;
+    this.lastOcclusionActive = undefined;
     if (this.scene) {
       this.scene.dispose();
       this.engine.releaseEffects();
@@ -1649,6 +1658,17 @@ export class HouseViewer {
    * façade cutaways, so both must stay exactly as they were: the environment and
    * the geometry buffer are attached on entering the visit and released on leaving.
    */
+  /** Called when active ambient occlusion state changes so overlays can adapt contrast. */
+  onAmbienceChange?: () => void;
+  private lastOcclusionActive?: boolean;
+
+  private notifyAmbienceChange() {
+    const active = this.ambience.occlusion === 'active';
+    if (active === this.lastOcclusionActive) return;
+    this.lastOcclusionActive = active;
+    this.onAmbienceChange?.();
+  }
+
   private updateInteriorAmbience() {
     if (!this.scene) return;
     this.viewEffects ??= new ViewEffects(this.scene, undefined, undefined, () =>
@@ -1661,6 +1681,7 @@ export class HouseViewer {
       effectTier: this.currentEffectTier,
     });
     this.viewEffects.updateEnvironment(this.mode, this.lighting.sun.direction);
+    this.notifyAmbienceChange();
   }
 
   private rebuildWalkPipelines() {
@@ -1770,6 +1791,7 @@ export class HouseViewer {
       viewSwitched: switched,
       effectTier: this.currentEffectTier,
     });
+    this.notifyAmbienceChange();
   }
 
   private setOrthoSize() {
@@ -1838,12 +1860,16 @@ export class HouseViewer {
     this.requestRender();
   }
 
+  private settleFrames(): number {
+    return this.viewEffects?.temporalActive ? RENDER_SETTLE_FRAMES : STATIC_SETTLE_FRAMES;
+  }
+
   /** Asks for images until the scene is still again; the loop skips them otherwise. */
   requestRender() {
     // Optional: scene tests build a viewer from its prototype, without the constructor.
     this.aim?.invalidate();
     // Optional: scene tests build a viewer from its prototype, without the constructor.
-    this.renderScheduler?.request();
+    this.renderScheduler?.request(this.settleFrames());
   }
 
   /** True while the loop only redraws once a second because nothing moves. */
@@ -1858,7 +1884,7 @@ export class HouseViewer {
       if (released) return;
       released = true;
       this.renderingHolds--;
-      this.renderScheduler.request();
+      this.renderScheduler.request(this.settleFrames());
     };
   }
 
@@ -1906,7 +1932,7 @@ export class HouseViewer {
     this.renderScale = scale;
     this.engine.setHardwareScalingLevel(this.baseScaling / scale);
     // The targets were resized: the image is drawn again and settled.
-    this.renderScheduler.request();
+    this.renderScheduler.request(this.settleFrames());
   }
 
   /**
@@ -1924,6 +1950,7 @@ export class HouseViewer {
     if (givenBack && this.mode === 'walk') this.rebuildWalkPipelines();
     // The plan shows no sun shadow: keeping the filtering of the view left avoids a relink.
     if (this.shadow && this.mode !== 'plan' && applyShadowTier(this.shadow, tier)) changed = true;
+    this.notifyAmbienceChange();
     if (changed) this.requestRender();
   }
 

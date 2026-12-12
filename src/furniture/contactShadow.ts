@@ -2,28 +2,54 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture';
+import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import type { Scene } from '@babylonjs/core/scene';
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { footprintParts, type FurnitureItem } from './model';
 
-/** One local, blurred alpha tile shared by every footprint in this layer. */
-export function contactMaterial(scene: Scene): StandardMaterial {
-  const size = 64,
-    pixels = new Uint8Array(size * size * 4);
+/** Pieces mounted above this height above the floor cast no floor contact shadow. */
+export const CONTACT_SHADOW_ELEVATION_LIMIT = 0.05;
+export const CONTACT_ALPHA_WITH_AO = 0.28;
+export const CONTACT_ALPHA_WITHOUT_AO = 0.44;
+
+/** True when a furniture piece stands near enough to the floor to ground with a contact shadow. */
+export function hasContactShadow(item: Pick<FurnitureItem, 'elevation'>): boolean {
+  return (item.elevation ?? 0) <= CONTACT_SHADOW_ELEVATION_LIMIT;
+}
+
+/** One local, blurred rounded-rect alpha tile shared by every floor-standing footprint. */
+export function contactMaterial(scene: Scene, alpha = CONTACT_ALPHA_WITH_AO): StandardMaterial {
+  const size = 64;
+  const pixels = new Uint8Array(size * size * 4);
+  const half = 0.76;
+  const radius = 0.16;
+  const feather = 0.22;
   for (let y = 0; y < size; y++)
     for (let x = 0; x < size; x++) {
-      const edge = Math.min(x, y, size - 1 - x, size - 1 - y) / 3;
-      pixels[(y * size + x) * 4 + 3] = Math.round(255 * Math.min(1, edge * edge));
+      const nx = ((x + 0.5) / size) * 2 - 1;
+      const ny = ((y + 0.5) / size) * 2 - 1;
+      const qx = Math.max(Math.abs(nx) - (half - radius), 0);
+      const qy = Math.max(Math.abs(ny) - (half - radius), 0);
+      const dist = Math.hypot(qx, qy) - radius;
+      const t = Math.max(0, Math.min(1, 1 - dist / feather));
+      const smooth = t * t * (3 - 2 * t);
+      const idx = (y * size + x) * 4;
+      pixels[idx] = 255;
+      pixels[idx + 1] = 255;
+      pixels[idx + 2] = 255;
+      pixels[idx + 3] = Math.round(255 * smooth * smooth);
     }
   const texture = RawTexture.CreateRGBATexture(pixels, size, size, scene, false);
   texture.hasAlpha = true;
+  texture.wrapU = Texture.CLAMP_ADDRESSMODE;
+  texture.wrapV = Texture.CLAMP_ADDRESSMODE;
   const material = new StandardMaterial('furniture-contact', scene);
   material.diffuseTexture = texture;
   material.useAlphaFromDiffuseTexture = true;
-  material.diffuseColor = material.emissiveColor = Color3.Black();
+  material.diffuseColor = material.emissiveColor = Color3.FromHexString('#1d1914');
   material.disableLighting = true;
-  material.alpha = 0.35;
+  material.alpha = alpha;
   material.backFaceCulling = false;
   material.zOffset = -1;
   return material;
@@ -43,7 +69,7 @@ export function contactShadow(
     const cz = polygon.reduce((sum, p) => sum + p[1], 0) / polygon.length;
     const start = positions.length / 3;
     for (const [i, [x, z]] of polygon.entries()) {
-      positions.push(x + Math.sign(x - cx) * 0.04, 0, z + Math.sign(z - cz) * 0.04);
+      positions.push(x + Math.sign(x - cx) * 0.08, 0, z + Math.sign(z - cz) * 0.08);
       uvs.push(
         ...[
           [0, 0],
