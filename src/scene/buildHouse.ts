@@ -1207,12 +1207,17 @@ export function buildHouse(
     fixture.isPickable = false;
     fixtures.push(fixture);
     fixture.setEnabled(false);
+    // Place the point light well below the ceiling plane to avoid an inverse-square ceiling hotspot.
     const point = new PointLight(
       light.id,
-      new Vector3(light.position[0], level.elevation + lightCeiling - 0.18, light.position[1]),
+      new Vector3(
+        light.position[0],
+        level.elevation + Math.max(lightCeiling - 0.45, lightCeiling * 0.72),
+        light.position[1],
+      ),
       scene,
     );
-    point.diffuse = Color3.FromHexString('#fff0da');
+    point.diffuse = Color3.FromHexString('#ffefd6');
     point.intensity = FIXTURE_LIGHT_INTENSITY;
     point.range = FIXTURE_LIGHT_RANGE;
     point.setEnabled(false);

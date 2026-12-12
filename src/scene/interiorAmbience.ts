@@ -19,9 +19,9 @@ import '@babylonjs/core/Rendering/prePassRendererSceneComponent';
  * brightest surface a room sees, the floor the darkest, so a vertical gradient
  * alone already reads as volume on matte plaster.
  */
-const CEILING_BOUNCE = linear('#e9e5db');
-const HORIZON_BOUNCE = linear('#cfc7b8');
-const FLOOR_BOUNCE = linear('#5c574f');
+const CEILING_BOUNCE = linear('#f4efe4');
+const HORIZON_BOUNCE = linear('#ddd3c1');
+const FLOOR_BOUNCE = linear('#6c5e4c');
 
 /**
  * The bay window, and the reason the environment is high dynamic range: it is
@@ -29,13 +29,13 @@ const FLOOR_BOUNCE = linear('#5c574f');
  * rectangle that survives the tone mapping instead of a grey patch. Defined in
  * direction space rather than on one face, so it lands wherever the cube seam is.
  */
-const WINDOW_LIGHT = linear('#dfeaf2').scale(7);
+const WINDOW_LIGHT = linear('#eef5fb').scale(7.5);
 const WINDOW_HALF_AZIMUTH = 0.42;
 const WINDOW_BOTTOM = -0.06;
 const WINDOW_TOP = 0.34;
 
 /** The ceiling fixture: warm, small, and the only hot spot above the horizon. */
-const LAMP_LIGHT = linear('#ffe9c3').scale(3.5);
+const LAMP_LIGHT = linear('#ffe4b8').scale(2.2);
 const LAMP_ELEVATION = 1.15;
 const LAMP_HALF_AZIMUTH = 0.3;
 
@@ -55,14 +55,14 @@ export type BounceFaces = Record<BounceFace, Float32Array>;
  * flat gradient it replaces: the window and the fixture add diffuse energy, and
  * this keeps the room at the brightness that was validated before them.
  */
-export const INTERIOR_ENVIRONMENT_INTENSITY = 0.42;
+export const INTERIOR_ENVIRONMENT_INTENSITY = 0.48;
 
 /** The ceiling blocks the sun in visit, so the fixtures have to carry the room. */
-export const INTERIOR_FIXTURE_INTENSITY = 0.55;
-export const INTERIOR_FIXTURE_RANGE = 7;
+export const INTERIOR_FIXTURE_INTENSITY = 0.46;
+export const INTERIOR_FIXTURE_RANGE = 8.5;
 
 /** Darker ground bounce in visit, so the hemispheric light reads top-to-bottom. */
-export const INTERIOR_GROUND_COLOR = Color3.FromHexString('#6d6a5f');
+export const INTERIOR_GROUND_COLOR = Color3.FromHexString('#706454');
 
 /**
  * Walk bloom, calibrated by eye on the test house. The threshold is a

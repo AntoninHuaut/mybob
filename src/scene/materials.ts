@@ -24,7 +24,7 @@ export function createMaterials(scene: Scene, finishes: HouseProject['finishes']
 
   const plaster = new PBRMaterial('white-plaster', scene);
   plaster.albedoColor = Color3.FromHexString(finishes.wallColor ?? DEFAULT_PLASTER_COLOR);
-  plaster.roughness = 0.93;
+  plaster.roughness = 0.92;
   plaster.metallic = 0;
   plaster.maxSimultaneousLights = 6;
   // Half a metre per tile: plaster relief is a millimetre, so the grain has to be
@@ -34,7 +34,7 @@ export function createMaterials(scene: Scene, finishes: HouseProject['finishes']
 
   const parquet = finishes.floorFinish === 'blond-parquet';
   const wood = new PBRMaterial(parquet ? 'blond-parquet' : 'porcelain-oak', scene);
-  wood.roughness = 0.72;
+  wood.roughness = 0.58;
   wood.albedoColor = Color3.FromHexString(finishes.floorTint ?? '#ffffff');
   wood.metallic = 0;
   wood.maxSimultaneousLights = 6;
@@ -58,25 +58,25 @@ export function createMaterials(scene: Scene, finishes: HouseProject['finishes']
     seed = (seed * 1664525 + 1013904223) >>> 0;
     return seed / 4294967296;
   };
-  ctx.fillStyle = parquet ? '#d6b590' : '#b1a18a';
+  ctx.fillStyle = parquet ? '#b69065' : '#9c886e';
   ctx.fillRect(0, 0, 1024, 1024);
   for (let row = 0; row < 16; row++) {
     const stagger = row % 2 ? 128 : 0;
     for (let col = -1; col < 5; col++) {
       const x = col * 256 + stagger,
         y = row * 64;
-      const tone = Math.floor(random() * (parquet ? 25 : 13));
+      const tone = Math.floor(random() * (parquet ? 28 : 18));
       ctx.fillStyle = parquet
-        ? `rgb(${210 + tone},${174 + tone},${134 + tone})`
-        : `rgb(${202 + tone},${185 + tone},${159 + tone})`;
-      const inset = parquet ? 0.35 : 1;
+        ? `rgb(${208 + tone},${166 + tone},${120 + tone})`
+        : `rgb(${198 + tone},${176 + tone},${145 + tone})`;
+      const inset = parquet ? 0.7 : 1;
       ctx.fillRect(x + inset, y + inset, 256 - 2 * inset, 64 - 2 * inset);
       for (let grain = 0; grain < 30; grain++) {
         const gy = y + 3 + random() * 57;
         ctx.beginPath();
         ctx.moveTo(x, gy);
         ctx.bezierCurveTo(x + 70, gy + random() * 3, x + 160, gy - random() * 4, x + 256, gy);
-        ctx.strokeStyle = `rgba(104,77,45,${0.025 + random() * 0.07})`;
+        ctx.strokeStyle = `rgba(92,62,32,${0.04 + random() * 0.085})`;
         ctx.lineWidth = 0.5 + random();
         ctx.stroke();
       }
@@ -96,8 +96,8 @@ export function createMaterials(scene: Scene, finishes: HouseProject['finishes']
   concrete.bumpTexture = tile(surfaces.concreteNormal, 4.8, 3.2);
   concrete.microSurfaceTexture = tile(surfaces.concreteRoughness, 4.8, 3.2);
   const frame = new PBRMaterial('joinery-white', scene);
-  frame.albedoColor = Color3.FromHexString(finishes.joineryColor ?? '#f3f2ec');
-  frame.roughness = 0.42;
+  frame.albedoColor = Color3.FromHexString(finishes.joineryColor ?? '#f8f7f3');
+  frame.roughness = 0.32;
   frame.metallic = 0;
   const joineries = new Map<string, PBRMaterial>();
   const joinery = (color: string) => {
@@ -125,19 +125,19 @@ export function createMaterials(scene: Scene, finishes: HouseProject['finishes']
   glass.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
   glass.backFaceCulling = false;
   const metal = new PBRMaterial('brushed-steel', scene);
-  metal.albedoColor = Color3.FromHexString('#8d9694');
+  metal.albedoColor = Color3.FromHexString('#838b8a');
   metal.metallic = 0.8;
-  metal.roughness = 0.3;
+  metal.roughness = 0.26;
   // Brushing is a quarter-millimetre feature: four tiles per metre, not one.
   metal.bumpTexture = tile(surfaces.metalNormal, 4);
   metal.microSurfaceTexture = tile(surfaces.metalRoughness, 4);
   const slab = new PBRMaterial('slab-edge', scene);
-  slab.albedoColor = Color3.FromHexString('#d5d2c8');
+  slab.albedoColor = Color3.FromHexString('#ccc7bc');
   slab.roughness = 1;
   slab.metallic = 0;
   const glow = new StandardMaterial('lamp-diffuser', scene);
-  glow.diffuseColor = Color3.FromHexString('#fff4df');
-  glow.emissiveColor = Color3.FromHexString('#ffe9c3');
+  glow.diffuseColor = Color3.FromHexString('#fff6e6');
+  glow.emissiveColor = Color3.FromHexString('#f4dec0');
   const selection = new StandardMaterial('selected-room', scene);
   selection.diffuseColor = Color3.FromHexString('#356c58');
   selection.emissiveColor = Color3.FromHexString('#19372b');

@@ -17,9 +17,9 @@ export function exteriorRadiance(
   const lobe = sun.y > 0 ? 6 * Math.pow(dot, 256) : 0;
   const daylight = sun.y > 0 ? 1 : 0.08;
   return [
-    daylight * (0.55 - 0.34 * zenith - 0.35 * ground) + lobe,
-    daylight * (0.61 - 0.32 * zenith - 0.34 * ground) + lobe * 0.95,
-    daylight * (0.67 - 0.28 * zenith - 0.5 * ground) + lobe * 0.85,
+    daylight * (0.62 - 0.36 * zenith - 0.36 * ground) + lobe,
+    daylight * (0.65 - 0.32 * zenith - 0.41 * ground) + lobe * 0.95,
+    daylight * (0.69 - 0.27 * zenith - 0.49 * ground) + lobe * 0.86,
   ];
 }
 export function createExteriorEnvironment(scene: Scene, lightDirection: Vector3) {
