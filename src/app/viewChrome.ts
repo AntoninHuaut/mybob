@@ -104,6 +104,7 @@ export function syncDisplayControls() {
       readOnly: app.readOnlyLink,
       measuring: measuring || wallToolLive(),
       pickingDestination: viewer.goToMode,
+      occlusionActive: viewer.ambience.occlusion === 'active',
     }),
   );
   app.measureBar.setActive(measuring);

@@ -17,6 +17,7 @@ import {
   furnitureRevision,
   furnitureObstaclesRevision,
 } from '../src/furniture/layer';
+import { CONTACT_ALPHA_WITHOUT_AO, CONTACT_ALPHA_WITH_AO } from '../src/furniture/contactShadow';
 import { furnitureViewState } from '../src/furniture/viewState';
 import { createFurniture, validateFurnitureList, type FurnitureItem } from '../src/furniture/model';
 import type { Level } from '../src/model/types';
@@ -381,7 +382,7 @@ test('editing restrictions block pointer actions while preserving the actual vie
 
 test('contact darkening follows the finished floor and disappears in Plan', () => {
   const { scene, layer, cleanup } = setup();
-  const furniture = { ...item(), elevation: 0.6 };
+  const furniture = { ...item(), elevation: 0 };
   layer.setItems([furniture]);
   const contact = scene.getMeshByName('furniture-contact:f')!;
   assert.ok(contact);
@@ -400,6 +401,47 @@ test('contact darkening follows the finished floor and disappears in Plan', () =
   assert.ok(Math.abs(contact.getAbsolutePosition().y - 2.002) < 1e-6);
   assert.equal(contact.getAbsolutePosition().x, 7);
   cleanup();
+});
+
+test('elevated furniture omits floor contact shadows and toggles cleanly with elevation changes', () => {
+  const { scene, layer, cleanup } = setup();
+  try {
+    const elevated = { ...item('tv'), id: 'mounted-tv', elevation: 0.6 };
+    layer.setItems([elevated]);
+    assert.equal(scene.getMeshByName('furniture-contact:mounted-tv'), null);
+    assert.equal(scene.getMaterialByName('furniture-contact'), null);
+
+    layer.setItems([{ ...elevated, elevation: 0 }]);
+    const contact = scene.getMeshByName('furniture-contact:mounted-tv');
+    assert.ok(contact);
+    assert.ok(scene.getMaterialByName('furniture-contact'));
+
+    layer.setItems([{ ...elevated, elevation: 0.6 }]);
+    assert.ok(contact.isDisposed());
+    assert.equal(scene.getMeshByName('furniture-contact:mounted-tv'), null);
+    assert.equal(scene.getMaterialByName('furniture-contact'), null);
+  } finally {
+    cleanup();
+  }
+});
+
+test('contact shadow opacity strengthens when ambient occlusion is disabled and softens when active', () => {
+  const { scene, layer, cleanup } = setup();
+  try {
+    layer.setItems([{ ...item(), elevation: 0 }]);
+    const material = scene.getMaterialByName('furniture-contact') as StandardMaterial;
+    assert.ok(material);
+    assert.equal(material.alpha, CONTACT_ALPHA_WITH_AO);
+
+    layer.setView({ mode: 'overview', interactive: true, occlusionActive: false });
+    assert.equal(material.alpha, CONTACT_ALPHA_WITHOUT_AO);
+    assert.ok(CONTACT_ALPHA_WITHOUT_AO > CONTACT_ALPHA_WITH_AO);
+
+    layer.setView({ mode: 'overview', interactive: true, occlusionActive: true });
+    assert.equal(material.alpha, CONTACT_ALPHA_WITH_AO);
+  } finally {
+    cleanup();
+  }
 });
 
 test('furniture has PBR finishes and nondegenerate chamfer triangles inside exact bounds', () => {
