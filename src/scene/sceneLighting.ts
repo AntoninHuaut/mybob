@@ -119,11 +119,12 @@ export function createSceneLighting(scene: Scene, level: Level) {
   const extent = bounds(level.outline);
   const hemispheric = new HemisphericLight('sky', new Vector3(0.3, 1, -0.1), scene);
   hemispheric.intensity = 0.9;
-  hemispheric.groundColor = Color3.FromHexString('#b6b4a2');
+  hemispheric.diffuse = Color3.FromHexString('#f7f9fc');
+  hemispheric.groundColor = Color3.FromHexString('#bfb5a4');
   const sun = new DirectionalLight('sunlight', new Vector3(0.5, -1, -0.45), scene);
   sun.position = new Vector3(extent.center[0] - 9, level.elevation + 16, extent.center[1] + 12);
   sun.intensity = 1.3;
-  sun.diffuse = Color3.FromHexString('#fff5df');
+  sun.diffuse = Color3.FromHexString('#fff4db');
   sun.shadowMinZ = 0.1;
   sun.shadowMaxZ = 100;
   // 2048: the 1024 px trial (2026-11-13) left blotchy, banded shadows on the visit's

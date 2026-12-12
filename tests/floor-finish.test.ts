@@ -112,5 +112,37 @@ test('a room finish tiles its boards or tiles at their real size on the floor UV
   }
 });
 
+test('default wood and joinery contrast are richer while preserving custom finishes', (t) => {
+  const engine = new NullEngine();
+  t.mock.method(engine, 'createCanvas', (width: number, height: number) => ({
+    width,
+    height,
+    getContext: () => ({
+      fillRect() {},
+      beginPath() {},
+      moveTo() {},
+      bezierCurveTo() {},
+      stroke() {},
+    }),
+  }));
+  const scene = new Scene(engine);
+  try {
+    const defaults = createMaterials(scene);
+    assert.ok(defaults.wood.roughness !== null && defaults.wood.roughness < 0.7);
+    assert.ok(defaults.frame.roughness !== null && defaults.frame.roughness < 0.4);
+    const custom = createMaterials(scene, {
+      wallColor: '#dce4e8',
+      floorTint: '#e8d9c5',
+      joineryColor: '#2c3531',
+    });
+    assert.equal(custom.plaster.albedoColor.toHexString().toLowerCase(), '#dce4e8');
+    assert.equal(custom.wood.albedoColor.toHexString().toLowerCase(), '#e8d9c5');
+    assert.equal(custom.frame.albedoColor.toHexString().toLowerCase(), '#2c3531');
+  } finally {
+    scene.dispose();
+    engine.dispose();
+  }
+});
+
 const near = (actual: number, expected: number) =>
   assert.ok(Math.abs(actual - expected) < 1e-9, `${actual} ≠ ${expected}`);

@@ -209,7 +209,7 @@ export class ViewEffects {
       this.exteriorEnvironment = next;
       this.exteriorKey = key;
       this.scene.environmentTexture = next;
-      this.scene.environmentIntensity = 0.25;
+      this.scene.environmentIntensity = 0.3;
       applySky();
       previous?.dispose();
       this.invalidate();
@@ -217,7 +217,7 @@ export class ViewEffects {
     if (!this.exteriorEnvironment) rebuild();
     else {
       this.scene.environmentTexture = this.exteriorEnvironment;
-      this.scene.environmentIntensity = 0.25;
+      this.scene.environmentIntensity = 0.3;
       applySky();
       if (key !== this.exteriorKey) this.exteriorTimer = setTimeout(rebuild, 150);
     }

@@ -7,8 +7,10 @@ import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
 import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight';
 import { PointLight } from '@babylonjs/core/Lights/pointLight';
+import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import type { Level } from '../src/model/types';
-import { FIXTURE_LIGHT_INTENSITY } from '../src/scene/buildHouse';
+import { buildHouse, FIXTURE_LIGHT_INTENSITY } from '../src/scene/buildHouse';
+import type { Materials } from '../src/scene/materials';
 import { INTERIOR_FIXTURE_INTENSITY } from '../src/scene/interiorAmbience';
 import {
   applyFixtureLights,
@@ -181,6 +183,33 @@ test('the shadow tier lowers the sun shadow filtering, and a lower tier restores
     assert.equal(applyShadowTier(shadow, EFFECT_TIERS), false, 'already lowered');
     assert.equal(applyShadowTier(shadow, 0), true);
     assert.equal(shadow.filteringQuality, full);
+  } finally {
+    scene.dispose();
+    engine.dispose();
+  }
+});
+
+test('ceiling point lights sit well below the ceiling plane to prevent hotspots', () => {
+  const engine = new NullEngine();
+  const scene = new Scene(engine);
+  try {
+    const material = new StandardMaterial('test', scene);
+    const materials = Object.fromEntries(
+      ['plaster', 'wood', 'concrete', 'frame', 'glass', 'metal', 'slab', 'glow', 'selection'].map(
+        (key) => [key, material],
+      ),
+    ) as unknown as Materials;
+    const roomLevel: Level = {
+      ...level,
+      elevation: 0,
+      ceilingHeight: 2.5,
+      lights: [{ id: 'ceiling-1', position: [2, 2] }],
+    };
+    const house = buildHouse(roomLevel, scene, materials);
+    assert.equal(house.pointLights.length, 1);
+    const clearance =
+      roomLevel.elevation + roomLevel.ceilingHeight - house.pointLights[0].position.y;
+    assert.ok(clearance >= 0.35, `expected >= 0.35 m ceiling clearance, got ${clearance}`);
   } finally {
     scene.dispose();
     engine.dispose();

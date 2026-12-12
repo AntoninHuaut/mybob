@@ -108,6 +108,11 @@ test('the environment carries values above white, so reflections have a hot spot
     Math.max(...window) > Math.max(...wall) * 3,
     'the window must read as a light source, not as a slightly brighter wall',
   );
+  const lamp = interiorRadiance(0, 1, 0);
+  assert.ok(
+    Math.max(...lamp) < Math.max(...window),
+    'overhead lamp bounce stays softer than the window light so ceilings do not blow out',
+  );
 });
 
 test('each cube face points along its own axis', () => {
@@ -156,11 +161,13 @@ test('half floats encode the range the environment needs', () => {
   }
 });
 
-test('the visit ground bounce is darker than the editor one', () => {
+test('the visit ground bounce is darker than the editor one and keeps a warm tone', () => {
   const editor = [0.7137, 0.7059, 0.6353];
   assert.ok(INTERIOR_GROUND_COLOR.r < editor[0]);
   assert.ok(INTERIOR_GROUND_COLOR.g < editor[1]);
   assert.ok(INTERIOR_GROUND_COLOR.b < editor[2]);
+  assert.ok(INTERIOR_GROUND_COLOR.r > INTERIOR_GROUND_COLOR.g);
+  assert.ok(INTERIOR_GROUND_COLOR.g > INTERIOR_GROUND_COLOR.b);
 });
 
 test('an engine without raw textures or a pre-pass degrades to no ambience', () => {
