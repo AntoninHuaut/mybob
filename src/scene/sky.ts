@@ -14,9 +14,9 @@ import type { Scene } from '@babylonjs/core/scene';
  * materials' tone mapping, so the stops are the sRGB colours shown.
  */
 export const SKY_STOPS: ReadonlyArray<readonly [offset: number, color: string]> = [
-  [0, '#b9cddd'],
-  [0.55, '#dbe3e5'],
-  [1, '#e5e5dc'],
+  [0, '#a9c3da'],
+  [0.55, '#cfdbe2'],
+  [1, '#e5e1d4'],
 ];
 
 /**

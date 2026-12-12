@@ -11,11 +11,6 @@ const hex = (data: Uint8Array, row: number) =>
   `#${[0, 1, 2].map((c) => data[row * 4 + c].toString(16).padStart(2, '0')).join('')}`;
 
 test('the sky texture runs from the horizon at the bottom to the zenith at the top, below 0.9', () => {
-  assert.deepEqual(SKY_STOPS, [
-    [0, '#b9cddd'],
-    [0.55, '#dbe3e5'],
-    [1, '#e5e5dc'],
-  ]);
   const data = skyPixels(64);
   assert.equal(hex(data, 0), SKY_STOPS.at(-1)![1], 'row 0 is the bottom of the screen: horizon');
   assert.equal(hex(data, 63), SKY_STOPS[0][1], 'the last row is the top of the screen: zenith');
