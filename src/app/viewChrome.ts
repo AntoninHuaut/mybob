@@ -7,6 +7,14 @@ import { desktopHint, modeTitle, touchHint as touchHintText } from '../ui/modeCh
 import { number } from '../ui/format';
 import { syncRangeProgress } from '../ui/rangeSync';
 import { icon } from '../ui/icons';
+import {
+  parseSidebarOpen,
+  parseSidebarStyle,
+  serializeSidebarOpen,
+  SIDEBAR_STORAGE,
+  SIDEBAR_STYLE_STORAGE,
+  type SidebarCollapsedStyle,
+} from '../ui/sidebarState';
 import { activeButton, el, openDialog } from './dom';
 import { app } from './state';
 import { setFurnitureView } from './furnitureController';
@@ -25,12 +33,40 @@ export function setSidebarTab(tab: 'house' | 'furniture', focus = false) {
     button.setAttribute('aria-selected', String(selected));
     button.tabIndex = selected ? 0 : -1;
     if (selected && focus) button.focus();
+    const rail = document.querySelector<HTMLButtonElement>(`[data-rail-tab="${name}"]`);
+    if (rail) rail.setAttribute('aria-pressed', String(selected));
   }
   el('#house-panel').hidden = tab !== 'house';
   el('#furniture-workspace-panel').hidden = tab !== 'furniture';
 }
 
-export function setSidebar(open: boolean) {
+export function readSidebarPreferences(): { open: boolean; style: SidebarCollapsedStyle } {
+  try {
+    return {
+      open: parseSidebarOpen(localStorage.getItem(SIDEBAR_STORAGE)),
+      style: parseSidebarStyle(localStorage.getItem(SIDEBAR_STYLE_STORAGE)),
+    };
+  } catch {
+    return { open: false, style: 'rail' };
+  }
+}
+
+export function setSidebarCollapsedStyle(
+  style: SidebarCollapsedStyle,
+  persist = true,
+): SidebarCollapsedStyle {
+  el('.workspace').dataset.sidebarStyle = style;
+  if (persist) {
+    try {
+      localStorage.setItem(SIDEBAR_STYLE_STORAGE, style);
+    } catch {
+      /* optional persistence */
+    }
+  }
+  return style;
+}
+
+export function setSidebar(open: boolean, persist = true) {
   const desktop = matchMedia('(min-width: 761px)').matches;
   const label = open ? 'Masquer le panneau du projet' : 'Afficher le panneau du projet';
   el('.workspace').classList.toggle('sidebar-open', !desktop && open);
@@ -39,9 +75,18 @@ export function setSidebar(open: boolean) {
   el('#toggle-sidebar').title = label;
   el('#toggle-sidebar').setAttribute('aria-label', label);
   el('.sidebar-backdrop').hidden = desktop || !open;
+  const rail = document.querySelector<HTMLElement>('#sidebar-rail');
+  if (rail) rail.hidden = !desktop || open;
   if (!open && el('#project-sidebar').contains(document.activeElement))
     el('#toggle-sidebar').focus();
   el('#project-sidebar').inert = !open;
+  if (persist && desktop) {
+    try {
+      localStorage.setItem(SIDEBAR_STORAGE, serializeSidebarOpen(open));
+    } catch {
+      /* optional persistence */
+    }
+  }
 }
 
 export function setNavigationPanel(open: boolean) {

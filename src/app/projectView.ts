@@ -225,7 +225,7 @@ function renderRoomDetail() {
   el('#visit-room').addEventListener('click', () => {
     if (setMode('walk')) {
       viewer.focusRoom(room.id);
-      setSidebar(false);
+      setSidebar(false, false);
     }
   });
   const height = document.createElement('div');

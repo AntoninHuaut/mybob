@@ -106,6 +106,80 @@ button svg {
 .sidebar-backdrop {
   display: none;
 }
+
+/* Collapsed desktop sidebar launcher: docked icon rail (default) or floating canvas pill (`mybob.sidebarMode('pill')`). */
+.sidebar-rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  z-index: 10;
+}
+.rail-group {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+.rail-divider {
+  width: 22px;
+  height: 1px;
+  background: var(--line);
+}
+.rail-badge {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 3px;
+  border-radius: 999px;
+  background: var(--green);
+  color: #ffffff;
+  font-size: 9.5px;
+  font-weight: 650;
+  line-height: 15px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+@media (min-width: 761px) {
+  .workspace.sidebar-collapsed[data-sidebar-style='rail'] .sidebar-rail {
+    width: 52px;
+    flex: 0 0 52px;
+    padding: 10px 6px 12px;
+    border-right: 1px solid var(--line);
+    background: var(--paper);
+  }
+  .workspace.sidebar-collapsed[data-sidebar-style='rail'] .rail-footer {
+    margin-top: auto;
+  }
+  .workspace.sidebar-collapsed[data-sidebar-style='pill'] .sidebar-rail {
+    position: absolute;
+    left: 16px;
+    top: 18px;
+    padding: 5px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    background: var(--surface-floating);
+    box-shadow: var(--shadow-sm);
+    backdrop-filter: blur(10px);
+    z-index: 5;
+  }
+  .workspace.sidebar-collapsed[data-sidebar-style='pill'] .view-heading {
+    margin-left: 56px;
+  }
+  .workspace.sidebar-collapsed[data-sidebar-style='pill'] .start-card {
+    left: 78px;
+  }
+  .workspace.sidebar-collapsed[data-sidebar-style='pill'] .plan-edit-stack {
+    max-width: calc(100% - 160px);
+  }
+}
+@media (max-width: 760px) {
+  .sidebar-rail {
+    display: none !important;
+  }
+}
 .eyebrow {
   display: flex;
   align-items: center;
