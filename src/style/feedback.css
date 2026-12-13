@@ -24,6 +24,10 @@ dialog {
   color: var(--ink);
   box-shadow: var(--shadow-lg);
 }
+/* The help dialog spans its two-column grid wider than the one-shot dialogs. */
+dialog.dialog-wide {
+  width: 880px;
+}
 dialog::backdrop {
   background: var(--backdrop);
   backdrop-filter: blur(4px);

@@ -93,7 +93,7 @@ export function qualityFieldHtml(): string {
   const options = QUALITIES.map(
     (quality) => `<option value="${quality}">${LABELS[quality]}</option>`,
   );
-  return `<label data-testid="quality-field" class="flex h-[var(--control-height-sm)] items-center gap-1.5 rounded-[9px] bg-[var(--glass-track)] p-0.5 pl-2.5 text-[12.5px] font-medium text-[var(--muted-foreground)] max-[1050px]:p-0.5 max-[480px]:bg-transparent max-[480px]:p-0"><span class="max-[1050px]:sr-only">Qualité</span><select id="quality" class="select h-[28px] min-h-0 rounded-[7px] border-[rgb(32_49_46/9%)] bg-[rgb(255_255_255/75%)] max-[480px]:max-w-[104px] max-[480px]:h-8 max-[480px]:pl-2 max-[480px]:pr-7 max-[480px]:text-[12px]" data-size="sm">${options.join('')}</select></label>`;
+  return `<label data-testid="quality-field" class="flex h-[var(--control-height-sm)] items-center gap-1.5 rounded-[9px] bg-[var(--glass-track)] p-0.5 pl-2.5 text-[12.5px] font-medium text-[var(--muted-foreground)] max-[1050px]:p-0.5 max-[480px]:bg-transparent max-[480px]:p-0"><span class="max-[1050px]:sr-only">Qualité</span><select id="quality" class="select h-[28px] min-h-0 rounded-[7px] border-[rgb(32_49_46/9%)] bg-[rgb(255_255_255/75%)] [:open]:border-[var(--ring)] max-[480px]:max-w-[104px] max-[480px]:h-8 max-[480px]:pl-2 max-[480px]:pr-7 max-[480px]:text-[12px]" data-size="sm">${options.join('')}</select></label>`;
 }
 
 const percent = (scale: number) => `${Math.round(scale * 100)} %`;

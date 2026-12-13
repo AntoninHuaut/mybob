@@ -69,3 +69,7 @@ The « Plans et précision » button opens on the areas, not on the document not
 ## One glass recipe
 
 Every frosted surface — the floating navbar, the sidebar and its rail, the right tool column, the view pills and the navigation panel — shares the two classes `glass` and `glass-strong` (`src/style/chrome.css`): hairline border, translucent veil, `blur(18px) saturate(1.15)` and a soft shadow, with the strong variant the opaque one menus and banners sit on. A surface that needs to diverge overrides a single token on top of the class, never re-spells the recipe.
+
+## One dropdown design
+
+Every dropdown follows the header level menu (`#header-level-menu`): a `glass` card on `--glass-bg-strong`, 34 px rows, a green-tinted checked row with the green checkmark on its right edge, and the teal `--ring` on the trigger while it is open. The native selects join it through the `appearance: base-select` rules in `src/style/basecoat-theme.css`, which theme `::picker(select)`, `option::checkmark` and `select:open` the same way; browsers without `base-select` keep their native popup.
