@@ -876,7 +876,7 @@ export function buildHouse(
       pivot.position.set(o.offset + 0.025, sill, 0);
       // Keep tracks and mullions inside the jamb depth so thin partitions never protrude.
       const trackOffset = Math.min(0.028, depth / 4);
-      const mullionDepth = Math.min(0.05, Math.max(0.012, depth / 2 - 0.004));
+      const mullionDepth = Math.min(0.05, depth / 2 - 0.004);
       const panelDepth = Math.min(0.018, mullionDepth);
       // The moving half rests on the hinge side; the fixed half takes the other.
       const [movingAt, fixedAt] = hingeEnd

@@ -500,10 +500,10 @@ test('sliding panels and mullions stay within the jamb depth on thin partitions 
       },
     ]);
     const halfDepth = Math.min(thickness + 0.012, 0.12) / 2;
-    const movingMullion = scene.getMeshByName('sliding-mullion:coulissant')!;
-    const fixedMullion = scene.getMeshByName('sliding-fixed-mullion:coulissant')!;
-    const movingPanel = scene.getMeshByName('sliding-panel:coulissant')!;
-    const fixedPanel = scene.getMeshByName('sliding-fixed:coulissant')!;
+    const movingMullion = scene.getMeshByName('sliding-mullion:coulissant');
+    const fixedMullion = scene.getMeshByName('sliding-fixed-mullion:coulissant');
+    const movingPanel = scene.getMeshByName('sliding-panel:coulissant');
+    const fixedPanel = scene.getMeshByName('sliding-fixed:coulissant');
     assert.ok(movingMullion && fixedMullion && movingPanel && fixedPanel);
 
     for (const mesh of [movingMullion, fixedMullion, movingPanel, fixedPanel]) {
