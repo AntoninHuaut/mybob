@@ -17,6 +17,7 @@ import {
   type SidebarCollapsedStyle,
 } from '../ui/sidebarState';
 import { activeButton, el, openDialog } from './dom';
+import { popoverMenu } from './popover';
 import { app } from './state';
 import { setFurnitureView } from './furnitureController';
 import { saveOnboarding } from './preferences';
@@ -97,50 +98,30 @@ export function setSidebar(open: boolean, persist = true) {
   }
 }
 
-export function setNavigationPanel(open: boolean) {
-  const panel = el('#navigation-panel');
-  const focusInside = panel.contains(document.activeElement);
-  panel.hidden = !open;
-  el('#tool-navigation').setAttribute('aria-expanded', String(open));
-  if (open) {
-    const first = panel.querySelector<HTMLElement>(
-      'button:not(:disabled), input:not(:disabled), select:not(:disabled)',
-    );
-    first?.focus({ preventScroll: true });
-  } else if (focusInside) {
-    el('#tool-navigation').focus({ preventScroll: true });
-  }
-}
+const setHeaderMenuState = popoverMenu({
+  menu: '#header-more-menu',
+  button: '#header-more',
+  firstItem: 'button:not(:disabled), select:not(:disabled)',
+  beforeOpen: () => setLevelMenuState(false, false),
+});
 
-export function setHeaderMenu(open: boolean, restoreFocus = true) {
-  if (open) setLevelMenu(false, false);
-  const menu = el('#header-more-menu');
-  const focusInside = menu.contains(document.activeElement);
-  menu.hidden = !open;
-  el('#header-more').setAttribute('aria-expanded', String(open));
-  if (open) {
-    const first = menu.querySelector<HTMLElement>('button:not(:disabled), select:not(:disabled)');
-    first?.focus({ preventScroll: true });
-  } else if (restoreFocus && focusInside) {
-    el('#header-more').focus({ preventScroll: true });
-  }
-}
+const setLevelMenuState = popoverMenu({
+  menu: '#header-level-menu',
+  button: '#header-level',
+  firstItem: 'button.active:not(:disabled), button:not(:disabled)',
+  beforeOpen: () => setHeaderMenuState(false, false),
+});
+
+export const setNavigationPanel = popoverMenu({
+  menu: '#navigation-panel',
+  button: '#tool-navigation',
+});
+
+export const setHeaderMenu = setHeaderMenuState;
 
 export function setLevelMenu(open: boolean, restoreFocus = true) {
   if (open && app.current.levels.length < 2) return;
-  if (open) setHeaderMenu(false, false);
-  const menu = el('#header-level-menu');
-  const focusInside = menu.contains(document.activeElement);
-  menu.hidden = !open;
-  el('#header-level').setAttribute('aria-expanded', String(open));
-  if (open) {
-    const first = menu.querySelector<HTMLElement>(
-      'button.active:not(:disabled), button:not(:disabled)',
-    );
-    first?.focus({ preventScroll: true });
-  } else if (restoreFocus && focusInside) {
-    el('#header-level').focus({ preventScroll: true });
-  }
+  setLevelMenuState(open, restoreFocus);
 }
 
 export function setPlanColors(colors: boolean, persist = true) {

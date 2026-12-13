@@ -7,6 +7,7 @@ import { sourceDialogHtml } from '../ui/sourcePanel';
 import { exportSceneImage } from '../ui/imageExport';
 import { number } from '../ui/format';
 import { activeButton, closeDialog, el, openDialog, toast } from './dom';
+import { wirePopover } from './popover';
 import { app } from './state';
 import { clearSelectedFurniture, setFurnitureCirculation } from './furnitureController';
 import type { OpeningType } from '../model/openingCatalogue';
@@ -62,29 +63,6 @@ import {
   syncDisplayControls,
 } from './viewChrome';
 
-function menuKeydown(
-  menu: HTMLElement,
-  setMenu: (open: boolean, restoreFocus?: boolean) => void,
-  event: KeyboardEvent,
-) {
-  const items = [...menu.querySelectorAll<HTMLElement>('button:not(:disabled)')];
-  if (!items.length) return;
-  if (event.key === 'Tab') {
-    setMenu(false, false);
-    return;
-  }
-  const index = items.indexOf(document.activeElement as HTMLElement);
-  let next = -1;
-  if (event.key === 'ArrowDown') next = index < 0 ? 0 : (index + 1) % items.length;
-  else if (event.key === 'ArrowUp')
-    next = index <= 0 ? items.length - 1 : (index - 1) % items.length;
-  else if (event.key === 'Home') next = 0;
-  else if (event.key === 'End') next = items.length - 1;
-  if (next < 0) return;
-  event.preventDefault();
-  items[next].focus({ preventScroll: true });
-}
-
 /*
  * Wiring of the static controls of `ui/appTemplate.ts`: each listener is attached once, at
  * start-up. Furniture controls live in furnitureController.ts.
@@ -136,19 +114,8 @@ function openImageExport() {
 /** Navigation panel, sidebar tabs, walk preferences, destination and section. */
 export function wireNavigationControls() {
   const { viewer } = app;
-  el('#tool-navigation').addEventListener('click', () =>
-    setNavigationPanel(Boolean(el('#navigation-panel').hidden)),
-  );
+  wirePopover({ menu: '#navigation-panel', button: '#tool-navigation', set: setNavigationPanel });
   el('#close-navigation').addEventListener('click', () => setNavigationPanel(false));
-  document.addEventListener('pointerdown', (event) => {
-    const target = event.target as Node;
-    if (
-      !el('#navigation-panel').hidden &&
-      !el('#navigation-panel').contains(target) &&
-      !el('#tool-navigation').contains(target)
-    )
-      setNavigationPanel(false);
-  });
   for (const tab of ['house', 'furniture'] as const) {
     const button = el(`#sidebar-${tab}-tab`);
     button.addEventListener('click', () => setSidebarTab(tab));
@@ -279,34 +246,8 @@ export function wireProjectControls() {
   el<HTMLSelectElement>('#project-select').addEventListener('change', (event) =>
     loadProject((event.target as HTMLSelectElement).value),
   );
-  el('#header-level').addEventListener('click', () =>
-    setLevelMenu(Boolean(el('#header-level-menu').hidden)),
-  );
-  el('#header-level-menu').addEventListener('keydown', (event) =>
-    menuKeydown(el('#header-level-menu'), setLevelMenu, event),
-  );
-  document.addEventListener('pointerdown', (event) => {
-    const target = event.target as Node;
-    const menu = el('#header-level-menu');
-    if (!menu.hidden && !menu.contains(target) && !el('#header-level').contains(target)) {
-      setLevelMenu(false, false);
-    }
-  });
-  el('#header-more').addEventListener('click', () =>
-    setHeaderMenu(Boolean(el('#header-more-menu').hidden)),
-  );
-  el('#header-more-menu').addEventListener('keydown', (event) =>
-    menuKeydown(el('#header-more-menu'), setHeaderMenu, event),
-  );
-  document.addEventListener('pointerdown', (event) => {
-    const target = event.target as Node;
-    if (
-      !el('#header-more-menu').hidden &&
-      !el('#header-more-menu').contains(target) &&
-      !el('#header-more').contains(target)
-    )
-      setHeaderMenu(false, false);
-  });
+  wirePopover({ menu: '#header-level-menu', button: '#header-level', set: setLevelMenu });
+  wirePopover({ menu: '#header-more-menu', button: '#header-more', set: setHeaderMenu });
   el('#export-project').addEventListener('click', () => {
     setHeaderMenu(false);
     downloadProject();
