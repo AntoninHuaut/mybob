@@ -2,10 +2,16 @@ import { createScreenLines } from './screenLines';
 import {
   CameraTransition,
   DEFAULT_TRANSITION_MS,
-  PLAN_TO_3D_TRANSITION_MS,
+  MODE_TRANSITION_MS,
+  OVERVIEW_FOV,
   PLAN_TRANSITION_MS,
+  SLOW_PREPARE_OVERLAY_MS,
+  WALK_TRANSITION_MS,
+  applyOrbitPose,
   captureOrbitPose,
+  planOverheadPose,
   prefersReducedMotion,
+  walkPoseAsOrbit,
   type OrbitPose,
 } from './cameraTransition';
 import { refreshFixtureLights } from './fixtureLights';
@@ -356,6 +362,9 @@ export class HouseViewer {
   private orbitTour: { from: number; to: number; start: number; duration: number } | undefined;
   private cameraTransition = new CameraTransition();
   private hasRenderedFrame = false;
+  private modeSwitchHold?: () => void;
+  private pendingModeTransition?: () => void;
+  private prepareOverlayTimer?: ReturnType<typeof setTimeout>;
   /** The press under way began with the mouse already captured: its click may take a stair. */
   private pressCaptured = false;
   private orbitPointerDown = (event: PointerEvent) => {
@@ -450,10 +459,22 @@ export class HouseViewer {
     });
   }
 
+  private clearModeSwitchTransitionState() {
+    if (this.prepareOverlayTimer !== undefined) {
+      clearTimeout(this.prepareOverlayTimer);
+      this.prepareOverlayTimer = undefined;
+    }
+    this.pendingModeTransition = undefined;
+    const releaseHold = this.modeSwitchHold;
+    this.modeSwitchHold = undefined;
+    releaseHold?.();
+  }
+
   /** Release scene-owned resources before replacing the scene or disposing the viewer. */
   private releaseScene() {
     this.hasRenderedFrame = false;
-    this.cameraTransition?.cancel();
+    this.cameraTransition?.cancel(false);
+    this.clearModeSwitchTransitionState();
     // The session belongs to the scene about to be disposed.
     this.headset?.dispose();
     this.wallCutaway?.dispose();
@@ -485,7 +506,8 @@ export class HouseViewer {
     this.warmth?.reset();
     this.requestRender();
     this.cancelOrbitTour();
-    this.cameraTransition?.cancel();
+    this.clearModeSwitchTransitionState();
+    this.cameraTransition?.cancel(false);
     this.releaseScene();
     this.level = project.levels.find((l) => l.id === levelId) ?? project.levels[0];
     this.site = project.site;
@@ -752,6 +774,25 @@ export class HouseViewer {
   setMode(mode: ViewMode, exterior = false, destination?: Point2): boolean {
     if (!this.scene || this.canChangeMode?.(mode) === false) return false;
     if (this.immersive && mode === 'walk') return true;
+    const previousMode = this.currentMode;
+    const previousCameraIsWalk = this.scene.activeCamera === this.walk;
+    const previousOrbit = this.orbit ? captureOrbitPose(this.orbit) : undefined;
+    let previousWalk:
+      | {
+          position: [number, number, number];
+          forward: [number, number, number];
+          fov: number;
+        }
+      | undefined;
+    if (previousCameraIsWalk && this.walk) {
+      this.walk.computeWorldMatrix(true);
+      const fwd = this.walk.getDirection(Vector3.Forward(this.scene.useRightHandedSystem));
+      previousWalk = {
+        position: [this.walk.position.x, this.walk.position.y, this.walk.position.z],
+        forward: [fwd.x, fwd.y, fwd.z],
+        fov: this.walk.fov,
+      };
+    }
     if (mode === 'walk') {
       const current: Point2 = [this.walk.position.x, this.walk.position.z];
       // Coming back from the plan while standing on the parcel keeps that spot:
@@ -774,11 +815,26 @@ export class HouseViewer {
       );
     }
     this.requestRender();
-    const previousMode = this.currentMode;
-    const previousOrbit = this.orbit ? captureOrbitPose(this.orbit) : undefined;
-    const previousWalk = this.walk?.position.clone();
+    this.pendingModeTransition = undefined;
+    if (this.prepareOverlayTimer !== undefined) {
+      clearTimeout(this.prepareOverlayTimer);
+      this.prepareOverlayTimer = undefined;
+    }
     this.cancelOrbitTour();
-    this.cameraTransition?.cancel();
+    this.cameraTransition?.cancel(false);
+    const nextKey = viewKey(mode, exterior && mode === 'overview');
+    const willPrepare = Boolean(
+      this.hardwareRenderer && !this.immersive && this.warmth?.isCold(nextKey),
+    );
+    if (willPrepare && this.hasRenderedFrame && !this.heldFrame?.active && !this.modeSwitchHold) {
+      this.modeSwitchHold = this.holdImage(() => {
+        this.modeSwitchHold = undefined;
+      });
+    } else if (!willPrepare && this.modeSwitchHold) {
+      const release = this.modeSwitchHold;
+      this.modeSwitchHold = undefined;
+      release();
+    }
     if (this.immersive) {
       // The session ends asynchronously; `leaveImmersive` then restores this mode's camera.
       void this.headset.exit();
@@ -841,59 +897,163 @@ export class HouseViewer {
         this.canvas.clientHeight,
       );
     }
-    const cold = this.hardwareRenderer && this.warmth?.isCold(this.currentViewKey());
-    if (
+    const canTransition =
       this.hasRenderedFrame &&
       !this.immersive &&
-      !this.preparing &&
-      !cold &&
-      mode !== 'walk' &&
-      previousOrbit &&
-      this.orbit
-    ) {
-      const targetPose = captureOrbitPose(this.orbit);
-      let fromPose: OrbitPose | undefined;
-      let duration = DEFAULT_TRANSITION_MS;
-      if (previousMode === 'overview' && mode === 'overview') {
-        fromPose = previousOrbit;
-      } else if (previousMode === 'plan' && mode === 'overview') {
-        fromPose = {
-          alpha: previousOrbit.alpha,
-          beta: 0.14,
-          radius: Math.max(
-            this.orbit.lowerRadiusLimit ?? 2,
-            Math.min(
-              targetPose.radius * 1.4,
-              (previousOrbit.orthoHalfHeight ?? 8) / Math.tan(this.orbit.fov / 2),
-            ),
-          ),
-          target: [previousOrbit.target[0], targetPose.target[1], previousOrbit.target[2]],
-        };
-        duration = PLAN_TO_3D_TRANSITION_MS;
-      } else if (previousMode === 'walk' && mode === 'overview' && previousWalk) {
-        fromPose = {
-          alpha: targetPose.alpha,
-          beta: Math.min(this.orbit.upperBetaLimit ?? 1.4, targetPose.beta + 0.18),
-          radius: Math.max(this.orbit.lowerRadiusLimit ?? 2, targetPose.radius * 0.68),
-          target: [previousWalk.x, this.level.elevation + 0.6, previousWalk.z],
-        };
-      } else if (previousMode === 'overview' && mode === 'plan' && !this.planReserve) {
-        fromPose = {
-          alpha: targetPose.alpha,
-          beta: targetPose.beta,
-          radius: targetPose.radius,
-          target: [previousOrbit.target[0], targetPose.target[1], previousOrbit.target[2]],
-          orthoHalfHeight: (targetPose.orthoHalfHeight ?? 8) * 1.1,
-        };
-        duration = PLAN_TRANSITION_MS;
-      }
+      this.orbit &&
+      this.cameraTransition &&
+      !prefersReducedMotion() &&
+      !(mode === 'plan' && this.planReserve);
+    if (canTransition) {
+      const fromPose: OrbitPose | undefined =
+        previousCameraIsWalk && previousWalk
+          ? walkPoseAsOrbit(previousWalk.position, previousWalk.forward, previousWalk.fov)
+          : previousOrbit?.orthoHalfHeight !== undefined
+            ? planOverheadPose(
+                previousOrbit.target,
+                previousOrbit.orthoHalfHeight,
+                OVERVIEW_FOV,
+                previousOrbit.alpha,
+                0.03,
+              )
+            : previousOrbit
+              ? {
+                  ...previousOrbit,
+                  orthoHalfHeight: undefined,
+                  fov: previousOrbit.fov ?? OVERVIEW_FOV,
+                }
+              : undefined;
       if (fromPose) {
-        this.cameraTransition?.start(this.orbit, fromPose, targetPose, this.aspectRatio(), {
-          duration,
-          reducedMotion: prefersReducedMotion(),
-          immersive: Boolean(this.immersive),
-        });
-        if (this.mode === 'overview' && !this.exteriorView) this.updateCutaway();
+        const targetUpperRadius = this.orbit.upperRadiusLimit;
+        let startModeTransition: (() => void) | undefined;
+        if (mode === 'overview') {
+          const targetPose: OrbitPose = {
+            ...captureOrbitPose(this.orbit),
+            orthoHalfHeight: undefined,
+            fov: OVERVIEW_FOV,
+          };
+          const restoreOverviewLimits = () => {
+            if (!this.orbit) return;
+            this.orbit.fov = OVERVIEW_FOV;
+            this.orbit.lowerRadiusLimit = 2;
+            this.orbit.upperRadiusLimit = targetUpperRadius;
+            this.orbit.lowerBetaLimit = 0.03;
+            this.orbit.upperBetaLimit = Math.PI * 0.48;
+            if (this.mode === 'overview' && !this.exteriorView) this.updateCutaway();
+            this.requestRender();
+          };
+          startModeTransition = () => {
+            if (!this.orbit) return;
+            this.orbit.lowerRadiusLimit = 0.2;
+            this.orbit.lowerBetaLimit = 0.001;
+            this.orbit.upperBetaLimit = Math.PI * 0.72;
+            this.orbit.upperRadiusLimit = Math.max(
+              targetUpperRadius ?? 60,
+              fromPose.radius * 1.1,
+              targetPose.radius * 1.1,
+            );
+            this.cameraTransition?.start(this.orbit, fromPose, targetPose, this.aspectRatio(), {
+              duration: previousCameraIsWalk ? WALK_TRANSITION_MS : MODE_TRANSITION_MS,
+              easing: 'inOut',
+              reducedMotion: false,
+              immersive: false,
+              onComplete: restoreOverviewLimits,
+              onCancel: restoreOverviewLimits,
+            });
+            if (this.mode === 'overview' && !this.exteriorView) this.updateCutaway();
+          };
+        } else if (mode === 'plan') {
+          const finalPlanPose = captureOrbitPose(this.orbit);
+          const overheadPose = planOverheadPose(
+            finalPlanPose.target,
+            finalPlanPose.orthoHalfHeight ?? 8,
+            OVERVIEW_FOV,
+            finalPlanPose.alpha,
+            0.015,
+          );
+          const finalizePlan = () => {
+            if (!this.orbit) return;
+            this.orbit.mode = Camera.ORTHOGRAPHIC_CAMERA;
+            this.orbit.fov = OVERVIEW_FOV;
+            this.orbit.lowerRadiusLimit = 2;
+            this.orbit.upperRadiusLimit = targetUpperRadius;
+            this.orbit.lowerAlphaLimit = this.orbit.upperAlphaLimit = finalPlanPose.alpha;
+            this.orbit.lowerBetaLimit = this.orbit.upperBetaLimit = 0.001;
+            applyOrbitPose(this.orbit, finalPlanPose, this.aspectRatio());
+            this.requestRender();
+          };
+          startModeTransition = () => {
+            if (!this.orbit) return;
+            this.orbit.mode = Camera.PERSPECTIVE_CAMERA;
+            this.orbit.lowerAlphaLimit = this.orbit.upperAlphaLimit = null;
+            this.orbit.lowerBetaLimit = 0.001;
+            this.orbit.upperBetaLimit = Math.PI * 0.72;
+            this.orbit.lowerRadiusLimit = 0.2;
+            this.orbit.upperRadiusLimit = Math.max(
+              targetUpperRadius ?? 60,
+              fromPose.radius * 1.1,
+              overheadPose.radius * 1.1,
+            );
+            this.cameraTransition?.start(this.orbit, fromPose, overheadPose, this.aspectRatio(), {
+              duration: previousCameraIsWalk ? WALK_TRANSITION_MS + 20 : MODE_TRANSITION_MS,
+              easing: 'inOut',
+              reducedMotion: false,
+              immersive: false,
+              onComplete: finalizePlan,
+              onCancel: finalizePlan,
+            });
+          };
+        } else if (mode === 'walk' && this.walk) {
+          this.walk.computeWorldMatrix(true);
+          const targetFwd = this.walk.getDirection(
+            Vector3.Forward(this.scene.useRightHandedSystem),
+          );
+          const walkTargetPose = walkPoseAsOrbit(
+            [this.walk.position.x, this.walk.position.y, this.walk.position.z],
+            [targetFwd.x, targetFwd.y, targetFwd.z],
+            this.walk.fov,
+          );
+          const ceiling = this.house?.ceiling;
+          const finalizeWalk = () => {
+            if (this.orbit) {
+              this.orbit.fov = OVERVIEW_FOV;
+              this.orbit.lowerRadiusLimit = 2;
+              this.orbit.upperRadiusLimit = targetUpperRadius;
+              this.orbit.lowerBetaLimit = 0.03;
+              this.orbit.upperBetaLimit = Math.PI * 0.48;
+            }
+            if (ceiling && !ceiling.isDisposed()) ceiling.setEnabled(this.mode === 'walk');
+            if (this.scene && this.walk) {
+              this.scene.activeCamera = this.walk;
+              if (this.mode === 'walk') this.walk.attachControl(this.canvas, true);
+            }
+            this.requestRender();
+          };
+          startModeTransition = () => {
+            if (!this.scene || !this.orbit || !this.walk) return;
+            this.walk.detachControl();
+            this.scene.activeCamera = this.orbit;
+            this.orbit.mode = Camera.PERSPECTIVE_CAMERA;
+            this.orbit.lowerAlphaLimit = this.orbit.upperAlphaLimit = null;
+            this.orbit.lowerBetaLimit = 0.001;
+            this.orbit.upperBetaLimit = Math.PI * 0.72;
+            this.orbit.lowerRadiusLimit = 0.2;
+            this.orbit.upperRadiusLimit = Math.max(targetUpperRadius ?? 60, fromPose.radius * 1.1);
+            if (ceiling && !ceiling.isDisposed()) ceiling.setEnabled(false);
+            this.cameraTransition?.start(this.orbit, fromPose, walkTargetPose, this.aspectRatio(), {
+              duration: WALK_TRANSITION_MS,
+              easing: 'inOut',
+              reducedMotion: false,
+              immersive: false,
+              onComplete: finalizeWalk,
+              onCancel: finalizeWalk,
+            });
+          };
+        }
+        if (startModeTransition) {
+          if (willPrepare) this.pendingModeTransition = startModeTransition;
+          else if (!this.preparing) startModeTransition();
+        }
       }
     }
     this.onViewChange?.(mode);
@@ -911,9 +1071,24 @@ export class HouseViewer {
     this.preparing = true;
     shaderLog.markView(key, 'start', pluginSummary(scene.materials));
     const progress = new PreparationProgress();
+    if (this.prepareOverlayTimer !== undefined) {
+      clearTimeout(this.prepareOverlayTimer);
+      this.prepareOverlayTimer = undefined;
+    }
     this.onPreparingProgress?.(0);
-    // A held picture already covers the images drawn while linking: no overlay over it.
-    if (!this.heldFrame?.active) this.onPreparing?.(true, first);
+    // Start-up prepares immediately behind the full-screen veil (unless an external rebuild
+    // already holds the picture); later cold view switches hold the prior frame silently first
+    // and only reveal the loading spinner if shader linking runs longer than SLOW_PREPARE_OVERLAY_MS.
+    if (first) {
+      if (!this.heldFrame?.active) this.onPreparing?.(true, true);
+    } else if (!this.heldFrame?.active || this.modeSwitchHold) {
+      this.prepareOverlayTimer = setTimeout(() => {
+        this.prepareOverlayTimer = undefined;
+        if (this.preparing && scene === this.scene && !scene.isDisposed) {
+          this.onPreparing?.(true, false);
+        }
+      }, SLOW_PREPARE_OVERLAY_MS);
+    }
     // Programs that existed before this preparation are not its work.
     const effects = () =>
       (this.engine as unknown as { _compiledEffects?: Record<string, { isReady(): boolean }> })
@@ -988,6 +1163,10 @@ export class HouseViewer {
         `[vue] préchauffage des shaders interrompu : ${error instanceof Error ? error.message : String(error)}`,
       );
     } finally {
+      if (this.prepareOverlayTimer !== undefined) {
+        clearTimeout(this.prepareOverlayTimer);
+        this.prepareOverlayTimer = undefined;
+      }
       // A scene replaced meanwhile has released its effects: it stays cold.
       if (scene === this.scene && !scene.isDisposed) {
         this.updateCutaway();
@@ -998,6 +1177,19 @@ export class HouseViewer {
       this.requestRender();
       this.onPreparingProgress?.(1);
       this.onPreparing?.(false, first);
+      if (this.modeSwitchHold) {
+        const releaseHold = this.modeSwitchHold;
+        this.modeSwitchHold = undefined;
+        const runPending = this.pendingModeTransition;
+        this.pendingModeTransition = undefined;
+        if (scene === this.scene && !scene.isDisposed && key === this.currentViewKey()) {
+          runPending?.();
+          if (this.engine.getRenderWidth() > 0 && this.engine.getRenderHeight() > 0) {
+            this.scene.render();
+          }
+        }
+        releaseHold();
+      }
     }
   }
 
@@ -1024,6 +1216,7 @@ export class HouseViewer {
   }
 
   captureMouse() {
+    this.finishCameraTransition();
     this.canvas.focus();
     this.cancelCaptureRetry();
     try {
@@ -1135,7 +1328,13 @@ export class HouseViewer {
 
   private stepCameraTransition() {
     if (!this.orbit) return;
-    this.cameraTransition?.step(this.orbit, this.aspectRatio());
+    if (
+      this.cameraTransition?.step(this.orbit, this.aspectRatio()) &&
+      this.mode === 'overview' &&
+      !this.exteriorView
+    ) {
+      this.updateCutaway();
+    }
   }
 
   private cancelCameraTransition() {
@@ -2336,10 +2535,7 @@ export class HouseViewer {
       }
       return;
     }
-    if (
-      this.mode !== 'walk' &&
-      !['ShiftLeft', 'ShiftRight', 'AltLeft', 'AltRight'].includes(event.code)
-    )
+    if (!['ShiftLeft', 'ShiftRight', 'AltLeft', 'AltRight'].includes(event.code))
       this.cancelCameraTransition();
     this.keys.press(event.code);
   }
