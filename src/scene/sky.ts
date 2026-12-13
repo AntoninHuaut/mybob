@@ -67,22 +67,34 @@ export function skyPixels(rows = SKY_ROWS): Uint8Array {
   return data;
 }
 
-/**
- * A full-screen background layer showing the sky, disabled until the viewer
- * turns it on. Belongs to the scene and goes with it.
- */
-export function createSkyLayer(scene: Scene): Layer {
+/** A clamped, filtered 2D RGBA texture from generated pixels; the sky never repeats. */
+function clampTexture(
+  name: string,
+  pixels: Uint8Array,
+  width: number,
+  height: number,
+  scene: Scene,
+): RawTexture {
   const texture = RawTexture.CreateRGBATexture(
-    skyPixels(),
-    1,
-    SKY_ROWS,
+    pixels,
+    width,
+    height,
     scene,
     false,
     false,
     Texture.BILINEAR_SAMPLINGMODE,
   );
-  texture.name = 'sky-gradient';
+  texture.name = name;
   texture.wrapU = texture.wrapV = Texture.CLAMP_ADDRESSMODE;
+  return texture;
+}
+
+/**
+ * A full-screen background layer showing the sky, disabled until the viewer
+ * turns it on. Belongs to the scene and goes with it.
+ */
+export function createSkyLayer(scene: Scene): Layer {
+  const texture = clampTexture('sky-gradient', skyPixels(), 1, SKY_ROWS, scene);
   const layer = new Layer('sky', null, scene, true);
   layer.texture = texture;
   layer.isEnabled = false;
@@ -133,19 +145,14 @@ export function createWalkHorizon(
   groundY: number,
   cutout?: readonly Point2[],
 ): Mesh {
-  const texture = RawTexture.CreateRGBATexture(
+  const texture = clampTexture(
+    'walk-horizon-gradient',
     horizonPixels(),
     HORIZON_SIZE,
     HORIZON_SIZE,
     scene,
-    false,
-    false,
-    Texture.BILINEAR_SAMPLINGMODE,
   );
-  texture.name = 'walk-horizon-gradient';
   texture.hasAlpha = true;
-  texture.wrapU = Texture.CLAMP_ADDRESSMODE;
-  texture.wrapV = Texture.CLAMP_ADDRESSMODE;
   const material = new StandardMaterial('walk-horizon', scene);
   material.diffuseTexture = texture;
   material.useAlphaFromDiffuseTexture = true;
