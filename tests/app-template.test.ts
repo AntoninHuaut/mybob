@@ -124,19 +124,25 @@ test('the collapsed sidebar launcher sits outside the inert drawer with quick ac
   }
 });
 
-test('secondary header utilities sit inside the collapsed header menu while lien stays visible', () => {
+test('secondary header utilities sit inside the collapsed header menu while lien and qualite stay visible', () => {
   const document = render();
   const actions = document.querySelector('.header-actions')!;
   const trigger = document.querySelector('#header-more');
   const menu = document.querySelector('#header-more-menu');
   const copyLink = document.querySelector('#copy-link');
-  assert.ok(trigger && menu && copyLink);
+  const qualityField = document.querySelector('[data-testid="quality-field"]');
+  const quality = document.querySelector('#quality');
+  assert.ok(trigger && menu && copyLink && qualityField && quality);
   assert.ok(actions.contains(copyLink));
+  assert.ok(actions.contains(qualityField));
+  assert.ok(actions.contains(quality));
   assert.equal(menu.contains(copyLink), false);
+  assert.equal(menu.contains(qualityField), false);
+  assert.equal(menu.contains(quality), false);
   assert.equal(menu.hasAttribute('hidden'), true);
   assert.equal(trigger.getAttribute('aria-controls'), 'header-more-menu');
   assert.equal(trigger.getAttribute('aria-expanded'), 'false');
-  for (const id of ['#export-project', '#export-image', '#quality', '#help']) {
+  for (const id of ['#export-project', '#export-image', '#help']) {
     const control = document.querySelector(id);
     assert.ok(control && menu.contains(control), `missing ${id} inside header menu`);
   }
