@@ -32,6 +32,9 @@ const ARROW = 0.2;
 /** How far from the wall's face a bay's sliding arrow runs. */
 const ARROW_CLEARANCE = 0.12;
 const DASH = 0.12;
+export const ARC_DASH = 0.08;
+export const PLAN_POCHE_COLOR = '#26312d';
+export const CUTAWAY_CAP_COLOR = '#adb4aa';
 
 /** An arrowhead at `tip`, its barbs trailing back along the way from `from`. */
 function arrowHead(from: Point2, tip: Point2, size: number): Point2[] {
@@ -146,8 +149,8 @@ export function stairMarker(stair: Stair): { lines: Point2[][]; label: Point2 } 
   };
 }
 
-/** A polyline cut into dashes of `DASH` metres, the pattern running on across its corners. */
-export function dashPolyline(points: Point2[]): Point2[][] {
+/** A polyline cut into dashes of `dashLength` metres, the pattern running on across its corners. */
+export function dashPolyline(points: Point2[], dashLength = DASH): Point2[][] {
   const dashes: Point2[][] = [];
   let current: Point2[] | undefined;
   // Distance travelled within the current dash-and-space period.
@@ -161,16 +164,16 @@ export function dashPolyline(points: Point2[]): Point2[][] {
     ];
     let t = 0;
     while (t < length - 1e-9) {
-      const drawing = phase < DASH;
-      const step = Math.min(length - t, (drawing ? DASH : 2 * DASH) - phase);
+      const drawing = phase < dashLength;
+      const step = Math.min(length - t, (drawing ? dashLength : 2 * dashLength) - phase);
       if (drawing) {
         if (!current) dashes.push((current = [at(t)]));
         current.push(at(t + step));
       }
       t += step;
       phase += step;
-      if (phase >= DASH - 1e-9 && drawing) current = undefined;
-      if (phase >= 2 * DASH - 1e-9) phase = 0;
+      if (phase >= dashLength - 1e-9 && drawing) current = undefined;
+      if (phase >= 2 * dashLength - 1e-9) phase = 0;
     }
   }
   return dashes;
@@ -187,11 +190,17 @@ export function buildPlanOpenings(
   const wallCaps: Mesh[] = [];
   const fullCaps: Mesh[] = [];
   const capSections: { mesh: Mesh; bottom: number; top: number }[] = [];
+  const openingFills: { mesh: Mesh; bottom: number; top: number }[] = [];
   const capMaterial = new StandardMaterial('plan-wall-cut', scene);
   capMaterial.disableLighting = true;
-  capMaterial.emissiveColor = Color3.FromHexString('#adb4aa');
+  capMaterial.emissiveColor = Color3.FromHexString(PLAN_POCHE_COLOR);
   capMaterial.diffuseColor = capMaterial.emissiveColor;
   capMaterial.specularColor = Color3.Black();
+  const openingFillMaterial = new StandardMaterial('plan-opening-fill', scene);
+  openingFillMaterial.disableLighting = true;
+  openingFillMaterial.emissiveColor = Color3.White();
+  openingFillMaterial.diffuseColor = Color3.White();
+  openingFillMaterial.specularColor = Color3.Black();
   for (const wall of level.walls) {
     for (const [index, section] of wallSections(
       wall,
@@ -247,9 +256,18 @@ export function buildPlanOpenings(
     for (const opening of wall.openings ?? []) {
       const symbol = openingSymbol(wall, facingInside(level, wall, opening));
       if (!symbol.length) continue;
-      const lines = symbol.map((line) => line.map(([x, z]) => new Vector3(x, 0, z)));
+      // Door swing arcs read crisply as dashed curves while pure openingSymbol geometry stays intact.
+      const drawn =
+        opening.kind === 'door'
+          ? symbol.flatMap((line, lineIndex) =>
+              lineIndex === 1 || (opening.leaves === 2 && lineIndex === 3)
+                ? dashPolyline(line, ARC_DASH)
+                : [line],
+            )
+          : symbol;
+      const lines = drawn.map((line) => line.map(([x, z]) => new Vector3(x, 0, z)));
       const mesh = CreateLineSystem(`plan-opening:${opening.id}`, { lines }, scene);
-      mesh.color = Color3.FromHexString('#0e7490');
+      mesh.color = Color3.FromHexString('#26312d');
       mesh.isPickable = false;
       mesh.checkCollisions = false;
       mesh.metadata = {
@@ -260,6 +278,23 @@ export function buildPlanOpenings(
       };
       mesh.setEnabled(false);
       meshes.push(mesh);
+      if (opening.kind === 'window' || opening.kind === 'sliding') {
+        const fill = CreateBox(
+          `plan-opening-fill:${opening.id}`,
+          { width: opening.width, height: CAP_THICKNESS, depth: wall.thickness },
+          scene,
+        );
+        const [ox, oz] = alongWall(wall, opening.offset + opening.width / 2);
+        fill.position.set(ox, level.elevation, oz);
+        fill.rotation.y = -Math.atan2(wall.end[1] - wall.start[1], wall.end[0] - wall.start[0]);
+        fill.material = openingFillMaterial;
+        fill.isPickable = false;
+        fill.checkCollisions = false;
+        fill.metadata = { kind: 'plan-opening-fill', id: opening.id, wallId: wall.id };
+        fill.setEnabled(false);
+        const bottom = opening.sill ?? (opening.kind === 'window' ? 0.9 : 0);
+        openingFills.push({ mesh: fill, bottom, top: bottom + opening.height });
+      }
     }
   }
   for (const stair of level.stairs ?? []) {
@@ -276,7 +311,7 @@ export function buildPlanOpenings(
   }
   // Under sloping ceilings, a dashed line marks where the ceiling crosses 1.80 m.
   for (const room of level.rooms) {
-    const dashes = headroom(level, room).lines.flatMap(dashPolyline);
+    const dashes = headroom(level, room).lines.flatMap((line) => dashPolyline(line));
     if (!dashes.length) continue;
     const lines = dashes.map((line) => line.map(([x, z]) => new Vector3(x, 0, z)));
     const mesh = CreateLineSystem(`plan-headroom:${room.id}`, { lines }, scene);
@@ -298,7 +333,7 @@ export function buildPlanOpenings(
       [b, d],
     ].map((line) => line.map(([x, z]) => new Vector3(x, 0, z)));
     const mesh = CreateLineSystem(`plan-hatch:${index}`, { lines }, scene);
-    mesh.color = Color3.FromHexString('#1f3a2b');
+    mesh.color = Color3.FromHexString('#26312d');
     mesh.isPickable = false;
     mesh.checkCollisions = false;
     mesh.metadata = { kind: 'plan-hatch', index };
@@ -311,7 +346,7 @@ export function buildPlanOpenings(
       line.map(([x, z]) => new Vector3(x, 0, z)),
     );
     const mesh = CreateLineSystem(`plan-boundary:${boundary.id}`, { lines }, scene);
-    mesh.color = Color3.FromHexString('#1f3a2b');
+    mesh.color = Color3.FromHexString('#475569');
     mesh.isPickable = false;
     mesh.checkCollisions = false;
     mesh.metadata = { kind: 'plan-boundary', id: boundary.id };
@@ -325,9 +360,13 @@ export function buildPlanOpenings(
       const height = Number.isFinite(cutHeight)
         ? Math.max(0.1, Math.min(level.ceilingHeight, cutHeight))
         : 1.2;
+      const planStyle = options.markers !== false;
+      const capColor = Color3.FromHexString(planStyle ? PLAN_POCHE_COLOR : CUTAWAY_CAP_COLOR);
+      capMaterial.emissiveColor = capColor;
+      capMaterial.diffuseColor = capColor;
       for (const mesh of meshes) {
         mesh.position.y = level.elevation + height - 0.012;
-        mesh.setEnabled(enabled && options.markers !== false);
+        mesh.setEnabled(enabled && planStyle);
       }
       const continuous = options.continuous === true;
       for (const { mesh, bottom, top } of capSections) {
@@ -340,6 +379,10 @@ export function buildPlanOpenings(
             (!options.wallIds || options.wallIds.has(mesh.metadata.wallId)),
         );
       }
+      for (const { mesh, bottom, top } of openingFills) {
+        mesh.position.y = level.elevation + height - CAP_TOP_INSET - CAP_THICKNESS / 2;
+        mesh.setEnabled(enabled && planStyle && !continuous && bottom <= height && height < top);
+      }
       for (const mesh of fullCaps) {
         mesh.position.y = level.elevation + height - CAP_TOP_INSET - CAP_THICKNESS / 2;
         mesh.setEnabled(
@@ -350,7 +393,9 @@ export function buildPlanOpenings(
     dispose() {
       for (const mesh of meshes) mesh.dispose(false, true);
       for (const mesh of wallCaps) mesh.dispose();
+      for (const { mesh } of openingFills) mesh.dispose();
       capMaterial.dispose();
+      openingFillMaterial.dispose();
     },
   };
 }

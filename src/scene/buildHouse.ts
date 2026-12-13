@@ -9,10 +9,19 @@ import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { PointLight } from '@babylonjs/core/Lights/pointLight';
 import type { Material } from '@babylonjs/core/Materials/material';
+import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import type { Scene } from '@babylonjs/core/scene';
 import type { ShadowGenerator } from '@babylonjs/core/Lights/Shadows/shadowGenerator';
 import earcut from 'earcut';
-import type { HouseProject, Level, Opening, Point2, Stair, Wall } from '../model/types';
+import type {
+  HouseProject,
+  Level,
+  Opening,
+  Point2,
+  RoomFloorFinish,
+  Stair,
+  Wall,
+} from '../model/types';
 import {
   alongWall,
   facingInside,
@@ -65,6 +74,17 @@ export const GARAGE_PANELS = 5;
 /** Track radius of the quarter-turn the curtain follows at the lintel. */
 export const GARAGE_TRACK_RADIUS = 0.12;
 
+export const PLAN_PAPER_FLOOR = '#f7f6f2';
+export const PLAN_GARAGE_FLOOR = '#eceee9';
+export const PLAN_FLOOR_FINISH_BLEND = 0.38;
+
+/** Clean drafting-paper floor tone in Plan; custom room finishes show as a softened tint. */
+export function planFloorColor(finish?: RoomFloorFinish, garage = false): Color3 {
+  const base = Color3.FromHexString(garage ? PLAN_GARAGE_FLOOR : PLAN_PAPER_FLOOR);
+  if (!finish) return base;
+  return Color3.Lerp(base, Color3.FromHexString(finish.color), PLAN_FLOOR_FINISH_BLEND);
+}
+
 export interface DoorInstance {
   id: string;
   exterior: boolean;
@@ -99,6 +119,8 @@ export interface HouseScene {
   /** Each wall's local frame and solid pieces, kept so the paint can be rebuilt. */
   wallNodes: Map<string, TransformNode>;
   wallPieces: Map<string, WallPiece[]>;
+  /** Switches room floors between architectural drafting paper in Plan and 3D PBR materials. */
+  setPlanStyle: (enabled: boolean) => void;
 }
 
 /**
@@ -478,6 +500,12 @@ export function buildHouse(
   const flueHoles = project ? flueFloorVoids(project, level) : [];
   const flueHolesIn = (room: (typeof separateFloorRooms)[number]) =>
     flueHoles.filter((hole) => polygonInsidePolygon(hole, room.polygon));
+  const floorSurfaces: {
+    mesh: Mesh;
+    normalMaterial: Material;
+    finish?: RoomFloorFinish;
+    garage?: boolean;
+  }[] = [];
   const floor = polygonMesh('finished-floor', level.outline, 0, scene, [
     ...separateFloorRooms.map((room) =>
       extendThroughDoorways(room.polygon, doorwaysByRoom.get(room.id) ?? [], 0.002),
@@ -489,6 +517,7 @@ export function buildHouse(
   ]);
   floor.parent = root;
   floor.material = materials.wood;
+  floorSurfaces.push({ mesh: floor, normalMaterial: materials.wood });
   floor.receiveShadows = true;
   floor.checkCollisions = true;
   floor.metadata = { kind: 'floor' };
@@ -541,6 +570,12 @@ export function buildHouse(
         : room.kind === 'garage'
           ? materials.concrete
           : materials.wood;
+      floorSurfaces.push({
+        mesh: surface,
+        normalMaterial: surface.material,
+        finish: room.floorFinish,
+        garage: room.kind === 'garage',
+      });
       surface.receiveShadows = true;
       surface.checkCollisions = true;
       surface.metadata = { kind: 'floor' };
@@ -1269,6 +1304,31 @@ export function buildHouse(
   const paint = buildWallPaint(level, scene, materials, wallNodes, wallPieces);
   // A stacked level must not replace the displayed level's light assignment.
   if (fixtureLights) new FixtureLights(scene, pointLights, doors).refresh();
+  const planFloorMaterials = new Map<string, StandardMaterial>();
+  const setPlanStyle = (enabled: boolean) => {
+    for (const entry of floorSurfaces) {
+      if (entry.mesh.isDisposed()) continue;
+      if (!enabled) {
+        entry.mesh.material = entry.normalMaterial;
+        continue;
+      }
+      const key = entry.finish ? `finish:${entry.finish.color}` : entry.garage ? 'garage' : 'paper';
+      let material = planFloorMaterials.get(key);
+      if (!material) {
+        material = new StandardMaterial(`plan-floor:${key}`, scene);
+        material.disableLighting = true;
+        material.emissiveColor = planFloorColor(entry.finish, entry.garage);
+        material.diffuseColor = material.emissiveColor;
+        material.specularColor = Color3.Black();
+        planFloorMaterials.set(key, material);
+      }
+      entry.mesh.material = material;
+    }
+  };
+  root.onDisposeObservable.add(() => {
+    for (const material of planFloorMaterials.values()) material.dispose();
+    planFloorMaterials.clear();
+  });
   return {
     root,
     ceiling,
@@ -1280,6 +1340,7 @@ export function buildHouse(
     paint,
     wallNodes,
     wallPieces,
+    setPlanStyle,
   };
 }
 

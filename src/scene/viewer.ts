@@ -884,6 +884,7 @@ export class HouseViewer {
       );
     }
     this.dimensions.forEach((mesh) => mesh.setEnabled(this.dimensionOn && mode !== 'walk'));
+    this.house?.setPlanStyle?.(mode === 'plan');
     this.updateSection();
     this.updateCutaway();
     if (this.exteriorView && this.exteriorFrame) {
@@ -1792,6 +1793,12 @@ export class HouseViewer {
    */
   private updateSky() {
     this.walkHorizon?.setEnabled(this.mode === 'walk');
+    if (this.scene) {
+      this.scene.clearColor =
+        this.mode === 'plan'
+          ? new Color4(0.957, 0.957, 0.941, 0)
+          : new Color4(0.918, 0.925, 0.906, 0);
+    }
     if (!this.sky) return;
     this.sky.isEnabled = this.mode !== 'plan' && !this.immersive;
     const gain = this.mode === 'walk' ? WALK_SKY_GAIN : 1;
