@@ -46,7 +46,7 @@ The hint is the plan's only guidance layer: it says what a click, a drag or a ke
 
 ## Modifier l’extérieur
 
-The exterior bar follows « Modifier le plan »: one tool at a time (Sélection, Terrain, Surfaces, Limites; V/T/G/L, since ZQSD pan the plan), the same hint line and notices, the same side panel and the same history, so Annuler undoes plan and exterior edits in the order they were made. Only one of the two bars is open at a time. Plan does not render the terrain, so the bar draws the plot, surfaces and limits over the canvas while it is open. A house without a plot opens the bar on Terrain. Surfaces and Limites show their types inline in the bar, and stay armed to draw several in a row. The plot's panel holds the house's façade and roof colours: they are exterior finishes, beside the plot.
+The exterior bar follows « Modifier le plan »: one tool at a time (Sélection, Terrain, Surfaces, Limites; V/T/G/L, since ZQSD pan the plan), the same hint line and notices, the same side panel and the same history, so Annuler undoes plan and exterior edits in the order they were made. Only one of the two bars is open at a time. Plan does not render the terrain, so the bar draws the plot, surfaces and limits over the canvas while it is open. A house without a plot opens the bar on Terrain. Surfaces and Limites show their types in the same options row under the bar as « Modifier le plan », and stay armed to draw several in a row. The plot's panel holds the house's façade and roof colours: they are exterior finishes, beside the plot.
 
 ## Cutaway and lighting
 

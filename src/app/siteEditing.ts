@@ -23,6 +23,7 @@ import { GRID_STEPS_PER_METRE } from '../model/wallDraft';
 import type { PlanPointerKind } from '../scene/viewer';
 import { area, centimetres, escapeHtml } from '../ui/format';
 import { siteToolForKey, type SiteHintState, type SiteTool } from '../ui/planHint';
+import { showToolOptions } from '../ui/planToolOptions';
 import { SiteInspector } from '../ui/siteInspector';
 import { activeButton, el, toast } from './dom';
 import { findProject, isImported, promptDuplicateDemo } from './projectLibrary';
@@ -68,6 +69,7 @@ let drag: { index: number; to?: Point2 } | undefined;
 let inspector: SiteInspector | undefined;
 
 export const siteEditOpen = () => open;
+export const siteTool = () => tool;
 const live = () => open && !!editableProject() && !app.viewer.measureMode;
 
 export function toggleSiteEdit() {
@@ -433,12 +435,9 @@ export function syncSiteEdit() {
   }
   for (const name of ['select', 'plot', 'surface', 'boundary'] as const)
     activeButton(`#site-${name}`, tool === name);
-  el('#surface-options').hidden = tool !== 'surface';
-  el('#boundary-options').hidden = tool !== 'boundary';
-  for (const button of el('#site-edit-bar').querySelectorAll<HTMLButtonElement>('[data-surface]'))
-    button.setAttribute('aria-pressed', String(button.dataset.surface === surfaceKind));
-  for (const button of el('#site-edit-bar').querySelectorAll<HTMLButtonElement>('[data-boundary]'))
-    button.setAttribute('aria-pressed', String(button.dataset.boundary === boundaryType));
+  if (on) {
+    showToolOptions(document, { bar: 'site', tool, surfaceKind, boundaryType });
+  }
   for (const name of ['surface', 'boundary'])
     el<HTMLButtonElement>(`#site-${name}`).disabled = !project?.site;
   if (project) {

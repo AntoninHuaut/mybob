@@ -58,16 +58,14 @@ test('a compact bar moves each label to title and aria-label, a wide one restore
   assert.equal(undo.getAttribute('aria-label'), 'Annuler la modification du plan');
 });
 
-test('an inline option of a compact bar shows a shorter word and keeps its full name', () => {
+test('the exterior bar keeps options in the shared options row with full labels', () => {
   const document = render();
   const bar = document.querySelector<HTMLElement>('#site-edit-bar')!;
-  const fence = bar.querySelector<HTMLButtonElement>('[data-boundary="fence"]')!;
-  setEditBarCompact(bar, true);
-  assert.equal(fence.getAttribute('aria-label'), 'Clôture grillage');
-  assert.equal(fence.title, 'Clôture grillage');
-  assert.equal(fence.querySelector('.plan-edit-short')?.textContent, 'Grillage');
-  setEditBarCompact(bar, false);
-  assert.equal(fence.hasAttribute('title'), false);
+  const row = document.querySelector<HTMLElement>('#plan-tool-options')!;
+  assert.equal(bar.querySelector('.plan-edit-options'), null);
+  const fence = row.querySelector<HTMLButtonElement>('[data-boundary="fence"]')!;
+  assert.equal(fence.textContent?.trim(), 'Clôture grillage');
+  assert.equal(row.querySelector('.plan-edit-short'), null);
 });
 
 test('the plan options row is never fitted: it keeps its text labels', () => {

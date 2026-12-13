@@ -38,12 +38,19 @@ function visibleOptions(document: Document) {
     .map((button) => button.textContent!.trim());
 }
 
-test('the options row sits right under the plan bar, outside it', () => {
+test('the options row sits right under both edit bars, outside them', () => {
   const document = render();
-  const bar = document.querySelector('#plan-edit-bar')!;
+  const planBar = document.querySelector('#plan-edit-bar')!;
+  const siteBar = document.querySelector('#site-edit-bar')!;
   const row = document.querySelector('#plan-tool-options')!;
-  assert.equal(bar.nextElementSibling, row);
-  assert.equal(bar.querySelector('.plan-edit-options'), null, 'no option inside the first row');
+  assert.equal(planBar.nextElementSibling, siteBar);
+  assert.equal(siteBar.nextElementSibling, row);
+  assert.equal(planBar.querySelector('.plan-edit-options'), null, 'no option inside the plan bar');
+  assert.equal(
+    siteBar.querySelector('.plan-edit-options'),
+    null,
+    'no option inside the exterior bar',
+  );
 });
 
 // « Niveau » opens its panel on Sélection: it has no tool of its own, so no row either.
@@ -125,15 +132,59 @@ test('the reserve measures the tallest group, wrapped, and leaves the row as it 
   assert.deepEqual(visibleOptions(document), ['Droit', 'Quart tournant', 'Trémie seule']);
 });
 
+test('Exterior Surfaces and Limites use the same shared options row with pressed states', () => {
+  const document = render();
+  const row = document.querySelector<HTMLElement>('#plan-tool-options')!;
+  for (const tool of ['select', 'plot'] as const) {
+    row.hidden = false;
+    showToolOptions(document, { bar: 'site', tool, surfaceKind: 'gravel', boundaryType: 'hedge' });
+    assert.equal(row.hidden, true, tool);
+  }
+  showToolOptions(document, {
+    bar: 'site',
+    tool: 'surface',
+    surfaceKind: 'terrace',
+    boundaryType: 'hedge',
+  });
+  assert.deepEqual(visibleOptions(document), ['Gravier', 'Allée', 'Terrasse', 'Pelouse']);
+  assert.equal(
+    document.querySelector('[data-surface="terrace"]')?.getAttribute('aria-pressed'),
+    'true',
+  );
+  showToolOptions(document, {
+    bar: 'site',
+    tool: 'boundary',
+    surfaceKind: 'gravel',
+    boundaryType: 'fence',
+  });
+  assert.deepEqual(visibleOptions(document), [
+    'Haie',
+    'Clôture grillage',
+    'Clôture à lames',
+    'Mur',
+    'Portail',
+    'Portail à lames',
+  ]);
+  assert.equal(
+    document.querySelector('[data-boundary="fence"]')?.getAttribute('aria-pressed'),
+    'true',
+  );
+  // Switching back to a plan tool hides exterior options and restores plan choices.
+  showToolOptions(document, { ...BASE, tool: 'stair' });
+  assert.deepEqual(visibleOptions(document), ['Droit', 'Quart tournant', 'Trémie seule']);
+});
+
 test('plan tool options hug their content and center under the active tool button clamped to the bar', () => {
   const document = render();
   const stack = document.querySelector<HTMLElement>('.plan-edit-stack')!;
   const bar = document.querySelector<HTMLElement>('#plan-edit-bar')!;
+  const siteBar = document.querySelector<HTMLElement>('#site-edit-bar')!;
   const row = document.querySelector<HTMLElement>('#plan-tool-options')!;
   const group = document.querySelector<HTMLElement>('#stair-options')!;
   const stair = document.querySelector<HTMLElement>('#place-stair')!;
   const wall = document.querySelector<HTMLElement>('#wall-tool')!;
   const roof = document.querySelector<HTMLElement>('#roof-tool')!;
+  const siteSurface = document.querySelector<HTMLElement>('#site-surface')!;
 
   assert.equal(row.classList.contains('self-stretch'), false);
   assert.equal(row.classList.contains('w-fit'), true);
@@ -142,34 +193,49 @@ test('plan tool options hug their content and center under the active tool butto
   bar.hidden = false;
   stack.getBoundingClientRect = () => ({ left: 400, right: 1280, width: 880 }) as DOMRect;
   bar.getBoundingClientRect = () => ({ left: 400, right: 1280, width: 880 }) as DOMRect;
+  siteBar.getBoundingClientRect = () => ({ left: 800, right: 1280, width: 480 }) as DOMRect;
 
   let rowWidth = 310;
   row.getBoundingClientRect = () => ({ width: rowWidth }) as DOMRect;
   stair.getBoundingClientRect = () => ({ left: 820, right: 920, width: 100 }) as DOMRect;
   wall.getBoundingClientRect = () => ({ left: 490, right: 570, width: 80 }) as DOMRect;
   roof.getBoundingClientRect = () => ({ left: 1200, right: 1280, width: 80 }) as DOMRect;
+  siteSurface.getBoundingClientRect = () => ({ left: 970, right: 1070, width: 100 }) as DOMRect;
 
   showToolOptions(document, { ...BASE, tool: 'stair' });
-  alignToolOptions(document, 'stair');
+  alignToolOptions(document, { bar: 'plan', tool: 'stair' });
   assert.equal(row.style.marginRight, '255px');
 
   // Clamp to the left edge of the main edit bar without overflowing.
   rowWidth = 580;
   showToolOptions(document, { ...BASE, tool: 'wall' });
-  alignToolOptions(document, 'wall');
+  alignToolOptions(document, { bar: 'plan', tool: 'wall' });
   assert.equal(row.style.marginRight, '300px');
 
   // Clamp to the right edge (0px clears inline marginRight).
   rowWidth = 260;
   showToolOptions(document, { ...BASE, tool: 'roof' });
-  alignToolOptions(document, 'roof');
+  alignToolOptions(document, { bar: 'plan', tool: 'roof' });
   assert.equal(row.style.marginRight, '');
 
   // Tools without options hide the row and clear any prior offset.
   showToolOptions(document, { ...BASE, tool: 'stair' });
-  alignToolOptions(document, 'stair');
+  alignToolOptions(document, { bar: 'plan', tool: 'stair' });
   assert.equal(row.style.marginRight, '280px');
   showToolOptions(document, { ...BASE, tool: 'select' });
-  alignToolOptions(document, 'select');
+  alignToolOptions(document, { bar: 'plan', tool: 'select' });
   assert.equal(row.style.marginRight, '');
+
+  // Exterior bar centers its shared options row under #site-surface too.
+  bar.hidden = true;
+  siteBar.hidden = false;
+  rowWidth = 260;
+  showToolOptions(document, {
+    bar: 'site',
+    tool: 'surface',
+    surfaceKind: 'gravel',
+    boundaryType: 'hedge',
+  });
+  alignToolOptions(document, { bar: 'site', tool: 'surface' });
+  assert.equal(row.style.marginRight, '130px');
 });

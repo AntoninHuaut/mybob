@@ -72,11 +72,32 @@ test('« Modifier l’extérieur » draws a plot, gravel, a hedge and a gate, th
 
   await page.locator('#site-surface').click();
   await expect(page.locator('[data-surface=gravel]')).toHaveAttribute('aria-pressed', 'true');
+  const siteBar = page.locator('#site-edit-bar');
+  const optionsRow = page.locator('#plan-tool-options');
+  await expect(siteBar.locator('.plan-edit-options')).toHaveCount(0);
+  await expect(optionsRow).toBeVisible();
+  const siteBarBefore = (await siteBar.boundingBox())!;
+  const surfaceBtnBox = (await page.locator('#site-surface').boundingBox())!;
+  const surfaceRowBox = (await optionsRow.boundingBox())!;
+  expect(surfaceRowBox.y).toBeGreaterThanOrEqual(siteBarBefore.y + siteBarBefore.height - 1);
+  expect(surfaceRowBox.width).toBeLessThan(siteBarBefore.width);
+  expect(surfaceRowBox.x).toBeGreaterThanOrEqual(siteBarBefore.x - 1);
+  expect(surfaceRowBox.x + surfaceRowBox.width).toBeLessThanOrEqual(
+    siteBarBefore.x + siteBarBefore.width + 1,
+  );
+  expect(
+    Math.abs(
+      surfaceRowBox.x + surfaceRowBox.width / 2 - (surfaceBtnBox.x + surfaceBtnBox.width / 2),
+    ),
+  ).toBeLessThanOrEqual(4);
   for (const p of gravel) await clickPlan(page, p);
   await clickPlan(page, gravel[0]);
   await expect(inspector.getByRole('heading', { level: 2 })).toHaveText('Gravier');
 
   await page.locator('#site-boundary').click();
+  await expect(page.locator('#boundary-options')).toBeVisible();
+  const siteBarAfter = (await siteBar.boundingBox())!;
+  expect(Math.abs(siteBarAfter.width - siteBarBefore.width)).toBeLessThanOrEqual(1);
   for (const p of hedge) await clickPlan(page, p);
   await page.keyboard.press('Enter');
   await expect(inspector.getByRole('heading', { level: 2 })).toHaveText('Haie');

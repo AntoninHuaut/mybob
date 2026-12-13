@@ -1,22 +1,9 @@
 /**
  * Edit bars (« Modifier le plan », « Modifier l’extérieur ») keep one row of tools. When their
  * labels do not fit the room the bar actually has, every tool shows its icon and key chip
- * only, inline options show a shorter word, and the full label moves to `title` and
- * `aria-label`. The plan bar's options row (`ui/planToolOptions.ts`) is not fitted: it keeps
- * its text labels.
+ * only, and the full label moves to `title` and `aria-label`. The shared options row
+ * (`ui/planToolOptions.ts`) is not fitted: it keeps its text labels.
  */
-
-/** Shorter words an option shows in a compact bar; its tool already says the rest. */
-const SHORT_OPTION_LABELS: Record<string, string> = {
-  'Clôture grillage': 'Grillage',
-  'Clôture à lames': 'Lames',
-};
-
-/** Label markup of an edit-bar button: the full label, and the shorter word if there is one. */
-export function editLabel(label: string): string {
-  const short = SHORT_OPTION_LABELS[label];
-  return `<span class="plan-edit-label">${label}</span>${short ? `<span class="plan-edit-short" aria-hidden="true">${short}</span>` : ''}`;
-}
 
 function restore(button: HTMLElement, name: 'title' | 'aria-label', value: string) {
   if (value) button.setAttribute(name, value);

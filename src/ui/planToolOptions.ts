@@ -1,16 +1,20 @@
 /**
- * « Modifier le plan » keeps one rule: a tool's choices live in a second row under the bar
- * (`#plan-tool-options`), the side panel only shows the selected object. The row keeps its
- * text labels when the first row turns to icons (`ui/editBarFit.ts`), and wraps if it must.
+ * « Modifier le plan » and « Modifier l’extérieur » share one rule: a tool's choices live in a
+ * second row under the bar (`#plan-tool-options`), the side panel only shows the selected
+ * object. The row keeps its text labels when the first row turns to icons (`ui/editBarFit.ts`),
+ * hugs its visible choices, and wraps if it must.
  */
 import { OPENING_CATALOGUE, OPENING_TYPES, type OpeningType } from '../model/openingCatalogue';
+import { BOUNDARY_TYPES, SURFACE_KINDS, type BoundaryType } from '../model/siteEdit';
 import type { StairTool } from '../model/stairEdit';
-import type { PlanTool } from './planHint';
+import type { SiteSurfaceKind } from '../model/types';
+import type { PlanTool, SiteTool } from './planHint';
 
 /** What a click on a roof slope places under « Toit ». */
 export type RoofPlace = 'window' | 'dormer';
 
-export interface ToolOptionsState {
+export interface PlanToolOptionsState {
+  bar?: 'plan';
   tool: PlanTool;
   openingType: OpeningType | undefined;
   stairShape: StairTool;
@@ -18,6 +22,17 @@ export interface ToolOptionsState {
   /** The roof choices wait for a roof: until then a click on the plan places nothing. */
   roofExists: boolean;
 }
+
+export interface SiteToolOptionsState {
+  bar: 'site';
+  tool: SiteTool;
+  surfaceKind: SiteSurfaceKind;
+  boundaryType: BoundaryType;
+}
+
+export type ToolOptionsState = PlanToolOptionsState | SiteToolOptionsState;
+
+export type ActiveToolTarget = { bar: 'plan'; tool: PlanTool } | { bar: 'site'; tool: SiteTool };
 
 const STAIR_SHAPES: [StairTool, string][] = [
   ['straight', 'Droit'],
@@ -72,17 +87,38 @@ export function toolOptionsHtml(): string {
     ([place, label]) =>
       `<button type="button" data-roof-place="${place}" aria-pressed="false">${label}</button>`,
   ).join('');
+  const surfaces = Object.entries(SURFACE_KINDS)
+    .map(
+      ([kind, label]) =>
+        `<button type="button" data-surface="${kind}" aria-pressed="false">${label}</button>`,
+    )
+    .join('');
+  const boundaries = Object.entries(BOUNDARY_TYPES)
+    .map(
+      ([type, { label }]) =>
+        `<button type="button" data-boundary="${type}" aria-pressed="false">${label}</button>`,
+    )
+    .join('');
   return (
     `<div id="plan-tool-options" class="${toolOptionsRowClass}" role="toolbar" aria-label="Options de l’outil" hidden>` +
     `<span id="wall-options" class="${toolOptionsGroupClass}" hidden>${walls}<label class="${toolOptionsLabelClass}">Épaisseur <span class="${toolOptionsUnitClass}"><input id="wall-thickness" class="input" type="number" min="1" max="100" step="1" value="20"><span>cm</span></span></label><button type="button" id="wall-grid" aria-pressed="true" title="Aimanter les angles à une grille de 5 cm">Grille 5 cm</button></span>` +
     `<span id="opening-options" class="${toolOptionsGroupClass}" hidden>${choices('Type d’ouverture', openings)}</span>` +
     `<span id="stair-options" class="${toolOptionsGroupClass}" hidden><span class="${toolOptionsLeadClass}">Forme :</span>${choices('Forme de l’escalier', stairs)}</span>` +
     `<span id="roof-options" class="${toolOptionsGroupClass}" hidden><span class="${toolOptionsLeadClass}">Un clic sur un pan place :</span>${choices('Un clic sur un pan place', roofs)}</span>` +
+    `<span id="surface-options" class="${toolOptionsGroupClass}" hidden>${choices('Type de surface', surfaces)}</span>` +
+    `<span id="boundary-options" class="${toolOptionsGroupClass}" hidden>${choices('Type de limite', boundaries)}</span>` +
     `</div>`
   );
 }
 
-const GROUPS = ['wall-options', 'opening-options', 'stair-options', 'roof-options'];
+const GROUPS = [
+  'wall-options',
+  'opening-options',
+  'stair-options',
+  'roof-options',
+  'surface-options',
+  'boundary-options',
+];
 
 /**
  * Height of the tallest group as the row would show it, in pixels: each is shown alone and
@@ -116,7 +152,7 @@ export function tallestToolOptions(root: ParentNode): number {
   return tallest;
 }
 
-const TOOL_BUTTON_IDS: Partial<Record<PlanTool, string>> = {
+const PLAN_TOOL_BUTTONS: Partial<Record<PlanTool, string>> = {
   wall: '#wall-tool',
   door: '#place-door',
   window: '#place-window',
@@ -124,14 +160,22 @@ const TOOL_BUTTON_IDS: Partial<Record<PlanTool, string>> = {
   roof: '#roof-tool',
 };
 
+const SITE_TOOL_BUTTONS: Partial<Record<SiteTool, string>> = {
+  surface: '#site-surface',
+  boundary: '#site-boundary',
+};
+
 /** Centers the tool-options pill horizontally under the active tool button, clamped to the stack and bar edges. */
-export function alignToolOptions(root: ParentNode, tool: PlanTool): void {
+export function alignToolOptions(root: ParentNode, target: ActiveToolTarget): void {
   const row = root.querySelector<HTMLElement>('#plan-tool-options');
   if (!row) return;
   row.style.marginRight = '';
-  const bar = root.querySelector<HTMLElement>('#plan-edit-bar');
+  const bar = root.querySelector<HTMLElement>(
+    target.bar === 'site' ? '#site-edit-bar' : '#plan-edit-bar',
+  );
   const stack = root.querySelector<HTMLElement>('.plan-edit-stack');
-  const buttonId = TOOL_BUTTON_IDS[tool];
+  const buttonId =
+    target.bar === 'site' ? SITE_TOOL_BUTTONS[target.tool] : PLAN_TOOL_BUTTONS[target.tool];
   const button = buttonId ? root.querySelector<HTMLElement>(buttonId) : null;
   if (row.hidden || !bar || bar.hidden || !stack || !button) return;
   const stackRect = stack.getBoundingClientRect();
@@ -153,21 +197,39 @@ const pressed = (button: Element, on: boolean) => button.setAttribute('aria-pres
 
 /** Shows the active tool's group, or hides the row for a tool with nothing to choose. */
 export function showToolOptions(root: ParentNode, state: ToolOptionsState) {
-  const { tool } = state;
   const group = (id: string) => root.querySelector<HTMLElement>(`#${id}`)!;
-  const groups: Record<string, boolean> = {
-    'wall-options': tool === 'wall',
-    'opening-options': tool === 'door' || tool === 'window',
-    'stair-options': tool === 'stair',
-    'roof-options': tool === 'roof',
-  };
+  const groups: Record<string, boolean> =
+    state.bar === 'site'
+      ? {
+          'wall-options': false,
+          'opening-options': false,
+          'stair-options': false,
+          'roof-options': false,
+          'surface-options': state.tool === 'surface',
+          'boundary-options': state.tool === 'boundary',
+        }
+      : {
+          'wall-options': state.tool === 'wall',
+          'opening-options': state.tool === 'door' || state.tool === 'window',
+          'stair-options': state.tool === 'stair',
+          'roof-options': state.tool === 'roof',
+          'surface-options': false,
+          'boundary-options': false,
+        };
   for (const [id, shown] of Object.entries(groups))
     if (group(id).hidden === shown) group(id).hidden = !shown;
   const row = group('plan-tool-options');
   const any = Object.values(groups).some(Boolean);
   if (row.hidden === any) row.hidden = !any;
+  if (state.bar === 'site') {
+    for (const button of root.querySelectorAll<HTMLButtonElement>('[data-surface]'))
+      pressed(button, button.dataset.surface === state.surfaceKind);
+    for (const button of root.querySelectorAll<HTMLButtonElement>('[data-boundary]'))
+      pressed(button, button.dataset.boundary === state.boundaryType);
+    return;
+  }
   for (const button of root.querySelectorAll<HTMLButtonElement>('[data-opening-type]')) {
-    button.hidden = button.dataset.family !== tool;
+    button.hidden = button.dataset.family !== state.tool;
     pressed(button, button.dataset.openingType === state.openingType);
   }
   for (const button of root.querySelectorAll<HTMLButtonElement>('[data-stair-shape]'))

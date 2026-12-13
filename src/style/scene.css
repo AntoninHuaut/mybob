@@ -571,33 +571,14 @@ polyline.site-selection {
 .plan-edit-label {
   white-space: nowrap;
 }
-.plan-edit-short {
-  display: none;
-  white-space: nowrap;
-}
-/* Labels do not fit (`ui/editBarFit.ts`): icon and key chip, shorter option words. */
+/* Labels do not fit (`ui/editBarFit.ts`): keep only icon and key chip on tool buttons. */
 .plan-edit-bar.compact > button {
   gap: 3px;
   min-width: 36px;
   padding: 6px 4px;
 }
-.plan-edit-bar.compact > button > .plan-edit-label,
-.plan-edit-bar.compact button:has(.plan-edit-short) > .plan-edit-label {
+.plan-edit-bar.compact > button > .plan-edit-label {
   display: none;
-}
-.plan-edit-bar.compact .plan-edit-short {
-  display: inline;
-}
-.plan-edit-bar.compact .plan-edit-options button {
-  padding: 6px 5px;
-}
-/* The field keeps its name for assistive technology. */
-.plan-edit-bar.compact label > .plan-edit-label {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
 }
 .walking #scene {
   cursor: crosshair;
