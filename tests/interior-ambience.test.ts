@@ -20,6 +20,7 @@ import {
   createInteriorEnvironment,
   createInteriorOcclusion,
   faceDirection,
+  interiorDiffuseRadiance,
   interiorRadiance,
   toHalfFloat,
   INTERIOR_BLOOM_WEIGHT,
@@ -92,6 +93,45 @@ test('the generated environment lights every wall, not only the ceiling and floo
     up[0] > down[0],
     'the ceiling bounce must stay brighter than the floor bounce so the room reads top-to-bottom',
   );
+});
+
+test('diffuse interior bounce lights all four wall orientations equally without specular hotspots', () => {
+  const polynomial = bouncePolynomial(bounceFaces(interiorDiffuseRadiance));
+  const h = polynomial.preScaledHarmonics;
+  const harmonicIrradiance = ([x, y, z]: [number, number, number]) =>
+    (['x', 'y', 'z'] as const).map(
+      (c) =>
+        h.l00[c] +
+        h.l1_1[c] * y +
+        h.l10[c] * z +
+        h.l11[c] * x +
+        h.l2_2[c] * x * y +
+        h.l2_1[c] * y * z +
+        h.l20[c] * (3 * z * z - 1) +
+        h.l21[c] * x * z +
+        h.l22[c] * (x * x - y * y),
+    );
+  const walls: [string, [number, number, number]][] = [
+    ['+X', [1, 0, 0]],
+    ['-X', [-1, 0, 0]],
+    ['+Z', [0, 0, 1]],
+    ['-Z', [0, 0, -1]],
+  ];
+  const reference = harmonicIrradiance(walls[0][1]);
+  for (const [name, normal] of walls) {
+    const value = harmonicIrradiance(normal);
+    for (let c = 0; c < 3; c++) {
+      assert.ok(
+        Math.abs(value[c] - reference[c]) < 0.01,
+        `wall ${name} must match ${walls[0][0]} diffuse irradiance, got ${value[c]} vs ${reference[c]}`,
+      );
+      assert.ok(value[c] < 1, `wall ${name} diffuse irradiance must stay below 1, got ${value[c]}`);
+    }
+  }
+  const up = harmonicIrradiance([0, 1, 0]);
+  const down = harmonicIrradiance([0, -1, 0]);
+  assert.ok(up[0] > down[0], 'ceiling bounce must stay brighter than floor bounce');
+  assert.ok(up[0] < 1, `upward diffuse irradiance must stay below 1, got ${up[0]}`);
 });
 
 test('the environment carries values above white, so reflections have a hot spot', () => {

@@ -50,11 +50,7 @@ const FACE_SIZE = 128;
 export type BounceFace = 'right' | 'left' | 'up' | 'down' | 'front' | 'back';
 export type BounceFaces = Record<BounceFace, Float32Array>;
 
-/**
- * How strongly the generated environment lights the interior. Lower than the
- * flat gradient it replaces: the window and the fixture add diffuse energy, and
- * this keeps the room at the brightness that was validated before them.
- */
+/** How strongly the generated environment lights the interior. */
 export const INTERIOR_ENVIRONMENT_INTENSITY = 0.72;
 
 /** The ceiling blocks the sun in visit, so the fixtures have to carry the room. */
@@ -91,6 +87,17 @@ function verticalBounce(t: number) {
   return t < 0.5
     ? Color3.Lerp(CEILING_BOUNCE, HORIZON_BOUNCE, t * 2)
     : Color3.Lerp(HORIZON_BOUNCE, FLOOR_BOUNCE, (t - 0.5) * 2);
+}
+
+/**
+ * Diffuse bounce of a neutral interior, in linear light: only the vertical
+ * ceiling-to-floor gradient, without the HDR window or lamp hotspots so every
+ * wall orientation receives the same ambient light.
+ */
+export function interiorDiffuseRadiance(x: number, y: number, z: number): [number, number, number] {
+  const length = Math.hypot(x, y, z) || 1;
+  const base = verticalBounce((1 - y / length) / 2);
+  return [base.r, base.g, base.b];
 }
 
 /**
@@ -241,10 +248,13 @@ export function encodeHalfFloat(faces: BounceFaces): Record<BounceFace, Uint16Ar
  */
 export function createInteriorEnvironment(
   scene: Scene,
-  radiance = interiorRadiance,
+  radiance?: (x: number, y: number, z: number) => [number, number, number],
 ): RawCubeTexture | undefined {
   try {
-    const faces = bounceFaces(radiance);
+    const faces = bounceFaces(radiance ?? interiorRadiance);
+    // Custom environments (exterior sky) integrate their own faces; the interior
+    // keeps its HDR window/lamp hotspots in specular reflections only.
+    const diffuseFaces = radiance ? faces : bounceFaces(interiorDiffuseRadiance);
     const half = encodeHalfFloat(faces);
     // Babylon uploads raw cube faces as +X, +Y, +Z, -X, -Y, -Z.
     const texture = new RawCubeTexture(
@@ -260,7 +270,7 @@ export function createInteriorEnvironment(
     texture.name = 'interior-bounce';
     // The faces are authored in linear light, so no gamma conversion on sample.
     texture.gammaSpace = false;
-    texture.sphericalPolynomial = bouncePolynomial(faces);
+    texture.sphericalPolynomial = bouncePolynomial(diffuseFaces);
     return texture;
   } catch (error) {
     console.info(
