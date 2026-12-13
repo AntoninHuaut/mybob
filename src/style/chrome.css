@@ -406,36 +406,7 @@ canvas.painting {
 }
 
 /* Header level menu: items are created by projectView.ts. */
-.breadcrumb-level-menu button {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  width: 100%;
-  min-height: 34px;
-  padding: 6px 10px;
-  border-radius: 8px;
-  text-align: left;
-  font-size: 13px;
-  line-height: 1.35;
-  color: var(--ink);
-}
-.breadcrumb-level-menu button:hover,
-.breadcrumb-level-menu button:focus-visible {
-  background: var(--glass-track);
-  color: var(--green);
-}
-.breadcrumb-level-menu button.active {
-  background: var(--green-tint);
-  color: var(--green);
-  font-weight: 600;
-}
-.breadcrumb-level-check {
-  display: inline-flex;
-  flex: none;
-  color: var(--green);
-}
-
+.breadcrumb-level-menu button,
 .header-menu-item {
   display: flex;
   align-items: center;
@@ -448,11 +419,30 @@ canvas.painting {
   font-size: 13px;
   color: var(--ink);
 }
+.breadcrumb-level-menu button:hover,
+.breadcrumb-level-menu button:focus-visible,
 .header-menu-item:hover,
 .header-menu-item:focus-visible {
   background: var(--glass-track);
   color: var(--green);
 }
+.breadcrumb-level-menu button {
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 34px;
+  line-height: 1.35;
+}
+.breadcrumb-level-menu button.active {
+  background: var(--green-tint);
+  color: var(--green);
+  font-weight: 600;
+}
+.breadcrumb-level-check {
+  display: inline-flex;
+  flex: none;
+  color: var(--green);
+}
+
 .header-menu-divider {
   height: 1px;
   margin: 4px 6px;
