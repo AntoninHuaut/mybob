@@ -534,21 +534,23 @@ export function buildHouse(
   const slabEdges = [level.outline, ...(level.floorVoids ?? [])].flatMap((polygon) =>
     polygon.map((a, i) => [a, polygon[(i + 1) % polygon.length]] as const),
   );
-  slabEdges.forEach(([a, b], i) => {
-    const side = box(
-      `slab-edge-${i}`,
-      Math.hypot(b[0] - a[0], b[1] - a[1]),
-      -slabBottom,
-      0.018,
-      (a[0] + b[0]) / 2,
-      slabBottom / 2,
-      (a[1] + b[1]) / 2,
-      materials.slab,
-      root,
-      false,
-    );
-    side.rotation.y = -Math.atan2(b[1] - a[1], b[0] - a[0]);
-  });
+  const slabEdgeHeight = -slabBottom - THRESHOLD_SINK;
+  if (slabEdgeHeight > 0.001)
+    slabEdges.forEach(([a, b], i) => {
+      const side = box(
+        `slab-edge-${i}`,
+        Math.hypot(b[0] - a[0], b[1] - a[1]),
+        slabEdgeHeight,
+        0.018,
+        (a[0] + b[0]) / 2,
+        (slabBottom - THRESHOLD_SINK) / 2,
+        (a[1] + b[1]) / 2,
+        materials.slab,
+        root,
+        false,
+      );
+      side.rotation.y = -Math.atan2(b[1] - a[1], b[0] - a[0]);
+    });
 
   const highlights = new Map<string, Mesh>();
   for (const room of level.rooms) {
@@ -556,7 +558,7 @@ export function buildHouse(
     if (room.kind === 'garage' || floorOffset !== 0 || room.floorFinish) {
       const surface = polygonMesh(
         `floor:${room.id}`,
-        extendThroughDoorways(room.polygon, doorwaysByRoom.get(room.id) ?? [], 0),
+        extendThroughDoorways(room.polygon, doorwaysByRoom.get(room.id) ?? [], 0.002),
         floorOffset,
         scene,
         flueHolesIn(room),
@@ -736,33 +738,63 @@ export function buildHouse(
             group,
           );
       }
-    // Skirting follows all walls and stops at full-height openings.
+    // Skirting follows interior wall faces, stopping at full-height openings and T-junction stems.
+    const wLen = wallLength(wall);
+    const ux = wLen > 1e-6 ? (wall.end[0] - wall.start[0]) / wLen : 0;
+    const uz = wLen > 1e-6 ? (wall.end[1] - wall.start[1]) / wLen : 0;
+    const nx = -uz;
+    const nz = ux;
     const baseGaps = (wall.openings ?? [])
       .filter((o) => (o.sill ?? 0) < 0.02)
-      .sort((a, b) => a.offset - b.offset);
-    let cursor = span[0];
-    for (const o of [...baseGaps, { offset: span[1], width: 0 }]) {
-      const segEnd = Math.min(o.offset, span[1]);
-      if (segEnd - cursor > 0.01)
-        for (const sign of [-1, 1]) {
-          const sample = alongWall(wall, (cursor + segEnd) / 2, sign * (wall.thickness / 2 + 0.01));
-          const sideFloor =
-            level.rooms.find((room) => pointInPolygon(sample, room.polygon))?.floorOffset ?? 0;
-          const skirting = box(
-            `skirting:${wall.id}:${cursor}:${sign}`,
-            segEnd - cursor,
-            0.075,
-            0.012,
-            (cursor + segEnd) / 2,
-            sideFloor + 0.0375,
-            sign * (wall.thickness / 2 + 0.006),
-            materials.frame,
-            group,
-            false,
-          );
-          skirting.isPickable = false;
+      .map((o) => ({ offset: o.offset, width: o.width }));
+    for (const sign of [-1, 1] as const) {
+      const sideGaps = [...baseGaps];
+      for (const other of level.walls) {
+        if (other.id === wall.id) continue;
+        const oLen = wallLength(other);
+        if (oLen < 1e-6) continue;
+        const vx = (other.end[0] - other.start[0]) / oLen;
+        const vz = (other.end[1] - other.start[1]) / oLen;
+        if (Math.abs(ux * vx + uz * vz) >= 0.05) continue;
+        const midX = (other.start[0] + other.end[0]) / 2 - wall.start[0];
+        const midZ = (other.start[1] + other.end[1]) / 2 - wall.start[1];
+        if ((midX * nx + midZ * nz) * sign <= 0.01) continue;
+        for (const pt of [other.start, other.end] as const) {
+          const rx = pt[0] - wall.start[0];
+          const rz = pt[1] - wall.start[1];
+          if (Math.abs(rx * nx + rz * nz) > wall.thickness / 2 + 0.02) continue;
+          const t = rx * ux + rz * uz;
+          if (t > span[0] + 0.005 && t < span[1] - 0.005) {
+            sideGaps.push({ offset: t - other.thickness / 2, width: other.thickness });
+          }
         }
-      cursor = Math.max(cursor, o.offset + o.width);
+      }
+      sideGaps.sort((a, b) => a.offset - b.offset);
+      let cursor = span[0];
+      for (const o of [...sideGaps, { offset: span[1], width: 0 }]) {
+        const segEnd = Math.min(o.offset, span[1]);
+        if (segEnd - cursor > 0.01) {
+          const sample = alongWall(wall, (cursor + segEnd) / 2, sign * (wall.thickness / 2 + 0.01));
+          if (!wall.exterior || pointInPolygon(sample, level.outline)) {
+            const sideFloor =
+              level.rooms.find((room) => pointInPolygon(sample, room.polygon))?.floorOffset ?? 0;
+            const skirting = box(
+              `skirting:${wall.id}:${cursor}:${sign}`,
+              segEnd - cursor,
+              0.075,
+              0.012,
+              (cursor + segEnd) / 2,
+              sideFloor + 0.0375,
+              sign * (wall.thickness / 2 + 0.006),
+              materials.frame,
+              group,
+              false,
+            );
+            skirting.isPickable = false;
+          }
+        }
+        cursor = Math.max(cursor, o.offset + o.width);
+      }
     }
     for (const o of wall.openings ?? []) addOpening(wall, o, group, openingBase);
   }

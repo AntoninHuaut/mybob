@@ -475,8 +475,13 @@ function cornerStretch(
       if (alongW < -0.02 || alongW > wLen + 0.02) continue;
       const outW = rel[0] * nx + rel[1] * nz;
       if (Math.abs(outW) + 0.001 >= half) continue;
-      if (corner <= -0.001) start = Math.max(start, Math.min(-corner, cap));
-      else if (corner >= length + 0.001) end = Math.max(end, Math.min(corner - length, cap));
+      if (point === wall.start) {
+        if (corner <= -0.001) start = Math.max(start, Math.min(-corner, cap));
+        else if (corner > 0.001 && corner < length) start = Math.min(start, -corner);
+      } else {
+        if (corner >= length + 0.001) end = Math.max(end, Math.min(corner - length, cap));
+        else if (corner < length - 0.001 && corner > 0) end = Math.min(end, corner - length);
+      }
     }
   }
   return { start, end };
@@ -898,6 +903,7 @@ export function buildExterior(project: HouseProject, level: Level, scene: Scene)
       if (section.top <= bottom) continue;
       const start = section.start === 0 ? section.start - stretch.start : section.start;
       const end = section.end === length ? section.end + stretch.end : section.end;
+      if (end - start <= 1e-4) continue;
       const [x, z] = alongWall(wall, (start + end) / 2, sign * normal);
       const mesh = add(
         metricBox(
