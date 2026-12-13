@@ -774,7 +774,6 @@ export class HouseViewer {
   setMode(mode: ViewMode, exterior = false, destination?: Point2): boolean {
     if (!this.scene || this.canChangeMode?.(mode) === false) return false;
     if (this.immersive && mode === 'walk') return true;
-    const previousMode = this.currentMode;
     const previousCameraIsWalk = this.scene.activeCamera === this.walk;
     const previousOrbit = this.orbit ? captureOrbitPose(this.orbit) : undefined;
     let previousWalk:
@@ -785,7 +784,7 @@ export class HouseViewer {
         }
       | undefined;
     if (previousCameraIsWalk && this.walk) {
-      this.walk.computeWorldMatrix(true);
+      this.walk.computeWorldMatrix();
       const fwd = this.walk.getDirection(Vector3.Forward(this.scene.useRightHandedSystem));
       previousWalk = {
         position: [this.walk.position.x, this.walk.position.y, this.walk.position.z],
@@ -1004,7 +1003,7 @@ export class HouseViewer {
             });
           };
         } else if (mode === 'walk' && this.walk) {
-          this.walk.computeWorldMatrix(true);
+          this.walk.computeWorldMatrix();
           const targetFwd = this.walk.getDirection(
             Vector3.Forward(this.scene.useRightHandedSystem),
           );

@@ -105,7 +105,7 @@ test('walkPoseAsOrbit positions ArcRotateCamera at the walk eye looking along fo
     new Vector3(...pose.target),
     scene,
   );
-  camera.computeWorldMatrix(true);
+  camera.computeWorldMatrix();
   near(camera.position.x, 2, 1e-4);
   near(camera.position.y, 1.65, 1e-4);
   near(camera.position.z, 4, 1e-4);
