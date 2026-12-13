@@ -5,7 +5,7 @@ __pycache__/
 .env.*
 !.env.example
 .DS_Store
-reference-documents/
+reference-documents
 artifacts/
 playwright-report/
 test-results/
