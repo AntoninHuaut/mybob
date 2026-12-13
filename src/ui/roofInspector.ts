@@ -8,7 +8,7 @@ import {
   type RoofSettings,
 } from '../model/roofGenerate';
 import type { RoofWindow } from '../model/types';
-import { escapeHtml } from './format';
+import { centimetres, options } from './inspectorFields';
 
 export interface RoofInspectorHost {
   /** Builds the roof, or rebuilds it with the changed setting. */
@@ -46,14 +46,6 @@ export type RoofPanel =
   | { kind: 'window'; window: RoofWindow }
   | { kind: 'dormer'; dormer: DormerFields };
 
-const centimetres = (metres: number) => String(Number((metres * 100).toFixed(1)));
-const options = (entries: [string, string][], current: string) =>
-  entries
-    .map(
-      ([value, label]) =>
-        `<option value="${value}"${value === current ? ' selected' : ''}>${escapeHtml(label)}</option>`,
-    )
-    .join('');
 const RIDGES: [string, string][] = [
   ['auto', 'Automatique'],
   ['x', 'Gauche - droite du plan'],

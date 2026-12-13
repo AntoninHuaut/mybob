@@ -28,6 +28,23 @@ button:disabled {
   cursor: default;
   opacity: 0.45;
 }
+/*
+ * The one frosted-glass recipe for the floating chrome — header, sidebar, panels, pills:
+ * a hairline border, the translucent veil, the backdrop blur and a soft shadow. The strong
+ * variant is the opaque one menus and banners sit on. Anything else overrides a token.
+ */
+.glass {
+  border: 1px solid var(--glass-border);
+  background: var(--glass-bg);
+  backdrop-filter: blur(18px) saturate(1.15);
+  box-shadow: var(--glass-shadow);
+}
+.glass-strong {
+  border: 1px solid var(--glass-border);
+  background: var(--glass-bg-strong);
+  backdrop-filter: blur(18px) saturate(1.15);
+  box-shadow: var(--glass-shadow-lg);
+}
 input[type='color'] {
   border: 1px solid var(--field-border);
   border-radius: var(--radius-sm);
@@ -79,11 +96,7 @@ button svg {
     right: 14px;
     z-index: 65;
     height: var(--header);
-    border: 1px solid var(--glass-border);
     border-radius: 14px;
-    background: var(--glass-bg);
-    backdrop-filter: blur(18px) saturate(1.15);
-    box-shadow: var(--glass-shadow);
   }
 }
 @media (max-width: 760px) {
@@ -94,6 +107,7 @@ button svg {
     right: 0;
     z-index: 65;
     height: var(--header);
+    border: 0;
     border-bottom: 1px solid var(--glass-border);
     background: var(--glass-bg-strong);
     backdrop-filter: blur(16px) saturate(1.15);
@@ -183,10 +197,7 @@ button svg {
     bottom: 62px;
     z-index: 20;
     width: var(--sidebar-panel-width);
-    border: 1px solid var(--glass-border);
     border-radius: 14px;
-    background: var(--glass-bg);
-    backdrop-filter: blur(18px) saturate(1.15);
     box-shadow: var(--glass-shadow-lg);
     transform-origin: top left;
     transform: translate3d(0, 0, 0) scale(1);
@@ -214,11 +225,7 @@ button svg {
     left: 14px;
     z-index: 18;
     padding: 5px;
-    border: 1px solid var(--glass-border);
     border-radius: 13px;
-    background: var(--glass-bg);
-    backdrop-filter: blur(18px) saturate(1.15);
-    box-shadow: var(--glass-shadow);
     transform-origin: top left;
   }
   .workspace[data-sidebar-style='rail'] .sidebar-rail {
@@ -294,8 +301,10 @@ button svg {
     left: 0;
     z-index: 40;
     width: min(336px, 90vw);
+    border: 0;
     border-right: 1px solid var(--line);
     background: var(--paper);
+    backdrop-filter: none;
     box-shadow: var(--shadow-lg);
     transform: translateX(-105%);
     visibility: hidden;
@@ -343,11 +352,7 @@ canvas.painting {
   max-width: calc(100% - 100px);
   max-height: calc(100dvh - 196px);
   overflow-y: auto;
-  border: 1px solid var(--glass-border);
   border-radius: 14px;
-  background: var(--glass-bg-strong);
-  backdrop-filter: blur(18px) saturate(1.15);
-  box-shadow: var(--glass-shadow-lg);
 }
 .nav-section-title {
   margin: 0 0 8px;
@@ -404,36 +409,7 @@ canvas.painting {
 }
 
 /* Header level menu: items are created by projectView.ts. */
-.breadcrumb-level-menu button {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  width: 100%;
-  min-height: 34px;
-  padding: 6px 10px;
-  border-radius: 8px;
-  text-align: left;
-  font-size: 13px;
-  line-height: 1.35;
-  color: var(--ink);
-}
-.breadcrumb-level-menu button:hover,
-.breadcrumb-level-menu button:focus-visible {
-  background: var(--glass-track);
-  color: var(--green);
-}
-.breadcrumb-level-menu button.active {
-  background: var(--green-tint);
-  color: var(--green);
-  font-weight: 600;
-}
-.breadcrumb-level-check {
-  display: inline-flex;
-  flex: none;
-  color: var(--green);
-}
-
+.breadcrumb-level-menu button,
 .header-menu-item {
   display: flex;
   align-items: center;
@@ -446,11 +422,30 @@ canvas.painting {
   font-size: 13px;
   color: var(--ink);
 }
+.breadcrumb-level-menu button:hover,
+.breadcrumb-level-menu button:focus-visible,
 .header-menu-item:hover,
 .header-menu-item:focus-visible {
   background: var(--glass-track);
   color: var(--green);
 }
+.breadcrumb-level-menu button {
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 34px;
+  line-height: 1.35;
+}
+.breadcrumb-level-menu button.active {
+  background: var(--green-tint);
+  color: var(--green);
+  font-weight: 600;
+}
+.breadcrumb-level-check {
+  display: inline-flex;
+  flex: none;
+  color: var(--green);
+}
+
 .header-menu-divider {
   height: 1px;
   margin: 4px 6px;

@@ -19,6 +19,7 @@ import {
   shortestAngleDelta,
   type OrbitPose,
 } from './cameraTransition';
+import { smoothstep } from './surfaceMaps';
 import { refreshFixtureLights } from './fixtureLights';
 import { createSkyLayer, createWalkHorizon, WALK_SKY_GAIN } from './sky';
 import type { Layer } from '@babylonjs/core/Layers/layer';
@@ -394,6 +395,33 @@ export class HouseViewer {
     this.modeDissolveActive = false;
     if (notify) this.onViewSettled?.();
   }
+
+  /**
+   * Releases a hold held across a view switch: one render of the finished scene under the
+   * held picture, then either a crossfade that keeps the dissolve alive until the new view
+   * has fully replaced it, or an immediate release. A stale token leaves the dissolve alone.
+   */
+  private settleModeHold(
+    releaseHold: (fadeMs?: number, onFaded?: () => void) => void,
+    token: number,
+    crossfadeMs: number,
+  ) {
+    if (this.engine.getRenderWidth() > 0 && this.engine.getRenderHeight() > 0) {
+      this.scene.render();
+    }
+    if (crossfadeMs > 0 && !this.cameraTransition?.active) {
+      this.modeDissolveActive = true;
+      releaseHold(crossfadeMs, () => {
+        if (this.modeSwitchToken !== token) return;
+        this.modeDissolveActive = false;
+        this.onViewSettled?.();
+      });
+    } else {
+      releaseHold(crossfadeMs);
+      if (!this.cameraTransition?.active) this.onViewSettled?.();
+    }
+  }
+
   /** The press under way began with the mouse already captured: its click may take a stair. */
   private pressCaptured = false;
   private orbitPointerDown = (event: PointerEvent) => {
@@ -1169,20 +1197,7 @@ export class HouseViewer {
       const releaseHold = this.modeSwitchHold;
       this.modeSwitchHold = undefined;
       if (releaseHold) {
-        if (this.engine.getRenderWidth() > 0 && this.engine.getRenderHeight() > 0) {
-          this.scene.render();
-        }
-        if (crossfadeMs > 0 && !this.cameraTransition?.active) {
-          this.modeDissolveActive = true;
-          releaseHold(crossfadeMs, () => {
-            if (this.modeSwitchToken !== switchToken) return;
-            this.modeDissolveActive = false;
-            this.onViewSettled?.();
-          });
-        } else {
-          releaseHold(crossfadeMs);
-          if (!this.cameraTransition?.active) this.onViewSettled?.();
-        }
+        this.settleModeHold(releaseHold, switchToken, crossfadeMs);
       } else if (!this.cameraTransition?.active) {
         this.onViewSettled?.();
       }
@@ -1323,21 +1338,7 @@ export class HouseViewer {
         const runPending = this.pendingModeTransition;
         this.pendingModeTransition = undefined;
         if (scene === this.scene && !scene.isDisposed) {
-          const crossfadeMs = runPending ? runPending() : 0;
-          if (this.engine.getRenderWidth() > 0 && this.engine.getRenderHeight() > 0) {
-            this.scene.render();
-          }
-          if (crossfadeMs > 0 && !this.cameraTransition?.active) {
-            this.modeDissolveActive = true;
-            releaseHold(crossfadeMs, () => {
-              if (this.modeSwitchToken !== settleToken) return;
-              this.modeDissolveActive = false;
-              this.onViewSettled?.();
-            });
-          } else {
-            releaseHold(crossfadeMs);
-            if (!this.cameraTransition?.active) this.onViewSettled?.();
-          }
+          this.settleModeHold(releaseHold, settleToken, runPending ? runPending() : 0);
         } else {
           releaseHold(0);
         }
@@ -1425,6 +1426,20 @@ export class HouseViewer {
     this.orbit.attachControl(this.canvas, true);
   }
 
+  /**
+   * Drops the visitor at `point` at eye height over the floor there, facing the level's
+   * spawn yaw, with no residual look direction.
+   */
+  private placeWalk(point: Point2) {
+    this.walk.position.set(
+      point[0],
+      floorElevationAt(this.level, point) + this.eyeHeight,
+      point[1],
+    );
+    this.walk.rotation.set(0, cameraYaw(this.level.spawn.yaw, this.scene.useRightHandedSystem), 0);
+    this.walk.cameraDirection.setAll(0);
+  }
+
   focusRoom(id: string, enter = false) {
     const room = this.level.rooms.find((r) => r.id === id);
     if (!room) return;
@@ -1436,17 +1451,7 @@ export class HouseViewer {
         return;
       }
       if (enter && this.mode !== 'walk' && !this.setMode('walk', false, point)) return;
-      this.walk.position.set(
-        point[0],
-        floorElevationAt(this.level, point) + this.eyeHeight,
-        point[1],
-      );
-      this.walk.rotation.set(
-        0,
-        cameraYaw(this.level.spawn.yaw, this.scene.useRightHandedSystem),
-        0,
-      );
-      this.walk.cameraDirection.setAll(0);
+      this.placeWalk(point);
     }
     this.house.highlights.forEach((m, key) => m.setEnabled(this.mode !== 'walk' && key === id));
   }
@@ -1460,7 +1465,7 @@ export class HouseViewer {
     this.finishCameraTransition();
     stopOrbit(this.orbit);
     // The motion is decorative: without animation, the rotation stays immediate.
-    const immediate = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const immediate = prefersReducedMotion();
     this.orbitTour = {
       from: this.orbit.alpha,
       to: this.orbit.alpha + radians,
@@ -1515,7 +1520,7 @@ export class HouseViewer {
     if (!tour || !this.orbit) return;
     const progress =
       tour.duration <= 0 ? 1 : Math.min(1, (performance.now() - tour.start) / tour.duration);
-    const eased = progress * progress * (3 - 2 * progress);
+    const eased = smoothstep(0, 1, progress);
     this.orbit.alpha = tour.from + (tour.to - tour.from) * eased;
     this.canvas.dataset.orbitTourAngle = String(this.orbit.alpha - tour.from);
     if (progress >= 1) {
@@ -1545,13 +1550,7 @@ export class HouseViewer {
       this.onDestinationRejected?.();
     }
     const point = destination ?? this.level.spawn.position;
-    this.walk.position.set(
-      point[0],
-      floorElevationAt(this.level, point) + this.eyeHeight,
-      point[1],
-    );
-    this.walk.rotation.set(0, cameraYaw(this.level.spawn.yaw, this.scene.useRightHandedSystem), 0);
-    this.walk.cameraDirection.setAll(0);
+    this.placeWalk(point);
     const extent = bounds(this.level.outline);
     this.orbit.setTarget(
       new Vector3(extent.center[0], this.level.elevation + 0.35, extent.center[1]),

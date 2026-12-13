@@ -88,6 +88,37 @@ interface Drag {
 /** How far the pointer moves before a pending drop searches its landing again. */
 const DROP_RESEARCH = 0.05;
 
+/**
+ * The two halves of a billboard text label over the furniture — texture and material,
+ * then the plane — so the circulation and dimension callouts share one size, font and
+ * shape. The material half is undefined where no canvas exists (NullEngine tests).
+ */
+function billboardLabelMaterial(
+  scene: Scene,
+  name: string,
+  text: string,
+  background: string,
+): StandardMaterial | undefined {
+  if (typeof document === 'undefined') return undefined;
+  const texture = new DynamicTexture(name, { width: 256, height: 64 }, scene, false);
+  texture.hasAlpha = true;
+  texture.drawText(text, null, 44, 'bold 32px sans-serif', '#ffffff', background, true);
+  const material = new StandardMaterial(name, scene);
+  material.diffuseTexture = texture;
+  material.emissiveColor = Color3.White();
+  material.disableLighting = true;
+  material.backFaceCulling = false;
+  return material;
+}
+
+function billboardLabelMesh(scene: Scene, name: string, material: StandardMaterial): Mesh {
+  const mesh = CreatePlane(name, { width: 0.72, height: 0.18 }, scene);
+  mesh.material = material;
+  mesh.billboardMode = Mesh.BILLBOARDMODE_ALL;
+  mesh.isPickable = false;
+  return mesh;
+}
+
 /** Metres throughout. Furniture front is local +Z; yaw follows Babylon rotation.y. */
 export class FurnitureLayer {
   onSelect?: (id: string | undefined) => void;
@@ -276,43 +307,21 @@ export class FurnitureLayer {
       material.disableLighting = true;
       this.circulationMaterials.push(material);
       strip.material = material;
-      if (typeof document === 'undefined') continue;
-      const texture = new DynamicTexture(
-        'furniture:circulation-label',
-        { width: 256, height: 64 },
+      const labelMaterial = billboardLabelMaterial(
         this.scene,
-        false,
-      );
-      texture.hasAlpha = true;
-      texture.drawText(
+        'furniture:circulation-label',
         `${Math.round(band.distance * 100)} cm`,
-        null,
-        44,
-        'bold 32px sans-serif',
-        '#ffffff',
         tight ? '#8a2a20' : '#7a5510',
-        true,
       );
-      const labelMaterial = new StandardMaterial('furniture:circulation-label', this.scene);
-      labelMaterial.diffuseTexture = texture;
-      labelMaterial.emissiveColor = Color3.White();
-      labelMaterial.disableLighting = true;
-      labelMaterial.backFaceCulling = false;
+      if (!labelMaterial) continue;
       this.circulationMaterials.push(labelMaterial);
-      const label = CreatePlane(
-        'furniture:circulation-label',
-        { width: 0.72, height: 0.18 },
-        this.scene,
-      );
+      const label = billboardLabelMesh(this.scene, 'furniture:circulation-label', labelMaterial);
       label.parent = this.circulationRoot;
       label.position.set(
         (band.rect.minX + band.rect.maxX) / 2,
         y + 0.1,
         (band.rect.minZ + band.rect.maxZ) / 2,
       );
-      label.material = labelMaterial;
-      label.billboardMode = Mesh.BILLBOARDMODE_ALL;
-      label.isPickable = false;
       label.metadata = { kind: 'furniture-overlay', measurementKind: 'gap', priority: 170 };
     }
   }
@@ -1011,32 +1020,14 @@ export class FurnitureLayer {
     let material = previous.get(key) ?? this.labelMaterials.get(key);
     previous.delete(key);
     if (!material) {
-      const texture = new DynamicTexture(
-        'furniture:dimension-label',
-        { width: 256, height: 64 },
-        this.scene,
-        false,
-      );
-      texture.hasAlpha = true;
-      texture.drawText(text, null, 44, 'bold 32px sans-serif', '#ffffff', background, true);
-      material = new StandardMaterial('furniture:dimension-label', this.scene);
-      material.diffuseTexture = texture;
-      material.emissiveColor = Color3.White();
-      material.disableLighting = true;
-      material.backFaceCulling = false;
+      material = billboardLabelMaterial(this.scene, 'furniture:dimension-label', text, background);
+      if (!material) return;
     }
     this.labelMaterials.set(key, material);
-    const label = CreatePlane(
-      'furniture:dimension-label',
-      { width: 0.72, height: 0.18 },
-      this.scene,
-    );
+    const label = billboardLabelMesh(this.scene, 'furniture:dimension-label', material);
     label.parent = root;
     label.position.copyFrom(position);
     label.position.y += 0.16;
-    label.material = material;
-    label.billboardMode = Mesh.BILLBOARDMODE_ALL;
-    label.isPickable = false;
     label.metadata = {
       kind: 'furniture-overlay',
       label: text,

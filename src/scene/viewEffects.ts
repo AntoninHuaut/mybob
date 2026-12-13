@@ -85,10 +85,8 @@ export class ViewEffects {
   private exteriorActive = false;
   private exteriorUnavailable = false;
   private environmentUnavailable = false;
-  private occlusionUnavailable = false;
   private taa?: Temporal;
-  private occlusion?: Occlusion;
-  private occlusionFade?: { from: number; since: number };
+  private readonly walkOcclusion = new OcclusionSlot();
   private bloom?: Bloom;
   private orbitBloom?: Bloom;
   private orbitAttached = false;
@@ -96,9 +94,7 @@ export class ViewEffects {
   private orbitCamera?: Camera;
   private orbitTaa?: OrbitTemporal;
   private orbitTaaAttempted = false;
-  private orbitOcclusion?: Occlusion;
-  private orbitOcclusionFade?: { from: number; since: number };
-  private orbitOcclusionUnavailable = false;
+  private readonly orbitOcclusion = new OcclusionSlot();
   private orbitOcclusionWanted?: boolean;
   private orbitFxaa?: OrbitFxaa;
   private orbitFxaaAttached = false;
@@ -170,10 +166,8 @@ export class ViewEffects {
     }
     // Babylon appends pipelines to the camera: temporal, occlusion, then bloom.
     this.taa ??= this.create.taa(this.scene, state.camera);
-    if (!this.occlusionUnavailable && !this.occlusion && state.effectTier < OCCLUSION_TIER) {
-      this.occlusion = this.create.occlusion(this.scene, state.camera);
-      this.occlusionUnavailable = !this.occlusion;
-    }
+    if (state.effectTier < OCCLUSION_TIER)
+      this.walkOcclusion.attempt(() => this.create.occlusion(this.scene, state.camera));
     this.applyEffectTier(state.effectTier);
     if (state.effectTier < BLOOM_TIER) this.bloom ??= this.create.bloom(this.scene, state.camera);
   }
@@ -294,15 +288,14 @@ export class ViewEffects {
     const tier = options.effectTier ?? 0;
     if (!wantEffects || !options.occlusion) this.releaseOrbitOcclusion();
     else if (
-      !this.orbitOcclusion &&
-      !this.orbitOcclusionUnavailable &&
+      !this.orbitOcclusion.pipeline &&
+      !this.orbitOcclusion.unavailable &&
       tier < OCCLUSION_TIER &&
       this.create.orbitOcclusion &&
       (this.orbitTaaAttempted || !this.create.orbitTaa)
     ) {
       this.detachOrbitTail(camera);
-      this.orbitOcclusion = this.create.orbitOcclusion(this.scene, camera);
-      this.orbitOcclusionUnavailable = !this.orbitOcclusion;
+      this.orbitOcclusion.attempt(() => this.create.orbitOcclusion!(this.scene, camera));
       this.invalidate();
     }
     if (wantEffects) {
@@ -358,7 +351,7 @@ export class ViewEffects {
    * jittered depth. A still view must not be redrawn then (`renderScheduler.ts`).
    */
   get temporalActive(): boolean {
-    return Boolean(this.taa || this.occlusion || this.orbitTaa?.isEnabled);
+    return Boolean(this.taa || this.walkOcclusion.pipeline || this.orbitTaa?.isEnabled);
   }
 
   /**
@@ -368,7 +361,7 @@ export class ViewEffects {
   applyEffectTier(tier: number, now: number = performance.now()): boolean {
     if (tier < OCCLUSION_TIER) {
       // An effect given back mid-fade is rebuilt whole by `updateOrbit`, never left faded.
-      if (!this.orbitOcclusionFade) return false;
+      if (!this.orbitOcclusion.fade) return false;
       this.releaseOrbitOcclusion();
       return true;
     }
@@ -386,18 +379,15 @@ export class ViewEffects {
       this.orbitAttached = false;
       changed = true;
     }
-    if (this.occlusion) {
-      this.occlusionFade ??= { from: this.occlusion.totalStrength, since: now };
-      if (!fade(this.occlusion, this.occlusionFade, now)) {
-        this.occlusion.dispose(true);
-        this.occlusion = undefined;
-        this.occlusionFade = undefined;
-      }
+    if (this.walkOcclusion.pipeline) {
+      this.walkOcclusion.fadeOut(now, true);
       changed = true;
     }
-    if (this.orbitOcclusion) {
-      this.orbitOcclusionFade ??= { from: this.orbitOcclusion.totalStrength, since: now };
-      if (!fade(this.orbitOcclusion, this.orbitOcclusionFade, now)) this.releaseOrbitOcclusion();
+    if (this.orbitOcclusion.pipeline) {
+      this.orbitOcclusion.fadeOut(now, false, () => {
+        if (!this.prePassInUse()) this.scene.disablePrePassRenderer();
+        this.invalidate();
+      });
       changed = true;
     }
     return changed;
@@ -405,22 +395,18 @@ export class ViewEffects {
 
   /** The prepass serves both occlusions and the walk's temporal reprojection. */
   private prePassInUse(): boolean {
-    return Boolean(this.taa || this.occlusion || this.orbitOcclusion);
+    return Boolean(this.taa || this.walkOcclusion.pipeline || this.orbitOcclusion.pipeline);
   }
 
   private releaseOrbitOcclusion(): void {
-    if (!this.orbitOcclusion) return;
-    this.orbitOcclusion.dispose(false);
-    this.orbitOcclusion = undefined;
-    this.orbitOcclusionFade = undefined;
+    if (!this.orbitOcclusion.pipeline) return;
+    this.orbitOcclusion.release(false);
     if (!this.prePassInUse()) this.scene.disablePrePassRenderer();
     this.invalidate();
   }
 
   releaseWalkPipelines(): void {
-    this.occlusion?.dispose(true);
-    this.occlusion = undefined;
-    this.occlusionFade = undefined;
+    this.walkOcclusion.release(true);
     if (this.taa) {
       // Disposing the pipeline leaves the jitter material plugin it created attached
       // and enabled: every material keeps different defines after the visit, and the
@@ -446,10 +432,10 @@ export class ViewEffects {
           this.scene.environmentTexture === this.exteriorEnvironment),
       ),
       occlusion: walking
-        ? this.occlusion
+        ? this.walkOcclusion.pipeline
           ? 'active'
           : 'unavailable'
-        : this.orbitOcclusion
+        : this.orbitOcclusion.pipeline
           ? 'active'
           : 'idle',
     };
@@ -487,8 +473,40 @@ export class ViewEffects {
     this.orbitFxaaAttached = false;
     this.orbitTaa?.dispose();
     this.orbitTaa = undefined;
-    this.orbitOcclusion?.dispose(false);
-    this.orbitOcclusion = undefined;
+    this.orbitOcclusion.release(false);
+  }
+}
+
+/**
+ * One occlusion pipeline with its fade bookkeeping: the walk and the orbit each own a
+ * slot. `attempt` never retries a creation that failed; `fadeOut` steps the shared fade
+ * and releases the pipeline once it has reached zero.
+ */
+class OcclusionSlot {
+  pipeline?: Occlusion;
+  fade?: { from: number; since: number };
+  unavailable = false;
+
+  attempt(create: () => Occlusion | undefined): void {
+    if (this.unavailable || this.pipeline) return;
+    this.pipeline = create();
+    this.unavailable = !this.pipeline;
+  }
+
+  fadeOut(now: number, disposeTargets: boolean, afterRelease?: () => void): boolean {
+    if (!this.pipeline) return false;
+    this.fade ??= { from: this.pipeline.totalStrength, since: now };
+    if (fade(this.pipeline, this.fade, now)) return true;
+    this.release(disposeTargets);
+    afterRelease?.();
+    return false;
+  }
+
+  release(disposeTargets: boolean): void {
+    if (!this.pipeline) return;
+    this.pipeline.dispose(disposeTargets);
+    this.pipeline = undefined;
+    this.fade = undefined;
   }
 }
 

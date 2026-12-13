@@ -3,6 +3,7 @@ import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import earcut from 'earcut';
 import type { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import type { Point2 } from '../../../model/types';
+import { polygonSignedArea } from '../../../model/geometry';
 import type { PieceBuilder } from '../geometryContext';
 
 export const sofa: PieceBuilder = (c) => {
@@ -67,10 +68,7 @@ export const sofa: PieceBuilder = (c) => {
         indices.push(caps[i] + count, caps[i + 1] + count, caps[i + 2] + count);
         indices.push(caps[i], caps[i + 2], caps[i + 1]);
       }
-      const signedArea = polygon.reduce((area, p, i) => {
-        const q = polygon[(i + 1) % count];
-        return area + p[0] * q[1] - q[0] * p[1];
-      }, 0);
+      const signedArea = polygonSignedArea(polygon);
       for (let i = 0; i < count; i++) {
         const a = polygon[i],
           b = polygon[(i + 1) % count],

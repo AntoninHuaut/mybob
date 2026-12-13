@@ -86,17 +86,6 @@ dialog p {
   :root {
     --sidebar-panel-width: 320px;
   }
-  .layout-status {
-    flex: 0 0 8px;
-    width: 8px;
-    max-width: 8px;
-    overflow: visible;
-    font-size: 0;
-    line-height: 1;
-  }
-  .layout-status::before {
-    margin-right: 0;
-  }
   .workspace.sidebar-open .sidebar-backdrop {
     display: block;
     position: absolute;

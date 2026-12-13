@@ -6,8 +6,9 @@ import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import type { Scene } from '@babylonjs/core/scene';
-import earcut from 'earcut';
 import type { Point2 } from '../model/types';
+import { smoothstep } from './surfaceMaps';
+import { triangulateRings } from './triangulate';
 
 /**
  * The sky behind Vue 3D (coupe and maison fermée) and the windows of Visite, drawn inside the
@@ -66,22 +67,34 @@ export function skyPixels(rows = SKY_ROWS): Uint8Array {
   return data;
 }
 
-/**
- * A full-screen background layer showing the sky, disabled until the viewer
- * turns it on. Belongs to the scene and goes with it.
- */
-export function createSkyLayer(scene: Scene): Layer {
+/** A clamped, filtered 2D RGBA texture from generated pixels; the sky never repeats. */
+function clampTexture(
+  name: string,
+  pixels: Uint8Array,
+  width: number,
+  height: number,
+  scene: Scene,
+): RawTexture {
   const texture = RawTexture.CreateRGBATexture(
-    skyPixels(),
-    1,
-    SKY_ROWS,
+    pixels,
+    width,
+    height,
     scene,
     false,
     false,
     Texture.BILINEAR_SAMPLINGMODE,
   );
-  texture.name = 'sky-gradient';
+  texture.name = name;
   texture.wrapU = texture.wrapV = Texture.CLAMP_ADDRESSMODE;
+  return texture;
+}
+
+/**
+ * A full-screen background layer showing the sky, disabled until the viewer
+ * turns it on. Belongs to the scene and goes with it.
+ */
+export function createSkyLayer(scene: Scene): Layer {
+  const texture = clampTexture('sky-gradient', skyPixels(), 1, SKY_ROWS, scene);
   const layer = new Layer('sky', null, scene, true);
   layer.texture = texture;
   layer.isEnabled = false;
@@ -101,10 +114,6 @@ export function horizonPixels(size = HORIZON_SIZE): Uint8Array {
   const horizon = rgb('#e5e5dc');
   const mix = (a: [number, number, number], b: [number, number, number], k: number, c: number) =>
     Math.round(a[c] + (b[c] - a[c]) * k);
-  const smoothstep = (edge0: number, edge1: number, x: number) => {
-    const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
-    return t * t * (3 - 2 * t);
-  };
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
       const nx = ((x + 0.5) / size) * 2 - 1;
@@ -136,19 +145,14 @@ export function createWalkHorizon(
   groundY: number,
   cutout?: readonly Point2[],
 ): Mesh {
-  const texture = RawTexture.CreateRGBATexture(
+  const texture = clampTexture(
+    'walk-horizon-gradient',
     horizonPixels(),
     HORIZON_SIZE,
     HORIZON_SIZE,
     scene,
-    false,
-    false,
-    Texture.BILINEAR_SAMPLINGMODE,
   );
-  texture.name = 'walk-horizon-gradient';
   texture.hasAlpha = true;
-  texture.wrapU = Texture.CLAMP_ADDRESSMODE;
-  texture.wrapV = Texture.CLAMP_ADDRESSMODE;
   const material = new StandardMaterial('walk-horizon', scene);
   material.diffuseTexture = texture;
   material.useAlphaFromDiffuseTexture = true;
@@ -174,27 +178,31 @@ export function createWalkHorizon(
   const positions: number[] = [];
   const normals: number[] = [];
   const uvs: number[] = [];
-  const flat: number[] = [];
-  const pushVertex = (lx: number, lz: number) => {
+  const outline: Point2[] = [];
+  const hole: Point2[] = [];
+  const pushVertex = (point: Point2) => {
+    const [lx, lz] = point;
     positions.push(lx, 0, lz);
     normals.push(0, 1, 0);
     uvs.push(0.5 + lx / (2 * radius), 0.5 + lz / (2 * radius));
-    flat.push(lx, lz);
   };
   for (let i = 0; i < segments; i++) {
     const angle = (i / segments) * Math.PI * 2;
-    pushVertex(radius * Math.cos(angle), radius * Math.sin(angle));
+    const point: Point2 = [radius * Math.cos(angle), radius * Math.sin(angle)];
+    outline.push(point);
+    pushVertex(point);
   }
-  const holeIndices: number[] = [];
-  if (rawHole.length >= 3) {
-    holeIndices.push(segments);
-    for (const [x, z] of rawHole) pushVertex(x - center[0], z - center[1]);
-  }
+  if (rawHole.length >= 3)
+    for (const [x, z] of rawHole) {
+      const point: Point2 = [x - center[0], z - center[1]];
+      hole.push(point);
+      pushVertex(point);
+    }
   const data = new VertexData();
   data.positions = positions;
   data.normals = normals;
   data.uvs = uvs;
-  data.indices = earcut(flat, holeIndices.length ? holeIndices : undefined);
+  data.indices = triangulateRings(hole.length >= 3 ? [outline, hole] : [outline]);
   const disc = new Mesh('walk-horizon', scene);
   data.applyToMesh(disc);
   disc.position.set(center[0], groundY, center[1]);

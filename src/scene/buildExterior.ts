@@ -8,8 +8,8 @@ import { CreateLines } from '@babylonjs/core/Meshes/Builders/linesBuilder';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Scene } from '@babylonjs/core/scene';
-import earcut from 'earcut';
 import type { HouseProject, Level, Point2, SiteBoundary, SiteRoof, Wall } from '../model/types';
+import { triangulateRings } from './triangulate';
 import { flueRoofSpan } from '../model/flue';
 import { DEFAULT_FACADE_COLOR, DEFAULT_ROOF_COLOR } from '../model/siteEdit';
 import {
@@ -297,6 +297,19 @@ export function poseGate(gate: GateInstance) {
   gate.pivot.rotation.y = gate.closed - gate.progress * Math.PI * 0.5;
 }
 
+/** Newell normal of a closed polygon, in the order its vertices wind. */
+function newellNormal(points: [number, number, number][]): [number, number, number] {
+  const normal: [number, number, number] = [0, 0, 0];
+  for (let i = 0; i < points.length; i++) {
+    const a = points[i],
+      b = points[(i + 1) % points.length];
+    normal[0] += (a[1] - b[1]) * (a[2] + b[2]);
+    normal[1] += (a[2] - b[2]) * (a[0] + b[0]);
+    normal[2] += (a[0] - b[0]) * (a[1] + b[1]);
+  }
+  return normal;
+}
+
 function faceMesh(
   name: string,
   vertices: [number, number, number][],
@@ -305,28 +318,18 @@ function faceMesh(
   holes: [number, number, number][][] = [],
 ) {
   const points = face.map((index) => vertices[index]);
-  const normal = [0, 0, 0];
-  for (let i = 0; i < points.length; i++) {
-    const a = points[i],
-      b = points[(i + 1) % points.length];
-    normal[0] += (a[1] - b[1]) * (a[2] + b[2]);
-    normal[1] += (a[2] - b[2]) * (a[0] + b[0]);
-    normal[2] += (a[0] - b[0]) * (a[1] + b[1]);
-  }
+  const normal = newellNormal(points);
   const dominant = normal.map(Math.abs).indexOf(Math.max(...normal.map(Math.abs)));
   const rings = [points, ...holes];
-  const flat: number[] = [];
-  const holeIndices: number[] = [];
-  for (const [index, ring] of rings.entries()) {
-    if (index > 0) holeIndices.push(flat.length / 2);
-    for (const point of ring) {
-      const projected = point.filter((_, i) => i !== dominant);
-      flat.push(projected[0], projected[1]);
-    }
-  }
+  const projected = rings.map((ring) =>
+    ring.map((point) => {
+      const flat = point.filter((_, i) => i !== dominant);
+      return [flat[0], flat[1]] as [number, number];
+    }),
+  );
   const data = new VertexData();
   data.positions = rings.flat().flat();
-  data.indices = earcut(flat, holeIndices);
+  data.indices = triangulateRings(projected);
   data.normals = [];
   VertexData.ComputeNormals(data.positions, data.indices, data.normals);
   data.uvs = rings.flat().flatMap((point) => planeUv(point, normal));
@@ -345,14 +348,7 @@ function closeGableToBand(
   claddingTops: { a: Point2; b: Point2; top: number }[],
 ): [number, number, number][] {
   if (points.length < 3 || claddingTops.length === 0) return points;
-  const normal = [0, 0, 0];
-  for (let i = 0; i < points.length; i++) {
-    const a = points[i],
-      b = points[(i + 1) % points.length];
-    normal[0] += (a[1] - b[1]) * (a[2] + b[2]);
-    normal[1] += (a[2] - b[2]) * (a[0] + b[0]);
-    normal[2] += (a[0] - b[0]) * (a[1] + b[1]);
-  }
+  const normal = newellNormal(points);
   const size = Math.hypot(...normal);
   if (size < 1e-9) return points;
   const [nx, ny, nz] = normal.map((value) => value / size);

@@ -1,5 +1,10 @@
 import earcut from 'earcut';
-import { distanceToPolygonBoundary, pointInPolygon, polygonInsidePolygon } from './geometry';
+import {
+  distanceToPolygonBoundary,
+  pointInPolygon,
+  polygonInsidePolygon,
+  polygonSignedArea,
+} from './geometry';
 import type { Point2 } from './types';
 import { simplePolygon } from './validate';
 import { VISITOR_CLEARANCE } from './visitor';
@@ -13,15 +18,14 @@ export function enclosure(axes: Point2[], thickness: number) {
     thickness <= 0
   )
     throw new Error('Les murs doivent former un contour fermé sans croisement.');
-  let signedArea = 0;
   const normals = axes.map((a, i): Point2 => {
     const b = axes[(i + 1) % axes.length];
-    signedArea += a[0] * b[1] - a[1] * b[0];
     const dx = b[0] - a[0],
       dz = b[1] - a[1],
       len = Math.hypot(dx, dz);
     return [-dz / len, dx / len];
   });
+  const signedArea = polygonSignedArea(axes);
   function offset(margin: number) {
     return axes.map((a, i): Point2 => {
       const previous = normals[(i + axes.length - 1) % axes.length],

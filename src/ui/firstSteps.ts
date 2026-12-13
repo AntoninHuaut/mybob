@@ -7,7 +7,7 @@ import { icon } from './icons';
  */
 export function startCardHtml(): string {
   return `
-  <aside class="start-card absolute left-[14px] top-[188px] z-[6] w-[min(320px,calc(100%-44px))] rounded-[14px] border border-[var(--glass-border)] bg-[var(--glass-bg)] pt-[15px] pr-4 pb-4 pl-4 shadow-[var(--glass-shadow)] backdrop-blur-[18px] backdrop-saturate-[1.15] max-[760px]:top-auto max-[760px]:bottom-[62px] max-[760px]:left-3 max-[760px]:right-3 max-[760px]:w-auto [@media(max-height:600px)]:hidden" id="start-card" aria-labelledby="start-card-title" hidden>
+  <aside class="start-card absolute left-[14px] top-[188px] z-[6] w-[min(320px,calc(100%-44px))] rounded-[14px] glass pt-[15px] pr-4 pb-4 pl-4 max-[760px]:top-auto max-[760px]:bottom-[62px] max-[760px]:left-3 max-[760px]:right-3 max-[760px]:w-auto [@media(max-height:600px)]:hidden" id="start-card" aria-labelledby="start-card-title" hidden>
     <div class="start-card-heading flex items-start justify-between gap-2.5"><span class="eyebrow">PREMIERS PAS</span><button type="button" id="close-start-card" class="btn min-h-8 min-w-8" data-variant="ghost" data-size="icon-sm" aria-label="Masquer les premiers pas">${icon('close', 16)}</button></div>
     <h2 id="start-card-title" class="mb-[13px] mt-1 text-[17px] leading-[1.3] text-[var(--ink)]">Trois gestes pour commencer.</h2>
     <div class="start-card-actions grid gap-2">

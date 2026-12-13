@@ -1,4 +1,4 @@
-import { polygonArea } from './geometry';
+import { polygonArea, polygonSignedArea as signedArea } from './geometry';
 import { withRoomPolygon } from './roomPartition';
 import { roomWithViewpoint } from './roomViewpoint';
 import type { Level, Point2, Room, Wall } from './types';
@@ -18,8 +18,6 @@ interface Edge {
 
 const cross = (a: Point2, b: Point2) => a[0] * b[1] - a[1] * b[0];
 const sub = (a: Point2, b: Point2): Point2 => [a[0] - b[0], a[1] - b[1]];
-const signedArea = (polygon: Point2[]) =>
-  polygon.reduce((sum, p, i) => sum + cross(p, polygon[(i + 1) % polygon.length]), 0) / 2;
 
 /**
  * The rooms enclosed by `walls`: one per bounded face of the graph of wall axes, on the

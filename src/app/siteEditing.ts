@@ -25,8 +25,9 @@ import { area, centimetres, escapeHtml } from '../ui/format';
 import { siteToolForKey, type SiteHintState, type SiteTool } from '../ui/planHint';
 import { showToolOptions } from '../ui/planToolOptions';
 import { SiteInspector } from '../ui/siteInspector';
-import { activeButton, el, toast } from './dom';
-import { findProject, isImported, promptDuplicateDemo } from './projectLibrary';
+import { activeButton, el } from './dom';
+import { startEditSession, syncHistoryButtons } from './editSession';
+import { findProject } from './projectLibrary';
 import {
   closePlanEditBar,
   editableProject,
@@ -36,7 +37,7 @@ import {
   setPlanCursor,
   syncPlanEditBar,
 } from './planEditBar';
-import { applyPlanEdit, planHistory } from './planHistory';
+import { applyPlanEdit } from './planHistory';
 import { app } from './state';
 import { ARROWS, screenDirection } from './wallDrawing';
 
@@ -73,29 +74,14 @@ export const siteTool = () => tool;
 const live = () => open && !!editableProject() && !app.viewer.measureMode;
 
 export function toggleSiteEdit() {
-  const owned = !app.readOnlyLink && isImported(app.current.id);
-  if (!owned) {
-    if (app.readOnlyLink) toast('Ajoutez ce projet à vos projets pour modifier son extérieur.');
-    else
-      promptDuplicateDemo('site', () => {
-        open = true;
-        points = [];
-        selection = undefined;
-        tool = !findProject(app.current.id)?.site ? 'plot' : 'select';
-        closePlanEditBar();
-        app.viewer.setMode('plan');
-      });
-    return;
-  }
-  if (app.viewer.mode !== 'plan') {
+  const enter = () => {
     open = true;
     points = [];
     selection = undefined;
     tool = !findProject(app.current.id)?.site ? 'plot' : 'select';
     closePlanEditBar();
-    app.viewer.setMode('plan');
-    return;
-  }
+  };
+  if (!startEditSession('site', enter)) return;
   open = !open;
   points = [];
   selection = undefined;
@@ -440,11 +426,7 @@ export function syncSiteEdit() {
   }
   for (const name of ['surface', 'boundary'])
     el<HTMLButtonElement>(`#site-${name}`).disabled = !project?.site;
-  if (project) {
-    const history = planHistory(project);
-    el<HTMLButtonElement>('#undo-site').disabled = !history.undo.length;
-    el<HTMLButtonElement>('#redo-site').disabled = !history.redo.length;
-  }
+  if (project) syncHistoryButtons(project, 'site');
   inspector?.show(on ? project.site : undefined, on ? selection : undefined);
   // The selected element may have gone with an undo.
   if (on && selection && el('#site-inspector').hidden) selection = undefined;
