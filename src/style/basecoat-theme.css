@@ -348,7 +348,7 @@
     cursor: pointer;
   }
 
-  /* Unified Basecoat native select + customizable base-select popover matching .dropdown-menu. */
+  /* Unified Basecoat native select + base-select popover following the header menu design. */
   select.select {
     --select-bg: var(--card);
     background-color: var(--select-bg);
@@ -404,6 +404,11 @@
   #quality.select {
     --select-bg: transparent;
   }
+  /* The open quality select carries the same teal ring as the level selector wrap. */
+  #quality.select:open {
+    border-color: var(--ring);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--ring) 50%, transparent);
+  }
   .header-select-wrap select.select:focus-visible {
     outline: none;
     border-color: transparent;
@@ -447,22 +452,25 @@
       min-width: anchor-size(width);
       max-height: min(320px, 50dvh);
       overflow-y: auto;
-      padding: 4px;
-      border: 1px solid var(--border);
-      border-radius: var(--radius-md);
-      background: var(--popover);
-      color: var(--popover-foreground);
-      box-shadow: var(--shadow-md);
+      padding: 6px;
+      border: 1px solid var(--glass-border);
+      border-radius: 12px;
+      background: var(--glass-bg-strong);
+      color: var(--ink);
+      box-shadow: var(--glass-shadow-lg);
+      backdrop-filter: blur(18px) saturate(1.15);
       scrollbar-width: thin;
       scrollbar-color: var(--input) transparent;
     }
+    /* Option rows follow the header level menu: green-tinted checked row, green checkmark. */
     select option {
       display: flex;
       align-items: center;
-      gap: 8px;
-      padding: 7px 10px;
-      border-radius: var(--radius-sm);
-      color: var(--popover-foreground);
+      gap: 10px;
+      min-height: 34px;
+      padding: 6px 10px;
+      border-radius: 8px;
+      color: var(--ink);
       font-size: 13px;
       font-weight: 400;
       line-height: 1.35;
@@ -472,19 +480,21 @@
         color 0.12s;
     }
     select option::checkmark {
-      display: none;
+      margin-inline-start: auto;
+      color: var(--green);
     }
     select option:hover:not(:disabled),
     select option:focus-visible {
       outline: none;
-      background: var(--muted);
+      background: var(--glass-track);
+      color: var(--green);
     }
     select option:checked,
     select option:checked:hover,
     select option:checked:focus-visible {
       outline: none;
-      background: var(--accent);
-      color: var(--accent-foreground);
+      background: var(--green-tint);
+      color: var(--green);
       font-weight: 600;
     }
     select option:disabled {
