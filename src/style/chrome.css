@@ -28,6 +28,23 @@ button:disabled {
   cursor: default;
   opacity: 0.45;
 }
+/*
+ * The one frosted-glass recipe for the floating chrome — header, sidebar, panels, pills:
+ * a hairline border, the translucent veil, the backdrop blur and a soft shadow. The strong
+ * variant is the opaque one menus and banners sit on. Anything else overrides a token.
+ */
+.glass {
+  border: 1px solid var(--glass-border);
+  background: var(--glass-bg);
+  backdrop-filter: blur(18px) saturate(1.15);
+  box-shadow: var(--glass-shadow);
+}
+.glass-strong {
+  border: 1px solid var(--glass-border);
+  background: var(--glass-bg-strong);
+  backdrop-filter: blur(18px) saturate(1.15);
+  box-shadow: var(--glass-shadow-lg);
+}
 input[type='color'] {
   border: 1px solid var(--field-border);
   border-radius: var(--radius-sm);
@@ -79,11 +96,7 @@ button svg {
     right: 14px;
     z-index: 65;
     height: var(--header);
-    border: 1px solid var(--glass-border);
     border-radius: 14px;
-    background: var(--glass-bg);
-    backdrop-filter: blur(18px) saturate(1.15);
-    box-shadow: var(--glass-shadow);
   }
 }
 @media (max-width: 760px) {
@@ -183,10 +196,7 @@ button svg {
     bottom: 62px;
     z-index: 20;
     width: var(--sidebar-panel-width);
-    border: 1px solid var(--glass-border);
     border-radius: 14px;
-    background: var(--glass-bg);
-    backdrop-filter: blur(18px) saturate(1.15);
     box-shadow: var(--glass-shadow-lg);
     transform-origin: top left;
     transform: translate3d(0, 0, 0) scale(1);
@@ -214,11 +224,7 @@ button svg {
     left: 14px;
     z-index: 18;
     padding: 5px;
-    border: 1px solid var(--glass-border);
     border-radius: 13px;
-    background: var(--glass-bg);
-    backdrop-filter: blur(18px) saturate(1.15);
-    box-shadow: var(--glass-shadow);
     transform-origin: top left;
   }
   .workspace[data-sidebar-style='rail'] .sidebar-rail {
@@ -343,11 +349,7 @@ canvas.painting {
   max-width: calc(100% - 100px);
   max-height: calc(100dvh - 196px);
   overflow-y: auto;
-  border: 1px solid var(--glass-border);
   border-radius: 14px;
-  background: var(--glass-bg-strong);
-  backdrop-filter: blur(18px) saturate(1.15);
-  box-shadow: var(--glass-shadow-lg);
 }
 .nav-section-title {
   margin: 0 0 8px;
