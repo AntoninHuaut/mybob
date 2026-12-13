@@ -58,7 +58,7 @@ export function menuKeydown(menu: HTMLElement, set: PopoverSetter, event: Keyboa
 
 /** Wires one button + panel pair: click toggle, keyboard navigation, outside dismissal. */
 export function wirePopover(config: { menu: string; button: string; set: PopoverSetter }) {
-  el(config.button).addEventListener('click', () => config.set(!el(config.menu).hidden));
+  el(config.button).addEventListener('click', () => config.set(Boolean(el(config.menu).hidden)));
   el(config.menu).addEventListener('keydown', (event) =>
     menuKeydown(el(config.menu), config.set, event),
   );
