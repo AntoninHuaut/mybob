@@ -23,6 +23,7 @@ import type {
   Wall,
 } from '../model/types';
 import { area, escapeHtml } from './format';
+import { centimetres, cmField as cmFieldBase, options } from './inspectorFields';
 import { UNUSED_SPACE, surfaceRows } from './roomPanels';
 
 export interface PlanInspectorHost {
@@ -110,10 +111,9 @@ function joinableNeighbor(level: Level, wall: Wall): Wall | undefined {
   });
 }
 
-/** Centimetres to the millimetre, as in furniture; the stored metres stay exact until edited. */
-const centimetres = (metres: number) => String(Number((metres * 100).toFixed(1)));
+/** Plan lengths are never negative unless they explicitly may be, such as a basement floor. */
 const cmField = (name: string, label: string, metres: number, min = 0) =>
-  `<label>${label}<span class="plan-inspector-unit"><input name="${name}" class="input" type="number" min="${min}" step="1" value="${centimetres(metres)}"><span>cm</span></span></label>`;
+  cmFieldBase(name, label, metres, ` min="${min}"`);
 const colorField = (name: string, label: string, value: string) =>
   `<label>${label}<input name="${name}" type="color" value="${value}"></label>`;
 type LeafDesign = NonNullable<Opening['leafDesign']>;
@@ -135,13 +135,6 @@ const DEFAULT_FLOOR_FINISHES: Record<RoomFloorFinish['pattern'], RoomFloorFinish
   tiles: { pattern: 'tiles', color: '#d9d6cf', length: 0.6, width: 0.6 },
 };
 const FLOOR_FIELDS = new Set(['floorPattern', 'floorColor', 'floorLength', 'floorWidth']);
-const options = (entries: [string, string][], current: string) =>
-  entries
-    .map(
-      ([value, label]) =>
-        `<option value="${escapeHtml(value)}"${value === current ? ' selected' : ''}>${escapeHtml(label)}</option>`,
-    )
-    .join('');
 
 /** The one-button side changes an opening offers: where it swings, hangs or slides from. */
 function sideButtons(opening: Opening) {

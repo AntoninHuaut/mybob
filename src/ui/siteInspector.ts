@@ -23,16 +23,7 @@ export interface SiteInspectorHost {
   onDelete(): void;
 }
 
-const centimetres = (metres: number) => String(Number((metres * 100).toFixed(1)));
-const cmField = (name: string, label: string, metres: number | undefined, extra = '') =>
-  `<label>${label}<span class="plan-inspector-unit"><input name="${name}" class="input" type="number" step="1"${extra} value="${metres === undefined ? '' : centimetres(metres)}"><span>cm</span></span></label>`;
-const options = (entries: [string, string][], current: string) =>
-  entries
-    .map(
-      ([value, label]) =>
-        `<option value="${value}"${value === current ? ' selected' : ''}>${escapeHtml(label)}</option>`,
-    )
-    .join('');
+import { centimetres, cmField, options } from './inspectorFields';
 const SURFACE_OPTIONS = Object.entries(SURFACE_KINDS);
 const BOUNDARY_OPTIONS = Object.entries(BOUNDARY_TYPES).map(
   ([type, { label }]): [string, string] => [type, label],
