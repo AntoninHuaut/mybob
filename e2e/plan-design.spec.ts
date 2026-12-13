@@ -573,7 +573,27 @@ for (const width of [1280, 1440])
       await page.locator('#select-tool').click();
       await expectBarFits(page, '#plan-edit-bar');
       const labels = page.locator('#plan-edit-bar #select-tool .plan-edit-label');
-      if (width === 1440 && !sidebar) await expect(labels).toBeVisible();
+      if (width === 1440 && !sidebar) {
+        await expect(labels).toBeVisible();
+        await page.locator('#place-stair').click();
+        const barBox = (await page.locator('#plan-edit-bar').boundingBox())!;
+        const stairBox = (await page.locator('#place-stair').boundingBox())!;
+        const optionsRow = page.locator('#plan-tool-options');
+        await expect(optionsRow).toBeVisible();
+        const rowBox = (await optionsRow.boundingBox())!;
+        expect(rowBox.width).toBeLessThan(barBox.width * 0.6);
+        expect(rowBox.x).toBeGreaterThanOrEqual(barBox.x - 1);
+        expect(rowBox.x + rowBox.width).toBeLessThanOrEqual(barBox.x + barBox.width + 1);
+        const stairCenter = stairBox.x + stairBox.width / 2;
+        const rowCenter = rowBox.x + rowBox.width / 2;
+        expect(Math.abs(rowCenter - stairCenter)).toBeLessThanOrEqual(4);
+
+        await page.locator('#wall-tool').click();
+        const wallRowBox = (await optionsRow.boundingBox())!;
+        expect(wallRowBox.x).toBeGreaterThanOrEqual(barBox.x - 1);
+        expect(wallRowBox.x + wallRowBox.width).toBeLessThanOrEqual(barBox.x + barBox.width + 1);
+        expect(wallRowBox.width).toBeLessThanOrEqual(barBox.width + 1);
+      }
       await page.locator('#tool-site-edit').click();
       await page.locator('#site-plot').click();
       await expectBarFits(page, '#site-edit-bar');

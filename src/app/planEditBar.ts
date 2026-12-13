@@ -1,7 +1,7 @@
 import { userMessage } from '../errorMessage';
 import { OPENING_CATALOGUE, type OpeningFamily, type OpeningType } from '../model/openingCatalogue';
 import { fitEditBar } from '../ui/editBarFit';
-import { showToolOptions, tallestToolOptions } from '../ui/planToolOptions';
+import { alignToolOptions, showToolOptions, tallestToolOptions } from '../ui/planToolOptions';
 import { planHint, planHintHtml, siteHint, type PlanNotice, type PlanTool } from '../ui/planHint';
 import { activeButton, el, toast } from './dom';
 import { flueToolActive, setFlueTool } from './flueEditing';
@@ -214,6 +214,7 @@ function fitEditBars() {
     fittedBars.set(bar, key);
     fitEditBar(bar);
   }
+  alignToolOptions(document, planTool());
 }
 
 export function refitEditBars() {

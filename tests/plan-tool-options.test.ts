@@ -11,7 +11,8 @@ registerHooks({
   },
 });
 const { appTemplate } = await import('../src/ui/appTemplate');
-const { showToolOptions, tallestToolOptions } = await import('../src/ui/planToolOptions');
+const { alignToolOptions, showToolOptions, tallestToolOptions } =
+  await import('../src/ui/planToolOptions');
 
 function render() {
   const window = new Window({ url: 'http://localhost' });
@@ -122,4 +123,53 @@ test('the reserve measures the tallest group, wrapped, and leaves the row as it 
   };
   assert.equal(tallestToolOptions(document), 96);
   assert.deepEqual(visibleOptions(document), ['Droit', 'Quart tournant', 'Trémie seule']);
+});
+
+test('plan tool options hug their content and center under the active tool button clamped to the bar', () => {
+  const document = render();
+  const stack = document.querySelector<HTMLElement>('.plan-edit-stack')!;
+  const bar = document.querySelector<HTMLElement>('#plan-edit-bar')!;
+  const row = document.querySelector<HTMLElement>('#plan-tool-options')!;
+  const group = document.querySelector<HTMLElement>('#stair-options')!;
+  const stair = document.querySelector<HTMLElement>('#place-stair')!;
+  const wall = document.querySelector<HTMLElement>('#wall-tool')!;
+  const roof = document.querySelector<HTMLElement>('#roof-tool')!;
+
+  assert.equal(row.classList.contains('self-stretch'), false);
+  assert.equal(row.classList.contains('w-fit'), true);
+  assert.equal(group.classList.contains('grow'), false);
+
+  bar.hidden = false;
+  stack.getBoundingClientRect = () => ({ left: 400, right: 1280, width: 880 }) as DOMRect;
+  bar.getBoundingClientRect = () => ({ left: 400, right: 1280, width: 880 }) as DOMRect;
+
+  let rowWidth = 310;
+  row.getBoundingClientRect = () => ({ width: rowWidth }) as DOMRect;
+  stair.getBoundingClientRect = () => ({ left: 820, right: 920, width: 100 }) as DOMRect;
+  wall.getBoundingClientRect = () => ({ left: 490, right: 570, width: 80 }) as DOMRect;
+  roof.getBoundingClientRect = () => ({ left: 1200, right: 1280, width: 80 }) as DOMRect;
+
+  showToolOptions(document, { ...BASE, tool: 'stair' });
+  alignToolOptions(document, 'stair');
+  assert.equal(row.style.marginRight, '255px');
+
+  // Clamp to the left edge of the main edit bar without overflowing.
+  rowWidth = 580;
+  showToolOptions(document, { ...BASE, tool: 'wall' });
+  alignToolOptions(document, 'wall');
+  assert.equal(row.style.marginRight, '300px');
+
+  // Clamp to the right edge (0px clears inline marginRight).
+  rowWidth = 260;
+  showToolOptions(document, { ...BASE, tool: 'roof' });
+  alignToolOptions(document, 'roof');
+  assert.equal(row.style.marginRight, '');
+
+  // Tools without options hide the row and clear any prior offset.
+  showToolOptions(document, { ...BASE, tool: 'stair' });
+  alignToolOptions(document, 'stair');
+  assert.equal(row.style.marginRight, '280px');
+  showToolOptions(document, { ...BASE, tool: 'select' });
+  alignToolOptions(document, 'select');
+  assert.equal(row.style.marginRight, '');
 });

@@ -39,13 +39,13 @@ const choices = (label: string, buttons: string) =>
 export const planEditBarClass =
   'plan-edit-bar pointer-events-auto flex max-w-full flex-none items-center gap-[3px] overflow-x-auto rounded-[var(--radius-md)] border border-[var(--line)] bg-[rgb(255,255,255,0.95)] p-1 shadow-[var(--shadow-sm)] backdrop-blur-[10px] [scrollbar-width:thin]';
 
-/** An options group of the second row: it wraps instead of scrolling, without the bar's border. */
+/** An options group of the second row: hugs its options and wraps when needed. */
 const toolOptionsGroupClass =
-  'plan-edit-options inline-flex grow basis-auto min-w-0 max-w-full flex-wrap items-center gap-[3px]';
+  'plan-edit-options inline-flex min-w-0 max-w-full flex-wrap items-center gap-[3px]';
 
-/** The row as wide as the bar, wrapping rather than scrolling (`ui/editBarFit.ts`). */
+/** The row hugs its visible options, wraps if needed (`ui/editBarFit.ts`), and centers under the active tool. */
 const toolOptionsRowClass =
-  'plan-edit-bar plan-tool-options pointer-events-auto flex max-w-full flex-none items-center gap-[3px] overflow-x-visible rounded-[var(--radius-md)] border border-[var(--line)] bg-[rgb(255,255,255,0.95)] p-1 shadow-[var(--shadow-sm)] backdrop-blur-[10px] self-stretch flex-wrap [scrollbar-width:thin]';
+  'plan-edit-bar plan-tool-options pointer-events-auto flex w-fit max-w-full flex-none items-center gap-[3px] overflow-x-visible rounded-[var(--radius-md)] border border-[var(--line)] bg-[rgb(255,255,255,0.95)] p-1 shadow-[var(--shadow-sm)] backdrop-blur-[10px] flex-wrap [scrollbar-width:thin]';
 
 /** The option fields' dressing, migrated from scene.css. */
 const toolOptionsLabelClass =
@@ -92,9 +92,14 @@ const GROUPS = ['wall-options', 'opening-options', 'stair-options', 'roof-option
 export function tallestToolOptions(root: ParentNode): number {
   const row = root.querySelector<HTMLElement>('#plan-tool-options')!;
   const groups = GROUPS.map((id) => root.querySelector<HTMLElement>(`#${id}`)!);
-  const was = { row: row.hidden, groups: groups.map((group) => group.hidden) };
+  const was = {
+    row: row.hidden,
+    marginRight: row.style.marginRight,
+    groups: groups.map((group) => group.hidden),
+  };
   const openings = [...root.querySelectorAll<HTMLElement>('[data-opening-type]')];
   const openingsWere = openings.map((button) => button.hidden);
+  row.style.marginRight = '';
   row.hidden = false;
   let tallest = 0;
   for (const shown of groups) {
@@ -105,9 +110,43 @@ export function tallestToolOptions(root: ParentNode): number {
     tallest = Math.max(tallest, row.getBoundingClientRect().height);
   }
   row.hidden = was.row;
+  row.style.marginRight = was.marginRight;
   groups.forEach((group, i) => (group.hidden = was.groups[i]));
   openings.forEach((button, i) => (button.hidden = openingsWere[i]));
   return tallest;
+}
+
+const TOOL_BUTTON_IDS: Partial<Record<PlanTool, string>> = {
+  wall: '#wall-tool',
+  door: '#place-door',
+  window: '#place-window',
+  stair: '#place-stair',
+  roof: '#roof-tool',
+};
+
+/** Centers the tool-options pill horizontally under the active tool button, clamped to the stack and bar edges. */
+export function alignToolOptions(root: ParentNode, tool: PlanTool): void {
+  const row = root.querySelector<HTMLElement>('#plan-tool-options');
+  if (!row) return;
+  row.style.marginRight = '';
+  const bar = root.querySelector<HTMLElement>('#plan-edit-bar');
+  const stack = root.querySelector<HTMLElement>('.plan-edit-stack');
+  const buttonId = TOOL_BUTTON_IDS[tool];
+  const button = buttonId ? root.querySelector<HTMLElement>(buttonId) : null;
+  if (row.hidden || !bar || bar.hidden || !stack || !button) return;
+  const stackRect = stack.getBoundingClientRect();
+  const barRect = bar.getBoundingClientRect();
+  const btnRect = button.getBoundingClientRect();
+  const rowRect = row.getBoundingClientRect();
+  if (rowRect.width <= 0 || btnRect.width <= 0 || stackRect.width <= 0) return;
+  const btnCenter = (btnRect.left + btnRect.right) / 2;
+  const desiredRight = btnCenter + rowRect.width / 2;
+  const rawMarginRight = stackRect.right - desiredRight;
+  const minLeft =
+    rowRect.width <= barRect.width ? Math.max(stackRect.left, barRect.left) : stackRect.left;
+  const maxMarginRight = Math.max(0, stackRect.right - minLeft - rowRect.width);
+  const marginRight = Math.round(Math.max(0, Math.min(maxMarginRight, rawMarginRight)));
+  row.style.marginRight = marginRight > 0 ? `${marginRight}px` : '';
 }
 
 const pressed = (button: Element, on: boolean) => button.setAttribute('aria-pressed', String(on));
