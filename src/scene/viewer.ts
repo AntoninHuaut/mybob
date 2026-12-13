@@ -1,4 +1,13 @@
 import { createScreenLines } from './screenLines';
+import {
+  CameraTransition,
+  DEFAULT_TRANSITION_MS,
+  PLAN_TO_3D_TRANSITION_MS,
+  PLAN_TRANSITION_MS,
+  captureOrbitPose,
+  prefersReducedMotion,
+  type OrbitPose,
+} from './cameraTransition';
 import { refreshFixtureLights } from './fixtureLights';
 import { createSkyLayer, createWalkHorizon, WALK_SKY_GAIN } from './sky';
 import type { Layer } from '@babylonjs/core/Layers/layer';
@@ -345,10 +354,13 @@ export class HouseViewer {
   private pointerLockError = () => this.onPointerLockError?.();
   private captureRetry: number | undefined;
   private orbitTour: { from: number; to: number; start: number; duration: number } | undefined;
+  private cameraTransition = new CameraTransition();
+  private hasRenderedFrame = false;
   /** The press under way began with the mouse already captured: its click may take a stair. */
   private pressCaptured = false;
   private orbitPointerDown = (event: PointerEvent) => {
     this.cancelOrbitTour();
+    this.cancelCameraTransition();
     // Read at the press: the capture it may ask for arrives before the click is delivered.
     this.pressCaptured = document.pointerLockElement === this.canvas;
     // In walk mode without a locked pointer, a click in the view must take the
@@ -397,6 +409,7 @@ export class HouseViewer {
     document.addEventListener('visibilitychange', this.wake);
     this.engine.runRenderLoop(() => {
       this.stepOrbitTour();
+      this.stepCameraTransition();
       if (!this.scene) return;
       // A view whose shaders are not linked yet is prepared behind the host's overlay
       // instead of freezing the page for seconds while it draws.
@@ -427,6 +440,7 @@ export class HouseViewer {
       if (!this.immersive) this.applyRenderScale(now, render && this.renderingHolds === 0);
       if (render) {
         this.scene.render();
+        this.hasRenderedFrame = true;
         this.updateOrbitBloom();
         // Same task as the image: the held picture goes in the paint that shows this one.
         if (this.heldFrame?.active) this.heldFrame.drawn(this.engine.areAllEffectsReady());
@@ -438,6 +452,8 @@ export class HouseViewer {
 
   /** Release scene-owned resources before replacing the scene or disposing the viewer. */
   private releaseScene() {
+    this.hasRenderedFrame = false;
+    this.cameraTransition?.cancel();
     // The session belongs to the scene about to be disposed.
     this.headset?.dispose();
     this.wallCutaway?.dispose();
@@ -469,6 +485,7 @@ export class HouseViewer {
     this.warmth?.reset();
     this.requestRender();
     this.cancelOrbitTour();
+    this.cameraTransition?.cancel();
     this.releaseScene();
     this.level = project.levels.find((l) => l.id === levelId) ?? project.levels[0];
     this.site = project.site;
@@ -722,6 +739,7 @@ export class HouseViewer {
    * unless the visit has taken over meanwhile, and does nothing when called twice.
    */
   beginGesture(): () => void {
+    this.cancelCameraTransition();
     this.orbit.detachControl();
     let released = false;
     return () => {
@@ -756,7 +774,11 @@ export class HouseViewer {
       );
     }
     this.requestRender();
+    const previousMode = this.currentMode;
+    const previousOrbit = this.orbit ? captureOrbitPose(this.orbit) : undefined;
+    const previousWalk = this.walk?.position.clone();
     this.cancelOrbitTour();
+    this.cameraTransition?.cancel();
     if (this.immersive) {
       // The session ends asynchronously; `leaveImmersive` then restores this mode's camera.
       void this.headset.exit();
@@ -818,6 +840,61 @@ export class HouseViewer {
         this.canvas.clientWidth,
         this.canvas.clientHeight,
       );
+    }
+    const cold = this.hardwareRenderer && this.warmth?.isCold(this.currentViewKey());
+    if (
+      this.hasRenderedFrame &&
+      !this.immersive &&
+      !this.preparing &&
+      !cold &&
+      mode !== 'walk' &&
+      previousOrbit &&
+      this.orbit
+    ) {
+      const targetPose = captureOrbitPose(this.orbit);
+      let fromPose: OrbitPose | undefined;
+      let duration = DEFAULT_TRANSITION_MS;
+      if (previousMode === 'overview' && mode === 'overview') {
+        fromPose = previousOrbit;
+      } else if (previousMode === 'plan' && mode === 'overview') {
+        fromPose = {
+          alpha: previousOrbit.alpha,
+          beta: 0.14,
+          radius: Math.max(
+            this.orbit.lowerRadiusLimit ?? 2,
+            Math.min(
+              targetPose.radius * 1.4,
+              (previousOrbit.orthoHalfHeight ?? 8) / Math.tan(this.orbit.fov / 2),
+            ),
+          ),
+          target: [previousOrbit.target[0], targetPose.target[1], previousOrbit.target[2]],
+        };
+        duration = PLAN_TO_3D_TRANSITION_MS;
+      } else if (previousMode === 'walk' && mode === 'overview' && previousWalk) {
+        fromPose = {
+          alpha: targetPose.alpha,
+          beta: Math.min(this.orbit.upperBetaLimit ?? 1.4, targetPose.beta + 0.18),
+          radius: Math.max(this.orbit.lowerRadiusLimit ?? 2, targetPose.radius * 0.68),
+          target: [previousWalk.x, this.level.elevation + 0.6, previousWalk.z],
+        };
+      } else if (previousMode === 'overview' && mode === 'plan' && !this.planReserve) {
+        fromPose = {
+          alpha: targetPose.alpha,
+          beta: targetPose.beta,
+          radius: targetPose.radius,
+          target: [previousOrbit.target[0], targetPose.target[1], previousOrbit.target[2]],
+          orthoHalfHeight: (targetPose.orthoHalfHeight ?? 8) * 1.1,
+        };
+        duration = PLAN_TRANSITION_MS;
+      }
+      if (fromPose) {
+        this.cameraTransition?.start(this.orbit, fromPose, targetPose, this.aspectRatio(), {
+          duration,
+          reducedMotion: prefersReducedMotion(),
+          immersive: Boolean(this.immersive),
+        });
+        if (this.mode === 'overview' && !this.exteriorView) this.updateCutaway();
+      }
     }
     this.onViewChange?.(mode);
     return true;
@@ -1029,6 +1106,7 @@ export class HouseViewer {
    */
   tourOrbit(radians = Math.PI / 3, duration = 1800) {
     if (this.mode !== 'overview' || this.exteriorView || !this.orbit) return false;
+    this.finishCameraTransition();
     stopOrbit(this.orbit);
     // The motion is decorative: without animation, the rotation stays immediate.
     const immediate = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -1049,6 +1127,36 @@ export class HouseViewer {
     this.orbitTour = undefined;
   }
 
+  private aspectRatio(): number {
+    const width = Math.max(1, this.canvas?.clientWidth || 1);
+    const height = Math.max(1, this.canvas?.clientHeight || 1);
+    return width / height;
+  }
+
+  private stepCameraTransition() {
+    if (!this.orbit) return;
+    this.cameraTransition?.step(this.orbit, this.aspectRatio());
+  }
+
+  private cancelCameraTransition() {
+    if (!this.cameraTransition?.active) return;
+    this.cameraTransition.cancel();
+    if (this.mode === 'plan' && this.orbit?.orthoTop && this.level && this.canvas) {
+      const baseHalfHeight = planFraming(
+        this.level,
+        this.canvas.clientWidth,
+        this.canvas.clientHeight,
+        this.planReserve,
+      ).halfHeight;
+      if (baseHalfHeight > 0) this.planZoom = this.orbit.orthoTop / baseHalfHeight;
+    }
+  }
+
+  private finishCameraTransition() {
+    if (!this.orbit || !this.cameraTransition?.finish(this.orbit, this.aspectRatio())) return;
+    if (this.mode === 'overview' && !this.exteriorView) this.updateCutaway();
+  }
+
   private stepOrbitTour() {
     const tour = this.orbitTour;
     if (!tour || !this.orbit) return;
@@ -1064,7 +1172,16 @@ export class HouseViewer {
   }
 
   reset() {
+    const before =
+      this.hasRenderedFrame &&
+      !this.immersive &&
+      this.mode !== 'walk' &&
+      !(this.mode === 'plan' && this.planReserve) &&
+      this.orbit
+        ? captureOrbitPose(this.orbit)
+        : undefined;
     this.cancelOrbitTour();
+    this.cameraTransition?.cancel();
     stopOrbit(this.orbit);
     const destination = findVisitDestination(this.scene, this.level, this.level.spawn.position);
     if (!destination && this.mode === 'walk') {
@@ -1093,6 +1210,20 @@ export class HouseViewer {
       this.orbit.alpha = Math.PI * 0.66;
       this.orbit.beta = 0.66;
       this.fitOverview();
+    }
+    if (before && this.orbit && (this.mode === 'plan' || this.mode === 'overview')) {
+      this.cameraTransition?.start(
+        this.orbit,
+        before,
+        captureOrbitPose(this.orbit),
+        this.aspectRatio(),
+        {
+          duration: this.mode === 'plan' ? PLAN_TRANSITION_MS : DEFAULT_TRANSITION_MS,
+          reducedMotion: prefersReducedMotion(),
+          immersive: Boolean(this.immersive),
+        },
+      );
+      if (this.mode === 'overview' && !this.exteriorView) this.updateCutaway();
     }
     this.clearKeys();
   }
@@ -1603,6 +1734,7 @@ export class HouseViewer {
 
   /** Copy WebGL synchronously before the browser discards its drawing buffer. */
   captureCanvas(dimensions = false, background = true): HTMLCanvasElement {
+    this.finishCameraTransition();
     // An image is exported at full resolution, whatever « Qualité » lowered on screen.
     const lowered = this.renderScale < 1;
     if (lowered) this.engine.setHardwareScalingLevel(this.baseScaling);
@@ -1715,6 +1847,7 @@ export class HouseViewer {
    */
   async enterImmersive() {
     if (this.headset.busy || this.mode !== 'walk' || !this.scene) return;
+    this.cancelCameraTransition();
     this.clearKeys();
     this.cancelCaptureRetry();
     if (document.pointerLockElement === this.canvas) document.exitPointerLock();
@@ -1853,6 +1986,7 @@ export class HouseViewer {
         !!b &&
         (['top', 'right', 'bottom', 'left'] as const).every((side) => a[side] === b[side]));
     if (same(reserve, this.planReserve)) return;
+    this.finishCameraTransition();
     const atDefault = this.mode === 'plan' && this.planAtDefault();
     this.planReserve = reserve;
     if (this.mode !== 'plan') return;
@@ -2068,6 +2202,7 @@ export class HouseViewer {
     return (
       this.keys.any ||
       this.orbitTour !== undefined ||
+      Boolean(this.cameraTransition?.active) ||
       this.capturing ||
       anySwinging(this.house?.doors, this.exterior?.gates) ||
       (this.shadowRefresh !== undefined && !this.shadowRefresh.settled) ||
@@ -2077,6 +2212,7 @@ export class HouseViewer {
   }
 
   private resize(render = true) {
+    this.finishCameraTransition();
     this.requestRender();
     this.engine.resize();
     if (this.mode === 'plan' && this.level) {
@@ -2200,6 +2336,11 @@ export class HouseViewer {
       }
       return;
     }
+    if (
+      this.mode !== 'walk' &&
+      !['ShiftLeft', 'ShiftRight', 'AltLeft', 'AltRight'].includes(event.code)
+    )
+      this.cancelCameraTransition();
     this.keys.press(event.code);
   }
   /** The plan's north on screen, measured again only when the camera or the level changed. */
@@ -2229,6 +2370,7 @@ export class HouseViewer {
   private planWheel = (event: WheelEvent) => {
     if (this.mode !== 'plan') return;
     event.preventDefault();
+    this.cancelCameraTransition();
     this.zoomPlan(Math.exp(event.deltaY * 0.001));
   };
 
