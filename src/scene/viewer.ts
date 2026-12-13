@@ -19,6 +19,7 @@ import {
   shortestAngleDelta,
   type OrbitPose,
 } from './cameraTransition';
+import { smoothstep } from './surfaceMaps';
 import { refreshFixtureLights } from './fixtureLights';
 import { createSkyLayer, createWalkHorizon, WALK_SKY_GAIN } from './sky';
 import type { Layer } from '@babylonjs/core/Layers/layer';
@@ -1460,7 +1461,7 @@ export class HouseViewer {
     this.finishCameraTransition();
     stopOrbit(this.orbit);
     // The motion is decorative: without animation, the rotation stays immediate.
-    const immediate = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const immediate = prefersReducedMotion();
     this.orbitTour = {
       from: this.orbit.alpha,
       to: this.orbit.alpha + radians,
@@ -1515,7 +1516,7 @@ export class HouseViewer {
     if (!tour || !this.orbit) return;
     const progress =
       tour.duration <= 0 ? 1 : Math.min(1, (performance.now() - tour.start) / tour.duration);
-    const eased = progress * progress * (3 - 2 * progress);
+    const eased = smoothstep(0, 1, progress);
     this.orbit.alpha = tour.from + (tour.to - tour.from) * eased;
     this.canvas.dataset.orbitTourAngle = String(this.orbit.alpha - tour.from);
     if (progress >= 1) {

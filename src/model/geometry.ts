@@ -10,15 +10,18 @@ import type {
   Wall,
 } from './types';
 
-export function polygonArea(points: Point2[]): number {
+/** Signed shoelace area: positive counter-clockwise (in plan x/z coordinates). */
+export function polygonSignedArea(points: Point2[]): number {
   return (
-    Math.abs(
-      points.reduce((area, a, i) => {
-        const b = points[(i + 1) % points.length];
-        return area + a[0] * b[1] - b[0] * a[1];
-      }, 0),
-    ) / 2
+    points.reduce((area, a, i) => {
+      const b = points[(i + 1) % points.length];
+      return area + a[0] * b[1] - b[0] * a[1];
+    }, 0) / 2
   );
+}
+
+export function polygonArea(points: Point2[]): number {
+  return Math.abs(polygonSignedArea(points));
 }
 
 export function pointInPolygon(point: Point2, polygon: Point2[]): boolean {

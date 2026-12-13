@@ -8,6 +8,7 @@ import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import type { Scene } from '@babylonjs/core/scene';
 import earcut from 'earcut';
 import type { Point2 } from '../model/types';
+import { smoothstep } from './surfaceMaps';
 
 /**
  * The sky behind Vue 3D (coupe and maison fermée) and the windows of Visite, drawn inside the
@@ -101,10 +102,6 @@ export function horizonPixels(size = HORIZON_SIZE): Uint8Array {
   const horizon = rgb('#e5e5dc');
   const mix = (a: [number, number, number], b: [number, number, number], k: number, c: number) =>
     Math.round(a[c] + (b[c] - a[c]) * k);
-  const smoothstep = (edge0: number, edge1: number, x: number) => {
-    const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
-    return t * t * (3 - 2 * t);
-  };
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
       const nx = ((x + 0.5) / size) * 2 - 1;

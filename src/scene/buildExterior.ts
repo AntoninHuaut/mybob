@@ -297,6 +297,19 @@ export function poseGate(gate: GateInstance) {
   gate.pivot.rotation.y = gate.closed - gate.progress * Math.PI * 0.5;
 }
 
+/** Newell normal of a closed polygon, in the order its vertices wind. */
+function newellNormal(points: [number, number, number][]): [number, number, number] {
+  const normal: [number, number, number] = [0, 0, 0];
+  for (let i = 0; i < points.length; i++) {
+    const a = points[i],
+      b = points[(i + 1) % points.length];
+    normal[0] += (a[1] - b[1]) * (a[2] + b[2]);
+    normal[1] += (a[2] - b[2]) * (a[0] + b[0]);
+    normal[2] += (a[0] - b[0]) * (a[1] + b[1]);
+  }
+  return normal;
+}
+
 function faceMesh(
   name: string,
   vertices: [number, number, number][],
@@ -305,14 +318,7 @@ function faceMesh(
   holes: [number, number, number][][] = [],
 ) {
   const points = face.map((index) => vertices[index]);
-  const normal = [0, 0, 0];
-  for (let i = 0; i < points.length; i++) {
-    const a = points[i],
-      b = points[(i + 1) % points.length];
-    normal[0] += (a[1] - b[1]) * (a[2] + b[2]);
-    normal[1] += (a[2] - b[2]) * (a[0] + b[0]);
-    normal[2] += (a[0] - b[0]) * (a[1] + b[1]);
-  }
+  const normal = newellNormal(points);
   const dominant = normal.map(Math.abs).indexOf(Math.max(...normal.map(Math.abs)));
   const rings = [points, ...holes];
   const flat: number[] = [];
@@ -345,14 +351,7 @@ function closeGableToBand(
   claddingTops: { a: Point2; b: Point2; top: number }[],
 ): [number, number, number][] {
   if (points.length < 3 || claddingTops.length === 0) return points;
-  const normal = [0, 0, 0];
-  for (let i = 0; i < points.length; i++) {
-    const a = points[i],
-      b = points[(i + 1) % points.length];
-    normal[0] += (a[1] - b[1]) * (a[2] + b[2]);
-    normal[1] += (a[2] - b[2]) * (a[0] + b[0]);
-    normal[2] += (a[0] - b[0]) * (a[1] + b[1]);
-  }
+  const normal = newellNormal(points);
   const size = Math.hypot(...normal);
   if (size < 1e-9) return points;
   const [nx, ny, nz] = normal.map((value) => value / size);
