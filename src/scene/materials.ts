@@ -1,12 +1,19 @@
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
+import { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import type { Scene } from '@babylonjs/core/scene';
 import type { HouseProject, RoomFloorFinish } from '../model/types';
 import { DEFAULT_PLASTER_COLOR } from '../model/paint';
-import { createSurfaceTextures } from './surfaceTextures';
+import {
+  createSurfaceTextures,
+  PLANKS_DETAIL_TILE,
+  planksDetailData,
+  planksMapData,
+  type SurfaceMapData,
+} from './surfaceTextures';
 
 /**
  * Relief and roughness maps, tiled in metres. The UVs of the walls are rewritten
@@ -213,14 +220,9 @@ type PieceFinish = Pick<RoomFloorFinish, 'color' | 'length' | 'width'> & {
   pattern: RoomFloorFinish['pattern'];
 };
 
-/**
- * A room's boards or tiles drawn at their real size. One texture repeats a board length by
- * three staggered rows, or four by four tiles, so neighbouring pieces vary in tone.
- * Returns the texture and the metres it spans.
- */
-function piecesTexture(scene: Scene, finish: PieceFinish, key: string) {
-  const planks = finish.pattern === 'planks';
-  const [columns, rows] = planks ? [1, 3] : [4, 4];
+/** Four-by-four tiled grid drawn at its real size so neighbouring tiles vary slightly in tone. */
+function tilesTexture(scene: Scene, finish: PieceFinish, key: string) {
+  const [columns, rows] = [4, 4];
   const period = [columns * finish.length, rows * finish.width] as const;
   const scale = Math.min(1024 / period[0], 1024 / period[1]);
   const size = { width: Math.round(period[0] * scale), height: Math.round(period[1] * scale) };
@@ -236,36 +238,18 @@ function piecesTexture(scene: Scene, finish: PieceFinish, key: string) {
     seed = (seed * 1664525 + 1013904223) >>> 0;
     return seed / 4294967296;
   };
-  // Joints about 2 mm (boards) and 3 mm (tiles) wide: a slightly darker line, pale grout.
-  ctx.fillStyle = planks ? shade(0.8) : '#b9b6ae';
+  // Joints about 3 mm wide: pale grout.
+  ctx.fillStyle = '#b9b6ae';
   ctx.fillRect(0, 0, size.width, size.height);
   const piece = [finish.length * scale, finish.width * scale];
-  const joint = (planks ? 0.002 : 0.003) * scale;
+  const joint = 0.003 * scale;
   for (let row = 0; row < rows; row++) {
-    const stagger = planks ? (row * piece[0]) / 3 : 0;
-    for (let col = -1; col < columns; col++) {
-      const x = col * piece[0] + stagger,
+    for (let col = 0; col < columns; col++) {
+      const x = col * piece[0],
         y = row * piece[1];
       // Pieces of one batch: a few percent apart, not a checkerboard.
       ctx.fillStyle = shade(0.96 + random() * 0.08);
       ctx.fillRect(x + joint / 2, y + joint / 2, piece[0] - joint, piece[1] - joint);
-      if (!planks) continue;
-      for (let grain = 0; grain < 24; grain++) {
-        const gy = y + joint + random() * (piece[1] - 2 * joint);
-        ctx.beginPath();
-        ctx.moveTo(x, gy);
-        ctx.bezierCurveTo(
-          x + piece[0] * 0.3,
-          gy + random() * 2,
-          x + piece[0] * 0.6,
-          gy - random() * 2,
-          x + piece[0],
-          gy,
-        );
-        ctx.strokeStyle = `rgba(70,48,25,${0.03 + random() * 0.06})`;
-        ctx.lineWidth = 0.5 + random();
-        ctx.stroke();
-      }
     }
   }
   texture.wrapU = Texture.WRAP_ADDRESSMODE;
@@ -275,6 +259,29 @@ function piecesTexture(scene: Scene, finish: PieceFinish, key: string) {
   return { texture, period };
 }
 
+function uploadMap(
+  scene: Scene,
+  name: string,
+  map: SurfaceMapData,
+  uScale: number,
+  vScale: number,
+): RawTexture {
+  const texture = RawTexture.CreateRGBATexture(
+    map.data,
+    map.size,
+    map.size,
+    scene,
+    true,
+    false,
+    Texture.TRILINEAR_SAMPLINGMODE,
+  );
+  texture.name = name;
+  texture.wrapU = Texture.WRAP_ADDRESSMODE;
+  texture.wrapV = Texture.WRAP_ADDRESSMODE;
+  texture.anisotropicFilteringLevel = 16;
+  return tile(texture, uScale, vScale) as RawTexture;
+}
+
 /** `uvMetres`: how many metres one UV unit spans on the surface, along u and v. */
 function piecesMaterial(
   scene: Scene,
@@ -282,10 +289,38 @@ function piecesMaterial(
   key: string,
   uvMetres: readonly [number, number],
 ) {
-  const { texture, period } = piecesTexture(scene, finish, key);
   const material = new PBRMaterial(key, scene);
-  material.albedoTexture = tile(texture, uvMetres[0] / period[0], uvMetres[1] / period[1]);
-  material.roughness = finish.pattern === 'planks' ? 0.72 : 0.5;
+  if (finish.pattern === 'planks') {
+    const maps = planksMapData(finish);
+    const uScale = uvMetres[0] / maps.period[0];
+    const vScale = uvMetres[1] / maps.period[1];
+    material.albedoTexture = uploadMap(scene, `planks-albedo:${key}`, maps.albedo, uScale, vScale);
+    material.bumpTexture = uploadMap(scene, `planks-normal:${key}`, maps.normal, uScale, vScale);
+    material.bumpTexture.level = 0.24;
+    material.microSurfaceTexture = uploadMap(
+      scene,
+      `planks-roughness:${key}`,
+      maps.roughness,
+      uScale,
+      vScale,
+    );
+    material.detailMap.texture = uploadMap(
+      scene,
+      `planks-detail:${key}`,
+      planksDetailData(),
+      uvMetres[0] / PLANKS_DETAIL_TILE[0],
+      uvMetres[1] / PLANKS_DETAIL_TILE[1],
+    );
+    material.detailMap.isEnabled = true;
+    material.detailMap.diffuseBlendLevel = 0.12;
+    material.detailMap.roughnessBlendLevel = 0.18;
+    material.detailMap.bumpLevel = 0.14;
+    material.roughness = 0.85;
+  } else {
+    const { texture, period } = tilesTexture(scene, finish, key);
+    material.albedoTexture = tile(texture, uvMetres[0] / period[0], uvMetres[1] / period[1]);
+    material.roughness = 0.5;
+  }
   material.metallic = 0;
   material.maxSimultaneousLights = 6;
   // A wall zone is one-sided geometry on either face of its wall.

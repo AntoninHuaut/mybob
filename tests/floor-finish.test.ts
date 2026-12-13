@@ -8,6 +8,7 @@ import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { packShareDocument, unpackShareDocument } from '../src/model/linkPacker';
 import { validateProject } from '../src/model/validate';
 import { createMaterials } from '../src/scene/materials';
+import { PLANKS_COLUMNS, PLANKS_ROWS } from '../src/scene/surfaceMaps';
 
 test('import and sharing preserve the blond parquet finish', async () => {
   const project = JSON.parse(
@@ -99,10 +100,12 @@ test('a room finish tiles its boards or tiles at their real size on the floor UV
     const materials = createMaterials(scene);
     const planks = materials.floor(oakPlanks);
     assert.equal(materials.floor({ ...oakPlanks }), planks, 'one material per finish');
-    // Floor UVs span 4.8 × 3.2 m; a plank texture repeats one board length by three rows.
-    const texture = planks.albedoTexture as Texture;
-    near(texture.uScale, 4.8 / 1.2);
-    near(texture.vScale, 3.2 / (3 * 0.23));
+    // Floor UVs span 4.8 × 3.2 m; planks tile across PLANKS_COLUMNS × PLANKS_ROWS with matching relief and roughness.
+    for (const texture of [planks.albedoTexture, planks.bumpTexture, planks.microSurfaceTexture]) {
+      assert.ok(texture instanceof Texture, 'planks carry albedo, normal and roughness maps');
+      near(texture.uScale, 4.8 / (PLANKS_COLUMNS * 1.2));
+      near(texture.vScale, 3.2 / (PLANKS_ROWS * 0.23));
+    }
     const tiles = materials.floor(slateTiles).albedoTexture as Texture;
     near(tiles.uScale, 4.8 / (4 * 0.45));
     near(tiles.vScale, 3.2 / (4 * 0.45));
