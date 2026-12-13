@@ -10,13 +10,20 @@ interface Hold {
   since: number;
 }
 
+interface Fading {
+  copy: HTMLCanvasElement;
+  timer: ReturnType<typeof setTimeout>;
+  onEnd?: () => void;
+}
+
 /**
- * Keeps the picture on screen while the scene is rebuilt: a copy of the canvas covers it,
- * under the overlays, until the new scene has drawn complete images. `done` drops whatever
- * overlay was held with it, in the same task as the copy, so no image shows neither.
+ * Keeps the picture on screen while the scene is rebuilt or crossfading: a copy of the canvas
+ * covers it, under the overlays, until the new scene has drawn complete images. `done` drops
+ * whatever overlay was held with it, in the same task as the copy, so no image shows neither.
  */
 export class HeldFrame {
   private held?: Hold;
+  private fading = new Set<Fading>();
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
@@ -29,21 +36,24 @@ export class HeldFrame {
 
   /**
    * Call right after drawing: a WebGL canvas can only be copied in the task that drew it.
-   * Returns a function that drops this hold at once, and nothing if a later one replaced it.
+   * Returns a function that drops or crossfades this hold, and nothing if a later one replaced it.
    */
-  hold(done: () => void): () => void {
-    this.release();
+  hold(done: () => void): (fadeMs?: number, onFaded?: () => void) => void {
+    this.release(0);
     const copy = this.canvas.ownerDocument.createElement('canvas');
     copy.className = 'held-frame';
     copy.setAttribute('aria-hidden', 'true');
     copy.width = this.canvas.width;
     copy.height = this.canvas.height;
-    copy.getContext('2d')?.drawImage(this.canvas, 0, 0);
+    if (this.canvas.width > 0 && this.canvas.height > 0) {
+      copy.getContext('2d')?.drawImage(this.canvas, 0, 0);
+    }
     this.canvas.after(copy);
     const hold: Hold = { copy, done, complete: 0, since: this.now() };
     this.held = hold;
-    return () => {
-      if (this.held === hold) this.release();
+    return (fadeMs = 0, onFaded?: () => void) => {
+      if (this.held === hold) this.release(fadeMs, onFaded);
+      else onFaded?.();
     };
   }
 
@@ -52,14 +62,43 @@ export class HeldFrame {
     const held = this.held;
     if (!held) return;
     held.complete = complete ? held.complete + 1 : 0;
-    if (held.complete >= COMPLETE_IMAGES || this.now() - held.since > MAX_HOLD_MS) this.release();
+    if (held.complete >= COMPLETE_IMAGES || this.now() - held.since > MAX_HOLD_MS) this.release(0);
   }
 
-  release() {
+  clearFading() {
+    for (const entry of [...this.fading]) {
+      clearTimeout(entry.timer);
+      this.fading.delete(entry);
+      entry.copy.remove();
+    }
+  }
+
+  release(fadeMs = 0, onFaded?: () => void) {
+    if (fadeMs <= 0) this.clearFading();
     const held = this.held;
-    if (!held) return;
+    if (!held) {
+      onFaded?.();
+      return;
+    }
     this.held = undefined;
-    held.copy.remove();
     held.done();
+    if (fadeMs <= 0) {
+      held.copy.remove();
+      onFaded?.();
+      return;
+    }
+    held.copy.style.setProperty('--held-fade-ms', `${fadeMs}ms`);
+    void held.copy.offsetWidth;
+    held.copy.classList.add('held-frame-fading');
+    const entry: Fading = {
+      copy: held.copy,
+      onEnd: onFaded,
+      timer: setTimeout(() => {
+        this.fading.delete(entry);
+        entry.copy.remove();
+        entry.onEnd?.();
+      }, fadeMs + 24),
+    };
+    this.fading.add(entry);
   }
 }

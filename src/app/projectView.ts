@@ -24,7 +24,7 @@ import {
 import { applyNavigationPreferences, applyQuality } from './preferences';
 import { scheduleLinkHashUpdate } from './shareLinkSync';
 import { endWallBrush, mountRoomPaint, paintedProject } from './roomPaint';
-import { renderSectionRange, setMode, setSidebar, setSidebarTab } from './viewChrome';
+import { renderSectionRange, setLevelMenu, setMode, setSidebar, setSidebarTab } from './viewChrome';
 
 /*
  * The displayed project and level: loading them into the viewer, and the room panels (list,
@@ -154,10 +154,18 @@ function renderLevelChrome() {
       item.setAttribute('role', 'menuitemradio');
       item.setAttribute('aria-checked', String(candidate.id === level.id));
       item.className = candidate.id === level.id ? 'active' : '';
-      item.textContent = candidate.name;
+      const label = document.createElement('span');
+      label.textContent = candidate.name;
+      item.append(label);
+      if (candidate.id === level.id) {
+        const check = document.createElement('span');
+        check.className = 'breadcrumb-level-check';
+        check.setAttribute('aria-hidden', 'true');
+        check.innerHTML = icon('check', 14);
+        item.append(check);
+      }
       item.addEventListener('click', () => {
-        menu.hidden = true;
-        levelButton.setAttribute('aria-expanded', 'false');
+        setLevelMenu(false);
         if (candidate.id !== level.id) loadLevel(candidate.id);
       });
       menu.append(item);

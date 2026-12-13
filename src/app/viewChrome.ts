@@ -112,7 +112,8 @@ export function setNavigationPanel(open: boolean) {
   }
 }
 
-export function setHeaderMenu(open: boolean) {
+export function setHeaderMenu(open: boolean, restoreFocus = true) {
+  if (open) setLevelMenu(false, false);
   const menu = el('#header-more-menu');
   const focusInside = menu.contains(document.activeElement);
   menu.hidden = !open;
@@ -120,8 +121,25 @@ export function setHeaderMenu(open: boolean) {
   if (open) {
     const first = menu.querySelector<HTMLElement>('button:not(:disabled), select:not(:disabled)');
     first?.focus({ preventScroll: true });
-  } else if (focusInside) {
+  } else if (restoreFocus && focusInside) {
     el('#header-more').focus({ preventScroll: true });
+  }
+}
+
+export function setLevelMenu(open: boolean, restoreFocus = true) {
+  if (open && app.current.levels.length < 2) return;
+  if (open) setHeaderMenu(false, false);
+  const menu = el('#header-level-menu');
+  const focusInside = menu.contains(document.activeElement);
+  menu.hidden = !open;
+  el('#header-level').setAttribute('aria-expanded', String(open));
+  if (open) {
+    const first = menu.querySelector<HTMLElement>(
+      'button.active:not(:disabled), button:not(:disabled)',
+    );
+    first?.focus({ preventScroll: true });
+  } else if (restoreFocus && focusInside) {
+    el('#header-level').focus({ preventScroll: true });
   }
 }
 
@@ -179,6 +197,9 @@ export function syncDisplayControls() {
     ? 'Indisponible en Visite ou quand la maison est fermée'
     : 'Couper les murs à la hauteur choisie';
   el<HTMLInputElement>('#section-height').disabled = walkOrExterior || !sectionEnable.checked;
+  const measureBtn = el<HTMLButtonElement>('#tool-measure');
+  measureBtn.hidden = viewer.mode === 'walk' || viewer.exteriorView;
+  el<HTMLButtonElement>('#tool-solar').hidden = viewer.mode === 'plan';
   const lightsBtn = el<HTMLButtonElement>('#tool-lights');
   lightsBtn.disabled = viewer.mode === 'plan';
   lightsBtn.title =
@@ -249,6 +270,25 @@ export function setMode(next: ViewMode): boolean {
   return true;
 }
 
+/**
+ * The walk welcome shows on the first visit only, once the mode transition/crossfade has
+ * settled cleanly so the popup never covers the transition itself.
+ */
+export function syncWalkStartOverlay() {
+  const { viewer } = app;
+  const show =
+    viewer.mode === 'walk' &&
+    viewer.viewSettled &&
+    !app.onboarding.walkGuideSeen &&
+    document.pointerLockElement !== viewer.canvas;
+  el('#walk-start').hidden = !show;
+  if (show) {
+    el('#resume-walk').hidden = true;
+    app.onboarding = { ...app.onboarding, walkGuideSeen: true };
+    saveOnboarding(app.onboarding);
+  }
+}
+
 /** Called only after the viewer has accepted and applied a transition. */
 export function syncViewChrome() {
   endWallBrush();
@@ -266,13 +306,7 @@ export function syncViewChrome() {
   el('#view-eyebrow').textContent = title[0];
   el('#view-title').textContent = title[1];
   el('#view-subtitle').textContent = title[2];
-  // The welcome shows on the first visit only; afterwards a click in the view
-  // captures the mouse, and the control hint keeps the keys on screen.
-  el('#walk-start').hidden = next !== 'walk' || app.onboarding.walkGuideSeen;
-  if (next === 'walk' && !app.onboarding.walkGuideSeen) {
-    app.onboarding = { ...app.onboarding, walkGuideSeen: true };
-    saveOnboarding(app.onboarding);
-  }
+  syncWalkStartOverlay();
   el('#resume-walk').hidden = true;
   el('#crosshair').hidden = next !== 'walk';
   el('#scene-labels').hidden = next === 'walk' || !display.labels;

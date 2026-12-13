@@ -43,8 +43,17 @@ test('collapsible furniture sections work end-to-end on studio-demo', async ({ p
   await expect(firstSection).toHaveAttribute('open', '');
 
   // Reorder with ↓ and verify it swaps order without collapsing the section.
-  // The section actions only show on hover: reveal them first.
+  // The section actions only show on hover: reveal them first and ensure they stay compact.
   await firstSection.locator('.furniture-section-summary').hover();
+  const summaryBox = await firstSection.locator('.furniture-section-summary').boundingBox();
+  const actionsBox = await firstSection.locator('.furniture-section-actions').boundingBox();
+  expect(summaryBox).not.toBeNull();
+  expect(actionsBox).not.toBeNull();
+  expect(actionsBox!.height).toBeLessThan(summaryBox!.height);
+  expect(actionsBox!.y).toBeGreaterThanOrEqual(summaryBox!.y);
+  expect(actionsBox!.y + actionsBox!.height).toBeLessThanOrEqual(
+    summaryBox!.y + summaryBox!.height,
+  );
   await firstSection.locator('[data-section-action="move-down"]').click();
   await expect(panel.locator('.furniture-section-name')).toHaveText([
     'Espace repas',

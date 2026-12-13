@@ -399,7 +399,9 @@ test('measure with preview, straight alignment and confirmation on the second cl
   await expect(label).toBeVisible();
   const box = await label.boundingBox();
   expect(box).not.toBeNull();
+  await page.locator('#tool-navigation').click();
   await page.locator('#tool-labels').click();
+  await page.locator('#close-navigation').click();
   await page.getByTitle('Mesurer une distance au sol', { exact: true }).click();
   const x = box!.x + box!.width / 2,
     y = box!.y + box!.height / 2;

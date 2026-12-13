@@ -315,8 +315,7 @@ test('a newcomer draws a room with the mouse, guided at each click, then undoes 
   await expect(page.locator('#wall-draft-target')).toHaveText('Fermer la pièce');
   await expect(hint).toContainText('fermer la pièce');
   await clickPlan(page, corners[0]);
-  await expect(hint).toContainText('Pièce fermée');
-  await expect(hint).toContainText('Cloison 10 cm');
+  await expect(hint).toContainText(/Pièce fermée.*Cloison 10 cm/);
   await expect(page.locator('#wall-partition')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('#room-list')).toContainText('Pièce 1');
 
@@ -486,7 +485,16 @@ for (const [width, height] of [
     await page.setViewportSize({ width, height });
     const [x0, z0] = await drawClearRoom(page);
     // « Murs » stays armed: its corner marks give the page positions of plan points.
+    const beforeReset = await pagePoint(page, [x0, z0]);
     await page.locator('#tool-reset').click();
+    await expect(async () => {
+      const afterReset = await pagePoint(page, [x0, z0]);
+      expect(
+        Math.hypot(afterReset[0] - beforeReset[0], afterReset[1] - beforeReset[1]),
+      ).toBeGreaterThan(2);
+    }, 'reset updates the wall-draft coordinates in the framed viewport').toPass({
+      timeout: 10_000,
+    });
     // The level outline: the outer faces of the 20 cm walls around the 4 × 3 m room axes.
     const corners: Point[] = [];
     for (const corner of [

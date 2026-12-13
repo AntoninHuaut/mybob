@@ -70,6 +70,40 @@ button svg {
    Layout and colours of the chrome live as Tailwind utilities in the templates;
    only JS-generated children and shared hooks stay here. */
 
+/* Header: floating frosted studio card on desktop, translucent top strip on mobile. */
+@media (min-width: 761px) {
+  .app-header {
+    position: fixed;
+    top: 12px;
+    left: 14px;
+    right: 14px;
+    z-index: 65;
+    height: var(--header);
+    border: 1px solid var(--glass-border);
+    border-radius: 14px;
+    background: var(--glass-bg);
+    backdrop-filter: blur(18px) saturate(1.15);
+    box-shadow: var(--glass-shadow);
+  }
+}
+@media (max-width: 760px) {
+  .app-header {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 65;
+    height: var(--header);
+    border-bottom: 1px solid var(--glass-border);
+    background: var(--glass-bg-strong);
+    backdrop-filter: blur(16px) saturate(1.15);
+    box-shadow: 0 4px 16px rgb(32 49 46 / 6%);
+  }
+}
+.brand-bob {
+  color: var(--green);
+}
+
 /* Header floor switcher: its buttons are created by stairNavigation.ts. */
 .app-header .floor-navigation {
   display: inline-flex;
@@ -78,9 +112,9 @@ button svg {
   padding: 2px;
   height: var(--control-height-sm);
   flex-shrink: 0;
-  border: 1px solid var(--field-border);
-  border-radius: var(--radius-sm);
-  background: var(--surface);
+  border: 1px solid rgb(32 49 46 / 9%);
+  border-radius: 9px;
+  background: var(--glass-track);
   box-shadow: none;
 }
 .app-header .floor-navigation-name {
@@ -89,12 +123,12 @@ button svg {
 .app-header .floor-level-button {
   width: 28px;
   height: 28px;
-  border-radius: var(--radius-xs);
+  border-radius: 7px;
   background: transparent;
   color: var(--ink);
 }
 .app-header .floor-level-button:hover:not(:disabled) {
-  background: var(--surface-soft);
+  background: rgb(255 255 255 / 80%);
   color: var(--green);
 }
 
@@ -144,19 +178,16 @@ button svg {
 @media (min-width: 761px) {
   .sidebar {
     position: absolute;
-    top: 14px;
+    top: var(--header-offset);
     left: 14px;
     bottom: 62px;
     z-index: 20;
     width: var(--sidebar-panel-width);
-    border: 1px solid rgb(32 49 46 / 10%);
+    border: 1px solid var(--glass-border);
     border-radius: 14px;
-    background: rgb(252 252 249 / 90%);
+    background: var(--glass-bg);
     backdrop-filter: blur(18px) saturate(1.15);
-    box-shadow:
-      0 14px 40px rgb(32 49 46 / 12%),
-      0 2px 6px rgb(32 49 46 / 5%),
-      inset 0 1px 0 rgb(255 255 255 / 72%);
+    box-shadow: var(--glass-shadow-lg);
     transform-origin: top left;
     transform: translate3d(0, 0, 0) scale(1);
     opacity: 1;
@@ -179,18 +210,15 @@ button svg {
   }
   .sidebar-rail {
     position: absolute;
-    top: 14px;
+    top: var(--header-offset);
     left: 14px;
     z-index: 18;
     padding: 5px;
-    border: 1px solid rgb(32 49 46 / 10%);
+    border: 1px solid var(--glass-border);
     border-radius: 13px;
-    background: rgb(252 252 249 / 88%);
+    background: var(--glass-bg);
     backdrop-filter: blur(18px) saturate(1.15);
-    box-shadow:
-      0 8px 24px rgb(32 49 46 / 9%),
-      0 1px 3px rgb(32 49 46 / 4%),
-      inset 0 1px 0 rgb(255 255 255 / 72%);
+    box-shadow: var(--glass-shadow);
     transform-origin: top left;
   }
   .workspace[data-sidebar-style='rail'] .sidebar-rail {
@@ -261,7 +289,8 @@ button svg {
   }
   .sidebar {
     position: absolute;
-    inset-block: 0;
+    top: var(--header);
+    bottom: 0;
     left: 0;
     z-index: 40;
     width: min(336px, 90vw);
@@ -282,17 +311,6 @@ button svg {
     transition:
       transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
       visibility 0s linear 0s;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .sidebar,
-  .sidebar-rail,
-  .view-heading,
-  .start-card,
-  .orientation,
-  .plan-scale-bar,
-  .solar-timeline {
-    transition: none !important;
   }
 }
 .eyebrow {
@@ -319,20 +337,67 @@ canvas.painting {
 .navigation-panel {
   position: absolute;
   z-index: 8;
-  top: 88px;
-  right: 80px;
-  width: 300px;
+  top: 134px;
+  right: 72px;
+  width: 292px;
   max-width: calc(100% - 100px);
-  max-height: calc(100% - 140px);
+  max-height: calc(100dvh - 196px);
   overflow-y: auto;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  background: var(--surface);
-  box-shadow: var(--shadow-md);
+  border: 1px solid var(--glass-border);
+  border-radius: 14px;
+  background: var(--glass-bg-strong);
+  backdrop-filter: blur(18px) saturate(1.15);
+  box-shadow: var(--glass-shadow-lg);
 }
-.viewport:has(#floor-navigation:not([hidden])) .navigation-panel {
-  top: 122px;
-  max-height: calc(100% - 174px);
+.nav-section-title {
+  margin: 0 0 8px;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+}
+.nav-toggle-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.nav-toggle-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 34px;
+  padding: 0 9px;
+  border: 1px solid var(--glass-border);
+  border-radius: 9px;
+  background: rgb(255 255 255 / 55%);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease;
+}
+.nav-toggle-chip svg {
+  flex: none;
+}
+.nav-toggle-chip:hover:not(:disabled) {
+  background: var(--glass-hover);
+  border-color: var(--field-border);
+}
+.nav-toggle-chip.active,
+.nav-toggle-chip[aria-pressed='true'] {
+  border-color: rgb(47 94 82 / 28%);
+  background: var(--green-tint);
+  color: var(--green);
+  font-weight: 600;
+}
+.nav-toggle-chip:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
 }
 .viewport:has(#navigation-panel:not([hidden])) .mini-card {
   display: none;
@@ -340,21 +405,33 @@ canvas.painting {
 
 /* Header level menu: items are created by projectView.ts. */
 .breadcrumb-level-menu button {
-  padding: 7px 10px;
-  border-radius: var(--radius-sm);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  min-height: 34px;
+  padding: 6px 10px;
+  border-radius: 8px;
   text-align: left;
   font-size: 13px;
   line-height: 1.35;
   color: var(--ink);
 }
-.breadcrumb-level-menu button:hover {
-  background: var(--surface-soft);
-  color: var(--ink);
+.breadcrumb-level-menu button:hover,
+.breadcrumb-level-menu button:focus-visible {
+  background: var(--glass-track);
+  color: var(--green);
 }
 .breadcrumb-level-menu button.active {
-  background: var(--surface-hover);
+  background: var(--green-tint);
   color: var(--green);
   font-weight: 600;
+}
+.breadcrumb-level-check {
+  display: inline-flex;
+  flex: none;
+  color: var(--green);
 }
 
 .header-menu-item {
@@ -364,13 +441,14 @@ canvas.painting {
   width: 100%;
   min-height: 36px;
   padding: 6px 10px;
-  border-radius: var(--radius-sm);
+  border-radius: 8px;
   text-align: left;
   font-size: 13px;
   color: var(--ink);
 }
-.header-menu-item:hover {
-  background: var(--surface-soft);
+.header-menu-item:hover,
+.header-menu-item:focus-visible {
+  background: var(--glass-track);
   color: var(--green);
 }
 .header-menu-divider {

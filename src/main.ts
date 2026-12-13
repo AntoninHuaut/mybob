@@ -56,7 +56,7 @@ import {
   wireProjectStorageWatch,
 } from './app/projectLibrary';
 import { handleStairLevelChange, loadLevel, loadProject, selectRoom } from './app/projectView';
-import { readOnboarding, showStartCard } from './app/preferences';
+import { readOnboarding, saveOnboarding, showStartCard } from './app/preferences';
 import { adviseChromium } from './ui/browserAdvice';
 import { openSharedLink, wireLinkHashFlush } from './app/shareLinkSync';
 import {
@@ -67,6 +67,7 @@ import {
   setSidebarCollapsedStyle,
   syncDisplayControls,
   syncViewChrome,
+  syncWalkStartOverlay,
 } from './app/viewChrome';
 import { planTools } from './app/planTools';
 import { wireNavigationControls, wireProjectControls, wireViewportControls } from './app/controls';
@@ -160,10 +161,15 @@ function wireViewer(viewer: HouseViewer) {
   const frameRate = new FrameRateMeter(el('#frame-rate'));
   viewer.canChangeMode = canChangeMode;
   viewer.onViewChange = syncViewChrome;
+  viewer.onViewSettled = syncWalkStartOverlay;
   viewer.onAmbienceChange = () => syncDisplayControls();
   viewer.onDestination = () => {
     activeButton('#go-to', false);
     el('#walk-start').hidden = true;
+    if (!app.onboarding.walkGuideSeen) {
+      app.onboarding = { ...app.onboarding, walkGuideSeen: true };
+      saveOnboarding(app.onboarding);
+    }
     el<HTMLCanvasElement>('#scene').focus();
     toast('Vous êtes à cet endroit. Glissez pour regarder ou cliquez sur Reprendre la visite.');
   };

@@ -30,6 +30,24 @@ test('tool buttons stay in the floating column', () => {
     [],
     'un bouton d’outil hors colonne se place au coin du viewport et masque le titre',
   );
+  assert.deepEqual(
+    [...tools.querySelectorAll('button')].map((button) => button.id),
+    [
+      'tool-plan-edit',
+      'tool-site-edit',
+      'tool-measure',
+      'tool-solar',
+      'tool-navigation',
+      'tool-reset',
+    ],
+  );
+  const panel = document.querySelector('#navigation-panel')!;
+  assert.deepEqual(
+    ['tool-labels', 'tool-dimensions', 'tool-circulation', 'tool-lights'].map((id) =>
+      Boolean(panel.querySelector(`#${id}`)),
+    ),
+    [true, true, true, true],
+  );
 });
 
 test('the start card lives in the scene and help stays reachable from the sidebar', () => {
@@ -83,6 +101,9 @@ test('landmarks and icon-collapsible header buttons carry distinct accessible na
   assert.ok(document.querySelector('#export-project')?.getAttribute('aria-label'));
   assert.equal(document.querySelector('#measure-instructions')?.getAttribute('role'), 'status');
   assert.equal(document.querySelector('#navigation-panel')?.getAttribute('role'), 'dialog');
+  assert.ok(
+    document.querySelector('#header-level-menu')?.classList.contains('breadcrumb-level-menu'),
+  );
 });
 
 test('the layout save status stays hidden by default until an alert or read-only mode', () => {

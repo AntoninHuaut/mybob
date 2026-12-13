@@ -42,13 +42,25 @@
   --chalk: var(--background);
   --paper: var(--background);
   --surface: var(--card);
-  --surface-floating: rgb(255 255 255 / 95%);
+  --surface-floating: rgb(252 252 249 / 88%);
+  --glass-bg: rgb(252 252 249 / 88%);
+  --glass-bg-strong: rgb(252 252 249 / 94%);
+  --glass-border: rgb(32 49 46 / 10%);
+  --glass-track: rgb(32 49 46 / 5%);
+  --glass-hover: rgb(32 49 46 / 8%);
+  --glass-shadow:
+    0 10px 30px rgb(32 49 46 / 10%), 0 2px 6px rgb(32 49 46 / 4%),
+    inset 0 1px 0 rgb(255 255 255 / 72%);
+  --glass-shadow-lg:
+    0 14px 40px rgb(32 49 46 / 12%), 0 2px 6px rgb(32 49 46 / 5%),
+    inset 0 1px 0 rgb(255 255 255 / 72%);
   --surface-subtle: #f4f6f4;
   --surface-soft: var(--muted);
   --surface-hover: var(--accent);
   --green: var(--primary);
   --green-dark: #23493f;
   --green-soft: #dce8e2;
+  --green-tint: rgb(47 94 82 / 12%);
   --coral: #c85a3e;
   --danger: var(--destructive);
   --danger-dark: #7d291c;
@@ -77,7 +89,8 @@
   --control-height-sm: 34px;
   --control-height: 38px;
   --sidebar-panel-width: 304px;
-  --header: 56px;
+  --header: 50px;
+  --header-offset: 74px;
 
   font-family: var(--font-sans);
   font-synthesis: none;
@@ -212,6 +225,20 @@
     height: 30px;
     min-width: 30px;
     min-height: 30px;
+  }
+  .furniture-section-actions .furniture-section-btn.btn {
+    width: 24px;
+    height: 24px;
+    min-width: 24px;
+    min-height: 24px;
+    padding: 0;
+    border-radius: var(--radius-xs);
+    font-size: 12px;
+    line-height: 1;
+  }
+  .furniture-section-actions .furniture-section-btn.btn svg {
+    width: 13px;
+    height: 13px;
   }
   .variant-actions .btn {
     flex: 1;
@@ -363,6 +390,7 @@
 
   /* Project header select sits inside .header-select-wrap which owns border, house icon & focus ring. */
   .header-select-wrap select.select {
+    --select-bg: transparent;
     width: 100%;
     height: 100%;
     min-height: 0;
@@ -373,14 +401,14 @@
     font-weight: 500;
     box-shadow: none;
   }
+  #quality.select {
+    --select-bg: transparent;
+  }
   .header-select-wrap select.select:focus-visible {
     outline: none;
     border-color: transparent;
     box-shadow: none;
     --tw-ring-shadow: 0 0 #0000;
-  }
-  .header-select-wrap:hover select.select {
-    --select-bg: var(--muted);
   }
 
   @supports (appearance: base-select) {

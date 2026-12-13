@@ -16,6 +16,11 @@ async function closePanel(page: Page) {
   if ((await page.locator('#toggle-sidebar').getAttribute('aria-expanded')) === 'true')
     await page.locator('#toggle-sidebar').click();
 }
+async function toggleLabels(page: Page) {
+  await page.locator('#tool-navigation').click();
+  await page.locator('#tool-labels').click();
+  await page.locator('#close-navigation').click();
+}
 async function importItems(page: Page, items: FurnitureItem[], twoRooms = false) {
   const demo = JSON.parse(await readFile('public/projects/studio-demo.json', 'utf8'));
   const level: Level = {
@@ -220,7 +225,7 @@ test('linked TV unit and saved TV keep the group on drag, keyboard and reload', 
   const label = page.locator('[data-label]').filter({ hasText: 'Repère test' });
   await expect(label).toBeVisible();
   const box = await label.boundingBox();
-  await page.locator('#tool-labels').click();
+  await toggleLabels(page);
   await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2);
   await page.mouse.down();
   await page.mouse.move(box!.x + box!.width / 2 + 45, box!.y + box!.height / 2 + 30, { steps: 8 });
@@ -290,7 +295,7 @@ test('the table moves into the sofa hollow with mouse and arrows and its distanc
   await expect(label).toBeVisible();
   const box = await label.boundingBox();
   expect(box).not.toBeNull();
-  await page.locator('#tool-labels').click();
+  await toggleLabels(page);
   const x = box!.x + box!.width / 2,
     y = box!.y + box!.height / 2;
   await page.mouse.move(x, y);
@@ -419,7 +424,7 @@ test('a piece dragged over the room behind the partition lands there, undone by 
   };
   const from = await centre('Chambre test');
   const to = await centre('Dressing test');
-  await page.locator('#tool-labels').click();
+  await toggleLabels(page);
   await page.mouse.move(...from);
   await page.mouse.down();
   await page.mouse.move(...to, { steps: 12 });
