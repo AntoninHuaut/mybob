@@ -864,3 +864,63 @@ test('wallJunctionSpan trims T-junctions and butt-joints L-corners next to openi
   near(aStart, 0);
   near(aEnd, Math.SQRT2);
 });
+
+test('wallJunctionSpan handles collinear T-junctions, height mismatches, dual openings and collapsed stems', () => {
+  // Collinear pair forming a T-junction at [2, 0]: stem trims by the thicker host's half-thickness.
+  const left: Wall = { id: 'left', start: [0, 0], end: [2, 0], thickness: 0.2 };
+  const right: Wall = { id: 'right', start: [2, 0], end: [4, 0], thickness: 0.3 };
+  const stem: Wall = { id: 'stem', start: [2, 0], end: [2, 2], thickness: 0.1 };
+  const [sStart, sEnd] = wallJunctionSpan(stem, [left, right, stem]);
+  near(sStart, 0.15);
+  near(sEnd, 2);
+
+  // Shorter host wall (explicit height) does not trim a full-height stem.
+  const lowHost: Wall = { id: 'low', start: [0, 0], end: [4, 0], thickness: 0.3, height: 1.2 };
+  const tallStem: Wall = { id: 'tall', start: [2, 0], end: [2, 2], thickness: 0.1 };
+  const [tStart, tEnd] = wallJunctionSpan(tallStem, [lowHost, tallStem]);
+  near(tStart, 0);
+  near(tEnd, 2);
+
+  // L-corner with differing heights does not butt-joint even next to an opening.
+  const lowCorner: Wall = { id: 'lc', start: [0, 0], end: [2, 0], thickness: 0.3, height: 1.2 };
+  const doorWall: Wall = {
+    id: 'dw',
+    start: [2, 0],
+    end: [2, 3],
+    thickness: 0.3,
+    openings: [{ id: 'd', kind: 'door', offset: 0.15, width: 0.9, height: 2.1 }],
+  };
+  const [dStart, dEnd] = wallJunctionSpan(doorWall, [lowCorner, doorWall]);
+  near(dStart, 0);
+  near(dEnd, 3);
+
+  // L-corner where both walls have openings near the corner stays untouched.
+  const wallA: Wall = {
+    id: 'a',
+    start: [0, 0],
+    end: [2, 0],
+    thickness: 0.3,
+    openings: [{ id: 'oa', kind: 'door', offset: 1, width: 0.85, height: 2.1 }],
+  };
+  const wallB: Wall = {
+    id: 'b',
+    start: [2, 0],
+    end: [2, 2],
+    thickness: 0.3,
+    openings: [{ id: 'ob', kind: 'door', offset: 0.15, width: 0.85, height: 2.1 }],
+  };
+  const [a0, a1] = wallJunctionSpan(wallA, [wallA, wallB]);
+  const [b0, b1] = wallJunctionSpan(wallB, [wallA, wallB]);
+  near(a0, 0);
+  near(a1, 2);
+  near(b0, 0);
+  near(b1, 2);
+
+  // A very short stem between two thick hosts falls back to its full span rather than inverting.
+  const north: Wall = { id: 'n', start: [0, 0], end: [4, 0], thickness: 0.4 };
+  const south: Wall = { id: 's', start: [0, 0.3], end: [4, 0.3], thickness: 0.4 };
+  const stub: Wall = { id: 'stub', start: [2, 0], end: [2, 0.3], thickness: 0.1 };
+  const [u0, u1] = wallJunctionSpan(stub, [north, south, stub]);
+  near(u0, 0);
+  near(u1, 0.3);
+});

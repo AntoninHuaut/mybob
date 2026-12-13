@@ -106,7 +106,7 @@ export function pickSurfaceColor(
   }
   if (mesh.metadata?.kind === 'furniture') {
     const material = mesh.material;
-    if (material instanceof PBRMaterial) return colorToHex(material.albedoColor.toGammaSpace());
+    if (material instanceof PBRMaterial) return colorToHex(material.albedoColor.toGammaSpace(true));
     if (material instanceof StandardMaterial) return colorToHex(material.diffuseColor);
   }
   return undefined;

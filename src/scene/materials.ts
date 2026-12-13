@@ -20,7 +20,7 @@ function tile(texture: Texture, uScale: number, vScale = uScale) {
 }
 
 /** Authored hex colours are sRGB; Babylon PBRMaterial.albedoColor expects linear RGB. */
-const linearHex = (hex: string) => Color3.FromHexString(hex).toLinearSpace();
+const linearHex = (hex: string) => Color3.FromHexString(hex).toLinearSpace(true);
 
 export function createMaterials(scene: Scene, finishes: HouseProject['finishes'] = {}) {
   const surfaces = createSurfaceTextures(scene);
