@@ -304,7 +304,7 @@ test('pickSurfaceColor reads the unlit hex of a furniture mesh and of a painted 
   cabinet.position.set(3, 1.4, 2);
   cabinet.metadata = { kind: 'furniture', id: 'kitchen-1' };
   const finish = new PBRMaterial('furniture:kitchen:finish', scene);
-  finish.albedoColor = Color3.FromHexString('#c8bfb2');
+  finish.albedoColor = Color3.FromHexString('#c8bfb2').toLinearSpace();
   cabinet.material = finish;
   const camera = new FreeCamera('eyedropper', new Vector3(1, 1.4, 2), scene);
   camera.setTarget(new Vector3(4, 1.4, 2));

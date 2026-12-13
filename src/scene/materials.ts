@@ -19,11 +19,14 @@ function tile(texture: Texture, uScale: number, vScale = uScale) {
   return texture;
 }
 
+/** Authored hex colours are sRGB; Babylon PBRMaterial.albedoColor expects linear RGB. */
+const linearHex = (hex: string) => Color3.FromHexString(hex).toLinearSpace();
+
 export function createMaterials(scene: Scene, finishes: HouseProject['finishes'] = {}) {
   const surfaces = createSurfaceTextures(scene);
 
   const plaster = new PBRMaterial('white-plaster', scene);
-  plaster.albedoColor = Color3.FromHexString(finishes.wallColor ?? DEFAULT_PLASTER_COLOR);
+  plaster.albedoColor = linearHex(finishes.wallColor ?? DEFAULT_PLASTER_COLOR);
   plaster.roughness = 0.92;
   plaster.metallic = 0;
   plaster.maxSimultaneousLights = 6;
@@ -35,7 +38,7 @@ export function createMaterials(scene: Scene, finishes: HouseProject['finishes']
   const parquet = finishes.floorFinish === 'blond-parquet';
   const wood = new PBRMaterial(parquet ? 'blond-parquet' : 'porcelain-oak', scene);
   wood.roughness = 0.58;
-  wood.albedoColor = Color3.FromHexString(finishes.floorTint ?? '#ffffff');
+  wood.albedoColor = linearHex(finishes.floorTint ?? '#ffffff');
   wood.metallic = 0;
   wood.maxSimultaneousLights = 6;
   // The parquet tile is 4.8 × 3.2 m, the same footprint as the albedo below.
@@ -89,14 +92,14 @@ export function createMaterials(scene: Scene, finishes: HouseProject['finishes']
   wood.albedoTexture = tile(texture, repeatU, repeatV);
 
   const concrete = new PBRMaterial('garage-concrete', scene);
-  concrete.albedoColor = Color3.FromHexString(finishes.garageColor ?? '#bcbdb6');
+  concrete.albedoColor = linearHex(finishes.garageColor ?? '#bcbdb6');
   concrete.roughness = 0.95;
   concrete.metallic = 0;
   // Garage floors are polygons, so their UVs are the parquet's 4.8 × 3.2 m tile.
   concrete.bumpTexture = tile(surfaces.concreteNormal, 4.8, 3.2);
   concrete.microSurfaceTexture = tile(surfaces.concreteRoughness, 4.8, 3.2);
   const frame = new PBRMaterial('joinery-white', scene);
-  frame.albedoColor = Color3.FromHexString(finishes.joineryColor ?? '#f8f7f3');
+  frame.albedoColor = linearHex(finishes.joineryColor ?? '#f8f7f3');
   frame.roughness = 0.32;
   frame.metallic = 0;
   const joineries = new Map<string, PBRMaterial>();
@@ -104,35 +107,35 @@ export function createMaterials(scene: Scene, finishes: HouseProject['finishes']
     let material = joineries.get(color);
     if (!material) {
       material = frame.clone(`joinery:${color}`);
-      material.albedoColor = Color3.FromHexString(color);
+      material.albedoColor = linearHex(color);
       joineries.set(color, material);
     }
     return material;
   };
   // Sandblasted glass: light passes, shapes do not.
   const frosted = new PBRMaterial('frosted-glass', scene);
-  frosted.albedoColor = Color3.FromHexString('#e9eeeb');
+  frosted.albedoColor = linearHex('#e9eeeb');
   frosted.alpha = 0.82;
   frosted.roughness = 0.9;
   frosted.metallic = 0;
   frosted.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
   frosted.backFaceCulling = false;
   const glass = new PBRMaterial('clear-glass', scene);
-  glass.albedoColor = Color3.FromHexString('#bfd7d0');
+  glass.albedoColor = linearHex('#bfd7d0');
   glass.alpha = 0.18;
   glass.roughness = 0.14;
   glass.metallic = 0.12;
   glass.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
   glass.backFaceCulling = false;
   const metal = new PBRMaterial('brushed-steel', scene);
-  metal.albedoColor = Color3.FromHexString('#838b8a');
+  metal.albedoColor = linearHex('#838b8a');
   metal.metallic = 0.8;
   metal.roughness = 0.26;
   // Brushing is a quarter-millimetre feature: four tiles per metre, not one.
   metal.bumpTexture = tile(surfaces.metalNormal, 4);
   metal.microSurfaceTexture = tile(surfaces.metalRoughness, 4);
   const slab = new PBRMaterial('slab-edge', scene);
-  slab.albedoColor = Color3.FromHexString('#ccc7bc');
+  slab.albedoColor = linearHex('#ccc7bc');
   slab.roughness = 1;
   slab.metallic = 0;
   const glow = new StandardMaterial('lamp-diffuser', scene);
@@ -152,7 +155,7 @@ export function createMaterials(scene: Scene, finishes: HouseProject['finishes']
       material.roughness = 1;
       material.metallic = 0;
       material.maxSimultaneousLights = plaster.maxSimultaneousLights;
-      material.albedoColor = Color3.FromHexString(color);
+      material.albedoColor = linearHex(color);
       // Two millimetres off the plaster, and drawn in front of it at equal depth.
       material.zOffset = -1;
       material.backFaceCulling = false;

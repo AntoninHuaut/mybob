@@ -358,3 +358,44 @@ test('a door takes its own joinery colour and draws its leaf design on both face
   scene.dispose();
   engine.dispose();
 });
+
+test('perpendicular walls and skirting stop clear of an adjacent doorway frame', () => {
+  const { engine, scene } = sceneFor([
+    {
+      id: 'host',
+      start: [2, 4],
+      end: [2, 1],
+      thickness: 0.34,
+      exterior: true,
+      openings: [{ id: 'entree', kind: 'door', offset: 0.17, width: 0.9, height: 2.15 }],
+    },
+    {
+      id: 'partition',
+      start: [2, 2.9],
+      end: [4, 2.9],
+      thickness: 0.07,
+    },
+    {
+      id: 'return',
+      start: [1, 4],
+      end: [2, 4],
+      thickness: 0.34,
+      exterior: true,
+    },
+  ]);
+  // Partition and its skirting (baked into its trim mesh) stop at the host wall's inner face (x = 2.17).
+  const partMesh = scene.getMeshByName('wall:partition:0')!;
+  near(partMesh.getBoundingInfo().boundingBox.minimumWorld.x, 2.17, 0.005);
+  const partTrim = scene.meshes.filter((m) => m.name.startsWith('trim:wall:partition:'));
+  assert.ok(partTrim.length > 0);
+  for (const trim of partTrim) near(trim.getBoundingInfo().boundingBox.minimumWorld.x, 2.17, 0.005);
+
+  // Return wall stops at the host wall's outer face (x = 1.83), while host closes the corner to z = 4.17.
+  const returnMesh = scene.getMeshByName('wall:return:0')!;
+  near(returnMesh.getBoundingInfo().boundingBox.maximumWorld.x, 1.83, 0.005);
+  const hostCorner = scene.getMeshByName('wall:host:0')!;
+  near(hostCorner.getBoundingInfo().boundingBox.maximumWorld.z, 4.17, 0.005);
+
+  scene.dispose();
+  engine.dispose();
+});

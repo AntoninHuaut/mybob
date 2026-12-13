@@ -442,7 +442,8 @@ export class FurnitureLayer {
       return cached.material;
     }
     const mat = new PBRMaterial(`furniture:${item.id}:${name}`, this.scene);
-    mat.albedoColor = color;
+    // Piece colours are authored in sRGB; PBR albedoColor expects linear RGB.
+    mat.albedoColor = color.toLinearSpace();
     const shared = (key: string, create: () => RawTexture) => {
       let texture = this.textures.get(key);
       if (!texture) this.textures.set(key, (texture = create()));
@@ -1147,7 +1148,7 @@ export class FurnitureLayer {
         let flat = this.planMaterials.get(finish);
         if (!flat) {
           flat = new StandardMaterial(`${finish.name}:plan`, this.scene);
-          flat.diffuseColor = finish.albedoColor.clone();
+          flat.diffuseColor = finish.albedoColor.toGammaSpace();
           flat.specularColor = finish.name.endsWith(':screen')
             ? new Color3(0.25, 0.28, 0.3)
             : new Color3(0.08, 0.08, 0.08);

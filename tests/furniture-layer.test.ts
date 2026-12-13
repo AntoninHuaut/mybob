@@ -520,18 +520,18 @@ test('bright fabric colours retain distinct exact channels and independent owner
   assert.notEqual(first, second);
   assert.deepEqual(
     first.albedoColor.asArray(),
-    Color3.FromHexString(a.color).scale(1.13).asArray(),
+    Color3.FromHexString(a.color).scale(1.13).toLinearSpace().asArray(),
   );
   assert.deepEqual(
     second.albedoColor.asArray(),
-    Color3.FromHexString(b.color).scale(1.13).asArray(),
+    Color3.FromHexString(b.color).scale(1.13).toLinearSpace().asArray(),
   );
   layer.setItems([b]);
   assert.equal(fabric(b.id), second);
   assert.ok(scene.materials.includes(second));
   assert.deepEqual(
     second.albedoColor.asArray(),
-    Color3.FromHexString(b.color).scale(1.13).asArray(),
+    Color3.FromHexString(b.color).scale(1.13).toLinearSpace().asArray(),
   );
   cleanup();
 });
@@ -598,7 +598,10 @@ test('Plan glass preserves two-sided rendering, alpha and exact diffuse channels
   assert.equal(glass.material.backFaceCulling, false);
   assert.equal(glass.material.alpha, physical.alpha);
   assert.notEqual(glass.material.diffuseColor, physical.albedoColor);
-  assert.deepEqual(glass.material.diffuseColor.asArray(), physical.albedoColor.asArray());
+  assert.deepEqual(
+    glass.material.diffuseColor.asArray(),
+    physical.albedoColor.toGammaSpace().asArray(),
+  );
   layer.setView({ mode: 'overview', interactive: true });
   assert.equal(glass.material, physical);
   cleanup();
@@ -630,7 +633,8 @@ test('kitchen renders the two runs, tall column and separate worktop finish with
     assert.ok(
       meshes.some(
         (m) =>
-          m.material instanceof PBRMaterial && m.material.albedoColor.toHexString() === '#123456',
+          m.material instanceof PBRMaterial &&
+          m.material.albedoColor.toGammaSpace().toHexString() === '#123456',
       ),
     );
     const maxY = Math.max(
@@ -753,7 +757,10 @@ test('an optional microwave is visible above the oven without competing cabinet 
         .filter((hit) => hit.hit)
         .sort((a, b) => a.distance - b.distance);
       const finish = hits[0].pickedMesh!.material as PBRMaterial;
-      assert.equal(finish.albedoColor.toHexString() !== kitchen.color.toUpperCase(), microwave);
+      assert.equal(
+        finish.albedoColor.toGammaSpace().toHexString() !== kitchen.color.toUpperCase(),
+        microwave,
+      );
       if (microwave) assert.ok(hits[1].distance - hits[0].distance > 0.005);
     }
   } finally {
@@ -794,7 +801,7 @@ test('a furniture surface gives its finish grain, relief or gloss, and the workt
     assert.ok(stone.bumpTexture, 'stone has relief');
     assert.ok(finishOf('gloss').roughness! < plain.roughness! / 2, 'gloss is shinier');
     const worktop = scene.materials.find(
-      (m) => m instanceof PBRMaterial && m.albedoColor.toHexString() === '#8A6A59',
+      (m) => m instanceof PBRMaterial && m.albedoColor.toGammaSpace().toHexString() === '#8A6A59',
     ) as PBRMaterial;
     assert.ok(worktop.albedoTexture, 'the worktop carries its own wood grain');
     assert.notEqual(worktop, stone);
@@ -817,7 +824,8 @@ test('a bar stool stands on a dark metal frame with its seat high above the floo
     const meshes = scene.meshes.filter((mesh) => mesh.metadata?.id === 'stool');
     const byColor = (hex: string) =>
       meshes.find(
-        (mesh) => (mesh.material as PBRMaterial | null)?.albedoColor?.toHexString() === hex,
+        (mesh) =>
+          (mesh.material as PBRMaterial | null)?.albedoColor?.toGammaSpace().toHexString() === hex,
       );
     const seat = byColor('#36403D')!;
     seat.computeWorldMatrix(true);
@@ -853,7 +861,8 @@ test('an L kitchen draws its corner square once, so two runs never fight over th
     const worktop = scene.meshes.find(
       (mesh) =>
         mesh.metadata?.id === 'L' &&
-        (mesh.material as PBRMaterial | null)?.albedoColor?.toHexString() === '#123456',
+        (mesh.material as PBRMaterial | null)?.albedoColor?.toGammaSpace().toHexString() ===
+          '#123456',
     )!;
     worktop.computeWorldMatrix(true);
     const positions = worktop.getVerticesData('position')!;
@@ -902,7 +911,8 @@ test('kitchen hob and sink sit strictly above the worktop so their top faces nev
     const worktop = scene.meshes.find(
       (mesh) =>
         mesh.metadata?.id === 'hob-test' &&
-        (mesh.material as PBRMaterial | null)?.albedoColor?.toHexString() === '#123456',
+        (mesh.material as PBRMaterial | null)?.albedoColor?.toGammaSpace().toHexString() ===
+          '#123456',
     )!;
     const appliance = scene.meshes.find(
       (mesh) =>

@@ -16,6 +16,7 @@ import {
   resolveRoofDormer,
   resolveRoofWindow,
   traversable,
+  wallJunctionSpan,
   wallLength,
   wallSections,
 } from '../src/model/geometry';
@@ -801,4 +802,65 @@ test('resolveRoofWindow measures its edge margin even when the face repeats a ve
   const at = (x: number) => resolveRoofWindow(repeated, [face], roofWindow({ center: [x, 1] }));
   assert.match(at(0.504).error ?? '', /déborde/);
   assert.ok(at(0.506).frame);
+});
+
+test('wallJunctionSpan trims T-junctions and butt-joints L-corners next to openings', () => {
+  const host: Wall = {
+    id: 'host',
+    start: [2, 4],
+    end: [2, 1],
+    thickness: 0.34,
+    exterior: true,
+    openings: [{ id: 'door', kind: 'door', offset: 0.17, width: 0.9, height: 2.15 }],
+  };
+  const partition: Wall = {
+    id: 'partition',
+    start: [2, 2.9],
+    end: [4, 2.9],
+    thickness: 0.07,
+  };
+  const returnWall: Wall = {
+    id: 'return',
+    start: [1, 4],
+    end: [2, 4],
+    thickness: 0.34,
+    exterior: true,
+  };
+  const farCorner: Wall = {
+    id: 'far',
+    start: [1, 4],
+    end: [1, 6],
+    thickness: 0.34,
+    exterior: true,
+  };
+  const angled: Wall = {
+    id: 'angled',
+    start: [2, 2],
+    end: [3, 3],
+    thickness: 0.1,
+  };
+  const walls = [host, partition, returnWall, farCorner, angled];
+
+  // T-junction: the partition stops at the host wall's inner face (thickness / 2 = 0.17).
+  const [pStart, pEnd] = wallJunctionSpan(partition, walls);
+  near(pStart, 0.17);
+  near(pEnd, 2);
+
+  // L-corner next to the door: host extends by returnWall.thickness / 2, return trims by host.thickness / 2.
+  const [hStart, hEnd] = wallJunctionSpan(host, walls);
+  near(hStart, -0.17);
+  near(hEnd, 3);
+  const [rStart, rEnd] = wallJunctionSpan(returnWall, walls);
+  near(rStart, 0);
+  near(rEnd, 1 - 0.17);
+
+  // L-corner without a nearby opening stays untouched.
+  const [fStart, fEnd] = wallJunctionSpan(farCorner, walls);
+  near(fStart, 0);
+  near(fEnd, 2);
+
+  // Non-orthogonal junction stays untouched.
+  const [aStart, aEnd] = wallJunctionSpan(angled, walls);
+  near(aStart, 0);
+  near(aEnd, Math.SQRT2);
 });
