@@ -874,6 +874,10 @@ export function buildHouse(
       // Two glazed panels. One translates behind the other when opened.
       // A sill above zero gives a sliding window on an apron wall.
       pivot.position.set(o.offset + 0.025, sill, 0);
+      // Keep tracks and mullions inside the jamb depth so thin partitions never protrude.
+      const trackOffset = Math.min(0.028, depth / 4);
+      const mullionDepth = Math.min(0.05, depth / 2 - 0.004);
+      const panelDepth = Math.min(0.018, mullionDepth);
       // The moving half rests on the hinge side; the fixed half takes the other.
       const [movingAt, fixedAt] = hingeEnd
         ? [(3 * width) / 4, width / 4]
@@ -882,10 +886,10 @@ export function buildHouse(
         `sliding-panel:${o.id}`,
         width / 2,
         o.height - 0.07,
-        0.018,
+        panelDepth,
         movingAt,
         o.height / 2,
-        -0.035,
+        -trackOffset,
         o.exterior ? glazing : joinery,
         pivot,
         true,
@@ -894,10 +898,10 @@ export function buildHouse(
         `sliding-fixed:${o.id}`,
         width / 2,
         o.height - 0.07,
-        0.018,
+        panelDepth,
         fixedAt,
         o.height / 2,
-        0.035,
+        trackOffset,
         o.exterior ? glazing : joinery,
         pivot,
         true,
@@ -906,10 +910,10 @@ export function buildHouse(
         `sliding-mullion:${o.id}`,
         0.045,
         o.height - 0.04,
-        0.06,
+        mullionDepth,
         width / 2,
         o.height / 2,
-        -0.035,
+        -trackOffset,
         joinery,
         pivot,
         true,
@@ -918,10 +922,10 @@ export function buildHouse(
         `sliding-fixed-mullion:${o.id}`,
         0.045,
         o.height - 0.04,
-        0.06,
+        mullionDepth,
         width / 2,
         o.height / 2,
-        0.035,
+        trackOffset,
         joinery,
         pivot,
       );

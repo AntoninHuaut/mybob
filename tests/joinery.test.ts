@@ -484,3 +484,45 @@ test('skirting omits exterior faces and breaks at orthogonal T-junction partitio
   scene.dispose();
   engine.dispose();
 });
+
+test('sliding panels and mullions stay within the jamb depth on thin partitions and thick walls', () => {
+  for (const [thickness, wallZ] of [
+    [0.07, 3.97],
+    [0.34, 5.85],
+  ] as const) {
+    const { engine, scene } = sceneFor([
+      {
+        id: 'mur',
+        start: [2, wallZ],
+        end: [5, wallZ],
+        thickness,
+        openings: [{ id: 'coulissant', kind: 'sliding', offset: 0.2, width: 1.22, height: 2.15 }],
+      },
+    ]);
+    const halfDepth = Math.min(thickness + 0.012, 0.12) / 2;
+    const movingMullion = scene.getMeshByName('sliding-mullion:coulissant');
+    const fixedMullion = scene.getMeshByName('sliding-fixed-mullion:coulissant');
+    const movingPanel = scene.getMeshByName('sliding-panel:coulissant');
+    const fixedPanel = scene.getMeshByName('sliding-fixed:coulissant');
+    assert.ok(movingMullion && fixedMullion && movingPanel && fixedPanel);
+
+    for (const mesh of [movingMullion, fixedMullion, movingPanel, fixedPanel]) {
+      const box = mesh.getBoundingInfo().boundingBox;
+      assert.ok(
+        box.minimumWorld.z >= wallZ - halfDepth - 1e-4 &&
+          box.maximumWorld.z <= wallZ + halfDepth + 1e-4,
+        `${mesh.name} on thickness=${thickness} protrudes past jamb depth ±${halfDepth}: [${box.minimumWorld.z.toFixed(4)}, ${box.maximumWorld.z.toFixed(4)}]`,
+      );
+    }
+    // Moving and fixed mullions keep clearance between the two tracks.
+    const mBox = movingMullion.getBoundingInfo().boundingBox;
+    const fBox = fixedMullion.getBoundingInfo().boundingBox;
+    assert.ok(
+      mBox.maximumWorld.z < fBox.minimumWorld.z - 0.001,
+      `mullions overlap: moving maxZ=${mBox.maximumWorld.z} vs fixed minZ=${fBox.minimumWorld.z}`,
+    );
+
+    scene.dispose();
+    engine.dispose();
+  }
+});
