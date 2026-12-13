@@ -179,8 +179,8 @@ test('a parametric bed with round legs and bedding builds its 3D meshes cleanly'
   const meshes = scene.meshes.filter(
     (mesh) => mesh.metadata?.kind === 'furniture' && mesh.metadata?.id === bed.id,
   );
-  // Three distinct finishes merged: box spring (main), legs, bedding.
-  assert.equal(meshes.length, 3);
+  // Four distinct finishes merged: box spring (main), legs, pale mattress, bedding.
+  assert.equal(meshes.length, 4);
   layer.dispose();
   scene.dispose();
   engine.dispose();

@@ -2,7 +2,7 @@ import type { BedParams, FurnitureItem } from '../../model';
 import { cm, control, type CategoryForm } from '../categoryForm';
 import { defaultBedParams } from './model';
 
-const DEFAULT_BEDDING_COLOR = '#b54026';
+const DEFAULT_BEDDING_COLOR = '#8c2623';
 
 const bedOf = (item: FurnitureItem): BedParams | undefined =>
   item.kind === 'bed' ? item.params : undefined;

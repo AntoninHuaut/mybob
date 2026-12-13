@@ -5,43 +5,50 @@ import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import type { PieceContext, PieceBuilder } from '../geometryContext';
 
 /**
- * Builds a closed, smooth-shaded draped duvet mesh over the mattress with
- * rounded edges, puffed loft and gentle fabric ripples.
+ * Builds a plump, draped duvet over the lower portion of the mattress:
+ * - starts behind a thick, rounded top fold (just in front of the pillows),
+ * - puffs up with noticeable volume and soft organic folds across the top,
+ * - drapes down the left, right and foot sides of the mattress to a wavy hem.
  */
 function buildDuvetMesh(
   c: PieceContext,
   width: number,
-  depth: number,
-  bottomY: number,
+  duvetStartZ: number,
+  duvetEndZ: number,
+  hemY: number,
   mattressTop: number,
   maxTopY: number,
-  centerZ: number,
   mat: PBRMaterial,
 ): Mesh {
-  const nx = 18;
+  const nx = 22;
   const nz = 22;
   const hw = width / 2;
-  const hd = depth / 2;
-  const loft = Math.max(0.04, Math.min(0.11, maxTopY - mattressTop));
+  const duvetD = duvetEndZ - duvetStartZ;
+  const centerZ = (duvetStartZ + duvetEndZ) / 2;
+  const hd = duvetD / 2;
+  const loft = Math.max(0.06, Math.min(0.13, maxTopY - mattressTop));
 
   const positions: number[] = [];
   const uvs: number[] = [];
   const indices: number[] = [];
 
-  // Top grid: (nx + 1) * (nz + 1) vertices
+  // Top surface height: u in [-1, 1] (left..right), v in [-1, 1] (top fold..foot)
   const topYAt = (u: number, v: number) => {
-    // u, v in [-1, 1]; v = -1 is head (-Z), v = +1 is foot (+Z)
     const edgeX = Math.max(0, 1 - Math.pow(Math.abs(u), 4));
-    const edgeZ = Math.max(0, 1 - Math.pow(Math.abs(v), 4));
-    const dome = Math.pow(edgeX * edgeZ, 0.45);
-    // Gentle fold-back depression near the head so pillows sit cleanly.
-    const headTaper = v < -0.55 ? 0.65 + 0.35 * ((v + 1) / 0.45) : 1;
-    const ripple =
-      (0.014 * Math.sin(u * Math.PI * 2.4 + 0.5) * Math.cos(v * Math.PI * 2.1) +
-        0.009 * Math.sin((u * 1.6 - v * 2.7) * Math.PI)) *
+    const edgeFoot = Math.max(0, 1 - Math.pow(Math.max(0, v), 4));
+    // Thick rounded roll along the top fold (v = -1)
+    const edgeHead = Math.max(0, 1 - Math.pow(Math.max(0, -v), 3));
+    const dome = Math.pow(edgeX * edgeFoot * edgeHead, 0.42);
+    // Pronounced soft pillowy folds so lighting clearly sculpts the duvet's volume.
+    const folds =
+      (0.022 * Math.sin(u * Math.PI * 2.3 + 0.6) * Math.cos(v * Math.PI * 1.8) +
+        0.015 * Math.sin((u * 1.4 - v * 2.5) * Math.PI) +
+        0.01 * Math.cos(u * Math.PI * 3.8 + v * 1.5)) *
       dome;
-    const y = mattressTop - 0.025 + (loft * dome * headTaper + ripple);
-    return Math.min(maxTopY, Math.max(bottomY + 0.02, y));
+    // Slight ridge near the top fold (v around -0.75) like a turned-back duvet cuff.
+    const cuff = Math.exp(-Math.pow((v + 0.78) / 0.22, 2)) * 0.025 * edgeX;
+    const y = mattressTop + 0.015 + loft * dome + cuff + folds;
+    return Math.min(maxTopY, Math.max(hemY + 0.03, y));
   };
 
   for (let iz = 0; iz <= nz; iz++) {
@@ -53,12 +60,11 @@ function buildDuvetMesh(
       const u = tx * 2 - 1;
       const x = u * hw;
       positions.push(x, topYAt(u, v), z);
-      uvs.push(tx * width, tz * depth);
+      uvs.push(tx * width, tz * duvetD);
     }
   }
 
   const row = nx + 1;
-  // Wind triangles so normals point +Y in Babylon's right-handed scene.
   for (let iz = 0; iz < nz; iz++) {
     for (let ix = 0; ix < nx; ix++) {
       const a = iz * row + ix;
@@ -69,43 +75,52 @@ function buildDuvetMesh(
     }
   }
 
-  // Perimeter skirt from top rim down to bottomY (with a soft rounded belly).
-  const rim: { x: number; y: number; z: number; nx: number; nz: number }[] = [];
-  // Foot (+Z), left to right
+  // Perimeter drape: foot (+Z), right (+X), top fold (-Z), left (-X).
+  // The foot and sides drape all the way down to `hemY` (top of the box spring);
+  // the top fold (-Z) tucks neatly onto the mattress top (`mattressTop - 0.01`).
+  const rim: { x: number; y: number; z: number; nx: number; nz: number; bottom: number }[] = [];
   for (let ix = 0; ix <= nx; ix++) {
     const u = (ix / nx) * 2 - 1;
-    rim.push({ x: u * hw, y: topYAt(u, 1), z: centerZ + hd, nx: 0, nz: 1 });
+    rim.push({ x: u * hw, y: topYAt(u, 1), z: duvetEndZ, nx: 0, nz: 1, bottom: hemY });
   }
-  // Right (+X), foot to head
   for (let iz = nz - 1; iz >= 0; iz--) {
     const v = (iz / nz) * 2 - 1;
-    rim.push({ x: hw, y: topYAt(1, v), z: centerZ + v * hd, nx: 1, nz: 0 });
+    // Near the top fold (v -> -1), the side drape rises gently to meet the mattress top.
+    const sideBottom = v < -0.75 ? hemY + (mattressTop - hemY) * ((-0.75 - v) / 0.25) : hemY;
+    rim.push({ x: hw, y: topYAt(1, v), z: centerZ + v * hd, nx: 1, nz: 0, bottom: sideBottom });
   }
-  // Head (-Z), right to left
   for (let ix = nx - 1; ix >= 0; ix--) {
     const u = (ix / nx) * 2 - 1;
-    rim.push({ x: u * hw, y: topYAt(u, -1), z: centerZ - hd, nx: 0, nz: -1 });
+    rim.push({
+      x: u * hw,
+      y: topYAt(u, -1),
+      z: duvetStartZ,
+      nx: 0,
+      nz: -1,
+      bottom: mattressTop - 0.01,
+    });
   }
-  // Left (-X), head to foot
   for (let iz = 1; iz <= nz; iz++) {
     const v = (iz / nz) * 2 - 1;
-    rim.push({ x: -hw, y: topYAt(-1, v), z: centerZ + v * hd, nx: -1, nz: 0 });
+    const sideBottom = v < -0.75 ? hemY + (mattressTop - hemY) * ((-0.75 - v) / 0.25) : hemY;
+    rim.push({ x: -hw, y: topYAt(-1, v), z: centerZ + v * hd, nx: -1, nz: 0, bottom: sideBottom });
   }
 
-  const skirtRings = 4;
+  const skirtRings = 5;
   const skirtStart = positions.length / 3;
   const nRim = rim.length;
   for (let r = 0; r <= skirtRings; r++) {
-    const t = r / skirtRings; // 0 at top rim, 1 at bottom hem
-    const belly = Math.sin(t * Math.PI) * 0.02;
+    const t = r / skirtRings;
+    const belly = Math.sin(t * Math.PI) * 0.025;
     for (let i = 0; i < nRim; i++) {
       const p = rim[i];
-      const hemWave = t === 1 ? Math.sin(i * 0.85) * 0.008 : 0;
-      const y = p.y * (1 - t) + (bottomY + Math.max(0, hemWave)) * t;
-      // Keep the head face flush against the wall (-Z), puff the other 3 sides slightly outward.
-      const bulge = p.nz < 0 ? 0 : belly;
+      const hemWave = t === 1 && p.nz >= 0 ? Math.sin(i * 0.75) * 0.012 + 0.008 : 0;
+      const y = p.y * (1 - t) + (p.bottom + hemWave) * t;
+      // Softly round the top fold (-Z) and billow the side/foot drapes slightly.
+      const bulge =
+        p.nz < 0 ? Math.sin(t * Math.PI) * 0.018 : belly * (0.7 + 0.3 * Math.sin(i * 0.6));
       positions.push(p.x + p.nx * bulge, y, p.z + p.nz * bulge);
-      uvs.push(i * 0.1, t * (mattressTop - bottomY));
+      uvs.push(i * 0.1, t * (p.y - p.bottom));
     }
   }
   for (let r = 0; r < skirtRings; r++) {
@@ -161,7 +176,6 @@ function buildPillowMesh(
     return Math.pow(r, 0.55);
   };
 
-  // Top surface
   for (let iz = 0; iz <= nz; iz++) {
     const tz = iz / nz;
     const v = tz * 2 - 1;
@@ -184,7 +198,6 @@ function buildPillowMesh(
     }
   }
 
-  // Bottom surface
   const botStart = positions.length / 3;
   for (let iz = 0; iz <= nz; iz++) {
     const tz = iz / nz;
@@ -285,27 +298,46 @@ export const bed: PieceBuilder = (c) => {
   const mattressTop = mattressBottom + mattressHeight;
 
   if (beddingColor) {
+    // Keep the pale mattress visible underneath (especially at the head behind the duvet fold)
+    // while inset slightly so the draped duvet stays within the bed's footprint.
+    const inset = 0.04;
+    const matW = Math.max(0.1, w - inset * 2);
+    const matD = Math.max(0.1, bodyD - inset);
+    box(
+      matW,
+      mattressHeight,
+      matD,
+      0,
+      mattressBottom + mattressHeight / 2,
+      bodyZ - inset / 2,
+      roles.pale,
+    );
+
     const beddingMat = material('bed-bedding', Color3.FromHexString(beddingColor));
     beddingMat.roughness = 0.94;
     beddingMat.metallic = 0;
+
     const headroom = Math.max(0, h - mattressTop);
-    // Puffed duvet with rounded edges and gentle waves over the mattress.
-    buildDuvetMesh(c, w, bodyD, mattressBottom, mattressTop, h, bodyZ, beddingMat);
-    const pillowH = Math.min(0.14, headroom);
+    const pillowD = Math.min(0.45, bodyD * 0.23);
+    const headEdgeZ = bodyZ - bodyD / 2;
+    // Duvet starts just in front of the pillows with a thick rounded fold, draping down to the box spring.
+    const duvetStartZ = headEdgeZ + pillowD + 0.04;
+    const duvetEndZ = bodyZ + bodyD / 2 - 0.02;
+    buildDuvetMesh(c, w - 0.03, duvetStartZ, duvetEndZ, mattressBottom, mattressTop, h, beddingMat);
+
+    const pillowH = Math.min(0.16, headroom);
     if (pillowH >= 0.03) {
-      const pillowD = Math.min(0.45, bodyD * 0.23);
-      const pillowZ = bodyZ - bodyD / 2 + pillowD / 2 + 0.08;
-      const pillowBaseY = Math.min(mattressTop + 0.02, h - pillowH);
+      const pillowZ = headEdgeZ + pillowD / 2 + 0.04;
       if (w >= 1.1) {
         for (const [idx, side] of ([-1, 1] as const).entries())
           buildPillowMesh(
             c,
             `furniture:${item.id}:pillow:${idx}`,
-            w * 0.43,
+            w * 0.42,
             pillowH,
             pillowD,
             side * w * 0.24,
-            pillowBaseY,
+            mattressTop,
             pillowZ,
             beddingMat,
           );
@@ -317,7 +349,7 @@ export const bed: PieceBuilder = (c) => {
           pillowH,
           pillowD,
           0,
-          pillowBaseY,
+          mattressTop,
           pillowZ,
           beddingMat,
         );
