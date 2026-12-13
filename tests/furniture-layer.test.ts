@@ -444,6 +444,39 @@ test('contact shadow opacity strengthens when ambient occlusion is disabled and 
   }
 });
 
+test('2D architectural plan symbols are created lazily in Plan, stay frozen on move, and clean up on return', () => {
+  const { scene, layer, cleanup } = setup();
+  try {
+    const bed = item('bed');
+    layer.setItems([bed]);
+    assert.equal(scene.getTransformNodeByName('furniture:plan-symbol:f'), null);
+    assert.equal(scene.getMaterialByName('furniture-plan-symbol-fill'), null);
+
+    layer.setView({ mode: 'plan', interactive: true });
+    const symbolRoot = scene.getTransformNodeByName('furniture:plan-symbol:f');
+    const symbolFill = scene.getMeshByName('furniture:plan-fill:f:0');
+    const symbolLines = scene.getMeshByName('furniture:plan-lines:f');
+    assert.ok(symbolRoot && symbolFill && symbolLines);
+    assert.equal(symbolFill.isPickable, false);
+    assert.equal(symbolFill.checkCollisions, false);
+    assert.equal(symbolLines.isPickable, false);
+    assert.equal(symbolLines.metadata?.kind, 'furniture-plan-symbol');
+    assert.equal(symbolFill.isWorldMatrixFrozen, true);
+    assert.equal(symbolLines.isWorldMatrixFrozen, true);
+
+    layer.setItems([{ ...bed, position: [5, 4] }]);
+    symbolFill.computeWorldMatrix(true);
+    assert.equal(symbolFill.isWorldMatrixFrozen, true);
+    assert.equal(symbolFill.getAbsolutePosition().x, 5);
+
+    layer.setView({ mode: 'overview', interactive: true });
+    assert.equal(scene.getTransformNodeByName('furniture:plan-symbol:f'), null);
+    assert.equal(scene.getMaterialByName('furniture-plan-symbol-fill'), null);
+  } finally {
+    cleanup();
+  }
+});
+
 test('furniture has PBR finishes and nondegenerate chamfer triangles inside exact bounds', () => {
   const { scene, layer, cleanup } = setup();
   layer.setItems([item('custom')]);
