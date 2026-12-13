@@ -32,13 +32,7 @@ import { exteriorOverview, type PlanReserve } from './framing';
 import { HeldFrame } from './heldFrame';
 import { findVisitDestination, isParcelDestination, isSceneVisitDestination } from './navigation';
 import { pluginSummary, shaderLog } from './shaderLog';
-import {
-  PreparationProgress,
-  ViewWarmth,
-  nextPaint,
-  viewKey,
-  warmFrames,
-} from './shaderWarmup';
+import { PreparationProgress, ViewWarmth, nextPaint, viewKey, warmFrames } from './shaderWarmup';
 import type { ShadowRefresh } from './shadowRefresh';
 import type { WallCutaway, WallDisplay } from './wallCutaway';
 import type { ImmersiveWalk } from './xrWalk';
@@ -323,8 +317,12 @@ export class ModeTransitionCoordinator {
     this.host.cancelCaptureRetry();
     if (orbit) stopOrbit(orbit);
     // Only leaving the visit frees the mouse: a stair re-enters it, still captured.
-    if (mode !== 'walk' && document.pointerLockElement === this.host.canvas) {
-      document.exitPointerLock();
+    if (
+      mode !== 'walk' &&
+      document.pointerLockElement &&
+      document.pointerLockElement === this.host.canvas
+    ) {
+      document.exitPointerLock?.();
     }
     orbit?.detachControl();
     walk?.detachControl();
@@ -636,7 +634,11 @@ export class ModeTransitionCoordinator {
     const before = new Set(Object.keys(effects()));
     try {
       await nextPaint();
-      if (scene !== this.host.getScene() || scene.isDisposed || key !== this.host.currentViewKey()) {
+      if (
+        scene !== this.host.getScene() ||
+        scene.isDisposed ||
+        key !== this.host.currentViewKey()
+      ) {
         return;
       }
       let image = 0;

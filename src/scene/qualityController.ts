@@ -15,11 +15,7 @@ import type { ExteriorScene } from './buildExterior';
 import type { HouseScene } from './buildHouse';
 import { RefreshRateEstimator } from './deviceProfile';
 import { anySwinging, type HeldKeys } from './frameMotion';
-import {
-  RENDER_SETTLE_FRAMES,
-  RenderScheduler,
-  STATIC_SETTLE_FRAMES,
-} from './renderScheduler';
+import { RENDER_SETTLE_FRAMES, RenderScheduler, STATIC_SETTLE_FRAMES } from './renderScheduler';
 import { applyShadowTier } from './sceneLighting';
 import type { ShadowRefresh } from './shadowRefresh';
 import type { ViewEffects } from './viewEffects';
@@ -65,10 +61,15 @@ export class QualityController {
   private readonly signatureValues = new Float64Array(24);
   private readonly refresh = new RefreshRateEstimator();
   private readonly resolutions = new ViewResolutions(
-    upscaleCap(window.screen?.width ?? 0, window.screen?.height ?? 0, window.devicePixelRatio || 1),
+    upscaleCap(
+      typeof window === 'undefined' ? 0 : (window.screen?.width ?? 0),
+      typeof window === 'undefined' ? 0 : (window.screen?.height ?? 0),
+      typeof window === 'undefined' ? 1 : window.devicePixelRatio || 1,
+    ),
   );
   /** Hardware scaling at full resolution: the screen's pixel ratio, capped (`MAX_PIXEL_RATIO`). */
-  private readonly baseScaling = 1 / Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO);
+  private readonly baseScaling =
+    1 / Math.min(typeof window === 'undefined' ? 1 : window.devicePixelRatio || 1, MAX_PIXEL_RATIO);
   private renderScale = 1;
   private reportedTier = 0;
   /** The tier and view `applyEffectTier` last applied: a lower tier gives effects back. */
@@ -81,7 +82,7 @@ export class QualityController {
   private qualityFreezes = 0;
 
   constructor(private readonly host: QualityHost) {
-    this.host.engine.setHardwareScalingLevel(this.baseScaling);
+    this.host.engine?.setHardwareScalingLevel?.(this.baseScaling);
   }
 
   private get adaptiveResolution() {

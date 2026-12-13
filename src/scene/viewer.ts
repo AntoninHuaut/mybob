@@ -52,12 +52,7 @@ import {
   EYE_HEIGHT,
   walkEyeHeight,
 } from './walkCamera';
-import {
-  builtOutline,
-  fitOverview,
-  siteOverviewLevel,
-  type PlanReserve,
-} from './framing';
+import { builtOutline, fitOverview, siteOverviewLevel, type PlanReserve } from './framing';
 import { panOrbitWithKeys } from './orbitNavigation';
 import {
   editableFurnitureId,
@@ -299,9 +294,123 @@ export class HouseViewer {
   private captureRetry: number | undefined;
   private orbitTour: { from: number; to: number; start: number; duration: number } | undefined;
   private hasRenderedFrame = false;
-  private readonly transitions: ModeTransitionCoordinator;
-  private readonly planViewCtrl: PlanViewController;
-  private readonly quality: QualityController;
+  private _transitions?: ModeTransitionCoordinator;
+  private _planViewCtrl?: PlanViewController;
+  private _quality?: QualityController;
+  private renderScheduler?: { cameraMoved: boolean };
+
+  private get cameraTransition() {
+    return this.transitions.cameraTransition;
+  }
+
+  private get quality(): QualityController {
+    return (this._quality ??= new QualityController({
+      canvas: this.canvas,
+      engine: this.engine,
+      getScene: () => this.scene,
+      getOrbit: () => this.orbit,
+      getWalk: () => this.walk,
+      getMode: () => this.mode,
+      getLevel: () => this.level,
+      getViewEffects: () => this.viewEffects,
+      getShadow: () => this.shadow,
+      getShadowRefresh: () => this.shadowRefresh,
+      getHouse: () => this.house,
+      getExterior: () => this.exterior,
+      getImmersive: () => this.immersive,
+      getKeys: () => this.keys,
+      getHasOrbitTour: () => this.orbitTour !== undefined,
+      getCameraTransitionActive: () => Boolean(this._transitions?.cameraTransition.active),
+      getIsPreparing: () => Boolean(this._transitions?.isPreparing),
+      getIsCapturing: () => this.capturing,
+      getHasHeldFrame: () => Boolean(this._transitions?.hasHeldFrame),
+      currentViewKey: () => this.currentViewKey(),
+      requestRender: () => this.requestRender(),
+      rebuildWalkPipelines: () => this.rebuildWalkPipelines(),
+      updateOrbitBloom: () => this.updateOrbitBloom(),
+      notifyAmbienceChange: () => this.notifyAmbienceChange(),
+      onQualityChange: (view, start) => this.onQualityChange?.(view, start),
+      finishCameraTransition: () => this.finishCameraTransition(),
+      fitOverview: () => this.fitOverview(),
+      framePlan: () => this.framePlan(),
+      planAtDefault: () => this.planAtDefault(),
+      setOrthoSize: () => this.setOrthoSize(),
+    }));
+  }
+
+  private get planViewCtrl(): PlanViewController {
+    return (this._planViewCtrl ??= new PlanViewController({
+      canvas: this.canvas,
+      getOrbit: () => this.orbit,
+      getLevel: () => this.level,
+      getMode: () => this.mode,
+      finishCameraTransition: () => this.finishCameraTransition(),
+      requestRender: () => this.requestRender(),
+      project: (point, height) => this.project(point, height),
+    }));
+  }
+
+  private get transitions(): ModeTransitionCoordinator {
+    return (this._transitions ??= new ModeTransitionCoordinator({
+      canvas: this.canvas,
+      engine: this.engine,
+      hardwareRenderer: this.hardwareRenderer,
+      getScene: () => this.scene,
+      getOrbit: () => this.orbit,
+      getWalk: () => this.walk,
+      getLevel: () => this.level,
+      getSite: () => this.site,
+      getMode: () => this.mode,
+      setModeState: (mode, exteriorView) => {
+        this.currentMode = mode;
+        this.currentExteriorView = exteriorView;
+      },
+      getExteriorView: () => this.exteriorView,
+      getPlanColors: () => this.currentPlanColors,
+      getExterior: () => this.exterior,
+      getExteriorFrame: () => this.exteriorFrame,
+      getExteriorSubject: () => this.exteriorSubject,
+      getParcelInView: () => this.parcelInView,
+      getHouse: () => this.house,
+      getDimensions: () => this.dimensions,
+      getDimensionOn: () => this.dimensionOn,
+      getEyeHeight: () => this.eyeHeight,
+      getHasRenderedFrame: () => this.hasRenderedFrame,
+      getImmersive: () => this.immersive,
+      exitImmersive: () => {
+        void this.headset.exit();
+      },
+      getWallDisplay: () => this.wallDisplay,
+      getWallCutaway: () => this.wallCutaway,
+      getSectionHeight: () => this.sectionHeight,
+      getShadowRefresh: () => this.shadowRefresh,
+      getPlanReserve: () => this._planViewCtrl?.reserve,
+      currentViewKey: () => this.currentViewKey(),
+      aspectRatio: () => this.aspectRatio(),
+      requestRender: () => this.requestRender(),
+      clearKeys: () => this.clearKeys(),
+      cancelCaptureRetry: () => this.cancelCaptureRetry(),
+      cancelOrbitTour: () => this.cancelOrbitTour(),
+      updateRoofVisibility: () => this.updateRoofVisibility(),
+      updateOtherLevels: () => this.updateOtherLevels(),
+      updateSky: () => this.updateSky(),
+      setGoToMode: (enabled) => this.setGoToMode(enabled),
+      setMeasureMode: (enabled) => this.setMeasureMode(enabled),
+      framePlan: () => this.framePlan(),
+      fitOverview: () => this.fitOverview(),
+      updateLighting: () => this.updateLighting(),
+      updateInteriorAmbience: () => this.updateInteriorAmbience(),
+      updateOrbitBloom: () => this.updateOrbitBloom(),
+      updateSection: () => this.updateSection(),
+      updateCutaway: () => this.updateCutaway(),
+      canChangeMode: (mode) => this.canChangeMode?.(mode) !== false,
+      onViewChange: (mode) => this.onViewChange?.(mode),
+      onDestinationRejected: () => this.onDestinationRejected?.(),
+      onPreparing: (active, first) => this.onPreparing?.(active, first),
+      onPreparingProgress: (fraction) => this.onPreparingProgress?.(fraction),
+      onViewSettled: () => this.onViewSettled?.(),
+    }));
+  }
 
   get viewSettled(): boolean {
     return this.transitions?.viewSettled ?? true;
@@ -347,106 +456,9 @@ export class HouseViewer {
     this.hardwareRenderer = !isSoftwareRenderer(
       (engine as { getGlInfo?(): { renderer?: string } }).getGlInfo?.().renderer,
     );
-    this.quality = new QualityController({
-      canvas: this.canvas,
-      engine: this.engine,
-      getScene: () => this.scene,
-      getOrbit: () => this.orbit,
-      getWalk: () => this.walk,
-      getMode: () => this.mode,
-      getLevel: () => this.level,
-      getViewEffects: () => this.viewEffects,
-      getShadow: () => this.shadow,
-      getShadowRefresh: () => this.shadowRefresh,
-      getHouse: () => this.house,
-      getExterior: () => this.exterior,
-      getImmersive: () => this.immersive,
-      getKeys: () => this.keys,
-      getHasOrbitTour: () => this.orbitTour !== undefined,
-      getCameraTransitionActive: () => Boolean(this.transitions?.cameraTransition.active),
-      getIsPreparing: () => Boolean(this.transitions?.isPreparing),
-      getIsCapturing: () => this.capturing,
-      getHasHeldFrame: () => Boolean(this.transitions?.hasHeldFrame),
-      currentViewKey: () => this.currentViewKey(),
-      requestRender: () => this.requestRender(),
-      rebuildWalkPipelines: () => this.rebuildWalkPipelines(),
-      updateOrbitBloom: () => this.updateOrbitBloom(),
-      notifyAmbienceChange: () => this.notifyAmbienceChange(),
-      onQualityChange: (view, start) => this.onQualityChange?.(view, start),
-      finishCameraTransition: () => this.finishCameraTransition(),
-      fitOverview: () => this.fitOverview(),
-      framePlan: () => this.framePlan(),
-      planAtDefault: () => this.planAtDefault(),
-      setOrthoSize: () => this.setOrthoSize(),
-    });
-    this.planViewCtrl = new PlanViewController({
-      canvas: this.canvas,
-      getOrbit: () => this.orbit,
-      getLevel: () => this.level,
-      getMode: () => this.mode,
-      finishCameraTransition: () => this.finishCameraTransition(),
-      requestRender: () => this.requestRender(),
-      project: (point, height) => this.project(point, height),
-    });
-    this.transitions = new ModeTransitionCoordinator({
-      canvas: this.canvas,
-      engine: this.engine,
-      hardwareRenderer: this.hardwareRenderer,
-      getScene: () => this.scene,
-      getOrbit: () => this.orbit,
-      getWalk: () => this.walk,
-      getLevel: () => this.level,
-      getSite: () => this.site,
-      getMode: () => this.mode,
-      setModeState: (mode, exteriorView) => {
-        this.currentMode = mode;
-        this.currentExteriorView = exteriorView;
-      },
-      getExteriorView: () => this.exteriorView,
-      getPlanColors: () => this.currentPlanColors,
-      getExterior: () => this.exterior,
-      getExteriorFrame: () => this.exteriorFrame,
-      getExteriorSubject: () => this.exteriorSubject,
-      getParcelInView: () => this.parcelInView,
-      getHouse: () => this.house,
-      getDimensions: () => this.dimensions,
-      getDimensionOn: () => this.dimensionOn,
-      getEyeHeight: () => this.eyeHeight,
-      getHasRenderedFrame: () => this.hasRenderedFrame,
-      getImmersive: () => this.immersive,
-      exitImmersive: () => {
-        void this.headset.exit();
-      },
-      getWallDisplay: () => this.wallDisplay,
-      getWallCutaway: () => this.wallCutaway,
-      getSectionHeight: () => this.sectionHeight,
-      getShadowRefresh: () => this.shadowRefresh,
-      getPlanReserve: () => this.planViewCtrl.reserve,
-      currentViewKey: () => this.currentViewKey(),
-      aspectRatio: () => this.aspectRatio(),
-      requestRender: () => this.requestRender(),
-      clearKeys: () => this.clearKeys(),
-      cancelCaptureRetry: () => this.cancelCaptureRetry(),
-      cancelOrbitTour: () => this.cancelOrbitTour(),
-      updateRoofVisibility: () => this.updateRoofVisibility(),
-      updateOtherLevels: () => this.updateOtherLevels(),
-      updateSky: () => this.updateSky(),
-      setGoToMode: (enabled) => this.setGoToMode(enabled),
-      setMeasureMode: (enabled) => this.setMeasureMode(enabled),
-      framePlan: () => this.framePlan(),
-      fitOverview: () => this.fitOverview(),
-      updateLighting: () => this.updateLighting(),
-      updateInteriorAmbience: () => this.updateInteriorAmbience(),
-      updateOrbitBloom: () => this.updateOrbitBloom(),
-      updateSection: () => this.updateSection(),
-      updateCutaway: () => this.updateCutaway(),
-      canChangeMode: (mode) => this.canChangeMode?.(mode) !== false,
-      onViewChange: (mode) => this.onViewChange?.(mode),
-      onDestinationRejected: () => this.onDestinationRejected?.(),
-      onPreparing: (active, first) => this.onPreparing?.(active, first),
-      onPreparingProgress: (fraction) => this.onPreparingProgress?.(fraction),
-      onViewSettled: () => this.onViewSettled?.(),
-    });
+    void this.quality;
+    void this.planViewCtrl;
+    void this.transitions;
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(canvas.parentElement!);
     window.addEventListener('keydown', this.keydown);
@@ -959,17 +971,14 @@ export class HouseViewer {
   }
 
   private cancelCameraTransition() {
-    if (!this.transitions?.cameraTransition.active) return;
+    if (!this.cameraTransition.active) return;
     this.transitions.cancelCameraTransition();
     this.orbit?.resetViewHistory?.();
     this.planViewCtrl?.syncZoomAfterTransition();
   }
 
   private finishCameraTransition() {
-    if (
-      !this.orbit ||
-      !this.transitions?.cameraTransition.finish(this.orbit, this.aspectRatio())
-    ) {
+    if (!this.orbit || !this.cameraTransition.finish(this.orbit, this.aspectRatio())) {
       return;
     }
     this.orbit.resetViewHistory?.();
@@ -1884,8 +1893,13 @@ export class HouseViewer {
     }
     // Prototype-based scene tests have no scheduler; treat their explicit frames
     // as fresh observations rather than reusing an untracked camera signature.
-    const cameraMoved = this.quality?.cameraMoved ?? true;
-    if (cameraMoved && !this.transitions?.isPreparing && this.mode === 'overview' && !this.exteriorView)
+    const cameraMoved = this.renderScheduler?.cameraMoved ?? this._quality?.cameraMoved ?? true;
+    if (
+      cameraMoved &&
+      !this.transitions?.isPreparing &&
+      this.mode === 'overview' &&
+      !this.exteriorView
+    )
       this.updateCutaway();
     const dt = Math.min(this.engine.getDeltaTime() / 1000, 0.045);
     // Match the collision displacement to frame time, including the garage step.

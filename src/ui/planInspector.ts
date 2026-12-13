@@ -426,7 +426,10 @@ export class PlanInspector {
         ext.checked = Boolean(target.wall.exterior);
       set('length', centimetresValue(wallLength(target.wall)));
       set('thickness', centimetresValue(target.wall.thickness));
-      set('wallHeight', target.wall.height === undefined ? '' : centimetresValue(target.wall.height));
+      set(
+        'wallHeight',
+        target.wall.height === undefined ? '' : centimetresValue(target.wall.height),
+      );
     } else if (target.kind === 'hatch') {
       const [width, depth] = hatchSize(target.polygon);
       set('hatchWidth', centimetresValue(width));
