@@ -645,6 +645,87 @@ test('facade skins reach the corner instead of uncovering the neighbour end cap'
   engine.dispose();
 });
 
+test('facade skins trim at re-entrant corners instead of piercing an adjacent doorway', () => {
+  const engine = new NullEngine();
+  const scene = new Scene(engine);
+  scene.useRightHandedSystem = true;
+  // L-shaped footprint with an entrance recess: `return` meets `entry` at a re-entrant corner
+  // right next to the front door at offset 0.17 (z = 4.89).
+  const proj: HouseProject = {
+    schemaVersion: 1,
+    id: 'reentrant',
+    name: 'Reentrant',
+    description: '',
+    units: 'm',
+    source: { title: 'test', status: 'test', notes: [] },
+    site: {
+      elevation: 0,
+      notes: [],
+      boundary: [
+        [-2, -2],
+        [10, -2],
+        [10, 10],
+        [-2, 10],
+      ],
+      surfaces: [],
+      boundaries: [],
+      roofs: [],
+    },
+    levels: [
+      {
+        id: 'rdc',
+        name: 'RDC',
+        elevation: 0,
+        ceilingHeight: 2.5,
+        outline: [
+          [0, 0],
+          [8, 0],
+          [8, 8],
+          [2, 8],
+          [2, 4.89],
+          [3, 4.89],
+          [3, 3.17],
+          [0, 3.17],
+        ],
+        walls: [
+          {
+            id: 'south-west',
+            start: [2.17, 7.83],
+            end: [2.17, 5.06],
+            thickness: 0.34,
+            exterior: true,
+          },
+          { id: 'return', start: [2.17, 5.06], end: [3.17, 5.06], thickness: 0.34, exterior: true },
+          {
+            id: 'entry',
+            start: [3.17, 5.06],
+            end: [3.17, 3],
+            thickness: 0.34,
+            exterior: true,
+            openings: [{ id: 'front', kind: 'door', offset: 0.17, width: 0.9, height: 2.15 }],
+          },
+          { id: 'north-recess', start: [3.17, 3], end: [0.17, 3], thickness: 0.34, exterior: true },
+        ],
+        rooms: [],
+        lights: [],
+        spawn: { position: [5, 5], yaw: 0 },
+      },
+    ],
+  };
+  const built = buildExterior(proj, proj.levels[0], scene);
+  scene.meshes.forEach((m) => m.computeWorldMatrix(true));
+  const retFacade = built.meshes.find((m) => m.name === 'facade:return:0')!;
+  assert.ok(retFacade, 'return facade mesh exists');
+  // Must stop at entry's outer facade plane (x = 3.17 - 0.17 - 0.012 = 2.988), not reach x = 3.17 into the door jamb.
+  assert.ok(
+    retFacade.getBoundingInfo().boundingBox.maximumWorld.x <= 3.0,
+    `facade:return:0 extended to x=${retFacade.getBoundingInfo().boundingBox.maximumWorld.x}`,
+  );
+  built.dispose();
+  scene.dispose();
+  engine.dispose();
+});
+
 /**
  * The north slope of the synthetic fixture goes from the eaves (z = 0) to the ridge
  * (z = 4) at 45°: y = 3 + z. A roof window is read there by its centre in plan

@@ -282,7 +282,7 @@ test('a floor lowered farther than the nominal slab thickness remains visible ab
   near(bottom.minimumWorld.y, -0.57);
   const edge = scene.getMeshByName('slab-edge-0')!.getBoundingInfo().boundingBox;
   near(edge.minimumWorld.y, -0.57);
-  near(edge.maximumWorld.y, 0);
+  near(edge.maximumWorld.y, -THRESHOLD_SINK);
   scene.dispose();
   engine.dispose();
 });
@@ -529,6 +529,117 @@ test('prepareWalkStep assists climbing quarter-turn winder treads without jumpin
   prepareWalkStep(camera, level, new Vector3(0.08, 0, 0));
   near(camera.position.y, EYE_HEIGHT);
   assert.equal(camera.applyGravity, true);
+  scene.dispose();
+  engine.dispose();
+});
+
+test('finished room floors and slab edges never overlap finished-floor at Y=0 in doorways', () => {
+  const level: Level = {
+    id: 'rdc',
+    name: 'RDC',
+    elevation: 0,
+    ceilingHeight: 2.5,
+    outline: [
+      [0, 0],
+      [6, 0],
+      [6, 4],
+      [0, 4],
+    ],
+    walls: [
+      {
+        id: 'west',
+        start: [0.17, 4],
+        end: [0.17, 0],
+        thickness: 0.34,
+        exterior: true,
+        openings: [{ id: 'front', kind: 'door', offset: 1, width: 0.9, height: 2.15 }],
+      },
+      {
+        id: 'part',
+        start: [0.17, 1.5],
+        end: [6, 1.5],
+        thickness: 0.07,
+        openings: [{ id: 'cupboard', kind: 'sliding', offset: 0.5, width: 1.2, height: 2.15 }],
+      },
+    ],
+    rooms: [
+      {
+        id: 'hall',
+        name: 'Hall',
+        kind: 'circulation',
+        polygon: [
+          [0.34, 1.535],
+          [5.83, 1.535],
+          [5.83, 3.83],
+          [0.34, 3.83],
+        ],
+        label: [2, 2.5],
+        viewpoint: [2, 2.5],
+        floorFinish: { pattern: 'planks', color: '#cfae8a', length: 1.2, width: 0.23 },
+      },
+      {
+        id: 'placard',
+        name: 'Placard',
+        kind: 'storage',
+        polygon: [
+          [0.34, 0.17],
+          [5.83, 0.17],
+          [5.83, 1.465],
+          [0.34, 1.465],
+        ],
+        label: [2, 0.8],
+        viewpoint: [2, 0.8],
+        floorFinish: { pattern: 'planks', color: '#cfae8a', length: 1.2, width: 0.23 },
+      },
+    ],
+    lights: [],
+    spawn: { position: [2, 2.5], yaw: 0 },
+  };
+  const engine = new NullEngine();
+  const scene = new Scene(engine);
+  scene.useRightHandedSystem = true;
+  const mat = new StandardMaterial('m', scene);
+  const materials = new Proxy({}, { get: () => () => mat }) as unknown as Materials;
+  Object.assign(materials, {
+    plaster: mat,
+    wood: mat,
+    concrete: mat,
+    frame: mat,
+    glass: mat,
+    frosted: mat,
+    metal: mat,
+    slab: mat,
+    glow: mat,
+    selection: mat,
+  });
+  buildHouse(level, scene, materials);
+  scene.meshes.forEach((m) => m.computeWorldMatrix(true));
+
+  const floors = scene.meshes.filter((m) => m.metadata?.kind === 'floor');
+  // 1 mm inside the interior doorway recess (z = 1.499): only floor:placard should be present, not finished-floor too.
+  const interiorHits = new Ray(
+    new Vector3(1.2, 1, 1.499),
+    new Vector3(0, -1, 0),
+    2,
+  ).intersectsMeshes(floors);
+  assert.equal(
+    interiorHits.length,
+    1,
+    `expected 1 floor hit at z=1.499, got ${interiorHits.map((h) => h.pickedMesh?.name)}`,
+  );
+  // 1 mm inside the exterior doorway outer edge (x = 0.001): no overlap between floor:hall and finished-floor.
+  const extHits = new Ray(new Vector3(0.001, 1, 2.5), new Vector3(0, -1, 0), 2).intersectsMeshes(
+    floors,
+  );
+  assert.equal(
+    extHits.length,
+    1,
+    `expected 1 floor hit at x=0.001, got ${extHits.map((h) => h.pickedMesh?.name)}`,
+  );
+  // Slab edges must sit below Y=0 so they never z-fight with the doorway floor.
+  for (const edge of scene.meshes.filter((m) => m.name.startsWith('slab-edge-'))) {
+    assert.ok(edge.getBoundingInfo().boundingBox.maximumWorld.y <= -THRESHOLD_SINK + 1e-4);
+  }
   scene.dispose();
   engine.dispose();
 });

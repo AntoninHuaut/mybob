@@ -3,6 +3,8 @@ import test from 'node:test';
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import { Scene } from '@babylonjs/core/scene';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { Ray } from '@babylonjs/core/Culling/ray';
 import { buildHouse, poseDoor } from '../src/scene/buildHouse';
 import type { Materials } from '../src/scene/materials';
 import type { Level } from '../src/model/types';
@@ -395,6 +397,89 @@ test('perpendicular walls and skirting stop clear of an adjacent doorway frame',
   near(returnMesh.getBoundingInfo().boundingBox.maximumWorld.x, 1.83, 0.005);
   const hostCorner = scene.getMeshByName('wall:host:0')!;
   near(hostCorner.getBoundingInfo().boundingBox.maximumWorld.z, 4.17, 0.005);
+
+  scene.dispose();
+  engine.dispose();
+});
+
+test('skirting omits exterior faces and breaks at orthogonal T-junction partitions', () => {
+  const engine = new NullEngine();
+  const scene = new Scene(engine);
+  scene.useRightHandedSystem = true;
+  const material = new StandardMaterial('test', scene);
+  const materials = {
+    plaster: material,
+    wood: material,
+    concrete: material,
+    frame: material,
+    glass: material,
+    metal: material,
+    slab: material,
+    glow: material,
+    selection: material,
+  } as unknown as Materials;
+  const level: Level = {
+    id: 'rdc',
+    name: 'RDC',
+    elevation: 0,
+    ceilingHeight: 2.5,
+    outline: [
+      [1.83, 1],
+      [6, 1],
+      [6, 5],
+      [1.83, 5],
+    ],
+    walls: [
+      { id: 'host', start: [2, 5], end: [2, 1], thickness: 0.34, exterior: true },
+      { id: 'part', start: [2, 3], end: [5, 3], thickness: 0.07 },
+    ],
+    rooms: [
+      {
+        id: 'r1',
+        name: 'R1',
+        kind: 'living',
+        polygon: [
+          [2.17, 1.17],
+          [5.83, 1.17],
+          [5.83, 2.965],
+          [2.17, 2.965],
+        ],
+        label: [4, 2],
+        viewpoint: [4, 2],
+      },
+      {
+        id: 'r2',
+        name: 'R2',
+        kind: 'living',
+        polygon: [
+          [2.17, 3.035],
+          [5.83, 3.035],
+          [5.83, 4.83],
+          [2.17, 4.83],
+        ],
+        label: [4, 4],
+        viewpoint: [4, 4],
+      },
+    ],
+    lights: [],
+    spawn: { position: [4, 2], yaw: 0 },
+  };
+  buildHouse(level, scene, materials);
+  scene.meshes.forEach((m) => m.computeWorldMatrix(true));
+
+  const hostTrim = scene.meshes.filter((m) => m.name.startsWith('trim:wall:host:'));
+  assert.ok(hostTrim.length > 0);
+  for (const trim of hostTrim) {
+    // Exterior face (x < 1.83) must have no skirting.
+    assert.ok(
+      trim.getBoundingInfo().boundingBox.minimumWorld.x >= 2.16,
+      `unexpected exterior skirting on host: minX=${trim.getBoundingInfo().boundingBox.minimumWorld.x}`,
+    );
+  }
+  // Ray along host's inner face at z = 3.0 (inside the T-junction partition) must not hit host's skirting.
+  const ray = new Ray(new Vector3(2.5, 0.04, 3.0), new Vector3(-1, 0, 0), 1);
+  const hits = ray.intersectsMeshes(hostTrim);
+  assert.equal(hits.length, 0, 'host skirting must break across the orthogonal partition');
 
   scene.dispose();
   engine.dispose();
