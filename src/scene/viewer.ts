@@ -574,9 +574,20 @@ export class HouseViewer {
     this.exterior = buildExterior(project, ground, scene);
     const exteriorAt = performance.now();
     this.sky = createSkyLayer(scene);
+    const lowestGroundFloor =
+      ground.elevation + Math.min(0, ...ground.rooms.map((room) => room.floorOffset ?? 0));
     const horizonY =
-      Math.min(ground.elevation, ground.elevation + (project.site?.elevation ?? 0)) - 0.08;
-    this.walkHorizon = createWalkHorizon(scene, bounds(ground.outline).center, horizonY);
+      Math.min(
+        ground.elevation,
+        ground.elevation + (project.site?.elevation ?? 0),
+        lowestGroundFloor,
+      ) - 0.08;
+    this.walkHorizon = createWalkHorizon(
+      scene,
+      bounds(ground.outline).center,
+      horizonY,
+      ground.outline,
+    );
     refreshFixtureLights(scene);
     const exteriorScene = this.exterior;
     if (project.site && exteriorScene) {

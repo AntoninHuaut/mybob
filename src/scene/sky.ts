@@ -3,9 +3,11 @@ import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
-import { CreateDisc } from '@babylonjs/core/Meshes/Builders/discBuilder';
-import type { Mesh } from '@babylonjs/core/Meshes/mesh';
+import { Mesh } from '@babylonjs/core/Meshes/mesh';
+import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import type { Scene } from '@babylonjs/core/scene';
+import earcut from 'earcut';
+import type { Point2 } from '../model/types';
 
 /**
  * The sky behind Vue 3D (coupe and maison fermée) and the windows of Visite, drawn inside the
@@ -125,12 +127,14 @@ export function horizonPixels(size = HORIZON_SIZE): Uint8Array {
 
 /**
  * Lightweight unlit ground horizon disc visible only in Visite so windows never look out
- * onto an empty void beyond the parcel while keeping Vue 3D cutaway floating.
+ * onto an empty void beyond the parcel while keeping Vue 3D cutaway floating. The house
+ * footprint is cut out as a hole so lowered rooms (such as garages) are never covered.
  */
 export function createWalkHorizon(
   scene: Scene,
   center: readonly [number, number],
   groundY: number,
+  cutout?: readonly Point2[],
 ): Mesh {
   const texture = RawTexture.CreateRGBATexture(
     horizonPixels(),
@@ -154,9 +158,46 @@ export function createWalkHorizon(
   material.disableLighting = true;
   material.fogEnabled = false;
   material.backFaceCulling = false;
-  const disc = CreateDisc('walk-horizon', { radius: 220, tessellation: 48 }, scene);
+  const rawHole =
+    cutout &&
+    cutout.length >= 4 &&
+    cutout[0][0] === cutout[cutout.length - 1][0] &&
+    cutout[0][1] === cutout[cutout.length - 1][1]
+      ? cutout.slice(0, -1)
+      : (cutout ?? []);
+  const maxCutout = rawHole.reduce(
+    (max, [x, z]) => Math.max(max, Math.hypot(x - center[0], z - center[1])),
+    0,
+  );
+  const radius = Math.max(220, maxCutout + 160);
+  const segments = 48;
+  const positions: number[] = [];
+  const normals: number[] = [];
+  const uvs: number[] = [];
+  const flat: number[] = [];
+  const pushVertex = (lx: number, lz: number) => {
+    positions.push(lx, 0, lz);
+    normals.push(0, 1, 0);
+    uvs.push(0.5 + lx / (2 * radius), 0.5 + lz / (2 * radius));
+    flat.push(lx, lz);
+  };
+  for (let i = 0; i < segments; i++) {
+    const angle = (i / segments) * Math.PI * 2;
+    pushVertex(radius * Math.cos(angle), radius * Math.sin(angle));
+  }
+  const holeIndices: number[] = [];
+  if (rawHole.length >= 3) {
+    holeIndices.push(segments);
+    for (const [x, z] of rawHole) pushVertex(x - center[0], z - center[1]);
+  }
+  const data = new VertexData();
+  data.positions = positions;
+  data.normals = normals;
+  data.uvs = uvs;
+  data.indices = earcut(flat, holeIndices.length ? holeIndices : undefined);
+  const disc = new Mesh('walk-horizon', scene);
+  data.applyToMesh(disc);
   disc.position.set(center[0], groundY, center[1]);
-  disc.rotation.x = Math.PI / 2;
   disc.material = material;
   disc.isPickable = false;
   disc.checkCollisions = false;
