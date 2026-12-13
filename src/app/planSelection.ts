@@ -42,7 +42,7 @@ import { levelAbove, levelBelow } from '../model/stairs';
 import type { Level, Opening, Point2, Wall } from '../model/types';
 import { GRID_STEPS_PER_METRE, removeRoomBoundary, snapDraftPoint } from '../model/wallDraft';
 import type { PlanPointerKind } from '../scene/viewer';
-import { centimetres, escapeHtml } from '../ui/format';
+import { centimetresLabel, escapeHtml } from '../ui/format';
 import { planToolForKey, type PlanTool } from '../ui/planHint';
 import { PlanInspector } from '../ui/planInspector';
 import { closeDialog, el, openDialog } from './dom';
@@ -688,7 +688,7 @@ function dimensions(
     const at = anchor === 'middle' ? label : [Number(mid[0]) + Math.sign(dx) * 6, Number(mid[1])];
     html +=
       `<path class="plan-dimension" d="M${a.join(',')}L${b.join(',')}M${ta.join(',')}L${a.join(',')}M${tb.join(',')}L${b.join(',')}"/>` +
-      `<text class="plan-dimension-label" text-anchor="${anchor}" x="${at[0]}" y="${at[1]}">${centimetres(to - from)}</text>`;
+      `<text class="plan-dimension-label" text-anchor="${anchor}" x="${at[0]}" y="${at[1]}">${centimetresLabel(to - from)}</text>`;
   }
   return html;
 }

@@ -24,7 +24,7 @@ import type {
 } from '../model/types';
 import { setHidden } from './domWrites';
 import { area, escapeHtml } from './format';
-import { centimetres, cmField as cmFieldBase, options } from './inspectorFields';
+import { centimetresValue, cmField as cmFieldBase, options } from './inspectorFields';
 import { UNUSED_SPACE, surfaceRows } from './roomPanels';
 
 export interface PlanInspectorHost {
@@ -219,8 +219,8 @@ export class PlanInspector {
       if (field && field !== document.activeElement && field.value !== value) field.value = value;
     };
     set('levelName', level.name);
-    set('ceilingHeight', centimetres(level.ceilingHeight));
-    set('elevation', centimetres(level.elevation));
+    set('ceilingHeight', centimetresValue(level.ceilingHeight));
+    set('elevation', centimetresValue(level.elevation));
     set('wallColor', finishes.wallColor ?? DEFAULT_PLASTER_COLOR);
     set('floorTint', finishes.floorTint ?? '#ffffff');
     set('floorFinish', finishes.floorFinish ?? '');
@@ -297,7 +297,7 @@ export class PlanInspector {
         `<label class="plan-inspector-check"><input name="exterior" class="input" type="checkbox"${target.wall.exterior ? ' checked' : ''}> Mur extérieur (façade)</label>` +
         cmField('length', 'Longueur', wallLength(target.wall)) +
         cmField('thickness', 'Épaisseur', target.wall.thickness) +
-        `<label>Hauteur<span class="plan-inspector-unit"><input name="wallHeight" class="input" type="number" min="50" max="${centimetres(this.level?.ceilingHeight ?? 2.5)}" step="1" placeholder="${centimetres(this.level?.ceilingHeight ?? 2.5)}" value="${target.wall.height === undefined ? '' : centimetres(target.wall.height)}"><span>cm</span></span></label>` +
+        `<label>Hauteur<span class="plan-inspector-unit"><input name="wallHeight" class="input" type="number" min="50" max="${centimetresValue(this.level?.ceilingHeight ?? 2.5)}" step="1" placeholder="${centimetresValue(this.level?.ceilingHeight ?? 2.5)}" value="${target.wall.height === undefined ? '' : centimetresValue(target.wall.height)}"><span>cm</span></span></label>` +
         `<button type="button" class="btn text-button" data-variant="ghost" data-size="sm" data-action="split" title="Coupe le mur en deux au trait marqué sur le plan, pour en déplacer une partie.">Couper le mur au trait marqué</button>` +
         (neighbor && this.host.onJoin
           ? `<button type="button" class="btn text-button" data-variant="ghost" data-size="sm" data-action="join" data-neighbor="${escapeHtml(neighbor.id)}" title="Réunit ce mur avec son prolongement aligné.">Réunir avec le mur voisin</button>`
@@ -341,7 +341,7 @@ export class PlanInspector {
       body =
         `<label>Nom<input name="name" class="input" type="text" maxlength="80" value="${escapeHtml(room.name)}"></label>` +
         `<label>Type<select name="kind" class="select" data-size="sm">${options(Object.entries(ROOM_KINDS), room.kind)}</select></label>` +
-        `<label>Niveau du sol<span class="plan-inspector-unit"><input name="floorOffset" class="input" type="number" min="-100" max="0" step="1" value="${centimetres(room.floorOffset ?? 0)}"><span>cm</span></span></label>` +
+        `<label>Niveau du sol<span class="plan-inspector-unit"><input name="floorOffset" class="input" type="number" min="-100" max="0" step="1" value="${centimetresValue(room.floorOffset ?? 0)}"><span>cm</span></span></label>` +
         `<label>Revêtement de sol<select name="floorPattern" class="select" data-size="sm">${options(FLOOR_PATTERN_OPTIONS, room.floorFinish?.pattern ?? '')}</select></label>` +
         (room.floorFinish
           ? colorField('floorColor', 'Couleur', room.floorFinish.color) +
@@ -424,13 +424,13 @@ export class PlanInspector {
       const ext = this.root.querySelector<HTMLInputElement>('[name="exterior"]');
       if (ext && (force || ext !== document.activeElement))
         ext.checked = Boolean(target.wall.exterior);
-      set('length', centimetres(wallLength(target.wall)));
-      set('thickness', centimetres(target.wall.thickness));
-      set('wallHeight', target.wall.height === undefined ? '' : centimetres(target.wall.height));
+      set('length', centimetresValue(wallLength(target.wall)));
+      set('thickness', centimetresValue(target.wall.thickness));
+      set('wallHeight', target.wall.height === undefined ? '' : centimetresValue(target.wall.height));
     } else if (target.kind === 'hatch') {
       const [width, depth] = hatchSize(target.polygon);
-      set('hatchWidth', centimetres(width));
-      set('hatchDepth', centimetres(depth));
+      set('hatchWidth', centimetresValue(width));
+      set('hatchDepth', centimetresValue(depth));
     } else if (target.kind === 'stair') {
       const { stair } = target;
       set('stairShape', stair.quarterTurn?.kind ?? '');
@@ -438,25 +438,25 @@ export class PlanInspector {
         set('stairSide', stair.quarterTurn.side);
         set('stairTurnAt', stair.quarterTurn.at);
       }
-      set('stairWidth', centimetres(stair.width));
+      set('stairWidth', centimetresValue(stair.width));
       set('steps', String(stair.steps));
       const write = (name: string, text: string) => {
         const node = this.root.querySelector(`[data-value="${name}"]`);
         if (node && node.textContent !== text) node.textContent = text;
       };
-      write('riser', `${centimetres(stair.rise / stair.steps)} cm`);
-      write('run', `${centimetres(stairWalkLength(stair))} cm`);
-      set('stairLength', centimetres(stairWalkLength(stair)));
+      write('riser', `${centimetresValue(stair.rise / stair.steps)} cm`);
+      write('run', `${centimetresValue(stairWalkLength(stair))} cm`);
+      set('stairLength', centimetresValue(stairWalkLength(stair)));
     } else if (target.kind === 'room') {
       set('name', target.room.name);
       set('kind', target.room.kind);
-      set('floorOffset', centimetres(target.room.floorOffset ?? 0));
+      set('floorOffset', centimetresValue(target.room.floorOffset ?? 0));
       const finish = target.room.floorFinish;
       set('floorPattern', finish?.pattern ?? '');
       if (finish) {
         set('floorColor', finish.color);
-        set('floorLength', centimetres(finish.length));
-        set('floorWidth', centimetres(finish.width));
+        set('floorLength', centimetresValue(finish.length));
+        set('floorWidth', centimetresValue(finish.width));
       }
       const write = (name: string, text: string) => {
         const node = this.root.querySelector(`[data-value="${name}"]`);
@@ -475,10 +475,10 @@ export class PlanInspector {
       const { opening } = target;
       set('type', openingType(opening));
       if (openingType(opening) === 'french-window') set('leaves', String(opening.leaves ?? 1));
-      set('width', centimetres(opening.width));
-      set('height', centimetres(opening.height));
-      set('sill', centimetres(opening.sill ?? 0));
-      set('distance', centimetres(this.distance(target.wall, opening)));
+      set('width', centimetresValue(opening.width));
+      set('height', centimetresValue(opening.height));
+      set('sill', centimetresValue(opening.sill ?? 0));
+      set('distance', centimetresValue(this.distance(target.wall, opening)));
     }
   }
 

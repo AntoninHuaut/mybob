@@ -22,7 +22,7 @@ import type { HouseProject, Point2, SiteSurfaceKind } from '../model/types';
 import { GRID_STEPS_PER_METRE } from '../model/wallDraft';
 import type { PlanPointerKind } from '../scene/viewer';
 import { setHidden } from '../ui/domWrites';
-import { area, centimetres, escapeHtml } from '../ui/format';
+import { area, centimetresLabel, escapeHtml } from '../ui/format';
 import { siteToolForKey, type SiteHintState, type SiteTool } from '../ui/planHint';
 import { showToolOptions } from '../ui/planToolOptions';
 import { SiteInspector } from '../ui/siteInspector';
@@ -512,7 +512,7 @@ export function renderSiteEdit() {
         html += `<text id="site-draft-typed" class="wall-draft-length typed" x="${(tx + 12).toFixed(1)}" y="${(ty - 14).toFixed(1)}">${escapeHtml(typed.replace('.', ','))} cm</text>`;
       } else if (last && !target) {
         const middle = project([(last[0] + cursor[0]) / 2, (last[1] + cursor[1]) / 2], 0);
-        html += `<text id="site-draft-length" class="wall-draft-length" x="${middle.x.toFixed(1)}" y="${(middle.y - 10).toFixed(1)}">${centimetres(Math.hypot(cursor[0] - last[0], cursor[1] - last[1]))}</text>`;
+        html += `<text id="site-draft-length" class="wall-draft-length" x="${middle.x.toFixed(1)}" y="${(middle.y - 10).toFixed(1)}">${centimetresLabel(Math.hypot(cursor[0] - last[0], cursor[1] - last[1]))}</text>`;
       }
     }
   }
@@ -523,7 +523,7 @@ export function renderSiteEdit() {
 function sizeLabel(shape: Point2[], line: boolean, xy: (p: Point2) => string) {
   const [x, y] = xy(drag!.to!).split(',').map(Number);
   const text = line
-    ? centimetres(
+    ? centimetresLabel(
         shape.reduce(
           (sum, p, i) => (i ? sum + Math.hypot(p[0] - shape[i - 1][0], p[1] - shape[i - 1][1]) : 0),
           0,

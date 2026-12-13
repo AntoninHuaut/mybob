@@ -9,7 +9,7 @@ import {
 } from '../model/roofGenerate';
 import type { RoofWindow } from '../model/types';
 import { setHidden } from './domWrites';
-import { centimetres, options } from './inspectorFields';
+import { centimetresValue, options } from './inspectorFields';
 
 export interface RoofInspectorHost {
   /** Builds the roof, or rebuilds it with the changed setting. */
@@ -115,12 +115,12 @@ export class RoofInspector {
       if (field && field !== document.activeElement && field.value !== value) field.value = value;
     };
     if (panel.kind === 'window') {
-      set('width', centimetres(panel.window.width));
-      set('height', centimetres(panel.window.height));
+      set('width', centimetresValue(panel.window.width));
+      set('height', centimetresValue(panel.window.height));
     } else if (panel.kind === 'dormer') {
-      set('width', centimetres(panel.dormer.width));
-      set('depth', centimetres(panel.dormer.depth));
-      set('setback', centimetres(panel.dormer.setback));
+      set('width', centimetresValue(panel.dormer.width));
+      set('depth', centimetresValue(panel.dormer.depth));
+      set('setback', centimetresValue(panel.dormer.setback));
       set('pitch', panel.dormer.pitch === undefined ? '' : String(panel.dormer.pitch));
       const window = this.root.querySelector<HTMLInputElement>('[name="window"]');
       if (window) window.checked = panel.dormer.window;
@@ -130,10 +130,10 @@ export class RoofInspector {
       set('type', settings.type);
       set('pitch', String(settings.pitch));
       set('ridge', settings.ridge);
-      set('eave', centimetres(settings.eave));
-      set('thickness', centimetres(settings.thickness ?? 0));
-      set('eaveOverhang', centimetres(settings.eaveOverhang ?? 0));
-      set('gableOverhang', centimetres(settings.gableOverhang ?? 0));
+      set('eave', centimetresValue(settings.eave));
+      set('thickness', centimetresValue(settings.thickness ?? 0));
+      set('eaveOverhang', centimetresValue(settings.eaveOverhang ?? 0));
+      set('gableOverhang', centimetresValue(settings.gableOverhang ?? 0));
       // A draft shows the ends its own type and choices give; a built roof, its geometry's.
       const base = settings.type === 'hip' ? 'hip' : 'gable';
       for (const end of panel.ends)

@@ -24,7 +24,7 @@ export interface SiteInspectorHost {
   onDelete(): void;
 }
 
-import { centimetres, cmField, options } from './inspectorFields';
+import { centimetresValue, cmField, options } from './inspectorFields';
 const SURFACE_OPTIONS = Object.entries(SURFACE_KINDS);
 const BOUNDARY_OPTIONS = Object.entries(BOUNDARY_TYPES).map(
   ([type, { label }]): [string, string] => [type, label],
@@ -94,10 +94,10 @@ export class SiteInspector {
           ? target.surface.polygon
           : target.line.points;
     const box = bounds(polygon);
-    set('width', centimetres(box.width));
-    set('depth', centimetres(box.depth));
+    set('width', centimetresValue(box.width));
+    set('depth', centimetresValue(box.depth));
     if (target.kind === 'plot') {
-      set('elevation', centimetres(target.site.elevation));
+      set('elevation', centimetresValue(target.site.elevation));
       set('facadeColor', target.site.facadeColor ?? DEFAULT_FACADE_COLOR);
       set('roofColor', target.site.roofColor ?? DEFAULT_ROOF_COLOR);
       set(
@@ -107,16 +107,16 @@ export class SiteInspector {
       write('area', area(polygonArea(polygon)));
     } else if (target.kind === 'surface') {
       set('kind', target.surface.kind);
-      set('surfaceHeight', centimetres(target.surface.height ?? 0));
+      set('surfaceHeight', centimetresValue(target.surface.height ?? 0));
       write('area', area(polygonArea(polygon)));
     } else {
       set('type', boundaryType(target.line));
-      set('height', centimetres(target.line.height));
+      set('height', centimetresValue(target.line.height));
       set(
         'thickness',
-        target.line.thickness === undefined ? '' : centimetres(target.line.thickness),
+        target.line.thickness === undefined ? '' : centimetresValue(target.line.thickness),
       );
-      write('length', `${centimetres(polylineLength(polygon))} cm`);
+      write('length', `${centimetresValue(polylineLength(polygon))} cm`);
     }
   }
 
@@ -198,7 +198,7 @@ function html(target: Target) {
     body =
       `<label>Type<select name="type" class="select" data-size="sm">${options(BOUNDARY_OPTIONS, boundaryType(target.line))}</select></label>` +
       cmField('height', 'Hauteur', undefined, ' min="10" max="400"') +
-      `<label>Épaisseur<span class="plan-inspector-unit"><input name="thickness" class="input" type="number" min="2" max="200" step="1" placeholder="${centimetres(boundaryThickness({ ...target.line, thickness: undefined }))}"><span>cm</span></span></label>` +
+      `<label>Épaisseur<span class="plan-inspector-unit"><input name="thickness" class="input" type="number" min="2" max="200" step="1" placeholder="${centimetresValue(boundaryThickness({ ...target.line, thickness: undefined }))}"><span>cm</span></span></label>` +
       size +
       `<p class="plan-inspector-value">Longueur <strong data-value="length"></strong></p>`;
     remove = 'Supprimer la limite (Suppr)';
