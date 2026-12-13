@@ -1,4 +1,5 @@
 import { createScreenLines } from './screenLines';
+import { OVERALL_DIMENSION_COLOR, overallDimensionPolylines } from './dimensions';
 import {
   CameraTransition,
   DEFAULT_TRANSITION_MS,
@@ -2617,28 +2618,14 @@ export class HouseViewer {
   }
 
   private buildDimensions() {
-    const b = bounds(this.level.outline);
     const y = this.level.elevation + 0.02;
-    const polylines: Point2[][] = [
-      [
-        [b.minX, b.maxZ + 0.25],
-        [b.minX, b.maxZ + 0.6],
-        [b.maxX, b.maxZ + 0.6],
-        [b.maxX, b.maxZ + 0.25],
-      ],
-      [
-        [b.maxX + 0.25, b.minZ],
-        [b.maxX + 0.6, b.minZ],
-        [b.maxX + 0.6, b.maxZ],
-        [b.maxX + 0.25, b.maxZ],
-      ],
-    ];
+    const polylines = overallDimensionPolylines(this.level.outline);
     this.dimensions.push(
       createScreenLines(
         'overall-dimensions',
         polylines.map((points) => points.map(([x, z]) => new Vector3(x, y, z))),
         this.scene,
-        Color3.FromHexString('#88938a'),
+        Color3.FromHexString(OVERALL_DIMENSION_COLOR),
       ),
     );
     this.dimensions.forEach((m) => m.setEnabled(false));

@@ -222,3 +222,23 @@ test('each flight reads « Monte » behind its foot, in Plan only, and room name
   projection.update(view, frame, preferences);
   assert.equal(mark.hidden, true);
 });
+
+test('plan scale bar appears in Plan with zoom-aware metric label and hides in other modes', () => {
+  const { viewport, projection, view, el } = setup();
+  viewport.insertAdjacentHTML(
+    'beforeend',
+    '<div id="plan-scale-bar" hidden><div id="plan-scale-track"></div><span id="plan-scale-label"></span></div>',
+  );
+  Object.assign(view, {
+    mode: 'plan',
+    project: ([x, z]: [number, number]) => ({ x: x * 52, y: z * 52, visible: true }),
+  });
+  projection.update(view, frame, preferences);
+  assert.equal(el('#plan-scale-bar').hidden, false);
+  assert.equal(el('#plan-scale-track').style.width, '104px');
+  assert.equal(el('#plan-scale-label').textContent, '2 m');
+
+  Object.assign(view, { mode: 'overview' });
+  projection.update(view, frame, preferences);
+  assert.equal(el('#plan-scale-bar').hidden, true);
+});

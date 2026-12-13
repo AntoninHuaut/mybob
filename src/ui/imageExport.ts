@@ -4,6 +4,7 @@ import { layoutLabels, type LabelBox, type LabelRect } from './labelLayout';
 import { area } from './format';
 import { roomArea, STAIR_UP } from './roomPanels';
 import { stairMarker } from '../scene/planOpenings';
+import { computeScaleBar } from './scaleBar';
 
 export interface SceneImageOptions {
   labels: boolean;
@@ -83,6 +84,31 @@ export async function exportSceneImage(
     const p = viewer.project(point, height);
     return { ...p, x: p.x * sx, y: p.y * sy };
   };
+  if (viewer.mode === 'plan' && header > 0 && size.width >= 420) {
+    const origin = project([0, 0], 0);
+    const east = project([1, 0], 0);
+    const bar = computeScaleBar(Math.hypot(east.x - origin.x, east.y - origin.y));
+    if (bar && bar.pixels <= size.width - 280) {
+      const right = size.width - 20;
+      const left = right - bar.pixels;
+      const barY = 24;
+      const half = bar.pixels / 2;
+      context.fillStyle = '#26312d';
+      context.fillRect(left, barY, half, 6);
+      context.fillStyle = '#ffffff';
+      context.fillRect(left + half, barY, bar.pixels - half, 6);
+      context.strokeStyle = '#26312d';
+      context.lineWidth = 1;
+      context.strokeRect(left + 0.5, barY + 0.5, bar.pixels - 1, 5);
+      context.fillStyle = '#244c40';
+      context.font = '600 11px sans-serif';
+      context.textAlign = 'left';
+      context.fillText('0', left, 46);
+      context.textAlign = 'right';
+      context.fillText(bar.label, right, 46);
+      context.textAlign = 'left';
+    }
+  }
   const obstacles: LabelRect[] = [];
   if (options.dimensions) {
     for (const mesh of viewer.scene.meshes) {

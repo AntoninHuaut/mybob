@@ -129,7 +129,8 @@ dialog p {
   .plan-edit-stack {
     top: 79px;
   }
-  .viewport:has(.solar-timeline:not([hidden])) .orientation {
+  .viewport:has(.solar-timeline:not([hidden])) .orientation,
+  .viewport:has(.solar-timeline:not([hidden])) #plan-scale-bar {
     display: none;
   }
 }

@@ -6,6 +6,7 @@ import { number } from './format';
 import { layoutLabels, type LabelBox, type LabelRect } from './labelLayout';
 import type { MeasureBar } from './measureBar';
 import { setAttribute, setHidden, setText } from './domWrites';
+import { computeScaleBar } from './scaleBar';
 
 type ProjectedView = Pick<
   HouseViewer,
@@ -27,6 +28,8 @@ export class ViewportProjection {
   private readonly projected: unknown[] = [];
   private projectedLevel?: Level;
   private arrow = '';
+  private scaleWidth = -1;
+  private scaleLabel = '';
   private readonly roomLabels = new Map<string, HTMLElement>();
   private readonly elements = new Map<string, HTMLElement>();
 
@@ -228,6 +231,28 @@ export class ViewportProjection {
           label.style.left = `${placed.x}px`;
           label.style.top = `${placed.y}px`;
           label.style.setProperty('--label-scale', String(placed.scale));
+        }
+      }
+      const scaleBar = this.viewport.querySelector<HTMLElement>('#plan-scale-bar');
+      if (scaleBar) {
+        if (viewer.mode === 'plan') {
+          const origin = project([0, 0], 0);
+          const east = project([1, 0], 0);
+          const bar = computeScaleBar(Math.hypot(east.x - origin.x, east.y - origin.y));
+          setHidden(scaleBar, !bar);
+          if (bar) {
+            const track = el('#plan-scale-track');
+            if (bar.pixels !== this.scaleWidth) {
+              track.style.width = `${bar.pixels}px`;
+              this.scaleWidth = bar.pixels;
+            }
+            if (bar.label !== this.scaleLabel) {
+              setText(el('#plan-scale-label'), bar.label);
+              this.scaleLabel = bar.label;
+            }
+          }
+        } else {
+          setHidden(scaleBar, true);
         }
       }
       if (showDimensions && viewer.mode !== 'walk' && !viewer.exteriorView) {
