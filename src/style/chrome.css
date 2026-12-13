@@ -352,3 +352,25 @@ canvas.painting {
   color: var(--green);
   font-weight: 600;
 }
+
+.header-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  text-align: left;
+  font-size: 13px;
+  color: var(--ink);
+}
+.header-menu-item:hover {
+  background: var(--surface-soft);
+  color: var(--green);
+}
+.header-menu-divider {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--line);
+}

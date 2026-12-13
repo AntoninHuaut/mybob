@@ -111,6 +111,19 @@ export function setNavigationPanel(open: boolean) {
   }
 }
 
+export function setHeaderMenu(open: boolean) {
+  const menu = el('#header-more-menu');
+  const focusInside = menu.contains(document.activeElement);
+  menu.hidden = !open;
+  el('#header-more').setAttribute('aria-expanded', String(open));
+  if (open) {
+    const first = menu.querySelector<HTMLElement>('button:not(:disabled), select:not(:disabled)');
+    first?.focus({ preventScroll: true });
+  } else if (focusInside) {
+    el('#header-more').focus({ preventScroll: true });
+  }
+}
+
 export function syncDisplayControls() {
   syncPlanEditBar();
   const { viewer, display } = app;

@@ -4,6 +4,7 @@ import { createFurniture } from '../src/furniture/model';
 import { drawClearRoom } from './planDrawing';
 import { startupDone } from './startup';
 import { importProject } from './importProject';
+import { clickHeaderMenuAction } from './headerMenu';
 
 // Only exercise the compiled public demo through its UI; each test gets fresh storage.
 test('enlarging a sofa against a wall keeps the blocked edge and stays undoable', async ({
@@ -225,7 +226,7 @@ test('JSON export then import into a blank browser restore every variant', async
     )?.levels ?? {},
   ).flat().length;
   const downloadEvent = page.waitForEvent('download');
-  await page.locator('#export-project').click();
+  await clickHeaderMenuAction(page, '#export-project');
   const download = await downloadEvent;
   const file = testInfo.outputPath('demo-export.json');
   await download.saveAs(file);
@@ -306,7 +307,7 @@ test('Plan, PNG export and tools on a short screen stay usable', async ({ page }
     'aria-pressed',
     'true',
   );
-  await page.getByRole('button', { name: 'Exporter une image de la vue', exact: true }).click();
+  await clickHeaderMenuAction(page, '#export-image');
   const downloadEvent = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Télécharger le PNG', exact: true }).click();
   const download = await downloadEvent;
@@ -435,7 +436,7 @@ test('MyBob welcomes and presents the controls without hiding the project', asyn
   await page.screenshot({ path: testInfo.outputPath('mybob-projet.png') });
   if ((await menu.getAttribute('aria-expanded')) === 'true' && (await menu.isVisible()))
     await menu.click();
-  await page.getByRole('button', { name: 'Aide et commandes' }).click();
+  await clickHeaderMenuAction(page, '#help');
   const dialog = page.getByRole('dialog', { name: 'PRENDRE EN MAIN L’ATELIER' });
   await expect(dialog.getByText(/Moi, c’est Bob/)).toBeVisible();
   await expect(dialog.locator('[data-testid="first-steps-list"] > li')).toHaveCount(3);

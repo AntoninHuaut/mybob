@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import { clickPlan, drawClearRoom, pagePoint } from './planDrawing';
 import { startupDone } from './startup';
+import { clickHeaderMenuAction } from './headerMenu';
 
 type Point = [number, number];
 interface ExportedLevel {
@@ -26,7 +27,7 @@ const area = (polygon: Point[]) =>
 
 async function exportedLevel(page: Page): Promise<ExportedLevel> {
   const event = page.waitForEvent('download');
-  await page.locator('#export-project').click();
+  await clickHeaderMenuAction(page, '#export-project');
   const path = await (await event).path();
   return JSON.parse(await readFile(path!, 'utf8')).levels[0];
 }
@@ -64,7 +65,7 @@ test('place a flue and add a wood stove from the furniture catalogue', async ({ 
   await dialog.getByRole('button', { name: 'Ajouter dans la maison' }).click();
   await expect(dialog).not.toBeVisible();
   const event = page.waitForEvent('download');
-  await page.locator('#export-project').click();
+  await clickHeaderMenuAction(page, '#export-project');
   const exported = JSON.parse(await readFile((await (await event).path())!, 'utf8'));
   expect(exported.flues).toEqual([
     expect.objectContaining({ diameter: 0.15, casing: 0.4, stack: 0.6 }),
@@ -450,7 +451,7 @@ test('« Escalier » climbs to the floor above and opens its stairwell there', a
   await expect(inspector.locator('[name="stairTurnAt"]')).toHaveValue('top');
   await expect(inspector.locator('[role=alert]')).toHaveText('');
   const turnedEvent = page.waitForEvent('download');
-  await page.locator('#export-project').click();
+  await clickHeaderMenuAction(page, '#export-project');
   const turned = JSON.parse(await readFile((await (await turnedEvent).path())!, 'utf8'));
   expect(turned.levels[0].stairs[0].quarterTurn).toEqual({
     kind: 'winders',
@@ -463,7 +464,7 @@ test('« Escalier » climbs to the floor above and opens its stairwell there', a
   await page.locator('[data-floor-direction=up]').click();
   await expect(page.locator('#header-level')).toHaveText('Étage 1');
   const event = page.waitForEvent('download');
-  await page.locator('#export-project').click();
+  await clickHeaderMenuAction(page, '#export-project');
   const exported = JSON.parse(await readFile((await (await event).path())!, 'utf8'));
   expect(exported.levels[1].floorVoids).toHaveLength(1);
   expect(exported.levels[1].floorVoids[0]).toHaveLength(4);
@@ -698,7 +699,7 @@ test('a hatch opens the upper floor without a flight, sized in its panel, then g
   await inspector.getByLabel('Profondeur').press('Tab');
   const exported = async () => {
     const event = page.waitForEvent('download');
-    await page.locator('#export-project').click();
+    await clickHeaderMenuAction(page, '#export-project');
     const path = await (await event).path();
     return JSON.parse(await readFile(path!, 'utf8')).levels[1] as { floorVoids?: Point[][] };
   };
