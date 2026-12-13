@@ -352,3 +352,34 @@ test('merged PBR furniture refreshes exact fitting intersections on rebuild, liv
     engine.dispose();
   }
 });
+
+test('unlit backdrop meshes are skipped by point-light range assignment and padding', () => {
+  const engine = new NullEngine();
+  const scene = new Scene(engine);
+  try {
+    const lights = [0, 1].map((i) => new PointLight(`lamp-${i}`, new Vector3(i * 4, 2, 0), scene));
+    lights.forEach((l) => (l.range = 2.5));
+    const lit = new PBRMaterial('lit-wall', scene);
+    lit.maxSimultaneousLights = 6;
+    const wall = MeshBuilder.CreateBox('lit-wall', { size: 1 }, scene);
+    wall.position.set(0, 2, 0);
+    wall.material = lit;
+
+    const unlitMat = new StandardMaterial('unlit-horizon', scene);
+    unlitMat.disableLighting = true;
+    const horizon = MeshBuilder.CreateBox(
+      'horizon',
+      { width: 100, height: 0.1, depth: 100 },
+      scene,
+    );
+    horizon.material = unlitMat;
+
+    new FixtureLights(scene, lights, []).refresh();
+    assert.equal(fixtureSources(wall).length, 1);
+    assert.equal(wall.lightSources.length, 1, 'unlit multi-room mesh must not inflate padCounts');
+    assert.equal(horizon.lightSources.length, 0);
+  } finally {
+    scene.dispose();
+    engine.dispose();
+  }
+});

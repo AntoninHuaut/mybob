@@ -71,7 +71,12 @@ export class FixtureLights {
 
   refresh(): void {
     const boxes = new Map<AbstractMesh, { min: Vector3; max: Vector3 }>();
+    const unlit: AbstractMesh[] = [];
     for (const mesh of this.scene.meshes) {
+      if ((mesh.material as { disableLighting?: boolean } | null)?.disableLighting) {
+        unlit.push(mesh);
+        continue;
+      }
       mesh.computeWorldMatrix(true);
       const box = mesh.getBoundingInfo().boundingBox;
       boxes.set(mesh, { min: box.minimumWorld.clone(), max: box.maximumWorld.clone() });
@@ -100,7 +105,7 @@ export class FixtureLights {
     for (const light of this.lights) {
       const position = light.getAbsolutePosition();
       const included: AbstractMesh[] = [],
-        excluded: AbstractMesh[] = [];
+        excluded: AbstractMesh[] = [...unlit];
       for (const [mesh, box] of boxes) {
         const closest = Vector3.Clamp(position, box.min, box.max);
         (Vector3.DistanceSquared(position, closest) <= light.range * light.range
@@ -113,10 +118,10 @@ export class FixtureLights {
       light.includedOnlyMeshes = included;
       light.excludedMeshes = excluded;
     }
-    this.pad([...boxes.keys()]);
+    this.pad([...boxes.keys()], unlit);
   }
 
-  private pad(meshes: AbstractMesh[]): void {
+  private pad(meshes: AbstractMesh[], unlit: AbstractMesh[]): void {
     const fixtures = new Map<AbstractMesh, number>();
     for (const light of this.lights)
       for (const mesh of light.includedOnlyMeshes)
@@ -148,7 +153,7 @@ export class FixtureLights {
       });
       const kept = new Set(included);
       pad.includedOnlyMeshes = included;
-      pad.excludedMeshes = meshes.filter((mesh) => !kept.has(mesh));
+      pad.excludedMeshes = [...meshes.filter((mesh) => !kept.has(mesh)), ...unlit];
     });
     this.syncPads();
   }

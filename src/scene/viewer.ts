@@ -1,6 +1,6 @@
 import { createScreenLines } from './screenLines';
 import { refreshFixtureLights } from './fixtureLights';
-import { createSkyLayer, WALK_SKY_GAIN } from './sky';
+import { createSkyLayer, createWalkHorizon, WALK_SKY_GAIN } from './sky';
 import type { Layer } from '@babylonjs/core/Layers/layer';
 import { installCanonicalDefineOrder } from './canonicalDefines';
 import { installSunShadowSkip } from './sunShadowSkip';
@@ -17,6 +17,7 @@ import { Scene } from '@babylonjs/core/scene';
 import { ImageProcessingConfiguration } from '@babylonjs/core/Materials/imageProcessingConfiguration';
 import { PointerEventTypes } from '@babylonjs/core/Events/pointerEvents';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
+import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { GreasedLineMesh } from '@babylonjs/core/Meshes/GreasedLine/greasedLineMesh';
 // Side effects required for picking, shadows, and collision coordination.
 import '@babylonjs/core/Culling/ray';
@@ -329,6 +330,7 @@ export class HouseViewer {
   private lighting!: SceneLighting;
   private viewEffects?: ViewEffects;
   private sky?: Layer;
+  private walkHorizon?: Mesh;
   private solarPosition?: SolarPosition;
   private lightOn = true;
   private dimensionOn = false;
@@ -450,6 +452,7 @@ export class HouseViewer {
       this.engine.releaseEffects();
     }
     this.exterior = undefined;
+    this.walkHorizon = undefined;
     this.exteriorFrame = undefined;
     this.parcelInView = undefined;
     this.exteriorSubject = [];
@@ -527,6 +530,9 @@ export class HouseViewer {
     this.exterior = buildExterior(project, ground, scene);
     const exteriorAt = performance.now();
     this.sky = createSkyLayer(scene);
+    const horizonY =
+      Math.min(ground.elevation, ground.elevation + (project.site?.elevation ?? 0)) - 0.08;
+    this.walkHorizon = createWalkHorizon(scene, bounds(ground.outline).center, horizonY);
     refreshFixtureLights(scene);
     const exteriorScene = this.exterior;
     if (project.site && exteriorScene) {
@@ -1456,6 +1462,7 @@ export class HouseViewer {
    * Visite, where the view through a window is meant to bloom.
    */
   private updateSky() {
+    this.walkHorizon?.setEnabled(this.mode === 'walk');
     if (!this.sky) return;
     this.sky.isEnabled = this.mode !== 'plan' && !this.immersive;
     const gain = this.mode === 'walk' ? WALK_SKY_GAIN : 1;
@@ -1615,6 +1622,7 @@ export class HouseViewer {
       // A transparent export leaves the sky out, as it leaves out the page behind it.
       skyWasEnabled = this.sky?.isEnabled ?? false;
       if (this.sky && !background) this.sky.isEnabled = false;
+      if (this.walkHorizon && !background) set(this.walkHorizon, false);
       for (const mesh of this.dimensions) set(mesh, dimensions && this.mode !== 'walk');
       if (!dimensions) for (const mesh of this.measureTool?.meshes ?? []) set(mesh, false);
       for (const mesh of this.scene.meshes) {
