@@ -4,6 +4,7 @@ import test from 'node:test';
 import { Window } from 'happy-dom';
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
+import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import { Scene } from '@babylonjs/core/scene';
 import {
   createSkyLayer,
@@ -13,7 +14,36 @@ import {
   skyPixels,
   WALK_SKY_GAIN,
 } from '../src/scene/sky';
+import type { Point2 } from '../src/model/types';
 import { validateProject } from '../src/model/validate';
+
+function meshCoversXZ(mesh: AbstractMesh, point: Point2): boolean {
+  const positions = mesh.getVerticesData('position');
+  const indices = mesh.getIndices();
+  if (!positions || !indices) return false;
+  const px = point[0] - mesh.position.x;
+  const pz = point[1] - mesh.position.z;
+  const cross = (ax: number, az: number, bx: number, bz: number, cx: number, cz: number) =>
+    (bx - ax) * (cz - az) - (bz - az) * (cx - ax);
+  for (let i = 0; i < indices.length; i += 3) {
+    const a = indices[i] * 3,
+      b = indices[i + 1] * 3,
+      c = indices[i + 2] * 3;
+    const ax = positions[a],
+      az = positions[a + 2];
+    const bx = positions[b],
+      bz = positions[b + 2];
+    const cx = positions[c],
+      cz = positions[c + 2];
+    const d1 = cross(ax, az, bx, bz, px, pz);
+    const d2 = cross(bx, bz, cx, cz, px, pz);
+    const d3 = cross(cx, cz, ax, az, px, pz);
+    const hasNeg = d1 < -1e-6 || d2 < -1e-6 || d3 < -1e-6;
+    const hasPos = d1 > 1e-6 || d2 > 1e-6 || d3 > 1e-6;
+    if (!(hasNeg && hasPos)) return true;
+  }
+  return false;
+}
 
 const hex = (data: Uint8Array, row: number) =>
   `#${[0, 1, 2].map((c) => data[row * 4 + c].toString(16).padStart(2, '0')).join('')}`;
@@ -77,6 +107,16 @@ test('createWalkHorizon creates a disabled, unlit, non-colliding disc', () => {
     assert.deepEqual([disc.position.x, disc.position.y, disc.position.z], [4, -0.08, 5]);
     assert.ok(disc.material instanceof StandardMaterial);
     assert.equal(disc.material.disableLighting, true);
+
+    const footprint: Point2[] = [
+      [0, 0],
+      [8, 0],
+      [8, 10],
+      [0, 10],
+    ];
+    const cutDisc = createWalkHorizon(scene, [4, 5], -0.08, footprint);
+    assert.equal(meshCoversXZ(cutDisc, [4, 5]), false, 'interior house footprint is cut out');
+    assert.equal(meshCoversXZ(cutDisc, [34, 5]), true, 'exterior surroundings stay covered');
   } finally {
     scene.dispose();
     engine.dispose();
@@ -178,6 +218,24 @@ test('the sky shows everywhere but the plan, brighter in Visite, and a transpare
     viewer.captureCanvas(false, true);
     assert.ok(seen.length > 0 && seen.every((on) => on), 'opaque: the sky is in the image');
     window.document.createElement = create2;
+
+    // A lowered garage room stays clear of the horizon ground and pushes horizonY below it.
+    const loweredProject = validateProject(
+      JSON.parse(
+        await readFile(new URL('../public/projects/studio-demo.json', import.meta.url), 'utf8'),
+      ),
+    );
+    const ground = loweredProject.levels[0];
+    ground.rooms[0] = { ...ground.rooms[0], kind: 'garage', floorOffset: -0.2 };
+    viewer.load(loweredProject);
+    const loweredHorizon = horizon();
+    assert.ok(loweredHorizon.position.y <= ground.elevation - 0.28 + 1e-6);
+    const poly = ground.rooms[0].polygon;
+    const centroid: Point2 = [
+      poly.reduce((sum, [x]) => sum + x, 0) / poly.length,
+      poly.reduce((sum, [, z]) => sum + z, 0) / poly.length,
+    ];
+    assert.equal(meshCoversXZ(loweredHorizon, centroid), false);
   } finally {
     viewer.dispose();
     names.forEach((name, index) => {
