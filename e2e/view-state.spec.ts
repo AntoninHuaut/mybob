@@ -146,3 +146,31 @@ test.describe('touch-only navigation', () => {
     await expect(page.locator('#house-closed')).toHaveAttribute('aria-pressed', 'false');
   });
 });
+
+test('companion mode pills toggle overview and persisted plan styles cleanly', async ({ page }) => {
+  await expect(page.locator('#overview-style-switch')).toBeVisible();
+  await expect(page.locator('#house-open')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#house-closed')).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('#plan-style-switch')).toBeHidden();
+
+  await page.locator('[data-view=plan]').click();
+  await expect(page.locator('#overview-style-switch')).toBeHidden();
+  await expect(page.locator('#plan-style-switch')).toBeVisible();
+  await expect(page.locator('#plan-style-blueprint')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#plan-style-colors')).toHaveAttribute('aria-pressed', 'false');
+
+  await page.locator('#plan-style-colors').click();
+  await expect(page.locator('#plan-style-colors')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#plan-style-blueprint')).toHaveAttribute('aria-pressed', 'false');
+
+  await page.locator('[data-view=walk]').click();
+  await expect(page.locator('#overview-style-switch')).toBeHidden();
+  await expect(page.locator('#plan-style-switch')).toBeHidden();
+
+  await page.reload();
+  await startupDone(page);
+  await page.locator('[data-view=plan]').click();
+  await expect(page.locator('#plan-style-colors')).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('#plan-style-blueprint').click();
+  await expect(page.locator('#plan-style-blueprint')).toHaveAttribute('aria-pressed', 'true');
+});

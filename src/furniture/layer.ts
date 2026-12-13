@@ -114,6 +114,7 @@ export class FurnitureLayer {
   private mode: 'overview' | 'plan' | 'walk' = 'overview';
   private interactive = true;
   private occlusionActive = true;
+  private planColors = false;
   private overlays: FurnitureOverlays = { distances: false, clearances: false, openings: false };
   private overlayRoot?: TransformNode;
   private circulation = false;
@@ -182,7 +183,7 @@ export class FurnitureLayer {
           this.contactMaterial = undefined;
         }
       }
-      this.syncPlanSymbol(visual, item, this.isPlanMode());
+      this.syncPlanSymbol(visual, item, this.showPlanSymbols());
       this.pose(visual, item);
     }
     this.disposeUnusedPlanSymbolMaterial();
@@ -202,23 +203,24 @@ export class FurnitureLayer {
     this.drawOverlays();
   }
 
-  setView({ mode, interactive, occlusionActive }: FurnitureViewState): void {
+  setView({ mode, interactive, occlusionActive, planColors }: FurnitureViewState): void {
     this.finishDrag(false);
     this.mode = mode;
     this.interactive = interactive && mode !== 'walk';
     this.occlusionActive = occlusionActive ?? true;
+    this.planColors = Boolean(planColors);
     if (this.contactMaterial) this.contactMaterial.alpha = this.contactAlpha();
-    const plan = this.isPlanMode();
+    const showSymbols = this.showPlanSymbols();
     for (const [id, visual] of this.visuals) {
       visual.contact?.setEnabled(mode !== 'plan');
       this.applyViewMaterials(visual);
       const item = this.items.find((candidate) => candidate.id === id);
       if (item) {
-        this.syncPlanSymbol(visual, item, plan);
+        this.syncPlanSymbol(visual, item, showSymbols);
         if (visual.planSymbol) this.pose(visual, item);
       }
     }
-    if (!plan) this.disposeUnusedPlanSymbolMaterial();
+    if (!showSymbols) this.disposeUnusedPlanSymbolMaterial();
     if (mode !== 'plan' && this.scene.activeCamera?.mode !== Camera.ORTHOGRAPHIC_CAMERA) {
       for (const material of this.planMaterials.values()) material.dispose();
       this.planMaterials.clear();
@@ -1059,6 +1061,10 @@ export class FurnitureLayer {
 
   private isPlanMode(): boolean {
     return this.mode === 'plan' || this.scene.activeCamera?.mode === Camera.ORTHOGRAPHIC_CAMERA;
+  }
+
+  private showPlanSymbols(): boolean {
+    return this.isPlanMode() && !this.planColors;
   }
 
   private syncPlanSymbol(visual: Visual, item: FurnitureItem, plan: boolean): void {

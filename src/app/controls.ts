@@ -55,6 +55,7 @@ import {
   setHeaderMenu,
   setMode,
   setNavigationPanel,
+  setPlanColors,
   setSidebar,
   setSidebarTab,
   syncDisplayControls,
@@ -234,8 +235,20 @@ export function wireProjectControls() {
     });
   checkImmersive();
   navigator.xr?.addEventListener?.('devicechange', checkImmersive);
+  el('#house-open').addEventListener('click', () => {
+    viewer.setExteriorView(false);
+    viewer.canvas.focus({ preventScroll: true });
+  });
   el('#house-closed').addEventListener('click', () => {
     viewer.setExteriorView(!viewer.exteriorView);
+    viewer.canvas.focus({ preventScroll: true });
+  });
+  el('#plan-style-blueprint').addEventListener('click', () => {
+    setPlanColors(false);
+    viewer.canvas.focus({ preventScroll: true });
+  });
+  el('#plan-style-colors').addEventListener('click', () => {
+    setPlanColors(!viewer.planColors);
     viewer.canvas.focus({ preventScroll: true });
   });
   el<HTMLSelectElement>('#project-select').addEventListener('change', (event) =>

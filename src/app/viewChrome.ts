@@ -7,6 +7,7 @@ import { desktopHint, modeTitle, touchHint as touchHintText } from '../ui/modeCh
 import { number } from '../ui/format';
 import { syncRangeProgress } from '../ui/rangeSync';
 import { icon } from '../ui/icons';
+import { PLAN_COLORS_STORAGE, parsePlanColors, serializePlanColors } from '../ui/planStyleState';
 import {
   parseSidebarOpen,
   parseSidebarStyle,
@@ -124,12 +125,34 @@ export function setHeaderMenu(open: boolean) {
   }
 }
 
+export function setPlanColors(colors: boolean, persist = true) {
+  app.viewer.setPlanColors(colors);
+  if (persist) {
+    try {
+      localStorage.setItem(PLAN_COLORS_STORAGE, serializePlanColors(colors));
+    } catch {
+      /* optional persistence */
+    }
+  }
+}
+
+export function readPlanColorsPreference(): boolean {
+  try {
+    return parsePlanColors(localStorage.getItem(PLAN_COLORS_STORAGE));
+  } catch {
+    return false;
+  }
+}
+
 export function syncDisplayControls() {
   syncPlanEditBar();
   const { viewer, display } = app;
   const measuring = viewer.measureMode;
   activeButton('#go-to', viewer.goToMode);
+  activeButton('#house-open', !viewer.exteriorView);
   activeButton('#house-closed', viewer.exteriorView);
+  activeButton('#plan-style-blueprint', !viewer.planColors);
+  activeButton('#plan-style-colors', viewer.planColors);
   const overviewButton = document.querySelector<HTMLButtonElement>('[data-view=overview]')!;
   overviewButton.classList.toggle('active', viewer.mode === 'overview');
   overviewButton.setAttribute('aria-pressed', String(viewer.mode === 'overview'));
@@ -170,6 +193,7 @@ export function syncDisplayControls() {
       measuring: measuring || wallToolLive(),
       pickingDestination: viewer.goToMode,
       occlusionActive: viewer.ambience.occlusion === 'active',
+      planColors: viewer.planColors,
     }),
   );
   app.measureBar.setActive(measuring);
@@ -234,8 +258,9 @@ export function syncViewChrome() {
     b.classList.toggle('active', b.dataset.view === next);
     b.setAttribute('aria-pressed', String(b.dataset.view === next));
   });
-  // Maison fermée is a Vue 3D state: the toggle only shows in that mode.
-  el<HTMLButtonElement>('#house-closed').hidden = next !== 'overview';
+  // Companion mode options sit beside the view switcher, hidden in Visite.
+  el('#overview-style-switch').hidden = next !== 'overview';
+  el('#plan-style-switch').hidden = next !== 'plan';
   el('#viewport').classList.toggle('walking', next === 'walk');
   const title = modeTitle(next, number(Number(el<HTMLSelectElement>('#eye-height').value)));
   el('#view-eyebrow').textContent = title[0];
