@@ -222,6 +222,7 @@ button svg {
   .view-heading,
   .start-card,
   .orientation,
+  .plan-scale-bar,
   .solar-timeline {
     transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
   }
@@ -230,12 +231,14 @@ button svg {
     transform: translate3d(56px, 0, 0);
   }
   .workspace.sidebar-collapsed[data-sidebar-style='rail'] .orientation,
+  .workspace.sidebar-collapsed[data-sidebar-style='rail'] .plan-scale-bar,
   .workspace.sidebar-collapsed[data-sidebar-style='rail'] .solar-timeline {
     transform: translate3d(56px, 0, 0);
   }
   .workspace:not(.sidebar-collapsed) .view-heading,
   .workspace:not(.sidebar-collapsed) .start-card,
   .workspace:not(.sidebar-collapsed) .orientation,
+  .workspace:not(.sidebar-collapsed) .plan-scale-bar,
   .workspace:not(.sidebar-collapsed) .solar-timeline {
     transform: translate3d(calc(var(--sidebar-panel-width) + 12px), 0, 0);
   }
@@ -287,6 +290,7 @@ button svg {
   .view-heading,
   .start-card,
   .orientation,
+  .plan-scale-bar,
   .solar-timeline {
     transition: none !important;
   }
