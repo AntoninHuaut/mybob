@@ -21,6 +21,7 @@ import {
 import type { HouseProject, Point2, SiteSurfaceKind } from '../model/types';
 import { GRID_STEPS_PER_METRE } from '../model/wallDraft';
 import type { PlanPointerKind } from '../scene/viewer';
+import { setHidden } from '../ui/domWrites';
 import { area, centimetres, escapeHtml } from '../ui/format';
 import { siteToolForKey, type SiteHintState, type SiteTool } from '../ui/planHint';
 import { showToolOptions } from '../ui/planToolOptions';
@@ -408,9 +409,9 @@ export function syncSiteEdit() {
     selection = undefined;
     points = [];
   }
-  el('#tool-site-edit').hidden = app.viewer.mode === 'walk';
+  setHidden(el('#tool-site-edit'), app.viewer.mode === 'walk');
   activeButton('#tool-site-edit', on);
-  el('#site-edit-bar').hidden = !on;
+  setHidden(el('#site-edit-bar'), !on);
   if (!on || tool === 'select') {
     typed = '';
     pending = undefined;

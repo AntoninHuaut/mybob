@@ -8,6 +8,7 @@ import { OPENING_CATALOGUE, OPENING_TYPES, type OpeningType } from '../model/ope
 import { BOUNDARY_TYPES, SURFACE_KINDS, type BoundaryType } from '../model/siteEdit';
 import type { StairTool } from '../model/stairEdit';
 import type { SiteSurfaceKind } from '../model/types';
+import { setHidden } from './domWrites';
 import type { PlanTool, SiteTool } from './planHint';
 
 /** What a click on a roof slope places under « Toit ». */
@@ -129,26 +130,26 @@ export function tallestToolOptions(root: ParentNode): number {
   const row = root.querySelector<HTMLElement>('#plan-tool-options')!;
   const groups = GROUPS.map((id) => root.querySelector<HTMLElement>(`#${id}`)!);
   const was = {
-    row: row.hidden,
+    row: Boolean(row.hidden),
     marginRight: row.style.marginRight,
-    groups: groups.map((group) => group.hidden),
+    groups: groups.map((group) => Boolean(group.hidden)),
   };
   const openings = [...root.querySelectorAll<HTMLElement>('[data-opening-type]')];
-  const openingsWere = openings.map((button) => button.hidden);
+  const openingsWere = openings.map((button) => Boolean(button.hidden));
   row.style.marginRight = '';
-  row.hidden = false;
+  setHidden(row, false);
   let tallest = 0;
   for (const shown of groups) {
-    for (const group of groups) group.hidden = group !== shown;
+    for (const group of groups) setHidden(group, group !== shown);
     // Porte shows the most types: measure the opening group with all of them.
     if (shown.id === 'opening-options')
-      for (const button of openings) button.hidden = button.dataset.family !== 'door';
+      for (const button of openings) setHidden(button, button.dataset.family !== 'door');
     tallest = Math.max(tallest, row.getBoundingClientRect().height);
   }
-  row.hidden = was.row;
+  setHidden(row, was.row);
   row.style.marginRight = was.marginRight;
-  groups.forEach((group, i) => (group.hidden = was.groups[i]));
-  openings.forEach((button, i) => (button.hidden = openingsWere[i]));
+  groups.forEach((group, i) => setHidden(group, was.groups[i]));
+  openings.forEach((button, i) => setHidden(button, openingsWere[i]));
   return tallest;
 }
 
@@ -216,11 +217,10 @@ export function showToolOptions(root: ParentNode, state: ToolOptionsState) {
           'surface-options': false,
           'boundary-options': false,
         };
-  for (const [id, shown] of Object.entries(groups))
-    if (group(id).hidden === shown) group(id).hidden = !shown;
+  for (const [id, shown] of Object.entries(groups)) setHidden(group(id), !shown);
   const row = group('plan-tool-options');
   const any = Object.values(groups).some(Boolean);
-  if (row.hidden === any) row.hidden = !any;
+  setHidden(row, !any);
   if (state.bar === 'site') {
     for (const button of root.querySelectorAll<HTMLButtonElement>('[data-surface]'))
       pressed(button, button.dataset.surface === state.surfaceKind);
@@ -229,7 +229,7 @@ export function showToolOptions(root: ParentNode, state: ToolOptionsState) {
     return;
   }
   for (const button of root.querySelectorAll<HTMLButtonElement>('[data-opening-type]')) {
-    button.hidden = button.dataset.family !== state.tool;
+    setHidden(button, button.dataset.family !== state.tool);
     pressed(button, button.dataset.openingType === state.openingType);
   }
   for (const button of root.querySelectorAll<HTMLButtonElement>('[data-stair-shape]'))

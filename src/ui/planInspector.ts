@@ -22,6 +22,7 @@ import type {
   RoomFloorFinish,
   Wall,
 } from '../model/types';
+import { setHidden } from './domWrites';
 import { area, escapeHtml } from './format';
 import { centimetres, cmField as cmFieldBase, options } from './inspectorFields';
 import { UNUSED_SPACE, surfaceRows } from './roomPanels';
@@ -165,7 +166,7 @@ export class PlanInspector {
     private readonly root: HTMLElement,
     private readonly host: PlanInspectorHost,
   ) {
-    root.hidden = true;
+    setHidden(root, true);
     root.addEventListener('change', (event) => this.onChange(event.target as HTMLInputElement));
     root.addEventListener('submit', (event) => event.preventDefault());
     root.addEventListener('click', (event) => {
@@ -199,7 +200,7 @@ export class PlanInspector {
     this.level = level;
     this.selection = undefined;
     this.levelMode = true;
-    this.root.hidden = false;
+    setHidden(this.root, false);
     const key = `level:${level.id}`;
     if (key !== this.key) {
       this.key = key;
@@ -233,12 +234,12 @@ export class PlanInspector {
     this.selection = selection;
     const target = level && selection && this.find(level, selection);
     if (!target) {
-      this.root.hidden = true;
+      setHidden(this.root, true);
       this.key = '';
       this.root.innerHTML = '';
       return;
     }
-    this.root.hidden = false;
+    setHidden(this.root, false);
     // A retyped opening keeps its selection but needs other fields.
     const key =
       JSON.stringify(selection) +

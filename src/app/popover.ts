@@ -1,3 +1,4 @@
+import { setHidden } from '../ui/domWrites';
 import { el } from './dom';
 
 /*
@@ -22,7 +23,7 @@ export function popoverMenu(config: {
     const menu = el(config.menu);
     const trigger = el(config.button);
     const focusInside = menu.contains(document.activeElement);
-    menu.hidden = !open;
+    setHidden(menu, !open);
     trigger.setAttribute('aria-expanded', String(open));
     if (open) {
       const first = menu.querySelector<HTMLElement>(

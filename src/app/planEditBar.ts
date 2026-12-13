@@ -1,5 +1,6 @@
 import { userMessage } from '../errorMessage';
 import { OPENING_CATALOGUE, type OpeningFamily, type OpeningType } from '../model/openingCatalogue';
+import { setHidden } from '../ui/domWrites';
 import { fitEditBar } from '../ui/editBarFit';
 import { alignToolOptions, showToolOptions, tallestToolOptions } from '../ui/planToolOptions';
 import { planHint, planHintHtml, siteHint, type PlanNotice, type PlanTool } from '../ui/planHint';
@@ -147,7 +148,7 @@ export function restorePlan(direction: 'undo' | 'redo') {
 export function renderPlanHint() {
   const hint = el('#plan-hint');
   const live = !!editableProject() && (open || siteEditOpen()) && !app.viewer.measureMode;
-  if (hint.hidden !== !live) hint.hidden = !live;
+  setHidden(hint, !live);
   if (!live) return;
   const html = planHintHtml(
     siteEditOpen()
@@ -276,9 +277,9 @@ function syncPlanReserve(editing: boolean) {
 
 export function syncPlanEditBar() {
   const project = editableProject();
-  el('#tool-plan-edit').hidden = app.viewer.mode === 'walk';
+  setHidden(el('#tool-plan-edit'), app.viewer.mode === 'walk');
   activeButton('#tool-plan-edit', !!project && open);
-  el('#plan-edit-bar').hidden = !project || !open;
+  setHidden(el('#plan-edit-bar'), !project || !open);
   el('#viewport').classList.toggle('plan-editing', !!project && (open || siteEditOpen()));
   const tool = planTool();
   activeButton('#select-tool', tool === 'select');
@@ -290,7 +291,7 @@ export function syncPlanEditBar() {
   activeButton('#flue-tool', tool === 'flue');
   activeButton('#roof-tool', tool === 'roof');
   if (!project || (!open && !siteEditOpen())) {
-    el('#plan-tool-options').hidden = true;
+    setHidden(el('#plan-tool-options'), true);
   } else if (open) {
     showToolOptions(document, {
       tool,

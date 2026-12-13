@@ -14,6 +14,7 @@ import { pointInOrOnPolygon } from '../model/geometry';
 import { GRID_STEPS_PER_METRE } from '../model/wallDraft';
 import type { HouseProject, Point2 } from '../model/types';
 import type { PlanPointerKind } from '../scene/viewer';
+import { setHidden } from '../ui/domWrites';
 import { el } from './dom';
 import {
   editableProject,
@@ -166,7 +167,7 @@ export function syncFlueEditing() {
   const panel = el('#flue-inspector');
   const flue =
     project && fluesThrough(project, app.viewer.level).find((item) => item.id === selected);
-  panel.hidden = !flue;
+  setHidden(panel, !flue);
   if (flue?.id !== panelId) {
     panelId = flue?.id;
     panel.innerHTML = flue

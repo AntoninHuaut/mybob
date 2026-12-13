@@ -88,7 +88,7 @@ export class StairNavigation {
       const element = this.container.ownerDocument.createElement('button');
       element.type = 'button';
       element.className = 'stair-level-button';
-      element.hidden = true;
+      setHidden(element, true);
       element.title = `${direction === 'up' ? 'Monter' : 'Descendre'} vers ${target.name}`;
       element.setAttribute('aria-label', element.title);
       element.innerHTML = icon(`stairs-${direction}`, 24);
@@ -127,7 +127,7 @@ export class StairNavigation {
     const projectPoint = viewer.projector();
     for (const { element, point, height } of this.buttons) {
       const position = projectPoint(point, height);
-      element.hidden = !position.visible;
+      setHidden(element, !position.visible);
       element.style.left = `${position.x}px`;
       element.style.top = `${position.y}px`;
     }

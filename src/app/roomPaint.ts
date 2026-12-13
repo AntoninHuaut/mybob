@@ -10,6 +10,7 @@ import {
   withPaint,
   type PaintOverrides,
 } from '../model/paint';
+import { setHidden } from '../ui/domWrites';
 import { roomPaintHtml, syncRoomPaint } from '../ui/roomPanels';
 import { toast } from './dom';
 import { app, READ_ONLY_TOAST } from './state';
@@ -129,7 +130,7 @@ export function mountRoomPaint(room: Room, before: Element, onPaint: () => void)
   let brushColor: string | undefined;
   const syncBrush = () => {
     syncRoomPaint(group, brushColor);
-    clear.hidden = false;
+    setHidden(clear, false);
     clear.textContent = 'Couleur de la pièce';
     clear.setAttribute('aria-pressed', String(brushColor === undefined));
   };
@@ -170,12 +171,12 @@ export function mountRoomPaint(room: Room, before: Element, onPaint: () => void)
     } else {
       setSampling(true);
     }
-    hint.hidden = false;
+    setHidden(hint, false);
     viewer.canvas.classList.add('painting');
     signal.addEventListener('abort', () => {
       brushMode = false;
       setSampling(false);
-      hint.hidden = true;
+      setHidden(hint, true);
       button.setAttribute('aria-pressed', 'false');
       button.textContent = 'Peindre un mur';
       clear.textContent = 'Retirer';

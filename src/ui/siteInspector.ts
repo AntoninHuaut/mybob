@@ -14,6 +14,7 @@ import {
   type SurfaceChange,
 } from '../model/siteEdit';
 import type { ProjectSite, SiteBoundary, SiteSurface } from '../model/types';
+import { setHidden } from './domWrites';
 import { area, escapeHtml } from './format';
 
 export interface SiteInspectorHost {
@@ -43,7 +44,7 @@ export class SiteInspector {
     private readonly root: HTMLElement,
     private readonly host: SiteInspectorHost,
   ) {
-    root.hidden = true;
+    setHidden(root, true);
     root.addEventListener('change', (event) => this.onChange(event.target as HTMLInputElement));
     root.addEventListener('submit', (event) => event.preventDefault());
     root.addEventListener('click', (event) => {
@@ -56,12 +57,12 @@ export class SiteInspector {
     const target = site && selection && find(site, selection);
     this.target = target;
     if (!target) {
-      this.root.hidden = true;
+      setHidden(this.root, true);
       this.key = '';
       this.root.innerHTML = '';
       return;
     }
-    this.root.hidden = false;
+    setHidden(this.root, false);
     // A retyped element keeps its selection but may need other fields.
     const key =
       JSON.stringify(selection) +
