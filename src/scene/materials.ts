@@ -96,7 +96,8 @@ export function createMaterials(scene: Scene, finishes: HouseProject['finishes']
   concrete.bumpTexture = tile(surfaces.concreteNormal, 4.8, 3.2);
   concrete.microSurfaceTexture = tile(surfaces.concreteRoughness, 4.8, 3.2);
   const frame = new PBRMaterial('joinery-white', scene);
-  frame.albedoColor = Color3.FromHexString(finishes.joineryColor ?? '#f8f7f3');
+  // Joinery hexes are authored in sRGB; PBR albedoColor expects linear RGB.
+  frame.albedoColor = Color3.FromHexString(finishes.joineryColor ?? '#f8f7f3').toLinearSpace();
   frame.roughness = 0.32;
   frame.metallic = 0;
   const joineries = new Map<string, PBRMaterial>();
@@ -104,7 +105,7 @@ export function createMaterials(scene: Scene, finishes: HouseProject['finishes']
     let material = joineries.get(color);
     if (!material) {
       material = frame.clone(`joinery:${color}`);
-      material.albedoColor = Color3.FromHexString(color);
+      material.albedoColor = Color3.FromHexString(color).toLinearSpace();
       joineries.set(color, material);
     }
     return material;

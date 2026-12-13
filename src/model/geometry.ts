@@ -49,9 +49,15 @@ export interface WallSection {
   top: number;
 }
 /** Split wall solids around openings; no invisible collision boxes across doorways. */
-export function wallSections(wall: Wall, height: number): WallSection[] {
+export function wallSections(
+  wall: Wall,
+  height: number,
+  span: [number, number] = [0, wallLength(wall)],
+): WallSection[] {
+  const [start, end] = span;
+  if (end <= start) return [];
   const result: WallSection[] = [];
-  let cursor = 0;
+  let cursor = start;
   for (const opening of [...(wall.openings ?? [])].sort((a, b) => a.offset - b.offset)) {
     if (opening.offset > cursor)
       result.push({ start: cursor, end: opening.offset, bottom: 0, top: height });
@@ -70,11 +76,101 @@ export function wallSections(wall: Wall, height: number): WallSection[] {
         bottom: sill + opening.height,
         top: height,
       });
-    cursor = opening.offset + opening.width;
+    cursor = Math.max(cursor, opening.offset + opening.width);
   }
-  if (cursor < wallLength(wall))
-    result.push({ start: cursor, end: wallLength(wall), bottom: 0, top: height });
+  if (cursor < end) result.push({ start: cursor, end, bottom: 0, top: height });
   return result;
+}
+
+const JUNCTION_EPS = 0.02;
+const ORTHOGONAL_DOT = 0.05;
+
+/**
+ * Rendered along-axis span `[start, end]` of a wall after resolving orthogonal junctions:
+ * T-junction stems stop at the host wall's face, and L-corners next to an opening butt-joint
+ * so the wall with the opening runs through the corner while the other stops at its face.
+ */
+export function wallJunctionSpan(wall: Wall, walls: readonly Wall[]): [number, number] {
+  const len = wallLength(wall);
+  if (len < 1e-6) return [0, len];
+  const ux = (wall.end[0] - wall.start[0]) / len;
+  const uz = (wall.end[1] - wall.start[1]) / len;
+  const nearOpening = (target: Wall, atStart: boolean, margin: number) => {
+    const tLen = wallLength(target);
+    return (target.openings ?? []).some((o) =>
+      atStart ? o.offset < margin : tLen - (o.offset + o.width) < margin,
+    );
+  };
+  const sameHeight = (a: Wall, b: Wall) =>
+    a.height === undefined && b.height === undefined
+      ? true
+      : a.height !== undefined && b.height !== undefined && Math.abs(a.height - b.height) < 1e-3;
+
+  const adjustEnd = (point: Point2, atStart: boolean): number => {
+    let hasCollinear = false;
+    const orthogonal: { other: Wall; t: number; oLen: number }[] = [];
+    for (const other of walls) {
+      if (other.id === wall.id) continue;
+      const oLen = wallLength(other);
+      if (oLen < 1e-6) continue;
+      const vx = (other.end[0] - other.start[0]) / oLen;
+      const vz = (other.end[1] - other.start[1]) / oLen;
+      const dot = Math.abs(ux * vx + uz * vz);
+      if (dot > 0.95) {
+        if (
+          Math.hypot(point[0] - other.start[0], point[1] - other.start[1]) <= JUNCTION_EPS ||
+          Math.hypot(point[0] - other.end[0], point[1] - other.end[1]) <= JUNCTION_EPS
+        )
+          hasCollinear = true;
+        continue;
+      }
+      if (dot >= ORTHOGONAL_DOT) continue;
+      const rx = point[0] - other.start[0];
+      const rz = point[1] - other.start[1];
+      const perp = Math.abs(rx * -vz + rz * vx);
+      if (perp > JUNCTION_EPS) continue;
+      const t = rx * vx + rz * vz;
+      if (t >= -JUNCTION_EPS && t <= oLen + JUNCTION_EPS) orthogonal.push({ other, t, oLen });
+    }
+
+    const tallEnough = (other: Wall) =>
+      (other.height ?? Infinity) >= (wall.height ?? Infinity) - 1e-3;
+    const tHosts = orthogonal.filter(
+      ({ other, t, oLen }) => tallEnough(other) && t > JUNCTION_EPS && t < oLen - JUNCTION_EPS,
+    );
+    if (tHosts.length > 0) return Math.max(...tHosts.map(({ other }) => other.thickness / 2));
+
+    // Two collinear walls meeting at `point` perpendicular to `wall` also form a T-junction.
+    if (orthogonal.length >= 2) {
+      const eligible = orthogonal.filter(({ other }) => tallEnough(other));
+      if (eligible.length >= 2)
+        return Math.max(...eligible.map(({ other }) => other.thickness / 2));
+    }
+
+    if (orthogonal.length === 1 && !hasCollinear) {
+      const { other, t, oLen } = orthogonal[0];
+      const oAtStart = Math.abs(t) <= JUNCTION_EPS;
+      const oAtEnd = Math.abs(t - oLen) <= JUNCTION_EPS;
+      if ((oAtStart || oAtEnd) && sameHeight(wall, other)) {
+        const wNear = nearOpening(wall, atStart, other.thickness / 2 + JUNCTION_EPS);
+        const oNear = nearOpening(other, oAtStart, wall.thickness / 2 + JUNCTION_EPS);
+        if (wNear && !oNear) return -other.thickness / 2;
+        if (oNear && !wNear) return other.thickness / 2;
+      }
+    }
+    return 0;
+  };
+
+  let spanStart = adjustEnd(wall.start, true);
+  let spanEnd = len - adjustEnd(wall.end, false);
+  const openings = wall.openings ?? [];
+  if (openings.length > 0) {
+    const first = Math.min(...openings.map((o) => o.offset));
+    const last = Math.max(...openings.map((o) => o.offset + o.width));
+    if (spanStart > first) spanStart = first;
+    if (spanEnd < last) spanEnd = last;
+  }
+  return spanStart < spanEnd ? [spanStart, spanEnd] : [0, len];
 }
 
 export function alongWall(wall: Wall, offset: number, normal = 0): Point2 {

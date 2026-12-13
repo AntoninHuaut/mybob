@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
+import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Scene } from '@babylonjs/core/scene';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { packShareDocument, unpackShareDocument } from '../src/model/linkPacker';
@@ -137,7 +138,15 @@ test('default wood and joinery contrast are richer while preserving custom finis
     });
     assert.equal(custom.plaster.albedoColor.toHexString().toLowerCase(), '#dce4e8');
     assert.equal(custom.wood.albedoColor.toHexString().toLowerCase(), '#e8d9c5');
-    assert.equal(custom.frame.albedoColor.toHexString().toLowerCase(), '#2c3531');
+    // Joinery colours convert sRGB hexes to linear PBR albedo so dark shades stay accurate.
+    assert.equal(
+      custom.frame.albedoColor.toHexString().toLowerCase(),
+      Color3.FromHexString('#2c3531').toLinearSpace().toHexString().toLowerCase(),
+    );
+    assert.equal(
+      custom.joinery('#2b3a44').albedoColor.toHexString().toLowerCase(),
+      Color3.FromHexString('#2b3a44').toLinearSpace().toHexString().toLowerCase(),
+    );
   } finally {
     scene.dispose();
     engine.dispose();

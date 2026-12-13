@@ -28,6 +28,7 @@ import {
   floorElevationAt,
   pointInPolygon,
   polygonInsidePolygon,
+  wallJunctionSpan,
   wallLength,
   wallSections,
 } from '../model/geometry';
@@ -667,7 +668,8 @@ export function buildHouse(
     // Only a dormer back wall rises above the flat ceiling (the validation sees to
     // it): it crosses the covering, so no ceiling slope trims it.
     const trimmed = sloped && h <= level.ceilingHeight + 1e-6;
-    for (const [i, section] of wallSections(effectiveWall, h).entries()) {
+    const span = wallJunctionSpan(wall, level.walls);
+    for (const [i, section] of wallSections(effectiveWall, h, span).entries()) {
       const bottom = section.bottom === 0 ? wallBottom : section.bottom;
       if (section.top - bottom <= 0.00001) continue;
       const runs = trimmed
@@ -738,23 +740,20 @@ export function buildHouse(
     const baseGaps = (wall.openings ?? [])
       .filter((o) => (o.sill ?? 0) < 0.02)
       .sort((a, b) => a.offset - b.offset);
-    let cursor = 0;
-    for (const o of [...baseGaps, { offset: wallLength(wall), width: 0 }]) {
-      if (o.offset - cursor > 0.01)
+    let cursor = span[0];
+    for (const o of [...baseGaps, { offset: span[1], width: 0 }]) {
+      const segEnd = Math.min(o.offset, span[1]);
+      if (segEnd - cursor > 0.01)
         for (const sign of [-1, 1]) {
-          const sample = alongWall(
-            wall,
-            (cursor + o.offset) / 2,
-            sign * (wall.thickness / 2 + 0.01),
-          );
+          const sample = alongWall(wall, (cursor + segEnd) / 2, sign * (wall.thickness / 2 + 0.01));
           const sideFloor =
             level.rooms.find((room) => pointInPolygon(sample, room.polygon))?.floorOffset ?? 0;
           const skirting = box(
             `skirting:${wall.id}:${cursor}:${sign}`,
-            o.offset - cursor,
+            segEnd - cursor,
             0.075,
             0.012,
-            (cursor + o.offset) / 2,
+            (cursor + segEnd) / 2,
             sideFloor + 0.0375,
             sign * (wall.thickness / 2 + 0.006),
             materials.frame,
@@ -763,7 +762,7 @@ export function buildHouse(
           );
           skirting.isPickable = false;
         }
-      cursor = o.offset + o.width;
+      cursor = Math.max(cursor, o.offset + o.width);
     }
     for (const o of wall.openings ?? []) addOpening(wall, o, group, openingBase);
   }
@@ -1427,6 +1426,6 @@ export function leafGrooves(
 }
 
 const joineryHex = (material: Material) =>
-  (material as { albedoColor?: Color3 }).albedoColor?.toHexString() ?? '#f3f2ec';
+  (material as { albedoColor?: Color3 }).albedoColor?.toGammaSpace().toHexString() ?? '#f3f2ec';
 const darker = (hex: string, factor: number) =>
   Color3.FromHexString(hex).scale(factor).toHexString();

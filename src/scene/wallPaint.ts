@@ -190,9 +190,17 @@ export function buildWallPaint(
     const node = wallNodes.get(wall.id);
     const wallPieces = pieces.get(wall.id);
     if (!node || !wallPieces?.length) continue;
-    const length = wallLength(wall);
     const half = wall.thickness / 2 + PAINT_OFFSET;
     const floor = Math.min(...wallPieces.map((piece) => piece.bottom));
+    const minStart = Math.min(...wallPieces.map((piece) => piece.start));
+    const maxEnd = Math.max(...wallPieces.map((piece) => piece.end));
+    const isBuriedEnd = (x: number, direction: -1 | 1, sign: number) =>
+      (direction < 0 ? x <= minStart + EPSILON : x >= maxEnd - EPSILON) &&
+      level.walls.some(
+        (other) =>
+          other !== wall &&
+          insideWall(alongWall(wall, x + direction * 0.02, (sign * wall.thickness) / 4), other),
+      );
     const sample = (sign: number) => sign * (wall.thickness / 2 + SIDE_SAMPLE);
     /** The room facing one side of the wall nearest to `x`. */
     const roomAt = (sign: number, x: number) => {
@@ -237,9 +245,18 @@ export function buildWallPaint(
           const top0 = Math.max(pieceTop(piece, span.start), bottom),
             top1 = Math.max(pieceTop(piece, span.end), bottom);
           if (top0 - bottom < EPSILON && top1 - bottom < EPSILON) continue;
-          // Overlapping the reveals by the paint offset closes the corner over the bevel.
-          const x0 = span.start - (span.start - piece.start < EPSILON ? PAINT_OFFSET : 0),
-            x1 = span.end + (piece.end - span.end < EPSILON ? PAINT_OFFSET : 0);
+          // Overlapping the reveals by the paint offset closes the corner over the bevel,
+          // except at a buried junction end where the paint stops flush at the host wall.
+          const x0 =
+              span.start -
+              (span.start - piece.start < EPSILON && !isBuriedEnd(piece.start, -1, sign)
+                ? PAINT_OFFSET
+                : 0),
+            x1 =
+              span.end +
+              (piece.end - span.end < EPSILON && !isBuriedEnd(piece.end, 1, sign)
+                ? PAINT_OFFSET
+                : 0);
           quad(
             span.room,
             [
@@ -264,17 +281,7 @@ export function buildWallPaint(
                 Math.abs((direction > 0 ? other.start : other.end) - x) < EPSILON,
             )
             .map((other): [number, number] => [other.bottom, pieceTop(other, x)]);
-          const atEnd = x < EPSILON || x > length - EPSILON;
-          const buried =
-            atEnd &&
-            level.walls.some(
-              (other) =>
-                other !== wall &&
-                insideWall(
-                  alongWall(wall, x + direction * 0.02, (sign * wall.thickness) / 4),
-                  other,
-                ),
-            );
+          const buried = isBuriedEnd(x, direction, sign);
           const room = buried ? undefined : roomAt(sign, x);
           if (!room) continue;
           const bottom = Math.max(piece.bottom, room.floorOffset ?? 0);
