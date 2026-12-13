@@ -101,6 +101,9 @@ test('landmarks and icon-collapsible header buttons carry distinct accessible na
   assert.ok(document.querySelector('#export-project')?.getAttribute('aria-label'));
   assert.equal(document.querySelector('#measure-instructions')?.getAttribute('role'), 'status');
   assert.equal(document.querySelector('#navigation-panel')?.getAttribute('role'), 'dialog');
+  assert.ok(
+    document.querySelector('#header-level-menu')?.classList.contains('breadcrumb-level-menu'),
+  );
 });
 
 test('the layout save status stays hidden by default until an alert or read-only mode', () => {
