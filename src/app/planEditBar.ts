@@ -196,7 +196,11 @@ let barWidthWatch: ResizeObserver | undefined;
 function fitEditBars() {
   const viewport = el('#viewport');
   if (!barWidthWatch && typeof ResizeObserver !== 'undefined') {
-    barWidthWatch = new ResizeObserver(() => fitEditBars());
+    barWidthWatch = new ResizeObserver(() => {
+      fitEditBars();
+      if (app.viewer && app.current && editableProject() && (open || siteEditOpen()))
+        syncPlanReserve(true);
+    });
     barWidthWatch.observe(viewport);
   }
   const width = viewport.clientWidth;
@@ -237,7 +241,10 @@ let planReserveKey = 'off';
 function syncPlanReserve(editing: boolean) {
   const desktop = matchMedia('(min-width: 761px)').matches;
   const collapsed = el('.workspace').classList.contains('sidebar-collapsed');
-  const nextKey = editing ? (desktop ? (collapsed ? 'pill' : 'open') : 'mobile') : 'off';
+  const sceneRect = el('#scene').getBoundingClientRect();
+  const nextKey = editing
+    ? `${desktop ? (collapsed ? 'pill' : 'open') : 'mobile'}|${Math.round(sceneRect.width)}x${Math.round(sceneRect.height)}`
+    : 'off';
   if (nextKey === planReserveKey) return;
   planReserveKey = nextKey;
   if (!editing) {

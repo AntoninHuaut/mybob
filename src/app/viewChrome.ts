@@ -112,7 +112,8 @@ export function setNavigationPanel(open: boolean) {
   }
 }
 
-export function setHeaderMenu(open: boolean) {
+export function setHeaderMenu(open: boolean, restoreFocus = true) {
+  if (open) setLevelMenu(false, false);
   const menu = el('#header-more-menu');
   const focusInside = menu.contains(document.activeElement);
   menu.hidden = !open;
@@ -120,8 +121,25 @@ export function setHeaderMenu(open: boolean) {
   if (open) {
     const first = menu.querySelector<HTMLElement>('button:not(:disabled), select:not(:disabled)');
     first?.focus({ preventScroll: true });
-  } else if (focusInside) {
+  } else if (restoreFocus && focusInside) {
     el('#header-more').focus({ preventScroll: true });
+  }
+}
+
+export function setLevelMenu(open: boolean, restoreFocus = true) {
+  if (open && app.current.levels.length < 2) return;
+  if (open) setHeaderMenu(false, false);
+  const menu = el('#header-level-menu');
+  const focusInside = menu.contains(document.activeElement);
+  menu.hidden = !open;
+  el('#header-level').setAttribute('aria-expanded', String(open));
+  if (open) {
+    const first = menu.querySelector<HTMLElement>(
+      'button.active:not(:disabled), button:not(:disabled)',
+    );
+    first?.focus({ preventScroll: true });
+  } else if (restoreFocus && focusInside) {
+    el('#header-level').focus({ preventScroll: true });
   }
 }
 
@@ -258,7 +276,11 @@ export function setMode(next: ViewMode): boolean {
  */
 export function syncWalkStartOverlay() {
   const { viewer } = app;
-  const show = viewer.mode === 'walk' && viewer.viewSettled && !app.onboarding.walkGuideSeen;
+  const show =
+    viewer.mode === 'walk' &&
+    viewer.viewSettled &&
+    !app.onboarding.walkGuideSeen &&
+    document.pointerLockElement !== viewer.canvas;
   el('#walk-start').hidden = !show;
   if (show) {
     el('#resume-walk').hidden = true;

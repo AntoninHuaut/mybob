@@ -16,7 +16,7 @@ In Vue 3D, a round stair icon at the flight's midpoint switches to the connected
 upper floor it offers the return trip over the stairwell. Its tooltip and accessible name say
 which level it leads to. This shortcut stays available when room labels are off and follows the
 same level-switch path as the selector, including furniture and received projects. It is hidden
-in Plan, Visite, maison fermée and while measuring. Level icons beside the sidebar's level selector
+in Plan, Visite, maison fermée and while measuring. Level icons in the header beside the level selector
 also offer « Voir [niveau] » and the return trip, whether or not a stair is modelled. They do not
 add a stair or floor opening. Two such buttons on a middle level sit side by side.
 
@@ -50,7 +50,7 @@ The exterior bar follows « Modifier le plan »: one tool at a time (Sélection,
 
 ## Cutaway and lighting
 
-Navigation → Affichage des murs offers Automatique (default), Murs complets and Murs bas. In automatic mode, only the façades facing the camera are cut at 0.85 m, below the window sills (0.90 m): they disappear entirely instead of being sliced. The cut face is solid along the whole wall, openings and doors included, and the joinery stops flush with that face. Other walls, floors and furniture keep their materials. Walk and exterior keep full volumes; an explicit cutaway keeps priority. Collisions do not change.
+Affichage et réglages → Affichage des murs offers Automatique (default), Murs complets and Murs bas. In automatic mode, only the façades facing the camera are cut at 0.85 m, below the window sills (0.90 m): they disappear entirely instead of being sliced. The cut face is solid along the whole wall, openings and doors included, and the joinery stops flush with that face. Other walls, floors and furniture keep their materials. Walk and exterior keep full volumes; an explicit cutaway keeps priority. Collisions do not change.
 
 Plan uses uniform white lighting without shadows and renders in a blueprint drafting style by default (**Technique**): dark charcoal wall poche (`#26312d`), crisp white window breaks, dashed door swing arcs, clean light drafting paper floors (showing custom room floor finishes as softened tints), 2D architectural furniture silhouettes (`furniture/planSymbols.ts`), 45° exterior dimension ticks, and a zoom-aware metric scale bar beside the orientation indicator. Beside the primary **Vue 3D / Plan / Visite** bar, a companion segmented pill adapts to the active view (**Ouverte / Fermée** in Vue 3D; **Technique / Couleurs** in Plan, persisted in `maison-atelier:plan-colors:v1` so switching to Couleurs restores full floor, wall and 3D furniture finishes while keeping 2D opening symbols, and hidden in Visite). Shadows are also disabled in the automatic view with lowered walls: a truncated façade must not cast the shadow of its original volume. Full views get their shadows back.
 

@@ -12,7 +12,7 @@ type ProjectedView = Pick<
   HouseViewer,
   'mode' | 'level' | 'measureMode' | 'measurement' | 'project'
 > &
-  Partial<Pick<HouseViewer, 'projector' | 'exteriorView'>>;
+  Partial<Pick<HouseViewer, 'projector' | 'exteriorView' | 'viewSettled'>>;
 type Project = (point: Point2, height?: number) => { x: number; y: number; visible: boolean };
 interface ProjectionPreferences {
   showLabels: boolean;
@@ -188,7 +188,9 @@ export class ViewportProjection {
           obstacles.push({ x: mark.x - width / 2, y: mark.y - height / 2, width, height });
         }
         for (const selector of [
-          '.viewport-top',
+          '.app-header',
+          '.view-heading',
+          '.view-controls',
           '.floating-tools',
           '.mini-card',
           '.bottom-controls',
@@ -291,7 +293,7 @@ export class ViewportProjection {
     }
     const marker = this.viewport.querySelector<SVGGElement>('#map-marker');
     if (viewer.mode === 'walk') {
-      const starting = !el('#walk-start').hidden;
+      const starting = !el('#walk-start').hidden || viewer.viewSettled === false;
       setHidden(el('#door-prompt'), !frame.nearDoor || starting);
       setHidden(el('#stair-prompt'), !frame.nearStair || starting);
       if (frame.nearStair)

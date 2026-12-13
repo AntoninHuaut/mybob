@@ -24,7 +24,7 @@ import {
 import { applyNavigationPreferences, applyQuality } from './preferences';
 import { scheduleLinkHashUpdate } from './shareLinkSync';
 import { endWallBrush, mountRoomPaint, paintedProject } from './roomPaint';
-import { renderSectionRange, setMode, setSidebar, setSidebarTab } from './viewChrome';
+import { renderSectionRange, setLevelMenu, setMode, setSidebar, setSidebarTab } from './viewChrome';
 
 /*
  * The displayed project and level: loading them into the viewer, and the room panels (list,
@@ -165,8 +165,7 @@ function renderLevelChrome() {
         item.append(check);
       }
       item.addEventListener('click', () => {
-        menu.hidden = true;
-        levelButton.setAttribute('aria-expanded', 'false');
+        setLevelMenu(false);
         if (candidate.id !== level.id) loadLevel(candidate.id);
       });
       menu.append(item);

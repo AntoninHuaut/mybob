@@ -87,3 +87,21 @@ test('release with a fade duration crossfades and notifies on completion unless 
   assert.equal(replacedFaded, 0, 'a new hold drops any prior fade without invoking its onFaded');
   held.release(0);
 });
+
+test('hold skips drawImage safely when the canvas has zero size', () => {
+  const window = new Window();
+  window.document.body.innerHTML = '<div><canvas id="scene"></canvas></div>';
+  const canvas = window.document.querySelector('canvas') as unknown as HTMLCanvasElement;
+  canvas.width = 0;
+  canvas.height = 0;
+  let drew = false;
+  (canvas as unknown as { getContext?: unknown }).getContext = () => ({
+    drawImage: () => {
+      drew = true;
+    },
+  });
+  const held = new HeldFrame(canvas);
+  const release = held.hold(() => {});
+  assert.equal(drew, false, '0x0 canvas skips drawImage instead of throwing InvalidStateError');
+  release();
+});

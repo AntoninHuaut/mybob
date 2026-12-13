@@ -485,7 +485,16 @@ for (const [width, height] of [
     await page.setViewportSize({ width, height });
     const [x0, z0] = await drawClearRoom(page);
     // « Murs » stays armed: its corner marks give the page positions of plan points.
+    const beforeReset = await pagePoint(page, [x0, z0]);
     await page.locator('#tool-reset').click();
+    await expect(async () => {
+      const afterReset = await pagePoint(page, [x0, z0]);
+      expect(
+        Math.hypot(afterReset[0] - beforeReset[0], afterReset[1] - beforeReset[1]),
+      ).toBeGreaterThan(2);
+    }, 'reset updates the wall-draft coordinates in the framed viewport').toPass({
+      timeout: 10_000,
+    });
     // The level outline: the outer faces of the 20 cm walls around the 4 × 3 m room axes.
     const corners: Point[] = [];
     for (const corner of [

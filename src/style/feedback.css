@@ -1,8 +1,13 @@
-/* Start-up loading covers the whole page: the utilities in appTemplate carry the rest,
-   but this state is toggled from JS (classList.remove('loading-startup')). */
-.loading-startup {
+/* Start-up loading covers the whole page while view warm-up uses soft frosted glass. */
+#loading {
+  position: absolute;
+  z-index: 30;
+  background: var(--chalk);
+}
+#loading.loading-startup {
   position: fixed;
   z-index: 100;
+  background: var(--chalk);
 }
 #loading:not(.loading-startup) {
   background: rgb(247 246 241 / 72%);
@@ -57,6 +62,19 @@ dialog p {
     --sidebar-panel-width: 292px;
   }
 }
+@media (max-width: 1050px) {
+  .layout-status {
+    flex: 0 0 8px;
+    width: 8px;
+    max-width: 8px;
+    overflow: visible;
+    font-size: 0;
+    line-height: 1;
+  }
+  .layout-status::before {
+    margin-right: 0;
+  }
+}
 @media (max-width: 900px) {
   .text-button {
     padding-inline: 9px;
@@ -89,13 +107,13 @@ dialog p {
     backdrop-filter: blur(2px);
   }
   .navigation-panel {
-    top: 112px;
+    top: 162px;
     right: 12px;
     max-width: calc(100% - 24px);
-    max-height: calc(100% - 178px);
+    max-height: calc(100% - 224px);
   }
   .plan-edit-stack {
-    top: 112px;
+    top: 162px;
     left: 12px;
     right: 64px;
     bottom: 80px;
@@ -137,7 +155,7 @@ dialog p {
 }
 @media (max-width: 760px) and (max-height: 600px) {
   .plan-edit-stack {
-    top: 106px;
+    top: 156px;
   }
 }
 /* Beside an open sidebar, the tool names stay and their keys move to the tooltips. */
@@ -177,7 +195,7 @@ dialog p {
 .stale-banner {
   position: fixed;
   inset: var(--header-offset) 14px auto 14px;
-  z-index: 60;
+  z-index: 55;
   border-radius: 12px;
   border: 1px solid var(--warning-border);
   display: flex;

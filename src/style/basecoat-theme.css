@@ -60,6 +60,7 @@
   --green: var(--primary);
   --green-dark: #23493f;
   --green-soft: #dce8e2;
+  --green-tint: rgb(47 94 82 / 12%);
   --coral: #c85a3e;
   --danger: var(--destructive);
   --danger-dark: #7d291c;
@@ -226,10 +227,10 @@
     min-height: 30px;
   }
   .furniture-section-actions .furniture-section-btn.btn {
-    width: 22px;
-    height: 22px;
-    min-width: 22px;
-    min-height: 22px;
+    width: 24px;
+    height: 24px;
+    min-width: 24px;
+    min-height: 24px;
     padding: 0;
     border-radius: var(--radius-xs);
     font-size: 12px;
@@ -389,6 +390,7 @@
 
   /* Project header select sits inside .header-select-wrap which owns border, house icon & focus ring. */
   .header-select-wrap select.select {
+    --select-bg: transparent;
     width: 100%;
     height: 100%;
     min-height: 0;
@@ -399,14 +401,14 @@
     font-weight: 500;
     box-shadow: none;
   }
+  #quality.select {
+    --select-bg: transparent;
+  }
   .header-select-wrap select.select:focus-visible {
     outline: none;
     border-color: transparent;
     box-shadow: none;
     --tw-ring-shadow: 0 0 #0000;
-  }
-  .header-select-wrap:hover select.select {
-    --select-bg: var(--muted);
   }
 
   @supports (appearance: base-select) {

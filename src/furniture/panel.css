@@ -140,7 +140,7 @@
     transform: translateY(-50%);
     display: flex;
     align-items: center;
-    gap: 1px;
+    gap: 2px;
     flex: 0 0 auto;
     padding: 2px;
     border: 1px solid var(--glass-border);
@@ -156,10 +156,20 @@
   .furniture-section-summary:hover .furniture-section-actions,
   .furniture-section-summary:focus-within .furniture-section-actions {
     opacity: 1;
+    pointer-events: auto;
   }
   .furniture-section-summary:hover .furniture-section-btn,
   .furniture-section-summary:focus-within .furniture-section-btn {
     pointer-events: auto;
+  }
+  @media (hover: none) {
+    .furniture-section-actions {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .furniture-section-btn {
+      pointer-events: auto;
+    }
   }
   .furniture-section-body {
     padding: 4px 6px 6px;

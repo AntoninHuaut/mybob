@@ -45,7 +45,9 @@ export class HeldFrame {
     copy.setAttribute('aria-hidden', 'true');
     copy.width = this.canvas.width;
     copy.height = this.canvas.height;
-    copy.getContext('2d')?.drawImage(this.canvas, 0, 0);
+    if (this.canvas.width > 0 && this.canvas.height > 0) {
+      copy.getContext('2d')?.drawImage(this.canvas, 0, 0);
+    }
     this.canvas.after(copy);
     const hold: Hold = { copy, done, complete: 0, since: this.now() };
     this.held = hold;

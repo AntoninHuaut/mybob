@@ -77,9 +77,8 @@ button svg {
     top: 12px;
     left: 14px;
     right: 14px;
-    z-index: 50;
+    z-index: 65;
     height: var(--header);
-    padding-inline: 14px;
     border: 1px solid var(--glass-border);
     border-radius: 14px;
     background: var(--glass-bg);
@@ -93,13 +92,16 @@ button svg {
     top: 0;
     left: 0;
     right: 0;
-    z-index: 50;
+    z-index: 65;
     height: var(--header);
     border-bottom: 1px solid var(--glass-border);
     background: var(--glass-bg-strong);
     backdrop-filter: blur(16px) saturate(1.15);
     box-shadow: 0 4px 16px rgb(32 49 46 / 6%);
   }
+}
+.brand-bob {
+  color: var(--green);
 }
 
 /* Header floor switcher: its buttons are created by stairNavigation.ts. */
@@ -311,17 +313,6 @@ button svg {
       visibility 0s linear 0s;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .sidebar,
-  .sidebar-rail,
-  .view-heading,
-  .start-card,
-  .orientation,
-  .plan-scale-bar,
-  .solar-timeline {
-    transition: none !important;
-  }
-}
 .eyebrow {
   display: flex;
   align-items: center;
@@ -350,7 +341,7 @@ canvas.painting {
   right: 72px;
   width: 292px;
   max-width: calc(100% - 100px);
-  max-height: calc(100dvh - 154px);
+  max-height: calc(100dvh - 196px);
   overflow-y: auto;
   border: 1px solid var(--glass-border);
   border-radius: 14px;
@@ -427,7 +418,8 @@ canvas.painting {
   line-height: 1.35;
   color: var(--ink);
 }
-.breadcrumb-level-menu button:hover {
+.breadcrumb-level-menu button:hover,
+.breadcrumb-level-menu button:focus-visible {
   background: var(--glass-track);
   color: var(--green);
 }
@@ -454,7 +446,8 @@ canvas.painting {
   font-size: 13px;
   color: var(--ink);
 }
-.header-menu-item:hover {
+.header-menu-item:hover,
+.header-menu-item:focus-visible {
   background: var(--glass-track);
   color: var(--green);
 }

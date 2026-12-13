@@ -389,4 +389,12 @@ test('HouseViewer animates overview, plan and walk switches without flashing the
   assert.equal(viewer.mode, 'overview');
   assert.equal(viewer.viewSettled, true);
   assert.ok(settledEvents > beforeOverviewSettled, 'walk -> overview arrival fires onViewSettled');
+
+  // Plan -> plan keeps orthographic mode without a perspective tilt wobble.
+  assert.equal(viewer.setMode('plan'), true);
+  internals.cameraTransition.finish(internals.orbit, 1);
+  assert.equal(viewer.scene.activeCamera?.mode, Camera.ORTHOGRAPHIC_CAMERA);
+  assert.equal(viewer.setMode('plan'), true);
+  assert.equal(viewer.scene.activeCamera?.mode, Camera.ORTHOGRAPHIC_CAMERA);
+  assert.equal(internals.cameraTransition.active, false);
 });

@@ -53,6 +53,7 @@ import { adoptReceived, copyShareLink } from './shareLinkSync';
 import {
   readSidebarPreferences,
   setHeaderMenu,
+  setLevelMenu,
   setMode,
   setNavigationPanel,
   setPlanColors,
@@ -60,6 +61,29 @@ import {
   setSidebarTab,
   syncDisplayControls,
 } from './viewChrome';
+
+function menuKeydown(
+  menu: HTMLElement,
+  setMenu: (open: boolean, restoreFocus?: boolean) => void,
+  event: KeyboardEvent,
+) {
+  const items = [...menu.querySelectorAll<HTMLElement>('button:not(:disabled)')];
+  if (!items.length) return;
+  if (event.key === 'Tab') {
+    setMenu(false, false);
+    return;
+  }
+  const index = items.indexOf(document.activeElement as HTMLElement);
+  let next = -1;
+  if (event.key === 'ArrowDown') next = index < 0 ? 0 : (index + 1) % items.length;
+  else if (event.key === 'ArrowUp')
+    next = index <= 0 ? items.length - 1 : (index - 1) % items.length;
+  else if (event.key === 'Home') next = 0;
+  else if (event.key === 'End') next = items.length - 1;
+  if (next < 0) return;
+  event.preventDefault();
+  items[next].focus({ preventScroll: true });
+}
 
 /*
  * Wiring of the static controls of `ui/appTemplate.ts`: each listener is attached once, at
@@ -202,8 +226,9 @@ export function wireProjectControls() {
   });
   el('.brand').addEventListener('click', (event) => {
     event.preventDefault();
+    const needsOverview = viewer.mode !== 'overview' || viewer.exteriorView;
     setMode('overview');
-    viewer.reset();
+    if (!needsOverview) viewer.reset();
   });
   document.querySelectorAll<HTMLButtonElement>('[data-view]').forEach((b) =>
     b.addEventListener('click', () => {
@@ -254,23 +279,24 @@ export function wireProjectControls() {
   el<HTMLSelectElement>('#project-select').addEventListener('change', (event) =>
     loadProject((event.target as HTMLSelectElement).value),
   );
-  el('#header-level').addEventListener('click', () => {
-    const menu = el('#header-level-menu');
-    if (app.current.levels.length < 2) return;
-    const open = menu.hidden;
-    menu.hidden = !open;
-    el('#header-level').setAttribute('aria-expanded', String(open));
-  });
+  el('#header-level').addEventListener('click', () =>
+    setLevelMenu(Boolean(el('#header-level-menu').hidden)),
+  );
+  el('#header-level-menu').addEventListener('keydown', (event) =>
+    menuKeydown(el('#header-level-menu'), setLevelMenu, event),
+  );
   document.addEventListener('pointerdown', (event) => {
     const target = event.target as Node;
     const menu = el('#header-level-menu');
     if (!menu.hidden && !menu.contains(target) && !el('#header-level').contains(target)) {
-      menu.hidden = true;
-      el('#header-level').setAttribute('aria-expanded', 'false');
+      setLevelMenu(false, false);
     }
   });
   el('#header-more').addEventListener('click', () =>
     setHeaderMenu(Boolean(el('#header-more-menu').hidden)),
+  );
+  el('#header-more-menu').addEventListener('keydown', (event) =>
+    menuKeydown(el('#header-more-menu'), setHeaderMenu, event),
   );
   document.addEventListener('pointerdown', (event) => {
     const target = event.target as Node;
@@ -279,7 +305,7 @@ export function wireProjectControls() {
       !el('#header-more-menu').contains(target) &&
       !el('#header-more').contains(target)
     )
-      setHeaderMenu(false);
+      setHeaderMenu(false, false);
   });
   el('#export-project').addEventListener('click', () => {
     setHeaderMenu(false);
@@ -457,6 +483,8 @@ export function wireViewportControls() {
     if (event.code !== 'Escape' || document.querySelector('dialog[open]')) return;
     if (!el('#header-more-menu').hidden) {
       setHeaderMenu(false);
+    } else if (!el('#header-level-menu').hidden) {
+      setLevelMenu(false);
     } else if (!el('#navigation-panel').hidden) {
       setNavigationPanel(false);
     } else if (viewer.goToMode) {
