@@ -55,8 +55,6 @@ import {
 import {
   builtOutline,
   fitOverview,
-  fitPlan,
-  planFraming,
   siteOverviewLevel,
   type PlanReserve,
 } from './framing';
@@ -73,6 +71,7 @@ import {
 } from './frameMotion';
 import { buildPlanOpenings, type PlanOpenings } from './planOpenings';
 import { ModeTransitionCoordinator } from './modeTransitionCoordinator';
+import { PlanViewController } from './planViewController';
 import { ShadowRefresh } from './shadowRefresh';
 import { furnitureRevision, furnitureObstaclesRevision } from '../furniture/layer';
 import {
@@ -109,7 +108,6 @@ import {
 import {
   cameraYaw,
   planHeading,
-  setPlanView,
   stopOrbit,
   usePlanCoordinates,
   yawFromDirection,
@@ -278,8 +276,6 @@ export class HouseViewer {
   private readonly aim = new WalkAim();
   private readonly renderScheduler = new RenderScheduler();
   private readonly signatureValues = new Float64Array(24);
-  private planUp?: number;
-  private planUpLevel?: Level;
   private readonly refresh = new RefreshRateEstimator();
   /** How long the last `load` spent on each part of the scene, for the start-up report. */
   loadTimings?: { materialsMs: number; levelsMs: number; exteriorMs: number; totalMs: number };
@@ -339,17 +335,13 @@ export class HouseViewer {
   private dimensionOn = false;
   private paused = false;
   private capturing = false;
-  private planZoom = 1;
-  /** What an open edit bar covers; the default Plan framing avoids it. */
-  private planReserve?: PlanReserve;
-  /** The target of the last default Plan framing, to tell it from a view the visitor moved. */
-  private planDefaultTarget?: Vector3;
   private resizeObserver: ResizeObserver;
   private pointerLockError = () => this.onPointerLockError?.();
   private captureRetry: number | undefined;
   private orbitTour: { from: number; to: number; start: number; duration: number } | undefined;
   private hasRenderedFrame = false;
   private readonly transitions: ModeTransitionCoordinator;
+  private readonly planViewCtrl: PlanViewController;
 
   get viewSettled(): boolean {
     return this.transitions?.viewSettled ?? true;
@@ -396,6 +388,15 @@ export class HouseViewer {
     this.hardwareRenderer = !isSoftwareRenderer(
       (engine as { getGlInfo?(): { renderer?: string } }).getGlInfo?.().renderer,
     );
+    this.planViewCtrl = new PlanViewController({
+      canvas: this.canvas,
+      getOrbit: () => this.orbit,
+      getLevel: () => this.level,
+      getMode: () => this.mode,
+      finishCameraTransition: () => this.finishCameraTransition(),
+      requestRender: () => this.requestRender(),
+      project: (point, height) => this.project(point, height),
+    });
     this.transitions = new ModeTransitionCoordinator({
       canvas: this.canvas,
       engine: this.engine,
@@ -429,7 +430,7 @@ export class HouseViewer {
       getWallCutaway: () => this.wallCutaway,
       getSectionHeight: () => this.sectionHeight,
       getShadowRefresh: () => this.shadowRefresh,
-      getPlanReserve: () => this.planReserve,
+      getPlanReserve: () => this.planViewCtrl.reserve,
       currentViewKey: () => this.currentViewKey(),
       aspectRatio: () => this.aspectRatio(),
       requestRender: () => this.requestRender(),
@@ -981,15 +982,7 @@ export class HouseViewer {
     if (!this.transitions?.cameraTransition.active) return;
     this.transitions.cancelCameraTransition();
     this.orbit?.resetViewHistory?.();
-    if (this.mode === 'plan' && this.orbit?.orthoTop && this.level && this.canvas) {
-      const baseHalfHeight = planFraming(
-        this.level,
-        this.canvas.clientWidth,
-        this.canvas.clientHeight,
-        this.planReserve,
-      ).halfHeight;
-      if (baseHalfHeight > 0) this.planZoom = this.orbit.orthoTop / baseHalfHeight;
-    }
+    this.planViewCtrl?.syncZoomAfterTransition();
   }
 
   private finishCameraTransition() {
@@ -1026,7 +1019,7 @@ export class HouseViewer {
       this.hasRenderedFrame &&
       !this.immersive &&
       this.mode !== 'walk' &&
-      !(this.mode === 'plan' && this.planReserve) &&
+      !(this.mode === 'plan' && this.planViewCtrl?.reserve) &&
       this.orbit
         ? captureOrbitPose(this.orbit)
         : undefined;
@@ -1800,45 +1793,17 @@ export class HouseViewer {
   }
 
   private setOrthoSize() {
-    fitPlan(
-      this.orbit,
-      this.level,
-      this.canvas.clientWidth,
-      this.canvas.clientHeight,
-      this.planZoom,
-      this.planReserve,
-    );
+    this.planViewCtrl.setOrthoSize();
   }
 
   /** The default Plan framing (and « Recentrer »): the level centred in the free area. */
   private framePlan() {
-    setPlanView(this.orbit, this.level);
-    const { target } = planFraming(
-      this.level,
-      this.canvas.clientWidth,
-      this.canvas.clientHeight,
-      this.planReserve,
-    );
-    this.orbit.setTarget(
-      new Vector3(target[0], this.level.elevation, target[1]),
-      false,
-      true,
-      true,
-    );
-    this.planDefaultTarget = this.orbit.target.clone();
-    this.planZoom = 1;
-    this.setOrthoSize();
-    this.orbit.getViewMatrix(true);
-    this.orbit.getProjectionMatrix(true);
+    this.planViewCtrl.framePlan();
   }
 
   /** True while the visitor has neither zoomed nor panned since the default framing. */
   private planAtDefault() {
-    return (
-      this.planZoom === 1 &&
-      !!this.planDefaultTarget &&
-      this.orbit.target.equalsWithEpsilon(this.planDefaultTarget, 1e-6)
-    );
+    return this.planViewCtrl.planAtDefault();
   }
 
   /**
@@ -1846,26 +1811,7 @@ export class HouseViewer {
    * once per change; a view the visitor zoomed or panned keeps its target and scale.
    */
   setPlanReserve(reserve: PlanReserve | undefined) {
-    const same = (a?: PlanReserve, b?: PlanReserve) =>
-      a === b ||
-      (!!a &&
-        !!b &&
-        (['top', 'right', 'bottom', 'left'] as const).every((side) => a[side] === b[side]));
-    if (same(reserve, this.planReserve)) return;
-    this.finishCameraTransition();
-    const atDefault = this.mode === 'plan' && this.planAtDefault();
-    this.planReserve = reserve;
-    if (this.mode !== 'plan') return;
-    if (atDefault) this.framePlan();
-    else {
-      // Keep the half height: the zoom is relative to the default framing, which just changed.
-      const halfHeight = this.orbit.orthoTop!;
-      this.planZoom = 1;
-      this.setOrthoSize();
-      this.planZoom = halfHeight / this.orbit.orthoTop!;
-      this.setOrthoSize();
-    }
-    this.requestRender();
+    this.planViewCtrl.setPlanReserve(reserve);
   }
 
   private settleFrames(): number {
@@ -2210,14 +2156,7 @@ export class HouseViewer {
   }
   /** The plan's north on screen, measured again only when the camera or the level changed. */
   private planUpDegrees(cameraMoved: boolean) {
-    if (cameraMoved || this.planUp === undefined || this.planUpLevel !== this.level) {
-      const center = bounds(this.level.outline).center;
-      const origin = this.project(center),
-        up = this.project([center[0], center[1] - 1]);
-      this.planUp = (Math.atan2(up.x - origin.x, origin.y - up.y) * 180) / Math.PI;
-      this.planUpLevel = this.level;
-    }
-    return this.planUp;
+    return this.planViewCtrl.planUpDegrees(cameraMoved);
   }
   private keyup = (event: KeyboardEvent) => {
     this.keys.release(event.code);
@@ -2242,26 +2181,15 @@ export class HouseViewer {
 
   /** The Plan framing, so that a plan edit, which reloads the project, does not reframe it. */
   planView(): PlanView | undefined {
-    if (this.mode !== 'plan') return;
-    const { x, y, z } = this.orbit.target;
-    return { target: [x, y, z], halfHeight: this.orbit.orthoTop ?? 0 };
+    return this.planViewCtrl.planView();
   }
 
   restorePlanView(view: PlanView) {
-    if (this.mode !== 'plan' || !(view.halfHeight > 0)) return;
-    this.orbit.setTarget(new Vector3(...view.target), false, true, true);
-    // The zoom is relative to the outline's own framing, which the edit may have changed.
-    this.planZoom = 1;
-    this.setOrthoSize();
-    this.planZoom = view.halfHeight / this.orbit.orthoTop!;
-    this.setOrthoSize();
-    this.requestRender();
+    this.planViewCtrl.restorePlanView(view);
   }
 
   private zoomPlan(factor: number) {
-    if (this.mode !== 'plan' || !Number.isFinite(factor) || factor <= 0) return;
-    this.planZoom = Math.max(0.18, Math.min(4, this.planZoom * factor));
-    this.setOrthoSize();
+    this.planViewCtrl.zoomPlan(factor);
   }
 
   /** Shift forces an axis, Alt frees the snap: the following measurement re-snaps at once. */
