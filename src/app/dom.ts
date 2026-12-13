@@ -25,11 +25,12 @@ export function pauseForDialog(open: boolean) {
   app.viewer.setPaused(open);
 }
 
-export function openDialog(title: string, content: string) {
+export function openDialog(title: string, content: string, wide = false) {
   if (document.pointerLockElement) document.exitPointerLock();
   app.viewer.setPaused(true);
   el('#dialog-eyebrow').textContent = title;
   el('#dialog-content').innerHTML = content;
+  el('#info-dialog').classList.toggle('dialog-wide', wide);
   el<HTMLDialogElement>('#info-dialog').showModal();
 }
 

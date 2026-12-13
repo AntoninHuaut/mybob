@@ -70,7 +70,7 @@ import {
 
 /** Short help by default; the detailed text stays one click away, nothing removed. */
 function openFirstSteps() {
-  openDialog('PRENDRE EN MAIN L’ATELIER', shortHelpHtml());
+  openDialog('PRENDRE EN MAIN L’ATELIER', shortHelpHtml(), true);
   el('#show-full-help').addEventListener('click', () => {
     const content = el('#dialog-content');
     content.innerHTML = fullHelpHtml();
