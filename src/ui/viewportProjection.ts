@@ -203,6 +203,22 @@ export class ViewportProjection {
             height: rect.height,
           });
         }
+        const workspace = viewport.closest<HTMLElement>('.workspace');
+        if (workspace) {
+          const collapsed = workspace.classList.contains('sidebar-collapsed');
+          const launcher = workspace.querySelector<HTMLElement>(
+            collapsed ? '#sidebar-rail' : '#project-sidebar',
+          );
+          if (launcher && !launcher.hidden && !launcher.inert && launcher.offsetWidth) {
+            const rect = launcher.getBoundingClientRect();
+            obstacles.push({
+              x: rect.left - origin.left,
+              y: rect.top - origin.top,
+              width: rect.width,
+              height: rect.height,
+            });
+          }
+        }
         for (const placed of layoutLabels(labelBoxes, obstacles, {
           width: viewport.clientWidth,
           height: viewport.clientHeight,

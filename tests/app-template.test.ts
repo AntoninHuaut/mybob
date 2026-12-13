@@ -97,3 +97,29 @@ test('the received-project banner uses a plain hyphen rather than an em/en dash'
   assert.match(html, /<strong>Projet reçu<\/strong> - pas dans vos projets\./);
   assert.doesNotMatch(html, /[\u2013\u2014]/);
 });
+
+test('the collapsed sidebar launcher sits outside the inert drawer with quick access buttons', () => {
+  const document = render();
+  const workspace = document.querySelector('.workspace');
+  const rail = document.querySelector('#sidebar-rail');
+  const sidebar = document.querySelector('#project-sidebar');
+  const collapse = document.querySelector('#collapse-sidebar');
+  assert.ok(workspace && rail && sidebar && collapse);
+  assert.equal(workspace.getAttribute('data-sidebar-style'), 'pill');
+  assert.equal(sidebar.contains(rail), false);
+  assert.equal(sidebar.contains(collapse), true);
+  assert.ok(collapse.getAttribute('aria-label'));
+  for (const id of [
+    '#rail-house',
+    '#rail-furniture',
+    '#rail-furniture-count',
+    '#rail-first-steps',
+    '#rail-source-info',
+  ]) {
+    const control = document.querySelector(id);
+    assert.ok(control && rail.contains(control), `missing ${id}`);
+    if (control.tagName === 'BUTTON') {
+      assert.ok(control.getAttribute('aria-label'), `missing aria-label on ${id}`);
+    }
+  }
+});

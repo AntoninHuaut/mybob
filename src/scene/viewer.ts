@@ -556,7 +556,7 @@ export class HouseViewer {
     refreshFixtureLights(scene);
     this.setMode('overview');
     this.attachSceneInput(scene);
-    this.resize();
+    this.resize(false);
     this.loadTimings = {
       materialsMs: materialsAt - startedAt,
       levelsMs: levelsAt - materialsAt,
@@ -2076,13 +2076,25 @@ export class HouseViewer {
     );
   }
 
-  private resize() {
+  private resize(render = true) {
     this.requestRender();
     this.engine.resize();
     if (this.mode === 'plan' && this.level) {
       if (this.planAtDefault()) this.framePlan();
       else this.setOrthoSize();
     } else if (this.mode === 'overview' && this.level && this.orbit) this.fitOverview();
+    if (
+      render &&
+      this.scene?.activeCamera &&
+      this.engine.getRenderWidth() > 0 &&
+      this.engine.getRenderHeight() > 0 &&
+      !this.preparing &&
+      !this.immersive &&
+      !this.capturing &&
+      !this.heldFrame?.active
+    ) {
+      this.scene.render();
+    }
   }
 
   private beforeFrame() {

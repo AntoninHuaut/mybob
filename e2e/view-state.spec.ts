@@ -98,6 +98,35 @@ test('a level change keeps the view, a project change resets it', async ({ page 
   expect(errors).toEqual([]);
 });
 
+test('toggling the floating desktop sidebar keeps the WebGL canvas full-bleed with zero resize', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/');
+  await startupDone(page);
+  const canvas = page.locator('#scene');
+  const sidebar = page.locator('#project-sidebar');
+  const readCanvas = () =>
+    canvas.evaluate((el) => ({
+      width: (el as HTMLCanvasElement).width,
+      height: (el as HTMLCanvasElement).height,
+      clientWidth: el.clientWidth,
+      clientHeight: el.clientHeight,
+    }));
+  await expect(sidebar).toHaveAttribute('inert', '');
+  const initial = await readCanvas();
+  await page.locator('#rail-furniture').click();
+  await expect(sidebar).not.toHaveAttribute('inert', '');
+  await expect(page.locator('#sidebar-furniture-tab')).toHaveAttribute('aria-selected', 'true');
+  expect(await readCanvas()).toEqual(initial);
+  await page.locator('#collapse-sidebar').click();
+  await expect(sidebar).toHaveAttribute('inert', '');
+  expect(await readCanvas()).toEqual(initial);
+  await page.locator('#toggle-sidebar').click();
+  await expect(sidebar).not.toHaveAttribute('inert', '');
+  expect(await readCanvas()).toEqual(initial);
+});
+
 test.describe('touch-only navigation', () => {
   test.use({ hasTouch: true, isMobile: true });
   test('refused walking preserves exterior chrome and allows the next plan transition', async ({

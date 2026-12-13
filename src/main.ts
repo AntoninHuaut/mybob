@@ -59,7 +59,14 @@ import { handleStairLevelChange, loadLevel, loadProject, selectRoom } from './ap
 import { readOnboarding, showStartCard } from './app/preferences';
 import { adviseChromium } from './ui/browserAdvice';
 import { openSharedLink, wireLinkHashFlush } from './app/shareLinkSync';
-import { canChangeMode, setSidebar, syncDisplayControls, syncViewChrome } from './app/viewChrome';
+import {
+  canChangeMode,
+  readSidebarPreferences,
+  setSidebar,
+  setSidebarCollapsedStyle,
+  syncDisplayControls,
+  syncViewChrome,
+} from './app/viewChrome';
 import { planTools } from './app/planTools';
 import { wireNavigationControls, wireProjectControls, wireViewportControls } from './app/controls';
 
@@ -216,7 +223,9 @@ function wireViewer(viewer: HouseViewer) {
 async function start() {
   // The panel shows its real state before any wait: a control read during the start-up
   // (the template says closed) must not be toggled once the start-up opens it.
-  setSidebar(matchMedia('(min-width: 761px)').matches);
+  const sidebarPrefs = readSidebarPreferences();
+  setSidebarCollapsedStyle(sidebarPrefs.style, false);
+  setSidebar(matchMedia('(min-width: 761px)').matches ? sidebarPrefs.open : false, false);
   // Before loading: a visitor who switches browser doesn't wait for a load they'll leave.
   await adviseChromium(navigator.userAgent, globalThis.localStorage);
   // The procedural maps are generated meanwhile, while the projects download and the engine starts.
@@ -295,6 +304,10 @@ async function start() {
         const context = profileContextLine(diagnostics());
         const profile = await profileView(viewer, seconds * 1000);
         return [context, ...profileLines(profile, view)].join('\n');
+      },
+      (mode) => {
+        if (mode === 'rail' || mode === 'pill') return setSidebarCollapsedStyle(mode);
+        return readSidebarPreferences().style;
       },
     );
     wireEvents();

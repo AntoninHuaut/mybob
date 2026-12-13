@@ -51,6 +51,7 @@ import { loadProject } from './projectView';
 import { chooseQuality, dismissStartCard, updateNavigationPreferences } from './preferences';
 import { adoptReceived, copyShareLink } from './shareLinkSync';
 import {
+  readSidebarPreferences,
   setMode,
   setNavigationPanel,
   setSidebar,
@@ -138,9 +139,15 @@ export function wireNavigationControls() {
               : 'house';
       setSidebarTab(next, true);
     });
+    el(`[data-rail-tab="${tab}"]`).addEventListener('click', () => {
+      setSidebar(true);
+      setSidebarTab(tab, true);
+    });
   }
   const responsiveSidebar = matchMedia('(min-width: 761px)');
-  responsiveSidebar.addEventListener('change', () => setSidebar(responsiveSidebar.matches));
+  responsiveSidebar.addEventListener('change', () =>
+    setSidebar(responsiveSidebar.matches ? readSidebarPreferences().open : false, false),
+  );
   el('#walk-speed').addEventListener('input', () => updateNavigationPreferences());
   el('#look-sensitivity').addEventListener('input', () => updateNavigationPreferences());
   el('#quality').addEventListener('change', () =>
@@ -157,7 +164,7 @@ export function wireNavigationControls() {
     syncDisplayControls();
     if (enabled) {
       setNavigationPanel(false);
-      setSidebar(false);
+      setSidebar(false, false);
       toast('Cliquez sur un point libre du sol pour y commencer la visite.');
     }
   });
@@ -186,8 +193,9 @@ export function wireProjectControls() {
   el('#toggle-sidebar').addEventListener('click', () =>
     setSidebar(el('#toggle-sidebar').getAttribute('aria-expanded') !== 'true'),
   );
+  el('#collapse-sidebar').addEventListener('click', () => setSidebar(false));
   el('.sidebar-backdrop').addEventListener('click', () => {
-    setSidebar(false);
+    setSidebar(false, false);
     el('#toggle-sidebar').focus();
   });
   el('.brand').addEventListener('click', (event) => {
@@ -367,6 +375,7 @@ export function wireViewportControls() {
   });
   el('#help').addEventListener('click', openFirstSteps);
   el('#first-steps').addEventListener('click', openFirstSteps);
+  el('#rail-first-steps').addEventListener('click', openFirstSteps);
   el('#start-card').addEventListener('click', (event) => {
     const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-start-action]');
     if (!button) return;
@@ -375,9 +384,10 @@ export function wireViewportControls() {
     else if (button.dataset.startAction === 'walk') setMode('walk');
   });
   el('#close-start-card').addEventListener('click', dismissStartCard);
-  el('#source-info').addEventListener('click', () => {
+  const openSourceInfo = () =>
     openDialog('PLANS ET PRÉCISION', sourceDialogHtml(app.current, viewer.level));
-  });
+  el('#source-info').addEventListener('click', openSourceInfo);
+  el('#rail-source-info').addEventListener('click', openSourceInfo);
   const dialog = el<HTMLDialogElement>('#info-dialog');
   el('#close-dialog').addEventListener('click', () => dialog.close());
   dialog.addEventListener('close', () => viewer.setPaused(false));
@@ -424,7 +434,7 @@ export function wireViewportControls() {
     } else if (clearSelectedFurniture()) {
       return;
     } else if (el('.workspace').classList.contains('sidebar-open')) {
-      setSidebar(false);
+      setSidebar(false, false);
       el('#toggle-sidebar').focus();
     }
   });

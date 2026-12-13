@@ -123,6 +123,15 @@ function refreshLayoutStatus() {
   );
 }
 
+function syncFurnitureTabCount(count: number) {
+  el('#furniture-tab-count').textContent = String(count);
+  const railBadge = document.querySelector<HTMLElement>('#rail-furniture-count');
+  if (railBadge) {
+    railBadge.textContent = String(count);
+    railBadge.hidden = count === 0;
+  }
+}
+
 function syncFurniture() {
   previewFurniture = undefined;
   if (!session.items.some((item) => item.id === selectedFurnitureId))
@@ -134,7 +143,7 @@ function syncFurniture() {
     ? session.items.filter((item) => item.groupId === furnitureContextItem!.groupId)
     : [];
   furniturePanel?.render();
-  el('#furniture-tab-count').textContent = String(session.items.length);
+  syncFurnitureTabCount(session.items.length);
   arrangedIds = arrangedIds.filter((id) => session.items.some((item) => item.id === id));
   arrangementPanel?.render();
   refreshLayoutStatus();
@@ -497,7 +506,7 @@ export function mountFurniture() {
     onError: toast,
   });
   variantsPanel.render();
-  el('#furniture-tab-count').textContent = String(items.length);
+  syncFurnitureTabCount(items.length);
   if (restoreError) setLayoutStatus('Aménagement non restauré · importez une sauvegarde', true);
   else refreshLayoutStatus();
 }

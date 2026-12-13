@@ -228,6 +228,7 @@ export function installDiagnostics(
   report: () => DiagnosticSnapshot,
   shaders?: () => string,
   profile?: (seconds: number) => Promise<string>,
+  sidebarMode?: (mode?: 'rail' | 'pill') => 'rail' | 'pill',
 ): void {
   const text = () => diagnosticLines(report()).join('\n');
   const shaderText = () => shaders?.() ?? '[shaders] indisponible';
@@ -267,6 +268,13 @@ export function installDiagnostics(
         (text) => console.info(text),
         (error) => console.info(`[profil] échec : ${String(error)}`),
       );
+    },
+    /** DevTools switch between the floating launcher pill ('pill', default) and full-height floating rail ('rail'). */
+    sidebarMode: (mode?: 'rail' | 'pill') => {
+      if (!sidebarMode) return 'pill' as const;
+      const next = sidebarMode(mode);
+      console.info(`[ui] barre réduite : ${next} (options : 'pill' | 'rail')`);
+      return next;
     },
   };
   (window as unknown as { mybob?: typeof api }).mybob = api;
