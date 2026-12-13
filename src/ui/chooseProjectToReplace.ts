@@ -43,7 +43,7 @@ export function chooseProjectToReplace(
       }),
     onClose: (dialog) =>
       dialog.returnValue === 'replace'
-        ? (dialog.querySelector<HTMLSelectElement>('select[name="replaced"]')?.value ?? null)
+        ? dialog.querySelector<HTMLSelectElement>('select[name="replaced"]')?.value || null
         : null,
     html: `<h2 id="choose-replace-title">Limite de ${limit} projets atteinte</h2>
     <p>Pour ajouter ce projet, choisissez celui qu’il remplacera. Le projet choisi et ses aménagements seront supprimés de cet ordinateur, seulement si l’ajout réussit.</p>

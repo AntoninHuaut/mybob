@@ -322,7 +322,6 @@ export class FurnitureLayer {
         y + 0.1,
         (band.rect.minZ + band.rect.maxZ) / 2,
       );
-      label.isPickable = false;
       label.metadata = { kind: 'furniture-overlay', measurementKind: 'gap', priority: 170 };
     }
   }

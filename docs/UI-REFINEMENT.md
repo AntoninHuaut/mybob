@@ -68,4 +68,4 @@ The « Plans et précision » button opens on the areas, not on the document not
 
 ## One glass recipe
 
-Every frosted surface — the floating navbar, the sidebar and its rail, the right tool column, the view pills, the navigation panel, the visit prompts and the one-shot dialogs — shares the two classes `glass` and `glass-strong` (`src/style/chrome.css`): hairline border, translucent veil, `blur(18px) saturate(1.15)` and a soft shadow, with the strong variant the opaque one menus and banners sit on. A surface that needs to diverge overrides a single token on top of the class, never re-spells the recipe.
+Every frosted surface — the floating navbar, the sidebar and its rail, the right tool column, the view pills and the navigation panel — shares the two classes `glass` and `glass-strong` (`src/style/chrome.css`): hairline border, translucent veil, `blur(18px) saturate(1.15)` and a soft shadow, with the strong variant the opaque one menus and banners sit on. A surface that needs to diverge overrides a single token on top of the class, never re-spells the recipe.

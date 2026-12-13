@@ -107,6 +107,7 @@ button svg {
     right: 0;
     z-index: 65;
     height: var(--header);
+    border: 0;
     border-bottom: 1px solid var(--glass-border);
     background: var(--glass-bg-strong);
     backdrop-filter: blur(16px) saturate(1.15);
@@ -300,8 +301,10 @@ button svg {
     left: 0;
     z-index: 40;
     width: min(336px, 90vw);
+    border: 0;
     border-right: 1px solid var(--line);
     background: var(--paper);
+    backdrop-filter: none;
     box-shadow: var(--shadow-lg);
     transform: translateX(-105%);
     visibility: hidden;
