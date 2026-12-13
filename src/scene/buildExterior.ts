@@ -514,7 +514,7 @@ export function buildExterior(project: HouseProject, level: Level, scene: Scene)
   if (!site) return result;
   const material = (name: string, color: string) => {
     const m = new PBRMaterial(name, scene);
-    m.albedoColor = Color3.FromHexString(color);
+    m.albedoColor = Color3.FromHexString(color).toLinearSpace();
     m.roughness = 0.95;
     m.metallic = 0;
     m.maxSimultaneousLights = 4;

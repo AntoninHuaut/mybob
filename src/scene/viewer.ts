@@ -558,8 +558,8 @@ export class HouseViewer {
     scene.imageProcessingConfiguration.toneMappingEnabled = true;
     scene.imageProcessingConfiguration.toneMappingType =
       ImageProcessingConfiguration.TONEMAPPING_ACES;
-    scene.imageProcessingConfiguration.exposure = 1.0;
-    scene.imageProcessingConfiguration.contrast = 1.08;
+    scene.imageProcessingConfiguration.exposure = 1.15;
+    scene.imageProcessingConfiguration.contrast = 1.02;
     const extent = bounds(level.outline);
     const center = new Vector3(extent.center[0], level.elevation + 0.35, extent.center[1]);
     this.orbit = new ArcRotateCamera(

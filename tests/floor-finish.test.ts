@@ -136,9 +136,15 @@ test('default wood and joinery contrast are richer while preserving custom finis
       floorTint: '#e8d9c5',
       joineryColor: '#2c3531',
     });
-    assert.equal(custom.plaster.albedoColor.toHexString().toLowerCase(), '#dce4e8');
-    assert.equal(custom.wood.albedoColor.toHexString().toLowerCase(), '#e8d9c5');
-    // Joinery colours convert sRGB hexes to linear PBR albedo so dark shades stay accurate.
+    // PBR materials convert sRGB hexes to linear RGB so all surfaces share one colour space.
+    assert.equal(
+      custom.plaster.albedoColor.toHexString().toLowerCase(),
+      Color3.FromHexString('#dce4e8').toLinearSpace().toHexString().toLowerCase(),
+    );
+    assert.equal(
+      custom.wood.albedoColor.toHexString().toLowerCase(),
+      Color3.FromHexString('#e8d9c5').toLinearSpace().toHexString().toLowerCase(),
+    );
     assert.equal(
       custom.frame.albedoColor.toHexString().toLowerCase(),
       Color3.FromHexString('#2c3531').toLinearSpace().toHexString().toLowerCase(),

@@ -225,7 +225,7 @@ test('the viewer suppresses sun shadows in the plan and behind lowered walls onl
   viewer.setWallDisplay('full');
   update();
   assert.equal(scene.shadowsEnabled, true);
-  assert.equal(sun.intensity, 0.95, 'the viewer drives its lighting with the current mode');
+  assert.equal(sun.intensity, 1.1, 'the viewer drives its lighting with the current mode');
   Object.assign(viewer, { currentMode: 'plan' });
   update();
   assert.equal(scene.shadowsEnabled, false);

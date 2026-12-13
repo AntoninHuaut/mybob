@@ -55,10 +55,10 @@ export type BounceFaces = Record<BounceFace, Float32Array>;
  * flat gradient it replaces: the window and the fixture add diffuse energy, and
  * this keeps the room at the brightness that was validated before them.
  */
-export const INTERIOR_ENVIRONMENT_INTENSITY = 0.48;
+export const INTERIOR_ENVIRONMENT_INTENSITY = 0.72;
 
 /** The ceiling blocks the sun in visit, so the fixtures have to carry the room. */
-export const INTERIOR_FIXTURE_INTENSITY = 0.46;
+export const INTERIOR_FIXTURE_INTENSITY = 0.58;
 export const INTERIOR_FIXTURE_RANGE = 8.5;
 
 /** Darker ground bounce in visit, so the hemispheric light reads top-to-bottom. */

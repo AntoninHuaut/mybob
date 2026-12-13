@@ -60,8 +60,8 @@ export class SceneLighting {
     // Always the preset bounce, never the live one, which the visit darkens.
     const interior = mode === 'walk';
     hemispheric.groundColor = (interior ? INTERIOR_GROUND_COLOR : this.baseGround).clone();
-    hemispheric.intensity = interior ? 0.42 : 0.45;
-    sun.intensity = 0.95;
+    hemispheric.intensity = interior ? 0.55 : 0.58;
+    sun.intensity = 1.1;
     if (solar) {
       const daylight = solar.daylight && solar.altitudeDeg > 0;
       const { x, y, z } = solar.lightDirection;
