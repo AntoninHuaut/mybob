@@ -139,6 +139,23 @@ export interface TvParams {
   /** Display diagonal in inches. */
   diagonalInches: number;
 }
+/** Bed parameters: optional parametric skin; absent keeps the default generic bed. */
+export interface BedParams {
+  /** Whether a headboard rises at the back (-Z) of the bed. */
+  headboard: boolean;
+  /** Shape of the bed legs. */
+  legShape: 'square' | 'round';
+  /** Leg height in metres (0 sits directly on the floor). */
+  legHeight: number;
+  /** Leg colour as #rrggbb. */
+  legColor: string;
+  /** Box spring height in metres. */
+  baseHeight: number;
+  /** Mattress height in metres. */
+  mattressHeight: number;
+  /** Optional duvet and pillow colour as #rrggbb; absent renders a bare mattress. */
+  beddingColor?: string;
+}
 
 /** The parameters a category carries, by kind; every other kind carries none. */
 export interface FurnitureParamsByKind {
@@ -149,6 +166,8 @@ export interface FurnitureParamsByKind {
   shower: ShowerParams;
   /** Absent: a television with no stated diagonal. */
   tv?: TvParams;
+  /** Absent: the default generic bed. */
+  bed?: BedParams;
 }
 export type ParametricKind = keyof FurnitureParamsByKind;
 export type FurnitureParams = NonNullable<FurnitureParamsByKind[ParametricKind]>;
@@ -195,6 +214,7 @@ const PARAMETRIC: Record<ParametricKind, true> = {
   kitchen: true,
   shower: true,
   tv: true,
+  bed: true,
 };
 /** The kinds that carry parameters; the record above makes the compiler flag a missing kind. */
 export const PARAMETRIC_KINDS = Object.keys(PARAMETRIC) as ParametricKind[];
@@ -427,7 +447,8 @@ export type FurnitureInput = Partial<FurnitureBase> & {
     Partial<DressingConfiguration> &
     Partial<KitchenConfiguration> &
     Partial<ShowerParams> &
-    Partial<TvParams>;
+    Partial<TvParams> &
+    Partial<BedParams>;
 };
 
 export function createFurniture(input: FurnitureInput = {}): FurnitureItem {

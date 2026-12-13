@@ -1,0 +1,187 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
+import { Scene } from '@babylonjs/core/scene';
+import { bedForm } from '../src/furniture/categories/bed/form';
+import { defaultBedParams } from '../src/furniture/categories/bed/model';
+import { FurnitureLayer } from '../src/furniture/layer';
+import { measurementsFromForm } from '../src/furniture/measurements';
+import {
+  createFurniture,
+  paramsFor,
+  validateFurnitureList,
+  type BedParams,
+  type FurnitureItem,
+} from '../src/furniture/model';
+import { validateVariantBook } from '../src/furniture/variants';
+import { decodeShareLinkHash, encodeShareLinkHash } from '../src/model/shareLink';
+import type { HouseProject } from '../src/model/types';
+import { validateProject } from '../src/model/validate';
+
+const readPlan = (path: string): HouseProject =>
+  validateProject(JSON.parse(readFileSync(path, 'utf8')));
+
+const tediber: BedParams = {
+  headboard: false,
+  legShape: 'round',
+  legHeight: 0.2,
+  legColor: '#1c2a48',
+  baseHeight: 0.155,
+  mattressHeight: 0.27,
+  beddingColor: '#b54026',
+};
+
+test('a parametric bed stores its skin settings', () => {
+  const bed = createFurniture({
+    kind: 'bed',
+    width: 1.6,
+    depth: 2,
+    height: 0.75,
+    color: '#1e1e20',
+    params: tediber,
+  });
+  assert.deepEqual(paramsFor(bed, 'bed'), tediber);
+});
+
+test('a bed without params remains valid and unchanged', () => {
+  const bed = createFurniture({ kind: 'bed', width: 1.6, depth: 2, height: 0.55 });
+  assert.equal(paramsFor(bed, 'bed'), undefined);
+});
+
+test('a bed with out-of-range params, invalid shape or invalid colour is refused', () => {
+  const item = (overrides: Record<string, unknown>) => ({
+    id: 'b',
+    name: 'Lit',
+    kind: 'bed',
+    width: 1.6,
+    depth: 2,
+    height: 0.75,
+    position: [0, 0],
+    rotation: 0,
+    locked: false,
+    color: '#1e1e20',
+    params: { ...tediber, ...overrides },
+  });
+  assert.throws(() => validateFurnitureList([item({ headboard: 'no' }) as never]), /lit/i);
+  assert.throws(() => validateFurnitureList([item({ legShape: 'oval' }) as never]), /lit/i);
+  assert.throws(() => validateFurnitureList([item({ legHeight: -0.05 }) as never]), /lit/i);
+  assert.throws(() => validateFurnitureList([item({ legHeight: 0.9 }) as never]), /lit/i);
+  assert.throws(() => validateFurnitureList([item({ legColor: 'navy' }) as never]), /lit/i);
+  assert.throws(() => validateFurnitureList([item({ baseHeight: 0.01 }) as never]), /lit/i);
+  assert.throws(() => validateFurnitureList([item({ mattressHeight: 0.01 }) as never]), /lit/i);
+  assert.throws(
+    () =>
+      validateFurnitureList([
+        item({ legHeight: 0.4, baseHeight: 0.3, mattressHeight: 0.3 }) as never,
+      ]),
+    /lit/i,
+  );
+  assert.throws(() => validateFurnitureList([item({ beddingColor: 'red' }) as never]), /lit/i);
+  assert.doesNotThrow(() => validateFurnitureList([item({ beddingColor: undefined }) as never]));
+});
+
+test('a parametric bed survives the share link with and without bedding', async () => {
+  const project = readPlan('public/projects/maison-atelier.json');
+  const levelId = project.levels[0].id;
+  const bare: BedParams = {
+    headboard: true,
+    legShape: 'square',
+    legHeight: 0.12,
+    legColor: '#5e4736',
+    baseHeight: 0.18,
+    mattressHeight: 0.22,
+  };
+  const items = [
+    createFurniture({
+      kind: 'bed',
+      width: 1.6,
+      depth: 2,
+      height: 0.75,
+      color: '#1e1e20',
+      params: tediber,
+    }),
+    createFurniture({
+      kind: 'bed',
+      width: 1.4,
+      depth: 1.9,
+      height: 0.9,
+      color: '#8a7b6c',
+      params: bare,
+    }),
+    createFurniture({ kind: 'bed', width: 1.6, depth: 2, height: 0.55 }),
+  ];
+  const book = validateVariantBook(
+    {
+      version: 2,
+      activeId: 'initial',
+      variants: [{ id: 'initial', name: 'Initial', levels: { [levelId]: items } }],
+    },
+    project.levels.map((level) => level.id),
+  );
+  const hash = await encodeShareLinkHash({
+    ...project,
+    furnishing: { version: 2, variants: book },
+  });
+  const decoded = await decodeShareLinkHash(hash);
+  const unpacked = Object.values(
+    decoded.document.furnishing!.variants.variants[0].levels,
+  )[0] as FurnitureItem[];
+  assert.deepEqual(paramsFor(unpacked[0], 'bed'), tediber);
+  assert.deepEqual(paramsFor(unpacked[1], 'bed'), bare);
+  assert.equal(paramsFor(unpacked[2], 'bed'), undefined);
+});
+
+test('the bed form reads parametric bed settings', () => {
+  const data = new FormData();
+  data.set('bedLegShape', 'round');
+  data.set('bedLegHeight', '20');
+  data.set('bedLegColor', '#1c2a48');
+  data.set('bedBaseHeight', '15.5');
+  data.set('bedMattressHeight', '27');
+  data.set('bedHasBedding', 'on');
+  data.set('bedBeddingColor', '#b54026');
+  const read = measurementsFromForm(data, 'bed');
+  assert.deepEqual(read.params as BedParams | undefined, tediber);
+});
+
+test('a bed saved with untouched controls keeps its absent params', () => {
+  const legacy = createFurniture({ kind: 'bed', width: 1.6, depth: 2, height: 0.55 });
+  const next = structuredClone(legacy);
+  (next as { params?: BedParams }).params = defaultBedParams(legacy.height);
+  bedForm.keepExact!(next, legacy, () => true, {} as never);
+  assert.equal(paramsFor(next, 'bed'), undefined);
+
+  // Changing any setting keeps the parametric bed.
+  const edited = structuredClone(legacy);
+  (edited as { params?: BedParams }).params = {
+    ...defaultBedParams(legacy.height),
+    legShape: 'round',
+  };
+  bedForm.keepExact!(edited, legacy, () => true, {} as never);
+  assert.equal(paramsFor(edited, 'bed')?.legShape, 'round');
+});
+
+test('a parametric bed with round legs and bedding builds its 3D meshes cleanly', () => {
+  const project = readPlan('public/projects/maison-atelier.json');
+  const engine = new NullEngine();
+  const scene = new Scene(engine);
+  const layer = new FurnitureLayer(scene, project.levels[0]);
+  const bed = createFurniture({
+    kind: 'bed',
+    width: 1.6,
+    depth: 2,
+    height: 0.75,
+    color: '#1e1e20',
+    params: tediber,
+  });
+  layer.setItems([bed]);
+  const meshes = scene.meshes.filter(
+    (mesh) => mesh.metadata?.kind === 'furniture' && mesh.metadata?.id === bed.id,
+  );
+  // Four distinct finishes merged: box spring (main), legs, pale mattress, bedding.
+  assert.equal(meshes.length, 4);
+  layer.dispose();
+  scene.dispose();
+  engine.dispose();
+});

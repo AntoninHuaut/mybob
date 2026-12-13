@@ -1,20 +1,6 @@
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import type { PieceBuilder } from '../geometryContext';
 
-export const bed: PieceBuilder = (c) => {
-  const { w, d, h, roles, box } = c;
-  const legT = Math.min(w, d) * 0.08;
-  for (const sx of [-1, 1])
-    for (const z of [-d * 0.45 + legT, d / 2 - legT])
-      box(legT, h * 0.12, legT, sx * (w / 2 - legT), h * 0.06, z, roles.wood);
-  box(w, h, d * 0.05, 0, h / 2, -d * 0.475);
-  box(w, h * 0.28, d * 0.95, 0, h * 0.26, d * 0.025);
-  box(w * 0.96, h * 0.27, d * 0.93, 0, h * 0.535, d * 0.025, roles.pale);
-  box(w * 0.94, h * 0.035, d * 0.58, 0, h * 0.6875, d * 0.17, roles.soft);
-  for (const side of [-1, 1])
-    box(w * 0.38, h * 0.12, d * 0.17, side * w * 0.23, h * 0.73, -d * 0.3, roles.pale);
-};
-
 export const chair: PieceBuilder = (c) => {
   const { w, d, h, box, legs } = c;
   legs(h * 0.44);

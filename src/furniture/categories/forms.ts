@@ -1,5 +1,6 @@
 import { minFurnitureDimension, type FurnitureItem, type FurnitureKind } from '../model';
 import type { CategoryForm, FormMeasurements, Unchanged } from './categoryForm';
+import { bedForm } from './bed/form';
 import { kitchenForm } from './kitchen/form';
 import { runsForm } from './runs/form';
 import { showerForm } from './shower/form';
@@ -19,7 +20,7 @@ export const CATEGORY_FORMS: Record<FurnitureKind, readonly CategoryForm[]> = {
   'side-table': [],
   chair: [],
   stool: [],
-  bed: [],
+  bed: [bedForm],
   ottoman: [],
   wardrobe: [],
   cabinet: [],

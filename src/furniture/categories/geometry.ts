@@ -1,10 +1,11 @@
 import type { FurnitureKind } from '../model';
 import type { PieceBuilder } from './geometryContext';
 import { bathtub, toilet, vanity } from './bathroom/geometry';
+import { bed } from './bed/geometry';
 import { plainBlock } from './custom/geometry';
 import { dressing } from './runs/geometry';
 import { kitchen } from './kitchen/geometry';
-import { bed, chair, ottoman, stool } from './seating/geometry';
+import { chair, ottoman, stool } from './seating/geometry';
 import { shower } from './shower/geometry';
 import { sofa } from './sofa/geometry';
 import { stove } from './stoves/geometry';

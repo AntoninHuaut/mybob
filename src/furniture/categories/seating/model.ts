@@ -27,10 +27,6 @@ export const stoolModel: CategoryModel = {
   solidVolumes: (item) => seatAndBack(item, item.height * 0.71, item.width * 0.9),
 };
 
-export const bedModel: CategoryModel = {
-  presets: { bed: { name: 'Lit', label: 'Lit', width: 1.6, depth: 2, height: 0.55 } },
-};
-
 export const ottomanModel: CategoryModel = {
   presets: { ottoman: { name: 'Pouf', label: 'Pouf', width: 0.65, depth: 0.65, height: 0.42 } },
 };
