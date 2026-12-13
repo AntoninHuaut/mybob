@@ -3,10 +3,11 @@ import { OPENING_CATALOGUE, type OpeningFamily, type OpeningType } from '../mode
 import { fitEditBar } from '../ui/editBarFit';
 import { alignToolOptions, showToolOptions, tallestToolOptions } from '../ui/planToolOptions';
 import { planHint, planHintHtml, siteHint, type PlanNotice, type PlanTool } from '../ui/planHint';
-import { activeButton, el, toast } from './dom';
+import { activeButton, el } from './dom';
 import { flueToolActive, setFlueTool } from './flueEditing';
+import { startEditSession, syncHistoryButtons } from './editSession';
 import { planHistory, restorePlanEdit } from './planHistory';
-import { findProject, isImported, promptDuplicateDemo } from './projectLibrary';
+import { findProject, isImported } from './projectLibrary';
 import {
   placingOpening,
   placingStairOn,
@@ -65,23 +66,7 @@ export function closePlanEditBar() {
 }
 
 export function togglePlanEditBar() {
-  const owned = !app.readOnlyLink && isImported(app.current.id);
-  if (!owned) {
-    if (app.readOnlyLink) toast('Ajoutez ce projet à vos projets pour modifier son plan.');
-    else
-      promptDuplicateDemo('plan', () => {
-        open = true;
-        closeSiteEdit();
-        app.viewer.setMode('plan');
-      });
-    return;
-  }
-  if (app.viewer.mode !== 'plan') {
-    open = true;
-    closeSiteEdit();
-    app.viewer.setMode('plan');
-    return;
-  }
+  if (!startEditSession('plan', openPlanEditBar)) return;
   open = !open;
   if (open) closeSiteEdit();
   else setPlanTool('select');
@@ -324,11 +309,9 @@ export function syncPlanEditBar() {
   syncPlanReserve(!!project && (open || siteEditOpen()));
   if (!project) return;
   const { walls } = app.viewer.level;
-  const history = planHistory(project);
   for (const kind of ['door', 'window', 'stair'] as const)
     el<HTMLButtonElement>(`#place-${kind}`).disabled = !walls.length;
   el<HTMLButtonElement>('#roof-tool').disabled = !walls.length;
   el<HTMLButtonElement>('#flue-tool').disabled = !walls.length;
-  el<HTMLButtonElement>('#undo-plan').disabled = !history.undo.length;
-  el<HTMLButtonElement>('#redo-plan').disabled = !history.redo.length;
+  syncHistoryButtons(project, 'plan');
 }
