@@ -1,7 +1,7 @@
 import { userMessage } from '../errorMessage';
 import { OPENING_CATALOGUE, type OpeningFamily, type OpeningType } from '../model/openingCatalogue';
 import { fitEditBar } from '../ui/editBarFit';
-import { showToolOptions, tallestToolOptions } from '../ui/planToolOptions';
+import { alignToolOptions, showToolOptions, tallestToolOptions } from '../ui/planToolOptions';
 import { planHint, planHintHtml, siteHint, type PlanNotice, type PlanTool } from '../ui/planHint';
 import { activeButton, el, toast } from './dom';
 import { flueToolActive, setFlueTool } from './flueEditing';
@@ -19,7 +19,7 @@ import {
   stairFootState,
 } from './planSelection';
 import { roofHintState, hasRoof, roofPlace, roofToolActive, setRoofTool } from './roofEditing';
-import { closeSiteEdit, siteEditOpen, siteHintState } from './siteEditing';
+import { closeSiteEdit, siteEditOpen, siteHintState, siteTool } from './siteEditing';
 import { planTools } from './planTools';
 import { app } from './state';
 import {
@@ -214,6 +214,10 @@ function fitEditBars() {
     fittedBars.set(bar, key);
     fitEditBar(bar);
   }
+  alignToolOptions(
+    document,
+    siteEditOpen() ? { bar: 'site', tool: siteTool() } : { bar: 'plan', tool: planTool() },
+  );
 }
 
 export function refitEditBars() {
@@ -300,8 +304,9 @@ export function syncPlanEditBar() {
   activeButton('#place-stair', tool === 'stair');
   activeButton('#flue-tool', tool === 'flue');
   activeButton('#roof-tool', tool === 'roof');
-  el('#plan-tool-options').hidden = !project || !open;
-  if (project && open)
+  if (!project || (!open && !siteEditOpen())) {
+    el('#plan-tool-options').hidden = true;
+  } else if (open) {
     showToolOptions(document, {
       tool,
       openingType: placingType(),
@@ -309,6 +314,7 @@ export function syncPlanEditBar() {
       roofPlace: roofPlace(),
       roofExists: hasRoof(project),
     });
+  }
   activeButton('#wall-grid', wallGridOn());
   app.viewer.planPointer = project ? planTools.pointer() : undefined;
   if (!project || (!open && !siteEditOpen())) setPlanCursor('');

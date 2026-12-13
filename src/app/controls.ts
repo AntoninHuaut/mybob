@@ -330,11 +330,13 @@ export function wireProjectControls() {
   // The active tool's choices, in the row under the bar.
   el('#plan-tool-options').addEventListener('click', (event) => {
     const button = (event.target as HTMLElement).closest<HTMLElement>(
-      '[data-opening-type], [data-stair-shape], [data-roof-place]',
+      '[data-opening-type], [data-stair-shape], [data-roof-place], [data-surface], [data-boundary]',
     );
     if (button?.dataset.openingType) chooseOpeningType(button.dataset.openingType as OpeningType);
     else if (button?.dataset.stairShape) setStairShape(button.dataset.stairShape as StairTool);
     else if (button?.dataset.roofPlace) setRoofPlace(button.dataset.roofPlace as RoofPlace);
+    else if (button?.dataset.surface) chooseSurfaceKind(button.dataset.surface as SiteSurfaceKind);
+    else if (button?.dataset.boundary) chooseBoundaryType(button.dataset.boundary as BoundaryType);
   });
   registerPlanTools();
   wirePlanSelection();
@@ -345,13 +347,6 @@ export function wireProjectControls() {
   el('#tool-site-edit').addEventListener('click', toggleSiteEdit);
   for (const tool of ['select', 'plot', 'surface', 'boundary'] as const)
     el(`#site-${tool}`).addEventListener('click', () => setSiteTool(tool));
-  el('#site-edit-bar').addEventListener('click', (event) => {
-    const button = (event.target as HTMLElement).closest<HTMLElement>(
-      '[data-surface], [data-boundary]',
-    );
-    if (button?.dataset.surface) chooseSurfaceKind(button.dataset.surface as SiteSurfaceKind);
-    else if (button?.dataset.boundary) chooseBoundaryType(button.dataset.boundary as BoundaryType);
-  });
   el('#undo-site').addEventListener('click', () => restorePlan('undo'));
   el('#redo-site').addEventListener('click', () => restorePlan('redo'));
   el('#undo-plan').addEventListener('click', () => restorePlan('undo'));

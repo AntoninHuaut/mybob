@@ -3,7 +3,7 @@ import { OVERALL_DIMENSION_COLOR, overallDimensionPolylines } from './dimensions
 import {
   CameraTransition,
   DEFAULT_TRANSITION_MS,
-  MODE_CROSSFADE_MS,
+  EXTERIOR_TOGGLE_MS,
   MODE_TRANSITION_MS,
   OVERVIEW_FOV,
   PLAN_MODE_TRANSITION_MS,
@@ -785,6 +785,12 @@ export class HouseViewer {
   /** Input is prepared before Babylon updates its active camera; overlays follow the drawn image. */
   private watchFrames(scene: Scene) {
     scene.onBeforeAnimationsObservable.add(() => this.beforeFrame());
+    // Update the cutaway after Babylon's camera.update() advances orbit position without pre-syncing _cache.
+    scene.onBeforeRenderObservable.add(() => {
+      if (this.cameraTransition?.active && this.mode === 'overview' && !this.exteriorView) {
+        this.updateCutaway();
+      }
+    });
     scene.onAfterRenderObservable.add(() => this.frameRendered());
   }
 
@@ -821,6 +827,11 @@ export class HouseViewer {
     if (!this.scene || this.canChangeMode?.(mode) === false) return false;
     if (this.immersive && mode === 'walk') return true;
     const switchToken = ++this.modeSwitchToken;
+    const previousMode = this.currentMode;
+    const previousExterior = this.currentExteriorView;
+    const nextExterior = exterior && mode === 'overview';
+    const stayingInOverview = previousMode === 'overview' && mode === 'overview';
+    const togglingExterior = stayingInOverview && previousExterior !== nextExterior;
     const previousCameraIsWalk = this.scene.activeCamera === this.walk;
     const previousOrbit = this.orbit ? captureOrbitPose(this.orbit) : undefined;
     let previousWalk:
@@ -935,8 +946,12 @@ export class HouseViewer {
         this.orbit.lowerRadiusLimit = 2;
         this.orbit.lowerBetaLimit = 0.03;
         this.orbit.upperBetaLimit = Math.PI * 0.48;
-        this.orbit.beta = 0.66;
-        this.orbit.alpha = Math.PI * 0.66;
+        if (stayingInOverview) {
+          this.orbit.beta = Math.min(Math.PI * 0.48, Math.max(0.03, this.orbit.beta));
+        } else {
+          this.orbit.beta = 0.66;
+          this.orbit.alpha = Math.PI * 0.66;
+        }
         this.fitOverview();
       }
     }
@@ -956,7 +971,7 @@ export class HouseViewer {
     this.house?.setPlanStyle?.(mode === 'plan' && !this.currentPlanColors);
     this.updateSection();
     this.updateCutaway();
-    if (this.exteriorView && this.exteriorFrame) {
+    if (this.exteriorView && this.exteriorFrame && !stayingInOverview) {
       exteriorOverview(
         this.orbit,
         this.exteriorFrame,
@@ -1025,7 +1040,12 @@ export class HouseViewer {
             orthoHalfHeight: undefined,
             fov: OVERVIEW_FOV,
           };
-          duration = mode === 'plan' ? PLAN_MODE_TRANSITION_MS : MODE_TRANSITION_MS;
+          duration =
+            mode === 'plan'
+              ? PLAN_MODE_TRANSITION_MS
+              : togglingExterior
+                ? EXTERIOR_TOGGLE_MS
+                : MODE_TRANSITION_MS;
         }
         if (fromPose) {
           if (mode === 'overview') {
@@ -1041,6 +1061,7 @@ export class HouseViewer {
               this.orbit.upperRadiusLimit = targetUpperRadius;
               this.orbit.lowerBetaLimit = 0.03;
               this.orbit.upperBetaLimit = Math.PI * 0.48;
+              this.orbit.resetViewHistory?.();
               if (this.mode === 'overview' && !this.exteriorView) this.updateCutaway();
               this.requestRender();
               this.onViewSettled?.();
@@ -1057,14 +1078,14 @@ export class HouseViewer {
               );
               this.cameraTransition?.start(this.orbit, fromPose, targetPose, this.aspectRatio(), {
                 duration,
-                easing: 'outQuart',
+                easing: 'inOut',
                 reducedMotion: false,
                 immersive: false,
                 onComplete: restoreOverviewLimits,
                 onCancel: restoreOverviewLimits,
               });
               if (this.mode === 'overview' && !this.exteriorView) this.updateCutaway();
-              return MODE_CROSSFADE_MS;
+              return 0;
             };
           } else if (mode === 'plan') {
             const finalPlanPose = destPose;
@@ -1103,7 +1124,7 @@ export class HouseViewer {
                   this.aspectRatio(),
                   {
                     duration,
-                    easing: 'outQuart',
+                    easing: 'inOut',
                     reducedMotion: false,
                     immersive: false,
                     onComplete: finalizePlan,
@@ -1124,13 +1145,13 @@ export class HouseViewer {
               );
               this.cameraTransition?.start(this.orbit, fromPose, overheadPose, this.aspectRatio(), {
                 duration,
-                easing: 'outQuart',
+                easing: 'inOut',
                 reducedMotion: false,
                 immersive: false,
                 onComplete: finalizePlan,
                 onCancel: finalizePlan,
               });
-              return MODE_CROSSFADE_MS;
+              return 0;
             };
           }
         }
@@ -1465,18 +1486,13 @@ export class HouseViewer {
 
   private stepCameraTransition() {
     if (!this.orbit) return;
-    if (
-      this.cameraTransition?.step(this.orbit, this.aspectRatio()) &&
-      this.mode === 'overview' &&
-      !this.exteriorView
-    ) {
-      this.updateCutaway();
-    }
+    this.cameraTransition?.step(this.orbit, this.aspectRatio());
   }
 
   private cancelCameraTransition() {
     if (!this.cameraTransition?.active) return;
     this.cameraTransition.cancel();
+    this.orbit?.resetViewHistory?.();
     if (this.mode === 'plan' && this.orbit?.orthoTop && this.level && this.canvas) {
       const baseHalfHeight = planFraming(
         this.level,
@@ -1490,6 +1506,7 @@ export class HouseViewer {
 
   private finishCameraTransition() {
     if (!this.orbit || !this.cameraTransition?.finish(this.orbit, this.aspectRatio())) return;
+    this.orbit.resetViewHistory?.();
     if (this.mode === 'overview' && !this.exteriorView) this.updateCutaway();
   }
 

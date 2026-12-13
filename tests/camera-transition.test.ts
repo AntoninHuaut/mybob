@@ -10,6 +10,7 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Scene } from '@babylonjs/core/scene';
 import { validateProject } from '../src/model/validate';
 import {
+  applyOrbitPose,
   CameraTransition,
   captureOrbitPose,
   easeInOutCubic,
@@ -256,6 +257,39 @@ test('CameraTransition bypasses interpolation for reduced motion or immersive XR
   engine.dispose();
 });
 
+test('applyOrbitPose leaves camera._cache dirty for TAA motion detection and resets view history', () => {
+  const engine = new NullEngine();
+  const scene = new Scene(engine);
+  const camera = new ArcRotateCamera('cam', 0.4, 0.7, 14, new Vector3(1, 0, 2), scene);
+  camera.update();
+  camera.update();
+  assert.equal(camera.hasMoved, false);
+
+  const history = camera as unknown as { _viewHistoryResetId: number };
+  const initialResetId = history._viewHistoryResetId;
+
+  applyOrbitPose(
+    camera,
+    { alpha: 1.1, beta: 0.6, radius: 16, target: [3, 0, 4], fov: OVERVIEW_FOV },
+    1.5,
+  );
+  assert.ok(
+    history._viewHistoryResetId > initialResetId,
+    'applyOrbitPose resets view history so stale TAA frames never smear',
+  );
+
+  // Babylon clears _hasMoved then calls getViewMatrix(); because _cache stayed dirty, hasMoved becomes true.
+  camera.update();
+  assert.equal(
+    camera.hasMoved,
+    true,
+    'leaving _cache dirty lets camera.update() flag movement so TAA skips accumulation',
+  );
+
+  scene.dispose();
+  engine.dispose();
+});
+
 test('HouseViewer animates overview, plan and walk switches without flashing the cold-view loader immediately', async (t) => {
   const window = new Window({ url: 'http://localhost' });
   const globals = {
@@ -330,7 +364,7 @@ test('HouseViewer animates overview, plan and walk switches without flashing the
   overlayEvents.length = 0;
   settledEvents = 0;
 
-  // Cold overview -> plan: holds previous frame silently, warms up without immediate loader, then crossfades & animates.
+  // Cold overview -> plan: holds previous frame silently, warms up without immediate loader, then drops hold without crossfade ghosting.
   assert.equal(viewer.setMode('plan'), true);
   assert.ok(document.querySelector('.held-frame'), 'cold switch holds the current picture');
   loop();
@@ -340,9 +374,10 @@ test('HouseViewer animates overview, plan and walk switches without flashing the
     false,
     'fast shader warm-up must not flash the loading overlay',
   );
-  assert.ok(
-    document.querySelector('.held-frame.held-frame-fading'),
-    'warm-up hands off into a soft cross-dissolve instead of a sudden pop',
+  assert.equal(
+    document.querySelectorAll('.held-frame').length,
+    0,
+    'warm-up drops the held picture immediately without fading it over the moving camera',
   );
   const internals = viewer as unknown as {
     cameraTransition: CameraTransition;
@@ -397,4 +432,39 @@ test('HouseViewer animates overview, plan and walk switches without flashing the
   assert.equal(viewer.setMode('plan'), true);
   assert.equal(viewer.scene.activeCamera?.mode, Camera.ORTHOGRAPHIC_CAMERA);
   assert.equal(internals.cameraTransition.active, false);
+
+  // Overview -> Maison fermée -> Maison ouverte preserves viewing angle without 180-deg flip or crossfade ghosting.
+  assert.equal(viewer.setMode('overview'), true);
+  internals.cameraTransition.finish(internals.orbit, 1);
+  const userAlpha = Math.PI * 0.15;
+  const userBeta = 0.82;
+  internals.orbit.alpha = userAlpha;
+  internals.orbit.beta = userBeta;
+  assert.equal(viewer.setExteriorView(true), true);
+  loop();
+  await viewer.whenReady();
+  assert.equal(
+    document.querySelectorAll('.held-frame').length,
+    0,
+    'exterior toggle drops held-frame immediately without double-exposure blur',
+  );
+  internals.cameraTransition.finish(internals.orbit, 1);
+  near(internals.orbit.alpha, userAlpha, 1e-4);
+  near(internals.orbit.beta, userBeta, 1e-4);
+  assert.ok(
+    viewer.exterior?.roofMeshes.every((mesh) => mesh.isEnabled()),
+    'roof meshes are shown in Maison fermée',
+  );
+
+  assert.equal(viewer.setExteriorView(false), true);
+  loop();
+  await viewer.whenReady();
+  assert.equal(document.querySelectorAll('.held-frame').length, 0);
+  internals.cameraTransition.finish(internals.orbit, 1);
+  near(internals.orbit.alpha, userAlpha, 1e-4);
+  near(internals.orbit.beta, userBeta, 1e-4);
+  assert.ok(
+    viewer.exterior?.roofMeshes.every((mesh) => !mesh.isEnabled()),
+    'roof meshes hide again when returning to open Vue 3D',
+  );
 });
