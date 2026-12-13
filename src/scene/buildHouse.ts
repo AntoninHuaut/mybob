@@ -1426,6 +1426,6 @@ export function leafGrooves(
 }
 
 const joineryHex = (material: Material) =>
-  (material as { albedoColor?: Color3 }).albedoColor?.toGammaSpace().toHexString() ?? '#f3f2ec';
+  (material as { albedoColor?: Color3 }).albedoColor?.toGammaSpace(true).toHexString() ?? '#f3f2ec';
 const darker = (hex: string, factor: number) =>
   Color3.FromHexString(hex).scale(factor).toHexString();

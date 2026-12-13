@@ -84,9 +84,7 @@ export const ORBIT_BLOOM_THRESHOLD = 0.95;
 
 /** sRGB hex to linear light: the environment is authored in linear, not gamma. */
 function linear(hex: string): Color3 {
-  const srgb = Color3.FromHexString(hex);
-  const channel = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
-  return new Color3(channel(srgb.r), channel(srgb.g), channel(srgb.b));
+  return Color3.FromHexString(hex).toLinearSpace(true);
 }
 
 function verticalBounce(t: number) {

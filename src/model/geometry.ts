@@ -133,6 +133,7 @@ export function wallJunctionSpan(wall: Wall, walls: readonly Wall[]): [number, n
       if (t >= -JUNCTION_EPS && t <= oLen + JUNCTION_EPS) orthogonal.push({ other, t, oLen });
     }
 
+    // Skip hosts shorter than this wall so trimming never leaves an open gap above the host.
     const tallEnough = (other: Wall) =>
       (other.height ?? Infinity) >= (wall.height ?? Infinity) - 1e-3;
     const tHosts = orthogonal.filter(
@@ -151,6 +152,7 @@ export function wallJunctionSpan(wall: Wall, walls: readonly Wall[]): [number, n
       const { other, t, oLen } = orthogonal[0];
       const oAtStart = Math.abs(t) <= JUNCTION_EPS;
       const oAtEnd = Math.abs(t - oLen) <= JUNCTION_EPS;
+      // Only butt-joint equal-height walls so extending/trimming never opens a step gap.
       if ((oAtStart || oAtEnd) && sameHeight(wall, other)) {
         const wNear = nearOpening(wall, atStart, other.thickness / 2 + JUNCTION_EPS);
         const oNear = nearOpening(other, oAtStart, wall.thickness / 2 + JUNCTION_EPS);
@@ -170,6 +172,7 @@ export function wallJunctionSpan(wall: Wall, walls: readonly Wall[]): [number, n
     if (spanStart > first) spanStart = first;
     if (spanEnd < last) spanEnd = last;
   }
+  // Fall back to the full span if a very short stem collapses between two thick hosts.
   return spanStart < spanEnd ? [spanStart, spanEnd] : [0, len];
 }
 

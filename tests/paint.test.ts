@@ -244,6 +244,9 @@ test('paint wraps the reveals of an opening and a free wall end, on its own room
     'room B side stays plaster',
   );
   assert.ok(!partition.some((v) => v.z < 0.0999), 'the buried foot is not painted');
+  // Paint on the side face stops flush at the host wall face (z = 0.10), without PAINT_OFFSET overhang.
+  const minZ = Math.min(...partition.map((v) => v.z));
+  assert.ok(Math.abs(minZ - 0.1) < 0.0005, `buried end paint starts at ${minZ}, expected 0.1`);
   engine.dispose();
 });
 
@@ -304,7 +307,7 @@ test('pickSurfaceColor reads the unlit hex of a furniture mesh and of a painted 
   cabinet.position.set(3, 1.4, 2);
   cabinet.metadata = { kind: 'furniture', id: 'kitchen-1' };
   const finish = new PBRMaterial('furniture:kitchen:finish', scene);
-  finish.albedoColor = Color3.FromHexString('#c8bfb2').toLinearSpace();
+  finish.albedoColor = Color3.FromHexString('#c8bfb2').toLinearSpace(true);
   cabinet.material = finish;
   const camera = new FreeCamera('eyedropper', new Vector3(1, 1.4, 2), scene);
   camera.setTarget(new Vector3(4, 1.4, 2));
