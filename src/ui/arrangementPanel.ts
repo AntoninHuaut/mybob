@@ -13,6 +13,7 @@ import {
   type AlignmentEdge,
   type SnapSettings,
 } from '../furniture/arrangement';
+import { setHidden } from './domWrites';
 import { escapeHtml as esc } from './format';
 
 export interface ArrangementAdapter {
@@ -86,8 +87,10 @@ export class ArrangementPanel {
         sectionSelect.value = previous;
       else sectionSelect.value = '';
     }
-    this.query('[data-arrangement-new-section-row]').hidden =
-      sectionSelect.value !== NEW_SECTION_VALUE;
+    setHidden(
+      this.query('[data-arrangement-new-section-row]'),
+      sectionSelect.value !== NEW_SECTION_VALUE,
+    );
     this.section
       .querySelectorAll<HTMLInputElement>('[data-arrangement-select]')
       .forEach((input) => {
@@ -145,7 +148,7 @@ export class ArrangementPanel {
         this.render();
         if (targetSectionId) {
           select.value = targetSectionId;
-          this.query('[data-arrangement-new-section-row]').hidden = true;
+          setHidden(this.query('[data-arrangement-new-section-row]'), true);
         }
       } catch (error) {
         this.query('[data-arrangement-status]').textContent =
@@ -195,7 +198,7 @@ export class ArrangementPanel {
     }
     if (input.matches('[data-arrangement-section]')) {
       const creating = input.value === NEW_SECTION_VALUE;
-      this.query('[data-arrangement-new-section-row]').hidden = !creating;
+      setHidden(this.query('[data-arrangement-new-section-row]'), !creating);
       if (creating) this.query<HTMLInputElement>('[data-arrangement-new-section]').focus();
       return;
     }

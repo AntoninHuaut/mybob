@@ -1,3 +1,5 @@
+import { setHidden } from './domWrites';
+
 /** Below this frame rate the counter is marked low, so a slow machine is visible at a glance. */
 export const FRAME_RATE_FLOOR = 24;
 
@@ -36,7 +38,7 @@ export class FrameRateMeter {
     this.element.classList.toggle('low', frameRateIsLow(fps));
     if (!this.visible) {
       this.visible = true;
-      this.element.hidden = false;
+      setHidden(this.element, false);
     }
   }
 }

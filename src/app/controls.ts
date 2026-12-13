@@ -5,6 +5,7 @@ import type { WallDisplay } from '../scene/wallCutaway';
 import { fullHelpHtml, shortHelpHtml } from '../ui/firstSteps';
 import { sourceDialogHtml } from '../ui/sourcePanel';
 import { exportSceneImage } from '../ui/imageExport';
+import { setHidden } from '../ui/domWrites';
 import { number } from '../ui/format';
 import { activeButton, closeDialog, el, openDialog, toast } from './dom';
 import { wirePopover } from './popover';
@@ -208,7 +209,7 @@ export function wireProjectControls() {
       return;
     }
     if (viewer.mode !== 'walk' && !setMode('walk')) return;
-    el('#walk-start').hidden = true;
+    setHidden(el('#walk-start'), true);
     try {
       await viewer.enterImmersive();
     } catch (error) {
@@ -222,7 +223,7 @@ export function wireProjectControls() {
   // headset connects or leaves: on a PC, Quest Link often starts after the page is open.
   const checkImmersive = () =>
     void isImmersiveSupported().then((supported) => {
-      el('#enter-immersive').hidden = !supported;
+      setHidden(el('#enter-immersive'), !supported);
       if (supported) void preloadImmersive().catch(() => undefined);
     });
   checkImmersive();
@@ -326,8 +327,8 @@ export function wireViewportControls() {
     display.dimensions = !display.dimensions;
     activeButton('#tool-dimensions', display.dimensions);
     viewer.setDimensions(display.dimensions);
-    el('#width-label').hidden = !display.dimensions;
-    el('#depth-label').hidden = !display.dimensions;
+    setHidden(el('#width-label'), !display.dimensions);
+    setHidden(el('#depth-label'), !display.dimensions);
   });
   el('#tool-circulation').addEventListener('click', () => {
     display.circulation = !display.circulation;
@@ -361,7 +362,7 @@ export function wireViewportControls() {
   });
   el('#mini-plan').addEventListener('click', () => setMode('plan'));
   el('#capture-mouse').addEventListener('click', () => {
-    el('#walk-start').hidden = true;
+    setHidden(el('#walk-start'), true);
     viewer.captureMouse();
   });
   el('#resume-walk').addEventListener('click', () => {

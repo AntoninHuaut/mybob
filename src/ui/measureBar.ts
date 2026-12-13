@@ -1,3 +1,4 @@
+import { setHidden } from './domWrites';
 import { number } from './format';
 import type { Measurement } from '../scene/viewer';
 
@@ -22,7 +23,7 @@ export class MeasureBar {
 
   /** instructions visibility follows the viewer measure mode. */
   setActive(active: boolean): void {
-    this.element('#measure-instructions').hidden = !active;
+    setHidden(this.element('#measure-instructions'), !active);
   }
 
   /** first click of a fresh measurement sequence. */
@@ -33,8 +34,8 @@ export class MeasureBar {
   /** called from viewer.onMeasure for every interaction state change. */
   sync(measurement?: Measurement, message?: string): void {
     const label = this.element('#measure-label');
-    label.hidden = !measurement?.b;
-    this.element('#clear-measures').hidden = !measurement || Boolean(measurement.preview);
+    setHidden(label, !measurement?.b);
+    setHidden(this.element('#clear-measures'), !measurement || Boolean(measurement.preview));
     if (measurement?.distance !== undefined) {
       label.textContent = `${number(measurement.distance)} m${
         measurement.aligned ? ' · droit' : ''
@@ -49,8 +50,8 @@ export class MeasureBar {
 
   /** clears the measurement UI when leaving the view or the mode. */
   hide(): void {
-    this.element('#measure-instructions').hidden = true;
-    this.element('#measure-label').hidden = true;
+    setHidden(this.element('#measure-instructions'), true);
+    setHidden(this.element('#measure-label'), true);
   }
 
   /** screen-space follow of the floating distance label. */
@@ -58,14 +59,14 @@ export class MeasureBar {
     const label = this.element('#measure-label');
     label.style.left = `${position.x}px`;
     label.style.top = `${position.y}px`;
-    label.hidden = !position.visible;
+    setHidden(label, !position.visible);
   }
 
   /** one-shot wiring of the two bar buttons. */
   wire(handlers: { onEnd: () => void; onClear: () => boolean }): void {
     this.element('#end-measure').addEventListener('click', handlers.onEnd);
     this.element('#clear-measures').addEventListener('click', () => {
-      if (handlers.onClear()) this.element('#clear-measures').hidden = true;
+      if (handlers.onClear()) setHidden(this.element('#clear-measures'), true);
     });
   }
 }

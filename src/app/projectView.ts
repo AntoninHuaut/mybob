@@ -1,5 +1,6 @@
 import type { HouseProject } from '../model/types';
 import type { ViewMode } from '../scene/viewer';
+import { setHidden } from '../ui/domWrites';
 import { icon } from '../ui/icons';
 import { minimap } from '../ui/minimap';
 import {
@@ -80,8 +81,8 @@ export function loadProject(
   projectSelect.value = p.id;
   el('#header-project').textContent = p.name;
   el('#project-description').textContent = p.description;
-  el('#demo-notice').hidden = p.id !== 'studio-demo';
-  el('#received-banner').hidden = !received;
+  setHidden(el('#demo-notice'), p.id !== 'studio-demo');
+  setHidden(el('#received-banner'), !received);
   applyNavigationPreferences();
   applyQuality();
   const removable = isImported(p.id) && !app.readOnlyLink;
@@ -144,7 +145,7 @@ function renderLevelChrome() {
   levelButton.setAttribute('aria-expanded', 'false');
   levelButton.title = multiLevel ? 'Changer d’étage' : level.name;
   const menu = el('#header-level-menu');
-  menu.hidden = true;
+  setHidden(menu, true);
   menu.replaceChildren();
   if (multiLevel) {
     const sorted = [...app.current.levels].sort((a, b) => b.elevation - a.elevation);

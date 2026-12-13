@@ -99,7 +99,7 @@ export function setLayoutStatus(
   const status = el('#layout-status');
   // Stay silent when local saving works; surface only warnings or read-only mode.
   const visible = unsaved || Boolean(label);
-  status.hidden = !visible;
+  setHidden(status, !visible);
   status.textContent = visible ? (label ?? 'Non sauvegardé') : '';
   status.title = visible ? message : '';
   status.setAttribute('aria-label', visible ? message : '');
@@ -128,7 +128,7 @@ function syncFurnitureTabCount(count: number) {
   const railBadge = document.querySelector<HTMLElement>('#rail-furniture-count');
   if (railBadge) {
     railBadge.textContent = String(count);
-    railBadge.hidden = count === 0;
+    setHidden(railBadge, count === 0);
   }
 }
 
@@ -604,13 +604,13 @@ export function wireFurnitureToolbar() {
   groupCount.id = 'furniture-group-count';
   groupCount.className =
     'shrink-0 rounded-[var(--radius-pill)] bg-[var(--surface-soft)] px-[7px] py-[3px] text-[11px] font-semibold text-[var(--green)]';
-  groupCount.hidden = true;
+  setHidden(groupCount, true);
   el('#furniture-context-name').insertAdjacentElement('afterend', groupCount);
   const chairsButton = document.createElement('button');
   chairsButton.id = 'table-chairs';
   chairsButton.type = 'button';
   chairsButton.className = furnitureContextButtonClass;
-  chairsButton.hidden = true;
+  setHidden(chairsButton, true);
   chairsButton.textContent = 'Chaises';
   chairsButton.title = 'Ajouter des chaises autour de la table';
   chairsButton.setAttribute('aria-label', chairsButton.title);

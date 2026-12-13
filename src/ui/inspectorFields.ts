@@ -7,7 +7,7 @@ import { escapeHtml } from './format';
  */
 
 /** Centimetres to the millimetre for an editable field; the stored metres stay exact until edited. */
-export const centimetres = (metres: number) => String(Number((metres * 100).toFixed(1)));
+export const centimetresValue = (metres: number) => String(Number((metres * 100).toFixed(1)));
 
 export const options = (entries: [string, string][], current: string) =>
   entries
@@ -18,4 +18,4 @@ export const options = (entries: [string, string][], current: string) =>
     .join('');
 
 export const cmField = (name: string, label: string, metres: number | undefined, extra = '') =>
-  `<label>${label}<span class="plan-inspector-unit"><input name="${name}" class="input" type="number" step="1"${extra} value="${metres === undefined ? '' : centimetres(metres)}"><span>cm</span></span></label>`;
+  `<label>${label}<span class="plan-inspector-unit"><input name="${name}" class="input" type="number" step="1"${extra} value="${metres === undefined ? '' : centimetresValue(metres)}"><span>cm</span></span></label>`;

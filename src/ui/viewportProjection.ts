@@ -143,11 +143,13 @@ export class ViewportProjection {
         if (!label) continue;
         if (labelsVisible) {
           const p = project(room.label, (room.floorOffset ?? 0) + 0.04);
-          label.hidden =
+          setHidden(
+            label,
             !p.visible ||
-            (viewer.mode === 'overview' &&
-              (room.planArea ?? polygonArea(room.polygon)) < 3 &&
-              selectedRoomId !== room.id);
+              (viewer.mode === 'overview' &&
+                (room.planArea ?? polygonArea(room.polygon)) < 3 &&
+                selectedRoomId !== room.id),
+          );
           label.style.left = `${p.x}px`;
           label.style.top = `${p.y}px`;
           label.style.setProperty('--label-scale', '1');
@@ -239,7 +241,7 @@ export class ViewportProjection {
           height: viewport.clientHeight,
         })) {
           const label = this.roomLabelElement(placed.id)!;
-          label.hidden = !placed.visible;
+          setHidden(label, !placed.visible);
           label.style.left = `${placed.x}px`;
           label.style.top = `${placed.y}px`;
           label.style.setProperty('--label-scale', String(placed.scale));
@@ -276,7 +278,7 @@ export class ViewportProjection {
           const pos = project(point);
           const element = el(`#${id}`);
           element.textContent = `${number(value)} m`;
-          element.hidden = !pos.visible;
+          setHidden(element, !pos.visible);
           element.style.left = `${pos.x}px`;
           element.style.top = `${pos.y}px`;
         }

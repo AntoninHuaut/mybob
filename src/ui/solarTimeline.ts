@@ -1,5 +1,6 @@
 import type { SolarSettings } from '../model/types';
 import { localDateTimeToInstant } from '../scene/solar';
+import { setHidden } from './domWrites';
 import { syncRangeProgress } from './rangeSync';
 import { solarDay, solarLocalDate, solarLocalTime, type SolarDay } from './solarDay';
 
@@ -24,7 +25,7 @@ export class SolarTimeline {
   ) {
     this.element.className = 'solar-timeline';
     this.element.open = true;
-    this.element.hidden = true;
+    setHidden(this.element, true);
     this.element.innerHTML = `<summary class="cursor-pointer px-3 py-[9px] font-semibold">Soleil <span data-solar-timeline-time class="ml-auto font-medium tabular-nums"></span></summary>
       <div class="solar-timeline-body px-3 pb-2.5 pt-0">
         <div class="solar-timeline-date-row flex items-end gap-[5px] max-[760px]:flex-wrap"><label class="grid min-w-0 flex-1 gap-1 max-[760px]:basis-full">Date sur place<input type="date" class="input" min="0001-01-01" max="9999-12-30" data-solar-timeline-date></label><button type="button" class="btn" data-variant="outline" data-size="sm" data-solar-season="summer">Été</button><button type="button" class="btn" data-variant="outline" data-size="sm" data-solar-season="winter">Hiver</button><button type="button" class="btn" data-variant="outline" data-size="sm" data-solar-timeline-settings aria-label="Localisation et orientation du soleil" title="Localisation et orientation">Réglages</button></div>
@@ -72,7 +73,7 @@ export class SolarTimeline {
   update(settings: SolarSettings | undefined, instant: Date) {
     this.settings = settings;
     this.instant = instant;
-    this.element.hidden = !settings;
+    setHidden(this.element, !settings);
     if (!settings) {
       this.stopAnimation();
       return;

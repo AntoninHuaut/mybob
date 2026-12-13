@@ -9,7 +9,7 @@ import {
   snapDraftPoint,
   type DraftSnap,
 } from '../model/wallDraft';
-import { centimetres } from '../ui/format';
+import { centimetresLabel } from '../ui/format';
 import { activeButton, el, toast } from './dom';
 import {
   editableProject,
@@ -384,7 +384,7 @@ export function render() {
   if (last && preview) {
     const length = Math.hypot(preview[0] - last[0], preview[1] - last[1]);
     const middle = project([(last[0] + preview[0]) / 2, (last[1] + preview[1]) / 2], 0);
-    const text = typed ? `${typed.replace('.', ',')} cm` : centimetres(length);
+    const text = typed ? `${typed.replace('.', ',')} cm` : centimetresLabel(length);
     html += `<text id="wall-draft-length" class="wall-draft-length${typed ? ' typed' : ''}" x="${middle.x.toFixed(1)}" y="${(middle.y - 10).toFixed(1)}">${text}</text>`;
   } else if (typed && cursor) {
     const pos = project(cursor.point, 0);

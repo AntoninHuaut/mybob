@@ -1,3 +1,4 @@
+import { setHidden } from '../ui/domWrites';
 import { app } from './state';
 
 export const el = <T extends HTMLElement = HTMLElement>(selector: string) =>
@@ -8,9 +9,9 @@ let toastTimer: ReturnType<typeof setTimeout>;
 export function toast(message: string, durationMs = 5000) {
   clearTimeout(toastTimer);
   el('#toast').textContent = message;
-  el('#toast').hidden = false;
+  setHidden(el('#toast'), false);
   toastTimer = setTimeout(() => {
-    el('#toast').hidden = true;
+    setHidden(el('#toast'), true);
   }, durationMs);
 }
 

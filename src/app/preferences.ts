@@ -16,6 +16,7 @@ import {
 import { QUALITIES, qualitySeed, type Quality } from '../scene/adaptiveResolution';
 import { engineInfo, gpuName, type DiagnosticEngine } from '../scene/diagnostics';
 import { gpuClass } from '../scene/deviceProfile';
+import { setHidden } from '../ui/domWrites';
 import { number } from '../ui/format';
 import { syncRangeProgress } from '../ui/rangeSync';
 import { el } from './dom';
@@ -48,14 +49,14 @@ export function saveOnboarding(next: OnboardingState) {
 export function dismissStartCard() {
   const card = el('#start-card');
   if (card.hidden) return;
-  card.hidden = true;
+  setHidden(card, true);
   app.onboarding = { ...app.onboarding, cardSeen: true };
   saveOnboarding(app.onboarding);
 }
 
 export function showStartCard() {
   if (!shouldShowStartCard(app.onboarding)) return;
-  el('#start-card').hidden = false;
+  setHidden(el('#start-card'), false);
 }
 
 /* « Qualité »                                                                                   */

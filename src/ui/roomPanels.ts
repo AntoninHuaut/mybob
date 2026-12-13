@@ -2,6 +2,7 @@ import type { Level, Room } from '../model/types';
 import { headroom } from '../model/ceiling';
 import { polygonArea } from '../model/geometry';
 import { PAINT_PALETTE } from '../model/paint';
+import { setHidden } from './domWrites';
 import { area, escapeHtml as esc, number } from './format';
 import { AREA_GAP_TOLERANCE } from './sourcePanel';
 
@@ -202,7 +203,7 @@ export function syncRoomPaint(host: ParentNode, color: string | undefined) {
   const custom = current !== undefined && !PAINT_PALETTE.some((paint) => paint.color === current);
   const sampled = host.querySelector<HTMLButtonElement>('[data-paint-sampled]');
   if (sampled) {
-    sampled.hidden = !custom;
+    setHidden(sampled, !custom);
     if (custom) {
       const label = `Teinte personnalisée (${current})`;
       sampled.dataset.paint = current;
@@ -221,5 +222,5 @@ export function syncRoomPaint(host: ParentNode, color: string | undefined) {
     swatch.setAttribute('aria-pressed', String(swatch.dataset.paint === current));
   });
   const clear = host.querySelector<HTMLElement>('[data-paint-clear]');
-  if (clear) clear.hidden = !current;
+  if (clear) setHidden(clear, !current);
 }

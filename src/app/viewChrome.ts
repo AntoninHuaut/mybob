@@ -4,6 +4,7 @@ import { endWallBrush } from './roomPaint';
 import type { ViewMode } from '../scene/viewer';
 import { furnitureViewState } from '../furniture/viewState';
 import { desktopHint, modeTitle, touchHint as touchHintText } from '../ui/modeChrome';
+import { setHidden } from '../ui/domWrites';
 import { number } from '../ui/format';
 import { syncRangeProgress } from '../ui/rangeSync';
 import { icon } from '../ui/icons';
@@ -38,8 +39,8 @@ export function setSidebarTab(tab: 'house' | 'furniture', focus = false) {
     const rail = document.querySelector<HTMLButtonElement>(`[data-rail-tab="${name}"]`);
     if (rail) rail.setAttribute('aria-pressed', String(selected));
   }
-  el('#house-panel').hidden = tab !== 'house';
-  el('#furniture-workspace-panel').hidden = tab !== 'furniture';
+  setHidden(el('#house-panel'), tab !== 'house');
+  setHidden(el('#furniture-workspace-panel'), tab !== 'furniture');
 }
 
 export function readSidebarPreferences(): { open: boolean; style: SidebarCollapsedStyle } {
@@ -76,10 +77,10 @@ export function setSidebar(open: boolean, persist = true) {
   el('#toggle-sidebar').setAttribute('aria-expanded', String(open));
   el('#toggle-sidebar').title = label;
   el('#toggle-sidebar').setAttribute('aria-label', label);
-  el('.sidebar-backdrop').hidden = desktop || !open;
+  setHidden(el('.sidebar-backdrop'), desktop || !open);
   const rail = document.querySelector<HTMLElement>('#sidebar-rail');
   if (rail) {
-    rail.hidden = !desktop;
+    setHidden(rail, !desktop);
     rail.inert = !desktop || open;
     rail.setAttribute('aria-hidden', String(!desktop || open));
   }
@@ -155,12 +156,14 @@ export function syncDisplayControls() {
   const overviewButton = document.querySelector<HTMLButtonElement>('[data-view=overview]')!;
   overviewButton.classList.toggle('active', viewer.mode === 'overview');
   overviewButton.setAttribute('aria-pressed', String(viewer.mode === 'overview'));
-  el('#scene-labels').hidden =
+  setHidden(
+    el('#scene-labels'),
     viewer.mode === 'walk' ||
-    viewer.exteriorView ||
-    !display.labels ||
-    measuring ||
-    viewer.goToMode;
+      viewer.exteriorView ||
+      !display.labels ||
+      measuring ||
+      viewer.goToMode,
+  );
   const overviewInterior = viewer.mode === 'overview' && !viewer.exteriorView;
   const walkOrExterior = viewer.mode === 'walk' || viewer.exteriorView;
   el<HTMLButtonElement>('#go-to').disabled = walkOrExterior;
@@ -179,8 +182,8 @@ export function syncDisplayControls() {
     : 'Couper les murs à la hauteur choisie';
   el<HTMLInputElement>('#section-height').disabled = walkOrExterior || !sectionEnable.checked;
   const measureBtn = el<HTMLButtonElement>('#tool-measure');
-  measureBtn.hidden = viewer.mode === 'walk' || viewer.exteriorView;
-  el<HTMLButtonElement>('#tool-solar').hidden = viewer.mode === 'plan';
+  setHidden(measureBtn, viewer.mode === 'walk' || viewer.exteriorView);
+  setHidden(el<HTMLButtonElement>('#tool-solar'), viewer.mode === 'plan');
   const lightsBtn = el<HTMLButtonElement>('#tool-lights');
   lightsBtn.disabled = viewer.mode === 'plan';
   lightsBtn.title =
@@ -262,9 +265,9 @@ export function syncWalkStartOverlay() {
     viewer.viewSettled &&
     !app.onboarding.walkGuideSeen &&
     document.pointerLockElement !== viewer.canvas;
-  el('#walk-start').hidden = !show;
+  setHidden(el('#walk-start'), !show);
   if (show) {
-    el('#resume-walk').hidden = true;
+    setHidden(el('#resume-walk'), true);
     app.onboarding = { ...app.onboarding, walkGuideSeen: true };
     saveOnboarding(app.onboarding);
   }
@@ -280,17 +283,17 @@ export function syncViewChrome() {
     b.setAttribute('aria-pressed', String(b.dataset.view === next));
   });
   // Companion mode options sit beside the view switcher, hidden in Visite.
-  el('#overview-style-switch').hidden = next !== 'overview';
-  el('#plan-style-switch').hidden = next !== 'plan';
+  setHidden(el('#overview-style-switch'), next !== 'overview');
+  setHidden(el('#plan-style-switch'), next !== 'plan');
   el('#viewport').classList.toggle('walking', next === 'walk');
   const title = modeTitle(next, number(Number(el<HTMLSelectElement>('#eye-height').value)));
   el('#view-eyebrow').textContent = title[0];
   el('#view-title').textContent = title[1];
   el('#view-subtitle').textContent = title[2];
   syncWalkStartOverlay();
-  el('#resume-walk').hidden = true;
-  el('#crosshair').hidden = next !== 'walk';
-  el('#scene-labels').hidden = next === 'walk' || !display.labels;
+  setHidden(el('#resume-walk'), true);
+  setHidden(el('#crosshair'), next !== 'walk');
+  setHidden(el('#scene-labels'), next === 'walk' || !display.labels);
   el('#control-hint').innerHTML = desktopHint(next, {
     mouseLeft: icon('mouse-left', 17),
     mouseRight: icon('mouse-right', 17),
@@ -308,11 +311,11 @@ export function syncViewChrome() {
   syncDisplayControls();
   app.measureBar.hide();
   const showDims = display.dimensions && next !== 'walk';
-  el('#width-label').hidden = !showDims;
-  el('#depth-label').hidden = !showDims;
-  el('#door-prompt').hidden = true;
-  el('#stair-prompt').hidden = true;
-  el('#furniture-edit-prompt').hidden = true;
+  setHidden(el('#width-label'), !showDims);
+  setHidden(el('#depth-label'), !showDims);
+  setHidden(el('#door-prompt'), true);
+  setHidden(el('#stair-prompt'), true);
+  setHidden(el('#furniture-edit-prompt'), true);
 }
 
 /** The section slider spans the displayed level's height; its value is the viewer's own. */

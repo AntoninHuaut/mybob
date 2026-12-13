@@ -1,23 +1,10 @@
 import { createScreenLines } from './screenLines';
 import { OVERALL_DIMENSION_COLOR, overallDimensionPolylines } from './dimensions';
 import {
-  CameraTransition,
   DEFAULT_TRANSITION_MS,
-  EXTERIOR_TOGGLE_MS,
-  MODE_TRANSITION_MS,
-  OVERVIEW_FOV,
-  PLAN_MODE_TRANSITION_MS,
   PLAN_TRANSITION_MS,
-  SLOW_PREPARE_OVERLAY_MS,
-  WALK_CROSSFADE_MS,
-  WALK_EXIT_TRANSITION_MS,
-  applyOrbitPose,
   captureOrbitPose,
-  planOverheadPose,
-  posesClose,
   prefersReducedMotion,
-  shortestAngleDelta,
-  type OrbitPose,
 } from './cameraTransition';
 import { smoothstep } from './surfaceMaps';
 import { refreshFixtureLights } from './fixtureLights';
@@ -26,7 +13,7 @@ import type { Layer } from '@babylonjs/core/Layers/layer';
 import { installCanonicalDefineOrder } from './canonicalDefines';
 import { installSunShadowSkip } from './sunShadowSkip';
 import { ArcRotateCamera } from '@babylonjs/core/Cameras/arcRotateCamera';
-import { Camera } from '@babylonjs/core/Cameras/camera';
+
 import { HouseOrbitPointersInput } from './orbitPointerInput';
 import { MeasureTool, type Measurement } from './measureTool';
 import type { UniversalCamera } from '@babylonjs/core/Cameras/universalCamera';
@@ -65,18 +52,9 @@ import {
   EYE_HEIGHT,
   walkEyeHeight,
 } from './walkCamera';
-import {
-  builtOutline,
-  exteriorOverview,
-  fitOverview,
-  fitPlan,
-  planFraming,
-  siteOverviewLevel,
-  type PlanReserve,
-} from './framing';
+import { builtOutline, fitOverview, siteOverviewLevel, type PlanReserve } from './framing';
 import { panOrbitWithKeys } from './orbitNavigation';
 import {
-  anySwinging,
   editableFurnitureId,
   HeldKeys,
   outsideVisit,
@@ -86,33 +64,15 @@ import {
   WalkAim,
 } from './frameMotion';
 import { buildPlanOpenings, type PlanOpenings } from './planOpenings';
-import { HeldFrame } from './heldFrame';
+import { ModeTransitionCoordinator } from './modeTransitionCoordinator';
+import { PlanViewController } from './planViewController';
+import { QualityController } from './qualityController';
 import { ShadowRefresh } from './shadowRefresh';
 import { furnitureRevision, furnitureObstaclesRevision } from '../furniture/layer';
-import {
-  RENDER_SETTLE_FRAMES,
-  RenderScheduler,
-  STATIC_SETTLE_FRAMES,
-  WAKE_EVENTS,
-  wakesScene,
-} from './renderScheduler';
-import {
-  isSoftwareRenderer,
-  nextPaint,
-  PreparationProgress,
-  viewKey,
-  ViewWarmth,
-  warmFrames,
-} from './shaderWarmup';
-import { RefreshRateEstimator } from './deviceProfile';
-import { pluginSummary, shaderLog } from './shaderLog';
-import {
-  MAX_PIXEL_RATIO,
-  upscaleCap,
-  ViewResolutions,
-  type Quality,
-  type QualityStart,
-} from './adaptiveResolution';
+import { WAKE_EVENTS, wakesScene } from './renderScheduler';
+import { isSoftwareRenderer, viewKey } from './shaderWarmup';
+import { shaderLog } from './shaderLog';
+import type { Quality, QualityStart } from './adaptiveResolution';
 import {
   AUTO_CUT_HEIGHT,
   buildWallCutaway,
@@ -130,17 +90,11 @@ import {
 import {
   cameraYaw,
   planHeading,
-  setPlanView,
   stopOrbit,
   usePlanCoordinates,
   yawFromDirection,
 } from './coordinates';
-import {
-  applyFixtureLights,
-  applyShadowTier,
-  createSceneLighting,
-  type SceneLighting,
-} from './sceneLighting';
+import { applyFixtureLights, createSceneLighting, type SceneLighting } from './sceneLighting';
 import { ViewEffects } from './viewEffects';
 import { buildWallPaint, pickSurfaceColor, pickWallFace } from './wallPaint';
 import type { OcclusionState } from './diagnostics';
@@ -297,14 +251,6 @@ export class HouseViewer {
   private shadowRefresh?: ShadowRefresh;
   private furnitureRevision = -1;
   private readonly aim = new WalkAim();
-  private readonly renderScheduler = new RenderScheduler();
-  private readonly signatureValues = new Float64Array(24);
-  private planUp?: number;
-  private planUpLevel?: Level;
-  private readonly refresh = new RefreshRateEstimator();
-  private readonly warmth = new ViewWarmth();
-  private preparing = false;
-  private heldFrame?: HeldFrame;
   /** How long the last `load` spent on each part of the scene, for the start-up report. */
   loadTimings?: { materialsMs: number; levelsMs: number; exteriorMs: number; totalMs: number };
   /**
@@ -323,32 +269,12 @@ export class HouseViewer {
   onPreparingProgress?: (fraction: number) => void;
   /** Fires once an animated or prepared view switch has settled cleanly on screen. */
   onViewSettled?: () => void;
-  private readonly resolutions = new ViewResolutions(
-    upscaleCap(window.screen?.width ?? 0, window.screen?.height ?? 0, window.devicePixelRatio || 1),
-  );
-  /** The current view's dynamic resolution (`ViewResolutions`). */
-  private get adaptiveResolution() {
-    return this.resolutions.for(this.currentViewKey());
-  }
-  /** Hardware scaling at full resolution: the screen's pixel ratio, capped (`MAX_PIXEL_RATIO`). */
-  private readonly baseScaling = 1 / Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO);
-  private renderScale = 1;
-  private reportedTier = 0;
-  /** The tier and view `applyEffectTier` last applied: a lower tier gives effects back. */
-  private appliedTier = 0;
-  private appliedView = '';
-  private lastRenderAt?: number;
-  /** Open `holdRendering` calls: every image is drawn while one is held. */
-  private renderingHolds = 0;
-  /** Open `freezeQuality` calls: the resolution and effect tier stay as they are. */
-  private qualityFreezes = 0;
   /** Any input anywhere in the page may change what the scene shows. */
   private wake = (event?: Event) => {
     // A locked pointer turns the walk camera, which Babylon applies only while rendering:
     // its signature cannot change before an image is drawn, so the move itself must wake.
     const hover = this.measureMode || document.pointerLockElement === this.canvas;
-    if (!event || wakesScene(event, this.canvas, hover))
-      this.renderScheduler.request(this.settleFrames());
+    if (!event || wakesScene(event, this.canvas, hover)) this.quality?.requestRender();
   };
   private sectionHeight?: number;
   private planOpenings?: PlanOpenings;
@@ -363,69 +289,141 @@ export class HouseViewer {
   private dimensionOn = false;
   private paused = false;
   private capturing = false;
-  private planZoom = 1;
-  /** What an open edit bar covers; the default Plan framing avoids it. */
-  private planReserve?: PlanReserve;
-  /** The target of the last default Plan framing, to tell it from a view the visitor moved. */
-  private planDefaultTarget?: Vector3;
   private resizeObserver: ResizeObserver;
   private pointerLockError = () => this.onPointerLockError?.();
   private captureRetry: number | undefined;
   private orbitTour: { from: number; to: number; start: number; duration: number } | undefined;
-  private cameraTransition = new CameraTransition();
   private hasRenderedFrame = false;
-  private modeSwitchHold?: (fadeMs?: number, onFaded?: () => void) => void;
-  private pendingModeTransition?: () => number;
-  private modeDissolveActive = false;
-  private modeSwitchToken = 0;
-  private prepareOverlayTimer?: ReturnType<typeof setTimeout>;
+  private _transitions?: ModeTransitionCoordinator;
+  private _planViewCtrl?: PlanViewController;
+  private _quality?: QualityController;
+  private renderScheduler?: { cameraMoved: boolean };
+
+  private get cameraTransition() {
+    return this.transitions.cameraTransition;
+  }
+
+  private get quality(): QualityController {
+    return (this._quality ??= new QualityController({
+      canvas: this.canvas,
+      engine: this.engine,
+      getScene: () => this.scene,
+      getOrbit: () => this.orbit,
+      getWalk: () => this.walk,
+      getMode: () => this.mode,
+      getLevel: () => this.level,
+      getViewEffects: () => this.viewEffects,
+      getShadow: () => this.shadow,
+      getShadowRefresh: () => this.shadowRefresh,
+      getHouse: () => this.house,
+      getExterior: () => this.exterior,
+      getImmersive: () => this.immersive,
+      getKeys: () => this.keys,
+      getHasOrbitTour: () => this.orbitTour !== undefined,
+      getCameraTransitionActive: () => Boolean(this._transitions?.cameraTransition.active),
+      getIsPreparing: () => Boolean(this._transitions?.isPreparing),
+      getIsCapturing: () => this.capturing,
+      getHasHeldFrame: () => Boolean(this._transitions?.hasHeldFrame),
+      currentViewKey: () => this.currentViewKey(),
+      requestRender: () => this.requestRender(),
+      rebuildWalkPipelines: () => this.rebuildWalkPipelines(),
+      updateOrbitBloom: () => this.updateOrbitBloom(),
+      notifyAmbienceChange: () => this.notifyAmbienceChange(),
+      onQualityChange: (view, start) => this.onQualityChange?.(view, start),
+      finishCameraTransition: () => this.finishCameraTransition(),
+      fitOverview: () => this.fitOverview(),
+      framePlan: () => this.framePlan(),
+      planAtDefault: () => this.planAtDefault(),
+      setOrthoSize: () => this.setOrthoSize(),
+    }));
+  }
+
+  private get planViewCtrl(): PlanViewController {
+    return (this._planViewCtrl ??= new PlanViewController({
+      canvas: this.canvas,
+      getOrbit: () => this.orbit,
+      getLevel: () => this.level,
+      getMode: () => this.mode,
+      finishCameraTransition: () => this.finishCameraTransition(),
+      requestRender: () => this.requestRender(),
+      project: (point, height) => this.project(point, height),
+    }));
+  }
+
+  private get transitions(): ModeTransitionCoordinator {
+    return (this._transitions ??= new ModeTransitionCoordinator({
+      canvas: this.canvas,
+      engine: this.engine,
+      hardwareRenderer: this.hardwareRenderer,
+      getScene: () => this.scene,
+      getOrbit: () => this.orbit,
+      getWalk: () => this.walk,
+      getLevel: () => this.level,
+      getSite: () => this.site,
+      getMode: () => this.mode,
+      setModeState: (mode, exteriorView) => {
+        this.currentMode = mode;
+        this.currentExteriorView = exteriorView;
+      },
+      getExteriorView: () => this.exteriorView,
+      getPlanColors: () => this.currentPlanColors,
+      getExterior: () => this.exterior,
+      getExteriorFrame: () => this.exteriorFrame,
+      getExteriorSubject: () => this.exteriorSubject,
+      getParcelInView: () => this.parcelInView,
+      getHouse: () => this.house,
+      getDimensions: () => this.dimensions,
+      getDimensionOn: () => this.dimensionOn,
+      getEyeHeight: () => this.eyeHeight,
+      getHasRenderedFrame: () => this.hasRenderedFrame,
+      getImmersive: () => this.immersive,
+      exitImmersive: () => {
+        void this.headset.exit();
+      },
+      getWallDisplay: () => this.wallDisplay,
+      getWallCutaway: () => this.wallCutaway,
+      getSectionHeight: () => this.sectionHeight,
+      getShadowRefresh: () => this.shadowRefresh,
+      getPlanReserve: () => this._planViewCtrl?.reserve,
+      currentViewKey: () => this.currentViewKey(),
+      aspectRatio: () => this.aspectRatio(),
+      requestRender: () => this.requestRender(),
+      clearKeys: () => this.clearKeys(),
+      cancelCaptureRetry: () => this.cancelCaptureRetry(),
+      cancelOrbitTour: () => this.cancelOrbitTour(),
+      updateRoofVisibility: () => this.updateRoofVisibility(),
+      updateOtherLevels: () => this.updateOtherLevels(),
+      updateSky: () => this.updateSky(),
+      setGoToMode: (enabled) => this.setGoToMode(enabled),
+      setMeasureMode: (enabled) => this.setMeasureMode(enabled),
+      framePlan: () => this.framePlan(),
+      fitOverview: () => this.fitOverview(),
+      updateLighting: () => this.updateLighting(),
+      updateInteriorAmbience: () => this.updateInteriorAmbience(),
+      updateOrbitBloom: () => this.updateOrbitBloom(),
+      updateSection: () => this.updateSection(),
+      updateCutaway: () => this.updateCutaway(),
+      canChangeMode: (mode) => this.canChangeMode?.(mode) !== false,
+      onViewChange: (mode) => this.onViewChange?.(mode),
+      onDestinationRejected: () => this.onDestinationRejected?.(),
+      onPreparing: (active, first) => this.onPreparing?.(active, first),
+      onPreparingProgress: (fraction) => this.onPreparingProgress?.(fraction),
+      onViewSettled: () => this.onViewSettled?.(),
+    }));
+  }
 
   get viewSettled(): boolean {
-    return (
-      !this.preparing &&
-      !this.cameraTransition?.active &&
-      !this.modeSwitchHold &&
-      !this.modeDissolveActive
-    );
+    return this.transitions?.viewSettled ?? true;
   }
 
   private dismissModeDissolve(notify = true) {
-    this.heldFrame?.clearFading();
-    if (!this.modeDissolveActive) return;
-    this.modeDissolveActive = false;
-    if (notify) this.onViewSettled?.();
-  }
-
-  /**
-   * Releases a hold held across a view switch: one render of the finished scene under the
-   * held picture, then either a crossfade that keeps the dissolve alive until the new view
-   * has fully replaced it, or an immediate release. A stale token leaves the dissolve alone.
-   */
-  private settleModeHold(
-    releaseHold: (fadeMs?: number, onFaded?: () => void) => void,
-    token: number,
-    crossfadeMs: number,
-  ) {
-    if (this.engine.getRenderWidth() > 0 && this.engine.getRenderHeight() > 0) {
-      this.scene.render();
-    }
-    if (crossfadeMs > 0 && !this.cameraTransition?.active) {
-      this.modeDissolveActive = true;
-      releaseHold(crossfadeMs, () => {
-        if (this.modeSwitchToken !== token) return;
-        this.modeDissolveActive = false;
-        this.onViewSettled?.();
-      });
-    } else {
-      releaseHold(crossfadeMs);
-      if (!this.cameraTransition?.active) this.onViewSettled?.();
-    }
+    this.transitions?.dismissModeDissolve(notify);
   }
 
   /** The press under way began with the mouse already captured: its click may take a stair. */
   private pressCaptured = false;
   private orbitPointerDown = (event: PointerEvent) => {
-    const hadWalkDissolve = this.mode === 'walk' && this.modeDissolveActive;
+    const hadWalkDissolve = this.mode === 'walk' && Boolean(this.transitions?.isModeDissolveActive);
     this.cancelOrbitTour();
     this.dismissModeDissolve();
     this.cancelCameraTransition();
@@ -454,11 +452,13 @@ export class HouseViewer {
     installCanonicalDefineOrder();
     installSunShadowSkip();
     this.engine = engine;
-    this.engine.setHardwareScalingLevel(this.baseScaling);
     shaderLog.attach(engine);
     this.hardwareRenderer = !isSoftwareRenderer(
       (engine as { getGlInfo?(): { renderer?: string } }).getGlInfo?.().renderer,
     );
+    void this.quality;
+    void this.planViewCtrl;
+    void this.transitions;
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(canvas.parentElement!);
     window.addEventListener('keydown', this.keydown);
@@ -484,60 +484,35 @@ export class HouseViewer {
       // A view whose shaders are not linked yet is prepared behind the host's overlay
       // instead of freezing the page for seconds while it draws.
       if (
-        this.preparing ||
-        (this.hardwareRenderer && !this.immersive && this.warmth.isCold(this.currentViewKey()))
+        this.transitions.isPreparing ||
+        (this.hardwareRenderer && !this.immersive && this.transitions.isCold(this.currentViewKey()))
       ) {
-        if (!this.preparing) void this.prepareView();
-        this.lastRenderAt = undefined;
+        if (!this.transitions.isPreparing) void this.transitions.prepareView();
+        this.quality.clearLastRenderAt();
         return;
       }
       const now = performance.now();
       // A headset shows the last image again on a skipped frame, which judders:
       // in a session every frame is drawn, at the resolution the headset chose.
-      const render =
-        !!this.immersive ||
-        this.renderingHolds > 0 ||
-        !!this.heldFrame?.active ||
-        this.renderScheduler.shouldRender(
-          now,
-          this.cameraSignature(),
-          () => this.busy(),
-          !this.viewEffects?.temporalActive,
-          this.settleFrames(),
-        );
+      const render = this.quality.shouldRender(now);
       // A profile forces images the user did not ask for: they are not the machine's
       // cadence, and a scale taken for them would be kept for the session.
-      if (!this.immersive) this.applyRenderScale(now, render && this.renderingHolds === 0);
+      this.quality.stepAdaptiveScale(now, render);
       if (render) {
         this.scene.render();
         this.hasRenderedFrame = true;
         this.updateOrbitBloom();
         // Same task as the image: the held picture goes in the paint that shows this one.
-        if (this.heldFrame?.active) this.heldFrame.drawn(this.engine.areAllEffectsReady());
+        this.transitions.drawnHeldFrame(this.engine.areAllEffectsReady());
       }
-      this.refresh.tick(now, render);
-      this.lastRenderAt = render ? now : undefined;
+      this.quality.recordFrame(now, render);
     });
-  }
-
-  private clearModeSwitchTransitionState() {
-    if (this.prepareOverlayTimer !== undefined) {
-      clearTimeout(this.prepareOverlayTimer);
-      this.prepareOverlayTimer = undefined;
-    }
-    this.pendingModeTransition = undefined;
-    this.modeDissolveActive = false;
-    const releaseHold = this.modeSwitchHold;
-    this.modeSwitchHold = undefined;
-    releaseHold?.(0);
-    this.heldFrame?.clearFading();
   }
 
   /** Release scene-owned resources before replacing the scene or disposing the viewer. */
   private releaseScene() {
     this.hasRenderedFrame = false;
-    this.cameraTransition?.cancel(false);
-    this.clearModeSwitchTransitionState();
+    this.transitions?.cancelSceneTransitions();
     // The session belongs to the scene about to be disposed.
     this.headset?.dispose();
     this.wallCutaway?.dispose();
@@ -566,11 +541,10 @@ export class HouseViewer {
   load(project: HouseProject, levelId?: string) {
     const loadStarted = performance.now();
     // Optional: scene tests build a viewer from its prototype, without the constructor.
-    this.warmth?.reset();
+    this.transitions?.resetWarmth();
     this.requestRender();
     this.cancelOrbitTour();
-    this.clearModeSwitchTransitionState();
-    this.cameraTransition?.cancel(false);
+    this.transitions?.cancelSceneTransitions();
     this.releaseScene();
     this.level = project.levels.find((l) => l.id === levelId) ?? project.levels[0];
     this.site = project.site;
@@ -815,7 +789,11 @@ export class HouseViewer {
     scene.onBeforeAnimationsObservable.add(() => this.beforeFrame());
     // Update the cutaway after Babylon's camera.update() advances orbit position without pre-syncing _cache.
     scene.onBeforeRenderObservable.add(() => {
-      if (this.cameraTransition?.active && this.mode === 'overview' && !this.exteriorView) {
+      if (
+        this.transitions?.cameraTransition.active &&
+        this.mode === 'overview' &&
+        !this.exteriorView
+      ) {
         this.updateCutaway();
       }
     });
@@ -852,501 +830,11 @@ export class HouseViewer {
   }
 
   setMode(mode: ViewMode, exterior = false, destination?: Point2): boolean {
-    if (!this.scene || this.canChangeMode?.(mode) === false) return false;
-    if (this.immersive && mode === 'walk') return true;
-    const switchToken = ++this.modeSwitchToken;
-    const previousMode = this.currentMode;
-    const previousExterior = this.currentExteriorView;
-    const nextExterior = exterior && mode === 'overview';
-    const stayingInOverview = previousMode === 'overview' && mode === 'overview';
-    const togglingExterior = stayingInOverview && previousExterior !== nextExterior;
-    const previousCameraIsWalk = this.scene.activeCamera === this.walk;
-    const previousOrbit = this.orbit ? captureOrbitPose(this.orbit) : undefined;
-    let previousWalk:
-      | {
-          position: [number, number, number];
-          forward: [number, number, number];
-          fov: number;
-        }
-      | undefined;
-    if (previousCameraIsWalk && this.walk) {
-      this.walk.computeWorldMatrix();
-      const fwd = this.walk.getDirection(Vector3.Forward(this.scene.useRightHandedSystem));
-      previousWalk = {
-        position: [this.walk.position.x, this.walk.position.y, this.walk.position.z],
-        forward: [fwd.x, fwd.y, fwd.z],
-        fov: this.walk.fov,
-      };
-    }
-    let walkDestination: Point2 | undefined;
-    if (mode === 'walk') {
-      const current: Point2 = [this.walk.position.x, this.walk.position.z];
-      // Coming back from the plan while standing on the parcel keeps that spot:
-      // the visit is not only an interior viewpoint any more.
-      const point =
-        destination !== undefined
-          ? isSceneVisitDestination(this.scene, this.level, destination)
-            ? destination
-            : undefined
-          : (findVisitDestination(this.scene, this.level, current) ??
-            (isParcelDestination(this.level, this.site, current) ? current : undefined));
-      if (!point) {
-        this.onDestinationRejected?.();
-        return false;
-      }
-      walkDestination = point;
-    }
-    this.requestRender();
-    this.pendingModeTransition = undefined;
-    this.modeDissolveActive = false;
-    if (this.prepareOverlayTimer !== undefined) {
-      clearTimeout(this.prepareOverlayTimer);
-      this.prepareOverlayTimer = undefined;
-    }
-    this.cancelOrbitTour();
-    this.cameraTransition?.cancel(false);
-    const outgoingWarm = !(
-      this.hardwareRenderer &&
-      !this.immersive &&
-      this.warmth?.isCold(this.currentViewKey())
-    );
-    const nextKey = viewKey(mode, exterior && mode === 'overview');
-    const willPrepare = Boolean(
-      this.hardwareRenderer && !this.immersive && this.warmth?.isCold(nextKey),
-    );
-    const animated = Boolean(this.hasRenderedFrame && !this.immersive && !prefersReducedMotion());
-    if (
-      (willPrepare || animated) &&
-      this.hasRenderedFrame &&
-      outgoingWarm &&
-      !this.heldFrame?.active &&
-      !this.modeSwitchHold
-    ) {
-      this.modeSwitchHold = this.holdImage(() => {
-        this.modeSwitchHold = undefined;
-      });
-    } else if (!willPrepare && !animated) {
-      if (this.modeSwitchHold) {
-        const release = this.modeSwitchHold;
-        this.modeSwitchHold = undefined;
-        release(0);
-      } else {
-        this.heldFrame?.clearFading();
-      }
-    }
-    if (walkDestination) {
-      this.walk.position.set(
-        walkDestination[0],
-        groundElevationAt(this.level, this.site, walkDestination) + this.eyeHeight,
-        walkDestination[1],
-      );
-    }
-    if (this.immersive) {
-      // The session ends asynchronously; `leaveImmersive` then restores this mode's camera.
-      void this.headset.exit();
-    }
-    this.clearKeys();
-    this.cancelCaptureRetry();
-    stopOrbit(this.orbit);
-    // Only leaving the visit frees the mouse: a stair re-enters it, still captured.
-    if (mode !== 'walk' && document.pointerLockElement === this.canvas) document.exitPointerLock();
-    this.orbit.detachControl();
-    this.walk.detachControl();
-    this.currentMode = mode;
-    this.currentExteriorView = exterior && mode === 'overview';
-    this.exterior?.root.setEnabled(mode !== 'plan');
-    this.updateRoofVisibility();
-    this.updateOtherLevels();
-    this.updateSky();
-    this.setGoToMode(false);
-    this.setMeasureMode(false);
-    if (mode === 'walk') {
-      this.scene.activeCamera = this.walk;
-      this.walk.attachControl(this.canvas, true);
-    } else {
-      this.scene.activeCamera = this.orbit;
-      this.orbit.attachControl(this.canvas, true);
-      this.orbit.mode = mode === 'plan' ? Camera.ORTHOGRAPHIC_CAMERA : Camera.PERSPECTIVE_CAMERA;
-      if (mode === 'plan') {
-        this.framePlan();
-      } else {
-        this.orbit.lowerAlphaLimit = this.orbit.upperAlphaLimit = null;
-        this.orbit.lowerRadiusLimit = 2;
-        this.orbit.lowerBetaLimit = 0.03;
-        this.orbit.upperBetaLimit = Math.PI * 0.48;
-        if (stayingInOverview) {
-          this.orbit.beta = Math.min(Math.PI * 0.48, Math.max(0.03, this.orbit.beta));
-        } else {
-          this.orbit.beta = 0.66;
-          this.orbit.alpha = Math.PI * 0.66;
-        }
-        this.fitOverview();
-      }
-    }
-    // The ambience is the only part of a mode change that can fail on a given
-    // backend. It must not take the rest with it: the section plane, the cutaways
-    // and the chrome all depend on this method reaching its end.
-    try {
-      this.updateLighting();
-      this.updateInteriorAmbience();
-      this.updateOrbitBloom();
-    } catch (error) {
-      console.info(
-        `[visite] ambiance indisponible : ${error instanceof Error ? error.message : String(error)}`,
-      );
-    }
-    this.dimensions.forEach((mesh) => mesh.setEnabled(this.dimensionOn && mode !== 'walk'));
-    this.house?.setPlanStyle?.(mode === 'plan' && !this.currentPlanColors);
-    this.updateSection();
-    this.updateCutaway();
-    if (this.exteriorView && this.exteriorFrame && !stayingInOverview) {
-      exteriorOverview(
-        this.orbit,
-        this.exteriorFrame,
-        this.exteriorSubject,
-        this.parcelInView,
-        this.canvas.clientWidth,
-        this.canvas.clientHeight,
-      );
-    }
-    // Notify the host before capturing destination framing so Plan edit bars update planReserve first.
-    this.onViewChange?.(mode);
-    const shouldAnimate = Boolean(animated && !(mode === 'plan' && this.planReserve));
-    const targetUpperRadius = this.orbit.upperRadiusLimit;
-    let runModeTransition: (() => number) | undefined;
-    if (shouldAnimate) {
-      if (mode === 'walk') {
-        // Visite uses a clean eye-level dissolve without plunging through walls or ceilings.
-        runModeTransition = () => WALK_CROSSFADE_MS;
-      } else {
-        const destPose: OrbitPose = captureOrbitPose(this.orbit);
-        let fromPose: OrbitPose | undefined;
-        let duration = MODE_TRANSITION_MS;
-        if (previousCameraIsWalk && previousWalk) {
-          const destForWalk =
-            mode === 'plan'
-              ? planOverheadPose(
-                  destPose.target,
-                  destPose.orthoHalfHeight ?? 8,
-                  OVERVIEW_FOV,
-                  destPose.alpha,
-                  0.02,
-                )
-              : destPose;
-          const walkYaw = Math.atan2(-previousWalk.forward[2], -previousWalk.forward[0]);
-          const yawOffset = Math.max(
-            -0.35,
-            Math.min(0.35, shortestAngleDelta(destForWalk.alpha, walkYaw)),
-          );
-          fromPose = {
-            alpha: destForWalk.alpha + yawOffset,
-            beta: Math.min(Math.PI * 0.46, destForWalk.beta + 0.1),
-            radius: Math.max(2, destForWalk.radius * 0.84),
-            target: [
-              previousWalk.position[0] * 0.35 + destForWalk.target[0] * 0.65,
-              destForWalk.target[1],
-              previousWalk.position[2] * 0.35 + destForWalk.target[2] * 0.65,
-            ],
-            fov: OVERVIEW_FOV,
-          };
-          duration = WALK_EXIT_TRANSITION_MS;
-        } else if (previousOrbit?.orthoHalfHeight !== undefined && mode === 'plan') {
-          fromPose = previousOrbit;
-          duration = PLAN_TRANSITION_MS;
-        } else if (previousOrbit?.orthoHalfHeight !== undefined) {
-          fromPose = planOverheadPose(
-            previousOrbit.target,
-            previousOrbit.orthoHalfHeight,
-            OVERVIEW_FOV,
-            previousOrbit.alpha,
-            0.06,
-          );
-          duration = PLAN_MODE_TRANSITION_MS;
-        } else if (previousOrbit) {
-          fromPose = {
-            ...previousOrbit,
-            orthoHalfHeight: undefined,
-            fov: OVERVIEW_FOV,
-          };
-          duration =
-            mode === 'plan'
-              ? PLAN_MODE_TRANSITION_MS
-              : togglingExterior
-                ? EXTERIOR_TOGGLE_MS
-                : MODE_TRANSITION_MS;
-        }
-        if (fromPose) {
-          if (mode === 'overview') {
-            const targetPose: OrbitPose = {
-              ...destPose,
-              orthoHalfHeight: undefined,
-              fov: OVERVIEW_FOV,
-            };
-            const restoreOverviewLimits = () => {
-              if (!this.orbit || this.modeSwitchToken !== switchToken) return;
-              this.orbit.fov = OVERVIEW_FOV;
-              this.orbit.lowerRadiusLimit = 2;
-              this.orbit.upperRadiusLimit = targetUpperRadius;
-              this.orbit.lowerBetaLimit = 0.03;
-              this.orbit.upperBetaLimit = Math.PI * 0.48;
-              this.orbit.resetViewHistory?.();
-              if (this.mode === 'overview' && !this.exteriorView) this.updateCutaway();
-              this.requestRender();
-              this.onViewSettled?.();
-            };
-            runModeTransition = () => {
-              if (!this.orbit) return 0;
-              this.orbit.lowerRadiusLimit = 0.2;
-              this.orbit.lowerBetaLimit = 0.001;
-              this.orbit.upperBetaLimit = Math.PI * 0.72;
-              this.orbit.upperRadiusLimit = Math.max(
-                targetUpperRadius ?? 60,
-                fromPose.radius * 1.1,
-                targetPose.radius * 1.1,
-              );
-              this.cameraTransition?.start(this.orbit, fromPose, targetPose, this.aspectRatio(), {
-                duration,
-                easing: 'inOut',
-                reducedMotion: false,
-                immersive: false,
-                onComplete: restoreOverviewLimits,
-                onCancel: restoreOverviewLimits,
-              });
-              if (this.mode === 'overview' && !this.exteriorView) this.updateCutaway();
-              return 0;
-            };
-          } else if (mode === 'plan') {
-            const finalPlanPose = destPose;
-            const stayOrtho = !previousCameraIsWalk && previousOrbit?.orthoHalfHeight !== undefined;
-            const overheadPose = stayOrtho
-              ? finalPlanPose
-              : planOverheadPose(
-                  finalPlanPose.target,
-                  finalPlanPose.orthoHalfHeight ?? 8,
-                  OVERVIEW_FOV,
-                  finalPlanPose.alpha,
-                  0.02,
-                );
-            const finalizePlan = () => {
-              if (!this.orbit || this.modeSwitchToken !== switchToken) return;
-              this.orbit.mode = Camera.ORTHOGRAPHIC_CAMERA;
-              this.orbit.fov = OVERVIEW_FOV;
-              this.orbit.lowerRadiusLimit = 2;
-              this.orbit.upperRadiusLimit = targetUpperRadius;
-              this.orbit.lowerAlphaLimit = this.orbit.upperAlphaLimit = finalPlanPose.alpha;
-              this.orbit.lowerBetaLimit = this.orbit.upperBetaLimit = 0.001;
-              applyOrbitPose(this.orbit, finalPlanPose, this.aspectRatio());
-              this.orbit.getViewMatrix(true);
-              this.orbit.getProjectionMatrix(true);
-              this.requestRender();
-              this.onViewSettled?.();
-            };
-            runModeTransition = () => {
-              if (!this.orbit) return 0;
-              if (stayOrtho) {
-                if (posesClose(fromPose, finalPlanPose)) return 0;
-                this.cameraTransition?.start(
-                  this.orbit,
-                  fromPose,
-                  finalPlanPose,
-                  this.aspectRatio(),
-                  {
-                    duration,
-                    easing: 'inOut',
-                    reducedMotion: false,
-                    immersive: false,
-                    onComplete: finalizePlan,
-                    onCancel: finalizePlan,
-                  },
-                );
-                return 0;
-              }
-              this.orbit.mode = Camera.PERSPECTIVE_CAMERA;
-              this.orbit.lowerAlphaLimit = this.orbit.upperAlphaLimit = null;
-              this.orbit.lowerBetaLimit = 0.001;
-              this.orbit.upperBetaLimit = Math.PI * 0.72;
-              this.orbit.lowerRadiusLimit = 0.2;
-              this.orbit.upperRadiusLimit = Math.max(
-                targetUpperRadius ?? 60,
-                fromPose.radius * 1.1,
-                overheadPose.radius * 1.1,
-              );
-              this.cameraTransition?.start(this.orbit, fromPose, overheadPose, this.aspectRatio(), {
-                duration,
-                easing: 'inOut',
-                reducedMotion: false,
-                immersive: false,
-                onComplete: finalizePlan,
-                onCancel: finalizePlan,
-              });
-              return 0;
-            };
-          }
-        }
-      }
-    }
-    if (!shouldAnimate && !willPrepare && this.modeSwitchHold) {
-      const release = this.modeSwitchHold;
-      this.modeSwitchHold = undefined;
-      release(0);
-    }
-    if (willPrepare || this.preparing) {
-      this.pendingModeTransition = runModeTransition;
-    } else {
-      const crossfadeMs = runModeTransition ? runModeTransition() : 0;
-      const releaseHold = this.modeSwitchHold;
-      this.modeSwitchHold = undefined;
-      if (releaseHold) {
-        this.settleModeHold(releaseHold, switchToken, crossfadeMs);
-      } else if (!this.cameraTransition?.active) {
-        this.onViewSettled?.();
-      }
-    }
-    return true;
+    return this.transitions.setMode(mode, exterior, destination);
   }
 
   private currentViewKey(): string {
     return viewKey(this.mode, this.exteriorView);
-  }
-
-  private async prepareView() {
-    const scene = this.scene;
-    const key = this.currentViewKey();
-    const first = this.warmth.untouched;
-    const preparedToken = this.modeSwitchToken;
-    this.preparing = true;
-    shaderLog.markView(key, 'start', pluginSummary(scene.materials));
-    const progress = new PreparationProgress();
-    if (this.prepareOverlayTimer !== undefined) {
-      clearTimeout(this.prepareOverlayTimer);
-      this.prepareOverlayTimer = undefined;
-    }
-    this.onPreparingProgress?.(0);
-    // Start-up prepares immediately behind the full-screen veil (unless an external rebuild
-    // already holds the picture); later cold view switches hold the prior frame silently first
-    // and only reveal the loading spinner if shader linking runs longer than SLOW_PREPARE_OVERLAY_MS.
-    if (first) {
-      if (!this.heldFrame?.active) this.onPreparing?.(true, true);
-    } else if (!this.heldFrame?.active || this.modeSwitchHold) {
-      this.prepareOverlayTimer = setTimeout(() => {
-        this.prepareOverlayTimer = undefined;
-        if (this.preparing && scene === this.scene && !scene.isDisposed) {
-          this.onPreparing?.(true, false);
-        }
-      }, SLOW_PREPARE_OVERLAY_MS);
-    }
-    // Programs that existed before this preparation are not its work.
-    const effects = () =>
-      (this.engine as unknown as { _compiledEffects?: Record<string, { isReady(): boolean }> })
-        ._compiledEffects ?? {};
-    const before = new Set(Object.keys(effects()));
-    try {
-      await nextPaint();
-      if (scene !== this.scene || scene.isDisposed || key !== this.currentViewKey()) return;
-      let image = 0;
-      // Keep the view's lighting while drawing both wall material variants and restoring its cut.
-      const variants: Array<WallDisplay | undefined> =
-        key === 'overview' &&
-        (this.wallDisplay ?? 'auto') === 'auto' &&
-        this.sectionHeight === undefined
-          ? ['full', 'low', undefined]
-          : [undefined];
-      let variant = 0;
-      const selectVariant = () => {
-        const mode = variants[variant];
-        if (mode) this.wallCutaway?.apply(mode, [this.orbit.position.x, this.orbit.position.z]);
-        else this.updateCutaway();
-        this.shadowRefresh?.invalidate();
-      };
-      // Ask for every state's programs at once: the driver links them side by side rather
-      // than one state after the other (#383).
-      for (variant = 1; variant < variants.length; variant++) {
-        selectVariant();
-        scene.render();
-      }
-      variant = 0;
-      selectVariant();
-      await warmFrames({
-        renderFrame: () => {
-          if (scene !== this.scene || scene.isDisposed) return;
-          scene.render();
-          this.updateOrbitBloom();
-          const fresh = Object.entries(effects()).filter(([key]) => !before.has(key));
-          this.onPreparingProgress?.(
-            progress.update(
-              variant,
-              variants.length,
-              fresh.filter(([, effect]) => effect.isReady()).length,
-              fresh.length,
-            ),
-          );
-          shaderLog.mark(
-            `  image ${++image} · effets ${shaderLog.effectCount} · prêts ${this.engine.areAllEffectsReady()} · ombre ${this.shadowRefresh?.settled ?? '-'} · attente ${scene.getWaitingItemsCount()} · actifs ${scene.getActiveMeshes().length}`,
-          );
-        },
-        // Not only the effects: a receiver relinks once the sun shadow map is ready,
-        // which only happens after its own settling frames.
-        effectsReady: () =>
-          scene !== this.scene ||
-          scene.isDisposed ||
-          (this.engine.areAllEffectsReady() &&
-            (this.shadowRefresh?.settled ?? true) &&
-            scene.getWaitingItemsCount() === 0),
-        nextVariant: () => {
-          if (
-            scene !== this.scene ||
-            scene.isDisposed ||
-            key !== this.currentViewKey() ||
-            ++variant >= variants.length
-          )
-            return false;
-          selectVariant();
-          return true;
-        },
-      });
-    } catch (error) {
-      console.info(
-        `[vue] préchauffage des shaders interrompu : ${error instanceof Error ? error.message : String(error)}`,
-      );
-    } finally {
-      if (this.prepareOverlayTimer !== undefined) {
-        clearTimeout(this.prepareOverlayTimer);
-        this.prepareOverlayTimer = undefined;
-      }
-      // A scene replaced meanwhile has released its effects: it stays cold.
-      if (scene === this.scene && !scene.isDisposed) {
-        this.updateCutaway();
-        if (key === this.currentViewKey()) this.warmth.markWarm(key);
-      }
-      shaderLog.markView(key, 'end', pluginSummary(scene.materials));
-      this.preparing = false;
-      this.requestRender();
-      this.onPreparingProgress?.(1);
-      this.onPreparing?.(false, first);
-      const nextCold = Boolean(
-        scene === this.scene &&
-        !scene.isDisposed &&
-        this.hardwareRenderer &&
-        !this.immersive &&
-        this.warmth.isCold(this.currentViewKey()),
-      );
-      if (nextCold) return;
-      const settleToken = this.modeSwitchToken;
-      if (this.modeSwitchHold) {
-        const releaseHold = this.modeSwitchHold;
-        this.modeSwitchHold = undefined;
-        const runPending = this.pendingModeTransition;
-        this.pendingModeTransition = undefined;
-        if (scene === this.scene && !scene.isDisposed) {
-          this.settleModeHold(releaseHold, settleToken, runPending ? runPending() : 0);
-        } else {
-          releaseHold(0);
-        }
-      } else if (!first || this.modeSwitchToken !== preparedToken) {
-        this.pendingModeTransition = undefined;
-        if (!this.cameraTransition?.active) this.onViewSettled?.();
-      }
-    }
   }
 
   /**
@@ -1354,23 +842,12 @@ export class HouseViewer {
    * complete; `done` then drops what was held over it. Returns the early release.
    */
   holdImage(done: () => void): (fadeMs?: number, onFaded?: () => void) => void {
-    if (this.engine.getRenderWidth() > 0 && this.engine.getRenderHeight() > 0) {
-      this.scene.render();
-    }
-    this.heldFrame ??= new HeldFrame(this.canvas);
-    return this.heldFrame.hold(done);
+    return this.transitions.holdImage(done);
   }
 
   /** Resolves once the current view is drawn for real; gives up after `timeoutMs`. */
   async whenReady(timeoutMs = 20000): Promise<void> {
-    const end = performance.now() + timeoutMs;
-    while (
-      this.scene &&
-      this.hardwareRenderer &&
-      (this.preparing || this.warmth.isCold(this.currentViewKey())) &&
-      performance.now() < end
-    )
-      await new Promise((resolve) => setTimeout(resolve, 16));
+    return this.transitions.whenReady(timeoutMs);
   }
 
   captureMouse() {
@@ -1490,27 +967,20 @@ export class HouseViewer {
   }
 
   private stepCameraTransition() {
-    if (!this.orbit) return;
-    this.cameraTransition?.step(this.orbit, this.aspectRatio());
+    this.transitions?.stepCameraTransition();
   }
 
   private cancelCameraTransition() {
-    if (!this.cameraTransition?.active) return;
-    this.cameraTransition.cancel();
+    if (!this.cameraTransition.active) return;
+    this.transitions.cancelCameraTransition();
     this.orbit?.resetViewHistory?.();
-    if (this.mode === 'plan' && this.orbit?.orthoTop && this.level && this.canvas) {
-      const baseHalfHeight = planFraming(
-        this.level,
-        this.canvas.clientWidth,
-        this.canvas.clientHeight,
-        this.planReserve,
-      ).halfHeight;
-      if (baseHalfHeight > 0) this.planZoom = this.orbit.orthoTop / baseHalfHeight;
-    }
+    this.planViewCtrl?.syncZoomAfterTransition();
   }
 
   private finishCameraTransition() {
-    if (!this.orbit || !this.cameraTransition?.finish(this.orbit, this.aspectRatio())) return;
+    if (!this.orbit || !this.cameraTransition.finish(this.orbit, this.aspectRatio())) {
+      return;
+    }
     this.orbit.resetViewHistory?.();
     if (this.mode === 'overview' && !this.exteriorView) this.updateCutaway();
   }
@@ -1530,7 +1000,7 @@ export class HouseViewer {
   }
 
   reset() {
-    const transitioning = Boolean(this.cameraTransition?.active);
+    const transitioning = Boolean(this.transitions?.cameraTransition.active);
     this.cancelOrbitTour();
     this.dismissModeDissolve(false);
     const before =
@@ -1538,11 +1008,11 @@ export class HouseViewer {
       this.hasRenderedFrame &&
       !this.immersive &&
       this.mode !== 'walk' &&
-      !(this.mode === 'plan' && this.planReserve) &&
+      !(this.mode === 'plan' && this.planViewCtrl?.reserve) &&
       this.orbit
         ? captureOrbitPose(this.orbit)
         : undefined;
-    this.cameraTransition?.cancel(false);
+    this.transitions?.cameraTransition.cancel(false);
     stopOrbit(this.orbit);
     const destination = findVisitDestination(this.scene, this.level, this.level.spawn.position);
     if (!destination && this.mode === 'walk') {
@@ -1568,7 +1038,7 @@ export class HouseViewer {
       this.fitOverview();
     }
     if (before && this.orbit && (this.mode === 'plan' || this.mode === 'overview')) {
-      this.cameraTransition?.start(
+      this.transitions?.cameraTransition.start(
         this.orbit,
         before,
         captureOrbitPose(this.orbit),
@@ -1629,11 +1099,11 @@ export class HouseViewer {
       immersive.arrive(arrival, yaw);
       this.refreshDisplayedLevel();
     } else if (walked) {
-      if (!preloaded) this.warmth.reset();
+      if (!preloaded) this.transitions?.resetWarmth();
       this.refreshDisplayedLevel();
     } else {
       // A level never drawn is a new set of shaders: the walk is prepared again behind the overlay.
-      if (!preloaded) this.warmth.reset();
+      if (!preloaded) this.transitions?.resetWarmth();
       this.walk.rotation.set(0, yaw, 0);
       this.walk.cameraDirection.setAll(0);
       this.setMode('walk', false, arrival);
@@ -2112,46 +1582,45 @@ export class HouseViewer {
   captureCanvas(dimensions = false, background = true): HTMLCanvasElement {
     this.finishCameraTransition();
     // An image is exported at full resolution, whatever « Qualité » lowered on screen.
-    const lowered = this.renderScale < 1;
-    if (lowered) this.engine.setHardwareScalingLevel(this.baseScaling);
-    const output = document.createElement('canvas');
-    output.width = this.engine.getRenderWidth();
-    output.height = this.engine.getRenderHeight();
-    const context = output.getContext('2d');
-    if (!context) throw new Error('Export image indisponible dans ce navigateur.');
-    const changed = new Map<AbstractMesh, boolean>();
-    const set = (mesh: AbstractMesh, enabled: boolean) => {
-      changed.set(mesh, mesh.isEnabled(false));
-      mesh.setEnabled(enabled);
-    };
-    let skyWasEnabled = false;
-    try {
-      this.capturing = true;
-      // A transparent export leaves the sky out, as it leaves out the page behind it.
-      skyWasEnabled = this.sky?.isEnabled ?? false;
-      if (this.sky && !background) this.sky.isEnabled = false;
-      if (this.walkHorizon && !background) set(this.walkHorizon, false);
-      for (const mesh of this.dimensions) set(mesh, dimensions && this.mode !== 'walk');
-      if (!dimensions) for (const mesh of this.measureTool?.meshes ?? []) set(mesh, false);
-      for (const mesh of this.scene.meshes) {
-        if (mesh.metadata?.kind !== 'furniture-overlay') continue;
-        const dimension = !!mesh.metadata.label || mesh.name === 'furniture:dimension-label';
-        set(mesh, dimensions && dimension);
+    return this.quality.withFullResolution(() => {
+      const output = document.createElement('canvas');
+      output.width = this.engine.getRenderWidth();
+      output.height = this.engine.getRenderHeight();
+      const context = output.getContext('2d');
+      if (!context) throw new Error('Export image indisponible dans ce navigateur.');
+      const changed = new Map<AbstractMesh, boolean>();
+      const set = (mesh: AbstractMesh, enabled: boolean) => {
+        changed.set(mesh, mesh.isEnabled(false));
+        mesh.setEnabled(enabled);
+      };
+      let skyWasEnabled = false;
+      try {
+        this.capturing = true;
+        // A transparent export leaves the sky out, as it leaves out the page behind it.
+        skyWasEnabled = this.sky?.isEnabled ?? false;
+        if (this.sky && !background) this.sky.isEnabled = false;
+        if (this.walkHorizon && !background) set(this.walkHorizon, false);
+        for (const mesh of this.dimensions) set(mesh, dimensions && this.mode !== 'walk');
+        if (!dimensions) for (const mesh of this.measureTool?.meshes ?? []) set(mesh, false);
+        for (const mesh of this.scene.meshes) {
+          if (mesh.metadata?.kind !== 'furniture-overlay') continue;
+          const dimension = !!mesh.metadata.label || mesh.name === 'furniture:dimension-label';
+          set(mesh, dimensions && dimension);
+        }
+        // Freeze camera input and animations for this extra render: exporting is not navigation.
+        const render = () => this.scene.render(false, true);
+        if (this.viewEffects) this.viewEffects.renderCapture(render);
+        else render();
+        context.drawImage(this.canvas, 0, 0);
+        return output;
+      } finally {
+        for (const [mesh, enabled] of changed) if (!mesh.isDisposed()) mesh.setEnabled(enabled);
+        if (this.sky) this.sky.isEnabled = skyWasEnabled;
+        this.capturing = false;
+        this.scene.activeCamera?.resetViewHistory?.();
+        this.requestRender();
       }
-      // Freeze camera input and animations for this extra render: exporting is not navigation.
-      const render = () => this.scene.render(false, true);
-      if (this.viewEffects) this.viewEffects.renderCapture(render);
-      else render();
-      context.drawImage(this.canvas, 0, 0);
-      return output;
-    } finally {
-      for (const [mesh, enabled] of changed) if (!mesh.isDisposed()) mesh.setEnabled(enabled);
-      if (this.sky) this.sky.isEnabled = skyWasEnabled;
-      this.capturing = false;
-      if (lowered) this.engine.setHardwareScalingLevel(this.baseScaling / this.renderScale);
-      this.scene.activeCamera?.resetViewHistory?.();
-      this.requestRender();
-    }
+    });
   }
 
   private updateLighting() {
@@ -2312,45 +1781,17 @@ export class HouseViewer {
   }
 
   private setOrthoSize() {
-    fitPlan(
-      this.orbit,
-      this.level,
-      this.canvas.clientWidth,
-      this.canvas.clientHeight,
-      this.planZoom,
-      this.planReserve,
-    );
+    this.planViewCtrl.setOrthoSize();
   }
 
   /** The default Plan framing (and « Recentrer »): the level centred in the free area. */
   private framePlan() {
-    setPlanView(this.orbit, this.level);
-    const { target } = planFraming(
-      this.level,
-      this.canvas.clientWidth,
-      this.canvas.clientHeight,
-      this.planReserve,
-    );
-    this.orbit.setTarget(
-      new Vector3(target[0], this.level.elevation, target[1]),
-      false,
-      true,
-      true,
-    );
-    this.planDefaultTarget = this.orbit.target.clone();
-    this.planZoom = 1;
-    this.setOrthoSize();
-    this.orbit.getViewMatrix(true);
-    this.orbit.getProjectionMatrix(true);
+    this.planViewCtrl.framePlan();
   }
 
   /** True while the visitor has neither zoomed nor panned since the default framing. */
   private planAtDefault() {
-    return (
-      this.planZoom === 1 &&
-      !!this.planDefaultTarget &&
-      this.orbit.target.equalsWithEpsilon(this.planDefaultTarget, 1e-6)
-    );
+    return this.planViewCtrl.planAtDefault();
   }
 
   /**
@@ -2358,30 +1799,7 @@ export class HouseViewer {
    * once per change; a view the visitor zoomed or panned keeps its target and scale.
    */
   setPlanReserve(reserve: PlanReserve | undefined) {
-    const same = (a?: PlanReserve, b?: PlanReserve) =>
-      a === b ||
-      (!!a &&
-        !!b &&
-        (['top', 'right', 'bottom', 'left'] as const).every((side) => a[side] === b[side]));
-    if (same(reserve, this.planReserve)) return;
-    this.finishCameraTransition();
-    const atDefault = this.mode === 'plan' && this.planAtDefault();
-    this.planReserve = reserve;
-    if (this.mode !== 'plan') return;
-    if (atDefault) this.framePlan();
-    else {
-      // Keep the half height: the zoom is relative to the default framing, which just changed.
-      const halfHeight = this.orbit.orthoTop!;
-      this.planZoom = 1;
-      this.setOrthoSize();
-      this.planZoom = halfHeight / this.orbit.orthoTop!;
-      this.setOrthoSize();
-    }
-    this.requestRender();
-  }
-
-  private settleFrames(): number {
-    return this.viewEffects?.temporalActive ? RENDER_SETTLE_FRAMES : STATIC_SETTLE_FRAMES;
+    this.planViewCtrl.setPlanReserve(reserve);
   }
 
   /** Asks for images until the scene is still again; the loop skips them otherwise. */
@@ -2389,23 +1807,15 @@ export class HouseViewer {
     // Optional: scene tests build a viewer from its prototype, without the constructor.
     this.aim?.invalidate();
     // Optional: scene tests build a viewer from its prototype, without the constructor.
-    this.renderScheduler?.request(this.settleFrames());
+    this.quality?.requestRender();
   }
 
-  /** True while the loop only redraws once a second because nothing moves. */
   /**
    * Draws every image, still or not, until the returned function is called: what
    * `mybob.profile()` needs to measure the cost of an image of a still view.
    */
   holdRendering(): () => void {
-    this.renderingHolds++;
-    let released = false;
-    return () => {
-      if (released) return;
-      released = true;
-      this.renderingHolds--;
-      this.renderScheduler.request(this.settleFrames());
-    };
+    return this.quality.holdRendering();
   }
 
   /**
@@ -2413,65 +1823,11 @@ export class HouseViewer {
    * breakdown compares images that differ by one pass only (`passBreakdown.ts`).
    */
   freezeQuality(): () => void {
-    this.qualityFreezes++;
-    let released = false;
-    return () => {
-      if (released) return;
-      released = true;
-      this.qualityFreezes--;
-      // The frames drawn meanwhile measured a partial chain, not this view.
-      this.adaptiveResolution?.resume();
-    };
+    return this.quality.freezeQuality();
   }
 
   get renderingIdle(): boolean {
-    return this.renderScheduler?.idle ?? false;
-  }
-
-  /**
-   * Fewer pixels on a machine too slow for 40 fps in this view, at rest and in motion
-   * alike: a resize hitches, so it never follows the camera (`adaptiveResolution.ts`).
-   */
-  private applyRenderScale(now: number, render: boolean) {
-    if (this.qualityFreezes > 0) return;
-    // A late shader or texture is preparation work, not the machine's steady frame rate.
-    if (!this.engine.areAllEffectsReady() || this.scene.getWaitingItemsCount() > 0) {
-      this.adaptiveResolution.resume();
-      return;
-    }
-    const frameMs = render && this.lastRenderAt !== undefined ? now - this.lastRenderAt : undefined;
-    const scale = this.adaptiveResolution.update(frameMs, this.refresh?.hz);
-    const tier = this.currentEffectTier;
-    this.applyEffectTier();
-    const rescaled = scale !== this.renderScale;
-    if (rescaled || tier !== this.reportedTier) {
-      this.reportedTier = tier;
-      this.onQualityChange?.(this.currentViewKey(), { scale, tier });
-    }
-    if (!rescaled) return;
-    this.renderScale = scale;
-    this.engine.setHardwareScalingLevel(this.baseScaling / scale);
-    // The targets were resized: the image is drawn again and settled.
-    this.renderScheduler.request(this.settleFrames());
-  }
-
-  /**
-   * Lighter visit effects once the resolution is at its floor and the machine is still
-   * under 40 fps (`adaptiveResolution.ts`). Idempotent: also called as the pipelines are built.
-   */
-  private applyEffectTier() {
-    const tier = this.currentEffectTier;
-    const view = this.currentViewKey();
-    const givenBack = view === this.appliedView && tier < this.appliedTier;
-    this.appliedView = view;
-    this.appliedTier = tier;
-    let changed = this.viewEffects?.applyEffectTier(tier) ?? false;
-    // The visit's chain is rebuilt whole so its order holds; the orbit rebuilds on its next image.
-    if (givenBack && this.mode === 'walk') this.rebuildWalkPipelines();
-    // The plan shows no sun shadow: keeping the filtering of the view left avoids a relink.
-    if (this.shadow && this.mode !== 'plan' && applyShadowTier(this.shadow, tier)) changed = true;
-    this.notifyAmbienceChange();
-    if (changed) this.requestRender();
+    return this.quality?.renderingIdle ?? false;
   }
 
   /**
@@ -2479,13 +1835,12 @@ export class HouseViewer {
    * is the one way to go back down (a real tier is never lifted).
    */
   forceEffectTier(tier?: number): void {
-    this.resolutions.force(tier);
-    this.rebuildWalkPipelines();
+    this.quality.forceEffectTier(tier);
   }
 
   /** Effect tier in use on this machine (0 = full quality), for the diagnostic. */
   get currentEffectTier(): number {
-    return this.adaptiveResolution?.effectTier ?? 0;
+    return this.quality?.currentEffectTier ?? 0;
   }
 
   /** A view changed scale or tier: the host remembers it as the next session's start. */
@@ -2493,9 +1848,7 @@ export class HouseViewer {
 
   /** The window now sits on a screen with another cap (multi-screen): views start over. */
   setScreenCap(cap: number) {
-    if (!this.resolutions.setCap(cap)) return;
-    this.renderScale = Number.NaN;
-    this.requestRender();
+    this.quality.setScreenCap(cap);
   }
 
   /**
@@ -2503,112 +1856,21 @@ export class HouseViewer {
    * left them, or at `seed` (`qualitySeed`). Effects a lower tier removed are built again.
    */
   setQuality(quality: Quality, starts: Record<string, QualityStart>, seed?: QualityStart) {
-    this.resolutions.configure(quality, starts, seed);
-    this.renderScale = Number.NaN; // the next image applies the policy's scale
-    if (!this.scene) return;
-    this.applyEffectTier();
-    this.updateOrbitBloom();
+    this.quality.setQuality(quality, starts, seed);
   }
 
   /** Display refresh rate read while the view was still, for the diagnostic. */
   get refreshRate(): number | undefined {
-    return this.refresh.hz;
+    return this.quality?.refreshRate;
   }
 
   /** Render scale in use on this machine (1 = full resolution), for the diagnostic. */
   get currentRenderScale(): number {
-    return this.adaptiveResolution?.scale ?? 1;
-  }
-
-  /**
-   * Everything about the active camera that changes the image, written into one reused
-   * buffer: this runs on every display frame, drawn or not (`RenderScheduler` rounds it).
-   */
-  private cameraSignature(): Float64Array {
-    const values = this.signatureValues;
-    values.fill(0);
-    const camera = this.scene.activeCamera;
-    if (!camera) return values;
-    let index = 0;
-    const put = (value: number) => (values[index++] = value);
-    put(camera.position.x);
-    put(camera.position.y);
-    put(camera.position.z);
-    put(camera.fov);
-    put(camera.mode);
-    put(camera.orthoLeft ?? 0);
-    put(camera.orthoRight ?? 0);
-    put(camera.orthoTop ?? 0);
-    put(camera.orthoBottom ?? 0);
-    // The canvas size, not the render size: the adaptive resolution changes the
-    // latter, and must not read as a camera motion.
-    put(this.canvas.clientWidth);
-    put(this.canvas.clientHeight);
-    // The camera's kind, so an orbit and a walk signature never match through the zero padding.
-    if (camera === this.orbit) {
-      const o = this.orbit;
-      put(1);
-      put(o.alpha);
-      put(o.beta);
-      put(o.radius);
-      put(o.target.x);
-      put(o.target.y);
-      put(o.target.z);
-      // Inertia still to spend moves the camera on the next images.
-      put(o.inertialAlphaOffset);
-      put(o.inertialBetaOffset);
-      put(o.inertialRadiusOffset);
-      put(o.inertialPanningX);
-      put(o.inertialPanningY);
-    } else if (camera === this.walk) {
-      const w = this.walk;
-      put(2);
-      put(w.rotation.x);
-      put(w.rotation.y);
-      put(w.rotation.z);
-      put(w.cameraDirection.x);
-      put(w.cameraDirection.y);
-      put(w.cameraDirection.z);
-      put(w.cameraRotation.x);
-      put(w.cameraRotation.y);
-    }
-    return values;
-  }
-
-  /** Changes on screen that no event announces: held keys, swinging doors, compiling shaders. */
-  private busy(): boolean {
-    return (
-      this.keys.any ||
-      this.orbitTour !== undefined ||
-      Boolean(this.cameraTransition?.active) ||
-      this.capturing ||
-      anySwinging(this.house?.doors, this.exterior?.gates) ||
-      (this.shadowRefresh !== undefined && !this.shadowRefresh.settled) ||
-      !this.engine.areAllEffectsReady() ||
-      this.scene.getWaitingItemsCount() > 0
-    );
+    return this.quality?.currentRenderScale ?? 1;
   }
 
   private resize(render = true) {
-    this.finishCameraTransition();
-    this.requestRender();
-    this.engine.resize();
-    if (this.mode === 'plan' && this.level) {
-      if (this.planAtDefault()) this.framePlan();
-      else this.setOrthoSize();
-    } else if (this.mode === 'overview' && this.level && this.orbit) this.fitOverview();
-    if (
-      render &&
-      this.scene?.activeCamera &&
-      this.engine.getRenderWidth() > 0 &&
-      this.engine.getRenderHeight() > 0 &&
-      !this.preparing &&
-      !this.immersive &&
-      !this.capturing &&
-      !this.heldFrame?.active
-    ) {
-      this.scene.render();
-    }
+    this.quality.resize(render);
   }
 
   private beforeFrame() {
@@ -2631,8 +1893,13 @@ export class HouseViewer {
     }
     // Prototype-based scene tests have no scheduler; treat their explicit frames
     // as fresh observations rather than reusing an untracked camera signature.
-    const cameraMoved = this.renderScheduler?.cameraMoved ?? true;
-    if (cameraMoved && !this.preparing && this.mode === 'overview' && !this.exteriorView)
+    const cameraMoved = this.renderScheduler?.cameraMoved ?? this._quality?.cameraMoved ?? true;
+    if (
+      cameraMoved &&
+      !this.transitions?.isPreparing &&
+      this.mode === 'overview' &&
+      !this.exteriorView
+    )
       this.updateCutaway();
     const dt = Math.min(this.engine.getDeltaTime() / 1000, 0.045);
     // Match the collision displacement to frame time, including the garage step.
@@ -2722,14 +1989,7 @@ export class HouseViewer {
   }
   /** The plan's north on screen, measured again only when the camera or the level changed. */
   private planUpDegrees(cameraMoved: boolean) {
-    if (cameraMoved || this.planUp === undefined || this.planUpLevel !== this.level) {
-      const center = bounds(this.level.outline).center;
-      const origin = this.project(center),
-        up = this.project([center[0], center[1] - 1]);
-      this.planUp = (Math.atan2(up.x - origin.x, origin.y - up.y) * 180) / Math.PI;
-      this.planUpLevel = this.level;
-    }
-    return this.planUp;
+    return this.planViewCtrl.planUpDegrees(cameraMoved);
   }
   private keyup = (event: KeyboardEvent) => {
     this.keys.release(event.code);
@@ -2737,8 +1997,7 @@ export class HouseViewer {
   };
   /** Leaving or returning to the page: the next images say nothing about the machine. */
   private pauseMeasure = () => {
-    this.resolutions.resume();
-    this.lastRenderAt = undefined;
+    this.quality.pauseMeasure();
   };
   private clearKeys = () => {
     this.keys.clear();
@@ -2754,26 +2013,15 @@ export class HouseViewer {
 
   /** The Plan framing, so that a plan edit, which reloads the project, does not reframe it. */
   planView(): PlanView | undefined {
-    if (this.mode !== 'plan') return;
-    const { x, y, z } = this.orbit.target;
-    return { target: [x, y, z], halfHeight: this.orbit.orthoTop ?? 0 };
+    return this.planViewCtrl.planView();
   }
 
   restorePlanView(view: PlanView) {
-    if (this.mode !== 'plan' || !(view.halfHeight > 0)) return;
-    this.orbit.setTarget(new Vector3(...view.target), false, true, true);
-    // The zoom is relative to the outline's own framing, which the edit may have changed.
-    this.planZoom = 1;
-    this.setOrthoSize();
-    this.planZoom = view.halfHeight / this.orbit.orthoTop!;
-    this.setOrthoSize();
-    this.requestRender();
+    this.planViewCtrl.restorePlanView(view);
   }
 
   private zoomPlan(factor: number) {
-    if (this.mode !== 'plan' || !Number.isFinite(factor) || factor <= 0) return;
-    this.planZoom = Math.max(0.18, Math.min(4, this.planZoom * factor));
-    this.setOrthoSize();
+    this.planViewCtrl.zoomPlan(factor);
   }
 
   /** Shift forces an axis, Alt frees the snap: the following measurement re-snaps at once. */
@@ -2819,7 +2067,7 @@ export class HouseViewer {
     document.removeEventListener('pointerlockerror', this.pointerLockError);
     this.canvas.removeEventListener('blur', this.clearKeys);
     this.resizeObserver.disconnect();
-    this.heldFrame?.release(0);
+    this.transitions?.releaseHeldFrame(0);
     this.engine.dispose();
     this.canvas.removeEventListener('wheel', this.planWheel);
     this.canvas.removeEventListener('pointerdown', this.orbitPointerDown, true);
