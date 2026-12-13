@@ -8,8 +8,8 @@ import { CreateLines } from '@babylonjs/core/Meshes/Builders/linesBuilder';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Scene } from '@babylonjs/core/scene';
-import earcut from 'earcut';
 import type { HouseProject, Level, Point2, SiteBoundary, SiteRoof, Wall } from '../model/types';
+import { triangulateRings } from './triangulate';
 import { flueRoofSpan } from '../model/flue';
 import { DEFAULT_FACADE_COLOR, DEFAULT_ROOF_COLOR } from '../model/siteEdit';
 import {
@@ -321,18 +321,15 @@ function faceMesh(
   const normal = newellNormal(points);
   const dominant = normal.map(Math.abs).indexOf(Math.max(...normal.map(Math.abs)));
   const rings = [points, ...holes];
-  const flat: number[] = [];
-  const holeIndices: number[] = [];
-  for (const [index, ring] of rings.entries()) {
-    if (index > 0) holeIndices.push(flat.length / 2);
-    for (const point of ring) {
-      const projected = point.filter((_, i) => i !== dominant);
-      flat.push(projected[0], projected[1]);
-    }
-  }
+  const projected = rings.map((ring) =>
+    ring.map((point) => {
+      const flat = point.filter((_, i) => i !== dominant);
+      return [flat[0], flat[1]] as [number, number];
+    }),
+  );
   const data = new VertexData();
   data.positions = rings.flat().flat();
-  data.indices = earcut(flat, holeIndices);
+  data.indices = triangulateRings(projected);
   data.normals = [];
   VertexData.ComputeNormals(data.positions, data.indices, data.normals);
   data.uvs = rings.flat().flatMap((point) => planeUv(point, normal));

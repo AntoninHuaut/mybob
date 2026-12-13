@@ -6,9 +6,9 @@ import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import type { Scene } from '@babylonjs/core/scene';
-import earcut from 'earcut';
 import type { Point2 } from '../model/types';
 import { smoothstep } from './surfaceMaps';
+import { triangulateRings } from './triangulate';
 
 /**
  * The sky behind Vue 3D (coupe and maison fermée) and the windows of Visite, drawn inside the
@@ -171,27 +171,31 @@ export function createWalkHorizon(
   const positions: number[] = [];
   const normals: number[] = [];
   const uvs: number[] = [];
-  const flat: number[] = [];
-  const pushVertex = (lx: number, lz: number) => {
+  const outline: Point2[] = [];
+  const hole: Point2[] = [];
+  const pushVertex = (point: Point2) => {
+    const [lx, lz] = point;
     positions.push(lx, 0, lz);
     normals.push(0, 1, 0);
     uvs.push(0.5 + lx / (2 * radius), 0.5 + lz / (2 * radius));
-    flat.push(lx, lz);
   };
   for (let i = 0; i < segments; i++) {
     const angle = (i / segments) * Math.PI * 2;
-    pushVertex(radius * Math.cos(angle), radius * Math.sin(angle));
+    const point: Point2 = [radius * Math.cos(angle), radius * Math.sin(angle)];
+    outline.push(point);
+    pushVertex(point);
   }
-  const holeIndices: number[] = [];
-  if (rawHole.length >= 3) {
-    holeIndices.push(segments);
-    for (const [x, z] of rawHole) pushVertex(x - center[0], z - center[1]);
-  }
+  if (rawHole.length >= 3)
+    for (const [x, z] of rawHole) {
+      const point: Point2 = [x - center[0], z - center[1]];
+      hole.push(point);
+      pushVertex(point);
+    }
   const data = new VertexData();
   data.positions = positions;
   data.normals = normals;
   data.uvs = uvs;
-  data.indices = earcut(flat, holeIndices.length ? holeIndices : undefined);
+  data.indices = triangulateRings(hole.length >= 3 ? [outline, hole] : [outline]);
   const disc = new Mesh('walk-horizon', scene);
   data.applyToMesh(disc);
   disc.position.set(center[0], groundY, center[1]);

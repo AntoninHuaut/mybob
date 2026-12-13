@@ -12,7 +12,7 @@ import type { Material } from '@babylonjs/core/Materials/material';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import type { Scene } from '@babylonjs/core/scene';
 import type { ShadowGenerator } from '@babylonjs/core/Lights/Shadows/shadowGenerator';
-import earcut from 'earcut';
+import { triangulateRings } from './triangulate';
 import type {
   HouseProject,
   Level,
@@ -170,13 +170,9 @@ export function polygonMesh(
   uvTile: [number, number] = [4.8, 3.2],
 ): Mesh {
   const allPoints = [...points];
-  const holeIndices: number[] = [];
-  for (const hole of holes) {
-    holeIndices.push(allPoints.length);
-    allPoints.push(...hole);
-  }
+  for (const hole of holes) allPoints.push(...hole);
   const positions = allPoints.flatMap(([x, z]) => [x, y, z]);
-  const indices = earcut(allPoints.flat(), holeIndices);
+  const indices = triangulateRings([points, ...holes]);
   // Match Babylon's native ground winding; Mesh.sideOrientation handles handedness.
   // `facing` picks the lit side: floors and ground face up, the ceiling faces down
   // into the room. The winding has to follow, otherwise the geometry buffer hands
