@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
+import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import { Scene } from '@babylonjs/core/scene';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
@@ -10,11 +11,15 @@ import type { HouseProject, Level } from '../src/model/types';
 import { alongWall, facingInside } from '../src/model/geometry';
 import { stairLayout } from '../src/model/stairGeometry';
 import {
+  CUTAWAY_CAP_COLOR,
+  PLAN_POCHE_COLOR,
   buildPlanOpenings,
   dashPolyline,
   openingSymbol,
   stairMarker,
 } from '../src/scene/planOpenings';
+import { buildHouse, planFloorColor } from '../src/scene/buildHouse';
+import type { Materials } from '../src/scene/materials';
 import { HouseViewer } from '../src/scene/viewer';
 
 const project: HouseProject = JSON.parse(
@@ -504,5 +509,123 @@ test('Plan draws one stair symbol per flight of the level, under the cut with th
   markers.setVisible(true, 1.2, { markers: false });
   assert.equal(mesh.isEnabled(), false);
   markers.dispose();
+  engine.dispose();
+});
+
+test('blueprint Plan enables dark wall poche, white window breaks and dashed door swing arcs', () => {
+  const engine = new NullEngine(),
+    scene = new Scene(engine);
+  const level: Level = {
+    ...project.levels[0],
+    walls: [
+      {
+        id: 'w1',
+        start: [0, 0],
+        end: [6, 0],
+        thickness: 0.25,
+        exterior: true,
+        openings: [
+          { id: 'win', kind: 'window', offset: 0.8, width: 1.2, height: 1.1, sill: 0.9 },
+          { id: 'door', kind: 'door', offset: 3.2, width: 0.9, height: 2.05 },
+        ],
+      },
+    ],
+  };
+  const markers = buildPlanOpenings(scene, level);
+  markers.setVisible(true, 1.2);
+  const capMat = markers.wallCaps[0].material as StandardMaterial;
+  assert.equal(capMat.emissiveColor.toHexString().toLowerCase(), PLAN_POCHE_COLOR);
+  const fill = scene.getMeshByName('plan-opening-fill:win')!;
+  assert.equal(fill.isEnabled(), true);
+  assert.equal(fill.isPickable, false);
+  // Below sill: solid sill cap replaces the window break.
+  markers.setVisible(true, 0.5);
+  assert.equal(fill.isEnabled(), false);
+  // 3D cutaway (`markers: false`) uses cutaway cap color and hides opening fills.
+  markers.setVisible(true, 1.2, { markers: false, continuous: true });
+  assert.equal(capMat.emissiveColor.toHexString().toLowerCase(), CUTAWAY_CAP_COLOR);
+  assert.equal(fill.isEnabled(), false);
+  // Door plan mesh keeps dashed arc segments (> 2 lines for a single leaf + dashed arc).
+  const doorMesh = markers.meshes.find((m) => m.metadata.id === 'door')!;
+  assert.ok(doorMesh.getVerticesData('position')!.length > 69);
+  markers.dispose();
+  assert.equal(scene.meshes.length, 0);
+  assert.equal(scene.materials.length, 0);
+  engine.dispose();
+});
+
+test('setPlanStyle switches house floors to clean drafting paper with softened custom finishes and restores PBR on exit', () => {
+  const engine = new NullEngine(),
+    scene = new Scene(engine);
+  const level: Level = {
+    ...inside,
+    rooms: [
+      {
+        ...inside.rooms[0],
+        polygon: [
+          [0.2, 0.2],
+          [3, 0.2],
+          [3, 3.8],
+          [0.2, 3.8],
+        ],
+        floorFinish: { pattern: 'tiles', color: '#446688', length: 0.4, width: 0.4 },
+      },
+      {
+        ...inside.rooms[0],
+        id: 'garage',
+        name: 'Garage',
+        kind: 'garage',
+        polygon: [
+          [3.1, 0.2],
+          [5.8, 0.2],
+          [5.8, 3.8],
+          [3.1, 3.8],
+        ],
+        label: [4.5, 2],
+        viewpoint: [4.5, 2],
+      },
+    ],
+  };
+  const wood = new StandardMaterial('wood', scene);
+  const concrete = new StandardMaterial('concrete', scene);
+  const shared = new StandardMaterial('shared', scene);
+  const customMat = new StandardMaterial('custom-finish', scene);
+  const materials = {
+    plaster: shared,
+    wood,
+    concrete,
+    frame: shared,
+    frosted: shared,
+    glass: shared,
+    metal: shared,
+    slab: shared,
+    glow: shared,
+    selection: shared,
+    paint: () => shared,
+    joinery: () => shared,
+    wallTiles: () => shared,
+    floor: () => customMat,
+  } as unknown as Materials;
+  const house = buildHouse(level, scene, materials, undefined, [], undefined, [], false, {
+    ...project,
+    levels: [level],
+  });
+  const finished = scene.getMeshByName('finished-floor')!;
+  const custom = scene.getMeshByName(`floor:${inside.rooms[0].id}`)!;
+  const garage = scene.getMeshByName('floor:garage')!;
+  const customBefore = custom.material;
+  house.setPlanStyle(true);
+  assert.notEqual(finished.material, wood);
+  assert.notEqual(custom.material, customBefore);
+  assert.notEqual(garage.material, concrete);
+  assert.equal(
+    (custom.material as StandardMaterial).emissiveColor.toHexString().toLowerCase(),
+    planFloorColor(level.rooms[0].floorFinish).toHexString().toLowerCase(),
+  );
+  house.setPlanStyle(false);
+  assert.equal(finished.material, wood);
+  assert.equal(custom.material, customBefore);
+  assert.equal(garage.material, concrete);
+  scene.dispose();
   engine.dispose();
 });
