@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { startupDone } from './startup';
+import { clickHeaderMenuAction } from './headerMenu';
 
 // Every test starts from empty storage: the start card is therefore visible.
 test('the card offers three actions, stays open while they are tried and does not come back', async ({
@@ -70,7 +71,7 @@ test('the preview rotation stays immediate when motion is reduced', async ({ pag
 test('the short help fits in three gestures and leads to the detailed text', async ({ page }) => {
   await page.goto('/');
   await startupDone(page);
-  await page.locator('#help').click();
+  await clickHeaderMenuAction(page, '#help');
   const dialog = page.getByRole('dialog');
   await expect(dialog.locator('[data-testid="first-steps-list"] > li')).toHaveCount(3);
   await dialog.getByRole('button', { name: /Tout voir/ }).click();

@@ -2,12 +2,13 @@ import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import { clickPlan, drawClearRoom, pagePoint } from './planDrawing';
 import { startupDone } from './startup';
+import { clickHeaderMenuAction } from './headerMenu';
 
 type Point = [number, number];
 
 async function exportedSite(page: Page) {
   const event = page.waitForEvent('download');
-  await page.locator('#export-project').click();
+  await clickHeaderMenuAction(page, '#export-project');
   const path = await (await event).path();
   return JSON.parse(await readFile(path!, 'utf8')).site;
 }

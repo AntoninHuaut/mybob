@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { startupDone } from './startup';
+import { clickHeaderMenuAction } from './headerMenu';
 
 test('overview antialiasing covers the opaque house silhouette with intermediate pixels', async ({
   page,
@@ -15,7 +16,7 @@ test('overview antialiasing covers the opaque house silhouette with intermediate
     await expect(page.locator('#view-title')).toHaveText('Vue 3D');
   }
   await page.getByTitle('Recentrer la vue', { exact: true }).click();
-  await page.locator('#export-image').click();
+  await clickHeaderMenuAction(page, '#export-image');
   await page.locator('#image-labels').uncheck();
   await page.locator('#image-dimensions').uncheck();
   await page.locator('#image-header').uncheck();
