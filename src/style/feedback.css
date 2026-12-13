@@ -1,4 +1,4 @@
-/* Start-up loading covers the whole page while view warm-up uses soft frosted glass. */
+/* Start-up loading covers the whole page while view warm-up uses a clean translucent veil. */
 #loading {
   position: absolute;
   z-index: 30;
@@ -10,8 +10,7 @@
   background: var(--chalk);
 }
 #loading:not(.loading-startup) {
-  background: rgb(247 246 241 / 72%);
-  backdrop-filter: blur(12px) saturate(1.1);
+  background: rgb(247 246 241 / 92%);
 }
 dialog {
   margin: auto;

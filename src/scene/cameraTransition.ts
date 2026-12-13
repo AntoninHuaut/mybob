@@ -4,11 +4,11 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 
 export const OVERVIEW_FOV = 0.66;
 export const DEFAULT_TRANSITION_MS = 280;
-export const MODE_TRANSITION_MS = 520;
-export const PLAN_MODE_TRANSITION_MS = 540;
-export const WALK_EXIT_TRANSITION_MS = 480;
-export const WALK_CROSSFADE_MS = 240;
-export const MODE_CROSSFADE_MS = 160;
+export const MODE_TRANSITION_MS = 380;
+export const PLAN_MODE_TRANSITION_MS = 380;
+export const EXTERIOR_TOGGLE_MS = 280;
+export const WALK_EXIT_TRANSITION_MS = 340;
+export const WALK_CROSSFADE_MS = 140;
 export const WALK_TRANSITION_MS = 440;
 export const RESET_TRANSITION_MS = 300;
 export const PLAN_TRANSITION_MS = 220;
@@ -187,7 +187,8 @@ export function applyOrbitPose(camera: ArcRotateCamera, pose: OrbitPose, aspect:
     camera.orthoLeft = -pose.orthoHalfHeight * safeAspect;
     camera.orthoRight = pose.orthoHalfHeight * safeAspect;
   }
-  if (camera.getScene?.()) camera.getViewMatrix(true);
+  // Keep camera._cache dirty so camera.update() sets hasMoved=true and TAA skips accumulation mid-glide.
+  camera.resetViewHistory?.();
 }
 
 /** Desktop-only eased orbit interpolation; reduced motion and VR bypass it completely. */
