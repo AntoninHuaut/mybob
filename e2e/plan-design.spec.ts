@@ -315,8 +315,7 @@ test('a newcomer draws a room with the mouse, guided at each click, then undoes 
   await expect(page.locator('#wall-draft-target')).toHaveText('Fermer la pièce');
   await expect(hint).toContainText('fermer la pièce');
   await clickPlan(page, corners[0]);
-  await expect(hint).toContainText('Pièce fermée');
-  await expect(hint).toContainText('Cloison 10 cm');
+  await expect(hint).toContainText(/Pièce fermée.*Cloison 10 cm/);
   await expect(page.locator('#wall-partition')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('#room-list')).toContainText('Pièce 1');
 
