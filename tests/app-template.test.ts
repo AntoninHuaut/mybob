@@ -147,3 +147,29 @@ test('secondary header utilities sit inside the collapsed header menu while lien
     assert.ok(control && menu.contains(control), `missing ${id} inside header menu`);
   }
 });
+
+test('companion segmented mode options sit beside a clean primary view switcher', () => {
+  const document = render();
+  const viewSwitch = document.querySelector('.view-switch');
+  const overviewSwitch = document.querySelector('#overview-style-switch');
+  const planSwitch = document.querySelector('#plan-style-switch');
+  assert.ok(viewSwitch && overviewSwitch && planSwitch);
+  assert.equal(overviewSwitch.hasAttribute('hidden'), false);
+  assert.equal(planSwitch.hasAttribute('hidden'), true);
+  assert.ok(
+    overviewSwitch.querySelector('#house-open') && overviewSwitch.querySelector('#house-closed'),
+  );
+  assert.ok(
+    planSwitch.querySelector('#plan-style-blueprint') &&
+      planSwitch.querySelector('#plan-style-colors'),
+  );
+  assert.equal(viewSwitch.querySelectorAll('span').length, 0);
+  for (const selector of [
+    '[data-view=overview]',
+    '[data-view=plan]',
+    '[data-view=walk]',
+    '#enter-immersive',
+  ]) {
+    assert.ok(viewSwitch.querySelector(selector), `missing ${selector} in .view-switch`);
+  }
+});

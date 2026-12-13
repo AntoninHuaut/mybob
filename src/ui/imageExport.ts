@@ -54,7 +54,7 @@ export async function exportSceneImage(
   const context = output.getContext('2d');
   if (!context) throw new Error('Export image indisponible dans ce navigateur.');
   if (!options.transparent) {
-    context.fillStyle = viewer.mode === 'plan' ? '#f4f4f0' : '#edf0e9';
+    context.fillStyle = viewer.mode === 'plan' && !viewer.planColors ? '#f4f4f0' : '#edf0e9';
     context.fillRect(0, 0, output.width, output.height);
   }
   context.drawImage(captured, 0, header, size.width, size.sceneHeight);

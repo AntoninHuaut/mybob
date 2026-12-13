@@ -469,6 +469,14 @@ test('2D architectural plan symbols are created lazily in Plan, stay frozen on m
     assert.equal(symbolFill.isWorldMatrixFrozen, true);
     assert.equal(symbolFill.getAbsolutePosition().x, 5);
 
+    layer.setView({ mode: 'plan', interactive: true, planColors: true });
+    assert.equal(scene.getTransformNodeByName('furniture:plan-symbol:f'), null);
+    assert.equal(scene.getMaterialByName('furniture-plan-symbol-fill'), null);
+
+    layer.setView({ mode: 'plan', interactive: true, planColors: false });
+    assert.ok(scene.getTransformNodeByName('furniture:plan-symbol:f'));
+    assert.ok(scene.getMaterialByName('furniture-plan-symbol-fill'));
+
     layer.setView({ mode: 'overview', interactive: true });
     assert.equal(scene.getTransformNodeByName('furniture:plan-symbol:f'), null);
     assert.equal(scene.getMaterialByName('furniture-plan-symbol-fill'), null);

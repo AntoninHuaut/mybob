@@ -541,12 +541,19 @@ test('blueprint Plan enables dark wall poche, white window breaks and dashed doo
   // Below sill: solid sill cap replaces the window break.
   markers.setVisible(true, 0.5);
   assert.equal(fill.isEnabled(), false);
+  // Color Plan (`poche: false`) drops solid wall poche & white fills while keeping opening markers.
+  const winMesh = markers.meshes.find((m) => m.metadata.id === 'win')!;
+  const doorMesh = markers.meshes.find((m) => m.metadata.id === 'door')!;
+  markers.setVisible(true, 1.2, { poche: false });
+  assert.equal(capMat.emissiveColor.toHexString().toLowerCase(), CUTAWAY_CAP_COLOR);
+  assert.equal(fill.isEnabled(), false);
+  assert.equal(winMesh.isEnabled(), true);
+  assert.equal(doorMesh.isEnabled(), true);
   // 3D cutaway (`markers: false`) uses cutaway cap color and hides opening fills.
   markers.setVisible(true, 1.2, { markers: false, continuous: true });
   assert.equal(capMat.emissiveColor.toHexString().toLowerCase(), CUTAWAY_CAP_COLOR);
   assert.equal(fill.isEnabled(), false);
   // Door plan mesh keeps dashed arc segments (> 2 lines for a single leaf + dashed arc).
-  const doorMesh = markers.meshes.find((m) => m.metadata.id === 'door')!;
   assert.ok(doorMesh.getVerticesData('position')!.length > 69);
   markers.dispose();
   assert.equal(scene.meshes.length, 0);

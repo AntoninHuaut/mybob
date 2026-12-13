@@ -21,7 +21,12 @@ export interface PlanOpenings {
   setVisible(
     enabled: boolean,
     cutHeight?: number,
-    options?: { markers?: boolean; wallIds?: ReadonlySet<string>; continuous?: boolean },
+    options?: {
+      markers?: boolean;
+      wallIds?: ReadonlySet<string>;
+      continuous?: boolean;
+      poche?: boolean;
+    },
   ): void;
   dispose(): void;
 }
@@ -361,7 +366,8 @@ export function buildPlanOpenings(
         ? Math.max(0.1, Math.min(level.ceilingHeight, cutHeight))
         : 1.2;
       const planStyle = options.markers !== false;
-      const capColor = Color3.FromHexString(planStyle ? PLAN_POCHE_COLOR : CUTAWAY_CAP_COLOR);
+      const poche = planStyle && options.poche !== false;
+      const capColor = Color3.FromHexString(poche ? PLAN_POCHE_COLOR : CUTAWAY_CAP_COLOR);
       capMaterial.emissiveColor = capColor;
       capMaterial.diffuseColor = capColor;
       for (const mesh of meshes) {
@@ -381,7 +387,7 @@ export function buildPlanOpenings(
       }
       for (const { mesh, bottom, top } of openingFills) {
         mesh.position.y = level.elevation + height - CAP_TOP_INSET - CAP_THICKNESS / 2;
-        mesh.setEnabled(enabled && planStyle && !continuous && bottom <= height && height < top);
+        mesh.setEnabled(enabled && poche && !continuous && bottom <= height && height < top);
       }
       for (const mesh of fullCaps) {
         mesh.position.y = level.elevation + height - CAP_TOP_INSET - CAP_THICKNESS / 2;

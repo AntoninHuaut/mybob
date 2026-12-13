@@ -4,6 +4,7 @@ export interface FurnitureViewState {
   mode: ViewMode;
   interactive: boolean;
   occlusionActive?: boolean;
+  planColors?: boolean;
 }
 
 /** Camera projection and editing permission are independent. */
@@ -14,6 +15,7 @@ export function furnitureViewState(state: {
   measuring: boolean;
   pickingDestination: boolean;
   occlusionActive?: boolean;
+  planColors?: boolean;
 }): FurnitureViewState {
   return {
     mode: state.mode,
@@ -24,5 +26,6 @@ export function furnitureViewState(state: {
       !state.measuring &&
       !state.pickingDestination,
     occlusionActive: state.occlusionActive,
+    planColors: state.planColors,
   };
 }

@@ -211,6 +211,10 @@ export class HouseViewer {
   get exteriorView(): boolean {
     return this.currentExteriorView;
   }
+  private currentPlanColors = false;
+  get planColors(): boolean {
+    return this.currentPlanColors;
+  }
   private exteriorFrame?: Level;
   /** Parcel corners the exterior framing must keep on screen, in world coordinates. */
   private parcelInView: Vector3[] | undefined;
@@ -885,7 +889,7 @@ export class HouseViewer {
       );
     }
     this.dimensions.forEach((mesh) => mesh.setEnabled(this.dimensionOn && mode !== 'walk'));
-    this.house?.setPlanStyle?.(mode === 'plan');
+    this.house?.setPlanStyle?.(mode === 'plan' && !this.currentPlanColors);
     this.updateSection();
     this.updateCutaway();
     if (this.exteriorView && this.exteriorFrame) {
@@ -1655,6 +1659,17 @@ export class HouseViewer {
     return this.setMode('overview', enabled);
   }
 
+  setPlanColors(colors: boolean) {
+    if (this.currentPlanColors === colors) return;
+    this.currentPlanColors = colors;
+    if (!this.scene) return;
+    this.house?.setPlanStyle?.(this.mode === 'plan' && !this.currentPlanColors);
+    this.updateSky();
+    this.updateSection();
+    this.requestRender();
+    this.onAmbienceChange?.();
+  }
+
   /**
    * The roof is what makes the house whole from outside: the maison fermée state shows
    * it, and so does the visit, which can now step out onto the parcel. Inside, the
@@ -1796,7 +1811,7 @@ export class HouseViewer {
     this.walkHorizon?.setEnabled(this.mode === 'walk');
     if (this.scene) {
       this.scene.clearColor =
-        this.mode === 'plan'
+        this.mode === 'plan' && !this.currentPlanColors
           ? new Color4(0.957, 0.957, 0.941, 0)
           : new Color4(0.918, 0.925, 0.906, 0);
     }
@@ -1829,7 +1844,9 @@ export class HouseViewer {
       (this.mode === 'plan' ? Math.min(1.2, this.level.ceilingHeight - 0.1) : undefined);
     this.scene.clipPlane =
       this.mode === 'walk' || this.exteriorView ? null : sectionPlane(this.level, height);
-    this.planOpenings?.setVisible(this.mode === 'plan', height);
+    this.planOpenings?.setVisible(this.mode === 'plan', height, {
+      poche: !this.currentPlanColors,
+    });
   }
 
   private updateCutaway() {
