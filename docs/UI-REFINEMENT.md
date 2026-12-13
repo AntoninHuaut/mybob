@@ -65,3 +65,7 @@ The slider covers the real instants of the local day: 23 or 25 hours on daylight
 ## Plans and precision
 
 The « Plans et précision » button opens on the areas, not on the document notes: that is what you come to check. The table compares the area stated on the plan with the reconstructed area, with an Écart column — « équivalent » under 0.1 m², otherwise the signed difference in square metres, flagged in amber. A project stating no area on the plan only shows the reconstructed area, with a sentence explaining it, rather than a column of dashes. Document and terrain notes stay below the table.
+
+## One glass recipe
+
+Every frosted surface — the floating navbar, the sidebar and its rail, the right tool column, the view pills, the navigation panel, the visit prompts and the one-shot dialogs — shares the two classes `glass` and `glass-strong` (`src/style/chrome.css`): hairline border, translucent veil, `blur(18px) saturate(1.15)` and a soft shadow, with the strong variant the opaque one menus and banners sit on. A surface that needs to diverge overrides a single token on top of the class, never re-spells the recipe.
