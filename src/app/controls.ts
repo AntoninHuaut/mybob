@@ -52,6 +52,7 @@ import { chooseQuality, dismissStartCard, updateNavigationPreferences } from './
 import { adoptReceived, copyShareLink } from './shareLinkSync';
 import {
   readSidebarPreferences,
+  setHeaderMenu,
   setMode,
   setNavigationPanel,
   setSidebar,
@@ -255,12 +256,30 @@ export function wireProjectControls() {
       el('#header-level').setAttribute('aria-expanded', 'false');
     }
   });
-  el('#export-project').addEventListener('click', downloadProject);
+  el('#header-more').addEventListener('click', () =>
+    setHeaderMenu(Boolean(el('#header-more-menu').hidden)),
+  );
+  document.addEventListener('pointerdown', (event) => {
+    const target = event.target as Node;
+    if (
+      !el('#header-more-menu').hidden &&
+      !el('#header-more-menu').contains(target) &&
+      !el('#header-more').contains(target)
+    )
+      setHeaderMenu(false);
+  });
+  el('#export-project').addEventListener('click', () => {
+    setHeaderMenu(false);
+    downloadProject();
+  });
   el('#copy-link').addEventListener('click', () => void copyShareLink());
   el('#adopt-received-project').addEventListener('click', () => {
     if (app.receivedShare) void adoptReceived(app.receivedShare.document);
   });
-  el('#export-image').addEventListener('click', openImageExport);
+  el('#export-image').addEventListener('click', () => {
+    setHeaderMenu(false);
+    openImageExport();
+  });
   el('#select-tool').addEventListener('click', () => setPlanTool('select'));
   el('#wall-tool').addEventListener('click', () => setPlanTool('wall'));
   el('#place-door').addEventListener('click', () => setPlanTool('door'));
@@ -373,7 +392,10 @@ export function wireViewportControls() {
   el('#resume-walk').addEventListener('click', () => {
     viewer.captureMouse();
   });
-  el('#help').addEventListener('click', openFirstSteps);
+  el('#help').addEventListener('click', () => {
+    setHeaderMenu(false);
+    openFirstSteps();
+  });
   el('#first-steps').addEventListener('click', openFirstSteps);
   el('#rail-first-steps').addEventListener('click', openFirstSteps);
   el('#start-card').addEventListener('click', (event) => {
@@ -420,7 +442,9 @@ export function wireViewportControls() {
   // One Escape keypress closes at most the top-most non-modal layer.
   document.addEventListener('keydown', (event) => {
     if (event.code !== 'Escape' || document.querySelector('dialog[open]')) return;
-    if (!el('#navigation-panel').hidden) {
+    if (!el('#header-more-menu').hidden) {
+      setHeaderMenu(false);
+    } else if (!el('#navigation-panel').hidden) {
       setNavigationPanel(false);
     } else if (viewer.goToMode) {
       viewer.setGoToMode(false);

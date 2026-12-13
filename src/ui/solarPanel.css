@@ -6,7 +6,7 @@
   .solar-timeline {
     position: absolute;
     left: 16px;
-    bottom: 152px;
+    bottom: 132px;
     z-index: 5;
     width: min(340px, calc(100% - 90px));
     border: 1px solid var(--line);
@@ -20,18 +20,18 @@
   @media (max-width: 760px) {
     .solar-timeline {
       left: 12px;
-      bottom: 150px;
+      bottom: 130px;
       width: min(340px, calc(100% - 80px));
     }
   }
   @media (max-height: 600px) {
     .solar-timeline {
-      bottom: 84px;
+      bottom: 70px;
       max-height: calc(100% - 160px);
       overflow-y: auto;
     }
     .viewport:has(.furniture-context-toolbar:not([hidden])) .solar-timeline {
-      bottom: 132px;
+      bottom: 118px;
       max-height: calc(100% - 208px);
     }
   }

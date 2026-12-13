@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { startupDone } from './startup';
+import { clickHeaderMenuAction } from './headerMenu';
 
 /**
  * The render loop draws 32 images after the last change before reporting an idle
@@ -9,7 +10,7 @@ import { startupDone } from './startup';
 const SETTLE_TIMEOUT_MS = 40_000;
 
 async function exportedPixels(page: Page, dimensions: boolean) {
-  await page.locator('#export-image').click();
+  await clickHeaderMenuAction(page, '#export-image');
   await page.locator('#image-labels').uncheck();
   await page.locator('#image-dimensions').setChecked(dimensions);
   await page.locator('#image-header').uncheck();

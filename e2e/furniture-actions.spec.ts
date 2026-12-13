@@ -5,6 +5,7 @@ import { furnitureDistances } from '../src/furniture/checks';
 import type { Level } from '../src/model/types';
 import { startupDone } from './startup';
 import { importProject } from './importProject';
+import { clickHeaderMenuAction } from './headerMenu';
 
 async function furnishings(page: Page) {
   const menu = page.locator('#toggle-sidebar');
@@ -106,7 +107,7 @@ async function importItems(page: Page, items: FurnitureItem[], twoRooms = false)
 }
 async function exportedItems(page: Page) {
   const event = page.waitForEvent('download');
-  await page.locator('#export-project').click();
+  await clickHeaderMenuAction(page, '#export-project');
   const download = await event;
   const path = await download.path();
   const project = JSON.parse(await readFile(path!, 'utf8'));
