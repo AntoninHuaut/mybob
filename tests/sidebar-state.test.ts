@@ -11,9 +11,9 @@ test('sidebar defaults to collapsed on first visit and parses persisted values',
   assert.equal(serializeSidebarOpen(false), 'collapsed');
 });
 
-test('collapsed sidebar style defaults to rail and accepts pill', () => {
-  assert.equal(parseSidebarStyle(null), 'rail');
-  assert.equal(parseSidebarStyle('rail'), 'rail');
-  assert.equal(parseSidebarStyle('unknown'), 'rail');
+test('collapsed sidebar style defaults to pill and accepts rail', () => {
+  assert.equal(parseSidebarStyle(null), 'pill');
   assert.equal(parseSidebarStyle('pill'), 'pill');
+  assert.equal(parseSidebarStyle('unknown'), 'pill');
+  assert.equal(parseSidebarStyle('rail'), 'rail');
 });

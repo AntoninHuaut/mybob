@@ -193,6 +193,7 @@ export function wireProjectControls() {
   el('#toggle-sidebar').addEventListener('click', () =>
     setSidebar(el('#toggle-sidebar').getAttribute('aria-expanded') !== 'true'),
   );
+  el('#collapse-sidebar').addEventListener('click', () => setSidebar(false));
   el('.sidebar-backdrop').addEventListener('click', () => {
     setSidebar(false, false);
     el('#toggle-sidebar').focus();

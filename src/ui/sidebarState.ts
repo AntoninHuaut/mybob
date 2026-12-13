@@ -9,7 +9,7 @@ export function parseSidebarOpen(raw: string | null): boolean {
 }
 
 export function parseSidebarStyle(raw: string | null): SidebarCollapsedStyle {
-  return raw === 'pill' ? 'pill' : 'rail';
+  return raw === 'rail' ? 'rail' : 'pill';
 }
 
 export function serializeSidebarOpen(open: boolean): string {

@@ -100,11 +100,15 @@ test('the received-project banner uses a plain hyphen rather than an em/en dash'
 
 test('the collapsed sidebar launcher sits outside the inert drawer with quick access buttons', () => {
   const document = render();
+  const workspace = document.querySelector('.workspace');
   const rail = document.querySelector('#sidebar-rail');
   const sidebar = document.querySelector('#project-sidebar');
-  assert.ok(rail && sidebar);
+  const collapse = document.querySelector('#collapse-sidebar');
+  assert.ok(workspace && rail && sidebar && collapse);
+  assert.equal(workspace.getAttribute('data-sidebar-style'), 'pill');
   assert.equal(sidebar.contains(rail), false);
-  assert.equal(rail.hasAttribute('hidden'), true);
+  assert.equal(sidebar.contains(collapse), true);
+  assert.ok(collapse.getAttribute('aria-label'));
   for (const id of [
     '#rail-house',
     '#rail-furniture',

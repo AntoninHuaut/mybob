@@ -269,11 +269,11 @@ export function installDiagnostics(
         (error) => console.info(`[profil] échec : ${String(error)}`),
       );
     },
-    /** DevTools switch between the docked icon rail ('rail') and floating launcher pill ('pill'). */
+    /** DevTools switch between the floating launcher pill ('pill', default) and full-height floating rail ('rail'). */
     sidebarMode: (mode?: 'rail' | 'pill') => {
-      if (!sidebarMode) return 'rail' as const;
+      if (!sidebarMode) return 'pill' as const;
       const next = sidebarMode(mode);
-      console.info(`[ui] barre réduite : ${next} (options : 'rail' | 'pill')`);
+      console.info(`[ui] barre réduite : ${next} (options : 'pill' | 'rail')`);
       return next;
     },
   };

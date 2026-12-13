@@ -1,4 +1,4 @@
-import { syncPlanEditBar } from './planEditBar';
+import { refitEditBars, syncPlanEditBar } from './planEditBar';
 import { wallToolLive } from './wallDrawing';
 import { endWallBrush } from './roomPaint';
 import type { ViewMode } from '../scene/viewer';
@@ -47,7 +47,7 @@ export function readSidebarPreferences(): { open: boolean; style: SidebarCollaps
       style: parseSidebarStyle(localStorage.getItem(SIDEBAR_STYLE_STORAGE)),
     };
   } catch {
-    return { open: false, style: 'rail' };
+    return { open: false, style: 'pill' };
   }
 }
 
@@ -76,10 +76,17 @@ export function setSidebar(open: boolean, persist = true) {
   el('#toggle-sidebar').setAttribute('aria-label', label);
   el('.sidebar-backdrop').hidden = desktop || !open;
   const rail = document.querySelector<HTMLElement>('#sidebar-rail');
-  if (rail) rail.hidden = !desktop || open;
-  if (!open && el('#project-sidebar').contains(document.activeElement))
-    el('#toggle-sidebar').focus();
+  if (rail) {
+    rail.hidden = !desktop;
+    rail.inert = !desktop || open;
+    rail.setAttribute('aria-hidden', String(!desktop || open));
+  }
+  if (!open && el('#project-sidebar').contains(document.activeElement)) {
+    const fallback = desktop && rail && !rail.inert ? el('#rail-house') : el('#toggle-sidebar');
+    fallback.focus({ preventScroll: true });
+  }
   el('#project-sidebar').inert = !open;
+  refitEditBars();
   if (persist && desktop) {
     try {
       localStorage.setItem(SIDEBAR_STORAGE, serializeSidebarOpen(open));

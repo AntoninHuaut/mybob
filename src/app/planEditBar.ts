@@ -39,7 +39,14 @@ const lastType: Record<OpeningFamily, OpeningType> = { door: 'door', window: 'wi
 
 /** Only the visitor's own local projects are editable, and only in Plan. */
 export function editableProject() {
-  if (app.viewer.mode !== 'plan' || app.readOnlyLink || !isImported(app.current.id)) return;
+  if (
+    !app.viewer ||
+    !app.current ||
+    app.viewer.mode !== 'plan' ||
+    app.readOnlyLink ||
+    !isImported(app.current.id)
+  )
+    return;
   return findProject(app.current.id);
 }
 
@@ -193,15 +200,22 @@ function fitEditBars() {
     barWidthWatch.observe(viewport);
   }
   const width = viewport.clientWidth;
+  const collapsed = el('.workspace').classList.contains('sidebar-collapsed') ? 1 : 0;
   for (const bar of [el('#plan-edit-bar'), el('#site-edit-bar')]) {
     const shown = [...bar.querySelectorAll<HTMLElement>('button, .plan-edit-options')]
       .map((item) => (item.hidden ? 0 : 1))
       .join('');
-    const key = `${width}|${bar.hidden}|${shown}`;
+    const key = `${width}|${collapsed}|${bar.hidden}|${shown}`;
     if (fittedBars.get(bar) === key) continue;
     fittedBars.set(bar, key);
     fitEditBar(bar);
   }
+}
+
+export function refitEditBars() {
+  fitEditBars();
+  if (!app.viewer || !app.current) return;
+  if (editableProject() && (open || siteEditOpen())) syncPlanReserve(true);
 }
 
 /** Width of a side panel, `.plan-inspector` in `scene.css`: the column the plan keeps clear. */
@@ -213,17 +227,19 @@ const CLEARANCE = 12;
 const STACK_GAP = 6;
 /** One row of 40 px option buttons in `.plan-tool-options`: the least band kept for it. */
 const OPTIONS_ROW_MIN = 52;
-let planReserved = false;
+let planReserveKey = 'off';
 
 /**
- * The plan is framed clear of the edit stack once, when an edit bar opens or closes: never
- * when a panel opens or a tool changes, so the camera does not jump on every selection. The
- * reservation is the band of the bar, its options row and its hint, and the column of the
- * side panel below it.
+ * The plan is framed clear of the edit stack and floating left panel/pill when an edit bar
+ * opens, closes, or the sidebar toggles: never when a panel opens or a tool changes, so the
+ * camera does not jump on every selection.
  */
 function syncPlanReserve(editing: boolean) {
-  if (editing === planReserved) return;
-  planReserved = editing;
+  const desktop = matchMedia('(min-width: 761px)').matches;
+  const collapsed = el('.workspace').classList.contains('sidebar-collapsed');
+  const nextKey = editing ? (desktop ? (collapsed ? 'pill' : 'open') : 'mobile') : 'off';
+  if (nextKey === planReserveKey) return;
+  planReserveKey = nextKey;
   if (!editing) {
     app.viewer.setPlanReserve(undefined);
     return;
@@ -238,6 +254,16 @@ function syncPlanReserve(editing: boolean) {
   // exterior bar keeps it too: switching between the two bars keeps the same framing.
   const optionsBand = STACK_GAP + Math.max(tallestToolOptions(document), OPTIONS_ROW_MIN);
   const panelLeft = stack.right - Math.min(PANEL_WIDTH, stack.width);
+  const sidebar = el('#project-sidebar');
+  const left = desktop
+    ? collapsed
+      ? 74
+      : Math.max(
+          74,
+          14 + sidebar.offsetWidth + CLEARANCE,
+          Math.round(sidebar.getBoundingClientRect().right - canvas.left + CLEARANCE),
+        )
+    : 0;
   app.viewer.setPlanReserve({
     top: Math.round(
       bar.bottom -
@@ -248,6 +274,7 @@ function syncPlanReserve(editing: boolean) {
         CLEARANCE,
     ),
     right: Math.round(canvas.right - panelLeft + CLEARANCE),
+    ...(left > 0 ? { left } : {}),
   });
 }
 
