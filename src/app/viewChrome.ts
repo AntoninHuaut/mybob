@@ -179,6 +179,9 @@ export function syncDisplayControls() {
     ? 'Indisponible en Visite ou quand la maison est fermée'
     : 'Couper les murs à la hauteur choisie';
   el<HTMLInputElement>('#section-height').disabled = walkOrExterior || !sectionEnable.checked;
+  const measureBtn = el<HTMLButtonElement>('#tool-measure');
+  measureBtn.hidden = viewer.mode === 'walk' || viewer.exteriorView;
+  el<HTMLButtonElement>('#tool-solar').hidden = viewer.mode === 'plan';
   const lightsBtn = el<HTMLButtonElement>('#tool-lights');
   lightsBtn.disabled = viewer.mode === 'plan';
   lightsBtn.title =
@@ -249,6 +252,21 @@ export function setMode(next: ViewMode): boolean {
   return true;
 }
 
+/**
+ * The walk welcome shows on the first visit only, once the mode transition/crossfade has
+ * settled cleanly so the popup never covers the transition itself.
+ */
+export function syncWalkStartOverlay() {
+  const { viewer } = app;
+  const show = viewer.mode === 'walk' && viewer.viewSettled && !app.onboarding.walkGuideSeen;
+  el('#walk-start').hidden = !show;
+  if (show) {
+    el('#resume-walk').hidden = true;
+    app.onboarding = { ...app.onboarding, walkGuideSeen: true };
+    saveOnboarding(app.onboarding);
+  }
+}
+
 /** Called only after the viewer has accepted and applied a transition. */
 export function syncViewChrome() {
   endWallBrush();
@@ -266,13 +284,7 @@ export function syncViewChrome() {
   el('#view-eyebrow').textContent = title[0];
   el('#view-title').textContent = title[1];
   el('#view-subtitle').textContent = title[2];
-  // The welcome shows on the first visit only; afterwards a click in the view
-  // captures the mouse, and the control hint keeps the keys on screen.
-  el('#walk-start').hidden = next !== 'walk' || app.onboarding.walkGuideSeen;
-  if (next === 'walk' && !app.onboarding.walkGuideSeen) {
-    app.onboarding = { ...app.onboarding, walkGuideSeen: true };
-    saveOnboarding(app.onboarding);
-  }
+  syncWalkStartOverlay();
   el('#resume-walk').hidden = true;
   el('#crosshair').hidden = next !== 'walk';
   el('#scene-labels').hidden = next === 'walk' || !display.labels;

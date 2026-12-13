@@ -14,11 +14,13 @@ import {
   captureOrbitPose,
   easeInOutCubic,
   easeOutCubic,
+  easeOutQuart,
   interpolateOrbitPose,
   OVERVIEW_FOV,
   planOverheadPose,
   posesClose,
   shortestAngleDelta,
+  SLOW_PREPARE_OVERLAY_MS,
   walkPoseAsOrbit,
   type OrbitPose,
 } from '../src/scene/cameraTransition';
@@ -26,13 +28,20 @@ import {
 const near = (a: number, b: number, eps = 1e-6) =>
   assert.ok(Math.abs(a - b) <= eps, `${a} != ${b}`);
 
-test('easeOutCubic and easeInOutCubic ease cleanly and clamp bounds', () => {
+test('easeOutCubic, easeOutQuart and easeInOutCubic ease cleanly and clamp bounds', () => {
   near(easeOutCubic(-1), 0);
   near(easeOutCubic(0), 0);
   assert.ok(easeOutCubic(0.5) > 0.5);
   near(easeOutCubic(0.5), 0.875);
   near(easeOutCubic(1), 1);
   near(easeOutCubic(2), 1);
+
+  near(easeOutQuart(-1), 0);
+  near(easeOutQuart(0), 0);
+  near(easeOutQuart(0.5), 0.9375);
+  near(easeOutQuart(1), 1);
+  near(easeOutQuart(2), 1);
+  assert.equal(SLOW_PREPARE_OVERLAY_MS, 1200);
 
   near(easeInOutCubic(-1), 0);
   near(easeInOutCubic(0), 0);
@@ -307,7 +316,11 @@ test('HouseViewer animates overview, plan and walk switches without flashing the
     ),
   );
   const overlayEvents: Array<{ active: boolean; first: boolean }> = [];
+  let settledEvents = 0;
   viewer.onPreparing = (active, first) => overlayEvents.push({ active, first });
+  viewer.onViewSettled = () => {
+    settledEvents += 1;
+  };
   viewer.load(project);
   loop();
   await viewer.whenReady();
@@ -315,8 +328,9 @@ test('HouseViewer animates overview, plan and walk switches without flashing the
   viewer.requestRender();
   loop();
   overlayEvents.length = 0;
+  settledEvents = 0;
 
-  // Cold overview -> plan: holds previous frame silently, warms up without immediate loader, then animates.
+  // Cold overview -> plan: holds previous frame silently, warms up without immediate loader, then crossfades & animates.
   assert.equal(viewer.setMode('plan'), true);
   assert.ok(document.querySelector('.held-frame'), 'cold switch holds the current picture');
   loop();
@@ -326,7 +340,10 @@ test('HouseViewer animates overview, plan and walk switches without flashing the
     false,
     'fast shader warm-up must not flash the loading overlay',
   );
-  assert.equal(document.querySelectorAll('.held-frame').length, 0);
+  assert.ok(
+    document.querySelector('.held-frame.held-frame-fading'),
+    'warm-up hands off into a soft cross-dissolve instead of a sudden pop',
+  );
   const internals = viewer as unknown as {
     cameraTransition: CameraTransition;
     orbit: ArcRotateCamera;
@@ -340,16 +357,28 @@ test('HouseViewer animates overview, plan and walk switches without flashing the
   assert.equal(viewer.scene.activeCamera?.mode, Camera.PERSPECTIVE_CAMERA);
   internals.cameraTransition.finish(internals.orbit, 1);
   assert.equal(viewer.scene.activeCamera?.mode, Camera.ORTHOGRAPHIC_CAMERA);
+  assert.ok(settledEvents >= 1, 'plan arrival notifies settled listeners');
 
-  // Plan -> walk -> overview: walk uses the swoop transition too.
+  // Plan -> walk: clean eye-level crossfade with walk camera active immediately (no roof plunge).
+  const beforeWalkSettled = settledEvents;
   assert.equal(viewer.setMode('walk'), true);
   loop();
   await viewer.whenReady();
-  assert.equal(internals.cameraTransition.active, true, 'walk switch glides down to eye level');
-  assert.equal(viewer.scene.activeCamera, internals.orbit);
-  internals.cameraTransition.finish(internals.orbit, 1);
+  assert.equal(
+    internals.cameraTransition.active,
+    false,
+    'walk entry avoids diving orbit camera through ceilings or walls',
+  );
   assert.equal(viewer.scene.activeCamera, internals.walk);
+  assert.equal(viewer.viewSettled, false, 'viewSettled stays false during walk crossfade');
+  assert.ok(document.querySelector('.held-frame.held-frame-fading'));
+  await new Promise((resolve) => setTimeout(resolve, 350));
+  assert.equal(viewer.viewSettled, true, 'viewSettled becomes true once walk crossfade completes');
+  assert.equal(document.querySelectorAll('.held-frame').length, 0);
+  assert.ok(settledEvents > beforeWalkSettled, 'walk crossfade completion fires onViewSettled');
 
+  // Walk -> overview: calm orbit glide out.
+  const beforeOverviewSettled = settledEvents;
   assert.equal(viewer.setMode('overview'), true);
   assert.equal(
     internals.cameraTransition.active,
@@ -358,4 +387,6 @@ test('HouseViewer animates overview, plan and walk switches without flashing the
   );
   internals.cameraTransition.finish(internals.orbit, 1);
   assert.equal(viewer.mode, 'overview');
+  assert.equal(viewer.viewSettled, true);
+  assert.ok(settledEvents > beforeOverviewSettled, 'walk -> overview arrival fires onViewSettled');
 });

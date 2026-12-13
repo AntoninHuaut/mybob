@@ -55,3 +55,35 @@ test('an image that never completes is shown after twenty seconds', () => {
   held.drawn(false);
   assert.equal(copies(), 0);
 });
+
+test('release with a fade duration crossfades and notifies on completion unless aborted', async () => {
+  const { held, copies, next } = setup();
+  let done = 0;
+  let faded = 0;
+  const release = held.hold(() => done++);
+  release(15, () => faded++);
+  assert.equal(done, 1, 'overlay callback runs at once when the crossfade starts');
+  assert.equal(copies(), 1);
+  assert.equal(next(), 'held-frame held-frame-fading');
+  assert.equal(faded, 0);
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  assert.equal(copies(), 0);
+  assert.equal(faded, 1);
+
+  let cancelledFaded = 0;
+  const second = held.hold(() => done++);
+  second(80, () => cancelledFaded++);
+  assert.equal(next(), 'held-frame held-frame-fading');
+  held.release(0);
+  assert.equal(copies(), 0);
+  assert.equal(cancelledFaded, 0, 'aborted fade removes the copy without invoking onFaded');
+
+  let replacedFaded = 0;
+  const third = held.hold(() => done++);
+  third(80, () => replacedFaded++);
+  held.hold(() => done++);
+  assert.equal(copies(), 1);
+  assert.equal(next(), 'held-frame');
+  assert.equal(replacedFaded, 0, 'a new hold drops any prior fade without invoking its onFaded');
+  held.release(0);
+});

@@ -4,12 +4,18 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 
 export const OVERVIEW_FOV = 0.66;
 export const DEFAULT_TRANSITION_MS = 280;
-export const MODE_TRANSITION_MS = 420;
+export const MODE_TRANSITION_MS = 520;
+export const PLAN_MODE_TRANSITION_MS = 540;
+export const WALK_EXIT_TRANSITION_MS = 480;
+export const WALK_CROSSFADE_MS = 240;
+export const MODE_CROSSFADE_MS = 160;
 export const WALK_TRANSITION_MS = 440;
 export const RESET_TRANSITION_MS = 300;
 export const PLAN_TRANSITION_MS = 220;
 export const PLAN_TO_3D_TRANSITION_MS = 300;
-export const SLOW_PREPARE_OVERLAY_MS = 450;
+export const SLOW_PREPARE_OVERLAY_MS = 1200;
+
+export type TransitionEasing = 'out' | 'outQuart' | 'inOut';
 
 export interface OrbitPose {
   alpha: number;
@@ -25,7 +31,7 @@ export interface CameraTransitionOptions {
   now?: number;
   reducedMotion?: boolean;
   immersive?: boolean;
-  easing?: 'out' | 'inOut';
+  easing?: TransitionEasing;
   onComplete?: () => void;
   onCancel?: () => void;
 }
@@ -35,7 +41,7 @@ interface ActiveTransition {
   to: OrbitPose;
   start: number;
   duration: number;
-  easing: 'out' | 'inOut';
+  easing: TransitionEasing;
   onComplete?: () => void;
   onCancel?: () => void;
 }
@@ -48,6 +54,11 @@ export function prefersReducedMotion(): boolean {
 export function easeOutCubic(t: number): number {
   const clamped = Math.max(0, Math.min(1, t));
   return 1 - (1 - clamped) ** 3;
+}
+
+export function easeOutQuart(t: number): number {
+  const clamped = Math.max(0, Math.min(1, t));
+  return 1 - (1 - clamped) ** 4;
 }
 
 export function easeInOutCubic(t: number): number {
@@ -222,7 +233,12 @@ export class CameraTransition {
     if (!this.state) return false;
     const raw = this.state.duration <= 0 ? 1 : (now - this.state.start) / this.state.duration;
     const progress = Math.max(0, Math.min(1, raw));
-    const eased = this.state.easing === 'inOut' ? easeInOutCubic(progress) : easeOutCubic(progress);
+    const eased =
+      this.state.easing === 'inOut'
+        ? easeInOutCubic(progress)
+        : this.state.easing === 'outQuart'
+          ? easeOutQuart(progress)
+          : easeOutCubic(progress);
     const pose = interpolateOrbitPose(this.state.from, this.state.to, eased);
     applyOrbitPose(camera, pose, aspect);
     if (progress >= 1) {

@@ -222,6 +222,16 @@ export class ViewportProjection {
             });
           }
         }
+        const header = viewport.ownerDocument.querySelector<HTMLElement>('.app-header');
+        if (header && header.offsetWidth && header.offsetHeight) {
+          const rect = header.getBoundingClientRect();
+          obstacles.push({
+            x: rect.left - origin.left,
+            y: rect.top - origin.top,
+            width: rect.width,
+            height: rect.height,
+          });
+        }
         for (const placed of layoutLabels(labelBoxes, obstacles, {
           width: viewport.clientWidth,
           height: viewport.clientHeight,

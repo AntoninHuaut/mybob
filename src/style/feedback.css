@@ -4,6 +4,10 @@
   position: fixed;
   z-index: 100;
 }
+#loading:not(.loading-startup) {
+  background: rgb(247 246 241 / 72%);
+  backdrop-filter: blur(12px) saturate(1.1);
+}
 dialog {
   margin: auto;
   width: 640px;
@@ -79,26 +83,23 @@ dialog p {
   .workspace.sidebar-open .sidebar-backdrop {
     display: block;
     position: absolute;
-    inset: 0;
+    inset: var(--header) 0 0 0;
     z-index: 35;
     background: var(--backdrop);
     backdrop-filter: blur(2px);
   }
   .navigation-panel {
-    top: 64px;
+    top: 112px;
     right: 12px;
     max-width: calc(100% - 24px);
-    max-height: calc(100% - 130px);
+    max-height: calc(100% - 178px);
   }
   .plan-edit-stack {
-    top: 66px;
+    top: 112px;
     left: 12px;
     right: 64px;
     bottom: 80px;
     max-width: calc(100% - 76px);
-  }
-  .viewport:has(#floor-navigation:not([hidden])) .plan-edit-stack {
-    top: 108px;
   }
   .plan-edit-bar > button {
     min-width: 34px;
@@ -127,7 +128,7 @@ dialog p {
 }
 @media (max-height: 600px) {
   .plan-edit-stack {
-    top: 79px;
+    top: 122px;
   }
   .viewport:has(.solar-timeline:not([hidden])) .orientation,
   .viewport:has(.solar-timeline:not([hidden])) #plan-scale-bar {
@@ -136,7 +137,7 @@ dialog p {
 }
 @media (max-width: 760px) and (max-height: 600px) {
   .plan-edit-stack {
-    top: 60px;
+    top: 106px;
   }
 }
 /* Beside an open sidebar, the tool names stay and their keys move to the tooltips. */
@@ -175,8 +176,10 @@ dialog p {
 }
 .stale-banner {
   position: fixed;
-  inset: var(--header) 0 auto 0;
+  inset: var(--header-offset) 14px auto 14px;
   z-index: 60;
+  border-radius: 12px;
+  border: 1px solid var(--warning-border);
   display: flex;
   flex-wrap: wrap;
   gap: 8px 12px;
@@ -185,7 +188,6 @@ dialog p {
   padding: 8px 16px;
   background: var(--warning-soft);
   color: var(--warning);
-  border-bottom: 1px solid var(--warning-border);
   /* A warning strip, not a modal: only its buttons take clicks, the rest of the UI stays usable. */
   pointer-events: none;
 }
@@ -193,5 +195,15 @@ dialog p {
   pointer-events: auto;
 }
 .stale-banner + .stale-banner {
-  top: calc(var(--header) + 46px);
+  top: calc(var(--header-offset) + 46px);
+}
+@media (max-width: 760px) {
+  .stale-banner {
+    inset: var(--header) 0 auto 0;
+    border-radius: 0;
+    border-inline: 0;
+  }
+  .stale-banner + .stale-banner {
+    top: calc(var(--header) + 46px);
+  }
 }
