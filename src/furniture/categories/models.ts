@@ -1,10 +1,11 @@
 import type { FurnitureKind } from '../model';
 import type { CategoryAction, CategoryModel, FurniturePreset } from './categoryModel';
 import { bathroomModel } from './bathroom/model';
+import { bedModel } from './bed/model';
 import { customModel } from './custom/model';
 import { kitchenModel } from './kitchen/model';
 import { dressingModel } from './runs/model';
-import { bedModel, chairModel, ottomanModel, stoolModel } from './seating/model';
+import { chairModel, ottomanModel, stoolModel } from './seating/model';
 import { showerModel } from './shower/model';
 import { sofaModel } from './sofa/model';
 import { stovesModel } from './stoves/model';
@@ -20,13 +21,13 @@ export const CATEGORY_MODELS: Record<FurnitureKind, CategoryModel> = {
   dressing: dressingModel,
   kitchen: kitchenModel,
   shower: showerModel,
+  bed: bedModel,
   table: tablesModel,
   desk: tablesModel,
   'coffee-table': tablesModel,
   'side-table': tablesModel,
   chair: chairModel,
   stool: stoolModel,
-  bed: bedModel,
   ottoman: ottomanModel,
   wardrobe: storageModel,
   cabinet: storageModel,
