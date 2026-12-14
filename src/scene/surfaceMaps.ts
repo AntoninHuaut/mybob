@@ -356,6 +356,8 @@ function slateRoughness(size: number): Float32Array {
 export interface SurfaceMapData {
   size: number;
   data: Uint8Array;
+  /** Albedo maps only: scale the linear colour by this so the map's average reproduces it. */
+  gain?: number;
 }
 
 export interface SurfaceMaps {
@@ -434,55 +436,85 @@ const FURNITURE_WOOD_SIZE = 1024;
 
 const wrap = (value: number) => value - Math.floor(value);
 
+function normalise(field: Float32Array): Float32Array {
+  let low = Infinity,
+    high = -Infinity;
+  for (const value of field) {
+    low = Math.min(low, value);
+    high = Math.max(high, value);
+  }
+  for (let i = 0; i < field.length; i++) field[i] = (field[i] - low) / (high - low);
+  return field;
+}
+
 /**
- * Laminate walnut along U: crisp late-wood lines of uneven spacing and strength, bent into
- * gentle arcs, over broad tone bands and a fine pore texture. 1 texel is 1 mm.
+ * Wood-effect laminate along U: dense crisp fibre lines, each its own row of texels so it
+ * stays sharp, over a few dark streaks and broad soft tone bands, all gently bent.
+ * 1 texel is 1 mm; the height drives a light scratch relief.
  */
 function furnitureGrain(size: number): Float32Array {
   const field = new Float32Array(size * size);
-  let low = Infinity,
-    high = -Infinity;
   for (let y = 0; y < size; y++)
     for (let x = 0; x < size; x++) {
       const u = x / size,
         v0 = y / size;
       const bend =
-        (fbm(u, v0, 1, 3, 2, 191) - 0.5) * 0.05 + (fbm(u, v0, 4, 2, 2, 192) - 0.5) * 0.01;
+        (fbm(u, v0, 1, 3, 2, 191) - 0.5) * 0.04 + (fbm(u, v0, 4, 2, 2, 192) - 0.5) * 0.008;
       const v = wrap(v0 + bend);
-      const ring = wrap(v * 90 + fbm(u, v, 1, 6, 3, 193) * 14);
-      const line = Math.exp(-((ring - 0.5) ** 2) / 0.004);
-      const strength = fbm(u, v, 3, 40, 2, 194) ** 2 * 1.6;
-      const bands = fbm(u, v, 1, 7, 4, 195);
-      const streak = Math.min(1, Math.max(0, (0.42 - bands) * 6));
-      const pores = fbm(u, v, 8, 384, 1, 196);
-      const value = 1 - line * strength * 0.45 - (1 - bands) * 0.6 - streak * 0.35 - pores * 0.1;
-      field[y * size + x] = value;
-      low = Math.min(low, value);
-      high = Math.max(high, value);
+      const row = Math.floor(v * size);
+      // An integer `row` puts every fibre on its own lattice line: smooth along U, sharp across.
+      const fibre = smoothstep(0.55, 0.85, noise(u * 32, row, 32, size, 193));
+      const shade = hash(row, 0, 194) < 0.5 ? -1 : 0.7;
+      const streak = smoothstep(0.62, 0.8, fbm(u, v, 2, 48, 3, 195));
+      const bands = fbm(u, v, 1, 6, 3, 196);
+      const pores = fbm(u, v, 16, 256, 1, 197);
+      field[y * size + x] = bands * 0.5 + fibre * shade * 0.3 - streak * 0.3 + (pores - 0.5) * 0.15;
     }
-  for (let i = 0; i < field.length; i++) field[i] = (field[i] - low) / (high - low);
-  return field;
+  return normalise(field);
 }
 
-/** Slate laminate: soft clouds and a gentle cleft, with no streak that could read as a seam. */
-function furnitureStone(size: number): Float32Array {
-  const field = new Float32Array(size * size);
+/**
+ * Slate laminate: thin wavy cleavage layers that rise gently and break off at a sharp edge,
+ * patchy across the tile, over small soft clouds and a sandy grain. The layer index wraps
+ * so the tile stays seamless. `tone` feeds the albedo, `height` the relief.
+ */
+function furnitureStone(size: number): { tone: Float32Array; height: Float32Array } {
+  const tone = new Float32Array(size * size);
+  const height = new Float32Array(size * size);
+  const layers = 5;
   for (let y = 0; y < size; y++)
     for (let x = 0; x < size; x++) {
       const u = x / size,
         v = y / size;
-      const clouds = fbm(u, v, 2, 2, 4, 197);
-      const cleft = 1 - Math.abs(fbm(u, v, 4, 4, 3, 199) - 0.5) * 2;
-      field[y * size + x] = clouds * 0.75 + cleft * 0.25;
+      const along = wrap(v + u + (fbm(u, v, 3, 3, 5, 199) - 0.5) * 0.9) * layers;
+      const step = along - Math.floor(along);
+      const patch = smoothstep(0.52, 0.72, fbm(u, v, 4, 4, 3, 200));
+      const grain = fbm(u, v, 128, 128, 2, 201);
+      const clouds = fbm(u, v, 6, 6, 4, 198);
+      const edge = smoothstep(0.93, 0.99, step) * patch;
+      height[y * size + x] = step ** 3 * patch * 0.8 + grain * 0.2;
+      tone[y * size + x] = clouds * 0.65 + grain * 0.25 + edge * 0.15;
     }
-  return field;
+  // Mostly pale, with the darker clouds as the minority, as on a light slate decor.
+  return { tone: normalise(tone).map((value) => value ** 0.6), height };
 }
 
-function tone(field: Float32Array, size: number, low: number): Uint8Array {
-  return greyFromField(
+function tone(field: Float32Array, size: number, low: number): SurfaceMapData {
+  const data = greyFromField(
     field.map((value) => low + (1 - low) * value),
     size,
   );
+  return { size, data, gain: averageGain(data) };
+}
+
+/** The albedo is sampled as sRGB: the factor that brings its linear average back to 1. */
+function averageGain(data: Uint8Array): number {
+  let sum = 0;
+  for (let i = 0; i < data.length; i += 4) {
+    const c = data[i] / 255;
+    sum += c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  }
+  return data.length / 4 / sum;
 }
 
 export interface FurnitureMaps {
@@ -502,10 +534,10 @@ export function furnitureMapData(): FurnitureMaps {
   const grain = furnitureGrain(woodSize);
   const stone = furnitureStone(size);
   furnitureCached = {
-    woodAlbedo: { size: woodSize, data: tone(grain, woodSize, 0.45) },
-    woodNormal: { size: woodSize, data: normalFromHeight(grain, woodSize, 0.5) },
-    stoneAlbedo: { size, data: tone(stone, size, 0.93) },
-    stoneNormal: { size, data: normalFromHeight(stone, size, 1.2) },
+    woodAlbedo: tone(grain, woodSize, 0.76),
+    woodNormal: { size: woodSize, data: normalFromHeight(grain, woodSize, 0.6) },
+    stoneAlbedo: tone(stone.tone, size, 0.82),
+    stoneNormal: { size, data: normalFromHeight(stone.height, size, 2.5) },
   };
   return furnitureCached;
 }

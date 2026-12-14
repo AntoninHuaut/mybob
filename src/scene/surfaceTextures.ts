@@ -12,7 +12,8 @@ import {
 // The pixel generators live in `surfaceMaps.ts`, free of Babylon so a worker can run them.
 export * from './surfaceMaps';
 
-function upload(scene: Scene, name: string, map: SurfaceMapData): RawTexture {
+/** A generated map on the GPU, tiling: every surface map wraps on world-scale UVs. */
+export function uploadSurfaceMap(scene: Scene, name: string, map: SurfaceMapData): RawTexture {
   const texture = RawTexture.CreateRGBATexture(
     map.data,
     map.size,
@@ -44,14 +45,14 @@ export interface SurfaceTextures {
 export function createSurfaceTextures(scene: Scene): SurfaceTextures {
   const maps = surfaceMapData();
   return {
-    plasterNormal: upload(scene, 'plaster-normal', maps.plasterNormal),
-    plasterRoughness: upload(scene, 'plaster-roughness', maps.plasterRoughness),
-    woodNormal: upload(scene, 'wood-normal', maps.woodNormal),
-    woodRoughness: upload(scene, 'wood-roughness', maps.woodRoughness),
-    concreteNormal: upload(scene, 'concrete-normal', maps.concreteNormal),
-    concreteRoughness: upload(scene, 'concrete-roughness', maps.concreteRoughness),
-    metalNormal: upload(scene, 'metal-normal', maps.metalNormal),
-    metalRoughness: upload(scene, 'metal-roughness', maps.metalRoughness),
+    plasterNormal: uploadSurfaceMap(scene, 'plaster-normal', maps.plasterNormal),
+    plasterRoughness: uploadSurfaceMap(scene, 'plaster-roughness', maps.plasterRoughness),
+    woodNormal: uploadSurfaceMap(scene, 'wood-normal', maps.woodNormal),
+    woodRoughness: uploadSurfaceMap(scene, 'wood-roughness', maps.woodRoughness),
+    concreteNormal: uploadSurfaceMap(scene, 'concrete-normal', maps.concreteNormal),
+    concreteRoughness: uploadSurfaceMap(scene, 'concrete-roughness', maps.concreteRoughness),
+    metalNormal: uploadSurfaceMap(scene, 'metal-normal', maps.metalNormal),
+    metalRoughness: uploadSurfaceMap(scene, 'metal-roughness', maps.metalRoughness),
   };
 }
 
@@ -70,11 +71,11 @@ export interface ExteriorTextures {
 export function createExteriorTextures(scene: Scene): ExteriorTextures {
   const maps = surfaceMapData();
   return {
-    lawnAlbedo: upload(scene, 'lawn-albedo', maps.lawnAlbedo),
-    lawnDetail: upload(scene, 'lawn-detail', maps.lawnDetail),
-    slateNormal: upload(scene, 'slate-normal', maps.slateNormal),
-    slateRoughness: upload(scene, 'slate-roughness', maps.slateRoughness),
-    renderNormal: upload(scene, 'render-normal', maps.plasterNormal),
+    lawnAlbedo: uploadSurfaceMap(scene, 'lawn-albedo', maps.lawnAlbedo),
+    lawnDetail: uploadSurfaceMap(scene, 'lawn-detail', maps.lawnDetail),
+    slateNormal: uploadSurfaceMap(scene, 'slate-normal', maps.slateNormal),
+    slateRoughness: uploadSurfaceMap(scene, 'slate-roughness', maps.slateRoughness),
+    renderNormal: uploadSurfaceMap(scene, 'render-normal', maps.plasterNormal),
   };
 }
 
@@ -121,12 +122,12 @@ export function fenceSlatsData(size = 64): SurfaceMapData {
 
 /** The slatted infill texture, uploaded only for a plot with slatted fences. */
 export function createFenceSlats(scene: Scene): RawTexture {
-  return upload(scene, 'fence-slats', fenceSlatsData());
+  return uploadSurfaceMap(scene, 'fence-slats', fenceSlatsData());
 }
 
 /** The fence mesh texture, uploaded only for a plot with a fence. */
 export function createFenceMesh(scene: Scene): RawTexture {
-  return upload(scene, 'fence-mesh', fenceMeshData());
+  return uploadSurfaceMap(scene, 'fence-mesh', fenceMeshData());
 }
 
 /**
@@ -201,7 +202,7 @@ export function hedgeMapData() {
 export function createHedgeTextures(scene: Scene): { albedo: RawTexture; detail: RawTexture } {
   const maps = hedgeMapData();
   return {
-    albedo: upload(scene, 'hedge-albedo', maps.albedo),
-    detail: upload(scene, 'hedge-detail', maps.detail),
+    albedo: uploadSurfaceMap(scene, 'hedge-albedo', maps.albedo),
+    detail: uploadSurfaceMap(scene, 'hedge-detail', maps.detail),
   };
 }

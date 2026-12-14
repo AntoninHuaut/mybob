@@ -6,9 +6,13 @@ import type { LinesMesh } from '@babylonjs/core/Meshes/linesMesh';
 import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder';
 import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
-import { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture';
-import { Texture } from '@babylonjs/core/Materials/Textures/texture';
-import { furnitureMapData, surfaceMapData, type SurfaceMapData } from '../scene/surfaceTextures';
+import type { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture';
+import {
+  furnitureMapData,
+  surfaceMapData,
+  uploadSurfaceMap,
+  type SurfaceMapData,
+} from '../scene/surfaceTextures';
 import {
   CONTACT_ALPHA_WITHOUT_AO,
   CONTACT_ALPHA_WITH_AO,
@@ -449,44 +453,26 @@ export class FurnitureLayer {
       if (!texture) this.textures.set(key, (texture = create()));
       return texture;
     };
-    if (name === 'fabric' || name === 'feet') {
-      mat.bumpTexture = shared(name, () => {
-        const maps = surfaceMapData();
-        const map = name === 'fabric' ? maps.plasterNormal : maps.woodNormal;
-        const texture = RawTexture.CreateRGBATexture(
-          map.data,
-          map.size,
-          map.size,
-          this.scene,
-          true,
-        );
-        texture.uScale = texture.vScale = name === 'fabric' ? 12 : 1;
-        return texture;
-      });
-    }
-    // Trilinear and anisotropic, like the house surfaces: seen at a grazing angle the grain
-    // would otherwise blur away in the distance while aliasing into stripes up close.
-    const upload = (key: string, map: SurfaceMapData, level = 1) =>
+    // Wrapped, trilinear and anisotropic like the house surfaces: furniture UVs are world-scale,
+    // so a clamped map would smear on every face past its first metre.
+    const upload = (key: string, map: SurfaceMapData, level = 1, scale = 1) =>
       shared(key, () => {
-        const texture = RawTexture.CreateRGBATexture(
-          map.data,
-          map.size,
-          map.size,
-          this.scene,
-          true,
-          false,
-          Texture.TRILINEAR_SAMPLINGMODE,
-        );
-        texture.anisotropicFilteringLevel = 8;
+        const texture = uploadSurfaceMap(this.scene, `furniture:${key}`, map);
         texture.level = level;
+        texture.uScale = texture.vScale = scale;
         return texture;
       });
+    if (name === 'fabric' || name === 'feet') {
+      const maps = surfaceMapData();
+      mat.bumpTexture =
+        name === 'fabric' ? upload(name, maps.plasterNormal, 1, 12) : upload(name, maps.woodNormal);
+    }
     if (surface === 'wood' || surface === 'stone') {
       const maps = furnitureMapData();
-      mat.albedoTexture = upload(
-        `${surface}:albedo`,
-        surface === 'wood' ? maps.woodAlbedo : maps.stoneAlbedo,
-      );
+      const albedo = surface === 'wood' ? maps.woodAlbedo : maps.stoneAlbedo;
+      mat.albedoTexture = upload(`${surface}:albedo`, albedo);
+      // The chosen colour is the surface's average, not its brightest texel.
+      mat.albedoColor.scaleInPlace(albedo.gain ?? 1);
       mat.bumpTexture = upload(
         `${surface}:normal`,
         surface === 'wood' ? maps.woodNormal : maps.stoneNormal,

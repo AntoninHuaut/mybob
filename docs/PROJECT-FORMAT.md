@@ -194,7 +194,7 @@ A furniture item of kind `shower` carries `params: {tray, panels, panelSpans?, c
 
 A furniture item of kind `bed` may carry `params: {headboard, legShape, legHeight, legColor, baseHeight, mattressHeight, beddingColor?}`, in metres and `#rrggbb` hex colours: `headboard` (boolean), `legShape` (`"square" | "round"`), `legHeight` (0 to 60 cm), `baseHeight` (2 to 60 cm) and `mattressHeight` (5 to 60 cm), whose sum must stay within `height`, plus optional `beddingColor` for duvet and pillows. Absent `params` keeps the default generic bed.
 
-Any furniture item may carry `surface`: `"wood"` (grain and slight relief), `"stone"` (slate or stone relief) or `"gloss"` (lacquer or glass reflections), applied to its `color` finish. Absent means plain matte.
+Any furniture item may carry `surface`: `"wood"` (grain and slight relief), `"stone"` (slate clouds and cleavage relief) or `"gloss"` (lacquer or glass reflections), applied to its `color` finish. Absent means plain matte.
 
 ## Optional sun
 
