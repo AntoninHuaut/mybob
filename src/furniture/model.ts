@@ -52,6 +52,20 @@ export interface SofaConfiguration {
   side: 'left' | 'right';
   seatDepth: number;
   returnWidth: number;
+  /** Absent: the plain block upholstery on wooden legs. */
+  upholstery?: SofaUpholstery;
+}
+/** Seat cushions, back cushions with optional headrests and padded arms, on a recessed plinth. */
+export interface SofaUpholstery {
+  /** Seat cushions across the main body; a chaise or corner return carries its own. */
+  seats: number;
+  /** Heights above the floor, in metres: top of the seat cushions, of the back cushions, of the arms. */
+  seatHeight: number;
+  backHeight: number;
+  armHeight: number;
+  armWidth: number;
+  /** One headrest per seat, rising from the back cushions to the full height. */
+  headrests: boolean;
 }
 /** One straight run of a dressing, along a wall. */
 export interface DressingRun {
