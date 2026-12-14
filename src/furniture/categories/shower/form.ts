@@ -19,7 +19,7 @@ import {
   SHOWER_PANEL_SIDES,
   defaultShowerColumn,
 } from './model';
-import { defaultGroutColor } from '../../../scene/tileMaps';
+import { defaultGroutColor } from '../../../model/paint';
 
 /** Tiles offered when the shower floor is first tiled: a 5 × 5 cm grey mosaic. */
 const DEFAULT_SHOWER_TILES: ShowerFloorFinish = { color: '#8a8c8e', length: 0.05, width: 0.05 };

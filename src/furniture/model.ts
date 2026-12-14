@@ -1,4 +1,4 @@
-import type { Point2 } from '../model/types';
+import type { Point2, RoomFloorFinish } from '../model/types';
 import { televisionDimensions } from './television';
 import { CATEGORY_MODELS, categoryPreset } from './categories/models';
 import type { FurniturePreset } from './categories/categoryModel';
@@ -97,13 +97,7 @@ export interface ShowerPanelSpan {
   swing?: number;
 }
 /** Shower only: tiles laid on the shower floor instead of a plain tray. */
-export interface ShowerFloorFinish {
-  color: string;
-  length: number;
-  width: number;
-  surface?: 'satin' | 'mineral';
-  groutColor?: string;
-}
+export type ShowerFloorFinish = Omit<RoomFloorFinish, 'pattern'>;
 
 /** Minimum piece dimension in metres: custom panels/fronts go down to 5 mm, typed pieces stay at 5 cm. */
 export const minFurnitureDimension = (kind: FurnitureKind) =>

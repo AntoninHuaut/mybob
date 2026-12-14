@@ -18,7 +18,7 @@ export const shower: PieceBuilder = (c) => {
   glass.backFaceCulling = false;
   if (finish) {
     // The tray's sides stay plain under the tiles; a flush floor has none.
-    if (tray - 0.002 > FLUSH_TILES) box(w, tray - 0.002, d, 0, (tray - 0.002) / 2, 0, roles.pale);
+    if (tray > FLUSH_TILES) box(w, tray - 0.001, d, 0, (tray - 0.001) / 2, 0, roles.pale);
     tiledFloor(c, finish, tray);
   } else if (tray > 0) box(w, tray, d, 0, tray / 2, 0, roles.pale);
   box(w * 0.12, 0.005, w * 0.12, 0, tray + 0.0025, 0, roles.metal);

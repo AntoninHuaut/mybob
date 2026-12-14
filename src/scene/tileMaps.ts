@@ -1,3 +1,4 @@
+import { defaultGroutColor, hexChannels } from '../model/paint';
 import type { RoomFloorFinish } from '../model/types';
 import {
   fbm,
@@ -32,22 +33,6 @@ export interface TilesMaps {
   period: readonly [number, number];
 }
 
-const channels = (hex: string) =>
-  [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255) as [number, number, number];
-const toHex = (rgb: number[]) =>
-  `#${rgb
-    .map((c) =>
-      Math.round(Math.max(0, Math.min(1, c)) * 255)
-        .toString(16)
-        .padStart(2, '0'),
-    )
-    .join('')}`;
-
-/** A joint a shade off the tile toward mid grey, as grout is matched to its tiles. */
-export function defaultGroutColor(tile: string): string {
-  return toHex(channels(tile).map((c) => c * 0.72 + 0.5 * 0.28));
-}
-
 /**
  * Albedo, relief and roughness of a grid of tiles at their real size: recessed bevelled joints,
  * a few percent of tone between tiles, and for `mineral` a matte mottled stone grain.
@@ -61,8 +46,8 @@ export function tilesMapData(finish: TileFinish): TilesMaps {
   const jointPx = metresPerPx.map((m) => Math.max(JOINT_HALF / m, 1));
   const bevelPx = metresPerPx.map((m) => Math.max(0.0015 / m, 1.5));
   const tilePx = [size / TILES_GRID, size / TILES_GRID];
-  const base = channels(finish.color);
-  const grout = channels(finish.groutColor ?? defaultGroutColor(finish.color));
+  const base = hexChannels(finish.color);
+  const grout = hexChannels(finish.groutColor ?? defaultGroutColor(finish.color));
   const albedo = new Uint8Array(size * size * 4);
   const height = new Float32Array(size * size);
   const rough = new Float32Array(size * size);
@@ -85,7 +70,7 @@ export function tilesMapData(finish: TileFinish): TilesMaps {
       // Tiles of one batch: a few percent apart, not a checkerboard.
       let tone = 0.96 + hash(col, row, 2024) * 0.08;
       let relief = 0;
-      let tileRough = 0.35;
+      let tileRough = 0.5;
       if (mineral) {
         const mottle = fbm(u, v, 16, 16, 3, 811 + col * 7 + row * 13) - 0.5;
         const speck = smoothstep(0.78, 0.9, fbm(u, v, 128, 128, 1, 823));

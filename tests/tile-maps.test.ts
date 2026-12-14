@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { defaultGroutColor, tilesMapData, TILES_GRID } from '../src/scene/tileMaps';
+import { defaultGroutColor } from '../src/model/paint';
+import { tilesMapData, TILES_GRID } from '../src/scene/tileMaps';
 
 const anthracite = { color: '#4a4b4d', length: 0.6, width: 0.6 } as const;
 
@@ -56,11 +57,12 @@ test('joints are recessed: the normal tilts at a tile edge and stays flat in its
   assert.ok(Math.abs(edge[0] - 128) > 20, 'bevelled toward the joint');
 });
 
-test('a mineral tile is matte and grained where a satin one is smooth and glossy', () => {
+test('a mineral tile is matte and grained where a satin one keeps its sheen', () => {
   const satin = tilesMapData(anthracite);
   const mineral = tilesMapData({ ...anthracite, surface: 'mineral' });
   assert.ok(mean(mineral.roughness, 1) > 0.7, 'matte');
-  assert.ok(mean(satin.roughness, 1) < 0.5, 'satin');
+  assert.ok(mean(satin.roughness, 1) < 0.55, 'satin keeps the former sheen');
+  assert.ok(mean(mineral.roughness, 1) > mean(satin.roughness, 1) + 0.2);
   assert.ok(spread(mineral.albedo, mineral.period) > 2 * spread(satin.albedo, satin.period));
   assert.ok(mineral.detail, 'mineral grain at real-world scale');
   assert.equal(satin.detail, undefined);

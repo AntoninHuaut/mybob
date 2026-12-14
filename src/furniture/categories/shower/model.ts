@@ -5,6 +5,7 @@ import type {
   ShowerParams,
   ShowerPanelSpan,
 } from '../../model';
+import { PAINT_COLOR } from '../../../model/paint';
 import { TILE_SURFACES } from '../../../model/schema';
 import { footprint, localRectangle } from '../../localFrame';
 import { fail, finite, record } from '../../validation';
@@ -28,7 +29,6 @@ export const SHOWER_COLUMN_SIDES = ['back', 'left', 'right'] as const;
 export const SHOWER_HEAD_LIMITS = { min: 0.05, max: 0.6 };
 export const SHOWER_SWING_LIMITS = { min: 0.1, max: 1.2 };
 export const SHOWER_TILE_LIMITS = { min: 0.02, max: 3 };
-const HEX = /^#[0-9a-fA-F]{6}$/;
 
 /** Column of a shower whose settings are not stated: today's fixed square head. */
 export const defaultShowerColumn = (width: number, height: number): ShowerColumn => ({
@@ -170,12 +170,12 @@ export const showerModel: CategoryModel = {
       if (
         !record(floorFinish) ||
         typeof floorFinish.color !== 'string' ||
-        !HEX.test(floorFinish.color) ||
+        !PAINT_COLOR.test(floorFinish.color) ||
         !size(floorFinish.length) ||
         !size(floorFinish.width) ||
         (floorFinish.surface !== undefined && !TILE_SURFACES.includes(floorFinish.surface)) ||
         (floorFinish.groutColor !== undefined &&
-          (typeof floorFinish.groutColor !== 'string' || !HEX.test(floorFinish.groutColor)))
+          (typeof floorFinish.groutColor !== 'string' || !PAINT_COLOR.test(floorFinish.groutColor)))
       )
         fail('Le carrelage du sol de la douche est invalide (carreaux de 2 à 300 cm).');
     }
