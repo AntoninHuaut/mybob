@@ -164,3 +164,22 @@ test('default wood and joinery contrast are richer while preserving custom finis
 
 const near = (actual: number, expected: number) =>
   assert.ok(Math.abs(actual - expected) < 1e-9, `${actual} ≠ ${expected}`);
+
+test('import and sharing keep a tiled finish’s mineral surface and grout colour', async () => {
+  const project = JSON.parse(
+    await readFile(new URL('../public/projects/studio-demo.json', import.meta.url), 'utf8'),
+  );
+  const mineral = { ...slateTiles, surface: 'mineral', groutColor: '#3f4042' } as const;
+  project.levels[0].rooms[0].floorFinish = mineral;
+  const imported = validateProject(project);
+  assert.deepEqual(imported.levels[0].rooms[0].floorFinish, mineral);
+  const shared = unpackShareDocument(packShareDocument(imported));
+  assert.deepEqual(shared.levels[0].rooms[0].floorFinish, mineral);
+  for (const bad of [
+    { ...mineral, surface: 'polished' },
+    { ...mineral, groutColor: 'grey' },
+  ]) {
+    project.levels[0].rooms[0].floorFinish = bad;
+    assert.throws(() => validateProject(project), /Revêtement de sol/);
+  }
+});

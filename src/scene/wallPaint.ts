@@ -434,6 +434,8 @@ function buildWallTiles(
           color: finish.color,
           length: finish.length,
           width: finish.width,
+          ...(finish.surface ? { surface: finish.surface } : {}),
+          ...(finish.groutColor ? { groutColor: finish.groutColor } : {}),
         });
         mesh.isPickable = false;
         mesh.checkCollisions = false;
