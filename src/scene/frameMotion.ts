@@ -144,7 +144,9 @@ export class WalkAim {
     const within = (kind: string) =>
       hit?.pickedMesh?.metadata?.kind === kind && hit.distance <= WALK_REACH;
     return {
-      nearDoor: within('door'),
+      nearDoor:
+        within('door') ||
+        (typeof hit?.pickedMesh?.metadata?.toggle === 'function' && hit.distance <= WALK_REACH),
       nearStair: within('stair')
         ? (hit!.pickedMesh!.metadata.direction as StairDirection)
         : undefined,

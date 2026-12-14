@@ -53,3 +53,47 @@ export function showerOpening(item: FurnitureItem, side: ShowerPanelSide): numbe
   if (!rect) return run;
   return Math.max(0, run - (side === 'front' || side === 'back' ? rect.sizeX : rect.sizeZ));
 }
+
+/** A glass flap hinged at the free end of a fixed panel, in the shower's local frame. */
+export interface ShowerSwingPanel {
+  side: ShowerPanelSide;
+  hingeX: number;
+  hingeZ: number;
+  /** Closed, the flap runs from the hinge along (dirX, dirZ), continuing its panel. */
+  dirX: number;
+  dirZ: number;
+  length: number;
+  /** Rotation about y (Babylon's convention) that turns the closed flap 90° into the shower. */
+  openAngle: number;
+}
+
+/**
+ * The swing flaps of a shower. A flap needs a span: it hangs where the fixed panel stops and is
+ * clamped to the run left free, so shrinking a shower never invalidates it.
+ */
+export function showerSwingPanels(item: FurnitureItem): ShowerSwingPanel[] {
+  if (item.kind !== 'shower') return [];
+  const flaps: ShowerSwingPanel[] = [];
+  for (const rect of showerPanelRects(item)) {
+    const swing = item.params.panelSpans?.[rect.side]?.swing;
+    const length = Math.min(swing ?? 0, showerOpening(item, rect.side));
+    if (!swing || length <= 1e-6) continue;
+    const alongX = rect.side === 'front' || rect.side === 'back';
+    const fromRight = item.params.panelSpans?.[rect.side]?.from === 'right';
+    // Side panels run from the back (-z) toward the front; front/back from their start side.
+    const [dirX, dirZ] = alongX ? [fromRight ? -1 : 1, 0] : [0, 1];
+    const hingeX = alongX ? rect.x + (dirX * rect.sizeX) / 2 : rect.x;
+    const hingeZ = alongX ? rect.z : rect.z + rect.sizeZ / 2;
+    // Into the shower: away from the side the panel stands on.
+    const [inX, inZ] = {
+      left: [1, 0],
+      right: [-1, 0],
+      front: [0, -1],
+      back: [0, 1],
+    }[rect.side];
+    // A +90° turn maps (x, z) to (z, -x).
+    const openAngle = inX === dirZ && inZ === -dirX ? Math.PI / 2 : -Math.PI / 2;
+    flaps.push({ side: rect.side, hingeX, hingeZ, dirX, dirZ, length, openAngle });
+  }
+  return flaps;
+}

@@ -1056,14 +1056,18 @@ export class HouseViewer {
   }
 
   /**
-   * E or a click in the visit: the door ahead opens or closes, the stair ahead is taken.
+   * E or a click in the visit: the door or shower flap ahead opens or closes, the stair ahead is taken.
    * A click that is not made with a captured mouse never changes floor.
    */
   private useAhead(stairs: boolean) {
     const hit = this.scene.pickWithRay(this.walk.getForwardRay(WALK_REACH));
     const metadata = hit?.pickedMesh?.metadata;
     if (metadata?.kind === 'door') this.toggleDoor(metadata.id);
-    else if (stairs && metadata?.kind === 'stair') this.takeStair(metadata.id, metadata.direction);
+    else if (typeof metadata?.toggle === 'function') {
+      metadata.toggle();
+      this.requestRender();
+    } else if (stairs && metadata?.kind === 'stair')
+      this.takeStair(metadata.id, metadata.direction);
   }
 
   /**

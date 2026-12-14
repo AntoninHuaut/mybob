@@ -1,16 +1,27 @@
 import { Color3 } from '@babylonjs/core/Maths/math.color';
-import { showerPanelRects } from './panels';
+import { CreateGround } from '@babylonjs/core/Meshes/Builders/groundBuilder';
+import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
+import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
+import { SHOWER_PANEL_THICKNESS, showerPanelRects, showerSwingPanels } from './panels';
 import { showerColumnLayout } from './column';
-import type { PieceBuilder } from '../geometryContext';
+import type { PieceBuilder, PieceContext } from '../geometryContext';
+import type { ShowerFloorFinish } from '../../model';
 
 export const shower: PieceBuilder = (c) => {
   const { item, w, d, h, roles, box, cylinder, material } = c;
-  const tray = item.kind === 'shower' ? item.params.tray : 0;
+  const params = item.kind === 'shower' ? item.params : undefined;
+  const finish = params?.floorFinish;
+  // Tiles lie at least 4 mm up, clear of the room floor and the 2 mm contact shadow.
+  const tray = finish ? Math.max(params!.tray, FLUSH_TILES) : (params?.tray ?? 0);
   const glass = material('glass', new Color3(0.72, 0.84, 0.88));
   glass.alpha = 0.32;
   glass.backFaceCulling = false;
-  if (tray > 0) box(w, tray, d, 0, tray / 2, 0, roles.pale);
-  box(w * 0.12, 0.004, w * 0.12, 0, tray + 0.002, 0, roles.metal);
+  if (finish) {
+    // The tray's sides stay plain under the tiles; a flush floor has none.
+    if (tray - 0.002 > FLUSH_TILES) box(w, tray - 0.002, d, 0, (tray - 0.002) / 2, 0, roles.pale);
+    tiledFloor(c, finish, tray);
+  } else if (tray > 0) box(w, tray, d, 0, tray / 2, 0, roles.pale);
+  box(w * 0.12, 0.005, w * 0.12, 0, tray + 0.0025, 0, roles.metal);
   const panelBottom = tray > 0 ? Math.min(h - 0.005, tray + 0.001) : 0;
   const panelHeight = h - panelBottom;
   const panelY = panelBottom + panelHeight / 2;
@@ -33,6 +44,35 @@ export const shower: PieceBuilder = (c) => {
     } else {
       box(rect.sizeX, panelHeight, rect.sizeZ, rect.x, panelY, rect.z, glass);
     }
+  }
+  for (const flap of showerSwingPanels(item)) {
+    const pivot = new TransformNode(`furniture:${item.id}:swing:${flap.side}`, c.scene);
+    pivot.parent = c.root;
+    pivot.position.set(flap.hingeX, 0, flap.hingeZ);
+    // A 2 mm gap from the hinge, as the fixed panel and the flap never touch.
+    const length = Math.max(0.005, flap.length - 0.002);
+    const along = 0.002 + length / 2;
+    const t = SHOWER_PANEL_THICKNESS;
+    const mesh = box(
+      flap.dirX ? length : t,
+      panelHeight,
+      flap.dirZ ? length : t,
+      flap.dirX * along,
+      panelY,
+      flap.dirZ * along,
+      glass,
+      pivot,
+    );
+    // Open 90° inward by default, so the visitor walks straight in; E, a click or the trigger shuts it.
+    let open = true;
+    pivot.rotation.y = flap.openAngle;
+    mesh.metadata = {
+      ...mesh.metadata,
+      toggle: () => {
+        open = !open;
+        pivot.rotation.y = open ? flap.openAngle : 0;
+      },
+    };
   }
   const column = showerColumnLayout(item);
   if (column === undefined) {
@@ -71,3 +111,22 @@ export const shower: PieceBuilder = (c) => {
     box(0.04, 0.18, 0.04, column.barX + nx * 0.05, handY, column.barZ + nz * 0.05, roles.metal);
   }
 };
+
+/** Lowest top of a tiled shower floor, metres above the room floor. */
+const FLUSH_TILES = 0.004;
+
+/** The shower floor's tiles, their UVs in metres so the grid keeps its real size. */
+function tiledFloor(c: PieceContext, finish: ShowerFloorFinish, top: number) {
+  const { item, w, d } = c;
+  const floor = CreateGround(`furniture:${item.id}:shower-floor`, { width: w, height: d }, c.scene);
+  const positions = floor.getVerticesData(VertexBuffer.PositionKind)!;
+  const uvs: number[] = [];
+  for (let i = 0; i < positions.length; i += 3) uvs.push(positions[i], positions[i + 2]);
+  floor.setVerticesData(VertexBuffer.UVKind, uvs);
+  floor.parent = c.root;
+  floor.position.y = top;
+  floor.material = c.tiles(finish);
+  floor.checkCollisions = false;
+  floor.receiveShadows = true;
+  floor.metadata = { kind: 'furniture', id: item.id };
+}

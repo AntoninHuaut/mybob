@@ -53,7 +53,7 @@ import {
  * - right stick sideways: smooth turn; pushed forward then released: teleport along an arc;
  *   aimed at a stair tread, the teleport takes the stair to the next level, behind the
  *   loading veil, and its marker names the floor; stepping onto a flight does the same;
- * - trigger, either hand: open or close the aimed door, or take the aimed stair;
+ * - trigger, either hand: open or close the aimed door or shower flap, or take the aimed stair;
  * - A: seated mode on or off (the eyes raised to the walk's eye height);
  * - X: frame counter shown or hidden;
  * - B or Y: teleport-only mode on or off. In it no stick glides the visitor: either stick
@@ -683,6 +683,9 @@ export class ImmersiveWalk {
       pointer.trigger = state.trigger;
       if (pressed && target?.kind === 'door') {
         this.host.toggleDoor(target.id);
+      } else if (pressed && typeof target?.toggle === 'function') {
+        // A part of a piece that swings on its own, such as a shower flap.
+        target.toggle();
       } else if (pressed && target?.kind === 'stair') {
         this.cancelAim();
         this.host.takeStair(target.id, target.direction);

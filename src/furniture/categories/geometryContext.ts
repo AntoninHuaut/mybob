@@ -3,7 +3,7 @@ import type { Color3 } from '@babylonjs/core/Maths/math.color';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
-import type { FurnitureItem, FurnitureSurface } from '../model';
+import type { FurnitureItem, FurnitureSurface, ShowerFloorFinish } from '../model';
 
 export interface PieceRoles {
   readonly main: PBRMaterial;
@@ -44,6 +44,8 @@ export interface PieceContext {
     z: number,
     mat?: PBRMaterial,
   ) => Mesh;
+  /** Shared tiled material for a surface whose UVs are in metres. */
+  tiles: (finish: ShowerFloorFinish) => PBRMaterial;
   /** Four corner legs of the given height. */
   legs: (top: number, thickness?: number) => void;
 }

@@ -93,6 +93,16 @@ export type ShowerPanelSide = 'left' | 'right' | 'front' | 'back';
 export interface ShowerPanelSpan {
   length: number;
   from?: 'right';
+  /** Width of a glass flap hinged at the panel's free end, open 90° into the shower in the visit. */
+  swing?: number;
+}
+/** Shower only: tiles laid on the shower floor instead of a plain tray. */
+export interface ShowerFloorFinish {
+  color: string;
+  length: number;
+  width: number;
+  surface?: 'satin' | 'mineral';
+  groutColor?: string;
 }
 
 /** Minimum piece dimension in metres: custom panels/fronts go down to 5 mm, typed pieces stay at 5 cm. */
@@ -104,6 +114,7 @@ export const showerPanelField = (side: ShowerPanelSide) =>
   `showerPanel${side.charAt(0).toUpperCase()}${side.slice(1)}`;
 export const showerPanelLengthField = (side: ShowerPanelSide) => `${showerPanelField(side)}Length`;
 export const showerPanelFromField = (side: ShowerPanelSide) => `${showerPanelField(side)}From`;
+export const showerPanelSwingField = (side: ShowerPanelSide) => `${showerPanelField(side)}Swing`;
 export interface FurnitureSection {
   id: string;
   name: string;
@@ -133,6 +144,8 @@ export interface ShowerParams {
   panelSpans?: Partial<Record<ShowerPanelSide, ShowerPanelSpan>>;
   /** Absent: today's fixed column, drawn from the piece's own dimensions. */
   column?: ShowerColumn;
+  /** Tiles on the shower floor; absent keeps the plain tray. */
+  floorFinish?: ShowerFloorFinish;
 }
 /** Television parameters; chassis dimensions remain editable approximations. */
 export interface TvParams {

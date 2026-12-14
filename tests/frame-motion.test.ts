@@ -100,6 +100,13 @@ test('the walk aim reaches furniture at three metres but doors only within reach
   door.position.z = -2.2;
   door.computeWorldMatrix(true);
   assert.equal(aim.update(scene, camera, true).nearDoor, true);
+  // A shower's swing flap prompts like a door, and stays the shower to edit.
+  door.metadata = { kind: 'furniture', id: 'shower', toggle: () => {} };
+  assert.deepEqual(aim.update(scene, camera, true), {
+    nearDoor: true,
+    nearStair: undefined,
+    furnitureId: 'shower',
+  });
   done();
 });
 

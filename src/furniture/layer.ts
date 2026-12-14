@@ -19,6 +19,7 @@ import {
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import { beveledBox } from '../scene/beveledBox';
+import { piecesMaterial } from '../scene/materials';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
@@ -34,6 +35,7 @@ import {
   visualSignature,
   type FurnitureItem,
   type FurnitureSurface,
+  type ShowerFloorFinish,
 } from './model';
 import { furnitureDistances, type SnapGuide, type SnapResult } from './checks';
 import { planSymbolLines, planSymbolRects } from './planSymbols';
@@ -425,6 +427,31 @@ export class FurnitureLayer {
     }
   }
 
+  /** Shared tiled material (UVs in metres), released with its own maps. */
+  private tileMaterial(owned: PBRMaterial[], finish: ShowerFloorFinish): PBRMaterial {
+    const key = JSON.stringify([
+      'tiles',
+      finish.color,
+      finish.length,
+      finish.width,
+      finish.surface ?? null,
+      finish.groutColor ?? null,
+    ]);
+    const cached = this.materialCache.get(key);
+    if (cached) {
+      if (!owned.includes(cached.material)) {
+        cached.owners++;
+        owned.push(cached.material);
+      }
+      return cached.material;
+    }
+    const mat = piecesMaterial(this.scene, { ...finish, pattern: 'tiles' }, key, [1, 1]);
+    mat.metadata = { ownsTextures: true };
+    owned.push(mat);
+    this.materialCache.set(key, { material: mat, owners: 1 });
+    return mat;
+  }
+
   /** Shared PBR material for this piece; `owned` collects the ones the piece must release. */
   private pieceMaterial(
     item: FurnitureItem,
@@ -514,6 +541,7 @@ export class FurnitureLayer {
     const materials: PBRMaterial[] = [];
     const material = (name: string, color: Color3, surface?: FurnitureSurface) =>
       this.pieceMaterial(item, materials, name, color, surface);
+    const tiles = (finish: ShowerFloorFinish) => this.tileMaterial(materials, finish);
     const baseColor = Color3.FromHexString(
       /^#[\da-f]{6}$/i.test(item.color) ? item.color : '#c4b39f',
     );
@@ -609,12 +637,26 @@ export class FurnitureLayer {
       material,
       box,
       cylinder,
+      tiles,
       legs,
     });
     // Bake child transforms (including dressing runs) while the piece root is
     // still identity, then retain one collidable triangle mesh per finish.
-    const parts = root.getChildMeshes() as Mesh[];
-    const used = materials.filter((mat) => parts.some((mesh) => mesh.material === mat));
+    // A part that moves on its own (a swing flap) keeps its mesh and pivot, thawed to move.
+    for (const mesh of root.getChildMeshes()) {
+      const toggle: (() => void) | undefined = mesh.metadata?.toggle;
+      if (!toggle) continue;
+      const pivot = mesh.parent as TransformNode;
+      mesh.metadata.toggle = () => {
+        for (const node of [pivot, mesh]) node.unfreezeWorldMatrix();
+        toggle();
+        for (const node of [pivot, mesh]) node.freezeWorldMatrix();
+        changed(this.scene);
+      };
+    }
+    const parts = (root.getChildMeshes() as Mesh[]).filter((mesh) => !mesh.metadata?.toggle);
+    const all = root.getChildMeshes();
+    const used = materials.filter((mat) => all.some((mesh) => mesh.material === mat));
     for (const mat of materials) if (!used.includes(mat)) this.releaseMaterial(mat);
     for (const mat of used) {
       const group = parts.filter((mesh) => mesh.material === mat);
@@ -1169,7 +1211,7 @@ export class FurnitureLayer {
       if (--entry.owners === 0) {
         this.planMaterials.get(material)?.dispose();
         this.planMaterials.delete(material);
-        material.dispose(false, false);
+        material.dispose(false, !!material.metadata?.ownsTextures);
         this.materialCache.delete(key);
       }
       return;

@@ -324,6 +324,12 @@ test('the controller trigger takes the aimed stair once per press and respects o
     step(false);
     step(true);
     assert.deepEqual(session.doorActions, ['door']);
+    let toggled = 0;
+    stair.metadata = { kind: 'furniture', id: 'shower', toggle: () => toggled++ };
+    step(false);
+    step(true);
+    assert.equal(toggled, 1, 'the trigger swings a shower flap like a door');
+    assert.deepEqual(session.doorActions, ['door']);
     stair.metadata = { kind: 'stair', id: 'far', direction: 'up' };
     stair.position.z = -2;
     stair.computeWorldMatrix(true);

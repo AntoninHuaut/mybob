@@ -246,7 +246,7 @@ function uploadMap(
 }
 
 /** `uvMetres`: how many metres one UV unit spans on the surface, along u and v. */
-function piecesMaterial(
+export function piecesMaterial(
   scene: Scene,
   finish: PieceFinish,
   key: string,
