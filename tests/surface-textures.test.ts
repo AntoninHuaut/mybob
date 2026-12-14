@@ -270,6 +270,48 @@ test('the furniture wood grain runs straight along U instead of curling into rin
   assert.ok(along * 6 < across, `grain change along ${along}, across ${across}`);
 });
 
+test('furniture wood and stone keep the chosen colour as their average', () => {
+  const maps = furnitureMapData();
+  for (const [name, map] of [
+    ['wood', maps.woodAlbedo],
+    ['stone', maps.stoneAlbedo],
+  ] as const) {
+    let sum = 0;
+    for (let i = 0; i < map.size * map.size; i++) {
+      // Albedo maps are sampled as sRGB: decode each texel to linear before averaging.
+      const c = map.data[i * 4] / 255;
+      sum += c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    }
+    const average = (sum / (map.size * map.size)) * (map.gain ?? 1);
+    assert.ok(Math.abs(average - 1) < 0.02, `${name} average ${average}`);
+    assert.ok((map.gain ?? 1) < 1.3, `${name} gain ${map.gain} would blow out pale colours`);
+  }
+});
+
+test('furniture wood and stone maps tile seamlessly', () => {
+  for (const [name, map] of Object.entries(furnitureMapData())) assertTiles(map, name);
+});
+
+test('furniture stone shows soft clouds and a cleaved slate relief', () => {
+  const { stoneAlbedo, stoneNormal } = furnitureMapData();
+  const texels = stoneAlbedo.size * stoneAlbedo.size;
+  let sum = 0,
+    squares = 0;
+  for (let i = 0; i < texels; i++) {
+    sum += stoneAlbedo.data[i * 4];
+    squares += stoneAlbedo.data[i * 4] ** 2;
+  }
+  const spread = Math.sqrt(squares / texels - (sum / texels) ** 2);
+  assert.ok(spread > 5 && spread < 16, `stone tone spread ${spread}`);
+  // Cleavage edges tilt the normal well away from flat on part of the tile.
+  let tilted = 0;
+  for (let i = 0; i < stoneNormal.size * stoneNormal.size; i++)
+    if (Math.abs(stoneNormal.data[i * 4] - 128) + Math.abs(stoneNormal.data[i * 4 + 1] - 128) > 40)
+      tilted++;
+  const share = tilted / (stoneNormal.size * stoneNormal.size);
+  assert.ok(share > 0.01 && share < 0.2, `stone cleavage share ${share}`);
+});
+
 test('room planks tile seamlessly with longitudinal grain, subtle tone and matte relief', () => {
   const maps = planksMapData({ color: '#cfae8a', length: 1.2, width: 0.23 });
   assertTiles(maps.albedo, 'planksAlbedo');

@@ -800,10 +800,7 @@ test('a furniture surface gives its finish grain, relief or gloss, and the workt
     const stone = finishOf('stone');
     assert.ok(stone.bumpTexture, 'stone has relief');
     assert.ok(finishOf('gloss').roughness! < plain.roughness! / 2, 'gloss is shinier');
-    const worktop = scene.materials.find(
-      (m) =>
-        m instanceof PBRMaterial && m.albedoColor.toGammaSpace(true).toHexString() === '#8A6A59',
-    ) as PBRMaterial;
+    const worktop = scene.materials.find((m) => m.name === 'furniture:k:worktop') as PBRMaterial;
     assert.ok(worktop.albedoTexture, 'the worktop carries its own wood grain');
     assert.notEqual(worktop, stone);
   } finally {
