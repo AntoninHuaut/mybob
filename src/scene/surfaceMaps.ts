@@ -515,3 +515,407 @@ export function adoptMaps(maps: { surface: SurfaceMaps; furniture: FurnitureMaps
   cached ??= maps.surface;
   furnitureCached ??= maps.furniture;
 }
+
+/** Room-finish plank grid: 2 × 6 staggered boards (1/3 offset) so rows wrap seamlessly. */
+export const PLANKS_COLUMNS = 2;
+export const PLANKS_ROWS = 6;
+/** Real-world span (metres) of the matte porcelain micro-glaze detail map. */
+export const PLANKS_DETAIL_TILE = [0.37, 0.37] as const;
+const PLANKS_SIZE = 2048;
+const OAK_NOISE_SIZE = 512;
+const OAK_RING_LUT_SIZE = 2048;
+const OAK_PHASE_LUT_SIZE = 256;
+const PLANK_DETAIL_SIZE = 256;
+
+interface OakGrainTables {
+  swayY: Float32Array;
+  swayZ: Float32Array;
+  ringAzim: Float32Array;
+  ringCrinkle: Float32Array;
+  macro: Float32Array;
+  poreEw: Float32Array;
+  poreBase: Float32Array;
+  cellMod: Float32Array;
+  baseMicro: Float32Array;
+  flecks: Float32Array;
+  ringLut: Float32Array;
+  ringStrength: Float32Array;
+  ringBand: Float32Array;
+  phaseBoundary: Float32Array;
+  phaseEarlywood: Float32Array;
+  phasePaleArch: Float32Array;
+  phaseLatewood: Float32Array;
+}
+
+let oakTablesCached: OakGrainTables | undefined;
+let plankDetailCached: SurfaceMapData | undefined;
+
+/**
+ * Precomputed periodic lookup tables for slicing virtual 3D ring-porous oak logs:
+ * irregular multi-year radial growth rings, early-wood open vessel pores, cellular
+ * ring boundaries, medullary flecks and dry stoneware micro-grain.
+ */
+function oakGrainTables(): OakGrainTables {
+  if (oakTablesCached) return oakTablesCached;
+  const size = OAK_NOISE_SIZE;
+  const len = size * size;
+  const swayY = new Float32Array(len);
+  const swayZ = new Float32Array(len);
+  const ringAzim = new Float32Array(len);
+  const ringCrinkle = new Float32Array(len);
+  const macro = new Float32Array(len);
+  const poreEw = new Float32Array(len);
+  const poreBase = new Float32Array(len);
+  const cellMod = new Float32Array(len);
+  const baseMicro = new Float32Array(len);
+  const flecks = new Float32Array(len);
+
+  for (let y = 0; y < size; y++) {
+    const v = y / size;
+    for (let x = 0; x < size; x++) {
+      const u = x / size;
+      const idx = y * size + x;
+      swayY[idx] =
+        (fbm(u, v, 2, 2, 3, 601) - 0.5) * 0.014 +
+        (fbm(u, v, 5, 4, 2, 603) - 0.5) * 0.0038 +
+        (fbm(u, v, 64, 180, 1, 605) - 0.5) * 0.00085;
+      // Small longitudinal Z breath so cathedral flames stay open rather than closing into ovals.
+      swayZ[idx] =
+        (fbm(u, v, 2, 2, 2, 609) - 0.5) * 0.0026 + (fbm(u, v, 5, 4, 2, 611) - 0.5) * 0.001;
+      ringAzim[idx] = (fbm(u, v, 2, 6, 3, 621) - 0.5) * 0.0046;
+      ringCrinkle[idx] = (fbm(u, v, 48, 220, 1, 623) - 0.5) * 0.00055;
+      macro[idx] = (fbm(u, v, 2, 2, 2, 697) - 0.5) * 0.026;
+
+      const ch1 = (1 - Math.abs(fbm(u, v, 16, 210, 1, 653) * 2 - 1)) ** 5;
+      const ch2 = (1 - Math.abs(fbm(u, v, 28, 330, 1, 657) * 2 - 1)) ** 4.5;
+      const dash1 = Math.max(0, Math.min(1, (fbm(u, v, 95, 240, 1, 661) - 0.36) / 0.64));
+      const dash2 = Math.max(0, Math.min(1, (fbm(u, v, 190, 360, 1, 667) - 0.42) / 0.58));
+      poreEw[idx] = ch1 * dash1 * 1.1 + ch2 * dash2 * 0.65;
+      poreBase[idx] = ch1 * dash1 * 0.38 + ch2 * dash2 * 0.44;
+      cellMod[idx] = 0.4 + fbm(u, v, 80, 260, 1, 671);
+
+      const fineRidges = (1 - Math.abs(fbm(u, v, 24, 280, 1, 673) * 2 - 1)) ** 3.5 - 0.22;
+      const dryGrit = fbm(u, v, 320, 340, 1, 683) - 0.5 + (fbm(u, v, 160, 360, 1, 689) - 0.5);
+      baseMicro[idx] = -fineRidges * 0.045 + dryGrit * 0.05;
+      flecks[idx] =
+        Math.max(0, Math.min(1, (fbm(u, v, 55, 220, 1, 679) - 0.67) / 0.33)) ** 1.4 * 0.085;
+    }
+  }
+
+  // Monotonic radial growth history over 0..0.50 m (~122 annual rings of uneven width).
+  const ringLut = new Float32Array(OAK_RING_LUT_SIZE);
+  const ringStrength = new Float32Array(OAK_RING_LUT_SIZE);
+  const ringBand = new Float32Array(OAK_RING_LUT_SIZE);
+  let cumulative = 0;
+  for (let i = 0; i < OAK_RING_LUT_SIZE; i++) {
+    const rNorm = i / OAK_RING_LUT_SIZE;
+    const rate =
+      1 + (fbm(rNorm, 0, 18, 1, 1, 701) - 0.5) * 0.8 + (fbm(rNorm, 0, 48, 1, 1, 709) - 0.5) * 0.42;
+    cumulative += Math.max(0.42, rate);
+    ringLut[i] = cumulative;
+    // Multi-year radial heartwood bands preserve subtle ring legibility under mipmapping.
+    ringBand[i] = (fbm(rNorm, 0, 10, 1, 2, 719) - 0.5) * 0.048;
+  }
+  const totalRings = 0.5 / 0.0041;
+  const normScale = totalRings / cumulative;
+  for (let i = 0; i < OAK_RING_LUT_SIZE; i++) {
+    ringLut[i] *= normScale;
+    ringStrength[i] = 0.6 + 0.48 * hash(Math.floor(ringLut[i]), 0, 733);
+  }
+
+  const phaseBoundary = new Float32Array(OAK_PHASE_LUT_SIZE);
+  const phaseEarlywood = new Float32Array(OAK_PHASE_LUT_SIZE);
+  const phasePaleArch = new Float32Array(OAK_PHASE_LUT_SIZE);
+  const phaseLatewood = new Float32Array(OAK_PHASE_LUT_SIZE);
+  for (let i = 0; i < OAK_PHASE_LUT_SIZE; i++) {
+    const phase = i / OAK_PHASE_LUT_SIZE;
+    const d = phase < 0.5 ? phase : 1 - phase;
+    phaseBoundary[i] = Math.exp(-((d / 0.075) ** 2));
+    phaseEarlywood[i] = Math.exp(-(((phase - 0.12) / 0.13) ** 2));
+    phasePaleArch[i] = Math.exp(-(((phase - 0.34) / 0.15) ** 2));
+    phaseLatewood[i] = Math.max(0, Math.min(1, (phase - 0.35) / 0.6));
+  }
+
+  oakTablesCached = {
+    swayY,
+    swayZ,
+    ringAzim,
+    ringCrinkle,
+    macro,
+    poreEw,
+    poreBase,
+    cellMod,
+    baseMicro,
+    flecks,
+    ringLut,
+    ringStrength,
+    ringBand,
+    phaseBoundary,
+    phaseEarlywood,
+    phasePaleArch,
+    phaseLatewood,
+  };
+  return oakTablesCached;
+}
+
+/**
+ * Fine matte porcelain stoneware micro-glaze detail map (Babylon RGBA layout:
+ * R albedo, G/A normal, B roughness), adding sub-millimetre ceramic tactility
+ * without overriding or smearing the per-plank oak grain across joints.
+ */
+export function planksDetailData(): SurfaceMapData {
+  if (plankDetailCached) return plankDetailCached;
+  const size = PLANK_DETAIL_SIZE;
+  const field = new Float32Array(size * size);
+  const height = new Float32Array(size * size);
+  let sum = 0;
+  for (let y = 0; y < size; y++) {
+    const v = y / size;
+    for (let x = 0; x < size; x++) {
+      const u = x / size;
+      const glaze =
+        (fbm(u, v, 32, 32, 2, 401) - 0.5) * 0.55 + (fbm(u, v, 128, 128, 1, 409) - 0.5) * 0.45;
+      field[y * size + x] = glaze;
+      height[y * size + x] = 0.5 + glaze * 0.5;
+      sum += glaze;
+    }
+  }
+  const mean = sum / field.length;
+  const normal = normalFromHeight(height, size, 1.1);
+  const data = new Uint8Array(size * size * 4);
+  const clampByte = (value: number) => Math.max(0, Math.min(255, Math.round(value)));
+  for (let i = 0; i < size * size; i++) {
+    const delta = field[i] - mean;
+    data[i * 4] = clampByte(128 + delta * 80);
+    data[i * 4 + 1] = normal[i * 4 + 1];
+    data[i * 4 + 2] = clampByte(128 - delta * 45);
+    data[i * 4 + 3] = normal[i * 4];
+  }
+  plankDetailCached = { size, data };
+  return plankDetailCached;
+}
+
+function samplePeriodic(field: Float32Array, size: number, u: number, v: number): number {
+  const fx = wrap(u) * size;
+  const fy = wrap(v) * size;
+  const x0 = fx | 0;
+  const y0 = fy | 0;
+  const x1 = x0 + 1 === size ? 0 : x0 + 1;
+  const y1 = y0 + 1 === size ? 0 : y0 + 1;
+  const tx = fx - x0;
+  const ty = fy - y0;
+  const top = field[y0 * size + x0] * (1 - tx) + field[y0 * size + x1] * tx;
+  const bottom = field[y1 * size + x0] * (1 - tx) + field[y1 * size + x1] * tx;
+  return top * (1 - ty) + bottom * ty;
+}
+
+export interface PlanksMaps {
+  albedo: SurfaceMapData;
+  normal: SurfaceMapData;
+  roughness: SurfaceMapData;
+  period: readonly [number, number];
+}
+
+/** Distinct BDL-style board cuts mixing off-center cathedral flames, edge arches and calm rift oak. */
+const PLANK_CUTS: readonly { crownV: number; z0: number; tiltZ: number }[] = [
+  { crownV: 0.26, z0: 0.058, tiltZ: 0.0115 },
+  { crownV: -0.28, z0: 0.072, tiltZ: -0.0075 },
+  { crownV: 0.74, z0: 0.062, tiltZ: -0.011 },
+  { crownV: 0.04, z0: 0.068, tiltZ: 0.0095 },
+  { crownV: 1.26, z0: 0.078, tiltZ: 0.0065 },
+  { crownV: 0.46, z0: 0.056, tiltZ: -0.012 },
+  { crownV: 0.95, z0: 0.07, tiltZ: 0.009 },
+  { crownV: 0.22, z0: 0.064, tiltZ: -0.0105 },
+  { crownV: -0.32, z0: 0.082, tiltZ: 0.007 },
+  { crownV: 0.68, z0: 0.059, tiltZ: 0.0115 },
+  { crownV: 0.08, z0: 0.072, tiltZ: -0.009 },
+  { crownV: 0.8, z0: 0.063, tiltZ: -0.0108 },
+];
+
+/**
+ * Seamless albedo, relief and roughness maps for wood-effect floor planks at real dimensions.
+ * Each plank slices a virtual 3D ring-porous oak trunk at its own radial/tangential plane,
+ * while wrapping `u` modulo the tile before indexing keeps every staggered plank whole.
+ */
+export function planksMapData(finish: {
+  color: string;
+  length: number;
+  width: number;
+}): PlanksMaps {
+  const size = PLANKS_SIZE;
+  const period = [PLANKS_COLUMNS * finish.length, PLANKS_ROWS * finish.width] as const;
+  const oak = oakGrainTables();
+  const baseR = parseInt(finish.color.slice(1, 3), 16);
+  const baseG = parseInt(finish.color.slice(3, 5), 16);
+  const baseB = parseInt(finish.color.slice(5, 7), 16);
+  // Tone-on-tone warm taupe ceramic grout, softer than dark parquet bevels.
+  const groutR = (baseR * 0.56 + 196 * 0.44) * 0.84;
+  const groutG = (baseG * 0.56 + 188 * 0.44) * 0.84;
+  const groutB = (baseB * 0.56 + 176 * 0.44) * 0.84;
+
+  const plankCount = PLANKS_ROWS * PLANKS_COLUMNS;
+  const plankPxU = size / PLANKS_COLUMNS;
+  const plankPxV = size / PLANKS_ROWS;
+  const jointHalfU = Math.max(1.6, (0.0022 / finish.length) * plankPxU * 0.5);
+  const jointHalfV = Math.max(1.6, (0.0022 / finish.width) * plankPxV * 0.5);
+  const bevelPx = 3.5;
+
+  const planks = Array.from({ length: plankCount }, (_, index) => {
+    const row = Math.floor(index / PLANKS_COLUMNS);
+    const col = index % PLANKS_COLUMNS;
+    const cut = PLANK_CUTS[index % PLANK_CUTS.length];
+    return {
+      ...cut,
+      tone: 0.978 + hash(row, col, 331) * 0.044,
+      warmth: (hash(row, col, 337) - 0.5) * 0.012,
+      ox: hash(row, col, 341),
+      oy: hash(row, col, 343),
+      flipU: hash(row, col, 349) > 0.5,
+      rough: 0.83 + hash(row, col, 359) * 0.05,
+    };
+  });
+
+  const texels = size * size;
+  const shadeField = new Float32Array(texels);
+  const plankIndexField = new Uint8Array(texels);
+  const shadeSum = new Float64Array(plankCount);
+  const shadeCount = new Uint32Array(plankCount);
+  const invTwoPi = 1 / (2 * Math.PI);
+  const ringMaxIdx = OAK_RING_LUT_SIZE - 1;
+
+  for (let y = 0; y < size; y++) {
+    const v = (y + 0.5) / size;
+    const row = Math.floor(v * PLANKS_ROWS);
+    const localV = wrap(v * PLANKS_ROWS);
+    const stagger = ((row % 3) + 0.5) / (3 * PLANKS_COLUMNS);
+    const rowOffset = y * size;
+    for (let x = 0; x < size; x++) {
+      const uShifted = wrap((x + 0.5) / size - stagger);
+      const col = Math.floor(uShifted * PLANKS_COLUMNS);
+      const localU0 = wrap(uShifted * PLANKS_COLUMNS);
+      const pIdx = row * PLANKS_COLUMNS + col;
+      const plank = planks[pIdx];
+      const localU = plank.flipU ? 1 - localU0 : localU0;
+
+      const nu = localU * 0.92 + plank.ox;
+      const nv = localV * 0.88 + plank.oy;
+      const swayY = samplePeriodic(oak.swayY, OAK_NOISE_SIZE, nu, nv);
+      const swayZ = samplePeriodic(oak.swayZ, OAK_NOISE_SIZE, nu, nv);
+      const crinkle = samplePeriodic(oak.ringCrinkle, OAK_NOISE_SIZE, nu, nv);
+      const macro = samplePeriodic(oak.macro, OAK_NOISE_SIZE, nu, nv);
+
+      const xM = localU * finish.length;
+      const yM = (localV - plank.crownV) * finish.width;
+      const yy = yM + swayY;
+      const zz = plank.z0 + (xM - finish.length * 0.46) * plank.tiltZ + swayZ;
+      const rM = Math.sqrt(yy * yy + zz * zz);
+      const theta = Math.atan2(yy, zz) * invTwoPi + 0.5;
+      const azim = samplePeriodic(oak.ringAzim, OAK_NOISE_SIZE, nu, theta);
+      const rWarped = Math.max(0, Math.min(0.499, rM + azim + crinkle));
+
+      const rf = (rWarped / 0.5) * ringMaxIdx;
+      const ri = rf | 0;
+      const rt = rf - ri;
+      const riNext = ri < ringMaxIdx ? ri + 1 : ringMaxIdx;
+      const rc = oak.ringLut[ri] * (1 - rt) + oak.ringLut[riNext] * rt;
+      const phase = rc - Math.floor(rc);
+      const rStr = oak.ringStrength[ri];
+      const rBand = oak.ringBand[ri];
+
+      const radialness = Math.abs(yy) / Math.max(rM, 1e-3);
+      const pi = (phase * OAK_PHASE_LUT_SIZE) & (OAK_PHASE_LUT_SIZE - 1);
+      const boundary = oak.phaseBoundary[pi];
+      const earlywood = oak.phaseEarlywood[pi];
+      const paleArch = oak.phasePaleArch[pi];
+      const latewood = oak.phaseLatewood[pi];
+
+      const vFlow = nv + (swayY / Math.max(0.1, finish.width)) * 0.88;
+      const poreEw = samplePeriodic(oak.poreEw, OAK_NOISE_SIZE, nu, vFlow);
+      const poreBase = samplePeriodic(oak.poreBase, OAK_NOISE_SIZE, nu, vFlow);
+      const cellMod = samplePeriodic(oak.cellMod, OAK_NOISE_SIZE, nu, vFlow);
+      const baseMicro = samplePeriodic(oak.baseMicro, OAK_NOISE_SIZE, nu, vFlow);
+      const flecks = samplePeriodic(oak.flecks, OAK_NOISE_SIZE, nu, vFlow);
+
+      const crownSoft = 0.55 + 0.45 * radialness;
+      const ewFactor =
+        (earlywood + 0.45 * boundary) * (0.45 + 0.55 * rStr) * (0.72 + 0.28 * radialness);
+      const pores = poreBase + poreEw * ewFactor;
+
+      const shade =
+        macro +
+        rBand +
+        paleArch * rStr * 0.058 -
+        latewood * 0.026 -
+        boundary * rStr * cellMod * crownSoft * 0.08 -
+        earlywood * rStr * crownSoft * 0.042 -
+        pores * 0.2 +
+        baseMicro +
+        flecks * (0.4 + 0.6 * radialness);
+
+      const idx = rowOffset + x;
+      shadeField[idx] = shade;
+      plankIndexField[idx] = pIdx;
+      shadeSum[pIdx] += shade;
+      shadeCount[pIdx]++;
+    }
+  }
+
+  const shadeMean = Array.from({ length: plankCount }, (_, i) =>
+    shadeCount[i] ? shadeSum[i] / shadeCount[i] : 0,
+  );
+
+  const albedo = new Uint8Array(texels * 4);
+  const height = new Float32Array(texels);
+  const rough = new Float32Array(texels);
+  const clampByte = (value: number) => Math.max(0, Math.min(255, Math.round(value)));
+
+  for (let y = 0; y < size; y++) {
+    const v = (y + 0.5) / size;
+    const row = Math.floor(v * PLANKS_ROWS);
+    const localV = wrap(v * PLANKS_ROWS);
+    const distV = Math.min(localV, 1 - localV) * plankPxV;
+    const groutV = 1 - smoothstep(jointHalfV * 0.65, jointHalfV * 1.35, distV);
+    const grooveV = smoothstep(jointHalfV * 0.5, jointHalfV + bevelPx, distV);
+    const stagger = ((row % 3) + 0.5) / (3 * PLANKS_COLUMNS);
+    const rowOffset = y * size;
+
+    for (let x = 0; x < size; x++) {
+      const uShifted = wrap((x + 0.5) / size - stagger);
+      const localU = wrap(uShifted * PLANKS_COLUMNS);
+      const distU = Math.min(localU, 1 - localU) * plankPxU;
+      const groutU = 1 - smoothstep(jointHalfU * 0.65, jointHalfU * 1.35, distU);
+      const groutMix = groutU > groutV ? groutU : groutV;
+      const grooveU = smoothstep(jointHalfU * 0.5, jointHalfU + bevelPx, distU);
+      const groove = grooveU < grooveV ? grooveU : grooveV;
+
+      const idx = rowOffset + x;
+      const pIdx = plankIndexField[idx];
+      const plank = planks[pIdx];
+      const delta = (shadeField[idx] - shadeMean[pIdx]) * 1.18;
+
+      const toneR = plank.tone + plank.warmth + delta * 0.94;
+      const toneG = plank.tone + delta * 1.01;
+      const toneB = plank.tone - plank.warmth + delta * 1.08;
+      const r = baseR * toneR * (1 - groutMix) + groutR * groutMix;
+      const g = baseG * toneG * (1 - groutMix) + groutG * groutMix;
+      const b = baseB * toneB * (1 - groutMix) + groutB * groutMix;
+
+      const offset = idx * 4;
+      albedo[offset] = clampByte(r);
+      albedo[offset + 1] = clampByte(g);
+      albedo[offset + 2] = clampByte(b);
+      albedo[offset + 3] = 255;
+
+      // Zero at the joint centre so horizontal seams at y = 0 / size - 1 meet flatly.
+      height[idx] = Math.max(0.05, 0.72 + delta * 0.9) * groove;
+      rough[idx] = (plank.rough - delta * 0.12) * (1 - groutMix) + 0.96 * groutMix;
+    }
+  }
+
+  return {
+    albedo: { size, data: albedo },
+    normal: { size, data: normalFromHeight(height, size, 1.25) },
+    roughness: { size, data: greyFromField(rough, size) },
+    period,
+  };
+}

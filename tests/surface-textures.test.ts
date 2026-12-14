@@ -13,6 +13,8 @@ import {
   greyFromField,
   normalFromHeight,
   createSurfaceTextures,
+  planksDetailData,
+  planksMapData,
   surfaceMapData,
   type SurfaceMapData,
 } from '../src/scene/surfaceTextures';
@@ -266,4 +268,67 @@ test('the furniture wood grain runs straight along U instead of curling into rin
       across += Math.abs(data[at] - data[at + size * 4]);
     }
   assert.ok(along * 6 < across, `grain change along ${along}, across ${across}`);
+});
+
+test('room planks tile seamlessly with longitudinal grain, subtle tone and matte relief', () => {
+  const maps = planksMapData({ color: '#cfae8a', length: 1.2, width: 0.23 });
+  assertTiles(maps.albedo, 'planksAlbedo');
+  assertTiles(maps.normal, 'planksNormal');
+  assertTiles(maps.roughness, 'planksRoughness');
+
+  const { size, data } = maps.albedo;
+  // Grain runs along U (plank length), so interior variation across V is much higher than along U.
+  let along = 0,
+    across = 0;
+  const yStart = Math.round(size * 0.02),
+    yEnd = Math.round(size * 0.14);
+  const xStart = Math.round(size * 0.12),
+    xEnd = Math.round(size * 0.52);
+  for (let y = yStart; y < yEnd; y++)
+    for (let x = xStart; x < xEnd; x++) {
+      const at = (y * size + x) * 4;
+      along += Math.abs(data[at] - data[at + 4]);
+      across += Math.abs(data[at] - data[at + size * 4]);
+    }
+  assert.ok(along * 2.2 < across, `plank grain along ${along}, across ${across}`);
+
+  // Mean colour stays close to the authored hex instead of drifting dark.
+  let sumR = 0,
+    sumG = 0,
+    sumB = 0;
+  const texels = size * size;
+  for (let i = 0; i < texels; i++) {
+    sumR += data[i * 4];
+    sumG += data[i * 4 + 1];
+    sumB += data[i * 4 + 2];
+  }
+  assert.ok(Math.abs(sumR / texels - 0xcf) < 12, `mean R ${sumR / texels}`);
+  assert.ok(Math.abs(sumG / texels - 0xae) < 12, `mean G ${sumG / texels}`);
+  assert.ok(Math.abs(sumB / texels - 0x8a) < 12, `mean B ${sumB / texels}`);
+
+  // Relief tilts and roughness stays matte with variation.
+  let minN = 255,
+    maxN = 0,
+    minR = 255,
+    maxR = 0;
+  for (let i = 0; i < texels; i++) {
+    const n = maps.normal.data[i * 4];
+    const r = maps.roughness.data[i * 4];
+    if (n < minN) minN = n;
+    if (n > maxN) maxN = n;
+    if (r < minR) minR = r;
+    if (r > maxR) maxR = r;
+  }
+  assert.ok(maxN - minN > 8, `planksNormal tilt range ${maxN - minN}`);
+  assert.ok(minR > 160, `planksRoughness stays matte, min ${minR}`);
+  assert.ok(maxR - minR > 4, `planksRoughness varies, range ${maxR - minR}`);
+
+  const detail = planksDetailData();
+  assertTiles(detail, 'planksDetail');
+  for (const c of [0, 2]) {
+    let sum = 0;
+    for (let i = 0; i < detail.size * detail.size; i++) sum += detail.data[i * 4 + c];
+    const mean = sum / (detail.size * detail.size);
+    assert.ok(Math.abs(mean - 128) < 6, `planksDetail channel ${c} stays neutral, got ${mean}`);
+  }
 });
