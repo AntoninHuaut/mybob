@@ -123,6 +123,11 @@ test('measurement projection uses the lowered floor, and the walk HUD respects d
   assert.equal(el('#map-marker').getAttribute('transform'), 'translate(2 1) rotate(45)');
   assert.equal(el('#door-prompt').hidden, false);
   assert.equal(el('#furniture-edit-prompt').hidden, false);
+  // A swinging part of a piece (a shower flap) offers both keys: the furniture prompt steps below.
+  assert.equal(el('#furniture-edit-prompt').dataset.stacked, 'true');
+  projection.update(view, { ...frame, nearDoor: false }, preferences);
+  assert.equal(el('#furniture-edit-prompt').dataset.stacked, 'false');
+  projection.update(view, frame, preferences);
   assert.equal(el('#resume-walk').hidden, false);
   assert.equal(el('#stair-prompt').hidden, true);
   projection.update(view, { ...frame, nearStair: 'down' }, preferences);

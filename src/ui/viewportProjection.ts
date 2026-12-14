@@ -303,6 +303,7 @@ export class ViewportProjection {
           el('#stair-prompt-label'),
           frame.nearStair === 'up' ? 'Monter à l’étage' : 'Descendre',
         );
+      setAttribute(el('#furniture-edit-prompt'), 'data-stacked', String(frame.nearDoor));
       setHidden(
         el('#furniture-edit-prompt'),
         !frame.nearFurnitureId ||
