@@ -322,7 +322,10 @@ false`) gate off `orbitTaa`, `orbitOcclusion` and `orbitFxaa`, relying on canvas
   buffers as that cache. Without an answer, the maps are generated on first use. The sidebar
   takes its real state before that wait (`setSidebar` at the top of `start`). On furniture, each map is uploaded once
   per `FurnitureLayer` and shared by every material that uses it, whatever its colour; the
-  textures are freed with the layer, not with the materials.
+  textures are freed with the layer, not with the materials. Since the maps repeat every metre,
+  each piece projects its UVs from its own origin (`surfaceMapOrigin`, a hash of its id, plus
+  each part's position), so identical neighbours never show the same grain. The wood albedo is
+  2048 px (0.5 mm) for its fine pores; its faint relief stays at 1024 px.
 - The walk post-processing chain is ordered and the order matters: Babylon appends each
   pipeline at the end of the camera's chain, so `ViewEffects.updateWalk` builds the TAA first,
   the occlusion next, the bloom last. It reads `TAA, TAAPass, SSAO…, ssaoCombine, bloom, fxaa`. The

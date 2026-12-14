@@ -91,6 +91,17 @@ interface Drag {
   drop?: { room: Room; target: Point2; items?: FurnitureItem[] };
 }
 
+/**
+ * Where a piece sits on the metre-periodic surface maps: a fixed shift drawn from its id, so
+ * two identical pieces side by side never show the same grain or cleavage.
+ */
+export function surfaceMapOrigin(id: string): [number, number, number] {
+  let h = 2166136261;
+  for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619);
+  const next = () => ((h = Math.imul(h ^ (h >>> 15), 2246822507)) >>> 0) / 4294967296;
+  return [next(), next(), next()];
+}
+
 /** How far the pointer moves before a pending drop searches its landing again. */
 const DROP_RESEARCH = 0.05;
 
@@ -552,6 +563,7 @@ export class FurnitureLayer {
       d = item.depth,
       h = item.height;
     let part = 0;
+    const mapOrigin = surfaceMapOrigin(item.id);
     const box = (
       width: number,
       height: number,
@@ -569,6 +581,8 @@ export class FurnitureLayer {
         Math.max(0.005, depth),
         Math.min(0.004, width / 5, height / 5, depth / 5),
         this.scene,
+        // Parts continue one sheet across the piece, as cut from a single board.
+        [mapOrigin[0] + x, mapOrigin[1] + y, mapOrigin[2] + z],
       );
       mesh.parent = parent;
       mesh.position.set(x, y, z);

@@ -307,7 +307,7 @@ test('furniture wood and stone maps tile seamlessly', () => {
   for (const [name, map] of Object.entries(furnitureMapData())) assertTiles(map, name);
 });
 
-test('furniture stone shows soft clouds and a cleaved slate relief', () => {
+test('furniture stone keeps an even tone and shows its pattern as cleaved relief', () => {
   const { stoneAlbedo, stoneNormal } = furnitureMapData();
   const texels = stoneAlbedo.size * stoneAlbedo.size;
   let sum = 0,
@@ -317,7 +317,8 @@ test('furniture stone shows soft clouds and a cleaved slate relief', () => {
     squares += stoneAlbedo.data[i * 4] ** 2;
   }
   const spread = Math.sqrt(squares / texels - (sum / texels) ** 2);
-  assert.ok(spread > 5 && spread < 16, `stone tone spread ${spread}`);
+  // A light slate decor reads as one pale tone: no dark clouds that look like dirt.
+  assert.ok(spread > 2 && spread < 6, `stone tone spread ${spread}`);
   // Cleavage edges tilt the normal well away from flat on part of the tile.
   let tilted = 0;
   for (let i = 0; i < stoneNormal.size * stoneNormal.size; i++)

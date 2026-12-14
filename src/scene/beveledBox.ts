@@ -189,11 +189,15 @@ export function windsWithNormal(
   return cross[0] * normal[0] + cross[1] * normal[1] + cross[2] * normal[2] > 0;
 }
 
-/** Mesh data of flat-shaded facets, wound for Babylon, with world-scale UVs. */
-export function facetsData(facets: Facet[]) {
+/**
+ * Mesh data of flat-shaded facets, wound for Babylon, with world-scale UVs. The UVs are
+ * projected from `uvOrigin` + point, so a piece can take its own spot on the tiled maps.
+ */
+export function facetsData(facets: Facet[], uvOrigin: [number, number, number] = [0, 0, 0]) {
   const positions: number[] = [];
   const normals: number[] = [];
   const uvs: number[] = [];
+  const [ox, oy, oz] = uvOrigin;
   const indices: number[] = [];
   for (const facet of facets) {
     const points = windsWithNormal(facet.points, facet.normal)
@@ -203,7 +207,7 @@ export function facetsData(facets: Facet[]) {
     for (const point of points) {
       positions.push(...point);
       normals.push(...facet.normal);
-      uvs.push(...project(point, facet.normal));
+      uvs.push(...project([point[0] + ox, point[1] + oy, point[2] + oz], facet.normal));
     }
     for (let i = 1; i < points.length - 1; i++) indices.push(start, start + i, start + i + 1);
   }
@@ -216,8 +220,14 @@ export function facetsData(facets: Facet[]) {
 }
 
 /** The mesh data of a chamfered box, ready for `VertexData.applyToMesh`. */
-export function beveledBoxData(width: number, height: number, depth: number, bevel: number) {
-  return facetsData(beveledBoxFacets(width, height, depth, bevel));
+export function beveledBoxData(
+  width: number,
+  height: number,
+  depth: number,
+  bevel: number,
+  uvOrigin?: [number, number, number],
+) {
+  return facetsData(beveledBoxFacets(width, height, depth, bevel), uvOrigin);
 }
 
 /**
@@ -271,8 +281,9 @@ export function beveledBox(
   depth: number,
   bevel: number,
   scene: Scene,
+  uvOrigin?: [number, number, number],
 ): Mesh {
   const mesh = new Mesh(name, scene);
-  beveledBoxData(width, height, depth, bevel).applyToMesh(mesh);
+  beveledBoxData(width, height, depth, bevel, uvOrigin).applyToMesh(mesh);
   return mesh;
 }
