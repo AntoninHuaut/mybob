@@ -768,6 +768,30 @@ test('an optional microwave is visible above the oven without competing cabinet 
   }
 });
 
+test('identical pieces side by side take different, stable spots on the surface maps', () => {
+  const { scene, layer, cleanup } = setup();
+  try {
+    const panel = (id: string, x: number): FurnitureItem => ({
+      ...item('custom'),
+      id,
+      width: 0.9,
+      depth: 0.05,
+      height: 0.7,
+      position: [x, 2],
+      surface: 'wood',
+    });
+    const uvs = (id: string) =>
+      Array.from(scene.meshes.find((mesh) => mesh.metadata?.id === id)!.getVerticesData('uv')!);
+    layer.setItems([panel('left', 2), panel('right', 2.9)]);
+    const left = uvs('left');
+    assert.notDeepEqual(left, uvs('right'), 'neighbours do not repeat the same metre of grain');
+    layer.setItems([panel('left', 6)]);
+    assert.deepEqual(uvs('left'), left, 'a piece keeps its grain when it moves or is rebuilt');
+  } finally {
+    cleanup();
+  }
+});
+
 test('a furniture surface gives its finish grain, relief or gloss, and the worktop its own', async () => {
   const { createFurniture } = await import('../src/furniture/model');
   const { layer, scene, cleanup } = setup();
