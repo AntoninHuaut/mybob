@@ -432,79 +432,172 @@ export function surfaceMapData(): SurfaceMaps {
 
 /** Furniture maps tile once per metre, on the world-scale UVs of `beveledBox`. */
 const FURNITURE_SIZE = 512;
-const FURNITURE_WOOD_SIZE = 1024;
+const FURNITURE_WOOD_SIZE = 2048;
 
 const wrap = (value: number) => value - Math.floor(value);
 
-function normalise(field: Float32Array): Float32Array {
-  let low = Infinity,
-    high = -Infinity;
-  for (const value of field) {
-    low = Math.min(low, value);
-    high = Math.max(high, value);
-  }
-  for (let i = 0; i < field.length; i++) field[i] = (field[i] - low) / (high - low);
-  return field;
-}
-
 /**
- * Wood-effect laminate along U: dense crisp fibre lines, each its own row of texels so it
- * stays sharp, over a few dark streaks and broad soft tone bands, all gently bent.
- * 1 texel is 1 mm; the height drives a light scratch relief.
+ * Wood-effect laminate along U, after a printed walnut decor: a pale ground with long soft
+ * darker bands made of denser fibres, fine dark fibres, light pore flecks and a few dark lines.
+ * The height, for a faint pore relief, comes at half the albedo's resolution: it is barely seen.
  */
-function furnitureGrain(size: number): Float32Array {
-  const field = new Float32Array(size * size);
+function furnitureGrain(size: number): { albedo: Float32Array; height: Float32Array } {
+  const albedo = new Float32Array(size * size);
+  const half = size / 2;
+  const height = new Float32Array(half * half);
+  // The smooth layers vary over centimetres: drawn on a grid a quarter as fine, then
+  // interpolated, which keeps the 0.5 mm map affordable in the start-up worker.
+  const n = size / 4;
+  const swayGrid = new Float32Array(n * n);
+  const figureGrid = new Float32Array(n * n);
+  for (let y = 0; y < n; y++)
+    for (let x = 0; x < n; x++) {
+      const u = x / n,
+        v0 = y / n;
+      // The grain sways a few centimetres over the metre, so no line runs ruler-straight.
+      const sway = (fbm(u, v0, 1, 2, 3, 191) - 0.5) * 0.05;
+      swayGrid[y * n + x] = sway;
+      figureGrid[y * n + x] = smoothstep(0.42, 0.78, fbm(u, wrap(v0 + sway), 1, 20, 2, 192));
+    }
+  const smooth = (grid: Float32Array, x: number, y: number) => {
+    const gx = x / 4,
+      gy = y / 4;
+    const x0 = gx | 0,
+      y0 = gy | 0,
+      fx = gx - x0,
+      fy = gy - y0;
+    const x1 = (x0 + 1) % n,
+      y1 = (y0 + 1) % n;
+    const top = grid[y0 * n + x0] * (1 - fx) + grid[y0 * n + x1] * fx;
+    return top * (1 - fy) + (grid[y1 * n + x0] * (1 - fx) + grid[y1 * n + x1] * fx) * fy;
+  };
+  // The fine lattices are sheared by ~0.6 cell per row, so fibre ends never line up in columns
+  // across the board. Rows count per metre, not per texel: sizes hold at any resolution.
+  const shear = (rows: number, cells: number) => Math.round((rows * 0.618) / cells);
+  const linesShear = shear(600, 12),
+    fibreShear = shear(2000, 40),
+    poreShear = shear(2000, 80),
+    darkShear = shear(1000, 5);
   for (let y = 0; y < size; y++)
     for (let x = 0; x < size; x++) {
-      const u = x / size,
-        v0 = y / size;
-      const bend =
-        (fbm(u, v0, 1, 3, 2, 191) - 0.5) * 0.04 + (fbm(u, v0, 4, 2, 2, 192) - 0.5) * 0.008;
-      const v = wrap(v0 + bend);
-      const row = Math.floor(v * size);
-      // An integer `row` puts every fibre on its own lattice line: smooth along U, sharp across.
-      const fibre = smoothstep(0.55, 0.85, noise(u * 32, row, 32, size, 193));
-      const shade = hash(row, 0, 194) < 0.2 ? -1 : 0.35;
-      const streak = smoothstep(0.62, 0.8, fbm(u, v, 2, 48, 3, 195));
-      const bands = fbm(u, v, 1, 6, 3, 196);
-      const pores = fbm(u, v, 16, 256, 1, 197);
-      field[y * size + x] =
-        bands * 0.25 + fibre * shade * 0.7 - streak * 0.5 + (pores - 0.5) * 0.15;
+      const u = x / size;
+      const v = wrap(y / size + smooth(swayGrid, x, y));
+      const figure = smooth(figureGrid, x, y);
+      const streak = fbm(u, v, 4, 128, 2, 193) - 0.5;
+      const lines = noise(wrap(u + v * linesShear) * 12, v * 600, 12, 600, 198) - 0.5;
+      const fibre = smoothstep(
+        0.5,
+        0.68,
+        noise(wrap(u + v * fibreShear) * 40, v * 2000, 40, 2000, 194),
+      );
+      const pores = smoothstep(
+        0.72,
+        0.86,
+        noise(wrap(u + v * poreShear) * 80, v * 2000, 80, 2000, 195),
+      );
+      const dark = smoothstep(
+        0.8,
+        0.95,
+        noise(wrap(u + v * darkShear) * 5, v * 1000, 5, 1000, 197),
+      );
+      const i = y * size + x;
+      albedo[i] = Math.min(
+        1,
+        1.01 -
+          // Dark bands are drawn as denser, darker fibres, as on the print, not as a flat stain.
+          figure * (0.07 + fibre * 0.14) +
+          streak * 0.08 +
+          lines * 0.1 -
+          fibre * 0.18 +
+          pores * 0.3 -
+          dark * 0.2,
+      );
+      height[(y >> 1) * half + (x >> 1)] +=
+        0.25 * (streak * 0.5 + lines * 0.3 - fibre * 0.3 - pores * 0.5 - dark * 0.4);
     }
-  return normalise(field);
+  return { albedo, height };
 }
 
 /**
- * Slate laminate: thin wavy cleavage layers that rise gently and break off at a sharp edge,
- * patchy across the tile, over small soft clouds and a sandy grain. The layer index wraps
- * so the tile stays seamless. `tone` feeds the albedo, `height` the relief.
+ * Second-nearest minus nearest distance to jittered points on a grid wrapping every `px` � `py`
+ * cells: zero on the straight borders between cells, so it bends contours into angular kinks.
  */
-function furnitureStone(size: number): { tone: Float32Array; height: Float32Array } {
-  const tone = new Float32Array(size * size);
+function cellBorders(x: number, y: number, px: number, py: number, seed: number): number {
+  const xi = Math.floor(x),
+    yi = Math.floor(y);
+  let f1 = Infinity,
+    f2 = Infinity;
+  for (let dy = -1; dy <= 1; dy++)
+    for (let dx = -1; dx <= 1; dx++) {
+      const cx = xi + dx,
+        cy = yi + dy;
+      const wx = (cx + px) % px,
+        wy = (cy + py) % py;
+      const ox = cx + hash(wx, wy, seed) - x,
+        oy = cy + hash(wx, wy, seed + 1) - y;
+      const d = ox * ox + oy * oy;
+      if (d < f1) {
+        f2 = f1;
+        f1 = d;
+      } else if (d < f2) f2 = d;
+    }
+  return Math.sqrt(f2) - Math.sqrt(f1);
+}
+
+/**
+ * Slate laminate: one pale tone whose pattern is relief. Cleavage terraces run along the
+ * diagonal and break off at ragged risers, in patches only, over a fine crumpled grain.
+ */
+function furnitureStone(size: number): { albedo: Float32Array; height: Float32Array } {
+  const albedo = new Float32Array(size * size);
   const height = new Float32Array(size * size);
-  const layers = 5;
+  const layers = 12;
   for (let y = 0; y < size; y++)
     for (let x = 0; x < size; x++) {
       const u = x / size,
         v = y / size;
-      const along = wrap(v + u + (fbm(u, v, 3, 3, 5, 199) - 0.5) * 0.9) * layers;
-      const step = along - Math.floor(along);
-      const patch = smoothstep(0.52, 0.72, fbm(u, v, 4, 4, 3, 200));
-      const grain = fbm(u, v, 128, 128, 2, 201);
-      const clouds = fbm(u, v, 6, 6, 4, 198);
-      const edge = smoothstep(0.93, 0.99, step) * patch;
-      height[y * size + x] = step ** 3 * patch * 0.8 + grain * 0.2;
-      tone[y * size + x] = clouds * 0.65 + grain * 0.25 + edge * 0.15;
+      const a = wrap(u + v),
+        b = wrap(u - v);
+      const layer =
+        b +
+        (fbm(a, b, 2, 1, 2, 199) - 0.5) * 0.3 +
+        (fbm(a, b, 1, 6, 2, 206) - 0.5) * 0.15 +
+        (fbm(a, b, 8, 4, 3, 200) - 0.5) * 0.06 +
+        // Flakes elongated along the edge break it into straight runs with sharp kinks.
+        cellBorders(a * 10, b * 24, 10, 24, 200) * 0.04 +
+        cellBorders(a * 40, b * 20, 40, 20, 204) * 0.006 +
+        (fbm(a, b, 48, 12, 2, 208) - 0.5) * 0.015;
+      const t = wrap(layer) * layers;
+      const k = Math.floor(t);
+      const step = t - k;
+      // Only some terraces break off, and only within patches, so risers come irregularly spaced.
+      const live = hash(k, 0, 203) < 0.6 ? 1 : 0.15;
+      // Each edge runs for a hand's width or two, then dies out into the flat stone.
+      const run = smoothstep(0.25, 0.5, fbm(a, b, 6, 2, 2, 207));
+      const patch = smoothstep(0.3, 0.55, fbm(u, v, 4, 4, 3, 202)) * live * run;
+      // A sloping riser with a slight lip, so each edge has a lit and a shaded side.
+      const lip = smoothstep(0.7, 1, step) * (1 - smoothstep(0.9, 1, step)) * 0.4;
+      const riser = smoothstep(0.6, 1, step) - step + lip;
+      const grain = fbm(u, v, 128, 128, 2, 201) - 0.5;
+      const crumple = 1 - Math.abs(fbm(u, v, 32, 32, 3, 205) * 2 - 1);
+      const i = y * size + x;
+      height[i] = (riser * patch) / layers + crumple * 0.012 + grain * 0.008;
+      albedo[i] = 0.93 + grain * 0.05;
     }
-  // Mostly pale, with the darker clouds as the minority, as on a light slate decor.
-  return { tone: normalise(tone).map((value) => value ** 0.6), height };
+  // Printed decors carry their relief already lit: it keeps the cleavage readable under a room's
+  // soft light, where the bump alone fades. Highlights stay low so edges never read as white veins.
+  const at = (x: number, y: number) => height[((y + size) % size) * size + ((x + size) % size)];
+  for (let y = 0; y < size; y++)
+    for (let x = 0; x < size; x++) {
+      const lit = (at(x + 2, y) - at(x - 2, y)) * 0.4 - (at(x, y + 2) - at(x, y - 2)) * 0.3;
+      albedo[y * size + x] += Math.max(-0.05, Math.min(0.025, lit * 2.5));
+    }
+  return { albedo, height };
 }
 
-function tone(field: Float32Array, size: number, low: number): SurfaceMapData {
-  const data = greyFromField(
-    field.map((value) => low + (1 - low) * value),
-    size,
-  );
+/** A greyscale albedo with the gain that keeps the chosen colour its average. */
+function tone(field: Float32Array, size: number): SurfaceMapData {
+  const data = greyFromField(field, size);
   return { size, data, gain: averageGain(data) };
 }
 
@@ -535,14 +628,10 @@ export function furnitureMapData(): FurnitureMaps {
   const grain = furnitureGrain(woodSize);
   const stone = furnitureStone(size);
   furnitureCached = {
-    woodAlbedo: tone(
-      grain.map((value) => value ** 0.5),
-      woodSize,
-      0.2,
-    ),
-    woodNormal: { size: woodSize, data: normalFromHeight(grain, woodSize, 0.6) },
-    stoneAlbedo: tone(stone.tone, size, 0.82),
-    stoneNormal: { size, data: normalFromHeight(stone.height, size, 2.5) },
+    woodAlbedo: tone(grain.albedo, woodSize),
+    woodNormal: { size: woodSize / 2, data: normalFromHeight(grain.height, woodSize / 2, 0.5) },
+    stoneAlbedo: tone(stone.albedo, size),
+    stoneNormal: { size, data: normalFromHeight(stone.height, size, 28) },
   };
   return furnitureCached;
 }
