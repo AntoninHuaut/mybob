@@ -464,11 +464,12 @@ function furnitureGrain(size: number): Float32Array {
       const row = Math.floor(v * size);
       // An integer `row` puts every fibre on its own lattice line: smooth along U, sharp across.
       const fibre = smoothstep(0.55, 0.85, noise(u * 32, row, 32, size, 193));
-      const shade = hash(row, 0, 194) < 0.5 ? -1 : 0.7;
+      const shade = hash(row, 0, 194) < 0.2 ? -1 : 0.35;
       const streak = smoothstep(0.62, 0.8, fbm(u, v, 2, 48, 3, 195));
       const bands = fbm(u, v, 1, 6, 3, 196);
       const pores = fbm(u, v, 16, 256, 1, 197);
-      field[y * size + x] = bands * 0.5 + fibre * shade * 0.3 - streak * 0.3 + (pores - 0.5) * 0.15;
+      field[y * size + x] =
+        bands * 0.25 + fibre * shade * 0.7 - streak * 0.5 + (pores - 0.5) * 0.15;
     }
   return normalise(field);
 }
@@ -534,7 +535,11 @@ export function furnitureMapData(): FurnitureMaps {
   const grain = furnitureGrain(woodSize);
   const stone = furnitureStone(size);
   furnitureCached = {
-    woodAlbedo: tone(grain, woodSize, 0.76),
+    woodAlbedo: tone(
+      grain.map((value) => value ** 0.5),
+      woodSize,
+      0.2,
+    ),
     woodNormal: { size: woodSize, data: normalFromHeight(grain, woodSize, 0.6) },
     stoneAlbedo: tone(stone.tone, size, 0.82),
     stoneNormal: { size, data: normalFromHeight(stone.height, size, 2.5) },

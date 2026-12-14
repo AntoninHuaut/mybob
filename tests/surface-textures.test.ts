@@ -288,6 +288,21 @@ test('furniture wood and stone keep the chosen colour as their average', () => {
   }
 });
 
+test('furniture wood grain is contrasted enough to read as a laminate decor', () => {
+  const { woodAlbedo: map } = furnitureMapData();
+  const texels = map.size * map.size;
+  let sum = 0,
+    squares = 0;
+  for (let i = 0; i < texels; i++) {
+    sum += map.data[i * 4];
+    squares += map.data[i * 4] ** 2;
+  }
+  const mean = sum / texels;
+  // Wood-effect laminates vary by roughly a tenth of their tone; below a few percent it reads as plain paint.
+  const spread = Math.sqrt(squares / texels - mean ** 2) / mean;
+  assert.ok(spread > 0.065 && spread < 0.14, `wood grain spread ${spread}`);
+});
+
 test('furniture wood and stone maps tile seamlessly', () => {
   for (const [name, map] of Object.entries(furnitureMapData())) assertTiles(map, name);
 });
