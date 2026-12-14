@@ -29,8 +29,6 @@ export const sofa: PieceBuilder = (c) => {
             roles.wood,
           );
     };
-    regionalLegs(w, seatDepth, 0, rowZ);
-    regionalLegs(returnWidth, returnDepth, returnX, returnZ);
     const join = -d / 2 + seatDepth;
     const outline = (inset: number): Point2[] =>
       [
@@ -115,6 +113,115 @@ export const sofa: PieceBuilder = (c) => {
       mesh.receiveShadows = true;
       mesh.metadata = { kind: 'furniture', id: item.id };
     };
+    if (item.params.upholstery) {
+      const u = item.params.upholstery;
+      // Laid out with the return on +X, then mirrored for a left return.
+      const at = (x: number) => sideSign * x;
+      const back = -d / 2;
+      const plinth = 0.04;
+      const cushion = Math.min(0.14, u.seatHeight * 0.4);
+      const baseTop = u.seatHeight - cushion;
+      const backDepth = Math.min(0.24, seatDepth * 0.3);
+      const frame = Math.min(0.1, backDepth / 2);
+      const seatBack = back + backDepth;
+      const gap = 0.01;
+      const corner = shape === 'corner';
+      const returnLeft = w / 2 - returnWidth;
+      const returnRight = corner ? w / 2 - backDepth : w / 2;
+      upholstery('plinth', outline(0.03), 0, plinth, roles.main);
+      upholstery('continuous-base', outline(0), plinth, baseTop - plinth, roles.main);
+      box(
+        w,
+        u.backHeight - 0.08 - plinth,
+        frame,
+        0,
+        plinth + (u.backHeight - 0.08 - plinth) / 2,
+        back + frame / 2,
+      );
+      // One segment per seat, then the return's own: seat, back cushion and headrest each.
+      const seatWidth = (returnLeft - (-w / 2 + u.armWidth)) / u.seats;
+      const segments = Array.from({ length: u.seats }, (_, i) => ({
+        x: -w / 2 + u.armWidth + seatWidth * (i + 0.5),
+        width: seatWidth,
+      }));
+      segments.push({ x: (returnLeft + returnRight) / 2, width: returnRight - returnLeft });
+      for (const [i, segment] of segments.entries()) {
+        const front = i < u.seats ? -d / 2 + seatDepth : d / 2;
+        box(
+          segment.width - gap,
+          cushion,
+          front - seatBack - gap,
+          at(segment.x),
+          baseTop + cushion / 2,
+          (seatBack + front) / 2,
+          roles.soft,
+        );
+        box(
+          segment.width - gap,
+          u.backHeight - baseTop,
+          backDepth - frame,
+          at(segment.x),
+          (baseTop + u.backHeight) / 2,
+          back + frame + (backDepth - frame) / 2,
+          roles.soft,
+        );
+        if (u.headrests && h - u.backHeight > 0.02)
+          box(
+            segment.width * 0.9,
+            h - u.backHeight + 0.04,
+            0.14,
+            at(segment.x),
+            (u.backHeight - 0.04 + h) / 2,
+            back + frame + 0.07,
+            roles.soft,
+          );
+      }
+      if (corner) {
+        // The corner return keeps a backrest along its outer side.
+        box(
+          frame,
+          u.backHeight - 0.08 - plinth,
+          d - frame,
+          at(w / 2 - frame / 2),
+          plinth + (u.backHeight - 0.08 - plinth) / 2,
+          frame / 2,
+        );
+        box(
+          backDepth - frame,
+          u.backHeight - baseTop,
+          d / 2 - seatBack,
+          at(w / 2 - frame - (backDepth - frame) / 2),
+          (baseTop + u.backHeight) / 2,
+          (seatBack + d / 2) / 2,
+          roles.soft,
+        );
+      }
+      // Padded arms: a body under a wider pad that overhangs the seat. A chaise keeps a short one at its back.
+      const pad = Math.min(0.12, u.armHeight - baseTop);
+      const arm = (x: number, depth: number, inward: number) => {
+        box(
+          u.armWidth,
+          u.armHeight - pad - plinth,
+          depth,
+          at(x),
+          plinth + (u.armHeight - pad - plinth) / 2,
+          back + depth / 2,
+        );
+        box(
+          u.armWidth + 0.05,
+          pad,
+          depth - 0.02,
+          at(x + inward * 0.025),
+          u.armHeight - pad / 2,
+          back + depth / 2 + 0.01,
+        );
+      };
+      arm(-w / 2 + u.armWidth / 2, seatDepth, 1);
+      if (!corner) arm(w / 2 - u.armWidth / 2, Math.min(seatDepth, backDepth + 0.3), -1);
+      return;
+    }
+    regionalLegs(w, seatDepth, 0, rowZ);
+    regionalLegs(returnWidth, returnDepth, returnX, returnZ);
     upholstery('continuous-base', outline(0), h * 0.12, h * 0.28, roles.main);
     upholstery(
       'continuous-seat',

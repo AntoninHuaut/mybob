@@ -1,4 +1,14 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
+import { Scene } from '@babylonjs/core/scene';
+import { FurnitureLayer } from '../src/furniture/layer';
+import { measurementsFromForm } from '../src/furniture/measurements';
+import { validateVariantBook } from '../src/furniture/variants';
+import { decodeShareLinkHash, encodeShareLinkHash } from '../src/model/shareLink';
+import { validateProject } from '../src/model/validate';
+import type { FurnitureItem, SofaConfiguration, SofaUpholstery } from '../src/furniture/model';
+import type { HouseProject } from '../src/model/types';
 import { paramsFor } from '../src/furniture/model';
 import test from 'node:test';
 import {
@@ -210,4 +220,128 @@ test('variants and elevation validate without altering legacy rectangular sofas'
     assert.ok(FURNITURE_PRESETS[kind]);
     assert.equal(validateFurnitureList([createFurniture({ kind })])[0].kind, kind);
   }
+});
+
+const upholstery: SofaUpholstery = {
+  seats: 2,
+  seatHeight: 0.45,
+  backHeight: 0.72,
+  headrests: true,
+  armWidth: 0.24,
+  armHeight: 0.62,
+};
+const upholsteredChaise: SofaConfiguration = {
+  shape: 'chaise',
+  side: 'right',
+  seatDepth: 1.08,
+  returnWidth: 0.95,
+  upholstery,
+};
+const chaise = (params: SofaConfiguration = upholsteredChaise) =>
+  createFurniture({
+    kind: 'sofa',
+    width: 2.6,
+    depth: 1.62,
+    height: 0.98,
+    color: '#772c10',
+    params,
+  });
+
+test('a shaped sofa keeps its upholstery, and absurd upholstery is refused', () => {
+  assert.deepEqual(paramsFor(chaise(), 'sofa'), upholsteredChaise);
+  const refused = (overrides: Partial<SofaUpholstery>) =>
+    assert.throws(
+      () => chaise({ ...upholsteredChaise, upholstery: { ...upholstery, ...overrides } }),
+      /mesures/i,
+    );
+  refused({ seats: 0 });
+  refused({ seats: 1.5 });
+  refused({ seats: 7 });
+  refused({ seatHeight: 0.1 });
+  refused({ seatHeight: 0.8 });
+  refused({ backHeight: 1.2 });
+  refused({ armHeight: 0.3 });
+  refused({ armHeight: 1.2 });
+  refused({ armWidth: 0.01 });
+  refused({ armWidth: 0.9 });
+  refused({ headrests: 'yes' as never });
+});
+
+test('sofa upholstery survives the share link, and a plain shape stays plain', async () => {
+  const project: HouseProject = validateProject(
+    JSON.parse(readFileSync('public/projects/maison-atelier.json', 'utf8')),
+  );
+  const levelId = project.levels[0].id;
+  const plain: SofaConfiguration = {
+    shape: 'corner',
+    side: 'left',
+    seatDepth: 0.8,
+    returnWidth: 1,
+  };
+  const items = [chaise(), chaise(plain)];
+  const book = validateVariantBook(
+    {
+      version: 2,
+      activeId: 'initial',
+      variants: [{ id: 'initial', name: 'Initial', levels: { [levelId]: items } }],
+    },
+    project.levels.map((level) => level.id),
+  );
+  const decoded = await decodeShareLinkHash(
+    await encodeShareLinkHash({ ...project, furnishing: { version: 2, variants: book } }),
+  );
+  const unpacked = Object.values(
+    decoded.document.furnishing!.variants.variants[0].levels,
+  )[0] as FurnitureItem[];
+  assert.deepEqual(paramsFor(unpacked[0], 'sofa'), upholsteredChaise);
+  assert.deepEqual(paramsFor(unpacked[1], 'sofa'), plain);
+});
+
+test('the sofa form reads upholstery only when its box is ticked', () => {
+  const data = new FormData();
+  for (const [name, value] of Object.entries({
+    width: '260',
+    depth: '108',
+    height: '98',
+    sofaShape: 'chaise',
+    sofaSide: 'right',
+    returnDepth: '162',
+    returnWidth: '95',
+    sofaSeats: '2',
+    sofaSeatHeight: '45',
+    sofaBackHeight: '72',
+    sofaArmWidth: '24',
+    sofaArmHeight: '62',
+  }))
+    data.set(name, value);
+  assert.equal(
+    paramsFor({ kind: 'sofa', params: measurementsFromForm(data, 'sofa').params } as never, 'sofa')
+      ?.upholstery,
+    undefined,
+  );
+  data.set('sofaUpholstery', 'on');
+  data.set('sofaHeadrests', 'on');
+  assert.deepEqual(measurementsFromForm(data, 'sofa').params, upholsteredChaise);
+});
+
+test('an upholstered sofa stands on a plinth instead of wooden legs', () => {
+  const project: HouseProject = validateProject(
+    JSON.parse(readFileSync('public/projects/maison-atelier.json', 'utf8')),
+  );
+  const engine = new NullEngine();
+  const scene = new Scene(engine);
+  const layer = new FurnitureLayer(scene, project.levels[0]);
+  const plain = chaise({ ...upholsteredChaise, upholstery: undefined });
+  const upholstered = chaise();
+  layer.setItems([plain, upholstered]);
+  const finishes = (item: FurnitureItem) =>
+    scene.meshes.filter(
+      (mesh) => mesh.metadata?.kind === 'furniture' && mesh.metadata?.id === item.id,
+    ).length;
+  // Plain: fabric, cushions and wooden legs; upholstered: fabric and cushions only.
+  assert.equal(finishes(plain), 3);
+  assert.equal(finishes(upholstered), 2);
+  layer.dispose();
+  scene.dispose();
+  engine.dispose();
 });
