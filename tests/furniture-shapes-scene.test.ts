@@ -5,6 +5,8 @@ import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import { Scene } from '@babylonjs/core/scene';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Ray } from '@babylonjs/core/Culling/ray';
+import type { Texture } from '@babylonjs/core/Materials/Textures/texture';
+import type { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import { FurnitureLayer } from '../src/furniture/layer';
 import { createFurniture, FURNITURE_PRESETS, type FurnitureItem } from '../src/furniture/model';
 import type { Level } from '../src/model/types';
@@ -188,5 +190,107 @@ test('the L upholstery is continuous across the elbow with one base and one seat
       const sideRay = new Ray(new Vector3(x, 2.45, 5.5), new Vector3(0, 0, -1), 1);
       assert.ok(sideRay.intersectsMesh(seat).hit);
     }
+  cleanup();
+});
+
+test('a shower swing flap opens into the shower, toggles shut, and collides wherever it stands', () => {
+  const { scene, layer, cleanup } = setup();
+  const item = createFurniture({
+    kind: 'shower',
+    position: [3, 3],
+    width: 0.9,
+    depth: 1.6,
+    params: { tray: 0, panels: ['left'], panelSpans: { left: { length: 1.1, swing: 0.3 } } },
+  });
+  layer.setItems([item]);
+  const flaps = scene.meshes.filter((mesh) => typeof mesh.metadata?.toggle === 'function');
+  assert.equal(flaps.length, 1);
+  const [flap] = flaps;
+  assert.equal(flap.checkCollisions, true);
+  assert.equal(flap.metadata.id, item.id);
+  const extent = () => {
+    flap.parent!.computeWorldMatrix(true);
+    flap.computeWorldMatrix(true);
+    const box = flap.getBoundingInfo().boundingBox;
+    return {
+      x: box.maximumWorld.x - box.minimumWorld.x,
+      z: box.maximumWorld.z - box.minimumWorld.z,
+      minX: box.minimumWorld.x,
+    };
+  };
+  // Open by default: 30 cm across the shower from the hinge on the left panel.
+  const open = extent();
+  assert.ok(Math.abs(open.x - 0.3) < 0.01, `open across ${open.x}`);
+  assert.ok(open.minX > 3 - 0.45, 'into the shower, not out of it');
+  flap.metadata.toggle();
+  const closed = extent();
+  assert.ok(Math.abs(closed.z - 0.3) < 0.01, `closed along ${closed.z}`);
+  assert.ok(closed.x < 0.03);
+  cleanup();
+});
+
+test('a tiled shower floor lies just above the room floor, everything else on it', () => {
+  const { scene, layer, cleanup } = setup();
+  const item = createFurniture({
+    kind: 'shower',
+    position: [3, 3],
+    width: 1.2,
+    depth: 0.9,
+    params: {
+      tray: 0,
+      panels: ['left'],
+      floorFinish: { color: '#5b5d60', length: 0.05, width: 0.05, surface: 'mineral' },
+    },
+  });
+  layer.setItems([item]);
+  const floor = scene.meshes.find((mesh) => mesh.name.endsWith(':shower-floor'))!;
+  assert.ok(floor, 'a tiled floor mesh');
+  floor.computeWorldMatrix(true);
+  const y = floor.getBoundingInfo().boundingBox.maximumWorld.y - level.elevation;
+  assert.ok(y >= 0.003 && y <= 0.01, `flush but clear of the room floor: ${y}`);
+  const material = floor.material as PBRMaterial;
+  assert.ok(material.albedoTexture && material.bumpTexture, 'tiled maps');
+  // Mosaic UVs are in metres: the 4 × 4 grid of 5 cm tiles repeats every 20 cm.
+  assert.ok(Math.abs((material.albedoTexture as Texture).uScale - 1 / 0.2) < 1e-9);
+  // Nothing of a flush shower dips under its tiles: drain, glass and column stand on them.
+  for (const mesh of scene.meshes.filter((m) => m.metadata?.kind === 'furniture' && m !== floor)) {
+    mesh.computeWorldMatrix(true);
+    const bottom = mesh.getBoundingInfo().boundingBox.minimumWorld.y - level.elevation;
+    assert.ok(bottom >= y - 1e-6, `${mesh.name} starts at ${bottom}`);
+  }
+  cleanup();
+});
+
+test('a tiled shower tray never meets its tiles at the same height, whatever its height', () => {
+  const { scene, layer, cleanup } = setup();
+  for (const tray of [0.005, 0.006, 0.01, 0.03]) {
+    const item = createFurniture({
+      kind: 'shower',
+      position: [3, 3],
+      width: 0.9,
+      depth: 1.6,
+      params: {
+        tray,
+        panels: ['right'],
+        floorFinish: { color: '#d8cbb5', length: 0.05, width: 0.05 },
+      },
+    });
+    layer.setItems([item]);
+    const floor = scene.meshes.find((mesh) => mesh.name.endsWith(':shower-floor'))!;
+    floor.computeWorldMatrix(true);
+    const tiles = floor.getBoundingInfo().boundingBox.maximumWorld.y;
+    for (const mesh of scene.meshes.filter(
+      (m) => m.metadata?.kind === 'furniture' && m !== floor,
+    )) {
+      mesh.computeWorldMatrix(true);
+      const box = mesh.getBoundingInfo().boundingBox;
+      // A tray top within 1.5 mm of the tiles z-fights with them at a few metres.
+      if (box.maximumWorld.y < tiles + 1e-6)
+        assert.ok(
+          tiles - box.maximumWorld.y >= 0.0015,
+          `${tray}: ${mesh.name} top ${box.maximumWorld.y}`,
+        );
+    }
+  }
   cleanup();
 });

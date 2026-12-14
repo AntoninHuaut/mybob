@@ -79,7 +79,17 @@ test('wall tiles are validated, and travel in the share link', () => {
     shared.levels[0].rooms[0].wallTiles?.map(({ wallId: _, ...zone }) => zone),
     [{ side: 1, ...faience }],
   );
+  const mineral = { ...faience, surface: 'mineral', groutColor: '#4b4d50' } as const;
+  project.levels[0].rooms[0].wallTiles = [{ wallId: 'bas', side: 1, ...mineral }];
+  const sharedMineral = unpackShareDocument(
+    packShareDocument(validateProject(structuredClone(project))),
+  );
+  assert.deepEqual(
+    sharedMineral.levels[0].rooms[0].wallTiles?.map(({ wallId: _, ...zone }) => zone),
+    [{ side: 1, ...mineral }],
+  );
   for (const bad of [
+    { wallId: 'bas', side: 1, ...faience, surface: 'polished' },
     { wallId: 'nulle-part', side: 1, ...faience },
     { wallId: 'bas', side: 1, ...faience, to: 0.4 },
     { wallId: 'bas', side: 1, ...faience, top: 0 },

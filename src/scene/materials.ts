@@ -14,6 +14,7 @@ import {
   planksMapData,
   type SurfaceMapData,
 } from './surfaceTextures';
+import { MINERAL_DETAIL_TILE, tilesMapData, type TileFinish } from './tileMaps';
 
 /**
  * Relief and roughness maps, tiled in metres. The UVs of the walls are rewritten
@@ -172,7 +173,7 @@ export function createMaterials(scene: Scene, finishes: HouseProject['finishes']
   };
   const floors = new Map<string, PBRMaterial>();
   const floor = (finish: RoomFloorFinish) => {
-    const key = `${finish.pattern}:${finish.color}:${finish.length}:${finish.width}`;
+    const key = `${finish.pattern}:${tileKey(finish)}`;
     let material = floors.get(key);
     if (!material) {
       material = piecesMaterial(scene, finish, `floor-finish:${key}`, FLOOR_UV_TILE);
@@ -182,8 +183,8 @@ export function createMaterials(scene: Scene, finishes: HouseProject['finishes']
   };
   const wallTileMaterials = new Map<string, PBRMaterial>();
   // Wall UVs are in metres (`worldScaleUvs`): one unit is one metre.
-  const wallTiles = (finish: Pick<RoomFloorFinish, 'color' | 'length' | 'width'>) => {
-    const key = `wall-tiles:${finish.color}:${finish.length}:${finish.width}`;
+  const wallTiles = (finish: TileFinish) => {
+    const key = `wall-tiles:${tileKey(finish)}`;
     let material = wallTileMaterials.get(key);
     if (!material) {
       material = piecesMaterial(scene, { ...finish, pattern: 'tiles' }, key, [1, 1]);
@@ -216,48 +217,10 @@ export type Materials = ReturnType<typeof createMaterials>;
 const FLOOR_UV_TILE = [4.8, 3.2] as const;
 
 /** One board or tile size and colour; `planks` staggers rows, tiles sit on a grid. */
-type PieceFinish = Pick<RoomFloorFinish, 'color' | 'length' | 'width'> & {
-  pattern: RoomFloorFinish['pattern'];
-};
+type PieceFinish = TileFinish & { pattern: RoomFloorFinish['pattern'] };
 
-/** Four-by-four tiled grid drawn at its real size so neighbouring tiles vary slightly in tone. */
-function tilesTexture(scene: Scene, finish: PieceFinish, key: string) {
-  const [columns, rows] = [4, 4];
-  const period = [columns * finish.length, rows * finish.width] as const;
-  const scale = Math.min(1024 / period[0], 1024 / period[1]);
-  const size = { width: Math.round(period[0] * scale), height: Math.round(period[1] * scale) };
-  const texture = new DynamicTexture(`pieces:${key}`, size, scene, true);
-  const ctx = texture.getContext() as CanvasRenderingContext2D;
-  const base = Color3.FromHexString(finish.color);
-  const shade = (factor: number) => {
-    const c = base.scale(factor);
-    return `rgb(${[c.r, c.g, c.b].map((x) => Math.round(Math.min(1, x) * 255)).join(',')})`;
-  };
-  let seed = 2024;
-  const random = () => {
-    seed = (seed * 1664525 + 1013904223) >>> 0;
-    return seed / 4294967296;
-  };
-  // Joints about 3 mm wide: pale grout.
-  ctx.fillStyle = '#b9b6ae';
-  ctx.fillRect(0, 0, size.width, size.height);
-  const piece = [finish.length * scale, finish.width * scale];
-  const joint = 0.003 * scale;
-  for (let row = 0; row < rows; row++) {
-    for (let col = 0; col < columns; col++) {
-      const x = col * piece[0],
-        y = row * piece[1];
-      // Pieces of one batch: a few percent apart, not a checkerboard.
-      ctx.fillStyle = shade(0.96 + random() * 0.08);
-      ctx.fillRect(x + joint / 2, y + joint / 2, piece[0] - joint, piece[1] - joint);
-    }
-  }
-  texture.wrapU = Texture.WRAP_ADDRESSMODE;
-  texture.wrapV = Texture.WRAP_ADDRESSMODE;
-  texture.anisotropicFilteringLevel = 8;
-  texture.update();
-  return { texture, period };
-}
+const tileKey = (finish: TileFinish) =>
+  `${finish.color}:${finish.length}:${finish.width}:${finish.surface ?? 'satin'}:${finish.groutColor ?? ''}`;
 
 function uploadMap(
   scene: Scene,
@@ -283,7 +246,7 @@ function uploadMap(
 }
 
 /** `uvMetres`: how many metres one UV unit spans on the surface, along u and v. */
-function piecesMaterial(
+export function piecesMaterial(
   scene: Scene,
   finish: PieceFinish,
   key: string,
@@ -317,9 +280,34 @@ function piecesMaterial(
     material.detailMap.bumpLevel = 0.14;
     material.roughness = 0.85;
   } else {
-    const { texture, period } = tilesTexture(scene, finish, key);
-    material.albedoTexture = tile(texture, uvMetres[0] / period[0], uvMetres[1] / period[1]);
-    material.roughness = 0.5;
+    const maps = tilesMapData(finish);
+    const uScale = uvMetres[0] / maps.period[0];
+    const vScale = uvMetres[1] / maps.period[1];
+    material.albedoTexture = uploadMap(scene, `tiles-albedo:${key}`, maps.albedo, uScale, vScale);
+    material.bumpTexture = uploadMap(scene, `tiles-normal:${key}`, maps.normal, uScale, vScale);
+    material.bumpTexture.level = 0.3;
+    material.microSurfaceTexture = uploadMap(
+      scene,
+      `tiles-roughness:${key}`,
+      maps.roughness,
+      uScale,
+      vScale,
+    );
+    if (maps.detail) {
+      material.detailMap.texture = uploadMap(
+        scene,
+        `tiles-detail:${key}`,
+        maps.detail,
+        uvMetres[0] / MINERAL_DETAIL_TILE[0],
+        uvMetres[1] / MINERAL_DETAIL_TILE[1],
+      );
+      material.detailMap.isEnabled = true;
+      material.detailMap.diffuseBlendLevel = 0.14;
+      material.detailMap.roughnessBlendLevel = 0.2;
+      material.detailMap.bumpLevel = 0.2;
+    }
+    // The map holds the roughness itself: Babylon multiplies it into this factor.
+    material.roughness = 1;
   }
   material.metallic = 0;
   material.maxSimultaneousLights = 6;

@@ -188,3 +188,20 @@ export function wallSideSpans(
   }
   return spans;
 }
+
+/** `#rrggbb` as three sRGB channels in [0, 1]. */
+export const hexChannels = (hex: string) =>
+  [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255) as [number, number, number];
+const toHex = (rgb: number[]) =>
+  `#${rgb
+    .map((c) =>
+      Math.round(Math.max(0, Math.min(1, c)) * 255)
+        .toString(16)
+        .padStart(2, '0'),
+    )
+    .join('')}`;
+
+/** A joint a shade off the tile toward mid grey, as grout is matched to its tiles. */
+export function defaultGroutColor(tile: string): string {
+  return toHex(hexChannels(tile).map((c) => c * 0.72 + 0.5 * 0.28));
+}

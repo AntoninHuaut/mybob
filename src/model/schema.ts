@@ -38,6 +38,8 @@ export const FENCE_INFILLS = ['mesh', 'slats'] as const;
 /** A solid door's face: three vertical grooves, one groove curving to the top, a frosted strip. */
 export const LEAF_DESIGNS = ['grooves', 'arc', 'glazed-strip'] as const;
 export const FLOOR_PATTERNS = ['planks', 'tiles'] as const;
+/** Tile glaze: `satin` (the default) or `mineral`, a matte stone/concrete grain. */
+export const TILE_SURFACES = ['satin', 'mineral'] as const;
 
 /** `passage`: a bay with a casing and no leaf. */
 export const OpeningSchema = v.object({
@@ -85,6 +87,9 @@ export const RoomFloorFinishSchema = v.object({
   color,
   length: v.pipe(finite, v.minValue(0.05), v.maxValue(3)),
   width: v.pipe(finite, v.minValue(0.05), v.maxValue(3)),
+  surface: v.optional(v.picklist(TILE_SURFACES)),
+  /** Joint colour; derived from the tile colour when absent. */
+  groutColor: v.optional(color),
 });
 export const RoomShapeSchema = v.object({
   id: text,
@@ -118,6 +123,8 @@ export const WallTilesSchema = v.object({
   color,
   length: v.pipe(finite, v.minValue(0.02), v.maxValue(3)),
   width: v.pipe(finite, v.minValue(0.02), v.maxValue(3)),
+  surface: v.optional(v.picklist(TILE_SURFACES)),
+  groutColor: v.optional(color),
 });
 export const RoomSchema = v.object({
   ...RoomShapeSchema.entries,

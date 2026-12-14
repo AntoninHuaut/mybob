@@ -13,6 +13,7 @@ import {
   FENCE_INFILLS,
   LEAF_DESIGNS,
   FLOOR_PATTERNS,
+  TILE_SURFACES,
   MAX_CEILING_SLOPES,
   OPENING_KINDS,
   ROOM_KINDS,
@@ -400,6 +401,8 @@ export function packShareDocument(document: ShareDocument): Uint8Array {
         packer.color(room.floorFinish.color);
         packer.mm(room.floorFinish.length);
         packer.mm(room.floorFinish.width);
+        packer.optOneOf(TILE_SURFACES, room.floorFinish.surface);
+        packer.optColor(room.floorFinish.groutColor);
       }
       packer.u(room.wallTiles?.length ?? 0);
       for (const zone of room.wallTiles ?? []) {
@@ -410,6 +413,8 @@ export function packShareDocument(document: ShareDocument): Uint8Array {
         packer.color(zone.color);
         packer.mm(zone.length);
         packer.mm(zone.width);
+        packer.optOneOf(TILE_SURFACES, zone.surface);
+        packer.optColor(zone.groutColor);
       }
     }
     const stairs = level.stairs ?? [];
@@ -812,28 +817,30 @@ export function unpackShareDocument(data: Uint8Array): ShareDocument {
       }
       const pattern = reader.optOneOf(FLOOR_PATTERNS);
       if (pattern)
-        room.floorFinish = {
+        room.floorFinish = withTileLook(reader, {
           pattern,
           color: reader.color(),
           length: reader.mm(),
           width: reader.mm(),
-        };
+        });
       const zones = reader.count(50);
       for (let i = 0; i < zones; i++) {
         const index = reader.u();
         const wall = level.walls[Math.floor(index / 2)];
         if (!wall) throw new LinkPackError('Faïence illisible.');
-        (room.wallTiles ??= []).push({
-          wallId: wall.id,
-          side: index % 2 ? 1 : -1,
-          from: reader.mm(),
-          to: reader.mm(),
-          bottom: reader.mm(),
-          top: reader.mm(),
-          color: reader.color(),
-          length: reader.mm(),
-          width: reader.mm(),
-        });
+        (room.wallTiles ??= []).push(
+          withTileLook(reader, {
+            wallId: wall.id,
+            side: index % 2 ? 1 : -1,
+            from: reader.mm(),
+            to: reader.mm(),
+            bottom: reader.mm(),
+            top: reader.mm(),
+            color: reader.color(),
+            length: reader.mm(),
+            width: reader.mm(),
+          }),
+        );
       }
       level.rooms.push(room);
     }
@@ -1088,4 +1095,18 @@ export function unpackShareDocument(data: Uint8Array): ShareDocument {
     });
   reader.end();
   return project;
+}
+
+/** Reads the optional glaze and grout written after a tile finish, keeping absent ones absent. */
+function withTileLook<T extends object>(
+  reader: Unpacker,
+  finish: T,
+): T & { surface?: (typeof TILE_SURFACES)[number]; groutColor?: string } {
+  const surface = reader.optOneOf(TILE_SURFACES);
+  const groutColor = reader.optColor();
+  return {
+    ...finish,
+    ...(surface ? { surface } : {}),
+    ...(groutColor ? { groutColor } : {}),
+  };
 }
