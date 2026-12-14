@@ -260,3 +260,37 @@ test('a tiled shower floor lies just above the room floor, everything else on it
   }
   cleanup();
 });
+
+test('a tiled shower tray never meets its tiles at the same height, whatever its height', () => {
+  const { scene, layer, cleanup } = setup();
+  for (const tray of [0.005, 0.006, 0.01, 0.03]) {
+    const item = createFurniture({
+      kind: 'shower',
+      position: [3, 3],
+      width: 0.9,
+      depth: 1.6,
+      params: {
+        tray,
+        panels: ['right'],
+        floorFinish: { color: '#d8cbb5', length: 0.05, width: 0.05 },
+      },
+    });
+    layer.setItems([item]);
+    const floor = scene.meshes.find((mesh) => mesh.name.endsWith(':shower-floor'))!;
+    floor.computeWorldMatrix(true);
+    const tiles = floor.getBoundingInfo().boundingBox.maximumWorld.y;
+    for (const mesh of scene.meshes.filter(
+      (m) => m.metadata?.kind === 'furniture' && m !== floor,
+    )) {
+      mesh.computeWorldMatrix(true);
+      const box = mesh.getBoundingInfo().boundingBox;
+      // A tray top within 1.5 mm of the tiles z-fights with them at a few metres.
+      if (box.maximumWorld.y < tiles + 1e-6)
+        assert.ok(
+          tiles - box.maximumWorld.y >= 0.0015,
+          `${tray}: ${mesh.name} top ${box.maximumWorld.y}`,
+        );
+    }
+  }
+  cleanup();
+});
