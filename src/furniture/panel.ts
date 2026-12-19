@@ -799,7 +799,10 @@ export class FurniturePanel {
       (control) =>
         (control as HTMLInputElement).willValidate && !(control as HTMLInputElement).validity.valid,
     );
-    if (first === field) field.focus();
+    if (first === field) {
+      field.focus();
+      field.scrollIntoView?.({ block: 'center' });
+    }
   };
 
   private submitDetails = (event: Event) => {
@@ -823,7 +826,7 @@ export class FurniturePanel {
         : '';
     this.dialog.innerHTML = `<div class="furniture-dialog-heading"><h2 id="furniture-add-title">Ajouter un meuble</h2><button type="button" class="btn icon-button" data-variant="ghost" data-size="icon-sm" data-add-close aria-label="Fermer">${icon('close', 20)}</button></div><p>Renseignez ses dimensions réelles.${!rooms.length && preferredName ? ` Placement dans : <strong>${esc(preferredName)}</strong>.` : ''} Vous pourrez ensuite le déplacer dans la maison.</p>
       <form id="furniture-add-form">${roomPicker}<div class="furniture-field-grid two"><label class="furniture-field">Type de meuble<select name="kind" class="select">${kindOptions(initial.kind)}</select></label><label class="furniture-field">Nom<input name="name" class="input" value="${esc(initial.name)}" data-preset-name="${esc(initial.name)}" maxlength="100" required></label></div>${sectionField(sections, defaultSectionId)}${categorySizeFields(initial)}${dimensionsFields(initial)}<label class="furniture-field">Hauteur de pose au-dessus du sol <span>cm</span><input name="elevation" class="input" type="number" min="0" max="2000" step="0.1" value="${cm(initial.elevation ?? 0)}"></label>${categoryFields(initial)}<p class="furniture-form-note">Les valeurs proposées sont des exemples. Remplacez-les par les mesures du meuble, poignées et accoudoirs compris.</p><label class="furniture-field furniture-tone-field">Teinte du volume<input name="color" type="color" value="${initial.color}"><span>Une teinte de repérage pour le volume simplifié.</span></label>${surfaceField('surface', 'Matière')}
-      <div class="furniture-add-status" role="status"></div><div class="furniture-dialog-footer"><button type="button" class="btn furniture-cancel" data-variant="outline" data-add-close>Annuler</button><button type="submit" class="btn primary-button">Ajouter dans la maison ${icon('arrow', 17)}</button></div></form>`;
+      <div class="furniture-add-status mt-3 text-sm text-[var(--danger)] empty:hidden" role="status"></div><div class="furniture-dialog-footer sticky bottom-0 z-[4] mt-4 flex flex-wrap items-center justify-end gap-2 border-t border-[var(--line)] bg-[var(--surface)] pt-3 pb-2 [box-shadow:0_-8px_10px_var(--surface)]"><button type="button" class="btn furniture-cancel" data-variant="outline" data-add-close>Annuler</button><button type="submit" class="btn primary-button">Ajouter dans la maison ${icon('arrow', 17)}</button></div></form>`;
     const form = this.dialog.querySelector<HTMLFormElement>('form')!;
     syncCategoryFields(form, initial.kind, true);
     this.dialog.showModal();

@@ -67,6 +67,13 @@ test('collapsible furniture sections work end-to-end on studio-demo', async ({ p
   await diningSection.locator('[data-section-action="add"]').click();
   const addDialog = page.locator('dialog.furniture-dialog[open]');
   await expect(addDialog).toBeVisible();
+  for (const [width, height] of [
+    [1024, 640],
+    [1366, 768],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await expect(addDialog.locator('.furniture-dialog-footer')).toBeInViewport({ ratio: 1 });
+  }
   const diningId = await diningSection.getAttribute('data-section-id');
   await expect(addDialog.locator('select[name="sectionId"]')).toHaveValue(diningId!);
   await addDialog.locator('select[name="kind"]').selectOption('ottoman');
