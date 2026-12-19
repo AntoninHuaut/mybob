@@ -254,7 +254,7 @@ export function wireProjectControls() {
     setHeaderMenu(false);
     downloadProject();
   });
-  el('#copy-link').addEventListener('click', () => void copyShareLink());
+  el('#copy-link').addEventListener('click', () => void copyShareLink(openImageExport));
   el('#adopt-received-project').addEventListener('click', () => {
     if (app.receivedShare) void adoptReceived(app.receivedShare.document);
   });

@@ -49,6 +49,9 @@ as variants to compare them.
 
 **Check the light.** Soleil shows the approximate sunlight for a place, a date and a time.
 
+**Share it.** [Project links](docs/PROJECT-FORMAT.md#sharing-by-link) include all levels,
+variants and any solar location. Choose an image to share only the current view.
+
 **Keep it.** Export the project as JSON to back it up or move it to another computer.
 If a local save fails, [À sauvegarder](docs/USAGE.md) offers a backup for each affected project.
 Download a PNG of the plan or the 3D view.

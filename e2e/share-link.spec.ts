@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { createFurniture } from '../src/furniture/model';
+import { decodeShareLinkHash } from '../src/model/shareLink';
 import { startupDone } from './startup';
 import { importProject } from './importProject';
 
@@ -22,7 +23,10 @@ async function furnishings(page: Page) {
   await page.getByRole('tab', { name: /Meubles/ }).click();
 }
 
-async function importLinkProject(page: Page, options: { upperLevel?: boolean } = {}) {
+async function importLinkProject(
+  page: Page,
+  options: { upperLevel?: boolean; solar?: boolean } = {},
+) {
   const demo = JSON.parse(await readFile('public/projects/studio-demo.json', 'utf8'));
   const level = {
     id: 'lien-niveau',
@@ -73,6 +77,7 @@ async function importLinkProject(page: Page, options: { upperLevel?: boolean } =
   });
   const project = {
     ...demo,
+    solar: options.solar ? { latitude: 48, longitude: 2, northAngleDeg: 0 } : undefined,
     id: 'lien-partage-demo',
     name: 'Maison du lien',
     site: undefined,
@@ -97,17 +102,86 @@ async function importLinkProject(page: Page, options: { upperLevel?: boolean } =
   await expect(page.locator('#project-select option:checked')).toHaveText('Maison du lien');
 }
 
-/**
- * Copies the current state's link. The hash already contains `#p3:` before the import — the
- * demonstration's — so its mere presence proves nothing: `copyShareLink` writes the hash then
- * shows its toast, and that toast guarantees that `page.url()` does describe the expected state.
- */
-async function sharedHash(page: Page) {
-  await page.locator('#copy-link').click();
-  await expect(page.locator('#toast')).toContainText(/copi/i);
-  await expect.poll(() => new URL(page.url()).hash).toContain('#p3:');
-  return page.url();
+async function captureClipboard(page: Page) {
+  return page.evaluateHandle(() => {
+    const writes: string[] = [];
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: {
+        writeText: async (value: string) => {
+          writes.push(value);
+        },
+      },
+    });
+    return writes;
+  });
 }
+
+async function sharedHash(page: Page) {
+  const writes = await captureClipboard(page);
+  await page.locator('#copy-link').click();
+  await expect(page.locator('#toast')).toContainText('Lien copié');
+  return writes.evaluate((values) => values[0]);
+}
+
+test('copy uses current content when the address bar cannot be updated', async ({ page }) => {
+  await page.evaluate(() => {
+    history.replaceState = () => {
+      throw new Error('denied');
+    };
+  });
+  await importLinkProject(page);
+  const copied = await sharedHash(page);
+  expect((await decodeShareLinkHash(new URL(copied).hash)).document.name).toBe('Maison du lien');
+});
+
+test('encoding failure offers the owned JSON without copying an older link', async ({ page }) => {
+  const writes = await captureClipboard(page);
+  await page.evaluate(
+    () => Object.defineProperty(window, 'CompressionStream', { value: undefined }) && true,
+  );
+  await page.locator('#copy-link').click();
+  await expect(page.locator('#share-json')).toBeVisible();
+  expect(await writes.evaluate((values) => values.length)).toBe(0);
+});
+
+test('a refused fallback offers a selectable current link', async ({ page }) => {
+  await importLinkProject(page);
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'clipboard', { value: undefined });
+    document.execCommand = () => false;
+  });
+  await page.locator('#copy-link').click();
+  const field = page.getByLabel('Lien à copier');
+  await expect(field).toBeFocused();
+  expect((await decodeShareLinkHash(new URL(await field.inputValue()).hash)).document.name).toBe(
+    'Maison du lien',
+  );
+  await expect(page.locator('#toast')).not.toHaveText(/Lien copié/);
+});
+
+test('solar sharing can be cancelled or replaced with a local image', async ({ page }) => {
+  await importLinkProject(page, { solar: true });
+  const writes = await captureClipboard(page);
+  const copy = page.getByRole('button', { name: 'Copier le projet' });
+  await copy.focus();
+  await expect(page.locator('#share-scope')).toBeVisible();
+  await copy.press('Enter');
+  await expect(page.getByRole('dialog')).toContainText('localisation solaire');
+  await page.getByRole('button', { name: 'Annuler', exact: true }).click();
+  await expect(copy).toBeFocused();
+  await copy.press('Enter');
+  await page.getByRole('dialog').getByRole('button', { name: 'Image' }).click();
+  await expect(page.locator('#download-scene-image')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(copy).toBeFocused();
+  expect(await writes.evaluate((values) => values.length)).toBe(0);
+  await copy.press('Enter');
+  await page.getByRole('button', { name: 'Copier le lien', exact: true }).click();
+  await expect(page.locator('#toast')).toContainText('Lien copié');
+  const shared = await writes.evaluate((values) => values[0]);
+  expect((await decodeShareLinkHash(new URL(shared).hash)).document.solar?.latitude).toBe(48);
+});
 
 test('a shared link opens read-only, then editable after adding it', async ({
   page,
@@ -128,6 +202,7 @@ test('a shared link opens read-only, then editable after adding it', async ({
     const banner = received.locator('#received-banner');
     await expect(banner).toBeVisible({ timeout: 20_000 });
     await expect(banner).toContainText('Projet reçu');
+    expect((await sharedHash(received)) === shared).toBe(true);
     await furnishings(received);
     await expect(received.locator('#project-select')).toContainText('Maison du lien');
     await received.getByRole('button', { name: 'Modifier Canapé lien', exact: true }).click();
@@ -328,6 +403,7 @@ test('a refused URL publication does not turn the reload into a received link', 
   });
   await importLinkProject(page);
   const older = await sharedHash(page);
+  await expect.poll(() => page.url() === older).toBe(true);
   await page.evaluate(() => {
     (window as unknown as { refuseShareHash: boolean }).refuseShareHash = true;
   });
@@ -348,6 +424,9 @@ test('a refused URL publication does not turn the reload into a received link', 
       page.evaluate(() => (window as unknown as { refusedHashWrites: number }).refusedHashWrites),
     )
     .toBeGreaterThan(0);
+  const latest = await sharedHash(page);
+  const decoded = await decodeShareLinkHash(new URL(latest).hash);
+  expect(JSON.stringify(decoded.document.furnishing).includes('Fauteuil refusé')).toBe(true);
 
   await page.reload();
   await startupDone(page);
