@@ -733,6 +733,36 @@ test('the oven front has no cabinet surface at the same depth', async () => {
   }
 });
 
+test('only sink edges recess a base front and the countertop stays continuous', async () => {
+  const { createFurniture } = await import('../src/furniture/model');
+  const { layer, scene, cleanup } = setup();
+  try {
+    layer.setItems([
+      createFurniture({
+        id: 'sink',
+        kind: 'kitchen',
+        position: [5, 5],
+        params: {
+          runDepth: 0.6,
+          worktopHeight: 0.9,
+          runs: [{ length: 2 }],
+          slots: [{ kind: 'sink', run: 0, offset: 0.6, width: 0.8 }],
+        },
+      }),
+    ]);
+    for (const mesh of scene.meshes) mesh.computeWorldMatrix(true);
+    const depth = (x: number, y: number) =>
+      scene.pickWithRay(
+        new Ray(new Vector3(x, level.elevation + y, 8), new Vector3(0, 0, -1)),
+        (m) => m.metadata?.id === 'sink' && m.isPickable,
+      )!.distance;
+    assert.ok(depth(4.6, 0.5) - depth(5, 0.5) > 0.008);
+    assert.ok(Math.abs(depth(4.6, 0.88) - depth(5, 0.88)) < 0.001);
+  } finally {
+    cleanup();
+  }
+});
+
 test('an optional microwave is visible above the oven without competing cabinet faces', async () => {
   const { createFurniture } = await import('../src/furniture/model');
   const { layer, scene, cleanup } = setup();

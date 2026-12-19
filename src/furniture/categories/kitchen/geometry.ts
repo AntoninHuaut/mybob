@@ -73,18 +73,70 @@ export const kitchen: PieceBuilder = (c) => {
       roles.main,
       run,
     );
+    const cabinet = (
+      start: number,
+      length: number,
+      bottom: number,
+      height: number,
+      depth: number,
+      base = false,
+    ) => {
+      const reveal = 0.0025;
+      const thickness = 0.012;
+      if (length < 0.02 || height < 0.02 || depth < 0.025) {
+        part(start, length, bottom, height, depth);
+        return;
+      }
+      part(start, length, bottom, height, depth - thickness);
+      const end = start + length;
+      const edges = [start];
+      if (base) {
+        for (const slot of slots) {
+          if (slot.kind !== 'sink' || slot.offset < start || slot.offset + slot.width > end)
+            continue;
+          for (const edge of [slot.offset, slot.offset + slot.width]) {
+            if (edge > start && edge < end) edges.push(edge);
+          }
+        }
+      }
+      edges.push(end);
+      // A sliver beside the sink cannot carry a separate front.
+      if (edges.some((edge, i) => i > 0 && edge - edges[i - 1] < 0.02))
+        edges.splice(1, edges.length - 2);
+      for (let i = 1; i < edges.length; i++) {
+        const left = edges[i - 1] + (i === 1 ? reveal : reveal / 2);
+        const right = edges[i] - (i === edges.length - 1 ? reveal : reveal / 2);
+        box(
+          right - left,
+          height - 2 * reveal,
+          thickness,
+          (left + right) / 2,
+          bottom + height / 2,
+          depth - thickness / 2,
+          roles.main,
+          run,
+        );
+      }
+    };
     let baseStart = corner;
     let wallStart = wallCorner;
     for (const column of [...columns, { offset: placement.length, width: 0 }]) {
       const baseLength = column.offset - baseStart;
       if (baseLength > 0) {
-        part(baseStart, baseLength, plinthHeight, worktopTop - 0.04 - plinthHeight, k.runDepth);
+        cabinet(
+          baseStart,
+          baseLength,
+          plinthHeight,
+          worktopTop - 0.04 - plinthHeight,
+          k.runDepth,
+          true,
+        );
         part(baseStart, baseLength, worktopTop - 0.04, 0.04, k.runDepth, top);
       }
       if (k.wallUnits) {
         const wallLength = column.offset - wallStart;
         if (wallLength > 0)
-          part(wallStart, wallLength, k.wallUnits.bottom, k.wallUnits.height, k.wallUnits.depth);
+          cabinet(wallStart, wallLength, k.wallUnits.bottom, k.wallUnits.height, k.wallUnits.depth);
       }
       if (column.width > 0) {
         if ('kind' in column && column.kind === 'oven') {
