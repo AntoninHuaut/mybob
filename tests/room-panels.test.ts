@@ -206,6 +206,10 @@ async function exportedTexts(t: TestContext, shown: Level) {
   });
   const context = {
     drawImage() {},
+    save() {},
+    translate() {},
+    scale() {},
+    restore() {},
     fillRect() {},
     fillText: (text: string) => texts.push(text),
     measureText: () => ({ width: 40 }),

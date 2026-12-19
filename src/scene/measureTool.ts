@@ -111,10 +111,16 @@ export class MeasureTool {
   }
 
   /** Validated measurements stay on the floor until explicitly cleared. */
+  get hasPinned() {
+    return this.pinned.length > 0;
+  }
+
   clearPinned(): boolean {
     const had = this.pinned.length > 0;
     this.pinned.forEach((mesh) => mesh.dispose());
     this.pinned = [];
+    if (!this.measurement?.preview) this.measurement = undefined;
+    if (had) this.host.changed(this.measurement);
     return had;
   }
 
@@ -123,6 +129,7 @@ export class MeasureTool {
     this.measurement = undefined;
     this.current = [];
     this.pinned = [];
+    this.host.changed();
     this.line = undefined;
     this.cursor = undefined;
   }

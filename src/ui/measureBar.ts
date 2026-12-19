@@ -32,20 +32,23 @@ export class MeasureBar {
   }
 
   /** called from viewer.onMeasure for every interaction state change. */
-  sync(measurement?: Measurement, message?: string): void {
+  sync(measurement?: Measurement, pinned = false): void {
     const label = this.element('#measure-label');
     setHidden(label, !measurement?.b);
-    setHidden(this.element('#clear-measures'), !measurement || Boolean(measurement.preview));
+    setHidden(this.element('#clear-measures'), !pinned);
     if (measurement?.distance !== undefined) {
       label.textContent = `${number(measurement.distance)} m${
         measurement.aligned ? ' · droit' : ''
       }`;
-      this.element('#measure-instructions span').textContent = measurement.preview
+      const prompt = this.element('#measure-instructions span');
+      const text = measurement.preview
         ? 'Cliquez pour confirmer · Maj : droit · Alt : libre'
-        : 'Un nouveau clic commence une autre mesure.';
+        : `${number(measurement.distance)} m · mesure épinglée. Un nouveau clic commence une autre mesure.`;
+      if (prompt.textContent !== text) prompt.textContent = text;
     } else if (measurement)
       this.element('#measure-instructions span').textContent =
-        message ?? 'Déplacez le pointeur · Maj : droit · Alt : libre';
+        'Déplacez le pointeur · Maj : droit · Alt : libre';
+    else this.resetPrompt();
   }
 
   /** clears the measurement UI when leaving the view or the mode. */

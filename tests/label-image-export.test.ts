@@ -1,8 +1,21 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { LABEL_SCALES, layoutLabels, rectanglesOverlap } from '../src/ui/labelLayout';
-import { exportImageSize, imageExportFilename } from '../src/ui/imageExport';
+import {
+  type LabelBox,
+  LABEL_SCALES,
+  layoutLabels,
+  rectanglesOverlap,
+} from '../src/ui/labelLayout';
+import { fitHeaderText, exportImageSize, imageExportFilename } from '../src/ui/imageExport';
 import { HouseViewer } from '../src/scene/viewer';
+
+test('image title lines fit their column without splitting accented graphemes', () => {
+  const width = (text: string) => Array.from(text).length * 10;
+  assert.equal(fitHeaderText('Court', 50, width), 'Court');
+  assert.equal(fitHeaderText('ABe\u0301CD', 40, width), 'AB…');
+  assert.equal(fitHeaderText('ABe\u0301CD', 50, width), 'ABe\u0301…');
+  assert.equal(fitHeaderText('Long', 5, width), '');
+});
 
 test('plan labels avoid furniture, distance tags and one another without leaving viewport', () => {
   const obstacle = { x: 100, y: 100, width: 100, height: 80 };
@@ -26,6 +39,37 @@ test('plan labels avoid furniture, distance tags and one another without leaving
     placed,
     'stable frames',
   );
+});
+
+test('a cutout between the corners and centre blocks the original placement', () => {
+  const box: LabelBox = {
+    id: 'notch',
+    x: 100,
+    y: 100,
+    width: 120,
+    height: 40,
+    room: [
+      [10, 10],
+      [60, 10],
+      [60, 112],
+      [80, 112],
+      [80, 10],
+      [190, 10],
+      [190, 190],
+      [10, 190],
+    ],
+  };
+  const [label] = layoutLabels([box], [], { width: 200, height: 200 });
+  if (label.visible) {
+    assert.ok(
+      label.x + 60 * label.scale <= 60 ||
+        label.x - 60 * label.scale >= 80 ||
+        label.y - 20 * label.scale >= 112,
+    );
+  }
+  box.room![2][1] = box.room![3][1] = 80;
+  const [touching] = layoutLabels([box], [], { width: 200, height: 200 });
+  assert.deepEqual([touching.x, touching.y, touching.scale, touching.visible], [100, 100, 1, true]);
 });
 
 test('a zoomed-out plan label is hidden rather than nudged into the next room', () => {
@@ -195,7 +239,7 @@ test('a label slightly too big for its room is drawn smaller, but never below th
   // Still too wide at the smallest scale: hidden, not shrunk further.
   const tooWide = at(60 / LABEL_SCALES.at(-1)! + 2);
   assert.equal(tooWide.visible, false);
-  // Without a room (furniture tags, PNG export) the size is never changed.
+  // Without a room (furniture tags, external anchors) the size is never changed.
   const free = layoutLabels([{ id: 'f', x: 130, y: 120, width: 400, height: 24 }], [], view)[0];
   assert.equal(free.scale, 1);
 });

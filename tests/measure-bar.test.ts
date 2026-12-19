@@ -39,7 +39,8 @@ test('the bar follows the mode, the preview and the confirmation', () => {
   assert.equal(q('#measure-label').hidden, false);
   assert.equal(q('#measure-label').textContent, '2,00 m');
   assert.match(q('#measure-instructions span').textContent!, /Cliquez pour confirmer/);
-  bar.sync({ a: [0, 0], b: [2, 0], distance: 2, aligned: true });
+  bar.sync({ a: [0, 0], b: [2, 0], distance: 2, aligned: true }, true);
+  assert.match(q('#measure-instructions span').textContent!, /2,00 m · mesure épinglée/);
   assert.equal(q('#measure-label').textContent, '2,00 m · droit');
   assert.equal(q('#clear-measures').hidden, false);
   bar.hide();

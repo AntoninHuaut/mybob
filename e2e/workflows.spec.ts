@@ -491,6 +491,15 @@ test('measure with preview, straight alignment and confirmation on the second cl
   await page.keyboard.press('Escape');
   await expect(page.locator('#measure-label')).not.toBeVisible();
   await expect(page.locator('#scene')).not.toHaveAttribute('aria-describedby', /.+/);
+  await page.locator('#tool-measure').click();
+  const clear = page.locator('#clear-measures');
+  await expect(clear).toBeVisible();
+  await page.mouse.click(x, y);
+  await page.mouse.move(x + 40, y);
+  await clear.click();
+  await expect(clear).toBeHidden();
+  await page.mouse.move(x + 55, y);
+  await expect(page.locator('#measure-label')).toBeVisible();
 });
 test('MyBob welcomes and presents the controls without hiding the project', async ({
   page,
