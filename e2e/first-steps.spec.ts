@@ -10,12 +10,17 @@ test('the card offers three actions, stays open while they are tried and does no
   await startupDone(page);
   const card = page.locator('#start-card');
   await expect(card).toBeVisible();
+  await expect(page.locator('#control-hint')).toBeHidden();
+  await expect(page.locator('#frame-rate')).toBeHidden();
+  await page.locator('#quality').focus();
+  await expect(page.locator('#frame-rate')).toBeVisible();
   await expect(card.locator('[data-start-action]')).toHaveCount(3);
   await card.getByRole('button', { name: /Voir le plan/ }).click();
   await expect(page.locator('#view-title')).toHaveText('Plan de la maison');
   await expect(card).toBeVisible();
   await card.getByRole('button', { name: 'Masquer les premiers pas' }).click();
   await expect(card).toBeHidden();
+  await expect(page.locator('#control-hint')).toBeVisible();
   await page.reload();
   await startupDone(page);
   await expect(page.locator('#start-card')).toBeHidden();

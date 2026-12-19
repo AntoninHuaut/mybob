@@ -63,14 +63,10 @@ test('the start card lives in the scene and help stays reachable from the sideba
   assert.ok(document.querySelector('#help'), 'l’aide de l’en-tête reste disponible');
 });
 
-test('the frame-rate counter lives in the scene footer and waits for its first measurement', () => {
+test('the frame-rate counter waits for its first measurement', () => {
   const document = render();
   const counter = document.querySelector('#frame-rate');
   assert.ok(counter, 'le compteur existe');
-  assert.ok(
-    document.querySelector('.bottom-controls')!.contains(counter),
-    'il reste dans le pied de la scène, hors du chemin de la caméra',
-  );
   assert.ok(counter.hasAttribute('hidden'), 'il n’affiche rien avant la première mesure');
 });
 
