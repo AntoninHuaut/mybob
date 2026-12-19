@@ -364,11 +364,22 @@ test('HouseViewer animates overview, plan and walk switches without flashing the
   overlayEvents.length = 0;
   settledEvents = 0;
 
-  // Cold overview -> plan: holds previous frame silently, warms up without immediate loader, then drops hold without crossfade ghosting.
+  // A held Plan frame gets a destination cue before the full overlay is needed.
   assert.equal(viewer.setMode('plan'), true);
   assert.ok(document.querySelector('.held-frame'), 'cold switch holds the current picture');
+  const cues: Array<string | undefined> = [];
+  viewer.onPreparationCue = (mode) => cues.push(mode);
+  t.mock.timers.enable({ apis: ['setTimeout'] });
   loop();
+  t.mock.timers.tick(249);
+  assert.deepEqual(cues, []);
+  t.mock.timers.tick(1);
+  assert.deepEqual(cues, ['plan']);
+  t.mock.timers.tick(550);
+  assert.deepEqual(cues, ['plan']);
+  t.mock.timers.reset();
   await viewer.whenReady();
+  assert.deepEqual(cues, ['plan', undefined]);
   assert.equal(
     overlayEvents.some((event) => event.active && !event.first),
     false,
@@ -395,9 +406,18 @@ test('HouseViewer animates overview, plan and walk switches without flashing the
   assert.ok(settledEvents >= 1, 'plan arrival notifies settled listeners');
 
   // Plan -> walk: clean eye-level crossfade with walk camera active immediately (no roof plunge).
+  cues.length = 0;
   const beforeWalkSettled = settledEvents;
   assert.equal(viewer.setMode('walk'), true);
+  t.mock.timers.enable({ apis: ['setTimeout'] });
   loop();
+  t.mock.timers.tick(1199);
+  assert.deepEqual(cues, ['walk']);
+  assert.ok(!overlayEvents.some((event) => event.active));
+  t.mock.timers.tick(1);
+  assert.deepEqual(cues, ['walk', undefined]);
+  assert.equal(overlayEvents.at(-1)?.active, true);
+  t.mock.timers.reset();
   await viewer.whenReady();
   assert.equal(
     internals.cameraTransition.active,

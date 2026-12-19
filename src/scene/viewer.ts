@@ -263,6 +263,7 @@ export class HouseViewer {
   get softwareRendering(): boolean {
     return !this.hardwareRenderer;
   }
+  onPreparationCue?: (mode?: ViewMode) => void;
   /** The host shows its overlay while shaders are linked; `first` is the start-up, not a switch. */
   onPreparing?: (active: boolean, first: boolean) => void;
   /** Share of the current preparation done, 0 to 1, for the overlay's bar. */
@@ -406,6 +407,7 @@ export class HouseViewer {
       canChangeMode: (mode) => this.canChangeMode?.(mode) !== false,
       onViewChange: (mode) => this.onViewChange?.(mode),
       onDestinationRejected: () => this.onDestinationRejected?.(),
+      onPreparationCue: (mode) => this.onPreparationCue?.(mode),
       onPreparing: (active, first) => this.onPreparing?.(active, first),
       onPreparingProgress: (fraction) => this.onPreparingProgress?.(fraction),
       onViewSettled: () => this.onViewSettled?.(),
