@@ -149,6 +149,10 @@ export function renderPlanHint() {
   const hint = el('#plan-hint');
   const live = !!editableProject() && (open || siteEditOpen()) && !app.viewer.measureMode;
   setHidden(hint, !live);
+  const scene = el('#scene');
+  const description = app.viewer.measureMode ? 'measure-instructions' : live ? 'plan-hint' : null;
+  if (description) scene.setAttribute('aria-describedby', description);
+  else scene.removeAttribute('aria-describedby');
   if (!live) return;
   const html = planHintHtml(
     siteEditOpen()

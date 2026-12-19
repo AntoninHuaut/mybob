@@ -351,8 +351,8 @@ false`) gate off `orbitTaa`, `orbitOcclusion` and `orbitFxaa`, relying on canvas
   frames per second on a weak machine. The only remaining refusal: a backend without multiple
   render targets, which `createInteriorOcclusion` detects and remembers so as not to reject on
   every walk entry. A slow GPU therefore keeps the occlusion and renders fewer frames.
-- The frame rate is shown very small in the scene footer and turns amber below 24 frames per
-  second. It is a display, not a quality setting. Next to it, « Sans accélération graphique »
+- The frame rate appears on hover or focus of « Qualité » and turns amber below 24 fps.
+  In the scene footer, « Sans accélération graphique »
   appears when the renderer is a CPU rasteriser (`isSoftwareRenderer`: SwiftShader, WARP,
   llvmpipe — graphics acceleration off in the browser); a click explains how to switch it
   on. It is the one cause of a slow scene a visitor fixes alone, without losing quality. To diagnose a slow machine remotely,

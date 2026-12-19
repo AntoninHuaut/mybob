@@ -35,14 +35,18 @@ test('view controls derive chrome from the accepted view', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await importHouse(page);
+  await expect(page.locator('#scene')).toHaveAccessibleName('Vue 3D ouverte');
   await page.locator('#house-closed').click();
+  await expect(page.locator('#scene')).toHaveAccessibleName('Vue 3D fermée');
   await expect(page.locator('#view-title')).toHaveText('Vue 3D');
   await expect(page.locator('#house-closed')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('[data-view=overview]')).toHaveAttribute('aria-pressed', 'true');
   await page.locator('[data-view=plan]').click();
+  await expect(page.locator('#scene')).toHaveAccessibleName('Plan');
   await expect(page.locator('#view-title')).toHaveText('Plan de la maison');
   await expect(page.locator('#house-closed')).toHaveAttribute('aria-pressed', 'false');
   await page.locator('[data-view=walk]').click();
+  await expect(page.locator('#scene')).toHaveAccessibleName('Visite');
   await expect(page.locator('#view-title')).toHaveText('Visite intérieure');
   await expect(page.locator('#viewport')).toHaveClass(/walking/);
   expect(errors).toEqual([]);
