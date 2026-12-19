@@ -119,7 +119,13 @@ export function setPlanCursor(cursor: string) {
   if (app.viewer.canvas.style.cursor !== cursor) app.viewer.canvas.style.cursor = cursor;
 }
 
-/** A short confirmation or refusal shown in place of the hint, near where the visitor looks. */
+export function clearPlanNotice() {
+  if (!notice) return;
+  notice = undefined;
+  clearTimeout(noticeTimer);
+  renderPlanHint();
+}
+
 export function planNotice(text: string, tone: PlanNotice['tone'] = 'success') {
   notice = { text, tone };
   clearTimeout(noticeTimer);
