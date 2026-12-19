@@ -611,6 +611,21 @@ function averageGain(data: Uint8Array): number {
   return data.length / 4 / sum;
 }
 
+/** Alternating yarns cross every 2 mm in a seamless 16 cm tile. */
+export function fabricNormalData(): SurfaceMapData {
+  const size = 256;
+  const height = new Float32Array(size * size);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const warp = Math.cos((Math.PI * 80 * x) / size);
+      const weft = Math.cos((Math.PI * 80 * y) / size);
+      const over = 0.5 + 0.5 * warp * weft;
+      height[y * size + x] = over * warp * warp + (1 - over) * weft * weft;
+    }
+  }
+  return { size, data: normalFromHeight(height, size, 0.32) };
+}
+
 export interface FurnitureMaps {
   woodAlbedo: SurfaceMapData;
   woodNormal: SurfaceMapData;

@@ -581,6 +581,9 @@ test('fabric and wood finishes of different colours share one texture per map un
     assert.ok(material(a.id, 'finish').albedoTexture === material(b.id, 'finish').albedoTexture);
     assert.equal(material(a.id, 'finish').bumpTexture!.level, 0.35);
     const fabric = material(b.id, 'fabric').bumpTexture!;
+    assert.equal(fabric.getSize().width, 256);
+    assert.equal(fabric.getSize().height, 256);
+    assert.ok(fabric.level < 1);
     layer.setItems([b]);
     assert.ok(scene.textures.includes(fabric));
     layer.dispose();

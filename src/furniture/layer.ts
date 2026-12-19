@@ -8,6 +8,7 @@ import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder'
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture';
 import {
+  fabricNormalData,
   furnitureMapData,
   surfaceMapData,
   uploadSurfaceMap,
@@ -500,11 +501,15 @@ export class FurnitureLayer {
         texture.uScale = texture.vScale = scale;
         return texture;
       });
-    if (name === 'fabric' || name === 'feet') {
-      const maps = surfaceMapData();
-      mat.bumpTexture =
-        name === 'fabric' ? upload(name, maps.plasterNormal, 1, 12) : upload(name, maps.woodNormal);
+    if (name === 'fabric') {
+      mat.bumpTexture = shared(name, () => {
+        const texture = uploadSurfaceMap(this.scene, 'furniture:fabric', fabricNormalData());
+        texture.level = 0.45;
+        texture.uScale = texture.vScale = 1 / 0.16;
+        return texture;
+      });
     }
+    if (name === 'feet') mat.bumpTexture = upload(name, surfaceMapData().woodNormal);
     if (surface === 'wood' || surface === 'stone') {
       const maps = furnitureMapData();
       const albedo = surface === 'wood' ? maps.woodAlbedo : maps.stoneAlbedo;
