@@ -82,7 +82,8 @@ export const kitchen: PieceBuilder = (c) => {
       base = false,
     ) => {
       const reveal = 0.0025;
-      const thickness = 0.012;
+      // Shallow upper units keep their continuous top almost to the front edge.
+      const thickness = base ? 0.012 : 0.005;
       if (length < 0.02 || height < 0.02 || depth < 0.025) {
         part(start, length, bottom, height, depth);
         return;

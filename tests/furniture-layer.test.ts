@@ -509,19 +509,19 @@ test('furniture has PBR finishes and nondegenerate chamfer triangles inside exac
 test('straight cushion stays in the seat envelope with a rounded front and bounded triangles', () => {
   const { scene, layer, cleanup } = setup();
   try {
-    layer.setItems([item()]);
+    layer.setItems([{ ...item(), position: [6, 6] }]);
     const seat = scene.meshes.find(
       (m) => m.metadata?.id === 'f' && m.material?.name.endsWith(':fabric'),
     )!;
     seat.computeWorldMatrix(true);
     const bounds = seat.getBoundingInfo().boundingBox;
     assert.ok(Math.abs(bounds.maximumWorld.y - level.elevation - 0.504) < 0.001);
-    assert.ok(Math.abs(bounds.maximumWorld.z - 2.445) < 0.001);
+    assert.ok(Math.abs(bounds.maximumWorld.z - 6.445) < 0.001);
     assert.ok(Math.abs(bounds.maximumWorld.x - bounds.minimumWorld.x - 1.68) < 0.001);
     assert.ok(seat.getTotalIndices() / 3 <= 204);
-    const ray = new Ray(new Vector3(2, level.elevation + 0.5, 4), new Vector3(0, 0, -1));
+    const ray = new Ray(new Vector3(6, level.elevation + 0.5, 8), new Vector3(0, 0, -1));
     const hit = scene.pickWithRay(ray, (m) => m === seat);
-    assert.ok(hit?.hit && hit.pickedPoint!.z < 2.444);
+    assert.ok(hit?.hit && hit.pickedPoint!.z < 6.444);
   } finally {
     cleanup();
   }
