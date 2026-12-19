@@ -73,7 +73,14 @@ export function createMaterials(scene: Scene, finishes: HouseProject['finishes']
   ctx.fillRect(0, 0, 1024, 1024);
   for (let row = 0; row < 16; row++) {
     const stagger = row % 2 ? 128 : 0;
-    for (let col = -1; col < 5; col++) {
+    // The first board of an offset row straddles the wrap. Replay its seed on the right.
+    const wrapSeed = seed;
+    let nextRowSeed = seed;
+    for (let col = stagger ? -1 : 0; col < 4; col++) {
+      if (stagger && col === 3) {
+        nextRowSeed = seed;
+        seed = wrapSeed;
+      }
       const x = col * 256 + stagger,
         y = row * 64;
       const tone = Math.floor(random() * (parquet ? 28 : 18));
@@ -92,6 +99,7 @@ export function createMaterials(scene: Scene, finishes: HouseProject['finishes']
         ctx.stroke();
       }
     }
+    if (stagger) seed = nextRowSeed;
   }
   texture.wrapU = Texture.WRAP_ADDRESSMODE;
   texture.wrapV = Texture.WRAP_ADDRESSMODE;

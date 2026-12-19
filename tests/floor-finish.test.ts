@@ -22,6 +22,47 @@ test('import and sharing preserve the blond parquet finish', async () => {
   assert.throws(() => validateProject(project), /Finition de sol/);
 });
 
+test('staggered boards repeat the same tone and grain on both sides of the wrap', (t) => {
+  const engine = new NullEngine();
+  const scene = new Scene(engine);
+  const rows = new Map<number, string[]>();
+  let x = 0,
+    y = 0;
+  const ctx = {
+    fillStyle: '',
+    fillRect(left: number, top: number, width: number) {
+      if (width > 256) return;
+      x = Math.floor(left / 128) * 128;
+      y = Math.floor(top / 64);
+      if (x === -128 || x === 896) rows.set(y * 2 + Number(x > 0), [this.fillStyle]);
+    },
+    beginPath() {},
+    moveTo() {},
+    stroke() {},
+    bezierCurveTo(a: number, b: number, c: number, d: number) {
+      if (x === -128 || x === 896)
+        rows.get(y * 2 + Number(x > 0))!.push([a - x, b, c - x, d].join(','));
+    },
+  };
+  t.mock.method(engine, 'createCanvas', (width: number, height: number) => ({
+    width,
+    height,
+    getContext: () => ctx,
+  }));
+  try {
+    for (const finish of [{}, { floorFinish: 'blond-parquet' as const }]) {
+      rows.clear();
+      createMaterials(scene, finish);
+      assert.equal(rows.size, 16);
+      for (let row = 1; row < 16; row += 2)
+        assert.deepEqual(rows.get(row * 2), rows.get(row * 2 + 1));
+    }
+  } finally {
+    scene.dispose();
+    engine.dispose();
+  }
+});
+
 test('parquet scales the colour, grain and fine joints to the same strips', (t) => {
   const engine = new NullEngine();
   t.mock.method(engine, 'createCanvas', (width: number, height: number) => ({
