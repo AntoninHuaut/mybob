@@ -96,6 +96,9 @@ export function setLayoutStatus(
   unsaved = false,
   label?: string,
 ) {
+  const count = app.layoutSession.unsavedProjectIds.length;
+  setHidden(el('#backup-projects'), count === 0);
+  el('#backup-count').textContent = '(' + count + ')';
   const status = el('#layout-status');
   // Stay silent when local saving works; surface only warnings or read-only mode.
   const visible = unsaved || Boolean(label);
@@ -115,12 +118,11 @@ function refreshLayoutStatus() {
     );
     return;
   }
-  setLayoutStatus(
-    app.layoutSession.hasUnsaved
-      ? 'Des modifications restent en mémoire dans cette session · exportez les projets concernés avant de fermer'
-      : undefined,
-    app.layoutSession.hasUnsaved,
-  );
+  if (app.layoutSession.isStale(app.current.id)) {
+    setLayoutStatus('Modifié dans un autre onglet · rechargez la page', true, 'À recharger');
+    return;
+  }
+  setLayoutStatus();
 }
 
 function syncFurnitureTabCount(count: number) {
@@ -507,7 +509,8 @@ export function mountFurniture() {
   });
   variantsPanel.render();
   syncFurnitureTabCount(items.length);
-  if (restoreError) setLayoutStatus('Aménagement non restauré · importez une sauvegarde', true);
+  if (restoreError)
+    setLayoutStatus('Aménagement non restauré · importez une sauvegarde', true, 'Non restauré');
   else refreshLayoutStatus();
 }
 

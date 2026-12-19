@@ -139,6 +139,45 @@ test.beforeEach(async ({ page }) => {
   await expect(page.locator('#project-select')).toContainText('Démonstration');
 });
 
+test('export an inactive project after a failed arrangement save', async ({ page }) => {
+  const select = page.locator('#project-select');
+  const id = await select.inputValue();
+  const name = await select.locator('option:checked').innerText();
+  await page.locator('[data-view=plan]').click();
+  await page.locator('#tool-plan-edit').click();
+  await page.getByLabel('Nom du projet', { exact: true }).press('Enter');
+  await expect(select).not.toHaveValue(id);
+  const other = await select.inputValue();
+  await select.selectOption(id);
+  await page.evaluate((id) => {
+    const write = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (key === 'maison-atelier:variants:v2:' + id) throw new DOMException('QuotaExceededError');
+      write.call(this, key, value);
+    };
+  }, id);
+  await addSofa(page);
+  await select.selectOption(other);
+  const warning = page.getByRole('button', { name: /À sauvegarder/ });
+  for (const width of [1051, 1050]) {
+    await page.setViewportSize({ width, height: 768 });
+    await expect(warning).toBeVisible({ timeout: 2000 });
+    await warning.press('Enter');
+    await expect(page.getByRole('dialog')).toContainText(name);
+    if (width === 1051) await page.keyboard.press('Escape');
+  }
+  const download = page.waitForEvent('download');
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: /Exporter/ })
+    .press('Enter');
+  const snapshot = JSON.parse(await readFile(await (await download).path(), 'utf8'));
+  expect(snapshot.id).toBe(id);
+  expect(JSON.stringify(snapshot.furnishing.variants)).toContain('Canapé E2E');
+  await expect(select).toHaveValue(other);
+  await expect(warning).toBeVisible();
+});
+
 test('add, cancelled draft and reload keep the saved values', async ({ page }) => {
   await furnishings(page);
   const base = await page.locator('[data-furniture-edit-id]').count();

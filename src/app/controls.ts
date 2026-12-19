@@ -46,6 +46,7 @@ import {
   downloadProject,
   duplicateProject,
   importProject,
+  openProjectBackups,
   openRemoveProject,
   renameProject,
 } from './projectLibrary';
@@ -307,6 +308,7 @@ export function wireProjectControls() {
     if (input.files?.[0]) void importProject(input.files[0]);
     input.value = '';
   });
+  el('#backup-projects').addEventListener('click', openProjectBackups);
   el('#duplicate-project').addEventListener('click', () => void duplicateProject());
   el('#remove-project').addEventListener('click', openRemoveProject);
   el('#rename-project').addEventListener('click', () => void renameProject());

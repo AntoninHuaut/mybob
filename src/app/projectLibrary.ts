@@ -119,7 +119,7 @@ function showStaleBanner() {
   reload.addEventListener('click', () => location.reload());
   banner.append(text, exportBtn, reload);
   document.body.prepend(banner);
-  setLayoutStatus('Modifié dans un autre onglet · rechargez la page', true);
+  setLayoutStatus('Modifié dans un autre onglet · rechargez la page', true, 'À recharger');
 }
 
 /** Watches other tabs' writes to the project list and to the displayed project's variants. */
@@ -262,6 +262,25 @@ export function storedDocumentFor(stored: HouseProject): ShareDocument {
   }
 }
 
+export function openProjectBackups() {
+  const ids = app.layoutSession.unsavedProjectIds;
+  openDialog(
+    'À SAUVEGARDER',
+    '<p>Ces modifications restent en mémoire. Exportez chaque projet avant de fermer cette page.</p>' +
+      ids
+        .map((id) => {
+          const name = esc(findProject(id)?.name ?? id);
+          return `<p class="flex items-center justify-between gap-2"><span class="min-w-0 wrap-anywhere">${name}</span><button type="button" class="btn" data-backup="${esc(id)}" aria-label="Exporter « ${name} »">Exporter</button></p>`;
+        })
+        .join(''),
+  );
+  for (const button of document.querySelectorAll<HTMLButtonElement>(
+    '#dialog-content [data-backup]',
+  )) {
+    button.addEventListener('click', () => exportProjectById(button.dataset.backup!));
+  }
+}
+
 export function exportProjectById(id: string) {
   if (app.current?.id === id) {
     downloadProject();
@@ -271,6 +290,7 @@ export function exportProjectById(id: string) {
   if (!stored) return;
   try {
     const snapshot = storedDocumentFor(stored);
+    if (!snapshot.furnishing) throw new Error('Impossible de lire les aménagements de ce projet.');
     downloadText(`${stored.id}.json`, JSON.stringify(snapshot, null, 2));
     toast(`Projet « ${stored.name} » exporté au format JSON.`);
   } catch (error) {
