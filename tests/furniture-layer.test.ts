@@ -506,6 +506,27 @@ test('furniture has PBR finishes and nondegenerate chamfer triangles inside exac
   cleanup();
 });
 
+test('straight cushion stays in the seat envelope with a rounded front and bounded triangles', () => {
+  const { scene, layer, cleanup } = setup();
+  try {
+    layer.setItems([item()]);
+    const seat = scene.meshes.find(
+      (m) => m.metadata?.id === 'f' && m.material?.name.endsWith(':fabric'),
+    )!;
+    seat.computeWorldMatrix(true);
+    const bounds = seat.getBoundingInfo().boundingBox;
+    assert.ok(Math.abs(bounds.maximumWorld.y - level.elevation - 0.504) < 0.001);
+    assert.ok(Math.abs(bounds.maximumWorld.z - 2.445) < 0.001);
+    assert.ok(Math.abs(bounds.maximumWorld.x - bounds.minimumWorld.x - 1.68) < 0.001);
+    assert.ok(seat.getTotalIndices() / 3 <= 204);
+    const ray = new Ray(new Vector3(2, level.elevation + 0.5, 4), new Vector3(0, 0, -1));
+    const hit = scene.pickWithRay(ray, (m) => m === seat);
+    assert.ok(hit?.hit && hit.pickedPoint!.z < 2.444);
+  } finally {
+    cleanup();
+  }
+});
+
 test('bright fabric colours retain distinct exact channels and independent ownership', () => {
   const { scene, layer, cleanup } = setup();
   const a = { ...item(), id: 'bright-a', color: '#fefefe' };
