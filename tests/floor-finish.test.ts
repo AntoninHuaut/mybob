@@ -38,6 +38,11 @@ test('parquet scales the colour, grain and fine joints to the same strips', (t) 
   const scene = new Scene(engine);
   try {
     const original = createMaterials(scene);
+    const paint = original.paint('#abcd12');
+    assert.ok(paint === original.paint('#abcd12'));
+    assert.ok(paint.bumpTexture === original.plaster.bumpTexture);
+    assert.ok(paint.microSurfaceTexture === original.plaster.microSurfaceTexture);
+    assert.equal(paint.roughness, original.plaster.roughness);
     const parquet = createMaterials(scene, { floorFinish: 'blond-parquet' });
     assert.equal(
       original.concrete.albedoColor.toHexString(),

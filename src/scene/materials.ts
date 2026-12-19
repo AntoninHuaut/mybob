@@ -160,7 +160,9 @@ export function createMaterials(scene: Scene, finishes: HouseProject['finishes']
     let material = paints.get(color);
     if (!material) {
       material = new PBRMaterial(`paint:${color}`, scene);
-      material.roughness = 1;
+      material.roughness = plaster.roughness;
+      material.bumpTexture = plaster.bumpTexture;
+      material.microSurfaceTexture = plaster.microSurfaceTexture;
       material.metallic = 0;
       material.maxSimultaneousLights = plaster.maxSimultaneousLights;
       material.albedoColor = linearHex(color);
