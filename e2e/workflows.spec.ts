@@ -411,6 +411,7 @@ test('measure with preview, straight alignment and confirmation on the second cl
   await expect(page.locator('#measure-label')).toBeVisible();
   await expect(page.locator('#measure-label')).toContainText('droit');
   await page.screenshot({ path: testInfo.outputPath('measurement-preview.png') });
+  await expect(page.locator('#scene')).toHaveAttribute('aria-describedby', 'measure-instructions');
   const first = await page.locator('#measure-label').textContent();
   await page.mouse.move(x + 60, y + 1, { steps: 3 });
   await expect(page.locator('#measure-label')).not.toHaveText(first!);
@@ -421,6 +422,7 @@ test('measure with preview, straight alignment and confirmation on the second cl
   await expect(page.locator('#measure-label')).toHaveText(final!);
   await page.keyboard.press('Escape');
   await expect(page.locator('#measure-label')).not.toBeVisible();
+  await expect(page.locator('#scene')).not.toHaveAttribute('aria-describedby', /.+/);
 });
 test('MyBob welcomes and presents the controls without hiding the project', async ({
   page,
