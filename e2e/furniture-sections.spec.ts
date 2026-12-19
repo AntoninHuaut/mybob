@@ -91,6 +91,21 @@ test('collapsible furniture sections work end-to-end on studio-demo', async ({ p
   await expect(widthInput).toBeFocused();
   expect(await outline.innerHTML()).toBe(right);
   await addDialog.locator('select[name="kind"]').selectOption('ottoman');
+  const material = addDialog.locator('[name=surface]');
+  const sample = addDialog.locator('[data-sample=surface]');
+  const colors = new Set<string>();
+  for (const value of ['', 'wood', 'stone', 'gloss']) {
+    await material.focus();
+    await material.selectOption(value);
+    await expect(material).toBeFocused();
+    colors.add(
+      await sample.evaluate((canvas: HTMLCanvasElement) => {
+        const pixels = canvas.getContext('2d')!.getImageData(0, 0, 48, 32).data;
+        return String(pixels.reduce((sum, c, i) => sum + c * (i + 1), 0));
+      }),
+    );
+  }
+  expect(colors.size).toBe(4);
   await addDialog.locator('input[name="name"]').fill('Pouf section');
   await addDialog.locator('button[type="submit"]').click();
   await expect(addDialog).toBeHidden();

@@ -3,7 +3,7 @@ import type { Level, Point2, Room } from '../model/types';
 import { escapeHtml as esc } from '../ui/format';
 import { icon } from '../ui/icons';
 import { captureFocus, quote, restoreFocus } from '../ui/focusKeeper';
-import { updateFootprint } from './formPreview';
+import { updateFootprint, updateSamples } from './formPreview';
 import { measurementsFromForm } from './measurements';
 import { groupMembers } from './groups';
 import { surfaceField, surfaceFromForm } from './surfaceField';
@@ -421,6 +421,7 @@ export class FurniturePanel {
       initializeCategoryFields(form, item);
       syncCategoryFields(form, item.kind, true);
       updateFootprint(form, item.kind, item);
+      updateSamples(form);
     }
     this.setEditStatus(message);
     if (focused && !restoreFocus(this.editDialog, focused)) this.focusDimensions();
@@ -657,6 +658,7 @@ export class FurniturePanel {
     const kind = this.formKind(form);
     categoryInput(form, kind, (event.target as HTMLInputElement).name);
     syncCategoryFields(form, kind);
+    if ((event.target as HTMLInputElement).type === 'color') updateSamples(form);
     if ((event.target as HTMLInputElement).type === 'number') updateFootprint(form, kind);
   };
 
@@ -666,6 +668,7 @@ export class FurniturePanel {
     if (form) {
       categoryChange(form, input);
       updateFootprint(form, this.formKind(form), this.draft?.selected);
+      updateSamples(form);
     }
     if (input.name === 'sectionId' && form) syncNewSectionField(form);
     if (input.name === 'locked' && this.editDialog.contains(input)) {
@@ -836,6 +839,7 @@ export class FurniturePanel {
     const form = this.dialog.querySelector<HTMLFormElement>('form')!;
     syncCategoryFields(form, initial.kind, true);
     updateFootprint(form, initial.kind);
+    updateSamples(form);
     this.dialog.showModal();
     this.adapter.onDialogState?.(true);
   }
@@ -872,6 +876,7 @@ export class FurniturePanel {
     }
     if (input.name === 'sectionId') syncNewSectionField(form);
     updateFootprint(form, this.formKind(form));
+    updateSamples(form);
   };
 
   private submitAdd = (event: Event) => {
