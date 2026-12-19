@@ -40,6 +40,17 @@ export function imageExportFilename(
   return `${name.slice(0, 140) || 'maison'}.png`;
 }
 
+export function fitHeaderText(text: string, width: number, measure: (text: string) => number) {
+  if (measure(text) <= width) return text;
+  if (measure('…') > width) return '';
+  let prefix = '';
+  for (const { segment } of new Intl.Segmenter('fr').segment(text)) {
+    if (measure(prefix + segment + '…') > width) break;
+    prefix += segment;
+  }
+  return prefix + '…';
+}
+
 /** Local PNG of the current camera, with annotations drawn independently of the UI panels. */
 export async function exportSceneImage(
   viewer: HouseViewer,
@@ -61,22 +72,6 @@ export async function exportSceneImage(
   if (header > 0) {
     context.fillStyle = '#ffffff';
     context.fillRect(0, 0, size.width, header);
-    context.fillStyle = '#244c40';
-    context.font = '600 18px sans-serif';
-    context.fillText(options.projectName, 18, 26, size.width - 36);
-    context.font = '13px sans-serif';
-    context.fillText(
-      [
-        options.levelName,
-        options.variantName,
-        viewer.mode === 'plan' ? 'Plan' : viewer.mode === 'walk' ? 'Visite' : 'Vue 3D',
-      ]
-        .filter(Boolean)
-        .join(' · '),
-      18,
-      48,
-      size.width - 36,
-    );
   }
   const sx = size.width / viewer.canvas.clientWidth,
     sy = size.sceneHeight / viewer.canvas.clientHeight;
@@ -84,6 +79,7 @@ export async function exportSceneImage(
     const p = viewer.project(point, height);
     return { ...p, x: p.x * sx, y: p.y * sy };
   };
+  let textRight = size.width - 18;
   if (viewer.mode === 'plan' && header > 0 && size.width >= 420) {
     const origin = project([0, 0], 0);
     const east = project([1, 0], 0);
@@ -102,12 +98,27 @@ export async function exportSceneImage(
       context.strokeRect(left + 0.5, barY + 0.5, bar.pixels - 1, 5);
       context.fillStyle = '#244c40';
       context.font = '600 11px sans-serif';
+      textRight = Math.min(left, right - context.measureText(bar.label).width) - 16;
       context.textAlign = 'left';
       context.fillText('0', left, 46);
       context.textAlign = 'right';
       context.fillText(bar.label, right, 46);
       context.textAlign = 'left';
     }
+  }
+  if (header > 0) {
+    const fit = (text: string) =>
+      fitHeaderText(text, textRight - 18, (value) => context.measureText(value).width);
+    context.fillStyle = '#244c40';
+    context.font = '600 18px sans-serif';
+    context.fillText(fit(options.projectName), 18, 26);
+    context.font = '13px sans-serif';
+    const mode = viewer.mode === 'plan' ? 'Plan' : viewer.mode === 'walk' ? 'Visite' : 'Vue 3D';
+    context.fillText(
+      fit([options.levelName, options.variantName, mode].filter(Boolean).join(' · ')),
+      18,
+      48,
+    );
   }
   const obstacles: LabelRect[] = [];
   if (options.dimensions) {

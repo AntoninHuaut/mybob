@@ -6,8 +6,16 @@ import {
   layoutLabels,
   rectanglesOverlap,
 } from '../src/ui/labelLayout';
-import { exportImageSize, imageExportFilename } from '../src/ui/imageExport';
+import { fitHeaderText, exportImageSize, imageExportFilename } from '../src/ui/imageExport';
 import { HouseViewer } from '../src/scene/viewer';
+
+test('image title lines fit their column without splitting accented graphemes', () => {
+  const width = (text: string) => Array.from(text).length * 10;
+  assert.equal(fitHeaderText('Court', 50, width), 'Court');
+  assert.equal(fitHeaderText('ABe\u0301CD', 40, width), 'AB…');
+  assert.equal(fitHeaderText('ABe\u0301CD', 50, width), 'ABe\u0301…');
+  assert.equal(fitHeaderText('Long', 5, width), '');
+});
 
 test('plan labels avoid furniture, distance tags and one another without leaving viewport', () => {
   const obstacle = { x: 100, y: 100, width: 100, height: 80 };
