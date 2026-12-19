@@ -204,7 +204,13 @@ Settings applied in the interface stay in `maison-atelier:solar:<projectId>` and
 
 ## Sharing by link
 
-The **Lien** button puts a snapshot of the current state in the URL fragment, in the form
+**Lien** copies a fresh snapshot independently of the debounced address-bar update.
+A received read-only project keeps its original URL. When solar coordinates are included,
+the confirmation offers a local PNG instead. Copying the address bar bypasses confirmation
+and may capture a previous state. If clipboard access fails, the current link is selected
+for manual copying. If encoding fails, an owned project can still be exported as JSON.
+
+The URL fragment has the form
 `#p3:<base64url(deflate-raw(semantic pack))>`. The `p3` prefix isolates the format version (earlier `#p1:` and `#p2:` links are rejected as an unsupported older version). Each category writes its own `params` through a codec declared in its `model.ts`. The fragment never leaves the browser:
 it is neither sent to the hosting server nor recorded in the history
 (`history.replaceState`).

@@ -11,10 +11,12 @@ import {
 import { emptyVariantBook } from '../furniture/variants';
 import { packShareDocument, type ShareDocument } from '../model/linkPacker';
 import { confirmLinkDivergence } from '../ui/confirmLinkDivergence';
-import { pauseForDialog, toast } from './dom';
+import { modalDialog } from '../ui/modalDialog';
+import { el, openDialog, pauseForDialog, toast } from './dom';
 import { app } from './state';
 import {
   currentDocument,
+  downloadProject,
   findProject,
   installProjectDocument,
   readProjectDocument,
@@ -142,29 +144,68 @@ export function wireLinkHashFlush() {
   });
 }
 
-export async function copyShareLink() {
-  clearTimeout(linkHashTimer);
-  const message = 'Lien copié : il contient une photographie de l’état actuel du projet.';
+async function writeClipboard(url: string) {
   try {
-    await writeLinkHash();
-    await navigator.clipboard.writeText(location.href);
-    toast(message);
+    await navigator.clipboard.writeText(url);
+    return true;
   } catch {
+    const area = document.createElement('textarea');
     try {
-      const area = document.createElement('textarea');
-      area.value = location.href;
-      area.setAttribute('readonly', '');
-      area.style.position = 'fixed';
-      area.style.opacity = '0';
+      area.value = url;
+      area.readOnly = true;
+      area.style.cssText = 'position:fixed;opacity:0';
       document.body.append(area);
       area.select();
-      document.execCommand('copy');
-      area.remove();
-      toast(message);
+      return document.execCommand('copy');
     } catch {
-      toast('Copie impossible : copiez l’adresse depuis la barre d’adresse du navigateur.');
+      return false;
+    } finally {
+      area.remove();
+      el('#copy-link').focus();
     }
   }
+}
+
+export async function copyShareLink(openImage: () => void) {
+  const received = app.readOnlyLink;
+  const url = new URL(location.href);
+  try {
+    const snapshot = received ? app.receivedShare!.document : structuredClone(currentDocument());
+    if (snapshot.solar) {
+      const action = await modalDialog({
+        labelledBy: 'share-title',
+        onDialogState: pauseForDialog,
+        html: '<h2 id="share-title">Copier le projet</h2><p>Le lien inclut tous les niveaux, toutes les variantes et la localisation solaire.</p><form method="dialog" class="flex flex-wrap justify-end gap-2"><button class="btn" value="cancel" autofocus>Annuler</button><button class="btn" value="image">Image</button><button class="btn primary-button" value="copy">Copier le lien</button></form>',
+        onClose: (dialog) => dialog.returnValue,
+      });
+      if (action === 'image') return openImage();
+      if (action !== 'copy') return;
+    }
+    if (!received) {
+      readProjectDocument(snapshot);
+      url.hash = await encodeShareLinkHash(snapshot);
+    }
+  } catch {
+    if (received) return toast('Lien reçu indisponible.');
+    openDialog(
+      'PARTAGE',
+      '<h2>Lien indisponible</h2><p>Conservez une copie du projet sur cet ordinateur.</p><button class="btn" id="share-json">Exporter le projet (JSON)</button>',
+    );
+    el('#share-json').addEventListener('click', downloadProject);
+    return;
+  }
+  if (await writeClipboard(url.href)) {
+    toast('Lien copié. Il contient l’état du projet au moment du partage.');
+    return;
+  }
+  openDialog(
+    'PARTAGE',
+    '<h2>Copie automatique impossible</h2><label>Lien à copier<textarea class="input w-full" id="share-url" readonly></textarea></label>',
+  );
+  const field = el<HTMLTextAreaElement>('#share-url');
+  field.value = url.href;
+  field.focus();
+  field.select();
 }
 
 /* ---------------------------------------------------------------------------------------------- */
