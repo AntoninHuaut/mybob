@@ -20,7 +20,7 @@ application. The code names behind them are listed in [CONTEXT](CONTEXT.md#vocab
 - If mouse capture is refused, click in the scene and drag with the left button to look.
 - Click a room in the list or the mini-map, then **Visiter cette pièce**, to go there.
 - Interior doors are open at start, windows closed. In 3D view, clicking a door or a window also operates it.
-- **Mesurer**: first click on the floor, preview of the segment and its distance while moving, second click to confirm. Automatic alignment near the plan axes; Shift forces a straight line, Alt keeps a free angle. A third click starts a new measurement; confirmed measurements stay displayed and « Effacer les mesures » removes them. This is neither edge snapping nor construction dimensioning.
+- **Mesurer**: first click on the floor, preview of the segment and its distance while moving, second click to confirm. Automatic alignment near the plan axes; Shift forces a straight line, Alt keeps a free angle. A third click starts a new measurement; confirmed measurements stay displayed and « Effacer les mesures » removes them even after reopening the tool, preserving any unfinished segment. This is neither edge snapping nor construction dimensioning.
 
 ## Drawing the plan
 

@@ -188,7 +188,7 @@ function wireViewer(viewer: HouseViewer) {
     toast('Souris libre. Glissez dans la vue pour regarder autour de vous.');
     el<HTMLCanvasElement>('#scene').focus();
   };
-  viewer.onMeasure = (measurement) => app.measureBar.sync(measurement);
+  viewer.onMeasure = (measurement, pinned) => app.measureBar.sync(measurement, pinned);
   const viewportProjection = new ViewportProjection(
     el('#viewport'),
     app.measureBar,
