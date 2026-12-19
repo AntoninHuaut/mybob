@@ -7,7 +7,7 @@ application. The code names behind them are listed in [CONTEXT](CONTEXT.md#vocab
 
 - **Premiers pas**: on first launch, a card offers to orbit around the house, open the plan or enter the walk. It blocks nothing, stays until closed and remains reachable from the sidebar.
 - **Nouvelle maison** creates an empty local house and opens it in Plan with the **Murs** tool on, closing the « Premiers pas » card.
-- Projects can be exported (from the header's options menu) and imported as JSON. **Importer** asks for the project's name, filled in from the file; the copy, pencil and bin buttons above the project list duplicate any project (including demonstrations) into a local editable copy, rename or delete an imported project. Imported projects are kept in the browser's local storage, on this computer (quota shown beside _Mon projet_). Export the files to back them up or transfer them.
+- Projects can be exported (from the header's options menu) and imported as JSON. **Importer** asks for the project's name, filled in from the file; the copy, pencil and bin buttons above the project list duplicate any project (including demonstrations) into a local editable copy, rename or delete an imported project. Editing a demonstration’s plan or exterior asks for the copy name in the same confirmation and opens the editor after the copy is saved. Imported projects are kept in the browser's local storage, on this computer (quota shown beside _Mon projet_). Export the files to back them up or transfer them.
 
 ## Moving around
 
@@ -52,6 +52,7 @@ application. The code names behind them are listed in [CONTEXT](CONTEXT.md#vocab
 - **Shower column**: a shower's edit popup describes its column — rain head (round or square), head size, column height, side of the tray and an optional hand shower on a slide bar — so a named product renders as itself. The values travel in exports and share links; details in [FURNITURE](FURNITURE.md#types-and-configurations).
 - **Bed**: a bed's edit popup configures its headboard, legs (square or round, height and colour), box-spring and mattress heights, and optional duvet and pillows colour; the values travel in exports and share links.
 - **Sofa**: a corner or chaise sofa can carry detailed cushions, headrests and padded arms on a plinth ([Types and configurations](FURNITURE.md#types-and-configurations)); the values travel in exports and share links.
+- **À sauvegarder** lists projects whose furniture changes could not be written locally. Select **Exporter** beside a name to download its current in-memory arrangements without changing projects. Exporting leaves the warning in place until the project saves successfully.
 - **Variantes**: in Meubles, duplicate and name several arrangements, then switch between them with the same camera; each variant shows a plan preview of the current level. The JSON export keeps every variant and every level.
 - **Repeating furniture**: Ctrl C then Ctrl V copies the selected piece; each copy is independent and undoable. On a table, **Chaises** distributes the requested number around the top, with adjustable dimensions and optional linking.
 - **Precise placement**: select several pieces to align them or distribute their spacing; separately enable snapping to an adjustable grid or to walls while dragging.

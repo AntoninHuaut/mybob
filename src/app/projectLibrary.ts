@@ -119,7 +119,7 @@ function showStaleBanner() {
   reload.addEventListener('click', () => location.reload());
   banner.append(text, exportBtn, reload);
   document.body.prepend(banner);
-  setLayoutStatus('Modifié dans un autre onglet · rechargez la page', true);
+  setLayoutStatus('Modifié dans un autre onglet · rechargez la page', true, 'À recharger');
 }
 
 /** Watches other tabs' writes to the project list and to the displayed project's variants. */
@@ -262,6 +262,25 @@ export function storedDocumentFor(stored: HouseProject): ShareDocument {
   }
 }
 
+export function openProjectBackups() {
+  const ids = app.layoutSession.unsavedProjectIds;
+  openDialog(
+    'À SAUVEGARDER',
+    '<p>Ces modifications restent en mémoire. Exportez chaque projet avant de fermer cette page.</p>' +
+      ids
+        .map((id) => {
+          const name = esc(findProject(id)?.name ?? id);
+          return `<p class="flex items-center justify-between gap-2"><span class="min-w-0 wrap-anywhere">${name}</span><button type="button" class="btn" data-backup="${esc(id)}" aria-label="Exporter « ${name} »">Exporter</button></p>`;
+        })
+        .join(''),
+  );
+  for (const button of document.querySelectorAll<HTMLButtonElement>(
+    '#dialog-content [data-backup]',
+  )) {
+    button.addEventListener('click', () => exportProjectById(button.dataset.backup!));
+  }
+}
+
 export function exportProjectById(id: string) {
   if (app.current?.id === id) {
     downloadProject();
@@ -271,6 +290,7 @@ export function exportProjectById(id: string) {
   if (!stored) return;
   try {
     const snapshot = storedDocumentFor(stored);
+    if (!snapshot.furnishing) throw new Error('Impossible de lire les aménagements de ce projet.');
     downloadText(`${stored.id}.json`, JSON.stringify(snapshot, null, 2));
     toast(`Projet « ${stored.name} » exporté au format JSON.`);
   } catch (error) {
@@ -459,10 +479,18 @@ export async function importProject(file: File) {
 }
 
 /** « Dupliquer »: clones the displayed project into an editable local copy. */
-export async function duplicateProject(afterOpen?: () => void): Promise<boolean> {
+export async function duplicateProject(afterOpen?: () => void, target?: string): Promise<boolean> {
   if (!app.current) return false;
   const suggested = `${app.current.name} (copie)`.slice(0, 80);
-  const name = await askProjectName('Dupliquer le projet', suggested, 'Dupliquer', pauseForDialog);
+  const name = await askProjectName(
+    target ? 'Exemple en lecture seule' : 'Dupliquer le projet',
+    suggested,
+    target ? 'Dupliquer pour modifier' : 'Dupliquer',
+    pauseForDialog,
+    target
+      ? `Pour modifier ${target}, créez une copie locale de « ${app.current.name} » avec ses meubles et ses finitions. L’exemple reste intact.`
+      : undefined,
+  );
   if (name === undefined) return false;
   try {
     const snapshot = currentDocument();
@@ -481,16 +509,7 @@ export async function duplicateProject(afterOpen?: () => void): Promise<boolean>
 
 /** Offers to duplicate a bundled example when the visitor asks to edit its plan or exterior. */
 export function promptDuplicateDemo(kind: 'plan' | 'site', afterOpen: () => void) {
-  const target = kind === 'plan' ? 'le plan' : 'l’extérieur';
-  openDialog(
-    'EXEMPLE EN LECTURE SEULE',
-    `<h2>Dupliquer « ${esc(app.current.name)} » pour modifier ${target} ?</h2><p>Les exemples fournis restent intacts. Une copie locale modifiable reprend la maison, ses meubles et ses finitions dans ce navigateur.</p><div class="${dialogActionsClass}"><button type="button" class="btn text-button" data-variant="outline" id="cancel-duplicate-demo">Annuler</button><button type="button" class="btn primary-button" id="confirm-duplicate-demo">Dupliquer pour modifier</button></div>`,
-  );
-  el('#cancel-duplicate-demo').addEventListener('click', closeDialog);
-  el('#confirm-duplicate-demo').addEventListener('click', () => {
-    closeDialog();
-    void duplicateProject(afterOpen);
-  });
+  void duplicateProject(afterOpen, kind === 'plan' ? 'le plan' : 'l’extérieur');
 }
 
 /** « Renommer »: the imported project on screen takes a new name; nothing else changes. */

@@ -123,6 +123,9 @@ export class VariantSession {
   }
   private levels = new Map<string, string[]>();
   private defaults = new Map<string, VariantBook>();
+  get unsavedProjectIds() {
+    return [...this.entries].filter(([, entry]) => entry.dirty).map(([id]) => id);
+  }
   get hasUnsaved() {
     return [...this.entries.values()].some((entry) => entry.dirty);
   }

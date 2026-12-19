@@ -120,7 +120,7 @@ test('failed variant writes remain exportable across project switches and explic
     const sofa = createFurniture({ kind: 'sofa' });
     fail(true);
     assert.throws(() => session.save('one', 'ground', [sofa]), /non sauvegardée/);
-    assert.equal(session.hasUnsaved, true);
+    assert.deepEqual(session.unsavedProjectIds, ['one']);
     assert.deepEqual(session.load('two', 'ground'), []);
     assert.equal(session.load('one', 'ground')[0].id, sofa.id);
     assert.throws(() => session.duplicate('one', 'Essai'), /non sauvegardée/);
@@ -139,8 +139,11 @@ test('failed variant writes remain exportable across project switches and explic
     session.restore('one', previous);
     assert.equal(session.active('one').name, 'Essai');
     assert.equal(session.hasUnsaved, true);
+    assert.throws(() => session.save('two', 'ground', [sofa]), /non sauvegardée/);
     fail(false);
     session.save('one', 'ground', session.load('one', 'ground'));
+    assert.deepEqual(session.unsavedProjectIds, ['two']);
+    session.save('two', 'ground', session.load('two', 'ground'));
     assert.equal(session.hasUnsaved, false);
   } finally {
     cleanup();

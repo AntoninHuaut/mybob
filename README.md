@@ -50,6 +50,7 @@ as variants to compare them.
 **Check the light.** Soleil shows the approximate sunlight for a place, a date and a time.
 
 **Keep it.** Export the project as JSON to back it up or move it to another computer.
+If a local save fails, [À sauvegarder](docs/USAGE.md) offers a backup for each affected project.
 Download a PNG of the plan or the 3D view.
 
 The full list of what each button does is in [docs/USAGE.md](docs/USAGE.md).
