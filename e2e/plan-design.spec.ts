@@ -41,6 +41,17 @@ test.beforeEach(async ({ page }) => {
   await expect(page.locator('#project-select')).toContainText('Démonstration');
 });
 
+test('open an editable demo in one named confirmation', async ({ page }) => {
+  await page.locator('[data-view=plan]').click();
+  await page.locator('#tool-plan-edit').press('Enter');
+  const name = page.getByRole('dialog').getByLabel('Nom du projet');
+  await expect(name).toHaveValue(/copie/, { timeout: 2000 });
+  await name.fill('Mon atelier');
+  await name.press('Enter');
+  await expect(page.locator('#plan-edit-bar')).toBeVisible();
+  await expect(page.locator('#project-select option:checked')).toHaveText('Mon atelier');
+});
+
 test('place a flue and add a wood stove from the furniture catalogue', async ({ page }) => {
   const [x, z] = await drawClearRoom(page);
   // In a corner of the room, clear of its name label at the centre.
