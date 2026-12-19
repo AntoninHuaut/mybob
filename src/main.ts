@@ -185,7 +185,7 @@ function wireViewer(viewer: HouseViewer) {
   viewer.onSelectRoom = (id) => selectRoom(id, false);
   viewer.onEditFurniture = openFurnitureEditor;
   viewer.onPointerLockError = () => {
-    toast('Capture indisponible : cliquez dans la vue, puis glissez pour regarder autour de vous.');
+    toast('Souris libre. Glissez dans la vue pour regarder autour de vous.');
     el<HTMLCanvasElement>('#scene').focus();
   };
   viewer.onMeasure = (measurement) => app.measureBar.sync(measurement);

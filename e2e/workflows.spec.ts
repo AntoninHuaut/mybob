@@ -143,6 +143,32 @@ test('add, cancelled draft and reload keep the saved values', async ({ page }) =
   await furnishings(page);
   const base = await page.locator('[data-furniture-edit-id]').count();
   await addSofa(page);
+  const toast = page.locator('#toast');
+  await expect(toast).toBeVisible();
+  for (const [width, height] of [
+    [1366, 768],
+    [1024, 640],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await expect
+      .poll(
+        () =>
+          toast.evaluate((message) => {
+            const controls = document.querySelectorAll(
+              '.bottom-controls, #furniture-context-toolbar',
+            );
+            return (
+              message.getBoundingClientRect().height > 0 &&
+              Array.from(controls).every((control) => {
+                const rect = control.getBoundingClientRect();
+                return !rect.height || rect.top >= message.getBoundingClientRect().bottom + 8;
+              })
+            );
+          }),
+        { timeout: 1500 },
+      )
+      .toBe(true);
+  }
   await page.getByRole('button', { name: 'Modifier Canapé E2E', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Modifier Canapé E2E', exact: true });
   await dialog.getByLabel('Nom', { exact: true }).fill('Brouillon à jeter');
