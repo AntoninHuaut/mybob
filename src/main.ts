@@ -185,7 +185,7 @@ function wireViewer(viewer: HouseViewer) {
   viewer.onSelectRoom = (id) => selectRoom(id, false);
   viewer.onEditFurniture = openFurnitureEditor;
   viewer.onPointerLockError = () => {
-    toast('Capture indisponible : cliquez dans la vue, puis glissez pour regarder autour de vous.');
+    toast('Souris libre. Glissez dans la vue pour regarder autour de vous.');
     el<HTMLCanvasElement>('#scene').focus();
   };
   viewer.onMeasure = (measurement) => app.measureBar.sync(measurement);
@@ -354,6 +354,18 @@ async function start() {
         ],
       };
     }
+    viewer.onPreparationCue = (mode) => {
+      const messages = {
+        walk: 'Préparation de la visite…',
+        plan: 'Préparation du plan…',
+        overview: 'Préparation de la vue 3D…',
+      };
+      for (const button of document.querySelectorAll<HTMLElement>('[data-view]')) {
+        if (mode && button.dataset.view === mode) button.setAttribute('aria-busy', 'true');
+        else button.removeAttribute('aria-busy');
+      }
+      el('#view-preparation').textContent = mode ? messages[mode] : '';
+    };
     viewer.onPreparing = (active) => {
       el('#loading span').textContent = 'Préparation de la vue…';
       el('#loading').hidden = !active;

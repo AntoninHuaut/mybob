@@ -6,12 +6,36 @@ export const el = <T extends HTMLElement = HTMLElement>(selector: string) =>
 
 let toastTimer: ReturnType<typeof setTimeout>;
 
+let toastLayout: ResizeObserver | undefined;
+
+function watchToastLayout(message: HTMLElement) {
+  const controls = document.querySelectorAll(
+    '.bottom-controls, #furniture-context-toolbar, #measure-instructions, #resume-walk, .plan-edit-stack',
+  );
+  function position() {
+    let bottom = 20;
+    for (const control of controls) {
+      const rect = control.getBoundingClientRect();
+      if (rect.height) bottom = Math.max(bottom, window.innerHeight - rect.top + 8);
+    }
+    message.style.bottom = bottom + 'px';
+  }
+  position();
+  if (typeof ResizeObserver === 'undefined') return;
+  toastLayout ??= new ResizeObserver(position);
+  toastLayout.observe(document.documentElement);
+  controls.forEach((control) => toastLayout!.observe(control));
+}
+
 export function toast(message: string, durationMs = 5000) {
   clearTimeout(toastTimer);
-  el('#toast').textContent = message;
-  setHidden(el('#toast'), false);
+  const element = el('#toast');
+  element.textContent = message;
+  setHidden(element, false);
+  watchToastLayout(element);
   toastTimer = setTimeout(() => {
-    setHidden(el('#toast'), true);
+    toastLayout?.disconnect();
+    setHidden(element, true);
   }, durationMs);
 }
 

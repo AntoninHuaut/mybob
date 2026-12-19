@@ -88,6 +88,7 @@ export interface ModeTransitionHost {
   canChangeMode(mode: ViewMode): boolean;
   onViewChange(mode: ViewMode): void;
   onDestinationRejected(): void;
+  onPreparationCue(mode?: ViewMode): void;
   onPreparing(active: boolean, first: boolean): void;
   onPreparingProgress(fraction: number): void;
   onViewSettled(): void;
@@ -103,6 +104,7 @@ export class ModeTransitionCoordinator {
   private pendingModeTransition?: () => number;
   private modeDissolveActive = false;
   private modeSwitchToken = 0;
+  private cueTimer?: ReturnType<typeof setTimeout>;
   private prepareOverlayTimer?: ReturnType<typeof setTimeout>;
 
   constructor(private readonly host: ModeTransitionHost) {}
@@ -144,11 +146,18 @@ export class ModeTransitionCoordinator {
     this.heldFrame?.release(fadeMs);
   }
 
-  clearTransitionState() {
-    if (this.prepareOverlayTimer !== undefined) {
-      clearTimeout(this.prepareOverlayTimer);
-      this.prepareOverlayTimer = undefined;
+  private clearPreparationFeedback() {
+    clearTimeout(this.prepareOverlayTimer);
+    this.prepareOverlayTimer = undefined;
+    if (this.cueTimer !== undefined) {
+      clearTimeout(this.cueTimer);
+      this.cueTimer = undefined;
+      this.host.onPreparationCue();
     }
+  }
+
+  clearTransitionState() {
+    this.clearPreparationFeedback();
     this.pendingModeTransition = undefined;
     this.modeDissolveActive = false;
     const releaseHold = this.modeSwitchHold;
@@ -266,10 +275,7 @@ export class ModeTransitionCoordinator {
     this.host.requestRender();
     this.pendingModeTransition = undefined;
     this.modeDissolveActive = false;
-    if (this.prepareOverlayTimer !== undefined) {
-      clearTimeout(this.prepareOverlayTimer);
-      this.prepareOverlayTimer = undefined;
-    }
+    this.clearPreparationFeedback();
     this.host.cancelOrbitTour();
     this.cameraTransition.cancel(false);
     const outgoingWarm = !(
@@ -609,19 +615,24 @@ export class ModeTransitionCoordinator {
     this.preparing = true;
     shaderLog.markView(key, 'start', pluginSummary(scene.materials));
     const progress = new PreparationProgress();
-    if (this.prepareOverlayTimer !== undefined) {
-      clearTimeout(this.prepareOverlayTimer);
-      this.prepareOverlayTimer = undefined;
-    }
+    this.clearPreparationFeedback();
     this.host.onPreparingProgress(0);
-    // Start-up prepares immediately behind the full-screen veil (unless an external rebuild
-    // already holds the picture); later cold view switches hold the prior frame silently first
-    // and only reveal the loading spinner if shader linking runs longer than SLOW_PREPARE_OVERLAY_MS.
+    // External rebuilds own their veil. Only a held mode switch needs a destination cue.
     if (first) {
       if (!this.heldFrame?.active) this.host.onPreparing(true, true);
     } else if (!this.heldFrame?.active || this.modeSwitchHold) {
+      if (this.modeSwitchHold) {
+        this.cueTimer = setTimeout(() => {
+          if (
+            preparedToken === this.modeSwitchToken &&
+            scene === this.host.getScene() &&
+            !scene.isDisposed
+          )
+            this.host.onPreparationCue(this.host.getMode());
+        }, 250);
+      }
       this.prepareOverlayTimer = setTimeout(() => {
-        this.prepareOverlayTimer = undefined;
+        this.clearPreparationFeedback();
         if (this.preparing && scene === this.host.getScene() && !scene.isDisposed) {
           this.host.onPreparing(true, false);
         }
@@ -712,10 +723,7 @@ export class ModeTransitionCoordinator {
         `[vue] préchauffage des shaders interrompu : ${error instanceof Error ? error.message : String(error)}`,
       );
     } finally {
-      if (this.prepareOverlayTimer !== undefined) {
-        clearTimeout(this.prepareOverlayTimer);
-        this.prepareOverlayTimer = undefined;
-      }
+      this.clearPreparationFeedback();
       // A scene replaced meanwhile has released its effects: it stays cold.
       if (scene === this.host.getScene() && !scene.isDisposed) {
         this.host.updateCutaway();

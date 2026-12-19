@@ -46,6 +46,25 @@
 .viewport.walking .start-card {
   display: none;
 }
+.bottom-controls,
+.control-hint {
+  display: flex;
+}
+@media (height > 600px) {
+  .viewport:has(#overview-style-switch:not([hidden]))
+    .start-card:not([hidden])
+    ~ .bottom-controls
+    .control-hint {
+    display: none;
+  }
+}
+@media (height > 600px) and (width <= 1050px) {
+  .viewport:has(#overview-style-switch:not([hidden]))
+    .start-card:not([hidden])
+    ~ .bottom-controls:has(#software-render[hidden]) {
+    display: none;
+  }
+}
 @media (max-width: 760px) {
   .start-card:not([hidden]) ~ .mini-card {
     display: none;

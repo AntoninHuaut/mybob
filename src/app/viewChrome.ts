@@ -148,6 +148,12 @@ export function syncDisplayControls() {
   syncPlanEditBar();
   const { viewer, display } = app;
   const measuring = viewer.measureMode;
+  const names = {
+    overview: viewer.exteriorView ? 'Vue 3D fermée' : 'Vue 3D ouverte',
+    plan: 'Plan',
+    walk: 'Visite',
+  };
+  el('#scene').setAttribute('aria-label', names[viewer.mode]);
   activeButton('#go-to', viewer.goToMode);
   activeButton('#house-open', !viewer.exteriorView);
   activeButton('#house-closed', viewer.exteriorView);
