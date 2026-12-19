@@ -1,5 +1,5 @@
 import { pointInPolygon } from '../model/geometry';
-import type { Point2 } from '../model/types';
+import type { Point2, Room } from '../model/types';
 
 export interface LabelRect {
   x: number;
@@ -34,15 +34,52 @@ export function rectanglesOverlap(a: LabelRect, b: LabelRect, gap = 5) {
   );
 }
 
+export function labelRoom(
+  room: Room,
+  anchor: { x: number; y: number },
+  project: (point: Point2, height: number) => { x: number; y: number },
+) {
+  const outline = room.polygon.map((corner): Point2 => {
+    const p = project(corner, (room.floorOffset ?? 0) + 0.04);
+    return [p.x, p.y];
+  });
+  return pointInPolygon([anchor.x, anchor.y], outline) ? outline : undefined;
+}
+
+// Clip the segment to the open rectangle. Touching an edge or a corner is allowed.
+function cutsInterior(a: Point2, b: Point2, { x, y, width, height }: LabelRect) {
+  if (
+    Math.max(a[0], b[0]) <= x ||
+    Math.min(a[0], b[0]) >= x + width ||
+    Math.max(a[1], b[1]) <= y ||
+    Math.min(a[1], b[1]) >= y + height
+  )
+    return false;
+  const dx = b[0] - a[0],
+    dy = b[1] - a[1];
+  if (!dx || !dy) return true;
+  const x1 = (x - a[0]) / dx,
+    x2 = (x + width - a[0]) / dx;
+  const y1 = (y - a[1]) / dy,
+    y2 = (y + height - a[1]) / dy;
+  return (
+    Math.max(0, Math.min(x1, x2), Math.min(y1, y2)) <
+    Math.min(1, Math.max(x1, x2), Math.max(y1, y2))
+  );
+}
+
 function rectangleInsidePolygon(rect: LabelRect, polygon: Point2[]) {
   const { x, y, width, height } = rect;
-  return [
-    [x, y],
-    [x + width, y],
-    [x + width, y + height],
-    [x, y + height],
-    [x + width / 2, y + height / 2],
-  ].every((corner) => pointInPolygon(corner as Point2, polygon));
+  return (
+    [
+      [x, y],
+      [x + width, y],
+      [x + width, y + height],
+      [x, y + height],
+      [x + width / 2, y + height / 2],
+    ].every((corner) => pointInPolygon(corner as Point2, polygon)) &&
+    !polygon.some((a, i) => cutsInterior(a, polygon[(i + 1) % polygon.length], rect))
+  );
 }
 
 /**

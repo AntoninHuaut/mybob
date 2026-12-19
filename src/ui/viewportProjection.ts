@@ -1,9 +1,9 @@
 import type { Level, Point2 } from '../model/types';
-import { bounds, floorElevationAt, pointInPolygon, polygonArea } from '../model/geometry';
+import { bounds, floorElevationAt, polygonArea } from '../model/geometry';
 import type { HouseViewer, FrameInfo } from '../scene/viewer';
 import { stairMarker } from '../scene/planOpenings';
 import { number } from './format';
-import { layoutLabels, type LabelBox, type LabelRect } from './labelLayout';
+import { labelRoom, layoutLabels, type LabelBox, type LabelRect } from './labelLayout';
 import type { MeasureBar } from './measureBar';
 import { setAttribute, setHidden, setText } from './domWrites';
 import { computeScaleBar } from './scaleBar';
@@ -156,16 +156,12 @@ export class ViewportProjection {
           if (viewer.mode === 'plan' && !label.hidden) {
             // The layout may nudge the label, never out of its own room on screen. A label
             // anchored outside its polygon on purpose is not confined.
-            const outline = room.polygon.map((corner) => {
-              const c = project(corner, (room.floorOffset ?? 0) + 0.04);
-              return [c.x, c.y] as Point2;
-            });
             planLabels.push({
               id: room.id,
               label,
               x: p.x,
               y: p.y,
-              room: pointInPolygon([p.x, p.y], outline) ? outline : undefined,
+              room: labelRoom(room, p, project),
             });
           }
         }

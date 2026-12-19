@@ -1,6 +1,6 @@
 import type { HouseViewer } from '../scene/viewer';
 import { bounds } from '../model/geometry';
-import { layoutLabels, type LabelBox, type LabelRect } from './labelLayout';
+import { labelRoom, layoutLabels, type LabelBox, type LabelRect } from './labelLayout';
 import { area } from './format';
 import { roomArea, STAIR_UP } from './roomPanels';
 import { stairMarker } from '../scene/planOpenings';
@@ -165,14 +165,27 @@ export async function exportSceneImage(
       const text = `${room.name} · ${area(roomArea(room, viewer.level))}`;
       texts.set(room.id, text);
       return [
-        { id: room.id, x: p.x, y: p.y, width: context.measureText(text).width + 16, height: 24 },
+        {
+          id: room.id,
+          x: p.x,
+          y: p.y,
+          room: viewer.mode === 'plan' ? labelRoom(room, p, project) : undefined,
+          width: context.measureText(text).width + 16,
+          height: 24,
+        },
       ];
     });
     for (const label of layoutLabels(boxes, obstacles, {
       width: size.width,
       height: size.sceneHeight,
     }))
-      if (label.visible) tag(texts.get(label.id)!, label.x, label.y);
+      if (label.visible) {
+        context.save();
+        context.translate(label.x, label.y + header);
+        context.scale(label.scale, label.scale);
+        tag(texts.get(label.id)!, 0, -header);
+        context.restore();
+      }
   }
   const blob = await new Promise<Blob>((resolve, reject) =>
     output.toBlob(
