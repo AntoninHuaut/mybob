@@ -76,6 +76,20 @@ test('collapsible furniture sections work end-to-end on studio-demo', async ({ p
   }
   const diningId = await diningSection.getAttribute('data-section-id');
   await expect(addDialog.locator('select[name="sectionId"]')).toHaveValue(diningId!);
+  await addDialog.locator('select[name="kind"]').selectOption('sofa');
+  const outline = addDialog.locator('[data-footprint] svg');
+  await expect(outline).toBeVisible();
+  await addDialog.locator('[name=sofaShape]').selectOption('corner');
+  const side = addDialog.locator('[name=sofaSide]');
+  await side.selectOption('left');
+  const left = await outline.innerHTML();
+  await side.selectOption('right');
+  expect(await outline.innerHTML()).not.toBe(left);
+  const right = await outline.innerHTML();
+  const widthInput = addDialog.locator('[name=width]');
+  await widthInput.fill('');
+  await expect(widthInput).toBeFocused();
+  expect(await outline.innerHTML()).toBe(right);
   await addDialog.locator('select[name="kind"]').selectOption('ottoman');
   await addDialog.locator('input[name="name"]').fill('Pouf section');
   await addDialog.locator('button[type="submit"]').click();
