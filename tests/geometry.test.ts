@@ -98,8 +98,8 @@ test('polygonArea: known shapes, whatever the winding', () => {
   );
 });
 
-test('polygonArea: invariant by translation, rotation and reversal; scales with the square', () => {
-  fc.assert(
+test('polygonArea: invariant by translation, rotation and reversal; scales with the square', async () => {
+  await fc.assert(
     fc.property(
       rectangle,
       coordinate,
@@ -137,8 +137,8 @@ test('pointInPolygon: strict interior of a rectangle, and the notch of a concave
   assert.equal(pointInPolygon([1, 1], []), false);
 });
 
-test('pointInPolygon agrees with the bounds of a rectangle and ignores the vertex order', () => {
-  fc.assert(
+test('pointInPolygon agrees with the bounds of a rectangle and ignores the vertex order', async () => {
+  await fc.assert(
     fc.property(
       rectangle,
       fc.integer({ min: -500, max: 500 }),
@@ -217,8 +217,8 @@ test('wallSections: openings at either end, or reaching the ceiling, leave no em
   );
 });
 
-test('wallSections: the solid parts and the openings tile the wall exactly', () => {
-  fc.assert(
+test('wallSections: the solid parts and the openings tile the wall exactly', async () => {
+  await fc.assert(
     fc.property(fc.integer({ min: 1, max: 4 }), fc.integer({ min: 1, max: 20 }), (count, gap) => {
       // Doors of 80 cm spaced by `gap` decimetres: no overlap by construction.
       const openings = Array.from({ length: count }, (_, i) =>
@@ -290,7 +290,7 @@ test('groundElevationAt: floor inside the outline, parcel terrain outside', () =
   near(groundElevationAt(house, undefined, [20, 20]), 3);
 });
 
-test('bounds: extent, size and centre of any point set', () => {
+test('bounds: extent, size and centre of any point set', async () => {
   const box = bounds(L);
   assert.deepEqual(
     [box.minX, box.maxX, box.minZ, box.maxZ, box.width, box.depth],
@@ -304,7 +304,7 @@ test('bounds: extent, size and centre of any point set', () => {
     ]),
     { minX: -3, maxX: 1, minZ: -2, maxZ: 5, width: 4, depth: 7, center: [-1, 1.5] },
   );
-  fc.assert(
+  await fc.assert(
     fc.property(
       fc.array(fc.tuple(coordinate, coordinate), { minLength: 1, maxLength: 12 }),
       (points) => {
@@ -350,8 +350,8 @@ test('pointInOrOnPolygon: a zero-length edge is a point, not a line', () => {
   assert.equal(pointInOrOnPolygon([-1, -1], dup), false);
 });
 
-test('pointInOrOnPolygon never rejects what pointInPolygon accepts, and keeps the boundary', () => {
-  fc.assert(
+test('pointInOrOnPolygon never rejects what pointInPolygon accepts, and keeps the boundary', async () => {
+  await fc.assert(
     fc.property(
       rectangle,
       fc.integer({ min: -500, max: 500 }),
@@ -413,8 +413,8 @@ test('polygonInsidePolygon checks the edges: a chord can leave a concave outline
   assert.equal(polygonInsidePolygon(square(1, 1, 3.5, 3.5), L), false);
 });
 
-test('polygonInsidePolygon: shrinking a rectangle towards its centre keeps it inside', () => {
-  fc.assert(
+test('polygonInsidePolygon: shrinking a rectangle towards its centre keeps it inside', async () => {
+  await fc.assert(
     fc.property(rectangle, fc.integer({ min: 1, max: 9 }), (rect, tenths) => {
       const { center } = bounds(rect);
       const factor = tenths / 10;
@@ -451,7 +451,7 @@ const upright: Vertex[] = [
   [0, 3, 0],
 ];
 
-test('roofFaceHeightAt reads the plane, whichever way the face is wound', () => {
+test('roofFaceHeightAt reads the plane, whichever way the face is wound', async () => {
   near(roofFaceHeightAt(pitch, pitchFace, 1, 1), 2.5);
   near(roofFaceHeightAt(pitch, pitchFace, 3, 2), 3);
   near(roofFaceHeightAt(pitch, pitchFace, 0, 0), 2);
@@ -466,7 +466,7 @@ test('roofFaceHeightAt reads the plane, whichever way the face is wound', () => 
   near(roofFaceHeightAt(tilted, [0, 1, 2, 3], 2, 1), 1);
   assert.ok(Number.isNaN(roofFaceHeightAt(upright, [0, 1, 2, 3], 1, 0)));
   assert.ok(Number.isNaN(roofFaceHeightAt(pitch, [0, 1], 1, 1)));
-  fc.assert(
+  await fc.assert(
     fc.property(
       fc.double({ min: 0, max: 4, noNaN: true }),
       fc.double({ min: 0, max: 2, noNaN: true }),

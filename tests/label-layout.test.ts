@@ -143,8 +143,8 @@ const box = fc
     return { x, y, width, height, priority, room: confined ? polygon : undefined };
   });
 
-test('the lazy room grid places every label exactly where the eager one did', () => {
-  fc.assert(
+test('the lazy room grid places every label exactly where the eager one did', async () => {
+  await fc.assert(
     fc.property(
       fc.array(box, { minLength: 1, maxLength: 8 }),
       fc.array(
