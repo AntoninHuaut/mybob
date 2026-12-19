@@ -69,6 +69,8 @@ Open the address Vite prints. The app opens on a two-story furnished demonstrati
 with an exterior. Click « Nouvelle maison » to draw your own, or « Importer » to open a
 JSON project.
 
+Append `?diagnostic` to the URL to compare frame times, active triangles and estimated texture memory across five views.
+
 Checks before a pull request:
 
 ```sh

@@ -12,6 +12,7 @@
  * and disposed on stop, and this module is only loaded by `mybob.profile()`.
  */
 import type { AbstractEngine } from '@babylonjs/core/Engines/abstractEngine';
+import { resourceInventory, inventoryLines } from './resourceInventory';
 import type { Scene } from '@babylonjs/core/scene';
 import type { Observer } from '@babylonjs/core/Misc/observable';
 import type { PerfCounter } from '@babylonjs/core/Misc/perfCounter';
@@ -29,6 +30,7 @@ export interface Distribution {
 }
 
 export interface FrameProfile {
+  resources?: ReturnType<typeof resourceInventory>;
   frames: number;
   durationMs: number;
   cpu: Distribution;
@@ -76,6 +78,7 @@ export function profileLines(profile: FrameProfile, label: string): string[] {
   const fps = (profile.frames * 1000) / Math.max(1, profile.durationMs);
   return [
     `[profil] ${label} · ${profile.frames} images en ${ms(profile.durationMs / 1000)} s (${Math.round(fps)} fps)`,
+    ...(profile.resources ? inventoryLines(profile.resources) : []),
     profile.gpu
       ? `  GPU         ${pair(profile.gpu, ms)} ms · ${profile.gpu.samples} mesures`
       : '  GPU         non mesurable dans ce navigateur (pas de requête de minutage)',
@@ -193,7 +196,7 @@ export async function profileView(
     recorder.start(performance.now());
     observer = scene.onAfterRenderObservable.add(() => recorder.record());
     await new Promise((resolve) => setTimeout(resolve, durationMs));
-    return recorder.stop(performance.now());
+    return { ...recorder.stop(performance.now()), resources: resourceInventory(scene) };
   } finally {
     scene.onAfterRenderObservable.remove(observer);
     release();

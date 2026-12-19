@@ -369,7 +369,14 @@ false`) gate off `orbitTaa`, `orbitOcclusion` and `orbitFxaa`, relying on canvas
   current view for that long (a still view included, without feeding the dynamic resolution)
   and prints the median and 95th percentile of the GPU time — only where the browser exposes
   the timer query, Chrome on most desktops — the CPU time of the render, the mesh selection
-  and the draw calls. The development bench's « Mesurer chaque vue » runs it on Plan, Vue 3D
+  and the draw calls. After timing, `scene/resourceInventory.ts` snapshots the last frame once.
+  Main-view indexed triangle estimates use active meshes, submesh frustum tests and instance counts.
+  Thin instances share a bounding box. Other primitives and unindexed parts are excluded.
+  The engine texture cache is counted by internal texture identity, including cube faces and
+  mip levels. Render targets are separate. Compressed, array, volume and unsupported formats
+  are counted as unknown. These estimates omit driver overhead, multisample buffers and
+  allocations outside the cache. Only numbers leave the snapshot.
+  The development bench's « Mesurer chaque vue » runs it on Plan, Vue 3D
   still and turning, the maison fermée state of Vue 3D and Visite in turn: a rendering change is judged on those
   numbers, from the same path, before and after. For a relative who never opens a console,
   the site's link with `?diagnostic` runs that same path (`benchmarkViews`) behind a dialog,
