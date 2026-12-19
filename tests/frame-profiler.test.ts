@@ -1,3 +1,6 @@
+import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
+import '@babylonjs/core/Meshes/instancedMesh';
+import { resourceInventory, textureInventory } from '../src/scene/resourceInventory';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
@@ -71,7 +74,10 @@ test('a profile draws every image while it runs, then releases the hold and its 
   const engine = new NullEngine();
   const scene = new Scene(engine);
   new FreeCamera('camera', new Vector3(0, 0, -5), scene);
-  MeshBuilder.CreateBox('box', {}, scene);
+  assert.equal(resourceInventory(scene).triangles, 0);
+  const box = MeshBuilder.CreateBox('box', {}, scene);
+  box.material = new StandardMaterial('mat', scene);
+  box.createInstance('copy');
   let holds = 0;
   let timer: ReturnType<typeof setInterval> | undefined;
   const viewer = {
@@ -89,6 +95,13 @@ test('a profile draws every image while it runs, then releases the hold and its 
   const observersBefore = scene.onAfterRenderObservable.observers.length;
   try {
     const profile = await profileView(viewer, 120);
+    assert.equal(profile.resources?.triangles, 24);
+    assert.ok(Object.values(profile.resources!).every(Number.isFinite));
+    assert.match(profileLines(profile, 'plan').join(' '), /24 triangles indexés/);
+    box.material.fillMode = 4;
+    const second = await profileView(viewer, 120);
+    assert.equal(second.resources?.triangles, 0);
+    assert.equal(second.resources?.skipped, 2);
     assert.ok(profile.frames > 0, 'images were recorded');
     assert.equal(profile.gpu, undefined, 'NullEngine has no timer query');
     // NullEngine reports no draw call; a real engine counts each one in `_reportDrawCall`.
@@ -120,4 +133,34 @@ test('an engine with a GPU timer gets its counter, not a missing-method error', 
     scene.dispose();
     engine.dispose();
   }
+});
+
+test('shared texture storage counts once and keeps unsupported formats separate', () => {
+  const rgba = { width: 1024, height: 1024, format: 5, type: 0, source: 1 };
+  const cube = {
+    ...rgba,
+    width: 2,
+    height: 2,
+    generateMipMaps: true,
+    isCube: true,
+    type: 2,
+    source: 5,
+  };
+  assert.deepEqual(
+    textureInventory([
+      rgba,
+      rgba,
+      cube,
+      { ...rgba, format: 999 },
+      { ...rgba, _compression: 'BC7' },
+      { ...rgba, _uploadedCompressedFormat: 33776 },
+    ]),
+    {
+      textureBytes: 4194304,
+      targetBytes: 240,
+      unknown: 3,
+      allocations: 5,
+    },
+  );
+  assert.equal(textureInventory([]).allocations, 0);
 });
