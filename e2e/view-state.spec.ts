@@ -43,6 +43,14 @@ test('view controls derive chrome from the accepted view', async ({ page }) => {
   await expect(page.locator('[data-view=overview]')).toHaveAttribute('aria-pressed', 'true');
   await page.locator('[data-view=plan]').click();
   await expect(page.locator('#scene')).toHaveAccessibleName('Plan');
+  await expect(page.locator('[id^=plan-style-][aria-pressed=true]')).toHaveCSS(
+    'text-decoration-line',
+    'underline',
+  );
+  const measure = page.locator('#tool-measure');
+  await measure.click();
+  await expect(measure).toHaveCSS('box-shadow', /inset.*2px|2px.*inset/);
+  await page.keyboard.press('Escape');
   await expect(page.locator('#view-title')).toHaveText('Plan de la maison');
   await expect(page.locator('#house-closed')).toHaveAttribute('aria-pressed', 'false');
   await page.locator('[data-view=walk]').click();
