@@ -205,8 +205,8 @@ importers:
         specifier: 26.6.12
         version: 26.6.12
       basecoat-css:
-        specifier: 1.4.7
-        version: 1.4.7
+        specifier: 1.4.8
+        version: 1.4.8
       fast-check:
         specifier: 4.11.1
         version: 4.11.1
@@ -746,8 +746,8 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  basecoat-css@1.4.7:
-    resolution: {integrity: sha512-DIk1NL/5snsUQWuEnW7nE1yDolWyLE1A/bVkPqPQE6t59xegZGX36kaJ5Vlx7PcUQ5XIJPcZhjarG82ZdnT08Q==}
+  basecoat-css@1.4.8:
+    resolution: {integrity: sha512-1ottMQhR3iXePmPYWWVCu/qJFBZvICHmt/a5z/UYeR2MWgQlYg0hAOpxzF87VX40bCFSpIt7MkJWSedL+mKMug==}
 
   buffer-image-size@0.6.4:
     resolution: {integrity: sha512-nEh+kZOPY1w+gcCMobZ6ETUp9WfibndnosbpwB1iJk/8Gt5ZF2bhS6+B6bPYz424KtwsR6Rflc3tCz1/ghX2dQ==}
@@ -1319,7 +1319,7 @@ snapshots:
   '@typescript/typescript-win32-x64@7.1.2':
     optional: true
 
-  basecoat-css@1.4.7: {}
+  basecoat-css@1.4.8: {}
 
   buffer-image-size@0.6.4:
     dependencies:
