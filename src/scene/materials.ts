@@ -136,13 +136,7 @@ export function createMaterials(scene: Scene, finishes: HouseProject['finishes']
   frosted.metallic = 0;
   frosted.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
   frosted.backFaceCulling = false;
-  const glass = new PBRMaterial('clear-glass', scene);
-  glass.albedoColor = linearHex('#bfd7d0');
-  glass.alpha = 0.18;
-  glass.roughness = 0.14;
-  glass.metallic = 0.12;
-  glass.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
-  glass.backFaceCulling = false;
+  const glass = createClearGlass(scene);
   const metal = new PBRMaterial('brushed-steel', scene);
   metal.albedoColor = linearHex('#838b8a');
   metal.metallic = 0.8;
@@ -324,4 +318,15 @@ export function piecesMaterial(
   // A wall zone is one-sided geometry on either face of its wall.
   material.backFaceCulling = false;
   return material;
+}
+
+export function createClearGlass(scene: Scene) {
+  const glass = new PBRMaterial('clear-glass', scene);
+  glass.albedoColor = linearHex('#bfd7d0');
+  glass.alpha = 0.18;
+  glass.roughness = 0.14;
+  glass.metallic = 0.12;
+  glass.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
+  glass.backFaceCulling = false;
+  return glass;
 }
