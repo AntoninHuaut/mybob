@@ -82,3 +82,16 @@ test('the short help fits in three gestures and leads to the detailed text', asy
   await dialog.getByRole('button', { name: /Tout voir/ }).click();
   await expect(dialog.locator('[data-testid="help-grid"]')).toBeVisible();
 });
+
+test('compact first steps leave the house clear and reopen from the keyboard', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 640 });
+  await page.goto('/');
+  await startupDone(page);
+  await expect(page.locator('#start-card')).toBeHidden();
+  const help = page.locator('#rail-first-steps');
+  await help.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('[data-testid="first-steps-list"]')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(help).toBeFocused();
+});
