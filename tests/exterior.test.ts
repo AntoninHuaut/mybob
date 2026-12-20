@@ -1332,6 +1332,10 @@ test('hedge segment boxes stagger their corner tops and separate meeting hedges 
   // faces overlap at the corner: each later segment sits CORNER_TIE lower, so no two
   // upward faces share a plane. Collect the distinct top heights.
   const pos = south.getVerticesData('position')!;
+  const shades = south.getVerticesData('color')!;
+  assert.ok(shades && shades.length === (pos.length / 3) * 4);
+  assert.ok(shades[0] < shades[8]);
+  assert.equal(shades[3], 1);
   const nrm = south.getVerticesData('normal')!;
   const idx = south.getIndices()!;
   const topHeights = new Set<number>();
