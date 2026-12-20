@@ -13,9 +13,12 @@ export const CONTACT_SHADOW_ELEVATION_LIMIT = 0.05;
 export const CONTACT_ALPHA_WITH_AO = 0.28;
 export const CONTACT_ALPHA_WITHOUT_AO = 0.44;
 
-/** True when a furniture piece stands near enough to the floor to ground with a contact shadow. */
-export function hasContactShadow(item: Pick<FurnitureItem, 'elevation'>): boolean {
-  return (item.elevation ?? 0) <= CONTACT_SHADOW_ELEVATION_LIMIT;
+/**
+ * True when a furniture piece stands near enough to the floor to ground with a contact shadow.
+ * Showers sit flush on the floor and carry their own tiled floor mesh just above it.
+ */
+export function hasContactShadow(item: Pick<FurnitureItem, 'elevation' | 'kind'>): boolean {
+  return item.kind !== 'shower' && (item.elevation ?? 0) <= CONTACT_SHADOW_ELEVATION_LIMIT;
 }
 
 /** One local, blurred rounded-rect alpha tile shared by every floor-standing footprint. */

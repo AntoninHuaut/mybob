@@ -420,6 +420,22 @@ test('elevated furniture omits floor contact shadows and toggles cleanly with el
     assert.ok(contact.isDisposed());
     assert.equal(scene.getMeshByName('furniture-contact:mounted-tv'), null);
     assert.equal(scene.getMaterialByName('furniture-contact'), null);
+
+    const shower = {
+      ...item('shower'),
+      id: 'flush-shower',
+      elevation: 0,
+      params: {
+        tray: 0.005,
+        panels: ['right' as const],
+        floorFinish: { color: '#e2dccf', length: 0.05, width: 0.05, surface: 'mineral' as const },
+      },
+    };
+    layer.setItems([shower]);
+    assert.equal(scene.getMeshByName('furniture-contact:flush-shower'), null);
+    const showerFloor = scene.getMeshByName('furniture:flush-shower:shower-floor');
+    assert.ok(showerFloor?.material);
+    assert.ok(showerFloor.material.zOffset < 0);
   } finally {
     cleanup();
   }

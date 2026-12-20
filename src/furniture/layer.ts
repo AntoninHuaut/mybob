@@ -462,6 +462,8 @@ export class FurnitureLayer {
       return cached.material;
     }
     const mat = piecesMaterial(this.scene, { ...finish, pattern: 'tiles' }, key, [1, 1]);
+    // Flush tiled shower floors sit only a few millimetres above the room slab.
+    mat.zOffset = -1;
     mat.metadata = { ownsTextures: true };
     owned.push(mat);
     this.materialCache.set(key, { material: mat, owners: 1 });
