@@ -1652,7 +1652,11 @@ export class HouseViewer {
       this.requestRender(),
     );
     if (this.exterior) this.viewEffects.setExteriorMaterials(this.exterior.materials);
-    this.viewEffects.updateEnvironment(this.mode, this.lighting.sun.direction);
+    this.viewEffects.updateEnvironment(
+      this.mode,
+      this.lighting.sun.direction,
+      this.solarPosition?.altitudeDeg,
+    );
     if (interior) this.house.highlights.forEach((m) => m.setEnabled(false));
   }
 
@@ -1683,7 +1687,11 @@ export class HouseViewer {
       headset: Boolean(this.immersive),
       effectTier: this.currentEffectTier,
     });
-    this.viewEffects.updateEnvironment(this.mode, this.lighting.sun.direction);
+    this.viewEffects.updateEnvironment(
+      this.mode,
+      this.lighting.sun.direction,
+      this.solarPosition?.altitudeDeg,
+    );
     this.notifyAmbienceChange();
   }
 
