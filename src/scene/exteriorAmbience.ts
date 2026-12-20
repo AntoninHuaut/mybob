@@ -1,3 +1,4 @@
+import { twilight } from './solar';
 import type { Scene } from '@babylonjs/core/scene';
 import type { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { createInteriorEnvironment } from './interiorAmbience';
@@ -14,8 +15,9 @@ export function exteriorRadiance(
   const zenith = Math.max(0, ny);
   const ground = Math.max(0, -ny);
   const dot = Math.max(0, (x * sun.x + y * sun.y + z * sun.z) / length);
-  const lobe = sun.y > 0 ? 6 * Math.pow(dot, 256) : 0;
-  const daylight = sun.y > 0 ? 1 : 0.08;
+  const phase = twilight((Math.asin(Math.min(1, Math.max(-1, sun.y))) * 180) / Math.PI);
+  const lobe = sun.y > 0 ? 6 * Math.max(0, 2 * phase - 1) * Math.pow(dot, 256) : 0;
+  const daylight = 0.08 + 0.92 * phase;
   return [
     daylight * (0.62 - 0.36 * zenith - 0.36 * ground) + lobe,
     daylight * (0.65 - 0.32 * zenith - 0.41 * ground) + lobe * 0.95,

@@ -175,6 +175,7 @@ test('a painted room gets paint on its own side of each wall, around the opening
     assert.equal(mesh.material?.name, 'paint:#b9c4ab');
     const vertices = worldVertices(mesh);
     const normals = mesh.getVerticesData('normal')!;
+    assert.equal(mesh.getVerticesData('uv')!.length, (normals.length / 3) * 2);
     for (let i = 0; i < vertices.length; i += 4) {
       if (Math.abs(normals[i * 3 + 2]) !== 1) continue;
       const middle = Vector3.Center(vertices[i], vertices[i + 2]);

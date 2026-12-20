@@ -1,3 +1,4 @@
+import { project as faceUV } from './beveledBox';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
@@ -133,6 +134,7 @@ interface Surface {
   color: string;
   positions: number[];
   normals: number[];
+  uvs: number[];
   indices: number[];
 }
 
@@ -227,6 +229,7 @@ export function buildWallPaint(
           color,
           positions: [],
           normals: [],
+          uvs: [],
           indices: [],
         };
         byRoom.set(room.id, data);
@@ -234,6 +237,7 @@ export function buildWallPaint(
         for (const corner of corners) {
           data.positions.push(...corner);
           data.normals.push(...normal);
+          data.uvs.push(...faceUV(corner, normal));
         }
         data.indices.push(first, first + 1, first + 2, first, first + 2, first + 3);
       };
@@ -338,6 +342,7 @@ export function buildWallPaint(
         const vertexData = new VertexData();
         vertexData.positions = data.positions;
         vertexData.normals = data.normals;
+        vertexData.uvs = data.uvs;
         vertexData.indices = data.indices;
         vertexData.applyToMesh(mesh);
         mesh.parent = node;

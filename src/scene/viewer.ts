@@ -1,3 +1,4 @@
+import type { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { createScreenLines } from './screenLines';
 import { OVERALL_DIMENSION_COLOR, overallDimensionPolylines } from './dimensions';
 import {
@@ -80,7 +81,7 @@ import {
   type WallCutaway,
   type WallDisplay,
 } from './wallCutaway';
-import type { SolarPosition } from './solar';
+import { twilight, type SolarPosition } from './solar';
 import {
   applyEyeHeight,
   findVisitDestination,
@@ -1429,6 +1430,7 @@ export class HouseViewer {
   setSolar(position?: SolarPosition) {
     this.requestRender();
     this.solarPosition = position;
+    this.updateSky();
     this.updateLighting();
   }
 
@@ -1438,6 +1440,13 @@ export class HouseViewer {
    * Visite, where the view through a window is meant to bloom.
    */
   private updateSky() {
+    const gainFactor =
+      this.solarPosition && this.mode !== 'plan'
+        ? 0.08 + 0.92 * twilight(this.solarPosition.altitudeDeg)
+        : 1;
+    const horizon = this.walkHorizon?.material as StandardMaterial | undefined;
+    horizon?.emissiveColor.set(gainFactor, gainFactor, gainFactor);
+    horizon?.diffuseColor.set(gainFactor, gainFactor, gainFactor);
     this.walkHorizon?.setEnabled(this.mode === 'walk');
     if (this.scene) {
       this.scene.clearColor =
@@ -1447,7 +1456,7 @@ export class HouseViewer {
     }
     if (!this.sky) return;
     this.sky.isEnabled = this.mode !== 'plan' && !this.immersive;
-    const gain = this.mode === 'walk' ? WALK_SKY_GAIN : 1;
+    const gain = gainFactor * (this.mode === 'walk' ? WALK_SKY_GAIN : 1);
     this.sky.color.set(gain, gain, gain, 1);
   }
 
