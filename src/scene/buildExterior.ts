@@ -182,6 +182,60 @@ function fencePostSites(line: SiteBoundary): { at: Point2; angle: number; name: 
   return sites;
 }
 
+function hedgeSegment(name: string, length: number, width: number, height: number, scene: Scene) {
+  const mesh = new Mesh(name, scene);
+  const positions: number[] = [],
+    indices: number[] = [],
+    normals: number[] = [],
+    uvs: number[] = [];
+  const h = height / 2,
+    w = width / 2,
+    inset = Math.min(0.035, w * 0.25, h * 0.25);
+  const count = Math.max(1, Math.round(length / 0.45));
+  let seed = Array.from(name).reduce((s, c) => Math.imul(s, 31) + c.charCodeAt(0), 17);
+  const random = () => ((seed = Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+  type Point = [number, number, number];
+  const ring = (i: number): Point[] => {
+    const x = length * (i / count - 0.5);
+    const top = i === 0 || i === count ? h : h - Math.min(h * 0.4, 0.004 + 0.021 * random());
+    return [
+      [x, -h, -w],
+      [x, top - inset, -w],
+      [x, top, inset - w],
+      [x, top, w - inset],
+      [x, top - inset, w],
+      [x, -h, w],
+    ];
+  };
+  function face(points: Point[]) {
+    const base = positions.length / 3,
+      normal = newellNormal(points);
+    for (const point of points) {
+      positions.push(...point);
+      uvs.push(
+        ...(Math.abs(normal[1]) > Math.abs(normal[2])
+          ? [point[0], point[2]]
+          : planeUv(point, normal)),
+      );
+    }
+    for (let j = 2; j < points.length; j++) indices.push(base, base + j - 1, base + j);
+  }
+  let left = ring(0);
+  face(left);
+  for (let i = 1; i <= count; i++) {
+    const right = ring(i);
+    for (let j = 0; j < left.length; j++) {
+      const k = (j + 1) % left.length;
+      face([left[j], right[j], right[k], left[k]]);
+    }
+    left = right;
+  }
+  face(left.reverse());
+  VertexData.ComputeNormals(positions, indices, normals);
+  Object.assign(new VertexData(), { positions, indices, normals, uvs }).applyToMesh(mesh);
+  return mesh;
+}
+
 /**
  * A garden wall, fence or hedge: a box per segment, lengthened by half its
  * thickness at both ends so that corners close. A wall or a hedge is one mesh.
@@ -205,10 +259,13 @@ export function boundaryMesh(
     at: Point2,
     angle: number,
   ) => {
-    const part = CreateBox(name, { width: length, depth: width, height }, scene);
+    const part =
+      line.kind === 'hedge'
+        ? hedgeSegment(name, length, width, height, scene)
+        : CreateBox(name, { width: length, depth: width, height }, scene);
     part.position.set(at[0], ground + height / 2, at[1]);
     part.rotation.y = angle;
-    return metricBox(part);
+    return line.kind === 'hedge' ? part : metricBox(part);
   };
   line.points.slice(1).forEach((end, i) => {
     const start = line.points[i];
