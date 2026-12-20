@@ -711,7 +711,11 @@ test('a continuous recessed kitchen plinth reaches the floor under base units an
         body = frontAt(x, 0.2);
       assert.ok(low && body);
       assert.ok(Math.abs(low.z - 7.26) < 0.001);
-      // Chamfered cabinet seams may sit slightly behind the main front plane.
+      // The central 2.5 mm joint exposes the recessed carcass, not the plinth.
+      if (x === 7.6) {
+        assert.ok(Math.abs(body.z - low.z - 0.028) < 0.001);
+        continue;
+      }
       assert.ok(body.z - low.z > 0.035 && body.z - low.z < 0.041);
     }
     assert.ok(frontAt(7.6, 0.005), 'plinth must reach the finished floor');
@@ -757,7 +761,7 @@ test('the oven front has no cabinet surface at the same depth', async () => {
   }
 });
 
-test('only sink edges recess a base front and the countertop stays continuous', async () => {
+test('sink edges recess a base front and the countertop stays continuous', async () => {
   const { createFurniture } = await import('../src/furniture/model');
   const { layer, scene, cleanup } = setup();
   try {
@@ -1300,4 +1304,14 @@ test('tv-stand handles sit proud of the doors and stay within the item depth', (
   } finally {
     cleanup();
   }
+});
+
+test('free kitchen spans balance fronts and protect narrow sink margins', async () => {
+  const { baseFrontEdges } = await import('../src/furniture/categories/kitchen/geometry');
+  assert.deepEqual(
+    baseFrontEdges(0, 2.4, []).map((x) => Math.round(x * 1000)),
+    [0, 600, 1200, 1800, 2400],
+  );
+  assert.deepEqual(baseFrontEdges(0, 2, [{ offset: 0.1, width: 0.9 }]), [0, 1, 1.5, 2]);
+  assert.deepEqual(baseFrontEdges(0, 1, [{ offset: 0.2, width: 0.6 }]), [0, 1]);
 });

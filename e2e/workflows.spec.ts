@@ -547,7 +547,9 @@ test('the walk recaptures the pointer after its release, click in the view inclu
   // The « Reprendre la visite » button also rebinds a second round trip.
   await page.evaluate(() => document.exitPointerLock());
   await expect.poll(locked).toBe(false);
+  await expect(page.locator('#control-hint')).toBeHidden();
   await page.locator('#resume-walk').click();
+  await expect(page.locator('#control-hint')).toBeVisible();
   await expect.poll(locked, { timeout: 5_000 }).toBe(true);
 });
 
