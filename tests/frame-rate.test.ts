@@ -5,9 +5,13 @@ import {
   FrameRateMeter,
   FRAME_RATE_FLOOR,
   FRAME_RATE_REFRESH_MS,
+  SHOW_FPS_STORAGE,
   frameRateIsLow,
   frameRateText,
+  parseShowFps,
+  serializeShowFps,
 } from '../src/ui/frameRate';
+import { appTemplate } from '../src/ui/appTemplate';
 
 function setup() {
   const window = new Window({ url: 'http://localhost' });
@@ -53,4 +57,18 @@ test('the counter flags a frame rate below the floor', () => {
     false,
     'la marque disparaît quand la cadence remonte',
   );
+});
+
+test('show-fps preference defaults to false, round-trips, and is exposed in Affichage et réglages', () => {
+  assert.equal(SHOW_FPS_STORAGE, 'maison-atelier:show-fps:v1');
+  assert.equal(parseShowFps(null), false);
+  assert.equal(parseShowFps('0'), false);
+  assert.equal(parseShowFps('1'), true);
+  assert.equal(parseShowFps('true'), true);
+  assert.equal(parseShowFps(serializeShowFps(false)), false);
+  assert.equal(parseShowFps(serializeShowFps(true)), true);
+  const html = appTemplate();
+  assert.match(html, /id="show-fps"/);
+  assert.match(html, /Afficher les FPS/);
+  assert.match(html, /\[&\.pinned\]:block/);
 });

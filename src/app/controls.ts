@@ -61,6 +61,7 @@ import {
   setMode,
   setNavigationPanel,
   setPlanColors,
+  setShowFps,
   setSidebar,
   setSidebarTab,
   syncDisplayControls,
@@ -378,6 +379,9 @@ export function wireViewportControls() {
   el<HTMLInputElement>('#architectural-mode').addEventListener('change', (event) => {
     setArchitecturalMode((event.currentTarget as HTMLInputElement).checked);
     syncDisplayControls();
+  });
+  el<HTMLInputElement>('#show-fps').addEventListener('change', (event) => {
+    setShowFps((event.currentTarget as HTMLInputElement).checked);
   });
   const endMeasure = () => {
     viewer.setMeasureMode(false);
