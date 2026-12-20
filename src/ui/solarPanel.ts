@@ -58,10 +58,20 @@ export class SolarPanel {
         this.input('timeZone').value = result.timezone;
         this.input('city').value = result.name;
         this.query('[data-solar-results]').replaceChildren();
+        this.clearCoordinates();
         this.status('Localisation sélectionnée. Appliquez pour voir le soleil.');
       }
       if (button.dataset.solarReset !== undefined) this.reset();
     });
+    this.dialog.addEventListener(
+      'invalid',
+      (event) => {
+        if (!['latitude', 'longitude'].includes((event.target as HTMLInputElement).name)) return;
+        event.preventDefault();
+        this.coordinateError(true);
+      },
+      true,
+    );
     this.dialog.addEventListener('submit', (event) => {
       event.preventDefault();
       this.apply();
@@ -72,7 +82,9 @@ export class SolarPanel {
       void this.search();
     });
     this.dialog.addEventListener('input', (event) => {
+      if (this.dialog.querySelector('[aria-invalid="true"]')) this.coordinateError(false);
       if ((event.target as HTMLInputElement).name !== 'city') return;
+      this.clearCoordinates();
       this.searchController?.abort();
       this.query<HTMLButtonElement>('[data-solar-search]').disabled = false;
       this.query('[data-solar-results]').replaceChildren();
@@ -155,7 +167,7 @@ export class SolarPanel {
       <section class="mt-5 border-t border-[var(--line)] pt-[18px]"><h3 class="mb-3 mt-0 text-sm font-semibold text-[var(--ink)]">Orientation du plan</h3><div class="solar-north-row grid grid-cols-2 gap-3 max-[480px]:grid-cols-1"><label class="flex min-w-0 flex-col gap-1.5 justify-end text-[13px]">Direction du nord<select name="northPreset" class="select h-[var(--control-height)] w-full min-w-0 [font:inherit]"><option value="0">Vers le haut du plan</option><option value="90">Vers la droite</option><option value="180">Vers le bas</option><option value="270">Vers la gauche</option><option value="custom">Angle personnalisé</option></select></label><label class="flex min-w-0 flex-col gap-1.5 justify-end text-[13px]">Angle depuis le haut du plan<span class="solar-unit relative flex"><input name="northAngleDeg" class="input h-[var(--control-height)] w-full min-w-0 px-2.5 py-[7px] [font:inherit] pr-[30px]" type="number" min="0" max="359.9" step="any" value="${settings?.northAngleDeg ?? 0}" required><span>°</span></span></label></div><p class="solar-note mb-0 mt-2 text-xs leading-[1.55] text-[var(--muted-foreground)]">Sens horaire : 0° = haut, 90° = droite. Reprenez la flèche nord du plan ; le haut de la feuille n’est pas forcément le nord.</p></section>
       <section class="mt-5 border-t border-[var(--line)] pt-[18px]"><h3 class="mb-3 mt-0 text-sm font-semibold text-[var(--ink)]">Date et heure sur place</h3><div class="solar-grid grid grid-cols-2 gap-3 max-[480px]:grid-cols-1"><label class="flex min-w-0 flex-col gap-1.5 justify-end text-[13px]">Date<input type="date" class="input h-[var(--control-height)] w-full min-w-0 px-2.5 py-[7px] [font:inherit]" name="date" required value="${date}"></label><label class="flex min-w-0 flex-col gap-1.5 justify-end text-[13px]">Heure<input type="time" class="input h-[var(--control-height)] w-full min-w-0 px-2.5 py-[7px] [font:inherit]" name="time" required value="${time}"></label></div></section>
       <p class="solar-note mb-0 mt-2 text-xs leading-[1.55] text-[var(--muted-foreground)]">Aperçu de l’ensoleillement sur les volumes modélisés. Le relief, les bâtiments voisins et la météo ne sont pas simulés. La toiture et les murs visibles influencent les ombres.</p>
-      <p class="solar-status mb-2 mt-4 min-h-[18px] text-xs leading-[1.5]" data-solar-status role="status"></p>
+      <p class="solar-status mb-2 mt-4 min-h-[18px] text-xs leading-[1.5]" id="solar-status" data-solar-status role="status"></p>
       <footer class="solar-footer sticky bottom-0 -mx-6 -mb-6 flex flex-wrap items-center gap-2 border-t border-[var(--line)] bg-[var(--surface)] px-6 pb-4 pt-3 max-[480px]:-mx-[18px] max-[480px]:-mb-[18px] max-[480px]:px-[18px]"><button type="button" class="btn" data-variant="outline" data-solar-reset>Éclairage standard</button><span class="flex-1"></span><button type="button" class="btn" data-variant="outline" data-solar-close>Annuler</button><button type="submit" class="btn primary-button min-h-[var(--control-height)] px-4 py-2 text-[13px]">Appliquer</button></footer></form>`;
     const preset = this.query<HTMLSelectElement>('[name=northPreset]');
     const north = this.input('northAngleDeg');
@@ -175,6 +187,36 @@ export class SolarPanel {
   }
   private input(name: string) {
     return this.query<HTMLInputElement>(`[name=${name}]`);
+  }
+  private clearCoordinates() {
+    for (const field of [this.input('latitude'), this.input('longitude')]) {
+      field.removeAttribute('aria-invalid');
+      field.removeAttribute('aria-describedby');
+    }
+  }
+  private coordinateError(focus: boolean) {
+    const lat = this.input('latitude'),
+      lon = this.input('longitude');
+    this.clearCoordinates();
+    const invalid = [lat, lon].filter((field) => !field.validity.valid);
+    for (const field of invalid) {
+      field.setAttribute('aria-invalid', 'true');
+      field.setAttribute('aria-describedby', 'solar-status');
+    }
+    const first = invalid[0];
+    if (!first) {
+      this.status('');
+      return;
+    }
+    this.query<HTMLDetailsElement>('details').open = true;
+    this.status(
+      lat.validity.valueMissing && lon.validity.valueMissing
+        ? 'Indiquez la latitude et la longitude.'
+        : first === lat
+          ? 'Indiquez la latitude entre -90 et 90.'
+          : 'Indiquez la longitude entre -180 et 180.',
+    );
+    if (focus) first.focus();
   }
   private status(message: string) {
     this.query('[data-solar-status]').textContent = message;

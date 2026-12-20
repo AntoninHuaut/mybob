@@ -14,7 +14,7 @@ import {
   INTERIOR_FIXTURE_RANGE,
   INTERIOR_GROUND_COLOR,
 } from './interiorAmbience';
-import type { SolarPosition } from './solar';
+import { twilight, type SolarPosition } from './solar';
 import { SHADOW_TIER } from './adaptiveResolution';
 
 export type LightingMode = 'overview' | 'plan' | 'walk';
@@ -81,7 +81,7 @@ export class SceneLighting {
         Color3.FromHexString('#fff5e6'),
         Math.max(0, Math.min(1, solar.altitudeDeg / 35)),
       );
-      hemispheric.intensity = daylight ? 0.35 : 0.1;
+      hemispheric.intensity = 0.1 + 0.25 * twilight(solar.altitudeDeg);
     } else {
       sun.direction = this.baseSun.direction.clone();
       sun.position = this.baseSun.position.clone();

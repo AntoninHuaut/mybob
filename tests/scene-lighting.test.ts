@@ -1,3 +1,4 @@
+import { twilight } from '../src/scene/solar';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
@@ -214,4 +215,11 @@ test('ceiling point lights sit well below the ceiling plane to prevent hotspots'
     scene.dispose();
     engine.dispose();
   }
+});
+
+test('twilight is continuous across the horizon and bounded at civil twilight', () => {
+  assert.equal(twilight(-12), 0);
+  assert.equal(twilight(6), 1);
+  assert.equal(twilight(0), 0.5);
+  assert.ok(twilight(0.01) - twilight(-0.01) < 0.01);
 });
