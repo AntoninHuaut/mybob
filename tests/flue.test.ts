@@ -144,7 +144,7 @@ test('optional flue stackColor validates, round-trips in share links, and tints 
     const stack = ext?.roofMeshes.find((m) => m.name === 'chimney-stack:flue');
     assert.ok(stack);
     const mat = stack.material as PBRMaterial;
-    assert.equal(mat.albedoColor.toHexString().toLowerCase(), '#363c42');
+    assert.equal(mat.albedoColor.toGammaSpace().toHexString().toLowerCase(), '#363c42');
   } finally {
     scene.dispose();
     engine.dispose();
