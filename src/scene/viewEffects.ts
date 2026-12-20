@@ -1,3 +1,4 @@
+import { twilight } from './solar';
 import { createExteriorEnvironment } from './exteriorAmbience';
 import type { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Scene } from '@babylonjs/core/scene';
@@ -173,11 +174,21 @@ export class ViewEffects {
   }
 
   /** Select the current mode's sky explicitly; debounce only changes to solar direction. */
-  updateEnvironment(mode: 'overview' | 'plan' | 'walk', direction: Vector3): void {
+  updateEnvironment(
+    mode: 'overview' | 'plan' | 'walk',
+    direction: Vector3,
+    altitudeDeg?: number,
+  ): void {
     if (this.disposed) return;
     this.exteriorActive = mode === 'overview';
     this.cancelExteriorRebuild();
-    if (mode === 'walk') return;
+    if (mode === 'walk') {
+      if (this.environment && this.scene.environmentTexture === this.environment) {
+        const gain = altitudeDeg === undefined ? 1 : 0.6 + 0.4 * twilight(altitudeDeg);
+        this.scene.environmentIntensity = INTERIOR_ENVIRONMENT_INTENSITY * gain;
+      }
+      return;
+    }
     if (mode === 'plan') {
       this.scene.environmentTexture = null;
       return;

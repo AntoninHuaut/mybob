@@ -59,7 +59,7 @@ application. The code names behind them are listed in [CONTEXT](CONTEXT.md#vocab
 
 ## Sun and images
 
-- **Soleil**: manual latitude and longitude must be entered together. The sky, reflections and ambient light fade gradually between −6° and +6° solar altitude. After locating, the panel in the scene offers a time slider, Été/Hiver and approximate sunrise/sunset, without moving the camera. « Animer la journée » plays the day's sunlight in 12 seconds; any manual action stops it.
+- **Soleil**: manual latitude and longitude must be entered together. The sky, reflections and ambient light fade gradually between −6° and +6° solar altitude. In Visite the night environment contributes 60% of its daylight strength without changing fixture intensity. After locating, the panel in the scene offers a time slider, Été/Hiver and approximate sunrise/sunset, without moving the camera. « Animer la journée » plays the day's sunlight in 12 seconds; any manual action stops it.
 - **Image**: download a PNG of Plan or 3D without panels, with optional names/areas and dimensions; transparent background and project title block as options. Plan labels fit inside their rooms unless deliberately anchored outside. Long titles are shortened to leave the scale clear. In desktop Visite, **Verticales droites** previews and exports a level 50° view from the same eye position and heading. Leave it unchecked to preserve the current framing.
 
 ## Devices and browsers
