@@ -506,6 +506,27 @@ test('furniture has PBR finishes and nondegenerate chamfer triangles inside exac
   cleanup();
 });
 
+test('straight cushion stays in the seat envelope with a rounded front and bounded triangles', () => {
+  const { scene, layer, cleanup } = setup();
+  try {
+    layer.setItems([{ ...item(), position: [6, 6] }]);
+    const seat = scene.meshes.find(
+      (m) => m.metadata?.id === 'f' && m.material?.name.endsWith(':fabric'),
+    )!;
+    seat.computeWorldMatrix(true);
+    const bounds = seat.getBoundingInfo().boundingBox;
+    assert.ok(Math.abs(bounds.maximumWorld.y - level.elevation - 0.504) < 0.001);
+    assert.ok(Math.abs(bounds.maximumWorld.z - 6.445) < 0.001);
+    assert.ok(Math.abs(bounds.maximumWorld.x - bounds.minimumWorld.x - 1.68) < 0.001);
+    assert.ok(seat.getTotalIndices() / 3 <= 204);
+    const ray = new Ray(new Vector3(6, level.elevation + 0.5, 8), new Vector3(0, 0, -1));
+    const hit = scene.pickWithRay(ray, (m) => m === seat);
+    assert.ok(hit?.hit && hit.pickedPoint!.z < 6.444);
+  } finally {
+    cleanup();
+  }
+});
+
 test('bright fabric colours retain distinct exact channels and independent ownership', () => {
   const { scene, layer, cleanup } = setup();
   const a = { ...item(), id: 'bright-a', color: '#fefefe' };
@@ -560,6 +581,9 @@ test('fabric and wood finishes of different colours share one texture per map un
     assert.ok(material(a.id, 'finish').albedoTexture === material(b.id, 'finish').albedoTexture);
     assert.equal(material(a.id, 'finish').bumpTexture!.level, 0.35);
     const fabric = material(b.id, 'fabric').bumpTexture!;
+    assert.equal(fabric.getSize().width, 256);
+    assert.equal(fabric.getSize().height, 256);
+    assert.ok(fabric.level < 1);
     layer.setItems([b]);
     assert.ok(scene.textures.includes(fabric));
     layer.dispose();
@@ -728,6 +752,36 @@ test('the oven front has no cabinet surface at the same depth', async () => {
       frontHits[1].distance - frontHits[0].distance > 0.005,
       `competing front surfaces are ${frontHits[1].distance - frontHits[0].distance} m apart`,
     );
+  } finally {
+    cleanup();
+  }
+});
+
+test('only sink edges recess a base front and the countertop stays continuous', async () => {
+  const { createFurniture } = await import('../src/furniture/model');
+  const { layer, scene, cleanup } = setup();
+  try {
+    layer.setItems([
+      createFurniture({
+        id: 'sink',
+        kind: 'kitchen',
+        position: [5, 5],
+        params: {
+          runDepth: 0.6,
+          worktopHeight: 0.9,
+          runs: [{ length: 2 }],
+          slots: [{ kind: 'sink', run: 0, offset: 0.6, width: 0.8 }],
+        },
+      }),
+    ]);
+    for (const mesh of scene.meshes) mesh.computeWorldMatrix(true);
+    const depth = (x: number, y: number) =>
+      scene.pickWithRay(
+        new Ray(new Vector3(x, level.elevation + y, 8), new Vector3(0, 0, -1)),
+        (m) => m.metadata?.id === 'sink' && m.isPickable,
+      )!.distance;
+    assert.ok(depth(4.6, 0.5) - depth(5, 0.5) > 0.008);
+    assert.ok(Math.abs(depth(4.6, 0.88) - depth(5, 0.88)) < 0.001);
   } finally {
     cleanup();
   }

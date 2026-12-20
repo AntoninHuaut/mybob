@@ -54,7 +54,7 @@ The twenty-four categories are grouped by room in the Type de meuble menu: Salon
 
 A walk-in wardrobe is described as a sequence of runs: a common depth, then for each run its length and the angle that ends it (left, right or end). One run is enough for a straight wardrobe, two make a corner, three a U, and so on up to twelve. Overall width and depth are computed from the runs and are not entered. Runs share their corner and the inner void stays free, for instance for a seat.
 
-A kitchen uses the same run chain and corner convention as a dressing. Enter run lengths and depth in centimetres; the overall footprint follows automatically and its inner void stays free. Set the worktop height, the overall height (including tall columns), the front colour through Teinte du volume, and a separate worktop colour and **Matière du plan**. Optional wall units share a bottom height, height and depth. Add sink, hob, oven-column and fridge-column markers with a run number, offset from that run's start and width. An oven column offers **Micro-ondes au-dessus du four**, off by default. The two appliances have separate fronts and the cabinet ends behind them to avoid competing surfaces. Slots must fit on their run and may not overlap on the same run. A separate straight kitchen represents an island; the Cuisine group also offers **Tabouret haut**, a counter stool on a black metal frame with a footrest, its seat and low back in Teinte du volume. Everything stays in the popup draft until Save and travels with JSON exports and share links. These are simplified volumes and equipment markers, not a reconstruction of appliances or photo textures.
+Base fronts split at known sink edges with a 2.5 mm reveal. The countertop stays continuous and upper units have no inferred doors. A kitchen uses the same run chain and corner convention as a dressing. Enter run lengths and depth in centimetres; the overall footprint follows automatically and its inner void stays free. Set the worktop height, the overall height (including tall columns), the front colour through Teinte du volume, and a separate worktop colour and **Matière du plan**. Optional wall units share a bottom height, height and depth. Add sink, hob, oven-column and fridge-column markers with a run number, offset from that run's start and width. An oven column offers **Micro-ondes au-dessus du four**, off by default. The two appliances have separate fronts and the cabinet ends behind them to avoid competing surfaces. Slots must fit on their run and may not overlap on the same run. A separate straight kitchen represents an island; the Cuisine group also offers **Tabouret haut**, a counter stool on a black metal frame with a footrest, its seat and low back in Teinte du volume. Everything stays in the popup draft until Save and travels with JSON exports and share links. These are simplified volumes and equipment markers, not a reconstruction of appliances or photo textures.
 
 Kitchen base units and tall columns share a continuous straight plinth down to the floor,
 10 cm high and recessed 4 cm from the run's edges, including the exposed back of an island.
@@ -79,7 +79,7 @@ ZQSD / WASD moves the 3D or Plan view in screen directions, at a speed adapted t
 
 A single click selects and offers the quick rotations. A double click in the scene opens an edit popup, as when adding. No edit form stays in the side panel. The Modifier button gives the same access from the keyboard. The panel no longer rebuilds on a configuration click, on Passage et ouverture, or when it loses focus: inputs and panes stay stable.
 
-Sofa depths are entered from the back: depth of the main body, then total depth on the extended side. No subtraction is asked. The local diagram shows these two lengths and the return width. L-shaped seats and bases use continuous volumes, with no hole at the junction.
+Straight seats have rounded edge bands and a shallow crown within the existing occupied volume. Sofa depths are entered from the back: depth of the main body, then total depth on the extended side. No subtraction is asked. The local diagram shows these two lengths and the return width. L-shaped seats and bases use continuous volumes, with no hole at the junction.
 
 The add and edit forms show a proportional footprint for sofas, tables and ottomans. The arrow marks the front. During incomplete numeric input the last valid outline stays visible. Material samples use the draft tint and local wood or stone albedo under fixed light. The gloss stripe is illustrative. Neither preview changes the arrangement.
 
@@ -111,7 +111,7 @@ role and exact colour channels (without hex rounding), reference counted, and re
 elevating an unchanged piece reuses its meshes; dimension/shape/colour edits rebuild it.
 Ghosts use the same finish cache and remain non-pickable.
 
-The 3D finishes use PBR: finish roughness 0.6, fabric 0.95 with fine plaster relief,
+The 3D finishes use PBR: finish roughness 0.6, fabric 0.95 with a shared 256² woven normal map tiled every 16 cm,
 wood feet 0.55, linen 0.9 and metallic handles 0.35. Plan uses a lazily shared StandardMaterial
 counterpart with the previous diffuse/specular palette, alpha and face-culling policy. Counterparts are released on return
 to 3D. Box parts have a 4 mm chamfer, reduced to one fifth of the thinnest dimension for
