@@ -2,15 +2,26 @@ import { escapeHtml } from './format';
 import { dialogActionsClass, dialogControlClass, dialogFieldLabelClass } from './dialogLayout';
 import { modalDialog } from './modalDialog';
 
-/** Default name when importing a JSON file: prefer the embedded title over transport-generated identifiers. */
+const UUID_PATTERN = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
+const GENERATED_IMPORT_NAME = new RegExp(
+  `^(?:${UUID_PATTERN}(?:-${UUID_PATTERN}-json)?|mybob-[a-z0-9-]+-${UUID_PATTERN})$`,
+  'i',
+);
+
+/** Default name when importing a JSON file: prefer a human title over generated identifiers. */
 export function importDefaultName(filename: string, fallback: string): string {
   const stem = filename
     .trim()
     .replace(/\.json$/i, '')
     .trim();
-  const uuid = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
-  const generated = new RegExp('^' + uuid + '(?:-' + uuid + '-json)?$', 'i').test(stem);
-  return ((generated && fallback.trim()) || stem || fallback).slice(0, 120);
+  const embedded = fallback.trim();
+  const stemGenerated = GENERATED_IMPORT_NAME.test(stem);
+  const embeddedGenerated = GENERATED_IMPORT_NAME.test(embedded);
+  if (stem && !stemGenerated) return stem.slice(0, 120);
+  if (embedded && !embeddedGenerated) return embedded.slice(0, 120);
+  if (embeddedGenerated || (stemGenerated && embedded === '' && /^mybob-/i.test(stem)))
+    return 'Maison importée';
+  return (stem || embedded).slice(0, 120);
 }
 
 /** Asks for a project's name, starting from `current`; undefined when cancelled or left empty. */
