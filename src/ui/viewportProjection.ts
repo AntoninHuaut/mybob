@@ -3,7 +3,13 @@ import { bounds, floorElevationAt, polygonArea } from '../model/geometry';
 import type { HouseViewer, FrameInfo } from '../scene/viewer';
 import { stairMarker } from '../scene/planOpenings';
 import { number } from './format';
-import { labelRoom, layoutLabels, type LabelBox, type LabelRect } from './labelLayout';
+import {
+  rectanglesOverlap,
+  labelRoom,
+  layoutLabels,
+  type LabelBox,
+  type LabelRect,
+} from './labelLayout';
 import type { MeasureBar } from './measureBar';
 import { setAttribute, setHidden, setText } from './domWrites';
 import { computeScaleBar } from './scaleBar';
@@ -131,7 +137,7 @@ export class ViewportProjection {
       const project: Project =
         viewer.projector?.() ?? ((point, height) => viewer.project(point, height));
       const stairMarks = this.placeStairMarks(viewer, project);
-      const planLabels: {
+      const projectedLabels: {
         id: string;
         label: HTMLElement;
         x: number;
@@ -153,22 +159,23 @@ export class ViewportProjection {
           label.style.left = `${p.x}px`;
           label.style.top = `${p.y}px`;
           label.style.setProperty('--label-scale', '1');
-          if (viewer.mode === 'plan' && !label.hidden) {
+          label.classList.remove('name-only');
+          if ((viewer.mode === 'plan' || viewer.mode === 'overview') && !label.hidden) {
             // The layout may nudge the label, never out of its own room on screen. A label
             // anchored outside its polygon on purpose is not confined.
-            planLabels.push({
+            projectedLabels.push({
               id: room.id,
               label,
               x: p.x,
               y: p.y,
-              room: labelRoom(room, p, project),
+              room: viewer.mode === 'plan' ? labelRoom(room, p, project) : undefined,
             });
           }
         }
       }
       // Sizes are read only once every label is written: one layout for the whole
       // frame, where a read after each write forced one layout per room.
-      const labelBoxes: LabelBox[] = planLabels.map(({ id, label, x, y, room }) => ({
+      const labelBoxes: LabelBox[] = projectedLabels.map(({ id, label, x, y, room }) => ({
         id,
         x,
         y,
@@ -177,10 +184,11 @@ export class ViewportProjection {
         height: label.offsetHeight,
         priority: selectedRoomId === id ? 10 : 0,
       }));
-      if (viewer.mode === 'plan' && labelBoxes.length) {
+      if (labelBoxes.length) {
         const viewport = this.viewport;
         const origin = viewport.getBoundingClientRect();
-        const obstacles = this.getFurnitureObstacles(project);
+        const obstacles: LabelRect[] =
+          viewer.mode === 'plan' ? this.getFurnitureObstacles(project) : [];
         for (const mark of stairMarks) {
           const { offsetWidth: width, offsetHeight: height } = mark.element;
           obstacles.push({ x: mark.x - width / 2, y: mark.y - height / 2, width, height });
@@ -191,6 +199,7 @@ export class ViewportProjection {
           '.view-controls',
           '.floating-tools',
           '.mini-card',
+          '#start-card',
           '.bottom-controls',
           '.solar-timeline',
           '#furniture-context-toolbar',
@@ -232,16 +241,52 @@ export class ViewportProjection {
             height: rect.height,
           });
         }
-        for (const placed of layoutLabels(labelBoxes, obstacles, {
-          width: viewport.clientWidth,
-          height: viewport.clientHeight,
-        })) {
-          const label = this.roomLabelElement(placed.id)!;
-          setHidden(label, !placed.visible);
-          label.style.left = `${placed.x}px`;
-          label.style.top = `${placed.y}px`;
-          label.style.setProperty('--label-scale', String(placed.scale));
-        }
+        if (viewer.mode === 'overview') {
+          const candidates = labelBoxes
+            .map((box) => {
+              const label = this.roomLabelElement(box.id)!;
+              const area = label.querySelector('small');
+              return {
+                box,
+                label,
+                compactWidth: box.width,
+                compactHeight: box.height - (area?.offsetHeight ?? 0),
+              };
+            })
+            .sort(
+              (a, b) =>
+                (b.box.priority ?? 0) - (a.box.priority ?? 0) || a.box.id.localeCompare(b.box.id),
+            );
+          for (const { box, label, compactWidth, compactHeight } of candidates) {
+            const fits = (width: number, height: number) => {
+              const rect = { x: box.x - width / 2, y: box.y - height / 2, width, height };
+              if (
+                rect.x < 0 ||
+                rect.y < 0 ||
+                rect.x + width > viewport.clientWidth ||
+                rect.y + height > viewport.clientHeight ||
+                obstacles.some((o) => rectanglesOverlap(rect, o))
+              )
+                return false;
+              obstacles.push(rect);
+              return true;
+            };
+            if (!fits(box.width, box.height)) {
+              if (fits(compactWidth, compactHeight)) label.classList.add('name-only');
+              else setHidden(label, true);
+            }
+          }
+        } else
+          for (const placed of layoutLabels(labelBoxes, obstacles, {
+            width: viewport.clientWidth,
+            height: viewport.clientHeight,
+          })) {
+            const label = this.roomLabelElement(placed.id)!;
+            setHidden(label, !placed.visible);
+            label.style.left = `${placed.x}px`;
+            label.style.top = `${placed.y}px`;
+            label.style.setProperty('--label-scale', String(placed.scale));
+          }
       }
       const scaleBar = this.viewport.querySelector<HTMLElement>('#plan-scale-bar');
       if (scaleBar) {

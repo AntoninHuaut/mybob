@@ -247,3 +247,15 @@ test('plan scale bar appears in Plan with zoom-aware metric label and hides in o
   projection.update(view, frame, preferences);
   assert.equal(el('#plan-scale-bar').hidden, true);
 });
+
+test('overview keeps the selected label when anchors coincide', () => {
+  const { projection, view, el } = setup();
+  Object.assign(view, {
+    mode: 'overview',
+    level: { ...level, rooms: [level.rooms[0], { ...level.rooms[0], id: 'other', planArea: 8 }] },
+  });
+  el('#scene-labels').insertAdjacentHTML('beforeend', '<button data-label="other"></button>');
+  projection.update(view, frame, { ...preferences, selectedRoomId: 'small' });
+  assert.equal(el('[data-label="small"]').hidden, false);
+  assert.equal(el('[data-label="other"]').hidden, true);
+});

@@ -659,3 +659,7 @@ kbd {
 .layout-status.unsaved::before {
   background: var(--coral);
 }
+
+.scene-label.name-only > small {
+  display: none;
+}
