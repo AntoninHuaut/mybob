@@ -1930,6 +1930,7 @@ export class HouseViewer {
    */
   setQuality(quality: Quality, starts: Record<string, QualityStart>, seed?: QualityStart) {
     this.quality.setQuality(quality, starts, seed);
+    this.setArchitecturalMode(quality === 'high');
   }
 
   /** Display refresh rate read while the view was still, for the diagnostic. */
