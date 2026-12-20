@@ -2,13 +2,15 @@ import { escapeHtml } from './format';
 import { dialogActionsClass, dialogControlClass, dialogFieldLabelClass } from './dialogLayout';
 import { modalDialog } from './modalDialog';
 
-/** Default name when importing a JSON file: its filename stem, or `fallback` when blank. */
+/** Default name when importing a JSON file: prefer the embedded title over transport-generated identifiers. */
 export function importDefaultName(filename: string, fallback: string): string {
   const stem = filename
     .trim()
     .replace(/\.json$/i, '')
     .trim();
-  return (stem || fallback).slice(0, 120);
+  const uuid = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
+  const generated = new RegExp('^' + uuid + '(?:-' + uuid + '-json)?$', 'i').test(stem);
+  return ((generated && fallback.trim()) || stem || fallback).slice(0, 120);
 }
 
 /** Asks for a project's name, starting from `current`; undefined when cancelled or left empty. */
