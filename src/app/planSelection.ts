@@ -46,8 +46,9 @@ import { centimetresLabel, escapeHtml } from '../ui/format';
 import { planToolForKey, type PlanTool } from '../ui/planHint';
 import { PlanInspector } from '../ui/planInspector';
 import { closeDialog, el, openDialog } from './dom';
-import { endDrag, holdDragPreview, moveDrag, renderDrag, startDrag } from './planDrag';
+import { endDrag, holdDragPreview, moveDrag, renderDrag, showDrag, startDrag } from './planDrag';
 import {
+  clearPlanNotice,
   editableProject,
   planEditBarOpen,
   planNotice,
@@ -421,12 +422,24 @@ function removeSelection() {
 // A click is a left press released within CLICK_PIXELS, not Babylon's tap (see ARCHITECTURE).
 export function selectionPointer(type: PlanPointerKind, at: Point2, event: PointerEvent) {
   const tolerance = PICK_PIXELS * app.viewer.planMetresPerPixel();
+  if (type === 'down') clearPlanNotice();
   if (type === 'down') pressed = event.button === 0 ? [event.clientX, event.clientY] : undefined;
   if (type === 'up') {
     const from = pressed;
     pressed = undefined;
     const release = holdDragPreview(renderPlanSelection);
-    const apply = endDrag();
+    const result = endDrag();
+    if (event.type === 'pointercancel') {
+      release();
+      syncPlanSelection();
+      return true;
+    }
+    if (result?.error) {
+      planNotice(result.error, 'error');
+      syncPlanSelection();
+      return true;
+    }
+    const apply = result?.apply;
     if (apply) {
       try {
         edit(apply);
@@ -572,8 +585,7 @@ export function renderPlanSelection() {
   if (!svg) return;
   const dragged = renderDrag();
   if (dragged !== undefined) {
-    svg.innerHTML = dragged;
-    svg.removeAttribute('hidden');
+    showDrag(svg, dragged);
     return;
   }
   delete svg.dataset.dragState;

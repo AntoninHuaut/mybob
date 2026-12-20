@@ -164,8 +164,7 @@ export function moveDrag(at: Point2, event: PointerEvent, tolerance: number) {
   }
   const svg = document.querySelector<SVGSVGElement>('#plan-selection');
   if (svg) {
-    svg.innerHTML = dragSvg();
-    svg.removeAttribute('hidden');
+    showDrag(svg, dragSvg());
     svg.dataset.dragState = preview.level ? 'valid' : 'invalid';
     svg.dataset.previewLatencyMs = (performance.now() - event.timeStamp).toFixed(1);
   }
@@ -186,9 +185,9 @@ export function holdDragPreview(redraw: () => void): () => void {
 }
 
 /** Ends the drag: the edit of the last preview, if it was valid, is the one to save. */
-export function endDrag(): ((level: Level) => Level) | undefined {
+export function endDrag(): Pick<Preview, 'apply' | 'error'> | undefined {
   if (!drag) return;
-  const result = preview?.apply;
+  const result = preview;
   drag = undefined;
   preview = undefined;
   releaseCamera?.();
@@ -281,6 +280,17 @@ function dragSvg() {
     html += `<text id="plan-drag-message" class="plan-drag-message${valid ? ' warning' : ''}" x="${(q.x + 14).toFixed(1)}" y="${(q.y - 14).toFixed(1)}">${escapeHtml(message)}</text>`;
   }
   return html;
+}
+
+export function showDrag(svg: SVGSVGElement, markup: string) {
+  svg.innerHTML = markup;
+  svg.removeAttribute('hidden');
+  const message = svg.querySelector<SVGTextElement>('#plan-drag-message');
+  if (!message) return;
+  const box = message.getBBox();
+  const dx = Math.max(8 - box.x, Math.min(0, svg.clientWidth - 8 - box.x - box.width));
+  const dy = Math.max(8 - box.y, Math.min(0, svg.clientHeight - 8 - box.y - box.height));
+  if (dx || dy) message.setAttribute('transform', `translate(${dx} ${dy})`);
 }
 
 /** What the overlay shows instead of the selection: the drag, or the one just released. */

@@ -193,7 +193,7 @@ export class HouseViewer {
     scene: () => this.scene,
     level: () => this.level,
     markerMaterial: () => this.house.highlights.values().next().value?.material ?? null,
-    changed: (measurement) => this.onMeasure?.(measurement),
+    changed: (measurement) => this.onMeasure?.(measurement, this.measureTool?.hasPinned ?? false),
   });
   get measurement(): Measurement | undefined {
     return this.measureTool?.measurement;
@@ -207,7 +207,7 @@ export class HouseViewer {
    */
   onRendered?: (frame: FrameInfo) => void;
   private lastFrame?: FrameInfo;
-  onMeasure?: (measurement?: Measurement) => void;
+  onMeasure?: (measurement: Measurement | undefined, hasPinned: boolean) => void;
   /**
    * A Plan tool (wall drawing) offered moves and clicks in plan coordinates; returns whether it
    * took them, so that room selection does not also run.

@@ -6,6 +6,58 @@ import type { Point2 } from '../../../model/types';
 import { polygonSignedArea } from '../../../model/geometry';
 import type { PieceBuilder } from '../geometryContext';
 
+/** Six 4×4 grids projected onto a rounded box, with matching normals across face boundaries. */
+function seatData(w: number, h: number, d: number) {
+  const half = [w / 2, h / 2, d / 2];
+  const radius = Math.min(0.025, 0.18 * h, w / 4, d / 4);
+  const crown = Math.min(0.006, h * 0.05);
+  const positions: number[] = [],
+    normals: number[] = [],
+    uvs: number[] = [],
+    indices: number[] = [];
+  const grids = half.map((r) => [-r, -r + radius, 0, r - radius, r]);
+  for (let axis = 0; axis < 3; axis++)
+    for (const side of [-1, 1]) {
+      const u = (axis + 1) % 3,
+        v = (axis + 2) % 3;
+      const start = positions.length / 3;
+      for (let j = 0; j < 5; j++)
+        for (let i = 0; i < 5; i++) {
+          const p = [0, 0, 0];
+          p[axis] = side * half[axis];
+          p[u] = grids[u][i];
+          p[v] = grids[v][j];
+          const core = p.map((value, k) =>
+            Math.max(-half[k] + radius, Math.min(half[k] - radius, value)),
+          );
+          const delta = p.map((value, k) => value - core[k]);
+          const length = Math.hypot(...delta);
+          const n = delta.map((value) => value / length);
+          const point = core.map((value, k) => value + radius * n[k]);
+          const t = point[0] / half[0];
+          const weight = point[1] / h + 0.5;
+          point[1] -= crown * t * t * weight;
+          n[0] += (2 * crown * t * weight * n[1]) / half[0];
+          n[1] /= 1 - (crown * t * t) / h;
+          const magnitude = Math.hypot(...n);
+          positions.push(...point);
+          normals.push(...n.map((value) => value / magnitude));
+          uvs.push(point[u], point[v]);
+          if (i && j) {
+            const a = start + j * 5 + i;
+            if (side > 0) indices.push(a - 6, a - 1, a, a - 6, a, a - 5);
+            else indices.push(a - 6, a - 5, a, a - 6, a, a - 1);
+          }
+        }
+    }
+  const data = new VertexData();
+  data.positions = positions;
+  data.normals = normals;
+  data.uvs = uvs;
+  data.indices = indices;
+  return data;
+}
+
 export const sofa: PieceBuilder = (c) => {
   const { item, scene, root, w, d, h, roles, box, legs } = c;
   if (item.kind === 'sofa' && item.params) {
@@ -255,11 +307,12 @@ export const sofa: PieceBuilder = (c) => {
   } else {
     legs(h * 0.12);
     box(w, h * 0.28, d, 0, h * 0.26, 0);
-    box(w * 0.84, h * 0.16, d * 0.77, 0, h * 0.48, d * 0.06, roles.soft);
+    const seat = box(w * 0.84, h * 0.16, d * 0.77, 0, h * 0.48, d * 0.06, roles.soft);
+    seatData(w * 0.84, h * 0.16, d * 0.77).applyToMesh(seat);
     box(w, h * 0.6, d * 0.18, 0, h * 0.7, -d * 0.41);
     for (const side of [-1, 1])
       box(w * 0.08, h * 0.37, d * 0.83, side * w * 0.46, h * 0.585, d * 0.085);
     // A discreet seam makes the seating direction legible from above.
-    box(w * 0.012, h * 0.004, d * 0.7, 0, h * 0.563, d * 0.07);
+    box(w * 0.012, 0.005, d * 0.7, 0, h * 0.56 - 0.0015, d * 0.06);
   }
 };

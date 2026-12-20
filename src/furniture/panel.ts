@@ -3,6 +3,7 @@ import type { Level, Point2, Room } from '../model/types';
 import { escapeHtml as esc } from '../ui/format';
 import { icon } from '../ui/icons';
 import { captureFocus, quote, restoreFocus } from '../ui/focusKeeper';
+import { updateFootprint, updateSamples } from './formPreview';
 import { measurementsFromForm } from './measurements';
 import { groupMembers } from './groups';
 import { surfaceField, surfaceFromForm } from './surfaceField';
@@ -123,7 +124,7 @@ function kindOptions(selected: FurnitureItem['kind']) {
 function dimensionsFields(item: FurnitureItem) {
   const minCm = minFurnitureDimension(item.kind) * 100;
   const depth = depthField(item.kind);
-  return `<details class="furniture-dimensions mt-2.5" data-dimensions open><summary class="min-h-9 cursor-pointer px-0 py-2 text-[13px]" hidden>Dimensions exactes (facultatif)</summary><div class="furniture-field-grid"><label class="furniture-field">Largeur <span>cm</span><input name="width" class="input" type="number" min="${minCm}" max="2000" step="0.1" value="${cm(item.width)}" required${disabled(item.locked)}></label><label class="furniture-field"><span data-depth-label>${depth.label}</span><span>cm</span><input name="depth" class="input" type="number" min="${minCm}" max="2000" step="0.1" value="${cm(depth.value?.(item) ?? item.depth)}" required${disabled(item.locked)}></label><label class="furniture-field">Hauteur <span>cm</span><input name="height" class="input" type="number" min="${minCm}" max="1000" step="0.1" value="${cm(item.height)}" required${disabled(item.locked)}></label></div></details>`;
+  return `<div data-footprint class="mx-auto w-fit text-[var(--green)]" hidden></div><details class="furniture-dimensions mt-2.5" data-dimensions open><summary class="min-h-9 cursor-pointer px-0 py-2 text-[13px]" hidden>Dimensions exactes (facultatif)</summary><div class="furniture-field-grid"><label class="furniture-field">Largeur <span>cm</span><input name="width" class="input" type="number" min="${minCm}" max="2000" step="0.1" value="${cm(item.width)}" required${disabled(item.locked)}></label><label class="furniture-field"><span data-depth-label>${depth.label}</span><span>cm</span><input name="depth" class="input" type="number" min="${minCm}" max="2000" step="0.1" value="${cm(depth.value?.(item) ?? item.depth)}" required${disabled(item.locked)}></label><label class="furniture-field">Hauteur <span>cm</span><input name="height" class="input" type="number" min="${minCm}" max="1000" step="0.1" value="${cm(item.height)}" required${disabled(item.locked)}></label></div></details>`;
 }
 
 export interface PanelCheckRow {
@@ -419,6 +420,8 @@ export class FurniturePanel {
       const form = this.editDialog.querySelector<HTMLFormElement>('form')!;
       initializeCategoryFields(form, item);
       syncCategoryFields(form, item.kind, true);
+      updateFootprint(form, item.kind, item);
+      updateSamples(form);
     }
     this.setEditStatus(message);
     if (focused && !restoreFocus(this.editDialog, focused)) this.focusDimensions();
@@ -655,12 +658,18 @@ export class FurniturePanel {
     const kind = this.formKind(form);
     categoryInput(form, kind, (event.target as HTMLInputElement).name);
     syncCategoryFields(form, kind);
+    if ((event.target as HTMLInputElement).type === 'color') updateSamples(form);
+    if ((event.target as HTMLInputElement).type === 'number') updateFootprint(form, kind);
   };
 
   private change = (event: Event) => {
     const input = event.target as HTMLInputElement;
     const form = input.closest<HTMLFormElement>('form');
-    if (form) categoryChange(form, input);
+    if (form) {
+      categoryChange(form, input);
+      updateFootprint(form, this.formKind(form), this.draft?.selected);
+      updateSamples(form);
+    }
     if (input.name === 'sectionId' && form) syncNewSectionField(form);
     if (input.name === 'locked' && this.editDialog.contains(input)) {
       const item = this.draft?.selected;
@@ -799,7 +808,10 @@ export class FurniturePanel {
       (control) =>
         (control as HTMLInputElement).willValidate && !(control as HTMLInputElement).validity.valid,
     );
-    if (first === field) field.focus();
+    if (first === field) {
+      field.focus();
+      field.scrollIntoView?.({ block: 'center' });
+    }
   };
 
   private submitDetails = (event: Event) => {
@@ -823,9 +835,11 @@ export class FurniturePanel {
         : '';
     this.dialog.innerHTML = `<div class="furniture-dialog-heading"><h2 id="furniture-add-title">Ajouter un meuble</h2><button type="button" class="btn icon-button" data-variant="ghost" data-size="icon-sm" data-add-close aria-label="Fermer">${icon('close', 20)}</button></div><p>Renseignez ses dimensions réelles.${!rooms.length && preferredName ? ` Placement dans : <strong>${esc(preferredName)}</strong>.` : ''} Vous pourrez ensuite le déplacer dans la maison.</p>
       <form id="furniture-add-form">${roomPicker}<div class="furniture-field-grid two"><label class="furniture-field">Type de meuble<select name="kind" class="select">${kindOptions(initial.kind)}</select></label><label class="furniture-field">Nom<input name="name" class="input" value="${esc(initial.name)}" data-preset-name="${esc(initial.name)}" maxlength="100" required></label></div>${sectionField(sections, defaultSectionId)}${categorySizeFields(initial)}${dimensionsFields(initial)}<label class="furniture-field">Hauteur de pose au-dessus du sol <span>cm</span><input name="elevation" class="input" type="number" min="0" max="2000" step="0.1" value="${cm(initial.elevation ?? 0)}"></label>${categoryFields(initial)}<p class="furniture-form-note">Les valeurs proposées sont des exemples. Remplacez-les par les mesures du meuble, poignées et accoudoirs compris.</p><label class="furniture-field furniture-tone-field">Teinte du volume<input name="color" type="color" value="${initial.color}"><span>Une teinte de repérage pour le volume simplifié.</span></label>${surfaceField('surface', 'Matière')}
-      <div class="furniture-add-status" role="status"></div><div class="furniture-dialog-footer"><button type="button" class="btn furniture-cancel" data-variant="outline" data-add-close>Annuler</button><button type="submit" class="btn primary-button">Ajouter dans la maison ${icon('arrow', 17)}</button></div></form>`;
+      <div class="furniture-add-status mt-3 text-sm text-[var(--danger)] empty:hidden" role="status"></div><div class="furniture-dialog-footer sticky bottom-0 z-[4] mt-4 flex flex-wrap items-center justify-end gap-2 border-t border-[var(--line)] bg-[var(--surface)] pt-3 pb-2 [box-shadow:0_-8px_10px_var(--surface)]"><button type="button" class="btn furniture-cancel" data-variant="outline" data-add-close>Annuler</button><button type="submit" class="btn primary-button">Ajouter dans la maison ${icon('arrow', 17)}</button></div></form>`;
     const form = this.dialog.querySelector<HTMLFormElement>('form')!;
     syncCategoryFields(form, initial.kind, true);
+    updateFootprint(form, initial.kind);
+    updateSamples(form);
     this.dialog.showModal();
     this.adapter.onDialogState?.(true);
   }
@@ -861,6 +875,8 @@ export class FurniturePanel {
       syncCategoryFields(form, preset.kind, true);
     }
     if (input.name === 'sectionId') syncNewSectionField(form);
+    updateFootprint(form, this.formKind(form));
+    updateSamples(form);
   };
 
   private submitAdd = (event: Event) => {

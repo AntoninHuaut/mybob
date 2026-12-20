@@ -244,6 +244,10 @@ test('design two rooms in Plan, then walk through their door in Visite', async (
     'L’ouverture chevauche une autre ouverture.',
   );
   await page.mouse.up();
+  await expect(page.locator('#plan-hint')).toContainText(
+    'L’ouverture chevauche une autre ouverture.',
+  );
+  await expect(page.locator('#plan-hint')).toHaveAttribute('role', 'alert');
   expect(await exportedLevel(page)).toEqual(windowed);
 
   await page.reload();
