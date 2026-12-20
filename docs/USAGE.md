@@ -36,6 +36,7 @@ application. The code names behind them are listed in [CONTEXT](CONTEXT.md#vocab
 
 ## Areas
 
+- In open Vue 3D, the selected room takes priority. Crowded labels drop their area, then hide until space is available.
 - A room shows one figure in the room list, on the plan labels and in the PNG export: its floor area, or, on a level with sloping ceilings, its habitable area (ceiling at least 1.80 m high). Garages and storage rooms always show their floor.
 - The room card and the Plan panel list **Surface habitable** on a flat level. On a level with sloping ceilings they list three lines that add up: **Surface habitable (≥ 1,80 m)**, **Sous 1,80 m** and **Surface au sol**. A garage or a storage room lists its **Surface au sol** only.
 - With no room selected, the card totals the level's habitable and floor areas (**m² habitables**, **m² au sol**), and, in a house with several levels, the whole house's (**Toute la maison**). A flat level adds the stated areas where there are some; on a level with sloping ceilings both totals are measured on the drawing. Garages and storage rooms count in the floor totals only.
