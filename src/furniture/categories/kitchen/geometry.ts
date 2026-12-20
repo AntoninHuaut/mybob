@@ -3,6 +3,32 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { dressingBounds, dressingPlacements } from '../../model';
 import type { PieceBuilder } from '../geometryContext';
 
+/** Slots arrive in run order. Absorb short margins into the neighbouring appliance front. */
+export function baseFrontEdges(
+  start: number,
+  end: number,
+  slots: readonly { offset: number; width: number }[],
+) {
+  const edges = [start];
+  let cursor = start;
+  function free(to: number) {
+    const length = to - cursor;
+    if (length < 0.255) return;
+    const count = Math.max(1, Math.round(length / 0.6));
+    for (let i = 1; i < count; i++) edges.push(cursor + (length * i) / count);
+    edges.push(to);
+  }
+  for (const { offset, width } of slots) {
+    if (offset < cursor || offset + width > end) continue;
+    free(offset);
+    cursor = offset + width;
+    if (cursor - edges[edges.length - 1] >= 0.255) edges.push(cursor);
+  }
+  free(end);
+  if (edges.length > 1 && end - edges[edges.length - 1] < 0.255) edges.pop();
+  edges.push(end);
+  return edges;
+}
 export const kitchen: PieceBuilder = (c) => {
   const { item, scene, root, w, d, h, roles, box, material } = c;
   if (item.kind !== 'kitchen') {
@@ -90,20 +116,13 @@ export const kitchen: PieceBuilder = (c) => {
       }
       part(start, length, bottom, height, depth - thickness);
       const end = start + length;
-      const edges = [start];
-      if (base) {
-        for (const slot of slots) {
-          if (slot.kind !== 'sink' || slot.offset < start || slot.offset + slot.width > end)
-            continue;
-          for (const edge of [slot.offset, slot.offset + slot.width]) {
-            if (edge > start && edge < end) edges.push(edge);
-          }
-        }
-      }
-      edges.push(end);
-      // A sliver beside the sink cannot carry a separate front.
-      if (edges.some((edge, i) => i > 0 && edge - edges[i - 1] < 0.02))
-        edges.splice(1, edges.length - 2);
+      const edges = base
+        ? baseFrontEdges(
+            start,
+            end,
+            slots.filter((s) => s.kind === 'sink' || s.kind === 'hob'),
+          )
+        : [start, end];
       for (let i = 1; i < edges.length; i++) {
         const left = edges[i - 1] + (i === 1 ? reveal : reveal / 2);
         const right = edges[i] - (i === edges.length - 1 ? reveal : reveal / 2);
