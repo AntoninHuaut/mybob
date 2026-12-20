@@ -252,9 +252,22 @@ test('the hedge reads as foliage: varied greens, and leaf detail neutral on aver
   assert.equal(green, texels, 'every texel stays green');
   // A detail map must not shift the hedge's mean colour, only modulate it.
   let sum = 0;
-  for (let i = 0; i < detail.size * detail.size; i++) sum += detail.data[i * 4];
+  let sharpEdges = 0;
+  for (let y = 0; y < detail.size; y++) {
+    for (let x = 0; x < detail.size; x++) {
+      const i = y * detail.size + x;
+      const v = detail.data[i * 4];
+      sum += v;
+      const right = detail.data[(y * detail.size + ((x + 1) % detail.size)) * 4];
+      if (Math.abs(v - right) >= 24) sharpEdges++;
+    }
+  }
   const mean = sum / (detail.size * detail.size);
   assert.ok(Math.abs(mean - 128) < 12, `detail mean ${mean}`);
+  assert.ok(
+    sharpEdges > detail.size * 6,
+    `expected crisp overlapping leaf edges, got ${sharpEdges}`,
+  );
 });
 
 test('the furniture wood grain runs straight along U instead of curling into rings', () => {
