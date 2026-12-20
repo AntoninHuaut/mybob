@@ -430,7 +430,7 @@ test('elevated furniture omits floor contact shadows and toggles cleanly with el
         panels: ['right' as const],
         floorFinish: { color: '#e2dccf', length: 0.05, width: 0.05, surface: 'mineral' as const },
       },
-    };
+    } as FurnitureItem;
     layer.setItems([shower]);
     assert.equal(scene.getMeshByName('furniture-contact:flush-shower'), null);
     const showerFloor = scene.getMeshByName('furniture:flush-shower:shower-floor');
