@@ -341,6 +341,19 @@ test('an upholstered sofa stands on a plinth instead of wooden legs', () => {
   // Plain: fabric, cushions and wooden legs; upholstered: fabric and cushions only.
   assert.equal(finishes(plain), 3);
   assert.equal(finishes(upholstered), 2);
+  for (const shape of ['chaise', 'corner'] as const)
+    for (const side of ['left', 'right'] as const) {
+      const item = chaise({ ...upholsteredChaise, shape, side });
+      layer.setItems([item]);
+      const normals = scene.meshes
+        .filter((m) => m.metadata?.id === item.id)
+        .flatMap((m) => Array.from(m.getVerticesData('normal') ?? []));
+      assert.ok(normals.length > 0 && normals.every(Number.isFinite));
+      assert.ok(
+        normals.filter((n) => Math.abs(n) > 0.4 && Math.abs(n) < 0.9).length > 100,
+        'cushion edges carry intermediate normals',
+      );
+    }
   layer.dispose();
   scene.dispose();
   engine.dispose();

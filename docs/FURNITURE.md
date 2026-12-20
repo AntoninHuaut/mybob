@@ -79,7 +79,7 @@ ZQSD / WASD moves the 3D or Plan view in screen directions, at a speed adapted t
 
 A single click selects and offers the quick rotations. A double click in the scene opens an edit popup, as when adding. No edit form stays in the side panel. The Modifier button gives the same access from the keyboard. The panel no longer rebuilds on a configuration click, on Passage et ouverture, or when it loses focus: inputs and panes stay stable.
 
-Straight seats have rounded edge bands and a shallow crown within the existing occupied volume. Sofa depths are entered from the back: depth of the main body, then total depth on the extended side. No subtraction is asked. The local diagram shows these two lengths and the return width. L-shaped seats and bases use continuous volumes, with no hole at the junction.
+Straight seats and upholstered return seats and backs have rounded edge bands and a shallow crown within the existing occupied volume. Sofa depths are entered from the back: depth of the main body, then total depth on the extended side. No subtraction is asked. The local diagram shows these two lengths and the return width. L-shaped seats and bases use continuous volumes, with no hole at the junction.
 
 The add and edit forms show a proportional footprint for sofas, tables and ottomans. The arrow marks the front. During incomplete numeric input the last valid outline stays visible. Material samples use the draft tint and local wood or stone albedo under fixed light. The gloss stripe is illustrative. Neither preview changes the arrangement.
 
