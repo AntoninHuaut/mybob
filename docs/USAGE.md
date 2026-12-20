@@ -7,7 +7,7 @@ application. The code names behind them are listed in [CONTEXT](CONTEXT.md#vocab
 
 - **Premiers pas**: on first launch, a card offers to orbit around the house, open the plan or enter the walk. It blocks nothing, stays until closed and remains reachable from the sidebar.
 - **Nouvelle maison** creates an empty local house and opens it in Plan with the **Murs** tool on, closing the « Premiers pas » card.
-- Projects can be exported (from the header's options menu) and imported as JSON. **Importer** asks for the project's name, filled in from the file; the copy, pencil and bin buttons above the project list duplicate any project (including demonstrations) into a local editable copy, rename or delete an imported project. Editing a demonstration’s plan or exterior asks for the copy name in the same confirmation and opens the editor after the copy is saved. Imported projects are kept in the browser's local storage, on this computer (quota shown beside _Mon projet_). Export the files to back them up or transfer them.
+- Projects can be exported (from the header's options menu) and imported as JSON. **Importer** asks for the project's name, using the embedded title for UUID-based transfer filenames and otherwise the filename stem; the copy, pencil and bin buttons above the project list duplicate any project (including demonstrations) into a local editable copy, rename or delete an imported project. Editing a demonstration’s plan or exterior asks for the copy name in the same confirmation and opens the editor after the copy is saved. Imported projects are kept in the browser's local storage, on this computer (quota shown beside _Mon projet_). Export the files to back them up or transfer them.
 
 ## Moving around
 
@@ -36,6 +36,7 @@ application. The code names behind them are listed in [CONTEXT](CONTEXT.md#vocab
 
 ## Areas
 
+- In open Vue 3D, the selected room takes priority. Crowded labels drop their area, then hide until space is available.
 - A room shows one figure in the room list, on the plan labels and in the PNG export: its floor area, or, on a level with sloping ceilings, its habitable area (ceiling at least 1.80 m high). Garages and storage rooms always show their floor.
 - The room card and the Plan panel list **Surface habitable** on a flat level. On a level with sloping ceilings they list three lines that add up: **Surface habitable (≥ 1,80 m)**, **Sous 1,80 m** and **Surface au sol**. A garage or a storage room lists its **Surface au sol** only.
 - With no room selected, the card totals the level's habitable and floor areas (**m² habitables**, **m² au sol**), and, in a house with several levels, the whole house's (**Toute la maison**). A flat level adds the stated areas where there are some; on a level with sloping ceilings both totals are measured on the drawing. Garages and storage rooms count in the floor totals only.

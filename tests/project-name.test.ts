@@ -50,3 +50,12 @@ test('importDefaultName derives the project name from the JSON filename stem', (
   assert.equal(importDefaultName('plan-v2.JSON', 'Projet'), 'plan-v2');
   assert.equal(importDefaultName('  .json ', 'Projet'), 'Projet');
 });
+
+test('transport identifiers yield to a meaningful embedded title', () => {
+  const uuid = '00000000-0000-4000-8000-000000000001';
+  for (const stem of [uuid, uuid + '-' + uuid + '-json']) {
+    assert.equal(importDefaultName(stem + '.JSON', ' Atelier '), 'Atelier');
+    assert.equal(importDefaultName(stem + '.json', '  '), stem);
+  }
+  assert.equal(importDefaultName('maison-' + uuid + '.json', 'Atelier'), 'maison-' + uuid);
+});

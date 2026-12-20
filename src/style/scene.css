@@ -669,3 +669,6 @@ kbd {
 .viewport.walking:has(#software-render[hidden]) #resume-walk {
   bottom: 12px;
 }
+.scene-label.name-only > small {
+  display: none;
+}
