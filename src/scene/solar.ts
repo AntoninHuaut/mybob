@@ -191,3 +191,8 @@ export function localDateTimeToInstant(
     );
   return new Date(disambiguation === 'later' ? candidates[candidates.length - 1] : candidates[0]);
 }
+
+export function twilight(altitudeDeg: number) {
+  const t = Math.max(0, Math.min(1, (altitudeDeg + 6) / 12));
+  return t * t * (3 - 2 * t);
+}

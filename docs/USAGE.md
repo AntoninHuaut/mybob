@@ -59,7 +59,7 @@ application. The code names behind them are listed in [CONTEXT](CONTEXT.md#vocab
 
 ## Sun and images
 
-- **Soleil**: after locating, the panel in the scene offers a time slider, Été/Hiver and approximate sunrise/sunset, without moving the camera. « Animer la journée » plays the day's sunlight in 12 seconds; any manual action stops it.
+- **Soleil**: manual latitude and longitude must be entered together. The sky, reflections and ambient light fade gradually between −6° and +6° solar altitude. After locating, the panel in the scene offers a time slider, Été/Hiver and approximate sunrise/sunset, without moving the camera. « Animer la journée » plays the day's sunlight in 12 seconds; any manual action stops it.
 - **Image**: download a PNG of Plan or 3D without panels, with optional names/areas and dimensions; transparent background and project title block as options.
 
 ## Devices and browsers
