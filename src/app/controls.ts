@@ -92,20 +92,22 @@ function openImageExport() {
     `<h2>Garder cette vue</h2><p>Image PNG de la caméra actuelle, sans les panneaux de l’interface. Le fichier est généré sur cet ordinateur.</p><div class="image-export-options my-3 grid gap-2 min-[600px]:grid-cols-2"><label class="flex items-center gap-2 text-[14px]"><input id="image-labels" class="input" type="checkbox" ${display.labels && allowRoomOverlays ? 'checked' : ''} ${allowRoomOverlays ? '' : 'disabled'}> Noms et surfaces des pièces</label><label class="flex items-center gap-2 text-[14px]"><input id="image-dimensions" class="input" type="checkbox" ${display.dimensions && allowDimensions ? 'checked' : ''} ${allowDimensions ? '' : 'disabled'}> Dimensions extérieures</label><label class="flex items-center gap-2 text-[14px]"><input id="image-transparent" class="input" type="checkbox"> Fond transparent</label><label class="flex items-center gap-2 text-[14px]"><input id="image-header" class="input" type="checkbox" checked> Cartouche projet</label>${viewer.mode === 'walk' && !viewer.immersiveActive ? '<label class="flex items-center gap-2"><input id="image-level" type="checkbox"> Verticales droites</label><div id="image-preview" class="col-span-full empty:hidden"></div>' : ''}</div><p id="image-export-status" role="status"></p><div class="sticky bottom-0 bg-[var(--surface)] py-1"><button id="download-scene-image" class="btn primary-button">Télécharger le PNG</button></div>`,
   );
   const levelPhoto = document.querySelector<HTMLInputElement>('#image-level');
-  levelPhoto?.addEventListener('change', () => {
+  const background = el<HTMLInputElement>('#image-transparent');
+  const refreshPreview = () => {
+    if (!levelPhoto) return;
     const preview = el('#image-preview');
     preview.replaceChildren();
     const status = el('#image-export-status');
     status.textContent = '';
     if (!levelPhoto.checked) return;
     try {
-      const canvas = viewer.captureCanvas(
-        false,
-        !el<HTMLInputElement>('#image-transparent').checked,
-        true,
-      );
+      const canvas = viewer.captureCanvas(false, !background.checked, true);
       canvas.style.cssText =
         'display:block;max-width:100%;max-height:min(32dvh,320px);width:auto;height:auto;margin:auto;';
+      canvas.dataset.transparent = String(background.checked);
+      if (background.checked)
+        canvas.style.background =
+          'repeating-conic-gradient(#ddd 0 25%,white 0 50%) 0 0 / 16px 16px';
       canvas.setAttribute('aria-label', 'Aperçu avec verticales droites');
       const hint = document.createElement('p');
       hint.className = 'text-xs';
@@ -116,7 +118,9 @@ function openImageExport() {
       levelPhoto.checked = false;
       status.textContent = userMessage(error, 'Aperçu indisponible.');
     }
-  });
+  };
+  levelPhoto?.addEventListener('change', refreshPreview);
+  if (levelPhoto) background.addEventListener('change', refreshPreview);
   el<HTMLButtonElement>('#download-scene-image').addEventListener('click', async (event) => {
     const button = event.currentTarget as HTMLButtonElement;
     button.disabled = true;
