@@ -51,6 +51,7 @@ import {
   DEFAULT_WALK_SPEED,
   EYE_HEIGHT,
   walkEyeHeight,
+  withLevelPhoto,
 } from './walkCamera';
 import { builtOutline, fitOverview, siteOverviewLevel, type PlanReserve } from './framing';
 import { panOrbitWithKeys } from './orbitNavigation';
@@ -1585,7 +1586,9 @@ export class HouseViewer {
   }
 
   /** Copy WebGL synchronously before the browser discards its drawing buffer. */
-  captureCanvas(dimensions = false, background = true): HTMLCanvasElement {
+  captureCanvas(dimensions = false, background = true, levelPhoto = false): HTMLCanvasElement {
+    if (levelPhoto && this.mode === 'walk' && !this.immersive)
+      return withLevelPhoto(this.walk, () => this.captureCanvas(dimensions, background));
     this.finishCameraTransition();
     // An image is exported at full resolution, whatever « Qualité » lowered on screen.
     return this.quality.withFullResolution(() => {
