@@ -1351,7 +1351,7 @@ test('hedge segment boxes stagger their corner tops and separate meeting hedges 
   assert.ok(heights.length >= 2, `corner segments must not share one top height: ${heights}`);
   near(heights[0] - heights[1], 0.002, 0.0001);
   assert.ok(heights.length > 10);
-  assert.ok(heights.at(-1)! >= heights[0] - 0.0271);
+  assert.ok(heights.at(-1)! >= heights[0] - 0.055);
   // The boxes still cover the whole L footprint (14.8 m x 0.8 m plus the 1.6 m x 0.8 m bend).
   south.computeWorldMatrix(true);
   west.computeWorldMatrix(true);

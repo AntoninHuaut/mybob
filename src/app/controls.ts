@@ -55,7 +55,6 @@ import { chooseQuality, dismissStartCard, updateNavigationPreferences } from './
 import { adoptReceived, copyShareLink } from './shareLinkSync';
 import {
   readSidebarPreferences,
-  setArchitecturalMode,
   setHeaderMenu,
   setLevelMenu,
   setMode,
@@ -375,10 +374,6 @@ export function wireViewportControls() {
     display.lights = !display.lights;
     activeButton('#tool-lights', display.lights);
     viewer.setLights(display.lights);
-  });
-  el<HTMLInputElement>('#architectural-mode').addEventListener('change', (event) => {
-    setArchitecturalMode((event.currentTarget as HTMLInputElement).checked);
-    syncDisplayControls();
   });
   el<HTMLInputElement>('#show-fps').addEventListener('change', (event) => {
     setShowFps((event.currentTarget as HTMLInputElement).checked);

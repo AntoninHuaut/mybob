@@ -70,5 +70,5 @@ test('show-fps preference defaults to false, round-trips, and is exposed in Affi
   const html = appTemplate();
   assert.match(html, /id="show-fps"/);
   assert.match(html, /Afficher les FPS/);
-  assert.match(html, /\[&\.pinned\]:block/);
+  assert.match(html, /id="frame-rate"[^>]*right-3 bottom-3[^>]*\[&\.pinned\]:block/);
 });

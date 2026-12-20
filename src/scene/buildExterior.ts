@@ -190,35 +190,43 @@ function hedgeSegment(name: string, length: number, width: number, height: numbe
     uvs: number[] = [];
   const h = height / 2,
     w = width / 2,
-    inset = Math.min(0.035, w * 0.25, h * 0.25);
+    inset = Math.min(0.11, w * 0.42, h * 0.25);
   const count = Math.max(1, Math.ceil(length / 0.6));
   let seed = Array.from(name).reduce((s, c) => Math.imul(s, 31) + c.charCodeAt(0), 17);
   const random = () => ((seed = Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
   type Point = [number, number, number];
   const phase = ((Math.imul(seed, 2654435761) >>> 0) / 4294967296) * HEDGE_TILE;
-  const ring = (i: number): Point[] => {
+  // Pre-compute each ring once so end caps share the exact end-ring coordinates.
+  // Interior rings dip inward along top and sides so the hedge billows organically
+  // without exceeding its bounding footprint or breaking corner joins.
+  const maxDrop = Math.min(h * 0.4, 0.048);
+  const maxPinch = Math.min(w * 0.28, 0.055);
+  const rings: Point[][] = [];
+  for (let i = 0; i <= count; i++) {
     const x = length * (i / count - 0.5);
-    const top = i === 0 || i === count ? h : h - Math.min(h * 0.4, 0.004 + 0.021 * random());
-    return [
-      [x, -h, -w],
-      [x, top - inset, -w],
-      [x, top, inset - w],
-      [x, top, w - inset],
-      [x, top - inset, w],
-      [x, -h, w],
-    ];
-  };
+    const end = i === 0 || i === count;
+    const top = end ? h : h - (0.004 + maxDrop * random());
+    const leftSide = end ? w : w - maxPinch * random();
+    const rightSide = end ? w : w - maxPinch * random();
+    const crownInset = Math.min(inset, leftSide * 0.6, rightSide * 0.6);
+    rings.push([
+      [x, -h, -leftSide],
+      [x, top - crownInset, -leftSide],
+      [x, top, crownInset - leftSide],
+      [x, top, rightSide - crownInset],
+      [x, top - crownInset, rightSide],
+      [x, -h, rightSide],
+    ]);
+  }
   // Unwrap each section continuously from one foot over the crown to the other.
   for (let i = 0; i <= count; i++) {
-    const section = ring(i);
+    const section = rings[i];
     const base = positions.length / 3;
     let distance = 0;
     section.forEach(([x, y, z], j) => {
       if (j) distance += Math.hypot(y - section[j - 1][1], z - section[j - 1][2]);
       positions.push(x, y, z);
       uvs.push(x + phase, distance);
-      if (j === 2 || j === 3) normals.push(0, 1, 0);
-      else normals.push(0, 0, j < 2 ? -1 : 1);
       if (i) {
         const a = base + j,
           b = base + ((j + 1) % 6);
@@ -228,18 +236,19 @@ function hedgeSegment(name: string, length: number, width: number, height: numbe
   }
   for (const end of [0, count]) {
     const base = positions.length / 3;
-    const section = ring(end);
+    const section = [...rings[end]];
     if (end) section.reverse();
     for (const [x, y, z] of section) {
       positions.push(x, y, z);
       uvs.push(z, y);
-      normals.push(end ? 1 : -1, 0, 0);
     }
     for (let j = 2; j < section.length; j++) indices.push(base, base + j - 1, base + j);
   }
+  VertexData.ComputeNormals(positions, indices, normals);
   const colors: number[] = [];
   for (let i = 1; i < positions.length; i += 3) {
-    const shade = positions[i] === -h ? 0.74 : 1;
+    const y = positions[i];
+    const shade = y === -h ? 0.74 : 0.92 + 0.08 * Math.min(1, Math.max(0, (y + h) / height));
     colors.push(shade, shade, shade, 1);
   }
   Object.assign(new VertexData(), { positions, indices, normals, uvs, colors }).applyToMesh(mesh);

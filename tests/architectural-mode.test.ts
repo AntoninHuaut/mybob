@@ -13,11 +13,6 @@ import {
   isArchitecturalActive,
   STANDARD_RENDER_PROFILE,
 } from '../src/scene/architecturalMode';
-import {
-  ARCHITECTURAL_MODE_STORAGE,
-  parseArchitecturalMode,
-  serializeArchitecturalMode,
-} from '../src/ui/architecturalModeState';
 import { SceneLighting } from '../src/scene/sceneLighting';
 import { ViewEffects } from '../src/scene/viewEffects';
 import { OCCLUSION_TIER } from '../src/scene/adaptiveResolution';
@@ -41,20 +36,6 @@ const level: Level = {
   spawn: { position: [1, 1], yaw: 0 },
   walls: [],
 };
-
-test('parseArchitecturalMode defaults to false and round-trips through serializeArchitecturalMode', () => {
-  assert.equal(ARCHITECTURAL_MODE_STORAGE, 'maison-atelier:architectural-mode:v1');
-  assert.equal(parseArchitecturalMode(null), false);
-  assert.equal(parseArchitecturalMode(''), false);
-  assert.equal(parseArchitecturalMode('0'), false);
-  assert.equal(parseArchitecturalMode('false'), false);
-  assert.equal(parseArchitecturalMode('1'), true);
-  assert.equal(parseArchitecturalMode('true'), true);
-  assert.equal(serializeArchitecturalMode(false), '0');
-  assert.equal(serializeArchitecturalMode(true), '1');
-  assert.equal(parseArchitecturalMode(serializeArchitecturalMode(false)), false);
-  assert.equal(parseArchitecturalMode(serializeArchitecturalMode(true)), true);
-});
 
 test('architectural profile activates only for desktop 3D views, never Plan or VR', () => {
   assert.equal(isArchitecturalActive(true, 'overview', false), true);
@@ -165,8 +146,7 @@ test('ViewEffects updates existing SSAO strength without adding extra pipelines 
   }
 });
 
-test('appTemplate exposes the Mode architecture toggle inside Affichage et réglages', () => {
+test('appTemplate does not expose a separate Mode architecture toggle (tied to High quality)', () => {
   const html = appTemplate();
-  assert.match(html, /id="architectural-mode"/);
-  assert.match(html, /Mode architecture/);
+  assert.doesNotMatch(html, /id="architectural-mode"/);
 });
