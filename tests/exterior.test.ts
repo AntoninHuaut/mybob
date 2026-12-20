@@ -1732,7 +1732,8 @@ test('an upper-level exterior wall bridging a recessed porch receives exterior r
     const box = overhangBands[0].getBoundingInfo().boundingBox;
     near(box.minimumWorld.y, ground.ceilingHeight, 0.02);
     assert.ok(box.maximumWorld.y >= 3.05);
-    near(box.maximumWorld.x - box.minimumWorld.x, 2, 0.05);
+    // Ground-floor notch walls (0.3 m thick + skin) leave 1.676 m uncovered between their skins.
+    near(box.maximumWorld.x - box.minimumWorld.x, 1.676, 0.02);
   } finally {
     built.dispose();
     scene.dispose();
