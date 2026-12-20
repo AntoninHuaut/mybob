@@ -659,3 +659,13 @@ kbd {
 .layout-status.unsaved::before {
   background: var(--coral);
 }
+
+.viewport.walking :is(#resume-walk, #walk-start):not([hidden]) ~ .bottom-controls .control-hint,
+.viewport.walking
+  :is(#resume-walk, #walk-start):not([hidden])
+  ~ .bottom-controls:has(#software-render[hidden]) {
+  display: none;
+}
+.viewport.walking:has(#software-render[hidden]) #resume-walk {
+  bottom: 12px;
+}
