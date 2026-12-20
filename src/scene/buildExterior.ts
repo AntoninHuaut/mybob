@@ -1090,6 +1090,91 @@ export function buildExterior(project: HouseProject, level: Level, scene: Scene)
       }
     }
   }
+  // Upper-level exterior walls overhanging a porch recess have no ground-floor wall below
+  // them, so clad any uncovered span in exterior render from the ceiling below up to the roof.
+  const upperLevels = project.levels
+    .filter((u) => u.elevation > level.elevation)
+    .sort((a, b) => a.elevation - b.elevation);
+  for (const upper of upperLevels) {
+    const below = project.levels
+      .filter((l) => l.elevation < upper.elevation)
+      .sort((a, b) => b.elevation - a.elevation)[0];
+    const baseY = below ? below.elevation + below.ceilingHeight : upper.elevation;
+    const upperExterior = upper.walls.filter((w) => w.exterior);
+    for (const wall of upperExterior) {
+      const length = wallLength(wall);
+      if (length < 1e-4) continue;
+      const normal = wall.thickness / 2 + SKIN_OFFSET;
+      const positiveSide = alongWall(wall, length / 2, normal + 0.025);
+      const sign = pointInPolygon(positiveSide, upper.outline) ? -1 : 1;
+      const stretch = cornerStretch(upperExterior, wall, upper.outline);
+      const from = -stretch.start;
+      const to = length + stretch.end;
+      const dx = (wall.end[0] - wall.start[0]) / length;
+      const dz = (wall.end[1] - wall.start[1]) / length;
+      const outer = alongWall(wall, 0, sign * (wall.thickness / 2 + SKIN_OUTER_FACE));
+      const covered: [number, number][] = [];
+      for (const strip of claddingTops) {
+        const sLen = Math.hypot(strip.b[0] - strip.a[0], strip.b[1] - strip.a[1]);
+        if (sLen < 1e-4) continue;
+        const sdx = (strip.b[0] - strip.a[0]) / sLen;
+        const sdz = (strip.b[1] - strip.a[1]) / sLen;
+        if (Math.abs(sdx * dx + sdz * dz) < 0.99) continue;
+        const across = (strip.a[0] - outer[0]) * -dz + (strip.a[1] - outer[1]) * dx;
+        if (Math.abs(across) > wall.thickness / 2 + 0.04) continue;
+        const pA = (strip.a[0] - wall.start[0]) * dx + (strip.a[1] - wall.start[1]) * dz;
+        const pB = (strip.b[0] - wall.start[0]) * dx + (strip.b[1] - wall.start[1]) * dz;
+        const cStart = Math.max(from, Math.min(pA, pB));
+        const cEnd = Math.min(to, Math.max(pA, pB));
+        if (cEnd - cStart > 0.01) covered.push([cStart, cEnd]);
+      }
+      covered.sort((a, b) => a[0] - b[0]);
+      const gaps: [number, number][] = [];
+      let cursor = from;
+      for (const [cStart, cEnd] of covered) {
+        if (cStart > cursor + 0.01) gaps.push([cursor, cStart]);
+        cursor = Math.max(cursor, cEnd);
+      }
+      if (to > cursor + 0.01) gaps.push([cursor, to]);
+      const rotation = -Math.atan2(wall.end[1] - wall.start[1], wall.end[0] - wall.start[0]);
+      const eaveHeight = Math.min(
+        ...(site.roofs ?? []).flatMap((r) => r.vertices.map((v) => v[1])),
+      );
+      for (const [gi, [gStart, gEnd]] of gaps.entries()) {
+        const roofHeight = roofOverStrip(site.roofs ?? [], wall, gStart, gEnd, sign);
+        const topY = Number.isFinite(roofHeight)
+          ? roofHeight
+          : Number.isFinite(eaveHeight)
+            ? eaveHeight
+            : upper.elevation + (wall.height ?? upper.ceilingHeight);
+        if (topY <= baseY + 0.01) continue;
+        const [x, z] = alongWall(wall, (gStart + gEnd) / 2, sign * normal);
+        const band = add(
+          metricBox(
+            CreateBox(
+              `roof-wall-band:${upper.id}:${wall.id}:${gi}`,
+              {
+                width: gEnd - gStart,
+                height: topY - baseY,
+                depth: SKIN_DEPTH,
+              },
+              scene,
+            ),
+          ),
+          plaster,
+          'roof',
+        );
+        band.position.set(x, (baseY + topY) / 2, z);
+        band.rotation.y = rotation;
+        roofMeshes.push(band);
+        claddingTops.push({
+          a: alongWall(wall, gStart, sign * (wall.thickness / 2 + SKIN_OUTER_FACE)),
+          b: alongWall(wall, gEnd, sign * (wall.thickness / 2 + SKIN_OUTER_FACE)),
+          top: topY,
+        });
+      }
+    }
+  }
   // A gable is opened for the upper-level openings lying in its plane. The
   // part of an opening below the gable (in the band) is cut there instead; an
   // opening crossing a sloped edge would also cross the roof and stays covered.

@@ -1685,3 +1685,57 @@ test('a flush roof without overhang caps each wall band at its own roof eave', (
     engine.dispose();
   }
 });
+
+test('an upper-level exterior wall bridging a recessed porch receives exterior render cladding', () => {
+  const base = emptyHouse('Porch overhang');
+  // Ground floor has a recessed notch on the south side (x = 2..4 recessed to z = 5 instead of z = 6).
+  const ground = addWallChain(
+    base.levels[0],
+    [
+      [0, 0],
+      [6, 0],
+      [6, 6],
+      [4, 6],
+      [4, 5],
+      [2, 5],
+      [2, 6],
+      [0, 6],
+    ],
+    true,
+    0.3,
+  );
+  // Upper level runs straight across z = 6, overhanging the porch recess.
+  const upperBase = { ...base.levels[0], id: 'upper', elevation: 3, ceilingHeight: 2.2 };
+  const upper = addWallChain(
+    upperBase,
+    [
+      [0, 0],
+      [6, 0],
+      [6, 6],
+      [0, 6],
+    ],
+    true,
+    0.3,
+  );
+  const project = buildRoof(
+    { ...base, levels: [ground, upper] },
+    { type: 'gable', pitch: 35, eave: 3.1, ridge: 'x' },
+  ).project;
+  const engine = new NullEngine();
+  const scene = new Scene(engine);
+  const built = buildExterior(project, project.levels[0], scene)!;
+  try {
+    const overhangBands = built.roofMeshes.filter((m) =>
+      m.name.startsWith('roof-wall-band:upper:'),
+    );
+    assert.equal(overhangBands.length, 1);
+    const box = overhangBands[0].getBoundingInfo().boundingBox;
+    near(box.minimumWorld.y, ground.ceilingHeight, 0.02);
+    assert.ok(box.maximumWorld.y >= 3.05);
+    near(box.maximumWorld.x - box.minimumWorld.x, 2, 0.05);
+  } finally {
+    built.dispose();
+    scene.dispose();
+    engine.dispose();
+  }
+});
