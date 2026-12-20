@@ -12,6 +12,7 @@ import { addWallChain, emptyHouse } from '../src/model/wallDraft';
 import { buildRoof } from '../src/model/roofGenerate';
 import { validateProject } from '../src/model/validate';
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
+import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Scene } from '@babylonjs/core/scene';
 import type { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import { buildExterior } from '../src/scene/buildExterior';
@@ -144,7 +145,10 @@ test('optional flue stackColor validates, round-trips in share links, and tints 
     const stack = ext?.roofMeshes.find((m) => m.name === 'chimney-stack:flue');
     assert.ok(stack);
     const mat = stack.material as PBRMaterial;
-    assert.equal(mat.albedoColor.toGammaSpace().toHexString().toLowerCase(), '#363c42');
+    assert.equal(
+      mat.albedoColor.toHexString(),
+      Color3.FromHexString('#363c42').toLinearSpace(true).toHexString(),
+    );
   } finally {
     scene.dispose();
     engine.dispose();
