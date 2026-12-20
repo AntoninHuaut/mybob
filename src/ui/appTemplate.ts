@@ -14,7 +14,7 @@ import { planEditBarClass, toolOptionsHtml } from './planToolOptions';
  * scene.css, which won over the ≤760px rule).
  */
 const toolButtonClass =
-  'tool-button group/tool aria-pressed:shadow-[inset_0_0_0_2px_var(--primary)] forced-colors:aria-pressed:border-2 forced-colors:aria-pressed:border-[ButtonText] relative grid size-[38px] place-items-center rounded-[var(--radius-sm)] text-[var(--muted-foreground)] not-aria-pressed:hover:bg-[var(--surface-soft)] not-aria-pressed:hover:text-[var(--green)] aria-pressed:bg-[var(--surface-hover)] aria-pressed:text-[var(--green)] aria-expanded:bg-[var(--green)] aria-expanded:text-white max-[760px]:size-10 [@media(max-height:600px)]:w-[34px]! [@media(max-height:600px)]:h-[30px]! [@media(max-height:600px)]:shrink-0 [@media(max-height:600px)]:[&>svg]:w-[17px]';
+  'tool-button group/tool aria-pressed:shadow-[inset_0_0_0_2px_var(--primary)] forced-colors:aria-pressed:border-2 forced-colors:aria-pressed:border-[ButtonText] relative grid size-[38px] place-items-center rounded-[8px] text-[var(--muted-foreground)] not-aria-pressed:hover:bg-[var(--surface-soft)] not-aria-pressed:hover:text-[var(--green)] aria-pressed:bg-[var(--surface-hover)] aria-pressed:text-[var(--green)] aria-expanded:bg-[var(--green)] aria-expanded:text-white max-[760px]:size-10 [@media(max-height:600px)]:w-[34px]! [@media(max-height:600px)]:h-[30px]! [@media(max-height:600px)]:shrink-0 [@media(max-height:600px)]:[&>svg]:w-[17px]';
 
 /** A tooltip revealed on hover or focus; positioned left of the tool column. */
 /** The floating keyboard-action pill the visit shows above the scene. */
@@ -47,7 +47,7 @@ const headerIconButtonClass =
   'inline-flex size-7 items-center justify-center rounded-[7px] text-[var(--ink)] transition-[background,color,transform] duration-150 not-disabled:hover:bg-[rgb(255_255_255/82%)] not-disabled:hover:text-[var(--green)] active:scale-95 disabled:opacity-35';
 
 const pillButtonBaseClass =
-  'flex items-center justify-center whitespace-nowrap rounded-[var(--radius-sm)] font-medium text-[var(--muted-foreground)] not-aria-pressed:hover:bg-[var(--surface-soft)] not-aria-pressed:hover:text-[var(--green)]';
+  'flex items-center justify-center whitespace-nowrap rounded-[9px] font-medium text-[var(--muted-foreground)] not-aria-pressed:hover:bg-[var(--surface-soft)] not-aria-pressed:hover:text-[var(--green)]';
 
 const viewButtonClass = `${pillButtonBaseClass} gap-[7px] min-h-9 px-3 py-[7px] text-[13.5px] aria-pressed:bg-[var(--green)] aria-pressed:text-white max-[760px]:min-h-10 max-[760px]:flex-1 max-[760px]:gap-1 max-[760px]:p-2 max-[760px]:text-[13px] max-[760px]:[&>svg]:hidden`;
 
