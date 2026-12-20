@@ -191,7 +191,7 @@ function hedgeSegment(name: string, length: number, width: number, height: numbe
   const h = height / 2,
     w = width / 2,
     inset = Math.min(0.035, w * 0.25, h * 0.25);
-  const count = Math.max(1, Math.round(length / 0.45));
+  const count = Math.max(1, Math.ceil(length / 0.6));
   let seed = Array.from(name).reduce((s, c) => Math.imul(s, 31) + c.charCodeAt(0), 17);
   const random = () => ((seed = Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
   type Point = [number, number, number];
@@ -207,31 +207,35 @@ function hedgeSegment(name: string, length: number, width: number, height: numbe
       [x, -h, w],
     ];
   };
-  function face(points: Point[]) {
-    const base = positions.length / 3,
-      normal = newellNormal(points);
-    for (const point of points) {
-      positions.push(...point);
-      uvs.push(
-        ...(Math.abs(normal[1]) > Math.abs(normal[2])
-          ? [point[0], point[2]]
-          : planeUv(point, normal)),
-      );
-    }
-    for (let j = 2; j < points.length; j++) indices.push(base, base + j - 1, base + j);
+  // Unwrap each section continuously from one foot over the crown to the other.
+  for (let i = 0; i <= count; i++) {
+    const section = ring(i);
+    const base = positions.length / 3;
+    let distance = 0;
+    section.forEach(([x, y, z], j) => {
+      if (j) distance += Math.hypot(y - section[j - 1][1], z - section[j - 1][2]);
+      positions.push(x, y, z);
+      uvs.push(x, distance);
+      if (j === 2 || j === 3) normals.push(0, 1, 0);
+      else normals.push(0, 0, j < 2 ? -1 : 1);
+      if (i) {
+        const a = base + j,
+          b = base + ((j + 1) % 6);
+        indices.push(a - 6, a, b, a - 6, b, b - 6);
+      }
+    });
   }
-  let left = ring(0);
-  face(left);
-  for (let i = 1; i <= count; i++) {
-    const right = ring(i);
-    for (let j = 0; j < left.length; j++) {
-      const k = (j + 1) % left.length;
-      face([left[j], right[j], right[k], left[k]]);
+  for (const end of [0, count]) {
+    const base = positions.length / 3;
+    const section = ring(end);
+    if (end) section.reverse();
+    for (const [x, y, z] of section) {
+      positions.push(x, y, z);
+      uvs.push(z, y);
+      normals.push(end ? 1 : -1, 0, 0);
     }
-    left = right;
+    for (let j = 2; j < section.length; j++) indices.push(base, base + j - 1, base + j);
   }
-  face(left.reverse());
-  VertexData.ComputeNormals(positions, indices, normals);
   Object.assign(new VertexData(), { positions, indices, normals, uvs }).applyToMesh(mesh);
   return mesh;
 }
