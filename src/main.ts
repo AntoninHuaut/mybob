@@ -61,6 +61,7 @@ import { adviseChromium } from './ui/browserAdvice';
 import { openSharedLink, wireLinkHashFlush } from './app/shareLinkSync';
 import {
   canChangeMode,
+  readArchitecturalModePreference,
   readPlanColorsPreference,
   readSidebarPreferences,
   setSidebar,
@@ -274,6 +275,7 @@ async function start() {
     app.solarPanel.mountTimeline(el('#viewport'));
     wireViewer(viewer);
     viewer.setPlanColors(readPlanColorsPreference());
+    viewer.setArchitecturalMode(readArchitecturalModePreference());
     renderProjectOptions();
     let initial = firstProject()!.id;
     try {

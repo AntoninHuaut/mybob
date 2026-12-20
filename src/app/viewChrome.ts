@@ -10,6 +10,11 @@ import { syncRangeProgress } from '../ui/rangeSync';
 import { icon } from '../ui/icons';
 import { PLAN_COLORS_STORAGE, parsePlanColors, serializePlanColors } from '../ui/planStyleState';
 import {
+  ARCHITECTURAL_MODE_STORAGE,
+  parseArchitecturalMode,
+  serializeArchitecturalMode,
+} from '../ui/architecturalModeState';
+import {
   parseSidebarOpen,
   parseSidebarStyle,
   serializeSidebarOpen,
@@ -144,6 +149,25 @@ export function readPlanColorsPreference(): boolean {
   }
 }
 
+export function setArchitecturalMode(enabled: boolean, persist = true) {
+  app.viewer.setArchitecturalMode(enabled);
+  if (persist) {
+    try {
+      localStorage.setItem(ARCHITECTURAL_MODE_STORAGE, serializeArchitecturalMode(enabled));
+    } catch {
+      /* optional persistence */
+    }
+  }
+}
+
+export function readArchitecturalModePreference(): boolean {
+  try {
+    return parseArchitecturalMode(localStorage.getItem(ARCHITECTURAL_MODE_STORAGE));
+  } catch {
+    return false;
+  }
+}
+
 export function syncDisplayControls() {
   syncPlanEditBar();
   const { viewer, display } = app;
@@ -196,6 +220,13 @@ export function syncDisplayControls() {
     viewer.mode === 'plan'
       ? 'Le mode Plan utilise un éclairage neutre'
       : 'Allumer les éclairages intérieurs';
+  const architecturalInput = el<HTMLInputElement>('#architectural-mode');
+  architecturalInput.checked = viewer.architecturalMode;
+  architecturalInput.disabled = viewer.mode === 'plan';
+  architecturalInput.title =
+    viewer.mode === 'plan'
+      ? 'Disponible en Vue 3D et en Visite (le mode Plan reste neutre)'
+      : 'Rendu photo d’architecte en Vue 3D et en Visite';
   setFurnitureView(
     furnitureViewState({
       mode: viewer.mode,

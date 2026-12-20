@@ -23,6 +23,7 @@ import {
   INTERIOR_ENVIRONMENT_INTENSITY,
 } from './interiorAmbience';
 import { BLOOM_TIER, OCCLUSION_TIER } from './adaptiveResolution';
+import { STANDARD_RENDER_PROFILE } from './architecturalMode';
 
 /** The occlusion fades out over this long instead of disappearing in one image. */
 export const OCCLUSION_FADE_MS = 800;
@@ -102,6 +103,7 @@ export class ViewEffects {
   private orbitFxaaUnavailable = false;
   private camera?: Camera;
   private disposed = false;
+  private occlusionStrength = STANDARD_RENDER_PROFILE.occlusionStrength;
   private idleJitter?: TAAMaterialManager;
   private armedMaterials = 0;
 
@@ -167,8 +169,10 @@ export class ViewEffects {
     }
     // Babylon appends pipelines to the camera: temporal, occlusion, then bloom.
     this.taa ??= this.create.taa(this.scene, state.camera);
-    if (state.effectTier < OCCLUSION_TIER)
+    if (state.effectTier < OCCLUSION_TIER) {
       this.walkOcclusion.attempt(() => this.create.occlusion(this.scene, state.camera));
+      this.walkOcclusion.setStrength(this.occlusionStrength);
+    }
     this.applyEffectTier(state.effectTier);
     if (state.effectTier < BLOOM_TIER) this.bloom ??= this.create.bloom(this.scene, state.camera);
   }
@@ -226,6 +230,13 @@ export class ViewEffects {
       applySky();
       if (key !== this.exteriorKey) this.exteriorTimer = setTimeout(rebuild, 150);
     }
+  }
+
+  /** Updates active SSAO strength without creating or disposing any pipeline. */
+  setOcclusionStrength(strength: number): void {
+    this.occlusionStrength = strength;
+    this.walkOcclusion.setStrength(strength);
+    this.orbitOcclusion.setStrength(strength);
   }
 
   /** Bind the exterior's materials so they keep the sky in every mode, walk included. */
@@ -307,6 +318,7 @@ export class ViewEffects {
     ) {
       this.detachOrbitTail(camera);
       this.orbitOcclusion.attempt(() => this.create.orbitOcclusion!(this.scene, camera));
+      this.orbitOcclusion.setStrength(this.occlusionStrength);
       this.invalidate();
     }
     if (wantEffects) {
@@ -502,6 +514,11 @@ class OcclusionSlot {
     if (this.unavailable || this.pipeline) return;
     this.pipeline = create();
     this.unavailable = !this.pipeline;
+  }
+
+  setStrength(strength: number): void {
+    if (!this.pipeline || this.fade) return;
+    this.pipeline.totalStrength = strength;
   }
 
   fadeOut(now: number, disposeTargets: boolean, afterRelease?: () => void): boolean {

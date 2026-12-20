@@ -98,6 +98,11 @@ import {
 } from './coordinates';
 import { applyFixtureLights, createSceneLighting, type SceneLighting } from './sceneLighting';
 import { ViewEffects } from './viewEffects';
+import {
+  activeRenderProfile,
+  isArchitecturalActive,
+  STANDARD_RENDER_PROFILE,
+} from './architecturalMode';
 import { buildWallPaint, pickSurfaceColor, pickWallFace } from './wallPaint';
 import type { OcclusionState } from './diagnostics';
 import type { ImmersiveWalk } from './xrWalk';
@@ -175,6 +180,10 @@ export class HouseViewer {
   private currentPlanColors = false;
   get planColors(): boolean {
     return this.currentPlanColors;
+  }
+  private currentArchitecturalMode = false;
+  get architecturalMode(): boolean {
+    return this.currentArchitecturalMode;
   }
   private exteriorFrame?: Level;
   /** Parcel corners the exterior framing must keep on screen, in world coordinates. */
@@ -1301,6 +1310,36 @@ export class HouseViewer {
     this.onAmbienceChange?.();
   }
 
+  setArchitecturalMode(enabled: boolean) {
+    if (this.currentArchitecturalMode === enabled) return;
+    this.currentArchitecturalMode = enabled;
+    if (!this.scene) return;
+    this.updateLighting();
+    this.requestRender();
+  }
+
+  private applyArchitecturalGrading() {
+    if (!this.scene) return;
+    const active = isArchitecturalActive(
+      this.currentArchitecturalMode,
+      this.mode,
+      this.immersiveActive,
+    );
+    const profile = activeRenderProfile(
+      this.currentArchitecturalMode,
+      this.mode,
+      this.immersiveActive,
+    );
+    this.scene.imageProcessingConfiguration.exposure = profile.exposure;
+    this.scene.imageProcessingConfiguration.contrast = profile.contrast;
+    this.shadow?.setDarkness(
+      !this.solarPosition && active
+        ? profile.shadowDarkness
+        : STANDARD_RENDER_PROFILE.shadowDarkness,
+    );
+    this.viewEffects?.setOcclusionStrength(profile.occlusionStrength);
+  }
+
   /**
    * The roof is what makes the house whole from outside: the maison fermée state shows
    * it, and so does the visit, which can now step out onto the parcel. Inside, the
@@ -1647,10 +1686,16 @@ export class HouseViewer {
     this.house.ceiling.setEnabled(interior);
     this.house.fixtures.forEach((f) => f.setEnabled(interior));
     applyFixtureLights(this.scene, this.house.pointLights, this.mode, this.lightOn);
-    this.lighting.apply(this.mode, this.level, this.solarPosition);
+    this.lighting.apply(
+      this.mode,
+      this.level,
+      this.solarPosition,
+      isArchitecturalActive(this.currentArchitecturalMode, this.mode, this.immersiveActive),
+    );
     this.viewEffects ??= new ViewEffects(this.scene, undefined, undefined, () =>
       this.requestRender(),
     );
+    this.applyArchitecturalGrading();
     if (this.exterior) this.viewEffects.setExteriorMaterials(this.exterior.materials);
     this.viewEffects.updateEnvironment(
       this.mode,
@@ -1749,6 +1794,7 @@ export class HouseViewer {
     if (!opened) return;
     this.updateSky();
     this.updateShadowPolicy();
+    this.updateLighting();
     // The screen walk's pipelines are bound to its camera: dropped until the headset is ready.
     this.viewEffects?.releaseWalkPipelines();
     this.onImmersiveChange?.(true);
@@ -1781,6 +1827,7 @@ export class HouseViewer {
       this.orbit.attachControl(this.canvas, true);
     }
     this.rebuildWalkPipelines();
+    this.updateLighting();
     this.onImmersiveChange?.(false, report);
   }
 

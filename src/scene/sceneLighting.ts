@@ -16,6 +16,7 @@ import {
 } from './interiorAmbience';
 import { twilight, type SolarPosition } from './solar';
 import { SHADOW_TIER } from './adaptiveResolution';
+import { activeRenderProfile } from './architecturalMode';
 
 export type LightingMode = 'overview' | 'plan' | 'walk';
 
@@ -43,7 +44,7 @@ export class SceneLighting {
     };
   }
 
-  apply(mode: LightingMode, level: Level, solar?: SolarPosition) {
+  apply(mode: LightingMode, level: Level, solar?: SolarPosition, architectural = false) {
     const { hemispheric, sun } = this;
     if (mode === 'plan') {
       this.diffuseBeforePlan ??= hemispheric.diffuse.clone();
@@ -59,9 +60,12 @@ export class SceneLighting {
     }
     // Always the preset bounce, never the live one, which the visit darkens.
     const interior = mode === 'walk';
+    const profile = activeRenderProfile(architectural, mode, false);
     hemispheric.groundColor = (interior ? INTERIOR_GROUND_COLOR : this.baseGround).clone();
-    hemispheric.intensity = interior ? 0.55 : 0.58;
-    sun.intensity = 1.1;
+    hemispheric.intensity = interior
+      ? profile.walkHemisphericIntensity
+      : profile.overviewHemisphericIntensity;
+    sun.intensity = profile.sunIntensity;
     if (solar) {
       const daylight = solar.daylight && solar.altitudeDeg > 0;
       const { x, y, z } = solar.lightDirection;
