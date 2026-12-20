@@ -179,3 +179,18 @@ export function createWalkCamera(scene: Scene, level: Level) {
   camera.inputs.removeByType('FreeCameraKeyboardMoveInput');
   return camera;
 }
+
+export function withLevelPhoto<T>(camera: UniversalCamera, capture: () => T): T {
+  const rotation = camera.rotation.clone(),
+    fov = camera.fov;
+  try {
+    camera.rotation.set(0, rotation.y, 0);
+    camera.fov = (50 * Math.PI) / 180;
+    return capture();
+  } finally {
+    camera.rotation.copyFrom(rotation);
+    camera.fov = fov;
+    camera.getViewMatrix(true);
+    camera.getProjectionMatrix(true);
+  }
+}

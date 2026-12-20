@@ -390,3 +390,27 @@ test('the visit draws the floors above and below, so a climb never meets an empt
   assert.equal(viewer.level.id, top.id);
   assert.ok(drawn(middle.id), 'the floor just left is still drawn');
 });
+
+test('level photography restores the walk camera even when capture fails', async (t) => {
+  const { viewer } = await visit(t, 0);
+  const { withLevelPhoto } = await import('../src/scene/walkCamera');
+  const camera = viewer.walk;
+  camera.rotation.set(0.31, 0.9, 0.03);
+  const rotation = camera.rotation.clone(),
+    position = camera.position.clone(),
+    fov = camera.fov;
+  assert.throws(
+    () =>
+      withLevelPhoto(camera, () => {
+        assert.equal(camera.rotation.x, 0);
+        assert.equal(camera.rotation.z, 0);
+        assert.equal(camera.rotation.y, rotation.y);
+        assert.deepEqual(camera.position, position);
+        assert.equal(camera.fov, (50 * Math.PI) / 180);
+        throw Error('capture failed');
+      }),
+    /capture failed/,
+  );
+  assert.deepEqual(camera.rotation.asArray(), rotation.asArray());
+  assert.equal(camera.fov, fov);
+});

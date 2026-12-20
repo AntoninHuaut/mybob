@@ -54,7 +54,7 @@ variants and any solar location. Choose an image to share only the current view.
 
 **Keep it.** Export the project as JSON to back it up or move it to another computer.
 If a local save fails, [À sauvegarder](docs/USAGE.md) offers a backup for each affected project.
-Download a PNG of the plan or the 3D view.
+Download a PNG of the plan or the 3D view. In desktop Visite, preview a photo with straight verticals before saving it.
 
 The full list of what each button does is in [docs/USAGE.md](docs/USAGE.md).
 

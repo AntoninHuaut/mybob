@@ -14,6 +14,7 @@ export interface SceneImageOptions {
   variantName?: string;
   transparent?: boolean;
   header?: boolean;
+  levelPhoto?: boolean;
 }
 
 export function exportImageSize(width: number, height: number) {
@@ -56,7 +57,11 @@ export async function exportSceneImage(
   viewer: HouseViewer,
   options: SceneImageOptions,
 ): Promise<Blob> {
-  const captured = viewer.captureCanvas(options.dimensions, !options.transparent);
+  const captured = viewer.captureCanvas(
+    options.dimensions,
+    !options.transparent,
+    options.levelPhoto,
+  );
   const size = exportImageSize(captured.width, captured.height);
   const header = options.header === false ? 0 : size.header;
   const output = document.createElement('canvas');

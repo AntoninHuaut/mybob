@@ -194,7 +194,8 @@ test('the house keeps at least a wide share of the exterior image', () => {
       new Vector3(x, site.elevation, z),
       new Vector3(x, exterior.height, z),
     ]);
-    exteriorOverview(camera, frame, subject, parcel, width, height);
+    const selected = exteriorOverview(camera, frame, subject, parcel, width, height);
+    assert.equal(exteriorOverview(camera, frame, subject, parcel, width, height), selected);
     const transform = camera.getViewMatrix(true).multiply(camera.getProjectionMatrix(true));
     const viewport = new Viewport(0, 0, width, height);
     let minX = Infinity,

@@ -241,10 +241,7 @@ export function siteOverviewLevel(level: Level, site: ProjectSite, roofHeight: n
 const CARDINAL_AZIMUTHS = [0, Math.PI / 2, Math.PI, (3 * Math.PI) / 2];
 
 /**
- * Compose the exterior shot: among the current azimuth and the four cardinals,
- * keep the one where the house stays largest on screen once its whole parcel is
- * back in view. Only the azimuth moves, a framing choice; elevation stays the
- * user's, and no personal dimension enters the code.
+ * Prefer two visible sides when the subject retains 95% of its original fitted width.
  */
 export function exteriorOverview(
   camera: ArcRotateCamera,
@@ -259,7 +256,14 @@ export function exteriorOverview(
     return camera.alpha;
   }
   const viewport = new Viewport(0, 0, width, height);
-  const subjectWidth = () => {
+  const xs = subject.map((p) => p.x),
+    zs = subject.map((p) => p.z);
+  const x0 = Math.min(...xs),
+    x1 = Math.max(...xs),
+    z0 = Math.min(...zs),
+    z1 = Math.max(...zs);
+  const y = Math.min(...subject.map((p) => p.y));
+  const measure = () => {
     const transform = camera.getViewMatrix(true).multiply(camera.getProjectionMatrix(true));
     let minX = Infinity,
       maxX = -Infinity;
@@ -268,19 +272,34 @@ export function exteriorOverview(
       minX = Math.min(minX, p.x);
       maxX = Math.max(maxX, p.x);
     }
-    return maxX - minX;
+    const eye = camera.position;
+    const project = (x: number, z: number) =>
+      Vector3.Project(new Vector3(x, y, z), Matrix.IdentityReadOnly, transform, viewport).x;
+    const x = eye.x < x0 ? x0 : x1,
+      z = eye.z < z0 ? z0 : z1;
+    const span =
+      (eye.x - x0) * (eye.x - x1) > 0 && (eye.z - z0) * (eye.z - z1) > 0
+        ? Math.min(
+            Math.abs(project(x0, z) - project(x1, z)),
+            Math.abs(project(x, z0) - project(x, z1)),
+          )
+        : 0;
+    return { width: maxX - minX, span };
   };
-  let best = camera.alpha;
-  let bestWidth = -Infinity;
-  for (const azimuth of [camera.alpha, ...CARDINAL_AZIMUTHS]) {
+  const fit = (azimuth: number) => {
     camera.alpha = azimuth;
     fitOverview(camera, frame, width, height, parcel);
-    const projected = subjectWidth();
-    if (projected > bestWidth) {
-      bestWidth = projected;
-      best = azimuth;
+    return { azimuth, ...measure() };
+  };
+  const original = [camera.alpha, ...CARDINAL_AZIMUTHS].map(fit);
+  let winner = original.reduce((a, b) => (b.width > a.width ? b : a));
+  if (x1 > x0 && z1 > z0) {
+    const threshold = 0.95 * winner.width;
+    for (const candidate of [...original, ...CARDINAL_AZIMUTHS.map((a) => fit(a + Math.PI / 4))]) {
+      if (candidate.width >= threshold && candidate.span > winner.span + 1e-6) winner = candidate;
     }
   }
+  const best = winner.azimuth;
   camera.alpha = best;
   fitOverview(camera, frame, width, height, parcel);
   return best;
