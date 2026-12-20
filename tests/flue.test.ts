@@ -11,6 +11,11 @@ import { packShareDocument, unpackShareDocument } from '../src/model/linkPacker'
 import { addWallChain, emptyHouse } from '../src/model/wallDraft';
 import { buildRoof } from '../src/model/roofGenerate';
 import { validateProject } from '../src/model/validate';
+import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
+import { Color3 } from '@babylonjs/core/Maths/math.color';
+import { Scene } from '@babylonjs/core/scene';
+import type { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
+import { buildExterior } from '../src/scene/buildExterior';
 
 test('a flue opens only the floors above its start and removal closes them', () => {
   const project = emptyHouse('Flue example');
@@ -105,4 +110,47 @@ test('flueRoofMinHeight returns the lowest roof elevation across the flue footpr
   // At 45 degrees (rise 1), z = 1 sits at 5.95 m and the 0.4 m casing's north edge at 5.75 m.
   assert.ok(Math.abs(center - 5.95) < 1e-6, `${center}`);
   assert.ok(Math.abs(minHeight - 5.75) < 1e-6, `${minHeight}`);
+});
+
+test('optional flue stackColor validates, round-trips in share links, and tints the roof stack', () => {
+  const project = emptyHouse('Colored flue');
+  const ground = addWallChain(
+    project.levels[0],
+    [
+      [0, 0],
+      [8, 0],
+      [8, 6],
+      [0, 6],
+    ],
+    true,
+    0.3,
+  );
+  const roofed = buildRoof(
+    { ...project, levels: [ground] },
+    { type: 'gable', pitch: 35, eave: 2.8, ridge: 'x' },
+  ).project;
+  const placed = placeFlue(roofed, ground.id, [4, 3], 'flue');
+  const colored = {
+    ...placed,
+    flues: [{ ...placed.flues![0], stackColor: '#363c42' }],
+  };
+  assert.doesNotThrow(() => validateProject(colored));
+  const unpacked = unpackShareDocument(packShareDocument(colored));
+  assert.equal(unpacked.flues?.[0].stackColor, '#363c42');
+
+  const engine = new NullEngine();
+  const scene = new Scene(engine);
+  try {
+    const ext = buildExterior(colored, colored.levels[0], scene);
+    const stack = ext?.roofMeshes.find((m) => m.name === 'chimney-stack:flue');
+    assert.ok(stack);
+    const mat = stack.material as PBRMaterial;
+    assert.equal(
+      mat.albedoColor.toHexString(),
+      Color3.FromHexString('#363c42').toLinearSpace(true).toHexString(),
+    );
+  } finally {
+    scene.dispose();
+    engine.dispose();
+  }
 });

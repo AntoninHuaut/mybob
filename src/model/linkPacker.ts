@@ -565,6 +565,8 @@ export function packShareDocument(document: ShareDocument): Uint8Array {
     packer.mm(flue.stack);
     packer.mm(flue.aboveRidge);
   }
+  if (document.flues?.some((flue) => flue.stackColor !== undefined))
+    for (const flue of document.flues) packer.optColor(flue.stackColor);
   const body = packer.bytes();
   const sealed = new Uint8Array(body.length + 4);
   sealed.set(body);
@@ -666,6 +668,9 @@ class Unpacker {
     const count = this.u();
     if (count > max) throw new LinkPackError('Lien illisible.');
     return count;
+  }
+  hasMore(): boolean {
+    return this.offset < this.data.length;
   }
   end(): void {
     if (this.offset !== this.data.length) throw new LinkPackError('Lien illisible.');
@@ -1079,7 +1084,7 @@ export function unpackShareDocument(data: Uint8Array): ShareDocument {
     };
   }
   const flueCount = reader.count(20);
-  if (flueCount)
+  if (flueCount) {
     project.flues = Array.from({ length: flueCount }, (_, f) => {
       const levelId = levelIds[reader.u()];
       if (!levelId) throw new LinkPackError('Niveau de départ du conduit introuvable.');
@@ -1093,6 +1098,13 @@ export function unpackShareDocument(data: Uint8Array): ShareDocument {
         aboveRidge: reader.mm(),
       };
     });
+    if (reader.hasMore()) {
+      for (const flue of project.flues) {
+        const stackColor = reader.optColor();
+        if (stackColor !== undefined) flue.stackColor = stackColor;
+      }
+    }
+  }
   reader.end();
   return project;
 }
