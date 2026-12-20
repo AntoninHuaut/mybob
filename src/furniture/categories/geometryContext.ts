@@ -34,6 +34,7 @@ export interface PieceContext {
     z: number,
     mat?: PBRMaterial,
     parent?: TransformNode,
+    bevel?: number,
   ) => Mesh;
   /** Vertical-axis cylinder of the given diameter, centred at (x, z), from y−height/2 to y+height/2. */
   cylinder: (

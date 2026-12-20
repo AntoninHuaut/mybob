@@ -711,7 +711,11 @@ test('a continuous recessed kitchen plinth reaches the floor under base units an
         body = frontAt(x, 0.2);
       assert.ok(low && body);
       assert.ok(Math.abs(low.z - 7.26) < 0.001);
-      // Chamfered cabinet seams may sit slightly behind the main front plane.
+      // The central 2.5 mm joint exposes the recessed carcass, not the plinth.
+      if (x === 7.6) {
+        assert.ok(Math.abs(body.z - low.z - 0.028) < 0.001);
+        continue;
+      }
       assert.ok(body.z - low.z > 0.035 && body.z - low.z < 0.041);
     }
     assert.ok(frontAt(7.6, 0.005), 'plinth must reach the finished floor');

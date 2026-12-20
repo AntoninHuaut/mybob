@@ -135,6 +135,7 @@ export const kitchen: PieceBuilder = (c) => {
           depth - thickness / 2,
           roles.main,
           run,
+          base ? 0 : undefined,
         );
       }
     };
