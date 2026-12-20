@@ -51,7 +51,7 @@ const pillButtonBaseClass =
 
 const viewButtonClass = `${pillButtonBaseClass} gap-[7px] min-h-9 px-3 py-[7px] text-[13.5px] aria-pressed:bg-[var(--green)] aria-pressed:text-white max-[760px]:min-h-10 max-[760px]:flex-1 max-[760px]:gap-1 max-[760px]:p-2 max-[760px]:text-[13px] max-[760px]:[&>svg]:hidden`;
 
-const subSwitchButtonClass = `${pillButtonBaseClass} gap-1.5 min-h-8 px-2.5 py-1 text-[12.5px] aria-pressed:bg-[var(--green-soft)] aria-pressed:underline aria-pressed:decoration-2 aria-pressed:underline-offset-4 aria-pressed:decoration-[var(--primary)] aria-pressed:text-[var(--green-dark)] max-[760px]:min-h-8 max-[760px]:px-2.5 max-[760px]:text-[12px]`;
+const subSwitchButtonClass = `${pillButtonBaseClass} gap-1.5 min-h-8 px-2.5 py-1 text-[12.5px] aria-pressed:bg-[var(--green-soft)] aria-pressed:font-semibold aria-pressed:text-[var(--green-dark)] aria-pressed:shadow-[inset_0_0_0_1px_rgb(47_94_82/28%)] max-[760px]:min-h-8 max-[760px]:px-2.5 max-[760px]:text-[12px]`;
 
 export function appTemplate(): string {
   return `

@@ -44,8 +44,8 @@ test('view controls derive chrome from the accepted view', async ({ page }) => {
   await page.locator('[data-view=plan]').click();
   await expect(page.locator('#scene')).toHaveAccessibleName('Plan');
   await expect(page.locator('[id^=plan-style-][aria-pressed=true]')).toHaveCSS(
-    'text-decoration-line',
-    'underline',
+    'box-shadow',
+    /inset.*1px|1px.*inset/,
   );
   const measure = page.locator('#tool-measure');
   await measure.click();
