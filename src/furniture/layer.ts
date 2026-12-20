@@ -578,13 +578,14 @@ export class FurnitureLayer {
       z: number,
       mat = roles.main,
       parent: TransformNode = root,
+      bevel = 0.004,
     ) => {
       const mesh = beveledBox(
         `furniture:${item.id}:part:${part++}`,
         Math.max(0.005, width),
         Math.max(0.005, height),
         Math.max(0.005, depth),
-        Math.min(0.004, width / 5, height / 5, depth / 5),
+        Math.min(bevel, width / 5, height / 5, depth / 5),
         this.scene,
         // Parts continue one sheet across the piece, as cut from a single board.
         [mapOrigin[0] + x, mapOrigin[1] + y, mapOrigin[2] + z],
