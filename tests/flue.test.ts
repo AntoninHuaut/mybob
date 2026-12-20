@@ -11,12 +11,10 @@ import { packShareDocument, unpackShareDocument } from '../src/model/linkPacker'
 import { addWallChain, emptyHouse } from '../src/model/wallDraft';
 import { buildRoof } from '../src/model/roofGenerate';
 import { validateProject } from '../src/model/validate';
-import { packShareDocument, unpackShareDocument } from '../src/model/linkPacker';
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import { Scene } from '@babylonjs/core/scene';
 import type { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import { buildExterior } from '../src/scene/buildExterior';
-import { createSurfaceTextures } from '../src/scene/surfaceTextures';
 
 test('a flue opens only the floors above its start and removal closes them', () => {
   const project = emptyHouse('Flue example');
@@ -142,7 +140,7 @@ test('optional flue stackColor validates, round-trips in share links, and tints 
   const engine = new NullEngine();
   const scene = new Scene(engine);
   try {
-    const ext = buildExterior(scene, colored, createSurfaceTextures(scene));
+    const ext = buildExterior(colored, colored.levels[0], scene);
     const stack = ext?.roofMeshes.find((m) => m.name === 'chimney-stack:flue');
     assert.ok(stack);
     const mat = stack.material as PBRMaterial;
