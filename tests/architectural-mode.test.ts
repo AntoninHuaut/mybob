@@ -37,8 +37,9 @@ const level: Level = {
     [0, 4],
   ],
   rooms: [],
+  lights: [],
+  spawn: { position: [1, 1], yaw: 0 },
   walls: [],
-  openings: [],
 };
 
 test('parseArchitecturalMode defaults to false and round-trips through serializeArchitecturalMode', () => {
