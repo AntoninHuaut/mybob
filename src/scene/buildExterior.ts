@@ -195,6 +195,7 @@ function hedgeSegment(name: string, length: number, width: number, height: numbe
   let seed = Array.from(name).reduce((s, c) => Math.imul(s, 31) + c.charCodeAt(0), 17);
   const random = () => ((seed = Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
   type Point = [number, number, number];
+  const phase = ((Math.imul(seed, 2654435761) >>> 0) / 4294967296) * HEDGE_TILE;
   const ring = (i: number): Point[] => {
     const x = length * (i / count - 0.5);
     const top = i === 0 || i === count ? h : h - Math.min(h * 0.4, 0.004 + 0.021 * random());
@@ -215,7 +216,7 @@ function hedgeSegment(name: string, length: number, width: number, height: numbe
     section.forEach(([x, y, z], j) => {
       if (j) distance += Math.hypot(y - section[j - 1][1], z - section[j - 1][2]);
       positions.push(x, y, z);
-      uvs.push(x, distance);
+      uvs.push(x + phase, distance);
       if (j === 2 || j === 3) normals.push(0, 1, 0);
       else normals.push(0, 0, j < 2 ? -1 : 1);
       if (i) {
@@ -236,7 +237,12 @@ function hedgeSegment(name: string, length: number, width: number, height: numbe
     }
     for (let j = 2; j < section.length; j++) indices.push(base, base + j - 1, base + j);
   }
-  Object.assign(new VertexData(), { positions, indices, normals, uvs }).applyToMesh(mesh);
+  const colors: number[] = [];
+  for (let i = 1; i < positions.length; i += 3) {
+    const shade = positions[i] === -h ? 0.74 : 1;
+    colors.push(shade, shade, shade, 1);
+  }
+  Object.assign(new VertexData(), { positions, indices, normals, uvs, colors }).applyToMesh(mesh);
   return mesh;
 }
 
