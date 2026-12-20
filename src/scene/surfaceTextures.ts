@@ -141,8 +141,8 @@ const HEDGE_SIZE = 512;
 const HEDGE_DETAIL_SIZE = 256;
 
 /**
- * Hedge colour, sRGB bytes: clumps from half a metre down to a few centimetres,
- * denser and sparser stretches over metres, some more yellow, some bluer.
+ * Hedge colour, sRGB bytes: gentle multi-metre botanical variation and fine leaf-cluster
+ * speckle so the crisp overlapping leaves in `hedgeDetail` carry the close-up structure.
  */
 function hedgeAlbedo(size: number): Uint8Array {
   const data = new Uint8Array(size * size * 4);
@@ -150,40 +150,87 @@ function hedgeAlbedo(size: number): Uint8Array {
     for (let x = 0; x < size; x++) {
       const u = x / size;
       const v = y / size;
-      const clumps = fbm(u, v, 10, 10, 4, 211);
-      const broad = fbm(u, v, 2, 2, 2, 217);
-      const leaves = smoothstep(0.35, 0.65, fbm(u, v, 48, 56, 2, 239));
+      const clumps = fbm(u, v, 14, 14, 3, 211);
+      const broad = fbm(u, v, 3, 3, 2, 217);
+      const speckle = smoothstep(0.32, 0.68, fbm(u, v, 72, 72, 2, 239));
       const light =
-        0.5 + 0.8 * smoothstep(0.3, 0.72, clumps * 0.7 + broad * 0.3) + 0.2 * (leaves - 0.5);
+        0.62 + 0.42 * smoothstep(0.22, 0.78, clumps * 0.65 + broad * 0.35) + 0.36 * (speckle - 0.5);
       const tint = fbm(u, v, 4, 4, 2, 229) - 0.5;
       const offset = (y * size + x) * 4;
-      data[offset] = Math.round(Math.min(255, Math.max(0, (72 + tint * 50) * light)));
-      data[offset + 1] = Math.round(Math.min(255, (112 + tint * 22) * light));
-      data[offset + 2] = Math.round(Math.min(255, Math.max(0, (52 - tint * 20) * light)));
+      data[offset] = Math.round(Math.min(255, Math.max(0, (68 + tint * 40) * light)));
+      data[offset + 1] = Math.round(Math.min(255, (112 + tint * 24) * light));
+      data[offset + 2] = Math.round(Math.min(255, Math.max(0, (46 - tint * 16) * light)));
       data[offset + 3] = 255;
     }
   return data;
 }
 
 /**
- * Leaves as a Babylon detail map (red albedo offset, green/alpha normal, blue
- * roughness offset, neutral at 0.5): the gaps between leaves darker and rougher.
+ * Overlapping pointed foliage leaves as a tileable Babylon detail map (red albedo offset,
+ * green/alpha normal, blue roughness offset, neutral at 0.5): crisp sunlit leaf blades
+ * over dark recessed gaps.
  */
 function hedgeDetail(size: number): Uint8Array {
-  const height = new Float32Array(size * size);
-  for (let y = 0; y < size; y++)
-    for (let x = 0; x < size; x++) {
-      const u = x / size;
-      const v = y / size;
-      height[y * size + x] = fbm(u, v, 8, 8, 2, 223) * 0.6 + fbm(u, v, 24, 24, 2, 227) * 0.4;
+  const texels = size * size;
+  const height = new Float32Array(texels).fill(0.06);
+  const shade = new Float32Array(texels).fill(0.14);
+  let seed = 0x51a7c0de;
+  const rand = () => ((seed = Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+  const layers = [
+    { count: 150, baseH: 0.24, spanH: 0.2, baseTone: 0.28, spanTone: 0.22 },
+    { count: 150, baseH: 0.46, spanH: 0.24, baseTone: 0.5, spanTone: 0.24 },
+    { count: 140, baseH: 0.72, spanH: 0.26, baseTone: 0.76, spanTone: 0.24 },
+  ];
+  const scale = size / 256;
+  for (const layer of layers) {
+    for (let n = 0; n < layer.count; n++) {
+      const cx = rand() * size;
+      const cy = rand() * size;
+      const angle = rand() * Math.PI * 2;
+      const cos = Math.cos(angle);
+      const sin = Math.sin(angle);
+      const rx = scale * (9 + rand() * 9);
+      const ry = rx * (0.42 + rand() * 0.22);
+      const leafH = layer.baseH + rand() * layer.spanH;
+      const leafTone = layer.baseTone + rand() * layer.spanTone;
+      const rad = Math.ceil(rx) + 1;
+      const bx = Math.floor(cx);
+      const by = Math.floor(cy);
+      for (let dy = -rad; dy <= rad; dy++) {
+        for (let dx = -rad; dx <= rad; dx++) {
+          const lx = dx * cos + dy * sin;
+          const nx = lx / rx;
+          const ax = Math.abs(nx);
+          if (ax >= 1) continue;
+          const ly = -dx * sin + dy * cos;
+          const taper = Math.max(0.12, 1 - 0.55 * ax);
+          const ny = ly / (ry * taper);
+          const e = nx * nx + ny * ny;
+          if (e >= 1) continue;
+          const px = (((bx + dx) % size) + size) % size;
+          const py = (((by + dy) % size) + size) % size;
+          const idx = py * size + px;
+          const dome = Math.sqrt(1 - e);
+          const vein = Math.exp(-ny * ny * 18) * 0.04;
+          const h = Math.min(1, leafH + dome * 0.14 - vein);
+          if (h < height[idx] - 0.02) continue;
+          height[idx] = h;
+          const edgeRim = smoothstep(0.68, 1, e);
+          shade[idx] = leafTone * (0.86 + 0.2 * dome + 0.08 * nx) * (1 - 0.28 * edgeRim);
+        }
+      }
     }
-  const normal = normalFromHeight(height, size, 4);
-  const data = new Uint8Array(size * size * 4);
-  for (let i = 0; i < size * size; i++) {
-    const relief = height[i] - 0.5;
-    data[i * 4] = Math.round(Math.max(0, Math.min(255, 128 + relief * 140)));
+  }
+  let meanShade = 0;
+  for (let i = 0; i < texels; i++) meanShade += shade[i];
+  meanShade /= texels;
+  const normal = normalFromHeight(height, size, 6);
+  const data = new Uint8Array(texels * 4);
+  for (let i = 0; i < texels; i++) {
+    const delta = shade[i] - meanShade;
+    data[i * 4] = Math.round(Math.max(0, Math.min(255, 128 + delta * 230)));
     data[i * 4 + 1] = normal[i * 4 + 1];
-    data[i * 4 + 2] = Math.round(128 - relief * 60);
+    data[i * 4 + 2] = Math.round(Math.max(0, Math.min(255, 128 - delta * 90)));
     data[i * 4 + 3] = normal[i * 4];
   }
   return data;

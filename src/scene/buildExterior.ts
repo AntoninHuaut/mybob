@@ -657,9 +657,9 @@ export function buildExterior(project: HouseProject, level: Level, scene: Scene)
     m.albedoTexture = tiled(maps.albedo, HEDGE_TILE);
     m.detailMap.texture = tiled(maps.detail, HEDGE_DETAIL_TILE);
     m.detailMap.isEnabled = true;
-    m.detailMap.diffuseBlendLevel = 0.6;
-    m.detailMap.roughnessBlendLevel = 0.4;
-    m.detailMap.bumpLevel = 1;
+    m.detailMap.diffuseBlendLevel = 0.85;
+    m.detailMap.roughnessBlendLevel = 0.55;
+    m.detailMap.bumpLevel = 1.15;
     m.roughness = 0.8;
     return m;
   });
