@@ -63,7 +63,9 @@ import {
   canChangeMode,
   readArchitecturalModePreference,
   readPlanColorsPreference,
+  readShowFpsPreference,
   readSidebarPreferences,
+  setShowFps,
   setSidebar,
   setSidebarCollapsedStyle,
   syncDisplayControls,
@@ -276,6 +278,7 @@ async function start() {
     wireViewer(viewer);
     viewer.setPlanColors(readPlanColorsPreference());
     viewer.setArchitecturalMode(readArchitecturalModePreference());
+    setShowFps(readShowFpsPreference(), false);
     renderProjectOptions();
     let initial = firstProject()!.id;
     try {

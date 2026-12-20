@@ -14,6 +14,7 @@ import {
   parseArchitecturalMode,
   serializeArchitecturalMode,
 } from '../ui/architecturalModeState';
+import { parseShowFps, serializeShowFps, SHOW_FPS_STORAGE } from '../ui/frameRate';
 import {
   parseSidebarOpen,
   parseSidebarStyle,
@@ -163,6 +164,26 @@ export function setArchitecturalMode(enabled: boolean, persist = true) {
 export function readArchitecturalModePreference(): boolean {
   try {
     return parseArchitecturalMode(localStorage.getItem(ARCHITECTURAL_MODE_STORAGE));
+  } catch {
+    return false;
+  }
+}
+
+export function setShowFps(enabled: boolean, persist = true) {
+  el('#frame-rate').classList.toggle('pinned', enabled);
+  el<HTMLInputElement>('#show-fps').checked = enabled;
+  if (persist) {
+    try {
+      localStorage.setItem(SHOW_FPS_STORAGE, serializeShowFps(enabled));
+    } catch {
+      /* optional persistence */
+    }
+  }
+}
+
+export function readShowFpsPreference(): boolean {
+  try {
+    return parseShowFps(localStorage.getItem(SHOW_FPS_STORAGE));
   } catch {
     return false;
   }

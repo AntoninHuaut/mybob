@@ -1,5 +1,15 @@
 import { setHidden } from './domWrites';
 
+export const SHOW_FPS_STORAGE = 'maison-atelier:show-fps:v1';
+
+export function parseShowFps(raw: string | null): boolean {
+  return raw === '1' || raw === 'true';
+}
+
+export function serializeShowFps(enabled: boolean): string {
+  return enabled ? '1' : '0';
+}
+
 /** Below this frame rate the counter is marked low, so a slow machine is visible at a glance. */
 export const FRAME_RATE_FLOOR = 24;
 
