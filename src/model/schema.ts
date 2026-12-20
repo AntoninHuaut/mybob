@@ -324,6 +324,7 @@ export const FlueSchema = v.object({
   casing: v.number(),
   stack: v.number(),
   aboveRidge: v.number(),
+  stackColor: v.optional(color),
 });
 export const FlueShapeSchema = v.pick(FlueSchema, ['levelId', 'position']);
 export const FinishesSchema = v.object({

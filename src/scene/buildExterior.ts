@@ -664,8 +664,16 @@ export function buildExterior(project: HouseProject, level: Level, scene: Scene)
     return m;
   });
   const plaster = material('exterior-render', site.facadeColor ?? DEFAULT_FACADE_COLOR);
-  const masonry =
-    (project.flues?.length ?? 0) > 0 ? material('chimney-masonry', '#966957') : undefined;
+  const chimneyMaterials = new Map<string, PBRMaterial>();
+  const chimneyMaterial = (hex: string) => {
+    const key = hex.toLowerCase();
+    let mat = chimneyMaterials.get(key);
+    if (!mat) {
+      mat = material(`chimney-masonry:${key}`, hex);
+      chimneyMaterials.set(key, mat);
+    }
+    return mat;
+  };
   // The interior plaster grain at twice its tile: a render is coarser than paint.
   plaster.bumpTexture = tiled(textures.renderNormal, 1);
   const roof = material('slate-roof', site.roofColor ?? DEFAULT_ROOF_COLOR);
@@ -1342,7 +1350,7 @@ export function buildExterior(project: HouseProject, level: Level, scene: Scene)
   }
   for (const flue of project.flues ?? []) {
     const span = flueRoofSpan(project, flue);
-    if (!span || !masonry) continue;
+    if (!span) continue;
     const height = span.top - span.stackBase;
     const stack = add(
       metricBox(
@@ -1352,7 +1360,7 @@ export function buildExterior(project: HouseProject, level: Level, scene: Scene)
           scene,
         ),
       ),
-      masonry,
+      chimneyMaterial(flue.stackColor ?? '#966957'),
       'roof',
     );
     stack.position.set(flue.position[0], span.top - height / 2, flue.position[1]);
