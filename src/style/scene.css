@@ -43,6 +43,11 @@
   outline-offset: -3px;
 }
 /* Start card: set in the scene, no overlay; the house stays usable. */
+@media (width <= 1050px), (height <= 680px) {
+  .start-card {
+    display: none;
+  }
+}
 .viewport.walking .start-card {
   display: none;
 }
@@ -50,7 +55,7 @@
 .control-hint {
   display: flex;
 }
-@media (height > 600px) {
+@media (height > 680px) and (width > 1050px) {
   .viewport:has(#overview-style-switch:not([hidden]))
     .start-card:not([hidden])
     ~ .bottom-controls
@@ -58,13 +63,7 @@
     display: none;
   }
 }
-@media (height > 600px) and (width <= 1050px) {
-  .viewport:has(#overview-style-switch:not([hidden]))
-    .start-card:not([hidden])
-    ~ .bottom-controls:has(#software-render[hidden]) {
-    display: none;
-  }
-}
+
 @media (max-width: 760px) {
   .start-card:not([hidden]) ~ .mini-card {
     display: none;
@@ -658,4 +657,17 @@ kbd {
 }
 .layout-status.unsaved::before {
   background: var(--coral);
+}
+
+.viewport.walking :is(#resume-walk, #walk-start):not([hidden]) ~ .bottom-controls .control-hint,
+.viewport.walking
+  :is(#resume-walk, #walk-start):not([hidden])
+  ~ .bottom-controls:has(#software-render[hidden]) {
+  display: none;
+}
+.viewport.walking:has(#software-render[hidden]) #resume-walk {
+  bottom: 12px;
+}
+.scene-label.name-only > small {
+  display: none;
 }

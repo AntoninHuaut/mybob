@@ -227,7 +227,8 @@ export function beveledBoxData(
   bevel: number,
   uvOrigin?: [number, number, number],
 ) {
-  return facetsData(beveledBoxFacets(width, height, depth, bevel), uvOrigin);
+  const faces = beveledBoxFacets(width, height, depth, bevel);
+  return facetsData(bevel === 0 ? faces.slice(0, 6) : faces, uvOrigin);
 }
 
 /**

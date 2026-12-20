@@ -113,6 +113,14 @@ test('walk effects release their environment on exit and preserve a later owner'
     effects.updateWalk(state);
     effects.updateWalk(state);
     assert.equal(scene.environmentTexture, environment);
+    const daylight = scene.environmentIntensity;
+    effects.updateEnvironment('walk', Vector3.Up(), -12);
+    assert.equal(scene.environmentIntensity, daylight * 0.6);
+    effects.updateEnvironment('walk', Vector3.Down(), 35);
+    assert.equal(scene.environmentIntensity, daylight);
+    effects.updateEnvironment('walk', Vector3.Up(), -12);
+    effects.updateEnvironment('walk', Vector3.Down());
+    assert.equal(scene.environmentIntensity, daylight);
     assert.deepEqual(calls, ['environment', 'taa:screen', 'occlusion:screen', 'bloom:screen']);
     effects.updateWalk({ ...state, active: false });
     assert.equal(scene.environmentTexture, null);

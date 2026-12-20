@@ -60,6 +60,17 @@ function seatData(w: number, h: number, d: number) {
 
 export const sofa: PieceBuilder = (c) => {
   const { item, scene, root, w, d, h, roles, box, legs } = c;
+  const roundedCushion = (
+    width: number,
+    height: number,
+    depth: number,
+    x: number,
+    y: number,
+    z: number,
+  ) => {
+    const mesh = box(width, height, depth, x, y, z, roles.soft);
+    seatData(width, height, depth).applyToMesh(mesh);
+  };
   if (item.kind === 'sofa' && item.params) {
     const { side, seatDepth, returnWidth, shape } = item.params;
     const sideSign = side === 'left' ? -1 : 1;
@@ -176,7 +187,7 @@ export const sofa: PieceBuilder = (c) => {
       const backDepth = Math.min(0.24, seatDepth * 0.3);
       const frame = Math.min(0.1, backDepth / 2);
       const seatBack = back + backDepth;
-      const gap = 0.01;
+      const gap = 0.006;
       const corner = shape === 'corner';
       const returnLeft = w / 2 - returnWidth;
       const returnRight = corner ? w / 2 - backDepth : w / 2;
@@ -199,23 +210,21 @@ export const sofa: PieceBuilder = (c) => {
       segments.push({ x: (returnLeft + returnRight) / 2, width: returnRight - returnLeft });
       for (const [i, segment] of segments.entries()) {
         const front = i < u.seats ? -d / 2 + seatDepth : d / 2;
-        box(
+        roundedCushion(
           segment.width - gap,
           cushion,
           front - seatBack - gap,
           at(segment.x),
           baseTop + cushion / 2,
           (seatBack + front) / 2,
-          roles.soft,
         );
-        box(
+        roundedCushion(
           segment.width - gap,
           u.backHeight - baseTop,
           backDepth - frame,
           at(segment.x),
           (baseTop + u.backHeight) / 2,
           back + frame + (backDepth - frame) / 2,
-          roles.soft,
         );
         if (u.headrests && h - u.backHeight > 0.02)
           box(
@@ -307,8 +316,7 @@ export const sofa: PieceBuilder = (c) => {
   } else {
     legs(h * 0.12);
     box(w, h * 0.28, d, 0, h * 0.26, 0);
-    const seat = box(w * 0.84, h * 0.16, d * 0.77, 0, h * 0.48, d * 0.06, roles.soft);
-    seatData(w * 0.84, h * 0.16, d * 0.77).applyToMesh(seat);
+    roundedCushion(w * 0.84, h * 0.16, d * 0.77, 0, h * 0.48, d * 0.06);
     box(w, h * 0.6, d * 0.18, 0, h * 0.7, -d * 0.41);
     for (const side of [-1, 1])
       box(w * 0.08, h * 0.37, d * 0.83, side * w * 0.46, h * 0.585, d * 0.085);
