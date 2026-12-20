@@ -53,9 +53,18 @@ test('importDefaultName derives the project name from the JSON filename stem', (
 
 test('transport identifiers yield to a meaningful embedded title', () => {
   const uuid = '00000000-0000-4000-8000-000000000001';
+  const generatedProjectName = 'mybob-furnishing-' + uuid;
   for (const stem of [uuid, uuid + '-' + uuid + '-json']) {
     assert.equal(importDefaultName(stem + '.JSON', ' Atelier '), 'Atelier');
     assert.equal(importDefaultName(stem + '.json', '  '), stem);
+    assert.equal(importDefaultName(stem + '.json', generatedProjectName), 'Maison importée');
   }
+  assert.equal(importDefaultName(generatedProjectName + '.json', ' Atelier '), 'Atelier');
+  assert.equal(
+    importDefaultName(generatedProjectName + '.json', generatedProjectName),
+    'Maison importée',
+  );
+  assert.equal(importDefaultName(generatedProjectName + '.json', '  '), 'Maison importée');
+  assert.equal(importDefaultName('  .json ', generatedProjectName), 'Maison importée');
   assert.equal(importDefaultName('maison-' + uuid + '.json', 'Atelier'), 'maison-' + uuid);
 });
