@@ -35,8 +35,7 @@ Measured 2026-12-22 on a Pixel 11 Pro (`?diagnostic`, Chrome, studio demo, 61 Hz
 2.6): 60 fps in every view at 275 × 517 px (67 %), CPU median 5 to 7 ms, no GPU timer in this
 browser. One pixel per CSS pixel was then the ceiling; phones now climb to 200 %
 (`upscaleCap`) while they hold the refresh rate. A first trial stayed at 67 %: the 60 Hz screen
-read 64 Hz, so 60 fps passed for late (`screenRateHz`). The scale reached on that phone is still to be
-measured, and this is a high-end one: slower phones stay near 67 %.
+read 64 Hz, so 60 fps passed for late (`screenRateHz`). After a short use the same phone stood at 100 % (411 × 773 px) in Vue 3D and Visite, still at 60 fps; why it stopped short of 200 % is not known. It is a high-end phone: slower ones are unmeasured.
 
 ## Plan editing responsiveness
 
