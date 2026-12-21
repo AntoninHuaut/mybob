@@ -78,7 +78,7 @@ reports back through callbacks (`onViewChange`, `onFrame`, `onRendered`, `onSele
 | Plan selection          | `src/app/planSelection.ts`, `ui/planInspector.ts`, `model/planEdit.ts`                                                        | Click a wall, room or opening with Sélection; corner handles, dimension chain of the selected wall or opening; non-modal inspector, one undoable edit per changed field; tool keys, Delete, Esc, plan Ctrl+Z / Ctrl+Y ahead of furniture keys                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | Plan commit and history | `src/model/planCommit.ts`, `planHistory.ts`, `app/planHistory.ts`                                                             | `commitPlanEdit` (pure): unique ids, stair voids, room viewpoints, and `anchorDormers` for every wall that moved or changed thickness. `PlanHistory` is an immutable value, kept per Project id by `applyPlanEdit` (persistence and reload only)                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | Openings in plan        | `src/scene/planOpenings.ts`                                                                                                   | Blueprint Plan style (`openingSymbol`, dark poche wall caps, white window breaks, dashed door swing arcs, glazing lines, bay sliding arrow, dashed garage door, `facingInside` in `model/geometry.ts`); dashed 1.80 m line under sloping ceilings (`dashPolyline`); each flight's walking line and up arrow (`stairMarker`), its « Monte » projected by `ui/viewportProjection`                                                                                                                                                                                                                                                                                                                  |
-| Walk & orbit ambience   | `src/scene/interiorAmbience.ts`                                                                                               | Local IBL, TAA (pre-draw jitter hook for orbit PrePass), occlusion, orbit FXAA; bloom in the walk only                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| Walk & orbit ambience   | `src/scene/interiorAmbience.ts`                                                                                               | Local IBL, TAA (pre-draw jitter hook for orbit PrePass), occlusion, orbit FXAA; walk FXAA; no bloom                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | View effect lifecycle   | `src/scene/viewEffects.ts`                                                                                                    | Scene-owned environment and pipelines, camera replacement, effect tiers and disposal                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | Diagnostics             | `src/scene/diagnostics.ts`                                                                                                    | `mybob.diag()`: engine, GPU and class, refresh, frame rate, resolution, scene                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | Device profile          | `src/scene/deviceProfile.ts`                                                                                                  | GPU class from the renderer string; display refresh rate from idle render-loop ticks                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
@@ -252,7 +252,7 @@ camera moves. Neither fires during a headset session: nothing in the page is see
   seams are smoothed both at rest and in motion. Software renderers (`hardwareRenderer ===
 false`) gate off `orbitTaa`, `orbitOcclusion` and `orbitFxaa`, relying on canvas AA with
   zero post-process cost. Vue 3D and Extérieur carry no bloom since 2026-11-13 (owner's trial:
-  almost nothing crosses its threshold outside the visit, and its 4x target cost a full-screen
+  almost nothing crossed its threshold, and its 4x target cost a full-screen
   pass); the `orbitBloom` factory returns nothing, and the chain code still orders one last if
   it comes back. Plan round trips detach and reattach the orbit passes without rebuilding them,
   and reset the projection matrix to discard jitter. Orbit TAA stays outside walk effect tiers
@@ -332,13 +332,12 @@ false`) gate off `orbitTaa`, `orbitOcclusion` and `orbitFxaa`, relying on canvas
   2048 px (0.5 mm) for its fine pores; its faint relief stays at 1024 px.
 - The walk post-processing chain is ordered and the order matters: Babylon appends each
   pipeline at the end of the camera's chain, so `ViewEffects.updateWalk` builds the TAA first,
-  the occlusion next, the bloom last. It reads `TAA, TAAPass, SSAO…, ssaoCombine, bloom, fxaa`. The
-  bloom has a weight of 0.2 and a threshold of 1.2. Babylon multiplies the displayed luminance
-  by the exposure (up to 1.18) before comparing, and tone mapping caps a lit surface at 1: no
-  wall or door can glow, only the sky through a window, drawn brighter than white. At 0.9, a
-  surface displayed at 0.78 already passed, and white doors burned (#641). The blooms never
-  touch their image-processing switches: those write the scene's shared configuration, so
-  turning them off would remove tone mapping from
+  the occlusion next, the FXAA last. It reads `TAA, TAAPass, SSAO…, ssaoCombine, fxaa`. The
+  visit has no bloom (owner, 2026-12-22). Babylon multiplies the displayed luminance by the
+  exposure before comparing it with the threshold, so at 0.9 a surface displayed at 0.78 already
+  passed and white doors burned (#641); above white, only a burnt-out sky could glow. The
+  pipelines never touch their image-processing switches: those write the scene's shared
+  configuration, so turning them off would remove tone mapping from
   every material. With `hdr = false` the pipeline does not chain its own
   image-processing pass, so tone mapping still runs once, in the material shaders.
 - Vue 3D has its own occlusion (#205), the walk's pipeline at the overview's scale
@@ -397,7 +396,7 @@ false`) gate off `orbitTaa`, `orbitOcclusion` and `orbitFxaa`, relying on canvas
   standalone, and foveation. The Quest Browser has no console, hence the dialog.
   `?diagnostic=passes` (`passBreakdown.ts`) splits Visite and Vue 3D instead: each view is
   measured whole, then without one pass at a time (occlusion, its blur alone, sun shadows,
-  TAA, bloom/tone/FXAA), the quality frozen (`freezeQuality`) so only the pass changes. WebGL
+  TAA, tone/FXAA), the quality frozen (`freezeQuality`) so only the pass changes. WebGL
   has no per-pass timer, so a pass's cost is the GPU time saved without it, against the whole
   view measured just before and after it (a first run after the view switch is discarded:
   the GPU time drifts there, #319); a pass is detached
@@ -446,7 +445,7 @@ walk too. Sky intensity is 0.25 and overview
 hemispheric intensity is 0.45. Solar direction changes debounce regeneration by 150 ms;
 the previous texture is disposed after replacement. Scene disposal cancels pending work. Each request snapshots its direction; completed sky
 rebuilds explicitly request a render, and diagnostics report either active owned environment.
-No location is inferred. The walk environment and bloom calibration remain unchanged.
+No location is inferred. The walk environment remains unchanged.
 
 Four comparisons were closed on the development bench, on the reference PC, and it no longer
 offers them: Vue 3D occlusion was adopted (#205, described above), and three were dropped:
@@ -621,8 +620,8 @@ last call, and read back at start-up.
   automatic, a median frame time over 25 ms (under 40 fps) first lowers the rendering one
   step per series, in every view (100, 90, 80, 67 %, `SCALE_FLOOR`), and only at 67 % drops
   effect tiers, one per series: the occlusion (`OCCLUSION_TIER`, faded out over 0.8 s), then
-  the sun shadow's PCF filtering to low (`SHADOW_TIER`, `applyShadowTier`), then the bloom
-  (`BLOOM_TIER`). The owner's rule (#312): effects are the very last thing to give up. Plan
+  the sun shadow's PCF filtering to low (`SHADOW_TIER`, `applyShadowTier`), then the visit's
+  FXAA (`BLOOM_TIER`). The owner's rule (#312): effects are the very last thing to give up. Plan
   has no tier. « Haute » is today's full look: every effect, never under 100 %, still
   sharper when the machine keeps up. « Moyenne » is 67 % with every effect, « Basse » 67 %
   with every tier; neither adapts. Full resolution is one rendered pixel per CSS pixel,

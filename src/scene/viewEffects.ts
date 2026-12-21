@@ -13,7 +13,7 @@ import type { TAARenderingPipeline } from '@babylonjs/core/PostProcesses/RenderP
 import { TAAMaterialManager } from '@babylonjs/core/PostProcesses/RenderPipeline/Pipelines/taaMaterialManager';
 import type { OcclusionState } from './diagnostics';
 import {
-  createInteriorBloom,
+  createInteriorFxaa,
   createInteriorEnvironment,
   createInteriorOcclusion,
   createInteriorTaa,
@@ -51,9 +51,9 @@ const factories: EffectFactories = {
   environment: createInteriorEnvironment,
   taa: createInteriorTaa,
   occlusion: createInteriorOcclusion,
-  bloom: createInteriorBloom,
-  // Bloom is the visit's alone, on trial (owner, 2026-11-13): in Vue 3D, coupe or maison
-  // fermée, almost nothing crosses its threshold, and its 4x target cost a full-screen pass.
+  // No view carries a bloom: this slot, the visit's last pass, is its antialiasing alone. In
+  // Vue 3D almost nothing crossed the threshold, and its 4x target cost a full-screen pass.
+  bloom: createInteriorFxaa,
   orbitBloom: () => undefined,
   orbitTaa: createOrbitTaa,
   orbitOcclusion: createOrbitOcclusion,
@@ -167,7 +167,7 @@ export class ViewEffects {
       this.releaseWalkPipelines();
       return;
     }
-    // Babylon appends pipelines to the camera: temporal, occlusion, then bloom.
+    // Babylon appends pipelines to the camera: temporal, occlusion, then the last pass.
     this.taa ??= this.create.taa(this.scene, state.camera);
     if (state.effectTier < OCCLUSION_TIER) {
       this.walkOcclusion.attempt(() => this.create.occlusion(this.scene, state.camera));

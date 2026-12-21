@@ -26,11 +26,8 @@ export const SKY_STOPS: ReadonlyArray<readonly [offset: number, color: string]> 
   [1, '#e5e5dc'],
 ];
 
-/**
- * Brightness of the sky seen through the windows in Visite: its horizon (luminance 0.89) goes
- * above white and past `INTERIOR_BLOOM_THRESHOLD`, its blue zenith does not.
- */
-export const WALK_SKY_GAIN = 1.24;
+/** Brightness of the sky seen through the windows in Visite: a pale daylight, short of white. */
+export const WALK_SKY_GAIN = 1.06;
 
 /** Rows of the gradient texture; linear filtering smooths between them. */
 const SKY_ROWS = 64;

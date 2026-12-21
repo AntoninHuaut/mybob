@@ -40,7 +40,7 @@ test('each pass switches off and back on into the very slots it held', () => {
       'flou de l’occlusion',
       'ombres du soleil',
       'anticrénelage temporel',
-      'halo, tons et FXAA',
+      'tons et FXAA',
     ],
   );
   const blur = switches[1];

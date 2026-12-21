@@ -172,7 +172,7 @@ test('the sky shows everywhere but the plan, brighter in Visite, and a transpare
     assert.equal(horizon().isEnabled(false), false, 'plan keeps horizon hidden');
     assert.ok(viewer.setMode('walk'), 'the demo has a visit destination');
     assert.equal(sky().isEnabled, true, 'Visite shows the sky through the windows');
-    assert.equal(sky().color.r, WALK_SKY_GAIN, 'brighter in Visite, so a window still blooms');
+    assert.equal(sky().color.r, WALK_SKY_GAIN, 'slightly brighter in Visite');
     assert.equal(horizon().isEnabled(false), true, 'Visite shows the distant ground horizon');
 
     // Transparent capture while in Visite hides both the sky layer and the horizon disc.

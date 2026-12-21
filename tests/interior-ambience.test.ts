@@ -7,19 +7,13 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { ImageProcessingConfiguration } from '@babylonjs/core/Materials/imageProcessingConfiguration';
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
-import { Color3 } from '@babylonjs/core/Maths/math.color';
 import type { Level } from '../src/model/types';
-import {
-  ARCHITECTURAL_RENDER_PROFILE,
-  STANDARD_RENDER_PROFILE,
-} from '../src/scene/architecturalMode';
-import { SKY_STOPS, WALK_SKY_GAIN } from '../src/scene/sky';
 import { HouseViewer } from '../src/scene/viewer';
 import { createWalkCamera } from '../src/scene/walkCamera';
 import {
   bounceFaces,
   bouncePolynomial,
-  createInteriorBloom,
+  createInteriorFxaa,
   createOrbitBloom,
   createOrbitFxaa,
   createOrbitTaa,
@@ -29,8 +23,7 @@ import {
   interiorDiffuseRadiance,
   interiorRadiance,
   toHalfFloat,
-  INTERIOR_BLOOM_THRESHOLD,
-  INTERIOR_BLOOM_WEIGHT,
+  ORBIT_BLOOM_WEIGHT,
   ORBIT_BLOOM_THRESHOLD,
   INTERIOR_GROUND_COLOR,
   type BounceFace,
@@ -111,15 +104,6 @@ test('a white ceiling receives most of the bounce a wall does, so it reads white
     assert.ok(share > 0.7 && share < 1, `channel ${index}: ${share.toFixed(2)} of the wall`);
   });
   assert.ok(ceiling[2] / ceiling[0] > 0.8, 'the floor must not tint the ceiling brown');
-});
-
-test('in the visit only the sky glows: no lit surface can, however white', () => {
-  // Babylon weighs the displayed luminance by the exposure, and a lit surface shows at most 1.
-  const exposures = [STANDARD_RENDER_PROFILE, ARCHITECTURAL_RENDER_PROFILE].map((p) => p.exposure);
-  assert.ok(Math.max(...exposures) < INTERIOR_BLOOM_THRESHOLD);
-  const horizon = Color3.FromHexString(SKY_STOPS.at(-1)![1]);
-  const luminance = 0.2126 * horizon.r + 0.7152 * horizon.g + 0.0722 * horizon.b;
-  assert.ok(luminance * WALK_SKY_GAIN * Math.min(...exposures) > INTERIOR_BLOOM_THRESHOLD);
 });
 
 test('diffuse interior bounce lights all four wall orientations equally without specular hotspots', () => {
@@ -285,7 +269,7 @@ test('the orbit and walk blooms keep the scene tone-mapped in the material shade
     expectShaderToneMapping('overview');
     const orbit = createOrbitBloom(scene, camera)!;
     expectShaderToneMapping('overview with its bloom');
-    const walk = createInteriorBloom(scene, camera)!;
+    const walk = createInteriorFxaa(scene, camera)!;
     expectShaderToneMapping('walk');
     walk.dispose();
     expectShaderToneMapping('overview after the walk');
@@ -297,24 +281,17 @@ test('the orbit and walk blooms keep the scene tone-mapped in the material shade
   }
 });
 
-test('the visit bloom and FXAA are applied on the walk camera', () => {
+test('the visit ends with FXAA and no bloom, so white doors and walls never glow', () => {
   const { engine, scene, camera } = fixture();
   try {
-    const pipeline = createInteriorBloom(scene, camera);
-    assert.ok(pipeline, 'a backend that builds post-processes gets the bloom');
-    assert.equal(pipeline.bloomEnabled, true);
+    const pipeline = createInteriorFxaa(scene, camera);
+    assert.ok(pipeline, 'a backend that builds post-processes gets the antialiasing');
+    assert.equal(pipeline.bloomEnabled, false);
     assert.equal(pipeline.fxaaEnabled, true);
-    assert.equal(
-      pipeline.bloomThreshold,
-      INTERIOR_BLOOM_THRESHOLD,
-      'below white, every white wall and door glows',
-    );
-    assert.equal(pipeline.bloomWeight, 0.2, 'the weight validated on the test house');
     const chain = (camera as unknown as { _postProcesses: ({ name: string } | null)[] })
       ._postProcesses;
     const names = chain.filter((pass) => pass !== null).map((pass) => pass.name);
-    assert.ok(names.includes('bloomMerge'), `the glow must reach the camera, got ${names}`);
-    assert.ok(names.indexOf('fxaa') > names.indexOf('bloomMerge'));
+    assert.ok(names.includes('fxaa') && !names.includes('bloomMerge'), `got ${names}`);
     assert.ok(
       !names.includes('imageProcessing'),
       'the app tone-maps in the material shaders, a second pass would double it',
@@ -325,7 +302,7 @@ test('the visit bloom and FXAA are applied on the walk camera', () => {
   }
 });
 
-test('the orbit bloom shares the visit weight, above the flat sky, for the 3D and exterior views', () => {
+test('the orbit bloom stays above the flat sky, for the 3D and exterior views', () => {
   const { engine, scene, camera } = fixture();
   try {
     const pipeline = createOrbitBloom(scene, camera);
@@ -335,11 +312,11 @@ test('the orbit bloom shares the visit weight, above the flat sky, for the 3D an
     pipeline.bloomEnabled = false;
     pipeline.bloomEnabled = true;
     assert.equal(pipeline.samples, 4);
-    assert.equal(pipeline.bloomWeight, INTERIOR_BLOOM_WEIGHT);
+    assert.equal(pipeline.bloomWeight, ORBIT_BLOOM_WEIGHT);
     assert.equal(
       pipeline.bloomThreshold,
       ORBIT_BLOOM_THRESHOLD,
-      'le ciel de la Vue 3D est plat à ~0,92 : au seuil de la visite, tout le ciel fleurerait',
+      'the 3D view sky is flat at ~0.92: a lower threshold would bloom all of it',
     );
   } finally {
     scene.dispose();

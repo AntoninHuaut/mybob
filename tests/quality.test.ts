@@ -67,5 +67,5 @@ test('the note says resolution goes before effects, and what automatic found her
     /tous les effets, jamais sous 100 %/,
   );
   assert.match(qualityNote({ quality: 'medium', detected: {} }, 1), /67 %/);
-  assert.match(qualityNote({ quality: 'low', detected: {} }, 1), /sans halo/);
+  assert.match(qualityNote({ quality: 'low', detected: {} }, 1), /contours moins lissés/);
 });
