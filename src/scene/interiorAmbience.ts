@@ -412,11 +412,11 @@ export function createOrbitFxaa(scene: Scene, camera: Camera): FxaaPostProcess |
 }
 
 /**
- * Screen-space ambient occlusion for the visit camera only. In Babylon 9.35 the
- * 16-sample pass runs at full resolution; `ssaoRatio` sizes the horizontal blur and
- * `blurRatio` both the vertical blur and the combine, which writes the scene image, so
- * it stays at 1. It reads the PrePass rather than the legacy geometry buffer, so it
- * shares a single auxiliary pass with the temporal antialiasing.
+ * Screen-space ambient occlusion for the visit camera only. The samples and both blurs run at
+ * half resolution; the combine still writes the scene at full resolution, because a pass draws
+ * into the input of the next one: a ratio sizes what the pass reads. It reads the PrePass
+ * rather than the legacy geometry buffer, so it shares a single auxiliary pass with the
+ * temporal antialiasing.
  */
 /** Scale of an occlusion pipeline: the walk sees a room, the overview a whole house. */
 export interface OcclusionSettings {
@@ -426,13 +426,11 @@ export interface OcclusionSettings {
 }
 
 /**
- * Taps of the bilateral blur, per direction, each one a depth and an occlusion read. The
- * kernel spans as many texels, so fewer taps is a narrower blur. With Babylon's default of
- * 16, the blur cost 0.67 of the 3.0 ms visit on the owner's house (desktop GPU), mostly
- * the full-resolution vertical pass. 8 halved both passes (#254) but left grey blotches on
- * the walls under the ceiling (2026-11-13): back to 16.
+ * Taps of the bilateral blur, per direction, two texels apart: at half resolution, 8 bilinear
+ * taps span the 32 screen pixels that 16 did at full resolution. 8 at full resolution (#254)
+ * spanned half of that and left grey blotches on the walls under the ceiling.
  */
-export const OCCLUSION_BLUR_SAMPLES = 16;
+export const OCCLUSION_BLUR_SAMPLES = 8;
 
 export const WALK_OCCLUSION: OcclusionSettings = {
   name: 'interior-occlusion',
@@ -465,7 +463,7 @@ export function createInteriorOcclusion(
     const pipeline = new SSAO2RenderingPipeline(
       settings.name,
       scene,
-      { ssaoRatio: 0.5, blurRatio: 1 },
+      { ssaoRatio: 0.5, blurRatio: 0.5 },
       [camera],
       false,
     );
