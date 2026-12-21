@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import { Scene } from '@babylonjs/core/scene';
@@ -6,10 +7,15 @@ import {
   FinishMapCache,
   finishLayout,
   finishMapData,
+  finishKey,
   finishMaps,
+  houseFloor,
+  projectFinishes,
+  TERRACE_SLABS,
   type FinishMaps,
   type PieceFinish,
 } from '../src/scene/finishMaps';
+import { validateProject } from '../src/model/validate';
 import { piecesMaterial } from '../src/scene/materials';
 
 const tiles: PieceFinish = { pattern: 'tiles', color: '#aabbcc', length: 0.6, width: 0.3 };
@@ -47,8 +53,14 @@ test('a material waits for its maps as pending scene data, then receives them', 
   const scene = new Scene(engine);
   try {
     const maps = finishMapData(tiles);
-    const layout = finishLayout(tiles);
-    assert.equal(maps.albedo.size, layout.size, 'the texture is allocated at the size to come');
+    for (const [finish, { albedo, normal, roughness }] of [
+      [tiles, maps],
+      [houseFloor(), finishMapData(houseFloor())],
+    ] as const) {
+      const { size, reliefSize } = finishLayout(finish);
+      const sizes = [albedo.size, normal.size, roughness.size];
+      assert.deepEqual(sizes, [size, reliefSize, reliefSize], 'allocated at the size to come');
+    }
     const pending = finishMaps.expect(tiles, Promise.resolve(maps));
     const uploads: unknown[] = [];
     const update = engine.updateRawTexture.bind(engine);
@@ -67,4 +79,14 @@ test('a material waits for its maps as pending scene data, then receives them', 
     scene.dispose();
     engine.dispose();
   }
+});
+
+test('a project lists the floors, tiles and terrace slabs its scene will ask for', () => {
+  const project = validateProject(
+    JSON.parse(readFileSync('public/projects/studio-demo.json', 'utf8')),
+  );
+  const listed = () => projectFinishes(project).map(finishKey);
+  assert.deepEqual(listed(), [finishKey(TERRACE_SLABS), finishKey(houseFloor(project.finishes))]);
+  for (const level of project.levels) for (const room of level.rooms) room.floorFinish = tiles;
+  assert.deepEqual(listed(), [finishKey(TERRACE_SLABS), finishKey(tiles)]);
 });

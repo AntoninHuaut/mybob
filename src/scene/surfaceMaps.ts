@@ -1,5 +1,5 @@
 /**
- * Procedural relief and roughness for the four surfaces the visit is made of.
+ * Procedural relief and roughness for the surfaces the visit is made of.
  *
  * Everything here is generated, never loaded: the public build stays
  * self-contained, and a texture that is a function of a seed cannot drift from
@@ -10,30 +10,8 @@
 
 /** Plaster is a millimetre of relief, not a centimetre: 1 m per tile is plenty. */
 const PLASTER_SIZE = 256;
-/** The parquet tile is 4.8 × 3.2 m, so it needs the resolution to show its joints. */
-const WOOD_SIZE = 512;
 const CONCRETE_SIZE = 256;
 const METAL_SIZE = 256;
-
-/**
- * Exterior maps. The lawn albedo spans 16 m so its 4–8 m patches never repeat
- * within a plot's width; the detail map adds the grain at 0.73 m, a scale that
- * does not divide 16 m, so the two repeats never line up. Slates come in 0.2 m
- * courses of 0.3 m slates; the 1.2 m tile holds an even number of courses so the
- * stagger continues across the seam.
- */
-export const LAWN_TILE = 16;
-export const LAWN_DETAIL_TILE = 0.73;
-export const SLATE_TILE = 1.2;
-const LAWN_SIZE = 512;
-const LAWN_DETAIL_SIZE = 256;
-const SLATE_SIZE = 256;
-const SLATE_COURSES = 6;
-const SLATES_PER_COURSE = 4;
-
-/** Plank layout of the parquet albedo, in texels of a 512 px tile. */
-const WOOD_PLANK_WIDTH = 128;
-const WOOD_PLANK_HEIGHT = 32;
 
 /** A deterministic hash on the integer lattice, in [0, 1). */
 export function hash(x: number, y: number, seed: number): number {
@@ -150,57 +128,6 @@ function plasterRoughness(size: number): Float32Array {
   return field;
 }
 
-/**
- * Parquet: a chamfered joint at every plank edge, and grain stretched along the
- * plank. The joint is four texels wide, which is a three-centimetre bevel — a
- * hairline would disappear at any distance.
- */
-function woodHeight(size: number): Float32Array {
-  const height = new Float32Array(size * size);
-  const scale = size / 512;
-  const plankWidth = WOOD_PLANK_WIDTH * scale;
-  const plankHeight = WOOD_PLANK_HEIGHT * scale;
-  const bevel = 4 * scale;
-  for (let y = 0; y < size; y++) {
-    const row = Math.floor(y / plankHeight);
-    const stagger = row % 2 ? plankWidth / 2 : 0;
-    for (let x = 0; x < size; x++) {
-      const acrossJoint = Math.min(y % plankHeight, plankHeight - (y % plankHeight));
-      const along = (x - stagger + size * 2) % plankWidth;
-      const alongJoint = Math.min(along, plankWidth - along);
-      const joint = Math.min(acrossJoint, alongJoint);
-      const groove = Math.min(1, joint / bevel);
-      const grain =
-        fbm(x / size, y / size, 2, 48, 3, 7) * 0.7 + fbm(x / size, y / size, 1, 12, 2, 19) * 0.3;
-      height[y * size + x] = grain * groove;
-    }
-  }
-  return height;
-}
-
-/**
- * Roughness of the parquet, plank by plank: a varnished board and a worn one do
- * not reflect the same way, and that variation is what stops the floor reading
- * as one uniform matte sheet.
- */
-function woodRoughness(size: number): Float32Array {
-  const field = new Float32Array(size * size);
-  const scale = size / 512;
-  const plankWidth = WOOD_PLANK_WIDTH * scale;
-  const plankHeight = WOOD_PLANK_HEIGHT * scale;
-  for (let y = 0; y < size; y++) {
-    const row = Math.floor(y / plankHeight);
-    const stagger = row % 2 ? plankWidth / 2 : 0;
-    for (let x = 0; x < size; x++) {
-      const column = Math.floor((x - stagger + size * 2) / plankWidth);
-      const plank = hash(row, column, 53);
-      const grain = fbm(x / size, y / size, 2, 48, 2, 61);
-      field[y * size + x] = 0.68 + plank * 0.24 + grain * 0.08;
-    }
-  }
-  return field;
-}
-
 function concreteHeight(size: number): Float32Array {
   const height = new Float32Array(size * size);
   for (let y = 0; y < size; y++) {
@@ -249,110 +176,6 @@ export function smoothstep(edge0: number, edge1: number, x: number): number {
   return t * t * (3 - 2 * t);
 }
 
-/**
- * Lawn colour, in sRGB bytes around the green the lawn always had: broad patches
- * of denser and sparser grass, drier yellowish zones, and a fine grain. One tile
- * covers `LAWN_TILE` metres.
- */
-function lawnAlbedo(size: number): Uint8Array {
-  const data = new Uint8Array(size * size * 4);
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      const u = x / size;
-      const v = y / size;
-      const patch = fbm(u, v, 2, 2, 3, 131);
-      const dry = smoothstep(0.52, 0.72, fbm(u, v, 3, 3, 2, 137));
-      const grain = fbm(u, v, 64, 64, 2, 139);
-      const shade = 1 + (patch - 0.5) * 0.36 + (grain - 0.5) * 0.16;
-      const offset = (y * size + x) * 4;
-      data[offset] = Math.round(Math.min(255, 143 * shade + dry * 16));
-      data[offset + 1] = Math.round(Math.min(255, 160 * shade + dry * 3));
-      data[offset + 2] = Math.round(Math.min(255, Math.max(0, 112 * shade - dry * 12)));
-      data[offset + 3] = 255;
-    }
-  }
-  return data;
-}
-
-/**
- * Babylon's detail map packs four channels: red is an albedo offset, green and
- * alpha the normal's Y and X, blue a roughness offset, all neutral at 0.5. Grass
- * clumps are a few centimetres across at `LAWN_DETAIL_TILE` metres per tile.
- */
-function lawnDetail(size: number): Uint8Array {
-  const height = new Float32Array(size * size);
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      const u = x / size;
-      const v = y / size;
-      height[y * size + x] = fbm(u, v, 24, 24, 3, 151) * 0.6 + fbm(u, v, 96, 96, 2, 157) * 0.4;
-    }
-  }
-  const normal = normalFromHeight(height, size, 3);
-  const data = new Uint8Array(size * size * 4);
-  for (let i = 0; i < size * size; i++) {
-    const relief = height[i] - 0.5;
-    data[i * 4] = Math.round(128 + relief * 90);
-    data[i * 4 + 1] = normal[i * 4 + 1];
-    // Clump tops catch the light and read slightly smoother than the hollows.
-    data[i * 4 + 2] = Math.round(128 - relief * 50);
-    data[i * 4 + 3] = normal[i * 4];
-  }
-  return data;
-}
-
-/** Which slate a texel of the slate tile belongs to, and where in it. */
-function slateAt(x: number, y: number, size: number) {
-  const courseHeight = size / SLATE_COURSES;
-  const slateWidth = size / SLATES_PER_COURSE;
-  const course = Math.floor(y / courseHeight);
-  const stagger = course % 2 ? slateWidth / 2 : 0;
-  const along = (x - stagger + size) % size;
-  return {
-    course,
-    slate: Math.floor(along / slateWidth),
-    /** 0 at the exposed butt (bottom edge of the course), 1 under the next course. */
-    up: (y - course * courseHeight) / courseHeight,
-    /** Texels to the nearest side joint. */
-    joint: Math.min(along % slateWidth, slateWidth - (along % slateWidth)),
-    courseHeight,
-  };
-}
-
-/**
- * Slate relief, with the texture's v running up the slope: each course lies on
- * the one below, so the surface steps up at every butt and thins towards the
- * next one; a narrow groove separates the slates of a course, and each slate
- * sits at its own slight tilt.
- */
-function slateHeight(size: number): Float32Array {
-  const height = new Float32Array(size * size);
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      const { course, slate, up, joint, courseHeight } = slateAt(x, y, size);
-      // A two-texel bevel at the butt keeps the step from aliasing into stairs.
-      const butt = Math.min(1, (up * courseHeight) / 2);
-      const groove = Math.min(1, joint / 1.5);
-      const tilt = (hash(course, slate, 167) - 0.5) * 0.12;
-      const grain = fbm(x / size, y / size, 48, 48, 2, 173) * 0.06;
-      height[y * size + x] = (0.6 - up * 0.3 + tilt + grain) * groove * butt;
-    }
-  }
-  return height;
-}
-
-function slateRoughness(size: number): Float32Array {
-  const field = new Float32Array(size * size);
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      const { course, slate } = slateAt(x, y, size);
-      field[y * size + x] =
-        0.8 + hash(course, slate, 179) * 0.14 + fbm(x / size, y / size, 12, 12, 2, 181) * 0.06;
-    }
-  }
-  return field;
-}
-
 export interface SurfaceMapData {
   size: number;
   data: Uint8Array;
@@ -363,16 +186,10 @@ export interface SurfaceMapData {
 export interface SurfaceMaps {
   plasterNormal: SurfaceMapData;
   plasterRoughness: SurfaceMapData;
-  woodNormal: SurfaceMapData;
-  woodRoughness: SurfaceMapData;
   concreteNormal: SurfaceMapData;
   concreteRoughness: SurfaceMapData;
   metalNormal: SurfaceMapData;
   metalRoughness: SurfaceMapData;
-  lawnAlbedo: SurfaceMapData;
-  lawnDetail: SurfaceMapData;
-  slateNormal: SurfaceMapData;
-  slateRoughness: SurfaceMapData;
 }
 
 let cached: SurfaceMaps | undefined;
@@ -392,14 +209,6 @@ export function surfaceMapData(): SurfaceMaps {
       size: PLASTER_SIZE,
       data: greyFromField(plasterRoughness(PLASTER_SIZE), PLASTER_SIZE),
     },
-    woodNormal: {
-      size: WOOD_SIZE,
-      data: normalFromHeight(woodHeight(WOOD_SIZE), WOOD_SIZE, 6),
-    },
-    woodRoughness: {
-      size: WOOD_SIZE,
-      data: greyFromField(woodRoughness(WOOD_SIZE), WOOD_SIZE),
-    },
     concreteNormal: {
       size: CONCRETE_SIZE,
       data: normalFromHeight(concreteHeight(CONCRETE_SIZE), CONCRETE_SIZE, 4),
@@ -415,16 +224,6 @@ export function surfaceMapData(): SurfaceMaps {
     metalRoughness: {
       size: METAL_SIZE,
       data: greyFromField(metalRoughness(METAL_SIZE), METAL_SIZE),
-    },
-    lawnAlbedo: { size: LAWN_SIZE, data: lawnAlbedo(LAWN_SIZE) },
-    lawnDetail: { size: LAWN_DETAIL_SIZE, data: lawnDetail(LAWN_DETAIL_SIZE) },
-    slateNormal: {
-      size: SLATE_SIZE,
-      data: normalFromHeight(slateHeight(SLATE_SIZE), SLATE_SIZE, 3),
-    },
-    slateRoughness: {
-      size: SLATE_SIZE,
-      data: greyFromField(slateRoughness(SLATE_SIZE), SLATE_SIZE),
     },
   };
   return cached;
@@ -545,8 +344,8 @@ function cellBorders(x: number, y: number, px: number, py: number, seed: number)
 }
 
 /**
- * Slate laminate: one pale tone whose pattern is relief. Cleavage terraces run along the
- * diagonal and break off at ragged risers, in patches only, over a fine crumpled grain.
+ * Slate laminate, after the sand decors sold for kitchens: one pale tone, nearly smooth. Shallow
+ * cleavage terraces run along the diagonal, in patches only, over a fine crumpled grain.
  */
 function furnitureStone(size: number): { albedo: Float32Array; height: Float32Array } {
   const albedo = new Float32Array(size * size);
@@ -581,7 +380,7 @@ function furnitureStone(size: number): { albedo: Float32Array; height: Float32Ar
       const grain = fbm(u, v, 128, 128, 2, 201) - 0.5;
       const crumple = 1 - Math.abs(fbm(u, v, 32, 32, 3, 205) * 2 - 1);
       const i = y * size + x;
-      height[i] = (riser * patch) / layers + crumple * 0.012 + grain * 0.008;
+      height[i] = ((riser * patch) / layers) * 0.35 + crumple * 0.008 + grain * 0.008;
       albedo[i] = 0.93 + grain * 0.05;
     }
   // Printed decors carry their relief already lit: it keeps the cleavage readable under a room's
@@ -602,7 +401,7 @@ function tone(field: Float32Array, size: number): SurfaceMapData {
 }
 
 /** The albedo is sampled as sRGB: the factor that brings its linear average back to 1. */
-function averageGain(data: Uint8Array): number {
+export function averageGain(data: Uint8Array): number {
   let sum = 0;
   for (let i = 0; i < data.length; i += 4) {
     const c = data[i] / 255;
@@ -611,19 +410,43 @@ function averageGain(data: Uint8Array): number {
   return data.length / 4 / sum;
 }
 
-/** Alternating yarns cross every 2 mm in a seamless 16 cm tile. */
-export function fabricNormalData(): SurfaceMapData {
-  const size = 256;
+/** Metres covered by one tile of the woven fabric. */
+export const FABRIC_TILE = 0.4;
+
+let fabricCached: { albedo: SurfaceMapData; normal: SurfaceMapData } | undefined;
+
+/** Plain weave: alternating yarns cross every 3 mm, each with its own tone and thickness. */
+export function fabricMapData() {
+  if (fabricCached) return fabricCached;
+  const size = 512;
+  const yarns = 128;
+  const px = size / yarns;
+  const albedo = new Float32Array(size * size);
   const height = new Float32Array(size * size);
   for (let y = 0; y < size; y++) {
+    const row = Math.floor(y / px);
+    const v = (y + 0.5) / size;
     for (let x = 0; x < size; x++) {
-      const warp = Math.cos((Math.PI * 80 * x) / size);
-      const weft = Math.cos((Math.PI * 80 * y) / size);
-      const over = 0.5 + 0.5 * warp * weft;
-      height[y * size + x] = over * warp * warp + (1 - over) * weft * weft;
+      const col = Math.floor(x / px);
+      const u = (x + 0.5) / size;
+      const over = (row + col) % 2 === 0;
+      const across = over ? x / px - col : y / px - row;
+      const along = over ? y / px - row : x / px - col;
+      const crown =
+        Math.sin(Math.PI * (across + 0.5 / px)) *
+        (0.6 + 0.4 * Math.sin(Math.PI * (along + 0.5 / px)));
+      // A yarn keeps its shade for a few centimetres, which mottles the cloth.
+      const yarn = over ? fbm(u, v, yarns, 10, 1, 307) : fbm(u, v, 10, yarns, 1, 311);
+      const i = y * size + x;
+      height[i] = crown;
+      albedo[i] = 0.74 + crown * 0.12 + (yarn - 0.5) * 0.22;
     }
   }
-  return { size, data: normalFromHeight(height, size, 0.32) };
+  fabricCached = {
+    albedo: tone(albedo, size),
+    normal: { size, data: normalFromHeight(height, size, 0.5) },
+  };
+  return fabricCached;
 }
 
 export interface FurnitureMaps {
@@ -646,7 +469,7 @@ export function furnitureMapData(): FurnitureMaps {
     woodAlbedo: tone(grain.albedo, woodSize),
     woodNormal: { size: woodSize / 2, data: normalFromHeight(grain.height, woodSize / 2, 0.5) },
     stoneAlbedo: tone(stone.albedo, size),
-    stoneNormal: { size, data: normalFromHeight(stone.height, size, 28) },
+    stoneNormal: { size, data: normalFromHeight(stone.height, size, 20) },
   };
   return furnitureCached;
 }
@@ -657,12 +480,18 @@ export function adoptMaps(maps: { surface?: SurfaceMaps; furniture?: FurnitureMa
   furnitureCached ??= maps.furniture;
 }
 
-/** Room-finish plank grid: 2 × 6 staggered boards (1/3 offset) so rows wrap seamlessly. */
-export const PLANKS_COLUMNS = 2;
-export const PLANKS_ROWS = 6;
+/**
+ * Boards per tile, columns × rows, staggered by a third so rows wrap seamlessly. Short strips
+ * take four times as many: over a few square metres of them the repeat would show.
+ */
+export function planksGrid(length: number): readonly [columns: number, rows: number] {
+  return length < 1 ? [4, 12] : [2, 6];
+}
 /** Real-world span (metres) of the matte porcelain micro-glaze detail map. */
 export const PLANKS_DETAIL_TILE = [0.37, 0.37] as const;
 export const PLANKS_SIZE = 2048;
+/** The relief of planks is faint: half the albedo's resolution, a quarter of the memory. */
+export const PLANKS_RELIEF_SIZE = PLANKS_SIZE / 2;
 const OAK_NOISE_SIZE = 512;
 const OAK_RING_LUT_SIZE = 2048;
 const OAK_PHASE_LUT_SIZE = 256;
@@ -871,6 +700,18 @@ class PeriodicCell {
   }
 }
 
+/** A field at half its resolution, each texel the mean of four. */
+function halved(field: Float32Array, size: number): Float32Array {
+  const half = size / 2;
+  const out = new Float32Array(half * half);
+  for (let y = 0; y < half; y++)
+    for (let x = 0; x < half; x++) {
+      const i = y * 2 * size + x * 2;
+      out[y * half + x] = (field[i] + field[i + 1] + field[i + size] + field[i + size + 1]) / 4;
+    }
+  return out;
+}
+
 export interface PlanksMaps {
   albedo: SurfaceMapData;
   normal: SurfaceMapData;
@@ -905,7 +746,8 @@ export function planksMapData(finish: {
   width: number;
 }): PlanksMaps {
   const size = PLANKS_SIZE;
-  const period = [PLANKS_COLUMNS * finish.length, PLANKS_ROWS * finish.width] as const;
+  const [columns, rows] = planksGrid(finish.length);
+  const period = [columns * finish.length, rows * finish.width] as const;
   const oak = oakGrainTables();
   const baseR = parseInt(finish.color.slice(1, 3), 16);
   const baseG = parseInt(finish.color.slice(3, 5), 16);
@@ -915,16 +757,16 @@ export function planksMapData(finish: {
   const groutG = (baseG * 0.56 + 188 * 0.44) * 0.84;
   const groutB = (baseB * 0.56 + 176 * 0.44) * 0.84;
 
-  const plankCount = PLANKS_ROWS * PLANKS_COLUMNS;
-  const plankPxU = size / PLANKS_COLUMNS;
-  const plankPxV = size / PLANKS_ROWS;
+  const plankCount = rows * columns;
+  const plankPxU = size / columns;
+  const plankPxV = size / rows;
   const jointHalfU = Math.max(1.6, (0.0022 / finish.length) * plankPxU * 0.5);
   const jointHalfV = Math.max(1.6, (0.0022 / finish.width) * plankPxV * 0.5);
   const bevelPx = 3.5;
 
   const planks = Array.from({ length: plankCount }, (_, index) => {
-    const row = Math.floor(index / PLANKS_COLUMNS);
-    const col = index % PLANKS_COLUMNS;
+    const row = Math.floor(index / columns);
+    const col = index % columns;
     const cut = PLANK_CUTS[index % PLANK_CUTS.length];
     return {
       ...cut,
@@ -948,15 +790,15 @@ export function planksMapData(finish: {
 
   for (let y = 0; y < size; y++) {
     const v = (y + 0.5) / size;
-    const row = Math.floor(v * PLANKS_ROWS);
-    const localV = wrap(v * PLANKS_ROWS);
-    const stagger = ((row % 3) + 0.5) / (3 * PLANKS_COLUMNS);
+    const row = Math.floor(v * rows);
+    const localV = wrap(v * rows);
+    const stagger = ((row % 3) + 0.5) / (3 * columns);
     const rowOffset = y * size;
     for (let x = 0; x < size; x++) {
       const uShifted = wrap((x + 0.5) / size - stagger);
-      const col = Math.floor(uShifted * PLANKS_COLUMNS);
-      const localU0 = wrap(uShifted * PLANKS_COLUMNS);
-      const pIdx = row * PLANKS_COLUMNS + col;
+      const col = Math.floor(uShifted * columns);
+      const localU0 = wrap(uShifted * columns);
+      const pIdx = row * columns + col;
       const plank = planks[pIdx];
       const localU = plank.flipU ? 1 - localU0 : localU0;
 
@@ -1037,17 +879,17 @@ export function planksMapData(finish: {
 
   for (let y = 0; y < size; y++) {
     const v = (y + 0.5) / size;
-    const row = Math.floor(v * PLANKS_ROWS);
-    const localV = wrap(v * PLANKS_ROWS);
+    const row = Math.floor(v * rows);
+    const localV = wrap(v * rows);
     const distV = Math.min(localV, 1 - localV) * plankPxV;
     const groutV = 1 - smoothstep(jointHalfV * 0.65, jointHalfV * 1.35, distV);
     const grooveV = smoothstep(jointHalfV * 0.5, jointHalfV + bevelPx, distV);
-    const stagger = ((row % 3) + 0.5) / (3 * PLANKS_COLUMNS);
+    const stagger = ((row % 3) + 0.5) / (3 * columns);
     const rowOffset = y * size;
 
     for (let x = 0; x < size; x++) {
       const uShifted = wrap((x + 0.5) / size - stagger);
-      const localU = wrap(uShifted * PLANKS_COLUMNS);
+      const localU = wrap(uShifted * columns);
       const distU = Math.min(localU, 1 - localU) * plankPxU;
       const groutU = 1 - smoothstep(jointHalfU * 0.65, jointHalfU * 1.35, distU);
       const groutMix = groutU > groutV ? groutU : groutV;
@@ -1078,10 +920,12 @@ export function planksMapData(finish: {
     }
   }
 
+  const half = PLANKS_RELIEF_SIZE;
   return {
     albedo: { size, data: albedo },
-    normal: { size, data: normalFromHeight(height, size, 1.25) },
-    roughness: { size, data: greyFromField(rough, size) },
+    // Half the slope per texel, twice the texel: the tilt stays the same.
+    normal: { size: half, data: normalFromHeight(halved(height, size), half, 0.625) },
+    roughness: { size: half, data: greyFromField(halved(rough, size), half) },
     period,
   };
 }

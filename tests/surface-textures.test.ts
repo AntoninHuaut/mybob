@@ -15,6 +15,8 @@ import {
   createSurfaceTextures,
   planksDetailData,
   planksMapData,
+  exteriorMapData,
+  fabricMapData,
   surfaceMapData,
   type SurfaceMapData,
 } from '../src/scene/surfaceTextures';
@@ -88,13 +90,13 @@ function assertTiles(map: SurfaceMapData, name: string) {
 }
 
 test('every generated map tiles without a seam', () => {
-  const maps = surfaceMapData();
+  const maps = { ...surfaceMapData(), ...exteriorMapData(), ...fabricMapData() };
   for (const [name, map] of Object.entries(maps)) assertTiles(map, name);
 });
 
 test('the relief maps carry relief and the roughness maps stay near one', () => {
   const maps = surfaceMapData();
-  for (const name of ['plasterNormal', 'woodNormal', 'concreteNormal', 'metalNormal'] as const) {
+  for (const name of ['plasterNormal', 'concreteNormal', 'metalNormal'] as const) {
     const map = maps[name];
     let min = 255;
     let max = 0;
@@ -105,12 +107,7 @@ test('the relief maps carry relief and the roughness maps stay near one', () => 
     }
     assert.ok(max - min > 8, `${name} must actually tilt, got a range of ${max - min}`);
   }
-  for (const name of [
-    'plasterRoughness',
-    'woodRoughness',
-    'concreteRoughness',
-    'metalRoughness',
-  ] as const) {
+  for (const name of ['plasterRoughness', 'concreteRoughness', 'metalRoughness'] as const) {
     const map = maps[name];
     let min = 255;
     let max = 0;
@@ -122,16 +119,6 @@ test('the relief maps carry relief and the roughness maps stay near one', () => 
     assert.ok(min > 100, `${name} multiplies the material roughness, so it must stay near one`);
     assert.ok(max - min > 4, `${name} must vary, otherwise it is a constant`);
   }
-});
-
-test('the parquet roughness varies from plank to plank', () => {
-  const map = surfaceMapData().woodRoughness;
-  // Two texels in the same row but different planks must not be identical: the
-  // whole point is that the floor stops being uniformly matte.
-  const row = 8;
-  const first = channel(map, 8, row, 0);
-  const second = channel(map, 8 + 128, row, 0);
-  assert.notEqual(first, second, 'two planks must not share the same roughness');
 });
 
 test('box UVs are rewritten in metres, whatever the face', () => {
@@ -165,8 +152,6 @@ test('the maps reach the GPU as tiling textures', () => {
     const expected: [keyof typeof textures, number][] = [
       ['plasterNormal', 256],
       ['plasterRoughness', 256],
-      ['woodNormal', 512],
-      ['woodRoughness', 512],
       ['concreteNormal', 256],
       ['concreteRoughness', 256],
       ['metalNormal', 256],
@@ -184,26 +169,45 @@ test('the maps reach the GPU as tiling textures', () => {
   }
 });
 
-test('slates step up at every course butt and are separated by a groove', () => {
-  const map = surfaceMapData().slateNormal;
+test('slates step up at every course butt, are separated by a groove, and vary in tone', () => {
+  const { slateNormal: map, slateAlbedo } = exteriorMapData();
   /** Groups of strong tilts along a line, merging neighbours closer than 5 texels. */
   const clusters = (tilt: number[]) => {
     const strong = tilt.flatMap((value, index) => (Math.abs(value) > 40 ? [index] : []));
     return strong.filter((index, k) => k === 0 || index - strong[k - 1] > 5).length;
   };
-  // The green channel is the normal's v tilt: one cluster per 0.2 m course butt,
-  // six per tile, plus the butt cut by the seam if it falls on row 0.
+  // One cluster per 11.5 cm course butt, plus the butt cut by the seam if it falls on row 0.
   const up = Array.from({ length: map.size }, (_, y) => channel(map, 20, y, 1) - 128);
   const butts = clusters(up);
-  assert.ok(butts === 6 || butts === 7, `six course butts per tile, got ${butts}`);
-  // The red channel is the u tilt: one cluster per joint, four slates per course.
+  assert.ok(butts === 24 || butts === 25, `24 course butts per tile, got ${butts}`);
+  // One cluster per joint, twelve 23 cm slates per course.
   const across = Array.from({ length: map.size }, (_, x) => channel(map, x, 25, 0) - 128);
   const joints = clusters(across);
-  assert.ok(joints === 4 || joints === 5, `four joints per course, got ${joints}`);
+  assert.ok(joints === 12 || joints === 13, `twelve joints per course, got ${joints}`);
+  // The middle of each slate of one course: no two neighbours alike, none standing out.
+  const px = map.size / 12;
+  const tones = Array.from({ length: 12 }, (_, i) =>
+    channel(slateAlbedo, Math.round((i + 0.5) * px), 15, 1),
+  );
+  assert.ok(new Set(tones).size > 6, `slate tones ${tones}`);
+  assert.ok(Math.max(...tones) - Math.min(...tones) < 90, `slate tones ${tones}`);
+});
+
+test('roof, drive and fabric keep the chosen colour as their average', () => {
+  const { slateAlbedo, gravelAlbedo } = exteriorMapData();
+  for (const map of [slateAlbedo, gravelAlbedo, fabricMapData().albedo]) {
+    let sum = 0;
+    for (let i = 0; i < map.data.length; i += 4) {
+      const c = map.data[i + 1] / 255;
+      sum += c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    }
+    const average = (sum / (map.data.length / 4)) * map.gain!;
+    assert.ok(Math.abs(average - 1) < 0.02, `average ${average}`);
+  }
 });
 
 test('the lawn varies over metres and its detail map stays neutral on average', () => {
-  const { lawnAlbedo, lawnDetail } = surfaceMapData();
+  const { lawnAlbedo, lawnDetail } = exteriorMapData();
   // Mean green over 2 m squares: broad patches make them differ visibly.
   const square = lawnAlbedo.size / 8;
   const means: number[] = [];

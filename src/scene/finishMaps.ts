@@ -1,9 +1,9 @@
 import type { HouseProject, RoomFloorFinish } from '../model/types';
 import {
-  PLANKS_COLUMNS,
-  PLANKS_ROWS,
+  PLANKS_RELIEF_SIZE,
   PLANKS_SIZE,
   planksDetailData,
+  planksGrid,
   planksMapData,
   type SurfaceMapData,
 } from './surfaceMaps';
@@ -34,23 +34,49 @@ export function finishMapData(finish: PieceFinish): FinishMaps {
 /** What a texture needs before its pixels exist. */
 export function finishLayout(finish: PieceFinish): {
   size: number;
+  /** Texels per side of the normal and roughness maps. */
+  reliefSize: number;
   period: readonly [number, number];
 } {
-  return finish.pattern === 'planks'
-    ? {
-        size: PLANKS_SIZE,
-        period: [PLANKS_COLUMNS * finish.length, PLANKS_ROWS * finish.width],
-      }
-    : { size: TILES_SIZE, period: [TILES_GRID * finish.length, TILES_GRID * finish.width] };
+  if (finish.pattern !== 'planks')
+    return {
+      size: TILES_SIZE,
+      reliefSize: TILES_SIZE,
+      period: [TILES_GRID * finish.length, TILES_GRID * finish.width],
+    };
+  const [columns, rows] = planksGrid(finish.length);
+  return {
+    size: PLANKS_SIZE,
+    reliefSize: PLANKS_RELIEF_SIZE,
+    period: [columns * finish.length, rows * finish.width],
+  };
 }
 
-/** Every distinct floor and wall-tile finish of a project, on all its levels. */
+/** The floor of rooms without a `floorFinish`: wood-effect boards, or pale parquet strips. */
+export function houseFloor(finishes: HouseProject['finishes'] = {}): PieceFinish {
+  return finishes.floorFinish === 'blond-parquet'
+    ? { pattern: 'planks', color: '#d9b384', length: 0.8, width: 0.1 }
+    : { pattern: 'planks', color: '#ccb596', length: 1.2, width: 0.2 };
+}
+
+/** The slabs of every terrace, 60 × 60 cm. */
+export const TERRACE_SLABS: PieceFinish = {
+  pattern: 'tiles',
+  color: '#b8b0a2',
+  length: 0.6,
+  width: 0.6,
+  surface: 'mineral',
+};
+
+/** Every distinct floor, wall-tile and terrace finish of a project, on all its levels. */
 export function projectFinishes(project: HouseProject): PieceFinish[] {
   const finishes = new Map<string, PieceFinish>();
   const add = (finish: PieceFinish) => finishes.set(finishKey(finish), finish);
+  if (project.site?.surfaces?.some(({ kind }) => kind === 'terrace')) add(TERRACE_SLABS);
   for (const level of project.levels)
     for (const room of level.rooms) {
       if (room.floorFinish) add(room.floorFinish);
+      else if (room.kind !== 'garage') add(houseFloor(project.finishes));
       for (const { color, length, width, surface, groutColor } of room.wallTiles ?? [])
         add({ pattern: 'tiles', color, length, width, surface, groutColor });
     }
@@ -65,7 +91,7 @@ interface Entry {
 
 /**
  * The maps of the scene on screen and of the one before it: a plan edit rebuilds the scene
- * without generating its floors again, and abandoned finishes do not pile up (48 MB a floor).
+ * without generating its floors again, and abandoned finishes do not pile up (24 MB a floor).
  */
 export class FinishMapCache {
   private readonly entries = new Map<string, Entry>();

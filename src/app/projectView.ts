@@ -59,7 +59,10 @@ export function loadProject(
     p.levels.map((level) => level.id),
     bundledFurnishing(p),
   );
+  const finishes = app.prepareFinishes?.(p);
   viewer.load(p, levelId);
+  // Without a view preparation (software rendering), the floors arrive after the first frame.
+  void finishes?.then(() => viewer.requestRender());
   app.solarPanel.load(p, app.readOnlyLink);
   app.selectedRoom = undefined;
   viewer.setLights(app.display.lights);

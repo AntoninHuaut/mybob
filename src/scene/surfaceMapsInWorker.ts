@@ -1,8 +1,9 @@
+import { adoptExteriorMaps, type ExteriorMaps } from './exteriorMaps';
 import { finishMaps, type FinishMapCache, type FinishMaps, type PieceFinish } from './finishMaps';
 import { adoptMaps, type FurnitureMaps, type SurfaceMaps } from './surfaceMaps';
 
-/** What a worker is asked for: one of the two session-wide sets, or a floor or tile finish. */
-export type MapJob = 'surface' | 'furniture' | PieceFinish;
+/** What a worker is asked for: one of the three session-wide sets, or a floor or tile finish. */
+export type MapJob = 'surface' | 'furniture' | 'exterior' | PieceFinish;
 
 /**
  * Runs the jobs one after the other in one worker. A job without an answer resolves to
@@ -51,16 +52,25 @@ function runLane(
  */
 export async function generateMapsInWorker(
   createWorker: () => Worker,
-  adopt: (maps: { surface?: SurfaceMaps; furniture?: FurnitureMaps }) => void = adoptMaps,
+  adopt: (maps: {
+    surface?: SurfaceMaps;
+    furniture?: FurnitureMaps;
+    exterior?: ExteriorMaps;
+  }) => void = (maps) => {
+    adoptMaps(maps);
+    adoptExteriorMaps(maps.exterior);
+  },
   timeoutMs = 2000,
 ): Promise<void> {
-  const [surface, furniture] = await Promise.all([
+  const [surface, furniture, exterior] = await Promise.all([
     ...runLane(createWorker, ['surface'], timeoutMs),
     ...runLane(createWorker, ['furniture'], timeoutMs),
+    ...runLane(createWorker, ['exterior'], timeoutMs),
   ]);
   adopt({
     surface: surface as SurfaceMaps | undefined,
     furniture: furniture as FurnitureMaps | undefined,
+    exterior: exterior as ExteriorMaps | undefined,
   });
 }
 

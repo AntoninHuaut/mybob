@@ -26,11 +26,17 @@ import {
   wallLength,
   wallSections,
 } from '../model/geometry';
+import { TERRACE_SLABS } from './finishMaps';
+import { piecesMaterial } from './materials';
 import { polygonMesh, wallFloorSpan, worldScaleUvs } from './buildHouse';
 import {
   createExteriorTextures,
   createFenceMesh,
   createFenceSlats,
+  createGravelTextures,
+  exteriorMapData,
+  GRAVEL_TILE,
+  RENDER_TILE,
   FENCE_SLATS_TILE,
   createHedgeTextures,
   HEDGE_DETAIL_TILE,
@@ -617,17 +623,31 @@ export function buildExterior(project: HouseProject, level: Level, scene: Scene)
   grass.detailMap.diffuseBlendLevel = 0.5;
   grass.detailMap.roughnessBlendLevel = 0.4;
   grass.detailMap.bumpLevel = 1;
-  const gravel = material('permeable-gravel', '#a9a69c');
-  const path = material('garden-path', '#c6bcaa');
   // Garden materials are created on first use: a plot without them links no extra shader.
   const once = <T>(make: () => T) => {
     let value: T | undefined;
     return () => (value ??= make());
   };
+  const stones = (name: string, color: string, metres: number) => {
+    const m = material(name, color);
+    const maps = createGravelTextures(scene);
+    m.albedoTexture = tiled(maps.albedo, metres);
+    m.albedoColor.scaleInPlace(exteriorMapData().gravelAlbedo.gain!);
+    m.bumpTexture = tiled(maps.normal, metres);
+    return m;
+  };
+  // Compacted crushed limestone, the "tout-venant" of a drive before its final surface.
+  const gravel = once(() => stones('permeable-gravel', '#b9a88a', GRAVEL_TILE));
+  // Exposed-aggregate concrete: the same stones a third the size, nearly flush.
+  const path = once(() => {
+    const m = stones('garden-path', '#c6bcaa', GRAVEL_TILE / 3);
+    m.bumpTexture!.level = 0.35;
+    return m;
+  });
   const terrace = once(() => {
-    const m = material('terrace-slab', '#b8b0a2');
-    m.roughness = 0.85;
-    m.backFaceCulling = false;
+    const m = piecesMaterial(scene, TERRACE_SLABS, 'terrace-slab', [1, 1]);
+    m.maxSimultaneousLights = 4;
+    materials.push(m);
     return m;
   });
   const fence = once(() => {
@@ -683,11 +703,13 @@ export function buildExterior(project: HouseProject, level: Level, scene: Scene)
     }
     return mat;
   };
-  // The interior plaster grain at twice its tile: a render is coarser than paint.
-  plaster.bumpTexture = tiled(textures.renderNormal, 1);
+  plaster.bumpTexture = tiled(textures.renderNormal, RENDER_TILE);
   const roof = material('slate-roof', site.roofColor ?? DEFAULT_ROOF_COLOR);
   roof.bumpTexture = tiled(textures.slateNormal, SLATE_TILE);
-  roof.microSurfaceTexture = tiled(textures.slateRoughness, SLATE_TILE);
+  roof.albedoTexture = tiled(textures.slateAlbedo, SLATE_TILE);
+  // The chosen colour is the roof's average, not its brightest slate.
+  roof.albedoColor.scaleInPlace(exteriorMapData().slateAlbedo.gain!);
+  roof.roughness = 0.8;
   roof.backFaceCulling = false;
   roof.twoSidedLighting = true;
   plaster.backFaceCulling = false;
@@ -711,20 +733,12 @@ export function buildExterior(project: HouseProject, level: Level, scene: Scene)
   // shows the higher kind instead of flickering: lawn < gravel and path < terrace.
   const surfaceLift = { lawn: 0.004, gravel: 0.008, path: 0.008, terrace: 0.012 } as const;
   const surfaceMaterial = (kind: keyof typeof surfaceLift) =>
-    kind === 'lawn' ? grass : kind === 'gravel' ? gravel : kind === 'path' ? path : terrace();
+    kind === 'lawn' ? grass : kind === 'gravel' ? gravel() : kind === 'path' ? path() : terrace();
   for (const surface of site.surfaces ?? []) {
     const slab = surface.kind === 'terrace' ? (surface.height ?? 0) : 0;
     const top = site.elevation + Math.max(slab, surfaceLift[surface.kind]);
     const mesh = add(
-      polygonMesh(
-        `site-surface:${surface.id}`,
-        surface.polygon,
-        top,
-        scene,
-        [],
-        1,
-        surface.kind === 'lawn' ? [1, 1] : undefined,
-      ),
+      polygonMesh(`site-surface:${surface.id}`, surface.polygon, top, scene, [], 1, [1, 1]),
       surfaceMaterial(surface.kind),
       'ground',
     );

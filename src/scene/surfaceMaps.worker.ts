@@ -1,3 +1,4 @@
+import { exteriorMapData } from './exteriorMaps';
 import { finishMapData } from './finishMaps';
 import { furnitureMapData, surfaceMapData, type SurfaceMapData } from './surfaceMaps';
 import type { MapJob } from './surfaceMapsInWorker';
@@ -14,7 +15,9 @@ scope.onmessage = ({ data: job }) => {
       ? surfaceMapData()
       : job === 'furniture'
         ? furnitureMapData()
-        : finishMapData(job);
+        : job === 'exterior'
+          ? exteriorMapData()
+          : finishMapData(job);
   // Cloned, not transferred: the detail maps stay cached here for the lane's next finish.
   const own = Object.entries(maps as unknown as Record<string, SurfaceMapData>)
     .filter(([name, map]) => name !== 'detail' && map?.data)
