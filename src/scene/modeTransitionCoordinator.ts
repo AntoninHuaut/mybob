@@ -32,7 +32,15 @@ import { exteriorOverview, type PlanReserve } from './framing';
 import { HeldFrame } from './heldFrame';
 import { findVisitDestination, isParcelDestination, isSceneVisitDestination } from './navigation';
 import { pluginSummary, shaderLog } from './shaderLog';
-import { PreparationProgress, ViewWarmth, nextPaint, viewKey, warmFrames } from './shaderWarmup';
+import {
+  LOOKUP_MAX_FRAMES,
+  PreparationProgress,
+  ViewWarmth,
+  nextFrame,
+  nextPaint,
+  viewKey,
+  warmFrames,
+} from './shaderWarmup';
 import type { ShadowRefresh } from './shadowRefresh';
 import type { WallCutaway, WallDisplay } from './wallCutaway';
 import type { ImmersiveWalk } from './xrWalk';
@@ -671,6 +679,26 @@ export class ModeTransitionCoordinator {
         }
         this.host.getShadowRefresh()?.invalidate();
       };
+      // A program asked for by a half-ready view is linked for nothing. The view's effects are
+      // built after a first frame and their prepass turns on during the next: those two draw no
+      // mesh. And Babylon asks for no PBR program before the reflection lookup is decoded.
+      const camera = scene.activeCamera;
+      if (camera) {
+        const mask = camera.layerMask;
+        camera.layerMask = 0;
+        scene.render();
+        this.host.updateOrbitBloom();
+        scene.render();
+        camera.layerMask = mask;
+      }
+      for (
+        let wait = 0;
+        wait < LOOKUP_MAX_FRAMES && !(scene.environmentBRDFTexture?.isReady() ?? true);
+        wait++
+      ) {
+        await nextFrame();
+        if (scene !== this.host.getScene() || scene.isDisposed) return;
+      }
       // Ask for every state's programs at once: the driver links them side by side rather
       // than one state after the other (#383).
       for (variant = 1; variant < variants.length; variant++) {
@@ -727,6 +755,8 @@ export class ModeTransitionCoordinator {
       // A scene replaced meanwhile has released its effects: it stays cold.
       if (scene === this.host.getScene() && !scene.isDisposed) {
         this.host.updateCutaway();
+        // The temporal pass blended the preparation's empty frames: they would tint the view.
+        scene.activeCamera?.resetViewHistory?.();
         if (key === this.host.currentViewKey()) this.warmth.markWarm(key);
       }
       shaderLog.markView(key, 'end', pluginSummary(scene.materials));

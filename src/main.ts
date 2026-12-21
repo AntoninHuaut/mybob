@@ -6,7 +6,8 @@ import { SolarPanel } from './ui/solarPanel';
 import { appTemplate } from './ui/appTemplate';
 import { solarPosition } from './scene/solar';
 import { HouseViewer } from './scene/viewer';
-import { generateMapsInWorker } from './scene/surfaceMapsInWorker';
+import { projectFinishes } from './scene/finishMaps';
+import { generateFinishesInWorkers, generateMapsInWorker } from './scene/surfaceMapsInWorker';
 // Inlined: a blob worker needs no request, so a slow or intercepted fetch cannot stall it.
 import SurfaceMapsWorker from './scene/surfaceMaps.worker?worker&inline';
 import { createEngine } from './scene/engine';
@@ -49,6 +50,7 @@ import {
   wireFurnitureToolbar,
 } from './app/furnitureController';
 import {
+  findProject,
   firstProject,
   renderProjectOptions,
   restoreLibrary,
@@ -248,10 +250,23 @@ async function start() {
       validateProject,
     );
     const projectsAt = performance.now();
+    const unreadableProjects = restoreLibrary(bundled);
+    renderProjectOptions();
+    let initial = firstProject()!.id;
+    try {
+      initial = localStorage.getItem('maison-atelier:last-project') ?? initial;
+    } catch {
+      /* optional persistence */
+    }
+    const initialProject = findProject(initial) ?? firstProject()!;
+    // Generated while the scene is built and its shaders link, then uploaded in place.
+    const finishes = generateFinishesInWorkers(
+      projectFinishes(initialProject),
+      () => new SurfaceMapsWorker(),
+    );
+    const libraryAt = performance.now();
     await maps;
     const mapsAt = performance.now();
-    const unreadableProjects = restoreLibrary(bundled);
-    const libraryAt = performance.now();
     const sceneEngine = createEngine(el<HTMLCanvasElement>('#scene'));
     const viewer = new HouseViewer(el<HTMLCanvasElement>('#scene'), sceneEngine);
     const engineAt = performance.now();
@@ -277,13 +292,6 @@ async function start() {
     wireViewer(viewer);
     viewer.setPlanColors(readPlanColorsPreference());
     setShowFps(readShowFpsPreference(), false);
-    renderProjectOptions();
-    let initial = firstProject()!.id;
-    try {
-      initial = localStorage.getItem('maison-atelier:last-project') ?? initial;
-    } catch {
-      /* optional persistence */
-    }
     const loadStarted = performance.now();
     if (isShareLink(location.hash) || isLegacyShareLink(location.hash)) {
       // A link error (10-project limit, rejected document…) is not a failure of the
@@ -333,6 +341,9 @@ async function start() {
     // the page. The other views do the same over the viewport only, with a shorter
     // message, the first time they are opened.
     await viewer.whenReady();
+    // A software renderer prepares no view: its floors may still be on their way.
+    await finishes;
+    viewer.requestRender();
     const scene = viewer.loadTimings;
     if (scene) {
       const readyAt = performance.now();
@@ -341,9 +352,9 @@ async function start() {
         readyAt,
         phases: [
           { label: 'projets', ms: projectsAt },
-          { label: 'attente des textures', ms: mapsAt - projectsAt },
-          { label: 'bibliothèque', ms: libraryAt - mapsAt },
-          { label: 'moteur', ms: engineAt - libraryAt },
+          { label: 'bibliothèque', ms: libraryAt - projectsAt },
+          { label: 'attente des textures', ms: mapsAt - libraryAt },
+          { label: 'moteur', ms: engineAt - mapsAt },
           { label: 'matériaux', ms: scene.materialsMs },
           { label: 'niveaux', ms: scene.levelsMs },
           { label: 'extérieur', ms: scene.exteriorMs },

@@ -1,0 +1,70 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
+import { Scene } from '@babylonjs/core/scene';
+import {
+  FinishMapCache,
+  finishLayout,
+  finishMapData,
+  finishMaps,
+  type FinishMaps,
+  type PieceFinish,
+} from '../src/scene/finishMaps';
+import { piecesMaterial } from '../src/scene/materials';
+
+const tiles: PieceFinish = { pattern: 'tiles', color: '#aabbcc', length: 0.6, width: 0.3 };
+const other: PieceFinish = { ...tiles, color: '#112233' };
+const fake = () => ({}) as FinishMaps;
+
+test('a finish is generated once, and dropped after a scene that did not use it', () => {
+  let generated = 0;
+  const cache = new FinishMapCache(() => (generated++, fake()));
+  cache.startScene();
+  const first = cache.get(tiles);
+  cache.get(other);
+  cache.startScene();
+  assert.equal(cache.get(tiles), first, 'a plan edit rebuilds the scene, not the floor');
+  assert.equal(generated, 2);
+  assert.ok(cache.has(other), 'the previous scene stays at hand');
+  cache.startScene();
+  assert.ok(!cache.has(other) && cache.has(tiles));
+});
+
+test('maps expected from a worker are generated here when it does not answer', async () => {
+  let generated = 0;
+  const cache = new FinishMapCache(() => (generated++, fake()));
+  const answer = fake();
+  const pending = cache.expect(tiles, Promise.resolve(answer));
+  assert.equal(cache.get(tiles), pending);
+  assert.equal(await pending, answer);
+  assert.equal(cache.get(tiles), answer);
+  await cache.expect(other, Promise.resolve(undefined));
+  assert.equal(generated, 1);
+});
+
+test('a material waits for its maps as pending scene data, then receives them', async () => {
+  const engine = new NullEngine();
+  const scene = new Scene(engine);
+  try {
+    const maps = finishMapData(tiles);
+    const layout = finishLayout(tiles);
+    assert.equal(maps.albedo.size, layout.size, 'the texture is allocated at the size to come');
+    const pending = finishMaps.expect(tiles, Promise.resolve(maps));
+    const uploads: unknown[] = [];
+    const update = engine.updateRawTexture.bind(engine);
+    engine.updateRawTexture = (...args: Parameters<typeof update>) => {
+      uploads.push(args[1]);
+      update(...args);
+    };
+    piecesMaterial(scene, tiles, 'test', [1, 1]);
+    assert.equal(scene.getWaitingItemsCount(), 1, 'the view stays behind its overlay');
+    uploads.length = 0;
+    await pending;
+    await Promise.resolve();
+    assert.deepEqual(uploads, [maps.albedo.data, maps.normal.data, maps.roughness.data]);
+    assert.equal(scene.getWaitingItemsCount(), 0);
+  } finally {
+    scene.dispose();
+    engine.dispose();
+  }
+});

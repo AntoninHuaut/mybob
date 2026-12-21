@@ -1,38 +1,94 @@
+import { finishMaps, type FinishMapCache, type FinishMaps, type PieceFinish } from './finishMaps';
 import { adoptMaps, type FurnitureMaps, type SurfaceMaps } from './surfaceMaps';
 
-type Maps = { surface: SurfaceMaps; furniture: FurnitureMaps };
+/** What a worker is asked for: one of the two session-wide sets, or a floor or tile finish. */
+export type MapJob = 'surface' | 'furniture' | PieceFinish;
 
 /**
- * Generates the procedural maps off the main thread while the page starts, then adopts them
- * as the session's cache (#321). Resolves either way: without a worker, or if it fails, the
- * maps are generated on first use as before.
+ * Runs the jobs one after the other in one worker. A job without an answer resolves to
+ * undefined: no worker, an error, or a script that never loads (a stalled fetch).
  */
-export function generateMapsInWorker(
+function runLane(
   createWorker: () => Worker,
-  adopt: (maps: Maps) => void = adoptMaps,
-  // A worker whose script never loads (a request interceptor, a stalled fetch) must not hold
-  // the start-up: past this, the main thread generates the maps as before.
+  jobs: readonly MapJob[],
+  timeoutMs: number,
+): Promise<unknown>[] {
+  const settle: ((maps?: unknown) => void)[] = [];
+  const answers = jobs.map(() => new Promise<unknown>((resolve) => settle.push(resolve)));
+  let worker: Worker | undefined;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let next = 0;
+  const stop = () => {
+    clearTimeout(timer);
+    worker?.terminate();
+    while (next < settle.length) settle[next++]();
+  };
+  const post = () => {
+    clearTimeout(timer);
+    if (next >= jobs.length) return stop();
+    timer = setTimeout(stop, timeoutMs);
+    worker!.postMessage(jobs[next]);
+  };
+  try {
+    worker = createWorker();
+    worker.onmessage = (event: MessageEvent<unknown>) => {
+      if (next >= jobs.length) return;
+      settle[next++](event.data);
+      post();
+    };
+    worker.onerror = stop;
+    post();
+  } catch {
+    stop();
+  }
+  return answers;
+}
+
+/**
+ * Generates the session's procedural maps off the main thread while the page starts, then
+ * adopts them as its cache (#321). Resolves either way: maps without an answer are generated
+ * on first use.
+ */
+export async function generateMapsInWorker(
+  createWorker: () => Worker,
+  adopt: (maps: { surface?: SurfaceMaps; furniture?: FurnitureMaps }) => void = adoptMaps,
   timeoutMs = 2000,
 ): Promise<void> {
-  return new Promise((resolve) => {
-    let worker: Worker;
-    try {
-      worker = createWorker();
-    } catch {
-      resolve();
-      return;
-    }
-    let settled = false;
-    const finish = (maps?: Maps) => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer);
-      if (maps) adopt(maps);
-      worker.terminate();
-      resolve();
-    };
-    const timer = setTimeout(() => finish(), timeoutMs);
-    worker.onmessage = (event: MessageEvent<Maps>) => finish(event.data);
-    worker.onerror = () => finish();
+  const [surface, furniture] = await Promise.all([
+    ...runLane(createWorker, ['surface'], timeoutMs),
+    ...runLane(createWorker, ['furniture'], timeoutMs),
+  ]);
+  adopt({
+    surface: surface as SurfaceMaps | undefined,
+    furniture: furniture as FurnitureMaps | undefined,
   });
+}
+
+/** Enough to finish within the first view's shader links, few enough to leave cores to them. */
+const FINISH_LANES = 3;
+
+/**
+ * Generates a project's floor and tile maps in workers while its scene is built: their
+ * textures are filled when the pixels arrive (`uploadFinish`). Resolves once all are there.
+ */
+export async function generateFinishesInWorkers(
+  finishes: readonly PieceFinish[],
+  createWorker: () => Worker,
+  cache: FinishMapCache = finishMaps,
+  // Nothing waits for one finish in particular, and a slow machine takes seconds for a floor.
+  timeoutMs = 10_000,
+): Promise<void> {
+  const missing = finishes
+    .filter((finish) => !cache.has(finish))
+    // A floor costs ten tile maps: each gets its lane first.
+    .sort((a, b) => Number(b.pattern === 'planks') - Number(a.pattern === 'planks'));
+  const lanes: PieceFinish[][] = [];
+  missing.forEach((finish, i) => (lanes[i % FINISH_LANES] ??= []).push(finish));
+  await Promise.all(
+    lanes.flatMap((lane) =>
+      runLane(createWorker, lane, timeoutMs).map((answer, i) =>
+        cache.expect(lane[i], answer as Promise<FinishMaps | undefined>),
+      ),
+    ),
+  );
 }

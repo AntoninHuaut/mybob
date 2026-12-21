@@ -13,7 +13,7 @@ import {
 export const TILES_GRID = 4;
 /** Real-world span (metres) of the mineral grain detail map. */
 export const MINERAL_DETAIL_TILE = [0.29, 0.29] as const;
-const TILES_SIZE = 1024;
+export const TILES_SIZE = 1024;
 const MINERAL_DETAIL_SIZE = 256;
 /** Half the width of a 3 mm joint, in metres. */
 const JOINT_HALF = 0.0015;
