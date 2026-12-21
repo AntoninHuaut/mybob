@@ -10,7 +10,7 @@ import {
 import type { Finishes, LevelChange } from '../model/levelEdit';
 import { DEFAULT_PLASTER_COLOR } from '../model/paint';
 import type { OpeningMeasurements } from '../model/openingEdit';
-import { DEFAULT_QUARTER_TURN, type StairChange } from '../model/stairEdit';
+import { DEFAULT_QUARTER_TURN, isAxisAlignedRectangle, type StairChange } from '../model/stairEdit';
 import type { OpeningFinish, PlanSelection, RoomChange } from '../model/planEdit';
 import { stairWalkLength } from '../model/stairGeometry';
 import type {
@@ -305,11 +305,15 @@ export class PlanInspector {
       remove = 'Supprimer le mur (Suppr)';
     } else if (target.kind === 'hatch') {
       const [width, depth] = hatchSize(target.polygon);
+      const resizable = isAxisAlignedRectangle(target.polygon);
       title = 'Trémie';
-      body =
-        '<p class="plan-inspector-value">Un vide dans le plancher, sans escalier : son coin nord-ouest reste en place.</p>' +
-        cmField('hatchWidth', 'Largeur', width) +
-        cmField('hatchDepth', 'Profondeur', depth);
+      body = resizable
+        ? '<p class="plan-inspector-value">Un vide dans le plancher, sans escalier : son coin nord-ouest reste en place.</p>' +
+          cmField('hatchWidth', 'Largeur', width) +
+          cmField('hatchDepth', 'Profondeur', depth)
+        : '<p class="plan-inspector-value">Cette trémie n’est pas un rectangle aligné sur les axes : ses dimensions sont en lecture seule pour préserver sa forme.</p>' +
+          `<p class="plan-inspector-value">Largeur (emprise) <strong>${centimetresValue(width)} cm</strong></p>` +
+          `<p class="plan-inspector-value">Profondeur (emprise) <strong>${centimetresValue(depth)} cm</strong></p>`;
       remove = 'Supprimer la trémie (Suppr)';
     } else if (target.kind === 'boundary') {
       title = 'Séparation de pièces';
