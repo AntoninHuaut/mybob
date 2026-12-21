@@ -8,6 +8,7 @@ import { exportSceneImage } from '../ui/imageExport';
 import { setHidden } from '../ui/domWrites';
 import { number } from '../ui/format';
 import { activeButton, closeDialog, el, openDialog, toast } from './dom';
+import { passageToolActive, setPassageTool, wirePassageTool } from './passageTool';
 import { wirePopover } from './popover';
 import { app } from './state';
 import { clearSelectedFurniture, setFurnitureCirculation } from './furnitureController';
@@ -393,9 +394,16 @@ export function wireViewportControls() {
     },
   });
   el('#tool-measure').addEventListener('click', () => {
+    if (passageToolActive()) setPassageTool(false);
     viewer.setMeasureMode(!viewer.measureMode);
     syncDisplayControls();
     measureBar.resetPrompt();
+  });
+  wirePassageTool(() => syncDisplayControls());
+  el('#tool-passage').addEventListener('click', () => {
+    if (viewer.measureMode) endMeasure();
+    setPassageTool(!passageToolActive());
+    syncDisplayControls();
   });
   el('#mini-plan').addEventListener('click', () => setMode('plan'));
   el('#capture-mouse').addEventListener('click', () => {
@@ -467,6 +475,9 @@ export function wireViewportControls() {
       syncDisplayControls();
     } else if (viewer.measureMode) {
       endMeasure();
+    } else if (passageToolActive()) {
+      setPassageTool(false);
+      syncDisplayControls();
     } else if (document.querySelector<HTMLDetailsElement>('.solar-timeline[open]:not([hidden])')) {
       document.querySelector<HTMLDetailsElement>('.solar-timeline[open]:not([hidden])')!.open =
         false;
