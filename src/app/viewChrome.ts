@@ -1,4 +1,5 @@
 import { refitEditBars, syncPlanEditBar } from './planEditBar';
+import { passageToolActive, syncPassageTool } from './passageTool';
 import { wallToolLive } from './wallDrawing';
 import { endWallBrush } from './roomPaint';
 import type { ViewMode } from '../scene/viewer';
@@ -210,6 +211,9 @@ export function syncDisplayControls() {
   el<HTMLInputElement>('#section-height').disabled = walkOrExterior || !sectionEnable.checked;
   const measureBtn = el<HTMLButtonElement>('#tool-measure');
   setHidden(measureBtn, viewer.mode === 'walk' || viewer.exteriorView);
+  setHidden(el<HTMLButtonElement>('#tool-passage'), viewer.mode !== 'plan');
+  syncPassageTool();
+  activeButton('#tool-passage', passageToolActive());
   setHidden(el<HTMLButtonElement>('#tool-solar'), viewer.mode === 'plan');
   const lightsBtn = el<HTMLButtonElement>('#tool-lights');
   lightsBtn.disabled = viewer.mode === 'plan';
