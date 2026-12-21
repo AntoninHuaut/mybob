@@ -284,6 +284,10 @@ false`) gate off `orbitTaa`, `orbitOcclusion` and `orbitFxaa`, relying on canvas
 - Walking speed is 2.8 m/s by default, adjustable from 1 to 5 m/s; Shift multiplies it by 1.7.
   Look sensitivity ranges from 50 to 200 %. Both settings are local
   (`maison-atelier:navigation:v1`) and apply to every project.
+- The visit reads as a daylit room: a pale floor bounces most of the light back, so a white
+  ceiling stays white (`FLOOR_BOUNCE`, `INTERIOR_GROUND_COLOR`), and its own sun
+  (`walkSunIntensity`) draws frank patches through the bays. The plaster's relief is held at 35 %:
+  painted plasterboard, not roughcast.
 - ACES tone mapping, reduced sky and sun intensities. The Light button only controls the
   interior light fittings, never the sun.
 - The walk has its own ambience: a locally generated cube environment (no remote file) for an

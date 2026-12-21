@@ -95,6 +95,17 @@ test('the generated environment lights every wall, not only the ceiling and floo
   );
 });
 
+test('a white ceiling receives most of the bounce a wall does, so it reads white', () => {
+  const polynomial = bouncePolynomial(bounceFaces(interiorDiffuseRadiance));
+  const wall = irradiance(polynomial, [1, 0, 0]);
+  const ceiling = irradiance(polynomial, [0, -1, 0]);
+  ceiling.forEach((channel, index) => {
+    const share = channel / wall[index];
+    assert.ok(share > 0.7 && share < 1, `channel ${index}: ${share.toFixed(2)} of the wall`);
+  });
+  assert.ok(ceiling[2] / ceiling[0] > 0.8, 'the floor must not tint the ceiling brown');
+});
+
 test('diffuse interior bounce lights all four wall orientations equally without specular hotspots', () => {
   const polynomial = bouncePolynomial(bounceFaces(interiorDiffuseRadiance));
   const h = polynomial.preScaledHarmonics;

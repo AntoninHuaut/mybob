@@ -75,7 +75,7 @@ test('plan lighting is neutral, then the 3D view and the visit get their own fil
   assert.deepEqual(sky.groundColor.asArray(), ground);
   lighting.apply('walk', level);
   assert.equal(sky.intensity, 0.55);
-  assert.equal(sun.intensity, 1.1);
+  assert.equal(sun.intensity, 1.5, 'the visit gets a franker sun than the 3D view');
   assert.ok(
     sky.groundColor.r < ground[0] && sky.groundColor.g < ground[1] && sky.groundColor.b < ground[2],
     'the visit darkens the ground bounce so the interior reads top-to-bottom',

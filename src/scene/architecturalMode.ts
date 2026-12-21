@@ -5,6 +5,8 @@ export interface RenderProfile {
   readonly contrast: number;
   readonly occlusionStrength: number;
   readonly sunIntensity: number;
+  /** The visit's sun: only what comes through a bay reaches the floor, so it can be frank. */
+  readonly walkSunIntensity: number;
   readonly overviewHemisphericIntensity: number;
   readonly walkHemisphericIntensity: number;
   readonly shadowDarkness: number;
@@ -15,6 +17,7 @@ export const STANDARD_RENDER_PROFILE: RenderProfile = {
   contrast: 1.02,
   occlusionStrength: 0.6,
   sunIntensity: 1.1,
+  walkSunIntensity: 1.5,
   overviewHemisphericIntensity: 0.58,
   walkHemisphericIntensity: 0.55,
   shadowDarkness: 0.2,
@@ -29,6 +32,7 @@ export const ARCHITECTURAL_RENDER_PROFILE: RenderProfile = {
   contrast: 1.16,
   occlusionStrength: 0.85,
   sunIntensity: 1.3,
+  walkSunIntensity: 1.9,
   overviewHemisphericIntensity: 0.46,
   walkHemisphericIntensity: 0.45,
   shadowDarkness: 0.12,
