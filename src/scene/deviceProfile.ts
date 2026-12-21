@@ -35,6 +35,18 @@ export function gpuClass(renderer: string | undefined, userAgent: string): GpuCl
   return 'unknown';
 }
 
+/** Refresh rates a display runs at. */
+export const REFRESH_RATES_HZ = [60, 75, 90, 100, 120, 144, 165, 240] as const;
+
+/**
+ * The display rate behind a measured one. An uneven clock shortens the lower-quartile
+ * interval, so the reading errs upwards: a phone's 60 Hz screen read 61 then 64 Hz.
+ */
+export function screenRateHz(read: number): number {
+  const rate = [...REFRESH_RATES_HZ].reverse().find((hz) => hz <= read * 1.03);
+  return rate !== undefined && read <= rate * 1.1 ? rate : read;
+}
+
 /** Idle intervals kept: about half a second at 120 Hz. */
 const REFRESH_SAMPLES = 64;
 const REFRESH_MIN_SAMPLES = 8;
@@ -64,7 +76,8 @@ export class RefreshRateEstimator {
   get hz(): number | undefined {
     const size = Math.min(this.count, REFRESH_SAMPLES);
     if (size < REFRESH_MIN_SAMPLES) return undefined;
-    return steadyRateHz(Array.from(this.intervals.subarray(0, size)));
+    const read = steadyRateHz(Array.from(this.intervals.subarray(0, size)));
+    return read === undefined ? undefined : screenRateHz(read);
   }
 }
 

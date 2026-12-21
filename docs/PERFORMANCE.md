@@ -34,7 +34,8 @@ effect cost more than the run-to-run noise; only half the resolution held 75 fps
 Measured 2026-12-22 on a Pixel 11 Pro (`?diagnostic`, Chrome, studio demo, 61 Hz screen, ratio
 2.6): 60 fps in every view at 275 × 517 px (67 %), CPU median 5 to 7 ms, no GPU timer in this
 browser. One pixel per CSS pixel was then the ceiling; phones now climb to 200 %
-(`upscaleCap`) while they hold the refresh rate. The scale reached on that phone is still to be
+(`upscaleCap`) while they hold the refresh rate. A first trial stayed at 67 %: the 60 Hz screen
+read 64 Hz, so 60 fps passed for late (`screenRateHz`). The scale reached on that phone is still to be
 measured, and this is a high-end one: slower phones stay near 67 %.
 
 ## Plan editing responsiveness

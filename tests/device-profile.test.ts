@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { gpuClass, RefreshRateEstimator } from '../src/scene/deviceProfile';
+import { gpuClass, RefreshRateEstimator, screenRateHz } from '../src/scene/deviceProfile';
 
 const DESKTOP = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/158.0.0.0 Safari/537.36';
 const QUEST =
@@ -70,4 +70,16 @@ test('occasional stalls between idle ticks do not lower the rate', () => {
     meter.tick(now, false);
   }
   assert.equal(meter.hz, 60);
+});
+
+test("a phone's uneven clock does not raise the rate: 61 to 65 Hz read is a 60 Hz screen", () => {
+  for (const [read, rate] of [
+    [61, 60],
+    [65, 60],
+    [59, 60],
+    [93, 90],
+    [125, 120],
+    [72, 72],
+  ])
+    assert.equal(screenRateHz(read), rate, `${read} Hz`);
 });

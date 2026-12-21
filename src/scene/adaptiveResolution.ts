@@ -1,4 +1,4 @@
-import type { GpuClass } from './deviceProfile';
+import { REFRESH_RATES_HZ, type GpuClass } from './deviceProfile';
 
 /**
  * Full resolution is one rendered pixel per CSS pixel, never the screen's own ratio: on a
@@ -80,10 +80,9 @@ function ladder(cap: number): number[] {
 export const FRAME_BUDGET_MS = 25;
 
 /**
- * Refresh rates a display runs at. A median frame time within `VSYNC_TOLERANCE` of one
- * of them is the browser waiting for the screen: the machine keeps up, with room to spare.
+ * A frame time within this of a refresh interval (`REFRESH_RATES_HZ`) is the browser waiting
+ * for the screen: the machine keeps up, with room to spare.
  */
-export const REFRESH_RATES_HZ = [60, 75, 90, 100, 120, 144, 165, 240] as const;
 export const VSYNC_TOLERANCE = 0.05;
 
 /**
@@ -184,7 +183,11 @@ export class AdaptiveResolution {
     this.samples.push(frameMs);
     if (this.samples.length >= FRAME_SAMPLES) {
       const sorted = [...this.samples].sort((a, b) => a - b);
-      const median = sorted[Math.floor(sorted.length / 2)];
+      // An uneven clock scatters the median, a hitch lifts the mean: only a slow machine does both.
+      const pace = Math.min(
+        sorted[Math.floor(sorted.length / 2)],
+        sorted.reduce((sum, ms) => sum + ms, 0) / sorted.length,
+      );
       this.samples = [];
       // A measured screen rate wins over guessing it: 60 fps sits on a 60 Hz interval, but on
       // a 120 Hz screen it is half the rate, not keeping up. A phone may draw faster than the
@@ -192,8 +195,8 @@ export class AdaptiveResolution {
       const measured = displayHz && displayHz > 0 ? 1000 / displayHz : undefined;
       const vsync =
         measured === undefined
-          ? refreshIntervalOf(median)
-          : median <= measured * (1 + VSYNC_TOLERANCE)
+          ? refreshIntervalOf(pace)
+          : pace <= measured * (1 + VSYNC_TOLERANCE)
             ? measured
             : undefined;
       if (measured !== undefined) this.refreshMs = measured;
@@ -204,14 +207,14 @@ export class AdaptiveResolution {
         scale > 1 &&
         (this.refreshMs === undefined
           ? vsync === undefined
-          : median > this.refreshMs * (1 + UPSCALE_SLIP))
+          : pace > this.refreshMs * (1 + UPSCALE_SLIP))
       ) {
         // Behind the screen at an up-scale (or, started there from a saved scale, not yet
         // seen keeping up with any refresh rate): back one step, and no more climbing.
         this.level++;
         this.steppedDown = true;
         this.warmup = WARMUP_FRAMES;
-      } else if (median > FRAME_BUDGET_MS) {
+      } else if (pace > FRAME_BUDGET_MS) {
         if (!this.pinned && this.level < this.ladder.length - 1) {
           this.level++;
           this.steppedDown = true;

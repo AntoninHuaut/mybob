@@ -416,3 +416,10 @@ test('images faster than the measured screen rate are keeping up too', () => {
   const resolution = new AdaptiveResolution(0, { start: qualitySeed('integrated'), cap: 2 });
   assert.equal(feedOn(resolution, SERIES * 20, 14.9, 61), 2);
 });
+
+test('uneven timestamps at a steady 60 fps neither hold the scale back nor lower it', () => {
+  const resolution = new AdaptiveResolution(0, { start: qualitySeed('integrated'), cap: 2 });
+  for (let image = 0; image < SERIES * 40; image++)
+    resolution.update(1000 / 60 + (image % 2 ? 4 : -4), 60);
+  assert.equal(resolution.scale, 2);
+});
