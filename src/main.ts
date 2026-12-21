@@ -73,6 +73,7 @@ import {
 import { planTools } from './app/planTools';
 import { wireNavigationControls, wireProjectControls, wireViewportControls } from './app/controls';
 import { wireCompactHeader } from './app/compactHeader';
+import { wireImmersive } from './app/immersive';
 import { touchWalkActive, wireTouchWalk } from './app/touchWalk';
 
 /*
@@ -95,6 +96,7 @@ function wireEvents() {
   wireProjectControls();
   wireTouchWalk();
   wireCompactHeader();
+  wireImmersive();
   wireViewportControls();
   wireLinkHashFlush();
 }

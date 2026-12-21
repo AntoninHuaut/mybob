@@ -161,6 +161,19 @@ test.describe('touch-only navigation', () => {
     await expect(page.locator('#quality-slot #quality')).toBeVisible();
   });
 
+  test('a phone held sideways shows the scene alone, then comes back', async ({ page }) => {
+    await expect(page.locator('#tool-fullscreen')).toBeHidden();
+    await page.setViewportSize({ width: 844, height: 340 });
+    await page.locator('#tool-fullscreen').tap();
+    await expect(page.locator('.app-header')).toBeHidden();
+    await expect(page.locator('.floating-tools')).toBeHidden();
+    await expect.poll(() => page.evaluate(() => !!document.fullscreenElement)).toBe(true);
+    await page.locator('#exit-fullscreen').tap();
+    await expect(page.locator('.app-header')).toBeVisible();
+    await expect(page.locator('#exit-fullscreen')).toBeHidden();
+    await expect.poll(() => page.evaluate(() => !!document.fullscreenElement)).toBe(false);
+  });
+
   test('a phone walks with the stick, looks with a drag and leaves the visit', async ({ page }) => {
     test.slow();
     const viewport = page.locator('#viewport');
