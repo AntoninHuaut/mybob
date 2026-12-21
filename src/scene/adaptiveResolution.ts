@@ -1,4 +1,4 @@
-import type { GpuClass } from './deviceProfile';
+import { REFRESH_RATES_HZ, type GpuClass } from './deviceProfile';
 
 /**
  * Full resolution is one rendered pixel per CSS pixel, never the screen's own ratio: on a
@@ -41,21 +41,31 @@ export function qualitySeed(gpu: GpuClass): QualityStart | undefined {
   return undefined;
 }
 
+/** A phone's short side, in CSS pixels, stays under this. */
+const PHONE_SIDE = 600;
+/** One image pixel per CSS pixel is visibly blurry on a phone's dense screen. */
+const PHONE_CAP = 2;
+
 /**
  * How sharp a screen may be rendered (owner, 2026-11-13): 150 % on a 4K screen, 125 % on
  * a 2K one, never above 100 % under 2K. Measured on the screen's device pixels, so a 4K
- * screen scaled to 150 % (2560 CSS pixels wide) still counts as 4K.
+ * screen scaled to 150 % (2560 CSS pixels wide) still counts as 4K. A phone goes to 200 %.
  */
 export function upscaleCap(width: number, height: number, pixelRatio: number): number {
   const pixels = Math.max(width, height) * (pixelRatio || 1);
   if (!Number.isFinite(pixels)) return 1;
+  if (pixelRatio >= PHONE_CAP && Math.min(width, height) < PHONE_SIDE) return PHONE_CAP;
   if (pixels >= 3800) return 1.5;
   if (pixels >= 2500) return 1.25;
   return 1;
 }
 
-/** Scales above full resolution up to `cap`, 10 % apart, the cap itself last. */
+/**
+ * Scales above full resolution up to `cap`, 10 % apart, the cap itself last. A phone has twice
+ * the way to go: 25 % apart, for fewer resizes.
+ */
 export function upscales(cap: number): number[] {
+  if (cap >= PHONE_CAP) return [1.25, 1.5, 1.75, PHONE_CAP];
   return [1.1, 1.2, 1.3, 1.4, 1.5]
     .filter((scale) => scale < cap - 1e-6)
     .concat(cap > 1 ? [cap] : []);
@@ -70,10 +80,9 @@ function ladder(cap: number): number[] {
 export const FRAME_BUDGET_MS = 25;
 
 /**
- * Refresh rates a display runs at. A median frame time within `VSYNC_TOLERANCE` of one
- * of them is the browser waiting for the screen: the machine keeps up, with room to spare.
+ * A frame time within this of a refresh interval (`REFRESH_RATES_HZ`) is the browser waiting
+ * for the screen: the machine keeps up, with room to spare.
  */
-export const REFRESH_RATES_HZ = [60, 75, 90, 100, 120, 144, 165, 240] as const;
 export const VSYNC_TOLERANCE = 0.05;
 
 /**
@@ -174,15 +183,20 @@ export class AdaptiveResolution {
     this.samples.push(frameMs);
     if (this.samples.length >= FRAME_SAMPLES) {
       const sorted = [...this.samples].sort((a, b) => a - b);
-      const median = sorted[Math.floor(sorted.length / 2)];
+      // An uneven clock scatters the median, a hitch lifts the mean: only a slow machine does both.
+      const pace = Math.min(
+        sorted[Math.floor(sorted.length / 2)],
+        sorted.reduce((sum, ms) => sum + ms, 0) / sorted.length,
+      );
       this.samples = [];
       // A measured screen rate wins over guessing it: 60 fps sits on a 60 Hz interval, but on
-      // a 120 Hz screen it is half the rate, not keeping up.
+      // a 120 Hz screen it is half the rate, not keeping up. A phone may draw faster than the
+      // rate it showed at rest: that is keeping up too.
       const measured = displayHz && displayHz > 0 ? 1000 / displayHz : undefined;
       const vsync =
         measured === undefined
-          ? refreshIntervalOf(median)
-          : Math.abs(median - measured) <= measured * VSYNC_TOLERANCE
+          ? refreshIntervalOf(pace)
+          : pace <= measured * (1 + VSYNC_TOLERANCE)
             ? measured
             : undefined;
       if (measured !== undefined) this.refreshMs = measured;
@@ -193,14 +207,14 @@ export class AdaptiveResolution {
         scale > 1 &&
         (this.refreshMs === undefined
           ? vsync === undefined
-          : median > this.refreshMs * (1 + UPSCALE_SLIP))
+          : pace > this.refreshMs * (1 + UPSCALE_SLIP))
       ) {
         // Behind the screen at an up-scale (or, started there from a saved scale, not yet
         // seen keeping up with any refresh rate): back one step, and no more climbing.
         this.level++;
         this.steppedDown = true;
         this.warmup = WARMUP_FRAMES;
-      } else if (median > FRAME_BUDGET_MS) {
+      } else if (pace > FRAME_BUDGET_MS) {
         if (!this.pinned && this.level < this.ladder.length - 1) {
           this.level++;
           this.steppedDown = true;

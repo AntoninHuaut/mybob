@@ -36,8 +36,8 @@ const VIEW_LABELS: Record<string, string> = {
   plan: 'Plan',
 };
 
-// Every ladder step on a 2K (125 % cap) or 4K (150 %) screen.
-const SCALES = [...RENDER_SCALES, ...upscales(1.25), ...upscales(1.5)];
+// Every ladder step on a 2K (125 % cap) or 4K (150 %) screen, or a phone (200 %).
+const SCALES = [...RENDER_SCALES, ...upscales(1.25), ...upscales(1.5), ...upscales(2)];
 const validScale = (value: unknown): value is number =>
   typeof value === 'number' && SCALES.some((scale) => Math.abs(scale - value) < 1e-6);
 const validTier = (value: unknown): value is number =>
