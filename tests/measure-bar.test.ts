@@ -13,7 +13,7 @@ const { MeasureBar } = await import('../src/ui/measureBar');
 function setup() {
   const window = new Window({ url: 'http://localhost' });
   const document = window.document;
-  document.body.innerHTML = `<div id="app"><div id="measure-instructions" hidden><img class="measure-bob"><span>Cliquez sur deux points du sol.</span><button id="end-measure"></button></div><div id="measure-label" class="measurement-label" hidden></div><button id="clear-measures" hidden></button></div>`;
+  document.body.innerHTML = `<div id="app"><div id="measure-instructions" hidden><img class="measure-bob"><span>Choisissez deux points du sol.</span><button id="end-measure"></button></div><div id="measure-label" class="measurement-label" hidden></div><button id="clear-measures" hidden></button></div>`;
   const bar = new MeasureBar(document);
   for (const id of ['end-measure', 'clear-measures'])
     document.getElementById(id)!.addEventListener('click', (event) => {
@@ -30,7 +30,7 @@ test('the bar follows the mode, the preview and the confirmation', () => {
   bar.setActive(true);
   assert.equal(q('#measure-instructions').hidden, false);
   bar.resetPrompt();
-  assert.match(q('#measure-instructions span').textContent!, /Cliquez sur deux points du sol/);
+  assert.match(q('#measure-instructions span').textContent!, /Choisissez deux points du sol/);
   bar.sync({ a: [0, 0], preview: true });
   assert.equal(q('#measure-label').hidden, true);
   assert.equal(q('#clear-measures').hidden, true);

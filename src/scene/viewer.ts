@@ -17,6 +17,7 @@ import { ArcRotateCamera } from '@babylonjs/core/Cameras/arcRotateCamera';
 
 import { HouseOrbitPointersInput } from './orbitPointerInput';
 import { MeasureTool, type Measurement } from './measureTool';
+import type { PickingInfo } from '@babylonjs/core/Collisions/pickingInfo';
 import type { UniversalCamera } from '@babylonjs/core/Cameras/universalCamera';
 import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
 import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector';
@@ -48,6 +49,7 @@ import { createMaterials, type Materials } from './materials';
 import { buildExterior, type ExteriorScene } from './buildExterior';
 import {
   applyLookSensitivity,
+  walkFov,
   createWalkCamera,
   DEFAULT_WALK_SPEED,
   EYE_HEIGHT,
@@ -225,7 +227,6 @@ export class HouseViewer {
   planPointer?: (type: PlanPointerKind, point: Point2, event: PointerEvent) => boolean;
   onPointerLockError?: () => void;
   /** Optional host policy, checked before any transition side effects. */
-  canChangeMode?: (mode: ViewMode) => boolean;
   onViewChange?: (mode: ViewMode) => void;
   onDestination?: (point: Point2) => void;
   onDestinationRejected?: () => void;
@@ -256,6 +257,8 @@ export class HouseViewer {
   private eyeHeight = EYE_HEIGHT;
   private walkSpeed = DEFAULT_WALK_SPEED;
   private lookSensitivity = 1;
+  /** The visit is under a finger: faster look, wider portrait view (`setTouchWalk`). */
+  private touchWalk = false;
   private wallDisplay: WallDisplay = 'auto';
   private wallCutaway?: WallCutaway;
   private cutawaySelection = '';
@@ -415,7 +418,6 @@ export class HouseViewer {
       updateOrbitBloom: () => this.updateOrbitBloom(),
       updateSection: () => this.updateSection(),
       updateCutaway: () => this.updateCutaway(),
-      canChangeMode: (mode) => this.canChangeMode?.(mode) !== false,
       onViewChange: (mode) => this.onViewChange?.(mode),
       onDestinationRejected: () => this.onDestinationRejected?.(),
       onPreparationCue: (mode) => this.onPreparationCue?.(mode),
@@ -442,6 +444,8 @@ export class HouseViewer {
     this.cancelCameraTransition();
     // Clicking during the first-visit walk dissolve settles onto the welcome card instead of pointer-locking behind it.
     if (hadWalkDissolve) return;
+    // A finger drags the look and taps what it uses: it has no mouse to capture.
+    if (this.mode === 'walk' && event.pointerType === 'touch') return;
     // Read at the press: the capture it may ask for arrives before the click is delivered.
     this.pressCaptured = document.pointerLockElement === this.canvas;
     // In walk mode without a locked pointer, a click in the view must take the
@@ -596,7 +600,8 @@ export class HouseViewer {
     this.orbit.attachControl(this.canvas, true);
 
     this.walk = createWalkCamera(scene, level);
-    applyLookSensitivity(this.walk, this.lookSensitivity);
+    applyLookSensitivity(this.walk, this.lookSensitivity, this.touchWalk);
+    this.syncWalkFov();
     this.eyeHeight = applyEyeHeight(this.walk, level, this.eyeHeight);
     const { lighting, shadow } = createSceneLighting(scene, level);
     this.lighting = lighting;
@@ -754,7 +759,8 @@ export class HouseViewer {
       )
         return;
       if (this.mode === 'walk') {
-        this.useAhead(this.pressCaptured);
+        if ((event.event as PointerEvent).pointerType === 'touch') this.useTouched();
+        else this.useAhead(this.pressCaptured);
         return;
       }
       if (this.measureMode) {
@@ -1072,8 +1078,17 @@ export class HouseViewer {
    * E or a click in the visit: the door or shower flap ahead opens or closes, the stair ahead is taken.
    * A click that is not made with a captured mouse never changes floor.
    */
-  private useAhead(stairs: boolean) {
-    const hit = this.scene.pickWithRay(this.walk.getForwardRay(WALK_REACH));
+  useAhead(stairs = true) {
+    this.use(this.scene.pickWithRay(this.walk.getForwardRay(WALK_REACH)), stairs);
+  }
+
+  /** A finger uses what it taps, wherever it is on screen, within the same reach. */
+  private useTouched() {
+    const hit = this.scene.pick(this.scene.pointerX, this.scene.pointerY);
+    if (hit.distance <= WALK_REACH) this.use(hit, true);
+  }
+
+  private use(hit: PickingInfo | null, stairs: boolean) {
     const metadata = hit?.pickedMesh?.metadata;
     if (metadata?.kind === 'door') this.toggleDoor(metadata.id);
     else if (typeof metadata?.toggle === 'function') {
@@ -1272,8 +1287,31 @@ export class HouseViewer {
   }
 
   setLookSensitivity(multiplier: number) {
-    this.lookSensitivity = applyLookSensitivity(this.walk, multiplier);
+    this.lookSensitivity = applyLookSensitivity(this.walk, multiplier, this.touchWalk);
     return this.lookSensitivity;
+  }
+
+  /** The visit is driven by a finger or, again, by the mouse. */
+  setTouchWalk(active: boolean) {
+    this.touchWalk = active;
+    if (!this.walk) return;
+    applyLookSensitivity(this.walk, this.lookSensitivity, active);
+    this.syncWalkFov();
+    this.requestRender();
+  }
+
+  /** The on-screen stick's tilt, undefined at rest; it walks whatever holds the focus. */
+  setWalkStick(axes: { forward: number; side: number } | undefined) {
+    if (axes) {
+      this.dismissModeDissolve();
+      this.cancelCameraTransition();
+    }
+    this.keys.stick = axes;
+    this.requestRender();
+  }
+
+  private syncWalkFov() {
+    if (this.walk) this.walk.fov = walkFov(this.aspectRatio(), this.touchWalk);
   }
 
   setGoToMode(enabled: boolean) {
@@ -1945,6 +1983,7 @@ export class HouseViewer {
 
   private resize(render = true) {
     this.quality.resize(render);
+    this.syncWalkFov();
   }
 
   private beforeFrame() {
@@ -1991,7 +2030,9 @@ export class HouseViewer {
       const p = this.walk.position;
       if (outsideVisit(this.level, this.site, p, this.flightsBelow)) this.reset();
       const active =
-        document.activeElement === this.canvas || document.pointerLockElement === this.canvas;
+        document.activeElement === this.canvas ||
+        document.pointerLockElement === this.canvas ||
+        this.keys?.stick !== undefined;
       const axes = !this.paused && active ? this.keys.axes() : undefined;
       stepWalk(this.walk, this.level, this.site, axes, this.walkSpeed, dt, this.flightsBelow);
       if (!this.paused) this.walkedOntoStair();
@@ -2030,6 +2071,13 @@ export class HouseViewer {
     }
   }
 
+  /** Opens the editor of the piece looked at in the visit; false when there is none. */
+  editFurnitureAhead(): boolean {
+    const id = findEditableFurniture(this.walk, this.scene);
+    if (id) this.onEditFurniture?.(id);
+    return Boolean(id);
+  }
+
   private keydown = (event: KeyboardEvent) => this.handleKeydown(event);
 
   private handleKeydown(event: KeyboardEvent) {
@@ -2046,13 +2094,7 @@ export class HouseViewer {
       event.preventDefault();
     if (this.mode === 'walk' && event.code === 'KeyE' && !event.repeat) this.useAhead(true);
     if (this.mode === 'walk' && event.code === 'KeyF') {
-      if (!event.repeat) {
-        const id = findEditableFurniture(this.walk, this.scene);
-        if (id) {
-          event.preventDefault();
-          this.onEditFurniture?.(id);
-        }
-      }
+      if (!event.repeat && this.editFurnitureAhead()) event.preventDefault();
       return;
     }
     if (!['ShiftLeft', 'ShiftRight', 'AltLeft', 'AltRight'].includes(event.code)) {

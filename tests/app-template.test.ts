@@ -40,6 +40,7 @@ test('tool buttons stay in the floating column', () => {
       'tool-solar',
       'tool-navigation',
       'tool-reset',
+      'tool-fullscreen',
     ],
   );
   const panel = document.querySelector('#navigation-panel')!;

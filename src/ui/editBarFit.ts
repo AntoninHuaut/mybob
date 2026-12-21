@@ -44,3 +44,41 @@ export function fitEditBar(bar: HTMLElement) {
   setEditBarCompact(bar, false);
   if (bar.scrollWidth > bar.clientWidth) setEditBarCompact(bar, true);
 }
+
+/** Width of a side panel, `.plan-inspector` in `scene.css`: the column the plan keeps clear. */
+const PANEL_WIDTH = 260;
+/** Room for a two-line hint, measured at opening while the hint may still be one line. */
+const HINT_BAND = 60;
+export const EDIT_CLEARANCE = 12;
+/** Gap between the stack's rows, `.plan-edit-stack` in `scene.css`. */
+const STACK_GAP = 6;
+/** One row of 40 px option buttons in `.plan-tool-options`: the least band kept for it. */
+const OPTIONS_ROW_MIN = 52;
+
+/**
+ * Edges of the canvas the plan keeps clear while editing. The tallest options row is reserved
+ * whatever the tool, so that switching tools or bars never reframes the plan. A phone cannot
+ * spare every band: panels open over the plan and, on a short screen, so do the options.
+ */
+export function editReserve(layout: {
+  barBottom: number;
+  /** Distance from the right edge of the canvas to the edit stack. */
+  stackRight: number;
+  stackWidth: number;
+  optionsHeight: number;
+  hintHeight: number;
+  left: number;
+  narrow: boolean;
+  short: boolean;
+}) {
+  const { barBottom, stackRight, stackWidth, hintHeight, left, narrow, short } = layout;
+  const options = STACK_GAP + Math.max(layout.optionsHeight, OPTIONS_ROW_MIN);
+  const hint = STACK_GAP + Math.max(hintHeight, HINT_BAND);
+  const panel = stackRight + Math.min(PANEL_WIDTH, stackWidth);
+  return {
+    top: Math.round(barBottom + (short ? 0 : options + hint) + EDIT_CLEARANCE),
+    right: Math.round((narrow || short ? 0 : panel) + EDIT_CLEARANCE),
+    ...(short ? { bottom: Math.round(hintHeight + 2 * EDIT_CLEARANCE) } : {}),
+    ...(left > 0 ? { left } : {}),
+  };
+}

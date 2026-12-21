@@ -42,7 +42,7 @@ table, TV link, dragging), `e2e/share-link.spec.ts` (link sharing: recipient rea
 adoption, silence for the owner, old link, corrupted hash), `e2e/first-steps.spec.ts`
 (« Premiers pas » card, help), `e2e/concurrent-tabs.spec.ts` (two tabs on the same storage),
 `e2e/orbit-shaders.spec.ts` (shader reuse during orbit and cleanup on project switch),
-`e2e/view-state.spec.ts` (accepted view chrome, project/level resets and touch-only walk refusal),
+`e2e/view-state.spec.ts` (accepted view chrome, project/level resets and the visit on a phone: joystick, look, exit),
 `e2e/plan-design.spec.ts` (room drawn and divided on the Plan with « Murs », the wall tool marks existing corners with `data-point` for `e2e/planDrawing.ts`; door placed by click and dragged, partition selected and dragged on the Plan, undone and
 redone, a too-narrow drag refused, inspector edits, a window dragged onto the door refused, then walked through in Visite; a deep room, a flight turned to climb straight ahead of the visit's start, and the visit walked up it until the header reads « Étage 1 » (the real browser's frame loop, which the headless unit tests do not reproduce); `#viewport[data-walk-room]` names the room the visitor
 stands in; every Plan click selects, quick successive clicks and a long press included; a newcomer draws a room with the mouse, guided by `#plan-hint` and the pointer label, then undoes it).

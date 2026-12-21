@@ -10,7 +10,7 @@ let toastLayout: ResizeObserver | undefined;
 
 function watchToastLayout(message: HTMLElement) {
   const controls = document.querySelectorAll(
-    '.bottom-controls, #furniture-context-toolbar, #measure-instructions, #resume-walk, .plan-edit-stack',
+    '.bottom-controls, #furniture-context-toolbar, #measure-instructions, #resume-walk, #walk-stick, .plan-edit-stack',
   );
   function position() {
     let bottom = 20;

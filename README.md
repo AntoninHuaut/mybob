@@ -39,7 +39,8 @@ the house with its roof and garden.
 | ![The studio in Plan](docs/images/plan.jpg) | ![The studio from outside](docs/images/exterior.jpg) |
 
 **Walk through it.** In Visite, move with ZQSD (or WASD, or the arrows) and look around with
-the mouse. Doors open with E. A VR headset works too, with no artificial camera motion.
+the mouse. Doors open with E. On a phone or a tablet, a joystick walks, a drag looks around and
+a tap opens doors. A VR headset works too, with no artificial camera motion.
 
 ![Walking through the studio](docs/images/walk.jpg)
 

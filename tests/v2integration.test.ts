@@ -116,32 +116,6 @@ describe('viewer state transitions', () => {
     }
   });
 
-  test('host refusal preserves exterior and blocks destination and room entry before moving', () => {
-    const { viewer, scene, engine, exterior } = stateFixture(1000, 700);
-    try {
-      viewer.setExteriorView(true);
-      viewer.setGoToMode(true);
-      const position = viewer.walk.position.clone();
-      const camera = scene.activeCamera;
-      let notifications = 0;
-      viewer.onViewChange = () => notifications++;
-      viewer.canChangeMode = (mode) => mode !== 'walk';
-      assert.equal(viewer.setMode('walk'), false);
-      assert.equal(viewer.goTo(viewer.level.spawn.position), false);
-      viewer.focusRoom(viewer.level.rooms[0].id, true);
-      assert.equal(viewer.mode, 'overview');
-      assert.equal(viewer.exteriorView, true);
-      assert.equal(viewer.goToMode, true);
-      assert.equal(scene.activeCamera, camera);
-      assert.ok(viewer.walk.position.equals(position));
-      assert.ok(exterior.roofMeshes.every((mesh) => mesh.isEnabled()));
-      assert.equal(notifications, 0);
-    } finally {
-      scene.dispose();
-      engine.dispose();
-    }
-  });
-
   test('a refused walk destination keeps the accepted exterior state and camera', () => {
     const { viewer, scene, engine } = stateFixture(1000, 700);
     try {

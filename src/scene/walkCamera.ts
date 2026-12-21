@@ -1,5 +1,6 @@
 import { UniversalCamera } from '@babylonjs/core/Cameras/universalCamera';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import type { FreeCameraMouseInput } from '@babylonjs/core/Cameras/Inputs/freeCameraMouseInput';
 import type { Scene } from '@babylonjs/core/scene';
 import type { Level, ProjectSite, Stair } from '../model/types';
 import { floorElevationAt, groundElevationAt, pointInPolygon } from '../model/geometry';
@@ -14,7 +15,7 @@ export { VISITOR_RADIUS };
 export const ELLIPSOID_HALF_HEIGHT = 0.8;
 export const DEFAULT_WALK_SPEED = 2.8;
 
-/** One frame of travel in metres, independent of display refresh rate or diagonal input. */
+/** One frame of travel in metres, independent of display refresh rate or diagonal input; a half-tilted stick walks at half speed. */
 export function walkDisplacement(
   camera: UniversalCamera,
   forward: number,
@@ -24,13 +25,31 @@ export function walkDisplacement(
   sprint = false,
 ) {
   const direction = walkMovement(camera, forward, side);
-  return direction.normalize().scaleInPlace(speed * (sprint ? 1.7 : 1) * seconds);
+  const tilt = Math.min(1, Math.hypot(forward, side));
+  return direction.normalize().scaleInPlace(speed * tilt * (sprint ? 1.7 : 1) * seconds);
 }
 
-export function applyLookSensitivity(camera: UniversalCamera, multiplier: number) {
+/** Pixels of drag per radian: a finger crosses a phone in the space a mouse barely moves. */
+const MOUSE_LOOK = 900;
+const TOUCH_LOOK = 300;
+
+export function applyLookSensitivity(camera: UniversalCamera, multiplier: number, touch = false) {
   const value = Number.isFinite(multiplier) ? Math.max(0.5, Math.min(2, multiplier)) : 1;
-  camera.angularSensibility = 900 / value;
+  camera.angularSensibility = (touch ? TOUCH_LOOK : MOUSE_LOOK) / value;
   return value;
+}
+
+/** 68° vertical, chosen on the test house: 60° made rooms read smaller than they are. */
+const WALK_FOV = (68 * Math.PI) / 180;
+/** A portrait phone would see 36° across at 68° high: it opens up to 90° to keep 50°. */
+const PORTRAIT_WIDTH_FOV = (50 * Math.PI) / 180;
+const PORTRAIT_MAX_FOV = Math.PI / 2;
+
+/** Vertical field of the visit for a view of this width / height ratio. */
+export function walkFov(aspect: number, touch: boolean): number {
+  if (!touch) return WALK_FOV;
+  const wide = 2 * Math.atan(Math.tan(PORTRAIT_WIDTH_FOV / 2) / aspect);
+  return Math.max(WALK_FOV, Math.min(PORTRAIT_MAX_FOV, wide));
 }
 
 /** Eye height the walk camera carries, or the default one. */
@@ -165,8 +184,7 @@ export function createWalkCamera(scene: Scene, level: Level) {
   camera.rotation.y = cameraYaw(level.spawn.yaw, scene.useRightHandedSystem);
   camera.minZ = 0.04;
   camera.maxZ = 300;
-  // 68° vertical, chosen on the test house: 60° made rooms read smaller than they are.
-  camera.fov = (68 * Math.PI) / 180;
+  camera.fov = WALK_FOV;
   camera.checkCollisions = true;
   camera.applyGravity = true;
   camera.needMoveForGravity = true;
@@ -177,6 +195,9 @@ export function createWalkCamera(scene: Scene, level: Level) {
   camera.inertia = 0;
   applyLookSensitivity(camera, 1);
   camera.inputs.removeByType('FreeCameraKeyboardMoveInput');
+  // Babylon's touch input walks with one finger: here a finger looks, as the mouse does.
+  camera.inputs.removeByType('FreeCameraTouchInput');
+  (camera.inputs.attached.mouse as FreeCameraMouseInput).touchEnabled = true;
   return camera;
 }
 

@@ -33,6 +33,6 @@ export function touchHint(mode: ViewMode): string {
   return mode === 'plan'
     ? 'Glisser pour déplacer · Pincer pour zoomer'
     : mode === 'walk'
-      ? 'Glisser pour regarder · Clavier pour marcher'
+      ? 'Joystick pour marcher · Glisser pour regarder'
       : 'Glisser pour tourner · Deux doigts pour déplacer ou zoomer';
 }

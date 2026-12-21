@@ -93,7 +93,6 @@ export interface ModeTransitionHost {
   updateOrbitBloom(): void;
   updateSection(): void;
   updateCutaway(): void;
-  canChangeMode(mode: ViewMode): boolean;
   onViewChange(mode: ViewMode): void;
   onDestinationRejected(): void;
   onPreparationCue(mode?: ViewMode): void;
@@ -230,7 +229,7 @@ export class ModeTransitionCoordinator {
 
   setMode(mode: ViewMode, exterior = false, destination?: Point2): boolean {
     const scene = this.host.getScene();
-    if (!scene || !this.host.canChangeMode(mode)) return false;
+    if (!scene) return false;
     const immersive = this.host.getImmersive();
     if (immersive && mode === 'walk') return true;
     const orbit = this.host.getOrbit();
