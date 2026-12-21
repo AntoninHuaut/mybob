@@ -7,7 +7,13 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { ImageProcessingConfiguration } from '@babylonjs/core/Materials/imageProcessingConfiguration';
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
+import { Color3 } from '@babylonjs/core/Maths/math.color';
 import type { Level } from '../src/model/types';
+import {
+  ARCHITECTURAL_RENDER_PROFILE,
+  STANDARD_RENDER_PROFILE,
+} from '../src/scene/architecturalMode';
+import { SKY_STOPS, WALK_SKY_GAIN } from '../src/scene/sky';
 import { HouseViewer } from '../src/scene/viewer';
 import { createWalkCamera } from '../src/scene/walkCamera';
 import {
@@ -23,6 +29,7 @@ import {
   interiorDiffuseRadiance,
   interiorRadiance,
   toHalfFloat,
+  INTERIOR_BLOOM_THRESHOLD,
   INTERIOR_BLOOM_WEIGHT,
   ORBIT_BLOOM_THRESHOLD,
   INTERIOR_GROUND_COLOR,
@@ -104,6 +111,15 @@ test('a white ceiling receives most of the bounce a wall does, so it reads white
     assert.ok(share > 0.7 && share < 1, `channel ${index}: ${share.toFixed(2)} of the wall`);
   });
   assert.ok(ceiling[2] / ceiling[0] > 0.8, 'the floor must not tint the ceiling brown');
+});
+
+test('in the visit only the sky glows: no lit surface can, however white', () => {
+  // Babylon weighs the displayed luminance by the exposure, and a lit surface shows at most 1.
+  const exposures = [STANDARD_RENDER_PROFILE, ARCHITECTURAL_RENDER_PROFILE].map((p) => p.exposure);
+  assert.ok(Math.max(...exposures) < INTERIOR_BLOOM_THRESHOLD);
+  const horizon = Color3.FromHexString(SKY_STOPS.at(-1)![1]);
+  const luminance = 0.2126 * horizon.r + 0.7152 * horizon.g + 0.0722 * horizon.b;
+  assert.ok(luminance * WALK_SKY_GAIN * Math.min(...exposures) > INTERIOR_BLOOM_THRESHOLD);
 });
 
 test('diffuse interior bounce lights all four wall orientations equally without specular hotspots', () => {
@@ -290,8 +306,8 @@ test('the visit bloom and FXAA are applied on the walk camera', () => {
     assert.equal(pipeline.fxaaEnabled, true);
     assert.equal(
       pipeline.bloomThreshold,
-      0.9,
-      'à 0,6 les murs blancs (0,6-0,9 affiché) fleurissaient tous',
+      INTERIOR_BLOOM_THRESHOLD,
+      'below white, every white wall and door glows',
     );
     assert.equal(pipeline.bloomWeight, 0.2, 'the weight validated on the test house');
     const chain = (camera as unknown as { _postProcesses: ({ name: string } | null)[] })

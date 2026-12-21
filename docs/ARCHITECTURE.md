@@ -333,11 +333,12 @@ false`) gate off `orbitTaa`, `orbitOcclusion` and `orbitFxaa`, relying on canvas
 - The walk post-processing chain is ordered and the order matters: Babylon appends each
   pipeline at the end of the camera's chain, so `ViewEffects.updateWalk` builds the TAA first,
   the occlusion next, the bloom last. It reads `TAA, TAAPass, SSAO…, ssaoCombine, bloom, fxaa`. The
-  bloom is set to a threshold of 0.9 and a weight of 0.2: the values are displayed values (tone
-  mapping has already run) and lit white walls sit between 0.6 and 0.9 — at 0.6 the whole room
-  bloomed and read as a milky sheen on the walls. Only the lamp and the view through the bay
-  window exceed the threshold. The blooms never touch their image-processing switches: those
-  write the scene's shared configuration, so turning them off would remove tone mapping from
+  bloom has a weight of 0.2 and a threshold of 1.2. Babylon multiplies the displayed luminance
+  by the exposure (up to 1.18) before comparing, and tone mapping caps a lit surface at 1: no
+  wall or door can glow, only the sky through a window, drawn brighter than white. At 0.9, a
+  surface displayed at 0.78 already passed, and white doors burned (#641). The blooms never
+  touch their image-processing switches: those write the scene's shared configuration, so
+  turning them off would remove tone mapping from
   every material. With `hdr = false` the pipeline does not chain its own
   image-processing pass, so tone mapping still runs once, in the material shaders.
 - Vue 3D has its own occlusion (#205), the walk's pipeline at the overview's scale

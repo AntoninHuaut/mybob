@@ -61,13 +61,11 @@ export const INTERIOR_FIXTURE_RANGE = 8.5;
 export const INTERIOR_GROUND_COLOR = Color3.FromHexString('#aca9a0');
 
 /**
- * Walk bloom, calibrated by eye on the test house. The threshold is a
- * displayed value (materials already apply tone mapping) and lit white
- * walls sit between 0.6 and 0.9: a threshold at 0.6 made the whole room
- * bloom, which read as a milky sheen. At 0.9, only the lamp and
- * the view through the bay window exceed the ceiling.
+ * Walk bloom. Babylon compares the displayed luminance times the exposure (1.15 or 1.18)
+ * with it, and a lit surface displays at most 1: above both, white walls and doors never
+ * glow however bright the room, only the sky through a window (`WALK_SKY_GAIN`) does.
  */
-export const INTERIOR_BLOOM_THRESHOLD = 0.9;
+export const INTERIOR_BLOOM_THRESHOLD = 1.2;
 export const INTERIOR_BLOOM_WEIGHT = 0.2;
 
 /**
