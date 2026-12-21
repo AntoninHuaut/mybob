@@ -5,11 +5,20 @@ import { Window } from 'happy-dom';
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import { Effect } from '@babylonjs/core/Materials/effect';
 import { ArcRotateCamera } from '@babylonjs/core/Cameras/arcRotateCamera';
+import type { Scene } from '@babylonjs/core/scene';
 import { validateProject } from '../src/model/validate';
 
 async function setup(
   t: test.TestContext,
-  { beforeLoad, wait = true }: { beforeLoad?: (engine: NullEngine) => void; wait?: boolean } = {},
+  {
+    beforeLoad,
+    afterLoad,
+    wait = true,
+  }: {
+    beforeLoad?: (engine: NullEngine) => void;
+    afterLoad?: (scene: Scene) => void;
+    wait?: boolean;
+  } = {},
 ) {
   const window = new Window({ url: 'http://localhost' });
   const globals = {
@@ -72,6 +81,7 @@ async function setup(
   );
   beforeLoad?.(engine);
   viewer.load(project);
+  afterLoad?.(viewer.scene);
   loop();
   if (wait) await viewer.whenReady();
   return { viewer, engine, loop };
@@ -106,6 +116,26 @@ test('a prepared overview rotates and zooms without requesting another shader', 
   }
   assert.equal(camera.beta, initial.beta);
   assert.equal(camera.radius, initial.radius);
+});
+
+test('the frames drawn to build the effects show no mesh and leave no trace in the view', async (t) => {
+  const masks: number[] = [];
+  let resetAt = 0;
+  const { viewer } = await setup(t, {
+    afterLoad: (scene) => {
+      const camera = scene.activeCamera!;
+      scene.onBeforeRenderObservable.add(() => masks.push(camera.layerMask));
+      const reset = camera.resetViewHistory.bind(camera);
+      t.mock.method(camera, 'resetViewHistory', () => {
+        resetAt = masks.length;
+        reset();
+      });
+    },
+  });
+  assert.deepEqual(masks.slice(0, 2), [0, 0], 'no program is asked for by a half-ready view');
+  assert.ok(masks.slice(2).every((mask) => mask !== 0));
+  assert.notEqual(viewer.scene.activeCamera!.layerMask, 0);
+  assert.equal(resetAt, masks.length, 'the history starts after the last preparation frame');
 });
 
 test('late compilation cannot lower quality and restarts the measurement warm-up', async (t) => {

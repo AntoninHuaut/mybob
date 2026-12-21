@@ -431,6 +431,19 @@ export function wallFloorSpan(wall: Wall, level: Level) {
     : { bottom: 0, openingBase: 0 };
 }
 
+/** One draw for the small parts of a leaf: they share a material and ride the same hinge. */
+function mergeLeafParts(parts: Mesh[], hinge: TransformNode): Mesh {
+  const { name, checkCollisions } = parts[0];
+  // Merged in the hinge's own space, whatever its pose.
+  for (const part of parts) part.parent = null;
+  const merged = Mesh.MergeMeshes(parts, true, true)!;
+  merged.name = name;
+  merged.parent = hinge;
+  merged.checkCollisions = checkCollisions;
+  merged.receiveShadows = true;
+  return merged;
+}
+
 export function buildHouse(
   level: Level,
   scene: Scene,
@@ -1089,11 +1102,11 @@ export function buildHouse(
         const grooves = leafGrooves(o.leafDesign, w, h);
         if (grooves.length) {
           const shade = materials.joinery(darker(o.color ?? joineryHex(materials.frame), 0.8));
-          let index = 0;
+          const cuts: Mesh[] = [];
           for (const [u0, y0, u1, y1] of grooves)
             for (const side of [-1, 1]) {
               const groove = box(
-                `door-groove:${tag}:${index++}`,
+                `door-groove:${tag}`,
                 Math.hypot(u1 - u0, y1 - y0),
                 0.005,
                 0.003,
@@ -1105,9 +1118,11 @@ export function buildHouse(
                 false,
               );
               groove.rotation.z = Math.atan2(y1 - y0, dir * (u1 - u0));
-              groove.isPickable = false;
-              leaves.push(groove);
+              cuts.push(groove);
             }
+          const drawn = mergeLeafParts(cuts, node);
+          drawn.isPickable = false;
+          leaves.push(drawn);
         }
         return slabs[0];
       };
@@ -1161,9 +1176,9 @@ export function buildHouse(
         } else {
           frame = solidLeaf(dir, w, node, tag);
         }
-        for (const sign of [-1, 1]) {
-          const handle = box(
-            `handle:${tag}:${sign}`,
+        const handles = [-1, 1].map((sign) =>
+          box(
+            `handle:${tag}`,
             0.11,
             0.018,
             0.025,
@@ -1173,9 +1188,9 @@ export function buildHouse(
             materials.metal,
             node,
             false,
-          );
-          leaves.push(handle);
-        }
+          ),
+        );
+        leaves.push(mergeLeafParts(handles, node));
         return frame;
       };
       if (o.leaves === 2) {

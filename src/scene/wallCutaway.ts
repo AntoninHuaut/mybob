@@ -1,3 +1,4 @@
+import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import { Plane } from '@babylonjs/core/Maths/math.plane';
 import type { Scene } from '@babylonjs/core/scene';
 import { Material } from '@babylonjs/core/Materials/material';
@@ -17,9 +18,22 @@ export type WallDisplay = 'auto' | 'full' | 'low';
 export const AUTO_CUT_HEIGHT = 0.85;
 
 /**
- * Points a clone back at its original's textures: only `clipPlane` differs, and
+ * A clone wearing its original's own textures: only `clipPlane` differs, and
  * `RawTexture.clone` drops `uScale`/`vScale`, so cloned surface maps lost their tiling.
  */
+function cloneSharingTextures(original: Material): Material | undefined {
+  // Babylon clones a detail map by fetching its name as a URL: keep it out of the clone.
+  const detail = original instanceof PBRMaterial ? original.detailMap.texture : null;
+  if (detail) (original as PBRMaterial).detailMap.texture = null;
+  const clone = original.clone(`wall-cutaway:${original.name}`) ?? undefined;
+  if (detail) {
+    (original as PBRMaterial).detailMap.texture = detail;
+    if (clone) (clone as PBRMaterial).detailMap.texture = detail;
+  }
+  if (clone) shareTextures(original, clone);
+  return clone;
+}
+
 function shareTextures(original: Material, clone: Material) {
   // Texture slots are private backing fields (`_bumpTexture`), hence the loose record.
   const source = original as unknown as Record<string, unknown>,
@@ -96,12 +110,8 @@ export function buildWallCutaway(scene: Scene, level: Level) {
           const cache = shell ? shellClones : trimClones;
           let material = cache.get(original.material);
           if (!material) {
-            material =
-              original.material.clone(`wall-cutaway:${original.material.name}`) ?? undefined;
-            if (material) {
-              shareTextures(original.material, material);
-              cache.set(original.material, material);
-            }
+            material = cloneSharingTextures(original.material);
+            if (material) cache.set(original.material, material);
           }
           if (material) {
             material.clipPlane = plane;

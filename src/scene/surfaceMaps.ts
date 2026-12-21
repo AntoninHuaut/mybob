@@ -652,7 +652,7 @@ export function furnitureMapData(): FurnitureMaps {
 }
 
 /** Maps generated elsewhere (`surfaceMaps.worker.ts`), adopted as this session's cache. */
-export function adoptMaps(maps: { surface: SurfaceMaps; furniture: FurnitureMaps }): void {
+export function adoptMaps(maps: { surface?: SurfaceMaps; furniture?: FurnitureMaps }): void {
   cached ??= maps.surface;
   furnitureCached ??= maps.furniture;
 }
@@ -662,7 +662,7 @@ export const PLANKS_COLUMNS = 2;
 export const PLANKS_ROWS = 6;
 /** Real-world span (metres) of the matte porcelain micro-glaze detail map. */
 export const PLANKS_DETAIL_TILE = [0.37, 0.37] as const;
-const PLANKS_SIZE = 2048;
+export const PLANKS_SIZE = 2048;
 const OAK_NOISE_SIZE = 512;
 const OAK_RING_LUT_SIZE = 2048;
 const OAK_PHASE_LUT_SIZE = 256;
@@ -836,18 +836,39 @@ export function planksDetailData(): SurfaceMapData {
   return plankDetailCached;
 }
 
-function samplePeriodic(field: Float32Array, size: number, u: number, v: number): number {
-  const fx = wrap(u) * size;
-  const fy = wrap(v) * size;
-  const x0 = fx | 0;
-  const y0 = fy | 0;
-  const x1 = x0 + 1 === size ? 0 : x0 + 1;
-  const y1 = y0 + 1 === size ? 0 : y0 + 1;
-  const tx = fx - x0;
-  const ty = fy - y0;
-  const top = field[y0 * size + x0] * (1 - tx) + field[y0 * size + x1] * tx;
-  const bottom = field[y1 * size + x0] * (1 - tx) + field[y1 * size + x1] * tx;
-  return top * (1 - ty) + bottom * ty;
+/** Bilinear reads of several periodic fields at one point: the cell is resolved once for all. */
+class PeriodicCell {
+  private a = 0;
+  private b = 0;
+  private c = 0;
+  private d = 0;
+  private tx = 0;
+  private ty = 0;
+
+  constructor(private readonly size: number) {}
+
+  at(u: number, v: number): void {
+    const size = this.size;
+    const fx = wrap(u) * size;
+    const fy = wrap(v) * size;
+    const x0 = fx | 0;
+    const y0 = fy | 0;
+    const x1 = x0 + 1 === size ? 0 : x0 + 1;
+    const y1 = y0 + 1 === size ? 0 : y0 + 1;
+    this.a = y0 * size + x0;
+    this.b = y0 * size + x1;
+    this.c = y1 * size + x0;
+    this.d = y1 * size + x1;
+    this.tx = fx - x0;
+    this.ty = fy - y0;
+  }
+
+  sample(field: Float32Array): number {
+    const { tx, ty } = this;
+    const top = field[this.a] * (1 - tx) + field[this.b] * tx;
+    const bottom = field[this.c] * (1 - tx) + field[this.d] * tx;
+    return top * (1 - ty) + bottom * ty;
+  }
 }
 
 export interface PlanksMaps {
@@ -923,6 +944,7 @@ export function planksMapData(finish: {
   const shadeCount = new Uint32Array(plankCount);
   const invTwoPi = 1 / (2 * Math.PI);
   const ringMaxIdx = OAK_RING_LUT_SIZE - 1;
+  const cell = new PeriodicCell(OAK_NOISE_SIZE);
 
   for (let y = 0; y < size; y++) {
     const v = (y + 0.5) / size;
@@ -940,10 +962,11 @@ export function planksMapData(finish: {
 
       const nu = localU * 0.92 + plank.ox;
       const nv = localV * 0.88 + plank.oy;
-      const swayY = samplePeriodic(oak.swayY, OAK_NOISE_SIZE, nu, nv);
-      const swayZ = samplePeriodic(oak.swayZ, OAK_NOISE_SIZE, nu, nv);
-      const crinkle = samplePeriodic(oak.ringCrinkle, OAK_NOISE_SIZE, nu, nv);
-      const macro = samplePeriodic(oak.macro, OAK_NOISE_SIZE, nu, nv);
+      cell.at(nu, nv);
+      const swayY = cell.sample(oak.swayY);
+      const swayZ = cell.sample(oak.swayZ);
+      const crinkle = cell.sample(oak.ringCrinkle);
+      const macro = cell.sample(oak.macro);
 
       const xM = localU * finish.length;
       const yM = (localV - plank.crownV) * finish.width;
@@ -951,7 +974,8 @@ export function planksMapData(finish: {
       const zz = plank.z0 + (xM - finish.length * 0.46) * plank.tiltZ + swayZ;
       const rM = Math.sqrt(yy * yy + zz * zz);
       const theta = Math.atan2(yy, zz) * invTwoPi + 0.5;
-      const azim = samplePeriodic(oak.ringAzim, OAK_NOISE_SIZE, nu, theta);
+      cell.at(nu, theta);
+      const azim = cell.sample(oak.ringAzim);
       const rWarped = Math.max(0, Math.min(0.499, rM + azim + crinkle));
 
       const rf = (rWarped / 0.5) * ringMaxIdx;
@@ -971,11 +995,12 @@ export function planksMapData(finish: {
       const latewood = oak.phaseLatewood[pi];
 
       const vFlow = nv + (swayY / Math.max(0.1, finish.width)) * 0.88;
-      const poreEw = samplePeriodic(oak.poreEw, OAK_NOISE_SIZE, nu, vFlow);
-      const poreBase = samplePeriodic(oak.poreBase, OAK_NOISE_SIZE, nu, vFlow);
-      const cellMod = samplePeriodic(oak.cellMod, OAK_NOISE_SIZE, nu, vFlow);
-      const baseMicro = samplePeriodic(oak.baseMicro, OAK_NOISE_SIZE, nu, vFlow);
-      const flecks = samplePeriodic(oak.flecks, OAK_NOISE_SIZE, nu, vFlow);
+      cell.at(nu, vFlow);
+      const poreEw = cell.sample(oak.poreEw);
+      const poreBase = cell.sample(oak.poreBase);
+      const cellMod = cell.sample(oak.cellMod);
+      const baseMicro = cell.sample(oak.baseMicro);
+      const flecks = cell.sample(oak.flecks);
 
       const crownSoft = 0.55 + 0.45 * radialness;
       const ewFactor =

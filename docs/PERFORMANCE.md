@@ -17,6 +17,11 @@ Measured 2026-11-12 on an RX 9060 XT, private house, 2.8 MP:
 - CPU is not the bottleneck: at CPU ×4 throttling, Vue 3D and Visite still reach ~130 frames/s.
 - Startup: 36 shader programs, ~10 PBR variants, ready in 2.2 s.
 
+Measured 2026-12-22 on the same GPU, private house, 1600 × 1000, dev server, against the commit
+before: GPU time falls by a quarter to 40 % in Visite, Vue 3D and closed house (occlusion
+blur at half resolution); start-up 3.1 → 2.1 s
+(floor maps in workers during the shader links, one batch of programs).
+
 ## Still short of the goal
 
 Owner reports since then: an RTX 3060 laptop runs at ~50 frames/s, and the Quest 2 alone

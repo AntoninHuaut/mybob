@@ -330,10 +330,15 @@ false`) gate off `orbitTaa`, `orbitOcclusion` and `orbitFxaa`, relying on canvas
   the same grain differently. Parquet keeps its 4.8 × 3.2 m tile, that of its albedo, and its
   roughness varies plank by plank. Pixel data is computed once per session and cached:
   switching project rebuilds the scene, not the noise. The generators (`surfaceMaps.ts`, free
-  of Babylon) run in a worker started at page load (`surfaceMapsInWorker.ts`), inlined as a
-  `blob:` worker so no request can stall it; the start-up awaits it right after the project
-  files (`attente des textures` in the `démarrage` line, given up after 2 s) and adopts its
-  buffers as that cache. Without an answer, the maps are generated on first use. The sidebar
+  of Babylon) run in two workers started at page load (`surfaceMapsInWorker.ts`), inlined as
+  `blob:` workers so no request can stall them; the start-up awaits them once the library is
+  read (`attente des textures` in the `démarrage` line, given up after 2 s) and adopts their
+  buffers as that cache. Without an answer, the maps are generated on first use. The floor and
+  tile finishes of the initial project (`finishMaps.ts`, ~0.8 s for a plank floor) go to up to
+  three more workers while the scene is built and its shaders link: their textures are allocated
+  empty, held as pending scene data so the view stays behind its overlay, and filled in place.
+  The cache keeps the finishes of the current and previous scene, so a plan edit does not
+  generate its floors again. The sidebar
   takes its real state before that wait (`setSidebar` at the top of `start`). On furniture, each map is uploaded once
   per `FurnitureLayer` and shared by every material that uses it, whatever its colour; the
   textures are freed with the layer, not with the materials. Since the maps repeat every metre,
@@ -470,11 +475,13 @@ offers them: Vue 3D occlusion was adopted (#205, described above), and three wer
   approach). Measured with « Mesurer chaque vue » on an RX 9060 XT, it saved 0.1–0.2 ms of a
   1.8 ms Visite image, and left streaky grain on plain walls even at rest: the walk's TAA
   clamps its history, so it never averages the moving noise away. Not worth a visible loss.
-  The occlusion takes 16 samples with Babylon's 16-tap bilateral blur
-  (`OCCLUSION_BLUR_SAMPLES`). Trials on 2026-11-13 rejected both cheaper halves: an 8-tap blur
-  (#254, 0.67 of a 3.0 ms visit saved) left grey blotches high on the walls, and 8 samples
-  (#265) left blotchy walls and dark bands along the floor boards in the visit, even on a fast
-  desktop GPU. The rotating-noise candidate above stays rejected.
+  The occlusion takes 16 samples; both passes of its bilateral blur run at half resolution,
+  8 bilinear taps spanning 32 screen pixels (`OCCLUSION_BLUR_SAMPLES`), and the combine writes
+  at full resolution. That is the footprint of 16 taps at full resolution for 0.4 ms less on a
+  1.56 ms visit (2026-12-22), within the antialiasing noise in every room. Trials on 2026-11-13
+  rejected both cheaper halves: 8 taps at full resolution (#254), half that footprint, left grey
+  blotches high on the walls, and 8 samples (#265) left blotchy walls and dark bands along the
+  floor boards in the visit, even on a fast desktop GPU. The rotating-noise candidate above stays rejected.
 - The sun shadow map is 2048 px. A 1024 px trial (#265) was dropped with the 8-sample
   occlusion: the visit's floors and walls showed blotchy, banded shadows.
 - Sun shadows stay on medium PCF: contact-hardening shadows (PCSS, light size ratio 0.03)
@@ -671,7 +678,9 @@ last call, and read back at start-up.
   `FurnitureLayer.pose` thaws a piece, moves it and refreezes it, parents first, on every
   placement and drag step. House shell and trim
   merge separately per wall, material, picking and collision policy; trim keeps a name outside
-  the `wall:<id>:` shell prefix. Merged shadow casters replace their disposed source entries.
+  the `wall:<id>:` shell prefix. Merged shadow casters replace their disposed source entries. On
+  a door leaf, the grooves are one mesh and so are its two handles (`mergeLeafParts`), merged in
+  the hinge's own space.
 - Room/dimension projection skips still frames unless preferences, level, measurements or
   page interactions invalidate it. A separate furniture-obstacle revision also invalidates labels
   after live placement, selection/overlay rebuilding and final Plan label layout; it does not
@@ -688,7 +697,7 @@ last call, and read back at start-up.
   with a given set of defines, and a view change alters them (sky, lights, prepass, temporal
   pass); on ANGLE/D3D11 each program blocks the frame ~90 ms, so an unprepared first switch froze
   the page for seconds. The render loop spots a view not yet in `ViewWarmth`, skips drawing,
-  tells the host (`onPreparing`: `#loading` over the viewport; at start-up `.loading-startup` covers the whole page, header and sidebar included, which would otherwise look alive while the links stall the page; with a bar fed by `onPreparingProgress`: each cutaway state an equal share, inside it the share of its new programs linked, only growing and held under 95 % until ready) and draws until the engine reports every effect ready and the sun shadow map has settled, three frames in a row (receivers relink once their shadow is ready). Automatic Vue 3D cutaways prepare full walls, lowered walls and the restored camera-facing cut in turn, with the actual view's lighting and shadow policy; one frame of each later state is drawn first, so the driver links every state's programs side by side (on the RTX 3060 laptop the lowered walls' programs otherwise waited ~1 s for the first state, #383). Each state refreshes and settles the shadow map too; the camera stays in place. All states share the same 20 s budget. `tests/view-preparation.test.ts` drives the real viewer through preparation, rotation and zoom on a NullEngine and checks its shader-cache keys. Software renderers (SwiftShader, llvmpipe, WARP) skip it: they link slowly and
+  tells the host (`onPreparing`: `#loading` over the viewport; at start-up `.loading-startup` covers the whole page, header and sidebar included, which would otherwise look alive while the links stall the page; with a bar fed by `onPreparingProgress`: each cutaway state an equal share, inside it the share of its new programs linked, only growing and held under 95 % until ready) and draws until the engine reports every effect ready and the sun shadow map has settled, three frames in a row (receivers relink once their shadow is ready). Automatic Vue 3D cutaways prepare full walls, lowered walls and the restored camera-facing cut in turn, with the actual view's lighting and shadow policy; two frames without any mesh first build the view's effects and turn its prepass on, and the reflection lookup is awaited, otherwise a first set of programs is linked for nothing (58 programs against 36 on a private house); one frame of each later state is then drawn, so the driver links every state's programs side by side (on the RTX 3060 laptop the lowered walls' programs otherwise waited ~1 s for the first state, #383). Each state refreshes and settles the shadow map too; the camera stays in place. All states share the same 20 s budget. `tests/view-preparation.test.ts` drives the real viewer through preparation, rotation and zoom on a NullEngine and checks its shader-cache keys. Software renderers (SwiftShader, llvmpipe, WARP) skip it: they link slowly and
   front-loading would only multiply their work, so CI e2e keeps the on-demand behaviour.
   When a mode switch holds the previous frame, shader preparation marks the destination
   busy and names it after 250 ms. At 1200 ms the loading overlay replaces that cue.

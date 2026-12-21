@@ -6,6 +6,7 @@ import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import { Scene } from '@babylonjs/core/scene';
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
+import { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
@@ -269,6 +270,29 @@ test('the façade cutaway clips paint with its wall, and a repaint replaces only
   assert.ok(house.paint.every((mesh) => mesh.name.endsWith(':paint:b')));
   assert.ok(house.paint.every((mesh) => centre(mesh).x > 4));
   assert.equal(scene.meshes.length, plaster + house.paint.length);
+  engine.dispose();
+});
+
+test('a cut wall shares the grain of its material instead of cloning it', () => {
+  const engine = new NullEngine();
+  const scene = new Scene(engine);
+  const level = square();
+  buildHouse(level, scene, fakeMaterials(scene));
+  const tiled = new PBRMaterial('tiled', scene);
+  const grain = RawTexture.CreateRGBATexture(new Uint8Array(4), 1, 1, scene);
+  tiled.detailMap.texture = grain;
+  tiled.detailMap.isEnabled = true;
+  const wall = scene.meshes.find((mesh) => mesh.name.startsWith('wall:bas:'))!;
+  wall.material = tiled;
+  const textures = scene.textures.length;
+  const cutaway = buildWallCutaway(scene, level);
+  cutaway.apply('low', [2, -10]);
+  const cut = wall.material as PBRMaterial;
+  assert.notEqual(cut, tiled);
+  assert.equal(cut.detailMap.texture, grain);
+  assert.ok(cut.detailMap.isEnabled);
+  assert.equal(tiled.detailMap.texture, grain);
+  assert.equal(scene.textures.length, textures, 'no texture is fetched for the cut');
   engine.dispose();
 });
 

@@ -8,13 +8,15 @@ import type { Scene } from '@babylonjs/core/scene';
 import type { HouseProject, RoomFloorFinish } from '../model/types';
 import { DEFAULT_PLASTER_COLOR } from '../model/paint';
 import {
-  createSurfaceTextures,
-  PLANKS_DETAIL_TILE,
-  planksDetailData,
-  planksMapData,
-  type SurfaceMapData,
-} from './surfaceTextures';
-import { MINERAL_DETAIL_TILE, tilesMapData, type TileFinish } from './tileMaps';
+  FINISH_DETAIL_SIZE,
+  finishKey,
+  finishLayout,
+  finishMaps,
+  type FinishMaps,
+  type PieceFinish,
+} from './finishMaps';
+import { createSurfaceTextures, PLANKS_DETAIL_TILE, type SurfaceMapData } from './surfaceTextures';
+import { MINERAL_DETAIL_TILE, type TileFinish } from './tileMaps';
 
 /**
  * Relief and roughness maps, tiled in metres. The UVs of the walls are rewritten
@@ -31,6 +33,7 @@ function tile(texture: Texture, uScale: number, vScale = uScale) {
 const linearHex = (hex: string) => Color3.FromHexString(hex).toLinearSpace(true);
 
 export function createMaterials(scene: Scene, finishes: HouseProject['finishes'] = {}) {
+  finishMaps.startScene();
   const surfaces = createSurfaceTextures(scene);
 
   const plaster = new PBRMaterial('white-plaster', scene);
@@ -179,7 +182,7 @@ export function createMaterials(scene: Scene, finishes: HouseProject['finishes']
   };
   const floors = new Map<string, PBRMaterial>();
   const floor = (finish: RoomFloorFinish) => {
-    const key = `${finish.pattern}:${tileKey(finish)}`;
+    const key = finishKey(finish);
     let material = floors.get(key);
     if (!material) {
       material = piecesMaterial(scene, finish, `floor-finish:${key}`, FLOOR_UV_TILE);
@@ -190,10 +193,11 @@ export function createMaterials(scene: Scene, finishes: HouseProject['finishes']
   const wallTileMaterials = new Map<string, PBRMaterial>();
   // Wall UVs are in metres (`worldScaleUvs`): one unit is one metre.
   const wallTiles = (finish: TileFinish) => {
-    const key = `wall-tiles:${tileKey(finish)}`;
+    const tiles: PieceFinish = { ...finish, pattern: 'tiles' };
+    const key = `wall-${finishKey(tiles)}`;
     let material = wallTileMaterials.get(key);
     if (!material) {
-      material = piecesMaterial(scene, { ...finish, pattern: 'tiles' }, key, [1, 1]);
+      material = piecesMaterial(scene, tiles, key, [1, 1]);
       wallTileMaterials.set(key, material);
     }
     return material;
@@ -222,23 +226,19 @@ export type Materials = ReturnType<typeof createMaterials>;
 /** Floor UVs span this many metres per unit (`polygonMesh`'s default tile). */
 const FLOOR_UV_TILE = [4.8, 3.2] as const;
 
-/** One board or tile size and colour; `planks` staggers rows, tiles sit on a grid. */
-type PieceFinish = TileFinish & { pattern: RoomFloorFinish['pattern'] };
-
-const tileKey = (finish: TileFinish) =>
-  `${finish.color}:${finish.length}:${finish.width}:${finish.surface ?? 'satin'}:${finish.groutColor ?? ''}`;
-
-function uploadMap(
+/** Without a map the texture is allocated at its size, to be filled later. */
+function finishTexture(
   scene: Scene,
   name: string,
-  map: SurfaceMapData,
+  map: SurfaceMapData | undefined,
+  size: number,
   uScale: number,
   vScale: number,
 ): RawTexture {
   const texture = RawTexture.CreateRGBATexture(
-    map.data,
-    map.size,
-    map.size,
+    map?.data ?? null,
+    size,
+    size,
     scene,
     true,
     false,
@@ -259,61 +259,53 @@ export function piecesMaterial(
   uvMetres: readonly [number, number],
 ) {
   const material = new PBRMaterial(key, scene);
-  if (finish.pattern === 'planks') {
-    const maps = planksMapData(finish);
-    const uScale = uvMetres[0] / maps.period[0];
-    const vScale = uvMetres[1] / maps.period[1];
-    material.albedoTexture = uploadMap(scene, `planks-albedo:${key}`, maps.albedo, uScale, vScale);
-    material.bumpTexture = uploadMap(scene, `planks-normal:${key}`, maps.normal, uScale, vScale);
-    material.bumpTexture.level = 0.24;
-    material.microSurfaceTexture = uploadMap(
+  const planks = finish.pattern === 'planks';
+  const kind = planks ? 'planks' : 'tiles';
+  const answer = finishMaps.get(finish);
+  const maps = answer instanceof Promise ? undefined : answer;
+  const { size, period } = finishLayout(finish);
+  const upload = (
+    name: 'albedo' | 'normal' | 'roughness' | 'detail',
+    span: readonly [number, number] = period,
+    texels = size,
+  ) =>
+    finishTexture(
       scene,
-      `planks-roughness:${key}`,
-      maps.roughness,
-      uScale,
-      vScale,
+      `${kind}-${name}:${key}`,
+      maps?.[name],
+      texels,
+      uvMetres[0] / span[0],
+      uvMetres[1] / span[1],
     );
-    material.detailMap.texture = uploadMap(
-      scene,
-      `planks-detail:${key}`,
-      planksDetailData(),
-      uvMetres[0] / PLANKS_DETAIL_TILE[0],
-      uvMetres[1] / PLANKS_DETAIL_TILE[1],
+  const textures: Partial<Record<keyof FinishMaps, RawTexture>> = {
+    albedo: (material.albedoTexture = upload('albedo')),
+    normal: (material.bumpTexture = upload('normal')),
+    roughness: (material.microSurfaceTexture = upload('roughness')),
+  };
+  material.bumpTexture!.level = planks ? 0.24 : 0.3;
+  if (planks || finish.surface === 'mineral') {
+    textures.detail = material.detailMap.texture = upload(
+      'detail',
+      planks ? PLANKS_DETAIL_TILE : MINERAL_DETAIL_TILE,
+      FINISH_DETAIL_SIZE,
     );
     material.detailMap.isEnabled = true;
-    material.detailMap.diffuseBlendLevel = 0.12;
-    material.detailMap.roughnessBlendLevel = 0.18;
-    material.detailMap.bumpLevel = 0.14;
-    material.roughness = 0.85;
-  } else {
-    const maps = tilesMapData(finish);
-    const uScale = uvMetres[0] / maps.period[0];
-    const vScale = uvMetres[1] / maps.period[1];
-    material.albedoTexture = uploadMap(scene, `tiles-albedo:${key}`, maps.albedo, uScale, vScale);
-    material.bumpTexture = uploadMap(scene, `tiles-normal:${key}`, maps.normal, uScale, vScale);
-    material.bumpTexture.level = 0.3;
-    material.microSurfaceTexture = uploadMap(
-      scene,
-      `tiles-roughness:${key}`,
-      maps.roughness,
-      uScale,
-      vScale,
-    );
-    if (maps.detail) {
-      material.detailMap.texture = uploadMap(
-        scene,
-        `tiles-detail:${key}`,
-        maps.detail,
-        uvMetres[0] / MINERAL_DETAIL_TILE[0],
-        uvMetres[1] / MINERAL_DETAIL_TILE[1],
-      );
-      material.detailMap.isEnabled = true;
-      material.detailMap.diffuseBlendLevel = 0.14;
-      material.detailMap.roughnessBlendLevel = 0.2;
-      material.detailMap.bumpLevel = 0.2;
-    }
-    // The map holds the roughness itself: Babylon multiplies it into this factor.
-    material.roughness = 1;
+    material.detailMap.diffuseBlendLevel = planks ? 0.12 : 0.14;
+    material.detailMap.roughnessBlendLevel = planks ? 0.18 : 0.2;
+    material.detailMap.bumpLevel = planks ? 0.14 : 0.2;
+  }
+  // Tile maps hold the roughness itself: Babylon multiplies it into this factor.
+  material.roughness = planks ? 0.85 : 1;
+  if (answer instanceof Promise) {
+    // Pending data keeps the view's preparation behind its overlay until the pixels are in.
+    scene.addPendingData(material);
+    void answer.then((ready) => {
+      if (scene.isDisposed) return;
+      for (const [name, texture] of Object.entries(textures))
+        // A texture released meanwhile has no internal texture left to fill.
+        if (texture.getInternalTexture()) texture.update(ready[name as keyof FinishMaps]!.data);
+      scene.removePendingData(material);
+    });
   }
   material.metallic = 0;
   material.maxSimultaneousLights = 6;

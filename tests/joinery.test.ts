@@ -343,9 +343,24 @@ test('a door takes its own joinery colour and draws its leaf design on both face
     extra,
   );
   const named = (prefix: string) => scene.meshes.filter((mesh) => mesh.name.startsWith(prefix));
-  assert.equal(named('door-groove:rainures:').length, 6, 'three grooves on each face');
-  assert.ok(named('door-groove:arc:').length >= 10, 'the arc is drawn in segments');
-  assert.equal(named('door-groove:lisse').length, 0);
+  // One draw per leaf: the grooves of both faces are one mesh of 24-vertex boxes.
+  const grooves = (id: string) => {
+    const meshes = named(`door-groove:${id}`);
+    assert.ok(meshes.length <= 1);
+    return (meshes[0]?.getTotalVertices() ?? 0) / 24;
+  };
+  assert.equal(grooves('rainures'), 6, 'three grooves on each face');
+  assert.ok(grooves('arc') >= 10, 'the arc is drawn in segments');
+  assert.equal(grooves('lisse'), 0);
+  // The parts ride the hinge of their leaf, open or closed, and so do both handles.
+  const slabBox = scene.getMeshByName('door-leaf:rainures')!;
+  for (const name of ['door-groove:rainures', 'handle:rainures']) {
+    const part = scene.getMeshByName(name)!;
+    assert.equal(part.parent, slabBox.parent, name);
+    const bounds = part.getBoundingInfo().boundingBox;
+    assert.ok(Math.abs(bounds.minimum.z + bounds.maximum.z) < 1e-6, `${name}: both faces`);
+  }
+  assert.equal(scene.getMeshByName('handle:rainures')!.getTotalVertices(), 48);
   const entrance = joinery.get('#263038')!;
   // Its jambs and lintel are baked into the wall's trim, apart from the house joinery.
   assert.ok(
@@ -355,7 +370,7 @@ test('a door takes its own joinery colour and draws its leaf design on both face
   assert.equal(scene.getMeshByName('door-pane:entree')!.material, extra.frosted);
   const slab = named('door-leaf:entree');
   assert.ok(slab.length >= 4 && slab.every((mesh) => mesh.material === entrance));
-  assert.equal(named('door-groove:entree:').length, 8, 'four chevron grooves on each face');
+  assert.equal(grooves('entree'), 8, 'four chevron grooves on each face');
   assert.notEqual(scene.getMeshByName('door-leaf:lisse')!.material, entrance);
   scene.dispose();
   engine.dispose();

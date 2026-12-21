@@ -15,6 +15,8 @@ export const WARM_UP_MIN_FRAMES = 4;
  */
 export const WARM_UP_MAX_MS = 20_000;
 export const READY_IN_A_ROW = 3;
+/** Frames drawn at most while the reflection lookup decodes; past it, the states link in turn. */
+export const LOOKUP_MAX_FRAMES = 60;
 
 /**
  * Paces the warm-up like the normal loop: one image per browser frame. Chained timers
