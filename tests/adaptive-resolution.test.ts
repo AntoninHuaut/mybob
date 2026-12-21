@@ -394,3 +394,25 @@ test('holding a measured 120 Hz screen sharpens, and falling behind it at an up-
   assert.equal(feedOn(resolution, SERIES, 1000 / 120, 120), 1.1);
   assert.equal(feedOn(resolution, SERIES, 1000 / 60, 120), 1, '60 fps is behind 120 Hz');
 });
+
+test('a phone goes up to 200 % of its CSS pixels, a dense laptop or tablet does not', () => {
+  assert.equal(upscaleCap(412, 919, 2.6), 2);
+  assert.equal(upscaleCap(919, 412, 2.6), 2, 'held sideways');
+  assert.equal(upscaleCap(412, 919, 1.5), 1);
+  assert.equal(upscaleCap(820, 1180, 2), 1);
+  assert.equal(upscaleCap(1440, 900, 2), 1.25);
+  assert.deepEqual(upscales(2), [1.25, 1.5, 1.75, 2]);
+});
+
+test('a phone starts at the floor and only climbs while it holds the screen rate', () => {
+  const phone = () =>
+    new AdaptiveResolution(EFFECT_TIERS, { start: qualitySeed('integrated'), cap: 2 });
+  assert.equal(phone().scale, SCALE_FLOOR);
+  assert.equal(feedOn(phone(), SERIES * 20, 1000 / 60, 60), 2);
+  assert.equal(feedOn(phone(), SERIES * 20, 21, 60), SCALE_FLOOR);
+});
+
+test('images faster than the measured screen rate are keeping up too', () => {
+  const resolution = new AdaptiveResolution(0, { start: qualitySeed('integrated'), cap: 2 });
+  assert.equal(feedOn(resolution, SERIES * 20, 14.9, 61), 2);
+});

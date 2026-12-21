@@ -41,21 +41,31 @@ export function qualitySeed(gpu: GpuClass): QualityStart | undefined {
   return undefined;
 }
 
+/** A phone's short side, in CSS pixels, stays under this. */
+const PHONE_SIDE = 600;
+/** One image pixel per CSS pixel is visibly blurry on a phone's dense screen. */
+const PHONE_CAP = 2;
+
 /**
  * How sharp a screen may be rendered (owner, 2026-11-13): 150 % on a 4K screen, 125 % on
  * a 2K one, never above 100 % under 2K. Measured on the screen's device pixels, so a 4K
- * screen scaled to 150 % (2560 CSS pixels wide) still counts as 4K.
+ * screen scaled to 150 % (2560 CSS pixels wide) still counts as 4K. A phone goes to 200 %.
  */
 export function upscaleCap(width: number, height: number, pixelRatio: number): number {
   const pixels = Math.max(width, height) * (pixelRatio || 1);
   if (!Number.isFinite(pixels)) return 1;
+  if (pixelRatio >= PHONE_CAP && Math.min(width, height) < PHONE_SIDE) return PHONE_CAP;
   if (pixels >= 3800) return 1.5;
   if (pixels >= 2500) return 1.25;
   return 1;
 }
 
-/** Scales above full resolution up to `cap`, 10 % apart, the cap itself last. */
+/**
+ * Scales above full resolution up to `cap`, 10 % apart, the cap itself last. A phone has twice
+ * the way to go: 25 % apart, for fewer resizes.
+ */
 export function upscales(cap: number): number[] {
+  if (cap >= PHONE_CAP) return [1.25, 1.5, 1.75, PHONE_CAP];
   return [1.1, 1.2, 1.3, 1.4, 1.5]
     .filter((scale) => scale < cap - 1e-6)
     .concat(cap > 1 ? [cap] : []);
@@ -177,12 +187,13 @@ export class AdaptiveResolution {
       const median = sorted[Math.floor(sorted.length / 2)];
       this.samples = [];
       // A measured screen rate wins over guessing it: 60 fps sits on a 60 Hz interval, but on
-      // a 120 Hz screen it is half the rate, not keeping up.
+      // a 120 Hz screen it is half the rate, not keeping up. A phone may draw faster than the
+      // rate it showed at rest: that is keeping up too.
       const measured = displayHz && displayHz > 0 ? 1000 / displayHz : undefined;
       const vsync =
         measured === undefined
           ? refreshIntervalOf(median)
-          : Math.abs(median - measured) <= measured * VSYNC_TOLERANCE
+          : median <= measured * (1 + VSYNC_TOLERANCE)
             ? measured
             : undefined;
       if (measured !== undefined) this.refreshMs = measured;

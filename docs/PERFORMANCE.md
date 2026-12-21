@@ -31,6 +31,12 @@ effect and starts an integrated GPU at « Moyenne »: the expected Visite cost a
 half the pixels, still to be measured. Earlier, on an integrated GPU at 75 Hz, no single walk
 effect cost more than the run-to-run noise; only half the resolution held 75 fps.
 
+Measured 2026-12-22 on a Pixel 11 Pro (`?diagnostic`, Chrome, studio demo, 61 Hz screen, ratio
+2.6): 60 fps in every view at 275 × 517 px (67 %), CPU median 5 to 7 ms, no GPU timer in this
+browser. One pixel per CSS pixel was then the ceiling; phones now climb to 200 %
+(`upscaleCap`) while they hold the refresh rate. The scale reached on that phone is still to be
+measured, and this is a high-end one: slower phones stay near 67 %.
+
 ## Plan editing responsiveness
 
 Wall and corner drags on the Plan (#359, measured alongside #322): `#plan-selection` carries
