@@ -28,7 +28,7 @@ export class MeasureBar {
 
   /** first click of a fresh measurement sequence. */
   resetPrompt(): void {
-    this.element('#measure-instructions span').textContent = 'Cliquez sur deux points du sol.';
+    this.element('#measure-instructions span').textContent = 'Choisissez deux points du sol.';
   }
 
   /** called from viewer.onMeasure for every interaction state change. */

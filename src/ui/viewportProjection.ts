@@ -351,7 +351,8 @@ export class ViewportProjection {
           starting ||
           !!this.viewport.ownerDocument.querySelector('dialog[open]'),
       );
-      setHidden(el('#resume-walk'), frame.locked || starting);
+      const touch = this.viewport.classList.contains('touch-walk');
+      setHidden(el('#resume-walk'), frame.locked || starting || touch);
       if (marker) {
         setAttribute(marker, 'visibility', 'visible');
         setAttribute(

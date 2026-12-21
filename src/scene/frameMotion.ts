@@ -21,9 +21,11 @@ export interface MoveAxes {
   fast: boolean;
 }
 
-/** Held movement keys: ZQSD, WASD and arrows; Shift goes faster. */
+/** Held movement keys: ZQSD, WASD and arrows; Shift goes faster. Or the touch stick's tilt. */
 export class HeldKeys {
   private readonly codes = new Set<string>();
+  /** Undefined at rest. Its thumb releases it, never `clear`: it needs no keyboard focus. */
+  stick?: { forward: number; side: number };
 
   press(code: string) {
     this.codes.add(code);
@@ -35,9 +37,10 @@ export class HeldKeys {
     this.codes.clear();
   }
   get any() {
-    return this.codes.size > 0;
+    return this.codes.size > 0 || this.stick !== undefined;
   }
   axes(): MoveAxes {
+    if (this.stick && !this.codes.size) return { ...this.stick, fast: false };
     const held = (...codes: string[]) => codes.some((code) => this.codes.has(code));
     return {
       forward: Number(held('KeyW', 'KeyZ', 'ArrowUp')) - Number(held('KeyS', 'ArrowDown')),

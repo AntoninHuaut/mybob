@@ -150,6 +150,21 @@ dialog p {
     top: 156px;
   }
 }
+/* A phone held sideways: the edit hint moves to the bottom edge, in place of the view hint. */
+@media (max-height: 500px) {
+  .plan-edit-stack {
+    bottom: 12px;
+  }
+  .plan-edit-stack > #plan-hint {
+    order: 1;
+    max-width: 100% !important;
+    margin-top: auto !important;
+    padding-block: 5px !important;
+  }
+  .viewport.plan-editing .bottom-controls {
+    display: none !important;
+  }
+}
 /* Beside an open sidebar, the tool names stay and their keys move to the tooltips. */
 @media (max-width: 1180px) {
   .plan-edit-bar button kbd {

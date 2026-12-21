@@ -1,13 +1,17 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { readFile } from 'node:fs/promises';
 import { Window } from 'happy-dom';
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { addLevelOnTop } from '../src/model/levelEdit';
 import { placeStair, withStairVoids } from '../src/model/stairEdit';
 import { stairLayout } from '../src/model/stairGeometry';
 import { validateProject } from '../src/model/validate';
 import { addWallChain, emptyHouse } from '../src/model/wallDraft';
 import type { HouseProject, Point2 } from '../src/model/types';
+import type { HouseScene } from '../src/scene/buildHouse';
+import type { HouseViewer } from '../src/scene/viewer';
 
 /** Two storeys, 8 × 6 m, and a straight flight from [2, 3] climbing towards +x. */
 function house(): HouseProject {
@@ -47,6 +51,7 @@ async function visit(t: test.TestContext, levelIndex: number, project = house())
   const globals = {
     window,
     document: window.document,
+    PointerEvent: window.PointerEvent,
     ResizeObserver: class {
       observe() {}
       unobserve() {}
@@ -137,6 +142,84 @@ async function visit(t: test.TestContext, levelIndex: number, project = house())
   const settle = () => new Promise((resolve) => setTimeout(resolve, 5));
   return { viewer, resets, stand, walkTo, draw, where, aboveGround, settle };
 }
+
+test('the touch stick walks without the canvas holding the focus, at the speed of its tilt', async (t) => {
+  const { viewer, stand, draw } = await visit(t, 0);
+  const travel = (forward: number) => {
+    stand([1, 1]);
+    viewer.walk.setTarget(viewer.walk.position.add(new Vector3(1, 0, 0)));
+    const from = viewer.walk.position.x;
+    viewer.setWalkStick({ forward, side: 0 });
+    draw(20);
+    viewer.setWalkStick(undefined);
+    return viewer.walk.position.x - from;
+  };
+  viewer.canvas.blur();
+  const full = travel(1);
+  assert.ok(Math.abs(full - 2.8 * 20 * (FRAME_MS / 1000)) < 0.15, `${full} m`);
+  const half = travel(0.5);
+  assert.ok(Math.abs(half / full - 0.5) < 0.05, `${half} m for ${full} m`);
+});
+
+/** A press and release of one finger at a point of the canvas, through Babylon's own input. */
+function tap(viewer: HouseViewer, x: number, y: number) {
+  const { scene } = viewer;
+  scene.pointerX = x;
+  scene.pointerY = y;
+  const finger = { pointerId: 1, pointerType: 'touch', button: 0, clientX: x, clientY: y };
+  scene.simulatePointerDown(scene.pick(x, y), finger);
+  scene.simulatePointerUp(scene.pick(x, y), finger);
+}
+
+test('a finger opens the door it taps within reach, even off centre', async (t) => {
+  const project = validateProject(
+    JSON.parse(
+      await readFile(new URL('../public/projects/studio-demo.json', import.meta.url), 'utf8'),
+    ),
+  );
+  const { viewer, draw } = await visit(t, 0, project);
+  const doors = (viewer as unknown as { house: HouseScene }).house.doors;
+  const leafAhead = () => {
+    const { scene, engine } = viewer;
+    const [w, h] = [engine.getRenderWidth(), engine.getRenderHeight()];
+    for (let i = 1; i < 20; i++)
+      for (let j = 1; j < 12; j++) {
+        const [x, y] = [(w * i) / 20, (h * j) / 12];
+        const hit = scene.pick(x, y);
+        if (hit.pickedMesh?.metadata?.kind === 'door' && Math.abs(i - 10) > 1)
+          return { x, y, distance: hit.distance, id: hit.pickedMesh.metadata.id as string };
+      }
+    return undefined;
+  };
+  const face = (distance: number) => {
+    for (const door of doors)
+      for (let turn = 0; turn < 16; turn++) {
+        const angle = (turn * Math.PI) / 8;
+        const leaf = door.pivot.getAbsolutePosition();
+        viewer.walk.position.set(
+          leaf.x + distance * Math.cos(angle),
+          viewer.level.elevation + 1.66,
+          leaf.z + distance * Math.sin(angle),
+        );
+        viewer.walk.setTarget(new Vector3(leaf.x, viewer.level.elevation + 1.2, leaf.z));
+        viewer.walk.getViewMatrix(true);
+        viewer.scene.updateTransformMatrix(true);
+        const seen = leafAhead();
+        if (seen && Math.abs(seen.distance - distance) < 0.8)
+          return { ...seen, door: doors.find((d) => d.id === seen.id)! };
+      }
+    throw new Error(`no door seen from ${distance} m`);
+  };
+  draw(1);
+  const near = face(1.5);
+  const before = near.door.target;
+  tap(viewer, near.x, near.y);
+  assert.notEqual(near.door.target, before);
+  const far = face(3.4);
+  const closed = far.door.target;
+  tap(viewer, far.x, far.y);
+  assert.equal(far.door.target, closed, 'out of reach');
+});
 
 const ROUTES: Record<string, [Point2, Point2]> = {
   'into the foot': [

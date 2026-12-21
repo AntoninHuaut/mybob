@@ -230,7 +230,7 @@ export const BENCHMARK_RUNS: ReadonlyArray<{
 /**
  * Profiles each view in turn for `seconds`: Plan, Vue 3D still and turning (its
  * antialiasing is bypassed in motion), the maison fermée state, Visite. A view the viewer
- * refuses (a touch screen for the Visite) is reported, not measured. The view
+ * refuses (no free point to stand on for the Visite) is reported, not measured. The view
  * the user was in is restored at the end, whatever happened.
  */
 export async function benchmarkViews(

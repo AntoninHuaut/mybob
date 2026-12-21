@@ -19,6 +19,7 @@ application. The code names behind them are listed in [CONTEXT](CONTEXT.md#vocab
 - **Qualité → Haute**: enables architectural contrast, shadow and ambient-occlusion grading automatically in desktop **Vue 3D** and **Visite** (inactive in **Plan** and VR headsets).
 - **Plan**: orthographic view with a companion **Technique / Couleurs** toggle beside the view bar. **Technique** (default) shows blueprint-style walls, doors/windows, 2D furniture silhouettes, 45° exterior dimension ticks, and a dynamic metric scale bar beside the orientation arrow; **Couleurs** shows the full room floors, wall colours and 3D furniture finishes; drag to pan, pinch or use the wheel to zoom.
 - **Visite**: releasing the mouse replaces the keyboard reminder with **Reprendre la visite**. ZQSD, WASD or arrows to walk, mouse to look, Shift to speed up, E to open or close a nearby door, window or shower flap. Escape releases the mouse. On a stair, E takes it to the other floor, and so does a click once the mouse is captured: the click that captures it never does. You walk up and down a flight like a floor: the floor shown changes under you at the top going up, half way going down, without moving you. You cannot step off the side of a flight, nor walk into a stairwell elsewhere. In a headset, stepping onto the first tread (or onto the top of the flight upstairs) cuts to the other floor behind the loading veil, and a teleport aimed into a flight is labelled « Étage supérieur » or « Étage inférieur ».
+- **Visite** on a touch screen: the joystick, bottom left, walks as fast as it is tilted, up to **Vitesse de marche**; drag anywhere else to look, with the other thumb if you like. Tap a door, a window, a shower flap or a stair within 2.4 m to use it; the on-screen prompts are buttons too, and « Modifier le meuble » is the way to edit the piece at the centre of the view. In portrait the view opens wider so that a room still reads. On a computer with a touch screen, the joystick appears at the first touch in the view and leaves at the next mouse click.
 - If mouse capture is refused, click in the scene and drag with the left button to look.
 - Click a room in the list or the mini-map, then **Visiter cette pièce**, to go there.
 - Interior doors are open at start, windows closed. In 3D view, clicking a door or a window also operates it.
@@ -69,7 +70,12 @@ application. The code names behind them are listed in [CONTEXT](CONTEXT.md#vocab
 
 - The app renders with WebGL 2 and needs graphics acceleration. Chrome or Edge render it best;
   Firefox is told so once.
-- A phone can view the 3D view and the plan at full width, with a collapsible rooms panel.
-  Walking is meant for a computer with a keyboard and a mouse.
+- A phone can use the 3D view, the plan and the visit at full width, with a collapsible rooms
+  panel. Its header keeps the project and the level (a menu, with a short name such as « RDC »);
+  the link and the project actions are in **⋯**, the quality in **Affichage et réglages**. The
+  mini-map is a small tile shown in Visite only: tap it to open the plan. The
+  tool column offers **Plein écran**: the scene alone, with a button to come back; the
+  mini-map then only shows the position. Safari on
+  iPhone may keep its own bars.
 - Nothing needs an account or a data server. Dependencies and house data are bundled or served
   locally; Google Fonts is optional and falls back to system fonts.
