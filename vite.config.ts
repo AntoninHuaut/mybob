@@ -35,7 +35,12 @@ export default defineConfig(({ mode }) => {
         {
           name: 'public-demo-only',
           generateBundle() {
-            for (const name of ['favicon.svg', '_headers', 'projects/studio-demo.json']) {
+            for (const name of [
+              'favicon.svg',
+              '404.html',
+              '_headers',
+              'projects/studio-demo.json',
+            ]) {
               this.emitFile({
                 type: 'asset',
                 fileName: name,
@@ -68,6 +73,10 @@ export default defineConfig(({ mode }) => {
     build: {
       rollupOptions: {
         output: {
+          // A dot, not Vite's dash: browsers hold year-long copies of an HTML page under some of
+          // the dashed names, served in place of scripts a deployment had not delivered yet.
+          entryFileNames: 'assets/[name].[hash].js',
+          chunkFileNames: 'assets/[name].[hash].js',
           // Babylon changes only when its version does: a label edit in src/ must not
           // invalidate the 2 MB of engine every visitor already cached.
           manualChunks(id) {

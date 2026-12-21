@@ -75,6 +75,7 @@ import {
 import { planTools } from './app/planTools';
 import { wireNavigationControls, wireProjectControls, wireViewportControls } from './app/controls';
 import { wireCompactHeader } from './app/compactHeader';
+import { forgetChunkReloads, recoverMissingChunks } from './app/missingChunk';
 import { wireImmersive } from './app/immersive';
 import { touchWalkActive, wireTouchWalk } from './app/touchWalk';
 
@@ -394,6 +395,7 @@ async function start() {
     };
     el('#loading').hidden = true;
     el('#loading').classList.remove('loading-startup');
+    forgetChunkReloads();
     app.onboarding = readOnboarding();
     showStartCard();
     if (unreadableProjects > 0) showQuarantineBanner(unreadableProjects);
@@ -416,4 +418,5 @@ async function start() {
   }
 }
 
+recoverMissingChunks(() => el('#loading').classList.contains('loading-startup'));
 void start();
