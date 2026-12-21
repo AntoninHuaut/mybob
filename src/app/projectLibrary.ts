@@ -4,7 +4,12 @@ import type { HouseProject } from '../model/types';
 import { validateProject } from '../model/validate';
 import { emptyHouse } from '../model/wallDraft';
 import type { ShareDocument } from '../model/linkPacker';
-import { clearQuarantine, quarantineExport, restoreProjects } from '../projectStorage';
+import {
+  clearQuarantine,
+  persistQuarantine,
+  quarantineExport,
+  restoreProjects,
+} from '../projectStorage';
 import { escapeHtml as esc } from '../ui/format';
 import { icon } from '../ui/icons';
 import { confirmImportReplacement } from '../ui/confirmImport';
@@ -36,6 +41,8 @@ let builtins: HouseProject[] = [];
 /** The project list as last read or written by this tab, to detect another tab's write. */
 let projectsRaw: string | null = null;
 let projectsStale = false;
+/** Rejected entries that failed to write to the quarantine key and still rely on `STORAGE`. */
+let unpersistedQuarantine: string[] = [];
 
 export function findProject(id: string) {
   return projects.find((project) => project.id === id);
@@ -73,9 +80,10 @@ export function restoreLibrary(bundled: HouseProject[]): number {
   builtins = bundled;
   projectsRaw = localStorage.getItem(STORAGE);
   const restored = restoreProjects(localStorage, STORAGE, validateProject);
+  unpersistedQuarantine = restored.unpersisted;
   imported.push(...restored.projects);
   if (!builtins.length && !imported.length) builtins = [emptyHouse('nouvelle-maison')];
-  return restored.unreadable;
+  return restored.quarantined + restored.unpersisted.length;
 }
 
 export function renderProjectOptions() {
@@ -152,7 +160,10 @@ export function showQuarantineBanner(count: number) {
   download.dataset.size = 'sm';
   download.textContent = 'Télécharger';
   download.addEventListener('click', () =>
-    downloadText('projets-non-restaures.json', quarantineExport(localStorage, STORAGE)),
+    downloadText(
+      'projets-non-restaures.json',
+      quarantineExport(localStorage, STORAGE, unpersistedQuarantine),
+    ),
   );
   const discard = document.createElement('button');
   discard.type = 'button';
@@ -161,7 +172,11 @@ export function showQuarantineBanner(count: number) {
   discard.dataset.size = 'sm';
   discard.textContent = 'Supprimer la quarantaine';
   discard.addEventListener('click', () => {
-    clearQuarantine(localStorage, STORAGE);
+    if (!clearQuarantine(localStorage, STORAGE)) {
+      toast('Impossible de supprimer la quarantaine sur cet ordinateur.');
+      return;
+    }
+    unpersistedQuarantine = [];
     banner.remove();
     toast('Projets non restaurés supprimés de cet ordinateur.');
   });
@@ -211,6 +226,14 @@ export function savePlanProject(before: HouseProject, after: HouseProject, showL
 }
 
 function writeProjects(list: HouseProject[]) {
+  if (unpersistedQuarantine.length > 0) {
+    if (!persistQuarantine(localStorage, STORAGE, unpersistedQuarantine)) {
+      throw new Error(
+        'Impossible d’enregistrer : des projets non restaurés n’ont pas pu être mis en quarantaine. Téléchargez-les avant de modifier la liste.',
+      );
+    }
+    unpersistedQuarantine = [];
+  }
   const text = JSON.stringify(list);
   localStorage.setItem(STORAGE, text);
   projectsRaw = text;
