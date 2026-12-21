@@ -47,7 +47,7 @@ export async function verifyPublicBuild(directory, { projectsDirectory = default
       }
       const name = relative(root, path).replaceAll('\\', '/');
       const allowed =
-        ['index.html', 'favicon.svg', '_headers', demoName].includes(name) ||
+        ['index.html', '404.html', 'favicon.svg', '_headers', demoName].includes(name) ||
         /^assets\/[\w.-]+\.(?:js|css|woff2?)$/.test(name) ||
         /^assets\/bob-[\w-]+\.png$/.test(name);
       if (!allowed) throw new Error(`File not meant for publication: ${name}`);
@@ -63,6 +63,8 @@ export async function verifyPublicBuild(directory, { projectsDirectory = default
   }
 
   await inspect(root);
+  // Without it, Pages answers a missing script with index.html, cached for a year as that script.
+  if (!files.includes('404.html')) throw new Error('404.html missing.');
   if (!files.includes('index.html') || !files.includes(demoName))
     throw new Error('Public application or demonstration missing.');
   const demo = JSON.parse(await readFile(resolve(root, demoName), 'utf8'));

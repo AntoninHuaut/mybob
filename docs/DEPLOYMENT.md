@@ -62,8 +62,13 @@ Cloudflare installs the dependencies then runs the same checks before publishing
 blocks `xr-spatial-tracking`: the headset visit (Casque) needs it. WebXR also needs HTTPS, which
 Pages provides; locally, see [ARCHITECTURE](ARCHITECTURE.md#the-visit-in-a-headset).
 
-`vite.config.ts` splits `@babylonjs/core` into its own `babylon-*.js` chunk (shaders stay lazy
-chunks), so a change in `src/` renames only `index-*.js` and returning visitors keep the cached
+`public/404.html` is required: without it, Pages answers any missing file with `index.html` and
+status 200. A visitor arriving while a deployment spreads would then keep that page for a year as a
+script, under the `/assets/*` cache rule. A script missing at start-up reloads the page after a pause,
+three times at most (`src/app/missingChunk.ts`).
+
+`vite.config.ts` splits `@babylonjs/core` into its own `babylon.*.js` chunk (shaders stay lazy
+chunks), so a change in `src/` renames only `index.*.js` and returning visitors keep the cached
 engine. `index.html` carries a static loading skeleton inside `#app`, replaced by `src/main.ts`.
 
 `wrangler.toml` declares the Pages output directory. No Cloudflare token is stored in the repository. Branch previews must also keep the public command; never substitute `build:private`.
