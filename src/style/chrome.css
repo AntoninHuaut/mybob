@@ -573,12 +573,12 @@ canvas.painting {
   margin: 4px 6px;
   background: var(--line);
 }
-/* « Plein écran » (app/immersive.ts), offered to a touch device held sideways. */
+/* « Plein écran » (app/immersive.ts), offered with the compact header and on any touch screen. */
 #tool-fullscreen,
 .exit-fullscreen {
   display: none !important;
 }
-@media (max-height: 500px) and (orientation: landscape) and (pointer: coarse) {
+@media (max-width: 900px), (max-height: 500px), (pointer: coarse) {
   .viewport:not(.plan-editing) #tool-fullscreen {
     display: grid !important;
   }

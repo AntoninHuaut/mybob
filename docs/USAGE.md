@@ -73,7 +73,7 @@ application. The code names behind them are listed in [CONTEXT](CONTEXT.md#vocab
 - A phone can use the 3D view, the plan and the visit at full width, with a collapsible rooms
   panel. Its header keeps the project and the level (a menu, with a short name such as « RDC »);
   the link and the project actions are in **⋯**, the quality in **Affichage et réglages**. The
-  mini-map is a small tile shown in Visite only: tap it to open the plan. Held sideways, the
+  mini-map is a small tile shown in Visite only: tap it to open the plan. The
   tool column offers **Plein écran**: the scene alone, with a button to come back; the
   mini-map then only shows the position. Safari on
   iPhone may keep its own bars.

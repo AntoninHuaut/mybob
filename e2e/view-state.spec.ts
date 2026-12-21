@@ -161,9 +161,7 @@ test.describe('touch-only navigation', () => {
     await expect(page.locator('#quality-slot #quality')).toBeVisible();
   });
 
-  test('a phone held sideways shows the scene alone, then comes back', async ({ page }) => {
-    await expect(page.locator('#tool-fullscreen')).toBeHidden();
-    await page.setViewportSize({ width: 844, height: 340 });
+  test('a phone shows the scene alone, then comes back', async ({ page }) => {
     await page.locator('#tool-fullscreen').tap();
     await expect(page.locator('.app-header')).toBeHidden();
     await expect(page.locator('.floating-tools')).toBeHidden();

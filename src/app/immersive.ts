@@ -1,7 +1,7 @@
 import { el } from './dom';
 
 /*
- * « Plein écran » of a phone held sideways: the scene alone, without the browser's bars nor the
+ * « Plein écran » of a small or touch screen: the scene alone, without the browser's bars nor the
  * application's. A browser that refuses full screen to a page (iPhone) still hides ours.
  */
 
