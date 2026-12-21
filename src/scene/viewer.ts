@@ -1475,8 +1475,8 @@ export class HouseViewer {
 
   /**
    * The sky everywhere but the plan, which keeps its flat background, and a
-   * headset, where a screen-space gradient would turn with the head. Brighter in
-   * Visite, where the view through a window is meant to bloom.
+   * headset, where a screen-space gradient would turn with the head. Slightly brighter
+   * in Visite, seen from a room.
    */
   private updateSky() {
     const gainFactor =

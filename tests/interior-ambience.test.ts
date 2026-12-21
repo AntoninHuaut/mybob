@@ -13,7 +13,7 @@ import { createWalkCamera } from '../src/scene/walkCamera';
 import {
   bounceFaces,
   bouncePolynomial,
-  createInteriorBloom,
+  createInteriorFxaa,
   createOrbitBloom,
   createOrbitFxaa,
   createOrbitTaa,
@@ -23,7 +23,7 @@ import {
   interiorDiffuseRadiance,
   interiorRadiance,
   toHalfFloat,
-  INTERIOR_BLOOM_WEIGHT,
+  ORBIT_BLOOM_WEIGHT,
   ORBIT_BLOOM_THRESHOLD,
   INTERIOR_GROUND_COLOR,
   type BounceFace,
@@ -269,7 +269,7 @@ test('the orbit and walk blooms keep the scene tone-mapped in the material shade
     expectShaderToneMapping('overview');
     const orbit = createOrbitBloom(scene, camera)!;
     expectShaderToneMapping('overview with its bloom');
-    const walk = createInteriorBloom(scene, camera)!;
+    const walk = createInteriorFxaa(scene, camera)!;
     expectShaderToneMapping('walk');
     walk.dispose();
     expectShaderToneMapping('overview after the walk');
@@ -281,24 +281,17 @@ test('the orbit and walk blooms keep the scene tone-mapped in the material shade
   }
 });
 
-test('the visit bloom and FXAA are applied on the walk camera', () => {
+test('the visit ends with FXAA and no bloom, so white doors and walls never glow', () => {
   const { engine, scene, camera } = fixture();
   try {
-    const pipeline = createInteriorBloom(scene, camera);
-    assert.ok(pipeline, 'a backend that builds post-processes gets the bloom');
-    assert.equal(pipeline.bloomEnabled, true);
+    const pipeline = createInteriorFxaa(scene, camera);
+    assert.ok(pipeline, 'a backend that builds post-processes gets the antialiasing');
+    assert.equal(pipeline.bloomEnabled, false);
     assert.equal(pipeline.fxaaEnabled, true);
-    assert.equal(
-      pipeline.bloomThreshold,
-      0.9,
-      'à 0,6 les murs blancs (0,6-0,9 affiché) fleurissaient tous',
-    );
-    assert.equal(pipeline.bloomWeight, 0.2, 'the weight validated on the test house');
     const chain = (camera as unknown as { _postProcesses: ({ name: string } | null)[] })
       ._postProcesses;
     const names = chain.filter((pass) => pass !== null).map((pass) => pass.name);
-    assert.ok(names.includes('bloomMerge'), `the glow must reach the camera, got ${names}`);
-    assert.ok(names.indexOf('fxaa') > names.indexOf('bloomMerge'));
+    assert.ok(names.includes('fxaa') && !names.includes('bloomMerge'), `got ${names}`);
     assert.ok(
       !names.includes('imageProcessing'),
       'the app tone-maps in the material shaders, a second pass would double it',
@@ -309,7 +302,7 @@ test('the visit bloom and FXAA are applied on the walk camera', () => {
   }
 });
 
-test('the orbit bloom shares the visit weight, above the flat sky, for the 3D and exterior views', () => {
+test('the orbit bloom stays above the flat sky, for the 3D and exterior views', () => {
   const { engine, scene, camera } = fixture();
   try {
     const pipeline = createOrbitBloom(scene, camera);
@@ -319,11 +312,11 @@ test('the orbit bloom shares the visit weight, above the flat sky, for the 3D an
     pipeline.bloomEnabled = false;
     pipeline.bloomEnabled = true;
     assert.equal(pipeline.samples, 4);
-    assert.equal(pipeline.bloomWeight, INTERIOR_BLOOM_WEIGHT);
+    assert.equal(pipeline.bloomWeight, ORBIT_BLOOM_WEIGHT);
     assert.equal(
       pipeline.bloomThreshold,
       ORBIT_BLOOM_THRESHOLD,
-      'le ciel de la Vue 3D est plat à ~0,92 : au seuil de la visite, tout le ciel fleurerait',
+      'the 3D view sky is flat at ~0.92: a lower threshold would bloom all of it',
     );
   } finally {
     scene.dispose();

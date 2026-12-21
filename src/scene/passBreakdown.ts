@@ -69,11 +69,7 @@ export function passSwitches(scene: Scene, camera: Camera): PassSwitch[] {
       },
     },
     postProcessSwitch(camera, 'anticrénelage temporel', named(TEMPORAL)),
-    postProcessSwitch(
-      camera,
-      'halo, tons et FXAA',
-      (postProcess) => !known.includes(postProcess.name),
-    ),
+    postProcessSwitch(camera, 'tons et FXAA', (postProcess) => !known.includes(postProcess.name)),
   ];
   return switches.filter((pass): pass is PassSwitch => pass !== undefined);
 }

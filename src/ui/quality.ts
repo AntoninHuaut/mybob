@@ -101,7 +101,7 @@ const TIER_NOTES = [
   '',
   ' sans ombres des angles',
   ' sans ombres des angles, ombres simplifiées',
-  ' sans ombres des angles, ombres simplifiées, sans halo',
+  ' sans ombres des angles, ombres simplifiées, contours moins lissés',
 ];
 
 /** The line under the field: what the choice does, and what automatic found on this machine. */
@@ -113,12 +113,12 @@ export function qualityNote(settings: QualitySettings, cap = screenCap()): strin
   if (settings.quality === 'medium')
     return 'Moyenne : tous les effets, image à 67 % : plus fluide, un peu moins nette.';
   if (settings.quality === 'low')
-    return 'Basse : image à 67 %, sans ombres des angles, ombres simplifiées et sans halo. Pour un ordinateur très lent.';
+    return 'Basse : image à 67 %, sans ombres des angles, ombres simplifiées et contours moins lissés. Pour un ordinateur très lent.';
   const found = Object.entries(settings.detected)
     .filter(([view]) => VIEW_LABELS[view])
     .map(
       ([view, start]) =>
         `${VIEW_LABELS[view]} ${percent(start.scale)}${TIER_NOTES[start.tier] ?? ''}`,
     );
-  return `Automatique : sous 40 images/s, baisse d’abord la résolution, jusqu’à 67 %, puis les ombres des angles, les ombres douces et le halo${sharper}.${found.length ? ` Sur cet ordinateur : ${found.join(', ')}.` : ''}`;
+  return `Automatique : sous 40 images/s, baisse d’abord la résolution, jusqu’à 67 %, puis les ombres des angles, les ombres douces et le lissage des contours${sharper}.${found.length ? ` Sur cet ordinateur : ${found.join(', ')}.` : ''}`;
 }

@@ -60,21 +60,12 @@ export const INTERIOR_FIXTURE_RANGE = 8.5;
 /** Darker ground bounce in visit, so the hemispheric light reads top-to-bottom. */
 export const INTERIOR_GROUND_COLOR = Color3.FromHexString('#aca9a0');
 
-/**
- * Walk bloom, calibrated by eye on the test house. The threshold is a
- * displayed value (materials already apply tone mapping) and lit white
- * walls sit between 0.6 and 0.9: a threshold at 0.6 made the whole room
- * bloom, which read as a milky sheen. At 0.9, only the lamp and
- * the view through the bay window exceed the ceiling.
- */
-export const INTERIOR_BLOOM_THRESHOLD = 0.9;
-export const INTERIOR_BLOOM_WEIGHT = 0.2;
+/** Share of the orbit bloom added over the image. */
+export const ORBIT_BLOOM_WEIGHT = 0.2;
 
 /**
- * Orbit bloom, one notch above the walk: the sky background of the 3D view
- * and the Exterior is flat at ~0.92 — at the walk threshold, the whole sky
- * bloomed and would veil the scene. At 0.95, only surfaces truly dazzled by
- * the sun and specular highlights exceed it: the intended halo.
+ * Orbit bloom: the sky background of the 3D view and the Exterior is flat at ~0.92, so a
+ * lower threshold would bloom the whole sky and veil the scene.
  */
 export const ORBIT_BLOOM_THRESHOLD = 0.95;
 
@@ -513,53 +504,34 @@ export function createOrbitOcclusion(
 }
 
 /**
- * Applies the validated bloom to a pipeline. The threshold is a parameter
- * because the two cameras read different ceilings: the visit sits at
- * `INTERIOR_BLOOM_THRESHOLD`, the orbit above its flat sky at
- * `ORBIT_BLOOM_THRESHOLD`. The weight is shared.
+ * Last pass of the visit: spatial antialiasing alone, built after the occlusion because Babylon
+ * appends each pipeline to the end of the camera's chain. No bloom: a glow around the windows
+ * needs a sky brighter than white, which burns it out, and any threshold below white makes
+ * white doors and walls glow.
  *
- * Image processing is left alone: see docs/ARCHITECTURE.md, the walk chain.
+ * `hdr` stays false: the materials already tone-map in their shaders. Image processing is
+ * left alone: see docs/ARCHITECTURE.md, the walk chain.
  */
-function configureInteriorBloom(
-  pipeline: DefaultRenderingPipeline,
-  threshold: number = INTERIOR_BLOOM_THRESHOLD,
-): void {
-  pipeline.bloomThreshold = threshold;
-  pipeline.bloomWeight = INTERIOR_BLOOM_WEIGHT;
-  pipeline.bloomEnabled = true;
-}
-
-/**
- * Bloom for the visit camera. Built after the occlusion on purpose: Babylon
- * appends each pipeline to the end of the camera's chain, so the glow is
- * composited on the finished image instead of being fed back into the AO.
- *
- * `hdr` stays false. The materials already tone-map in their shaders, so the
- * values reaching the pipeline are display-referred: a half-float buffer would
- * cost a second scene render and bandwidth without widening the range the
- * threshold reads.
- */
-export function createInteriorBloom(
+export function createInteriorFxaa(
   scene: Scene,
   camera: Camera,
 ): DefaultRenderingPipeline | undefined {
   try {
-    const pipeline = new DefaultRenderingPipeline('interior-bloom', false, scene, [camera]);
-    configureInteriorBloom(pipeline);
+    const pipeline = new DefaultRenderingPipeline('interior-fxaa', false, scene, [camera]);
+    pipeline.bloomEnabled = false;
     pipeline.fxaaEnabled = true;
     return pipeline;
   } catch (error) {
     console.info(
-      `[visite] bloom indisponible : ${error instanceof Error ? error.message : String(error)}`,
+      `[visite] fxaa indisponible : ${error instanceof Error ? error.message : String(error)}`,
     );
     return undefined;
   }
 }
 
 /**
- * Bloom of the orbit camera, hence of the 3D view and the Exterior. Same weight
- * value as the walk, threshold above the flat sky (see
- * `ORBIT_BLOOM_THRESHOLD`). Plan reuses the same camera in orthographic mode:
+ * Bloom of the orbit camera, hence of the 3D view and the Exterior. Threshold above
+ * the flat sky (`ORBIT_BLOOM_THRESHOLD`). Plan reuses the same camera in orthographic mode:
  * `ViewEffects` detaches the pipeline in that mode and reattaches it in overview,
  * preserving its post-processes across switches.
  */
@@ -569,7 +541,9 @@ export function createOrbitBloom(
 ): DefaultRenderingPipeline | undefined {
   try {
     const pipeline = new DefaultRenderingPipeline('orbit-bloom', false, scene, [camera]);
-    configureInteriorBloom(pipeline, ORBIT_BLOOM_THRESHOLD);
+    pipeline.bloomThreshold = ORBIT_BLOOM_THRESHOLD;
+    pipeline.bloomWeight = ORBIT_BLOOM_WEIGHT;
+    pipeline.bloomEnabled = true;
     pipeline.samples = 4;
     return pipeline;
   } catch (error) {
