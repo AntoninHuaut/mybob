@@ -583,6 +583,13 @@ canvas.painting {
     display: grid !important;
   }
 }
+/* With the browser's bars, a phone held sideways is too short for the Plan's seven tools. */
+@media (max-height: 320px) {
+  .floating-tools button {
+    height: 26px !important;
+    min-height: 0 !important;
+  }
+}
 html.immersive {
   --header: 0px !important;
   --header-offset: 14px !important;

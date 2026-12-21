@@ -94,6 +94,13 @@
     opacity: 0;
   }
 }
+/* On a short screen the tool column reaches the corner: the map stands beside it. */
+@media (max-height: 500px) {
+  .mini-card {
+    right: 72px !important;
+    bottom: 12px !important;
+  }
+}
 @media (max-width: 1050px) {
   .bottom-meta:has(#software-render[hidden]) {
     display: none !important;
