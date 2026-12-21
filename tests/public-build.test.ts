@@ -11,6 +11,7 @@ async function fixture(run: (root: string) => Promise<void>) {
     await mkdir(join(root, 'projects'));
     await mkdir(join(root, 'assets'));
     await writeFile(join(root, 'index.html'), '<html lang="fr"></html>');
+    await writeFile(join(root, '404.html'), '<html lang="fr"></html>');
     await copyFile(
       new URL('../public/projects/studio-demo.json', import.meta.url),
       join(root, 'projects/studio-demo.json'),
