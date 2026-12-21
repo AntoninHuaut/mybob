@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { paramsFor } from '../src/furniture/model';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
+import { fabricMapData } from '../src/scene/surfaceMaps';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
@@ -545,6 +546,7 @@ test('straight cushion stays in the seat envelope with a rounded front and bound
 
 test('bright fabric colours retain distinct exact channels and independent ownership', () => {
   const { scene, layer, cleanup } = setup();
+  const gain = fabricMapData().albedo.gain!;
   const a = { ...item(), id: 'bright-a', color: '#fefefe' };
   const b = { ...item(), id: 'bright-b', color: '#ffffff' };
   layer.setItems([a, b]);
@@ -557,18 +559,18 @@ test('bright fabric colours retain distinct exact channels and independent owner
   assert.notEqual(first, second);
   assert.deepEqual(
     first.albedoColor.asArray(),
-    Color3.FromHexString(a.color).scale(1.13).toLinearSpace(true).asArray(),
+    Color3.FromHexString(a.color).scale(1.13).toLinearSpace(true).scale(gain).asArray(),
   );
   assert.deepEqual(
     second.albedoColor.asArray(),
-    Color3.FromHexString(b.color).scale(1.13).toLinearSpace(true).asArray(),
+    Color3.FromHexString(b.color).scale(1.13).toLinearSpace(true).scale(gain).asArray(),
   );
   layer.setItems([b]);
   assert.equal(fabric(b.id), second);
   assert.ok(scene.materials.includes(second));
   assert.deepEqual(
     second.albedoColor.asArray(),
-    Color3.FromHexString(b.color).scale(1.13).toLinearSpace(true).asArray(),
+    Color3.FromHexString(b.color).scale(1.13).toLinearSpace(true).scale(gain).asArray(),
   );
   cleanup();
 });
@@ -597,8 +599,7 @@ test('fabric and wood finishes of different colours share one texture per map un
     assert.ok(material(a.id, 'finish').albedoTexture === material(b.id, 'finish').albedoTexture);
     assert.equal(material(a.id, 'finish').bumpTexture!.level, 0.35);
     const fabric = material(b.id, 'fabric').bumpTexture!;
-    assert.equal(fabric.getSize().width, 256);
-    assert.equal(fabric.getSize().height, 256);
+    assert.equal(fabric.getSize().width, 512);
     assert.ok(fabric.level < 1);
     layer.setItems([b]);
     assert.ok(scene.textures.includes(fabric));

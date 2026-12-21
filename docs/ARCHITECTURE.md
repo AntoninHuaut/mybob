@@ -327,14 +327,15 @@ false`) gate off `orbitTaa`, `orbitOcclusion` and `orbitFxaa`, relying on canvas
 - Surfaces are no longer flat colours: plaster, parquet, concrete and steel carry a normal map
   and a roughness map, generated from fractal noise and tiled per metre. Box UVs are rewritten
   in metres by `worldScaleUvs`, otherwise a 4 m wall and a 50 cm skirting board would stretch
-  the same grain differently. Parquet keeps its 4.8 × 3.2 m tile, that of its albedo, and its
-  roughness varies plank by plank. Pixel data is computed once per session and cached:
-  switching project rebuilds the scene, not the noise. The generators (`surfaceMaps.ts`, free
-  of Babylon) run in two workers started at page load (`surfaceMapsInWorker.ts`), inlined as
+  the same grain differently. Rooms without their own `floorFinish` get `houseFloor`, planks like
+  any other finish, tinted by `finishes.floorTint`. Pixel data is computed once per session and cached:
+  switching project rebuilds the scene, not the noise. The generators (`surfaceMaps.ts`
+  and, for the ground, roof and render, `exteriorMaps.ts`, free of Babylon) run in three workers started at page load (`surfaceMapsInWorker.ts`), inlined as
   `blob:` workers so no request can stall them; the start-up awaits them once the library is
   read (`attente des textures` in the `démarrage` line, given up after 2 s) and adopts their
   buffers as that cache. Without an answer, the maps are generated on first use. The floor and
-  tile finishes of the initial project (`finishMaps.ts`, ~0.8 s for a plank floor) go to up to
+  tile finishes of each loaded project (`projectFinishes`, `app.prepareFinishes`, ~0.8 s for a
+  plank floor) go to up to
   three more workers while the scene is built and its shaders link: their textures are allocated
   empty, held as pending scene data so the view stays behind its overlay, and filled in place.
   The cache keeps the finishes of the current and previous scene, so a plan edit does not

@@ -1,5 +1,4 @@
 import { Color3 } from '@babylonjs/core/Maths/math.color';
-import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
@@ -12,6 +11,7 @@ import {
   finishKey,
   finishLayout,
   finishMaps,
+  houseFloor,
   type FinishMaps,
   type PieceFinish,
 } from './finishMaps';
@@ -49,74 +49,21 @@ export function createMaterials(scene: Scene, finishes: HouseProject['finishes']
   plaster.microSurfaceTexture = tile(surfaces.plasterRoughness, 2);
 
   const parquet = finishes.floorFinish === 'blond-parquet';
-  const wood = new PBRMaterial(parquet ? 'blond-parquet' : 'porcelain-oak', scene);
-  wood.roughness = 0.58;
-  wood.albedoColor = linearHex(finishes.floorTint ?? '#ffffff');
-  wood.metallic = 0;
-  wood.maxSimultaneousLights = 6;
-  // The parquet tile is 4.8 × 3.2 m, the same footprint as the albedo below.
-  const repeatU = parquet ? 1.5 : 1;
-  const repeatV = parquet ? 2 : 1;
-  wood.bumpTexture = tile(surfaces.woodNormal, repeatU, repeatV);
-  if (parquet) wood.bumpTexture.level = 0.12;
-  wood.microSurfaceTexture = tile(surfaces.woodRoughness, repeatU, repeatV);
-
-  // Scale all three maps together so the wood grain and joints follow the boards.
-  const texture = new DynamicTexture(
-    'oak-tiles-4.8x3.2m',
-    { width: 1024, height: 1024 },
+  const wood = piecesMaterial(
     scene,
-    true,
+    houseFloor(finishes),
+    parquet ? 'blond-parquet' : 'porcelain-oak',
+    FLOOR_UV_TILE,
   );
-  const ctx = texture.getContext() as CanvasRenderingContext2D;
-  let seed = 1973;
-  const random = () => {
-    seed = (seed * 1664525 + 1013904223) >>> 0;
-    return seed / 4294967296;
-  };
-  ctx.fillStyle = parquet ? '#b69065' : '#9c886e';
-  ctx.fillRect(0, 0, 1024, 1024);
-  for (let row = 0; row < 16; row++) {
-    const stagger = row % 2 ? 128 : 0;
-    // The first board of an offset row straddles the wrap. Replay its seed on the right.
-    const wrapSeed = seed;
-    let nextRowSeed = seed;
-    for (let col = stagger ? -1 : 0; col < 4; col++) {
-      if (stagger && col === 3) {
-        nextRowSeed = seed;
-        seed = wrapSeed;
-      }
-      const x = col * 256 + stagger,
-        y = row * 64;
-      const tone = Math.floor(random() * (parquet ? 28 : 18));
-      ctx.fillStyle = parquet
-        ? `rgb(${208 + tone},${166 + tone},${120 + tone})`
-        : `rgb(${198 + tone},${176 + tone},${145 + tone})`;
-      const inset = parquet ? 0.7 : 1;
-      ctx.fillRect(x + inset, y + inset, 256 - 2 * inset, 64 - 2 * inset);
-      for (let grain = 0; grain < 30; grain++) {
-        const gy = y + 3 + random() * 57;
-        ctx.beginPath();
-        ctx.moveTo(x, gy);
-        ctx.bezierCurveTo(x + 70, gy + random() * 3, x + 160, gy - random() * 4, x + 256, gy);
-        ctx.strokeStyle = `rgba(92,62,32,${0.04 + random() * 0.085})`;
-        ctx.lineWidth = 0.5 + random();
-        ctx.stroke();
-      }
-    }
-    if (stagger) seed = nextRowSeed;
-  }
-  texture.wrapU = Texture.WRAP_ADDRESSMODE;
-  texture.wrapV = Texture.WRAP_ADDRESSMODE;
-  texture.anisotropicFilteringLevel = 8;
-  texture.update();
-  wood.albedoTexture = tile(texture, repeatU, repeatV);
+  wood.albedoColor = linearHex(finishes.floorTint ?? '#ffffff');
+  // Varnished: a room's own planks are matte stoneware.
+  wood.roughness = 0.65;
 
   const concrete = new PBRMaterial('garage-concrete', scene);
   concrete.albedoColor = linearHex(finishes.garageColor ?? '#bcbdb6');
   concrete.roughness = 0.95;
   concrete.metallic = 0;
-  // Garage floors are polygons, so their UVs are the parquet's 4.8 × 3.2 m tile.
+  // Floor polygons' UVs span 4.8 × 3.2 m.
   concrete.bumpTexture = tile(surfaces.concreteNormal, 4.8, 3.2);
   concrete.microSurfaceTexture = tile(surfaces.concreteRoughness, 4.8, 3.2);
   const frame = new PBRMaterial('joinery-white', scene);
@@ -217,7 +164,6 @@ export function createMaterials(scene: Scene, finishes: HouseProject['finishes']
     slab,
     glow,
     selection,
-    texture,
     surfaces,
   };
 }

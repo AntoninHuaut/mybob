@@ -29,17 +29,19 @@ function pool(answer?: (job: unknown) => unknown) {
   return { workers, create };
 }
 
-test('the two sets of maps are generated side by side, adopted, and the workers closed', async () => {
+test('the three sets of maps are generated side by side, adopted, and the workers closed', async () => {
   const { workers, create } = pool((job) => ({ job }));
   const adopted: unknown[] = [];
   await generateMapsInWorker(create, (maps) => adopted.push(maps));
-  assert.deepEqual(adopted, [{ surface: { job: 'surface' }, furniture: { job: 'furniture' } }]);
-  assert.equal(workers.length, 2);
+  assert.deepEqual(adopted, [
+    { surface: { job: 'surface' }, furniture: { job: 'furniture' }, exterior: { job: 'exterior' } },
+  ]);
+  assert.equal(workers.length, 3);
   assert.ok(workers.every((worker) => worker.terminated));
 });
 
 test('a failing or missing worker leaves the generation to the main thread', async () => {
-  const nothing = { surface: undefined, furniture: undefined };
+  const nothing = { surface: undefined, furniture: undefined, exterior: undefined };
   const adopted: unknown[] = [];
   const { workers, create } = pool();
   const failed = generateMapsInWorker(create, (maps) => adopted.push(maps));
@@ -61,7 +63,7 @@ test('a worker that never answers is given up after the timeout, a late answer i
   await generateMapsInWorker(create, (maps) => adopted.push(maps), 10);
   assert.ok(workers.every((worker) => worker.terminated));
   workers[0].onmessage?.({ data: {} });
-  assert.deepEqual(adopted, [{ surface: undefined, furniture: undefined }]);
+  assert.deepEqual(adopted, [{ surface: undefined, furniture: undefined, exterior: undefined }]);
 });
 
 test('every finish of a project reaches the cache, floors first, over a few workers', async () => {

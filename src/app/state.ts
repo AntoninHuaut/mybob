@@ -21,6 +21,8 @@ export const READ_ONLY_TOAST = READ_ONLY_MESSAGE;
 export const app = {
   /** Created once by `start` (main.ts). */
   viewer: undefined as unknown as HouseViewer,
+  /** Generates a project's floors off the main thread; set once by `start` (main.ts). */
+  prepareFinishes: undefined as ((project: HouseProject) => Promise<void>) | undefined,
   /** Created once by `start` (main.ts). */
   solarPanel: undefined as unknown as SolarPanel,
   /** The displayed project; written by `loadProject` (projectView.ts). Unset until the first load. */

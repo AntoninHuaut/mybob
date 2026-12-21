@@ -1047,7 +1047,7 @@ test('the lawn, roof and render carry their generated maps, on metric UVs', () =
     near((lawn.albedoTexture as Texture).uScale, 1 / 16, 1e-9);
     const roof = scene.getMaterialByName('slate-roof') as PBRMaterial;
     assert.equal(roof.bumpTexture?.name, 'slate-normal');
-    assert.equal(roof.microSurfaceTexture?.name, 'slate-roughness');
+    assert.equal(roof.albedoTexture?.name, 'slate-albedo');
     const render = scene.getMaterialByName('exterior-render') as PBRMaterial;
     assert.equal(render.bumpTexture?.name, 'render-normal');
     // Lawn UVs are plan metres.

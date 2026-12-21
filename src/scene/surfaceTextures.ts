@@ -1,6 +1,7 @@
 import { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import type { Scene } from '@babylonjs/core/scene';
+import { exteriorMapData } from './exteriorMaps';
 import {
   fbm,
   normalFromHeight,
@@ -11,6 +12,7 @@ import {
 
 // The pixel generators live in `surfaceMaps.ts`, free of Babylon so a worker can run them.
 export * from './surfaceMaps';
+export * from './exteriorMaps';
 
 /** A generated map on the GPU, tiling: every surface map wraps on world-scale UVs. */
 export function uploadSurfaceMap(scene: Scene, name: string, map: SurfaceMapData): RawTexture {
@@ -33,8 +35,6 @@ export function uploadSurfaceMap(scene: Scene, name: string, map: SurfaceMapData
 export interface SurfaceTextures {
   plasterNormal: RawTexture;
   plasterRoughness: RawTexture;
-  woodNormal: RawTexture;
-  woodRoughness: RawTexture;
   concreteNormal: RawTexture;
   concreteRoughness: RawTexture;
   metalNormal: RawTexture;
@@ -47,8 +47,6 @@ export function createSurfaceTextures(scene: Scene): SurfaceTextures {
   return {
     plasterNormal: uploadSurfaceMap(scene, 'plaster-normal', maps.plasterNormal),
     plasterRoughness: uploadSurfaceMap(scene, 'plaster-roughness', maps.plasterRoughness),
-    woodNormal: uploadSurfaceMap(scene, 'wood-normal', maps.woodNormal),
-    woodRoughness: uploadSurfaceMap(scene, 'wood-roughness', maps.woodRoughness),
     concreteNormal: uploadSurfaceMap(scene, 'concrete-normal', maps.concreteNormal),
     concreteRoughness: uploadSurfaceMap(scene, 'concrete-roughness', maps.concreteRoughness),
     metalNormal: uploadSurfaceMap(scene, 'metal-normal', maps.metalNormal),
@@ -59,8 +57,8 @@ export function createSurfaceTextures(scene: Scene): SurfaceTextures {
 export interface ExteriorTextures {
   lawnAlbedo: RawTexture;
   lawnDetail: RawTexture;
+  slateAlbedo: RawTexture;
   slateNormal: RawTexture;
-  slateRoughness: RawTexture;
   renderNormal: RawTexture;
 }
 
@@ -69,13 +67,22 @@ export interface ExteriorTextures {
  * textures, so it must not share the interior's set.
  */
 export function createExteriorTextures(scene: Scene): ExteriorTextures {
-  const maps = surfaceMapData();
+  const maps = exteriorMapData();
   return {
     lawnAlbedo: uploadSurfaceMap(scene, 'lawn-albedo', maps.lawnAlbedo),
     lawnDetail: uploadSurfaceMap(scene, 'lawn-detail', maps.lawnDetail),
+    slateAlbedo: uploadSurfaceMap(scene, 'slate-albedo', maps.slateAlbedo),
     slateNormal: uploadSurfaceMap(scene, 'slate-normal', maps.slateNormal),
-    slateRoughness: uploadSurfaceMap(scene, 'slate-roughness', maps.slateRoughness),
-    renderNormal: uploadSurfaceMap(scene, 'render-normal', maps.plasterNormal),
+    renderNormal: uploadSurfaceMap(scene, 'render-normal', maps.renderNormal),
+  };
+}
+
+/** The crushed stone maps, uploaded only for a plot with a drive or a path. */
+export function createGravelTextures(scene: Scene): { albedo: RawTexture; normal: RawTexture } {
+  const maps = exteriorMapData();
+  return {
+    albedo: uploadSurfaceMap(scene, 'gravel-albedo', maps.gravelAlbedo),
+    normal: uploadSurfaceMap(scene, 'gravel-normal', maps.gravelNormal),
   };
 }
 
