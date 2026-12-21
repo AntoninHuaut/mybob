@@ -318,3 +318,48 @@ test('placeHatch accepts a disjoint hatch in the concavity of an L-shaped void a
   assert.equal(added.floorVoids?.length, 2);
   assert.throws(() => placeHatch(withL, [1.0, 1.0]), /chevauche/);
 });
+
+test('resizeHatch refuses L-shaped or rotated hatches without mutating vertices, and accepts both CW/CCW axial rectangles', async () => {
+  const { isAxisAlignedRectangle, resizeHatch } = await import('../src/model/stairEdit');
+  const project = twoLevels();
+  const lShape: Point2[] = [
+    [0.5, 0.5],
+    [2.5, 0.5],
+    [2.5, 1.5],
+    [1.5, 1.5],
+    [1.5, 2.5],
+    [0.5, 2.5],
+  ];
+  const rotated: Point2[] = [
+    [2, 1],
+    [3, 2],
+    [2, 3],
+    [1, 2],
+  ];
+  const ccwRect: Point2[] = [
+    [1, 1],
+    [1, 2],
+    [2.5, 2],
+    [2.5, 1],
+  ];
+  assert.equal(isAxisAlignedRectangle(lShape), false);
+  assert.equal(isAxisAlignedRectangle(rotated), false);
+  assert.equal(isAxisAlignedRectangle(ccwRect), true);
+
+  const withL = { ...project.levels[1], floorVoids: [lShape] };
+  assert.throws(() => resizeHatch(withL, 0, { width: 2.1 }), /rectangle|alignée/i);
+  assert.deepEqual(withL.floorVoids[0], lShape);
+
+  const withRotated = { ...project.levels[1], floorVoids: [rotated] };
+  assert.throws(() => resizeHatch(withRotated, 0, { depth: 2.2 }), /rectangle|alignée/i);
+  assert.deepEqual(withRotated.floorVoids[0], rotated);
+
+  const withCcw = { ...project.levels[1], floorVoids: [ccwRect] };
+  const resized = resizeHatch(withCcw, 0, { width: 2 });
+  assert.deepEqual(resized.floorVoids![0], [
+    [1, 1],
+    [3, 1],
+    [3, 2],
+    [1, 2],
+  ]);
+});

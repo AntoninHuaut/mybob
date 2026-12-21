@@ -299,6 +299,33 @@ export function placeHatch(level: Level, corner: Point2): Level {
   );
 }
 
+/** True when `polygon` is an axis-aligned rectangle (in either CW or CCW winding). */
+export function isAxisAlignedRectangle(polygon: readonly Point2[]): boolean {
+  if (polygon.length !== 4) return false;
+  const eps = 1e-6;
+  const xs = polygon.map((p) => p[0]);
+  const zs = polygon.map((p) => p[1]);
+  const minX = Math.min(...xs);
+  const maxX = Math.max(...xs);
+  const minZ = Math.min(...zs);
+  const maxZ = Math.max(...zs);
+  if (maxX - minX <= eps || maxZ - minZ <= eps) return false;
+  let horizontal = 0;
+  let vertical = 0;
+  for (let i = 0; i < 4; i++) {
+    const a = polygon[i];
+    const b = polygon[(i + 1) % 4];
+    const dx = Math.abs(b[0] - a[0]);
+    const dz = Math.abs(b[1] - a[1]);
+    const isH = dz <= eps && dx > eps;
+    const isV = dx <= eps && dz > eps;
+    if (!isH && !isV) return false;
+    if (isH) horizontal += 1;
+    else vertical += 1;
+  }
+  return horizontal === 2 && vertical === 2;
+}
+
 /** A hatch's new width or depth, from its north-west corner. */
 export function resizeHatch(
   level: Level,
@@ -307,6 +334,10 @@ export function resizeHatch(
 ): Level {
   const polygon = level.floorVoids?.[index];
   if (!polygon) throw new Error('Cette trémie n’existe plus.');
+  if (!isAxisAlignedRectangle(polygon))
+    throw new Error(
+      'Seule une trémie rectangulaire alignée sur les axes peut être redimensionnée.',
+    );
   const xs = polygon.map((p) => p[0]);
   const zs = polygon.map((p) => p[1]);
   const width = change.width ?? Math.max(...xs) - Math.min(...xs);

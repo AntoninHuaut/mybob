@@ -12,10 +12,12 @@ export const MAX_IMPORTED_PROJECTS = 50;
 
 export interface RestoredProjects {
   projects: HouseProject[];
-  /** Entries kept in quarantine after this read (older ones included). */
+  /** Entries actually persisted in quarantine after this read (older ones included). */
   quarantined: number;
   /** Entries not restored this time. */
   unreadable: number;
+  /** Rejected entries that could not be persisted to quarantine and still live only in the source key. */
+  unpersisted: string[];
 }
 
 function readQuarantine(storage: Storage, key: string): string[] {
@@ -31,6 +33,22 @@ function readQuarantine(storage: Storage, key: string): string[] {
 
 export function quarantinedEntries(storage: Storage, key: string): string[] {
   return readQuarantine(storage, key);
+}
+
+export function persistQuarantine(
+  storage: Storage,
+  key: string,
+  entries: readonly string[],
+): boolean {
+  const quarantine = readQuarantine(storage, key);
+  const merged = [...quarantine, ...entries.filter((entry) => !quarantine.includes(entry))];
+  if (merged.length === quarantine.length) return true;
+  try {
+    storage.setItem(key + QUARANTINE_SUFFIX, JSON.stringify(merged));
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export function restoreProjects(
@@ -49,8 +67,8 @@ export function restoreProjects(
       rejected.push(raw);
     }
     if (Array.isArray(saved)) {
-      saved.forEach((entry, index) => {
-        if (index < MAX_IMPORTED_PROJECTS) {
+      saved.forEach((entry) => {
+        if (projects.length < MAX_IMPORTED_PROJECTS) {
           try {
             projects.push(validate(entry));
             return;
@@ -63,20 +81,43 @@ export function restoreProjects(
     } else if (saved !== undefined) rejected.push(raw);
   }
   const quarantine = readQuarantine(storage, key);
-  const merged = [...quarantine, ...rejected.filter((entry) => !quarantine.includes(entry))];
-  if (merged.length !== quarantine.length) {
-    try {
-      storage.setItem(key + QUARANTINE_SUFFIX, JSON.stringify(merged));
-    } catch {
-      /* Full storage must not prevent opening; the original key stays intact. */
-    }
+  const newRejected = rejected.filter((entry) => !quarantine.includes(entry));
+  if (newRejected.length === 0) {
+    return {
+      projects,
+      quarantined: quarantine.length,
+      unreadable: rejected.length,
+      unpersisted: [],
+    };
   }
-  return { projects, quarantined: merged.length, unreadable: rejected.length };
+  const saved = persistQuarantine(storage, key, newRejected);
+  if (saved) {
+    return {
+      projects,
+      quarantined: quarantine.length + newRejected.length,
+      unreadable: rejected.length,
+      unpersisted: [],
+    };
+  }
+  // Full storage must not prevent opening; keep track of unpersisted entries so callers do not
+  // overwrite the original key while it holds their only copy.
+  return {
+    projects,
+    quarantined: quarantine.length,
+    unreadable: rejected.length,
+    unpersisted: newRejected,
+  };
 }
 
 /** Content of the rescue file: entries readable as JSON, the others as raw text. */
-export function quarantineExport(storage: Storage, key: string): string {
-  const entries = readQuarantine(storage, key).map((entry) => {
+export function quarantineExport(
+  storage: Storage,
+  key: string,
+  extra: readonly string[] = [],
+): string {
+  const persisted = readQuarantine(storage, key);
+  const combined = [...persisted, ...extra.filter((entry) => !persisted.includes(entry))];
+  const entries = combined.map((entry) => {
     try {
       return JSON.parse(entry) as unknown;
     } catch {
@@ -87,11 +128,12 @@ export function quarantineExport(storage: Storage, key: string): string {
 }
 
 /** Removes all quarantined entries once the user has backed them up or discarded them. */
-export function clearQuarantine(storage: Storage, key: string): void {
+export function clearQuarantine(storage: Storage, key: string): boolean {
   try {
     storage.removeItem(key + QUARANTINE_SUFFIX);
+    return readQuarantine(storage, key).length === 0;
   } catch {
-    /* Storage removal failure should not break the UI. */
+    return false;
   }
 }
 
