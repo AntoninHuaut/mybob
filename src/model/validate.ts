@@ -40,6 +40,7 @@ import {
   pointInPolygon,
   polygonArea,
   polygonInsidePolygon,
+  polygonOverlapArea,
   resolveRoofDormer,
   resolveRoofWindow,
   wallLength,
@@ -503,6 +504,12 @@ export function validateProject(
             `Une trémie doit être un polygone simple inscrit dans le contour du niveau : ${l.id}`,
           );
       }
+      for (let i = 0; i < l.floorVoids.length; i++) {
+        for (let j = i + 1; j < l.floorVoids.length; j++) {
+          if (polygonOverlapArea(l.floorVoids[i], l.floorVoids[j]) > 1e-4)
+            fail(`Les trémies ne doivent pas se chevaucher : ${l.id}`);
+        }
+      }
     }
     if (l.roomBoundaries !== undefined) {
       if (!Array.isArray(l.roomBoundaries) || l.roomBoundaries.length > 200)
@@ -653,29 +660,23 @@ export function validateProject(
 
 /**
  * Two rooms must not share floor: it gives a wrong picture and a wrong surface.
- * The overlap is sampled on a 5 cm grid over the smaller room (rooms can be concave);
- * more than 1 % of the smaller room is refused. Touching edges are fine.
+ * Exact overlap area is checked against the smaller room; more than 1 % is refused.
+ * Touching edges and exact 1 % overlap are accepted.
  */
 function rejectOverlappingRooms(rooms: Room[]) {
-  const step = 0.05;
   for (let i = 0; i < rooms.length; i++)
     for (let j = i + 1; j < rooms.length; j++) {
-      const [small, other] =
-        polygonArea(rooms[i].polygon) <= polygonArea(rooms[j].polygon)
-          ? [rooms[i], rooms[j]]
-          : [rooms[j], rooms[i]];
+      const areaI = polygonArea(rooms[i].polygon);
+      const areaJ = polygonArea(rooms[j].polygon);
+      const [small, other, smallArea] =
+        areaI <= areaJ ? [rooms[i], rooms[j], areaI] : [rooms[j], rooms[i], areaJ];
       const a = bounds(small.polygon),
         b = bounds(other.polygon);
       if (a.maxX <= b.minX || b.maxX <= a.minX || a.maxZ <= b.minZ || b.maxZ <= a.minZ) continue;
-      let inSmall = 0,
-        inBoth = 0;
-      for (let x = a.minX + step / 2; x < a.maxX; x += step)
-        for (let z = a.minZ + step / 2; z < a.maxZ; z += step) {
-          if (!pointInPolygon([x, z], small.polygon)) continue;
-          inSmall++;
-          if (pointInPolygon([x, z], other.polygon)) inBoth++;
-        }
-      if (inSmall && inBoth / inSmall > 0.01)
+      if (
+        smallArea > 0 &&
+        polygonOverlapArea(small.polygon, other.polygon) / smallArea > 0.01 + 1e-9
+      )
         fail(`Les pièces ${small.id} et ${other.id} se chevauchent.`);
     }
 }

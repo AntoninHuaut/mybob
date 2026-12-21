@@ -301,3 +301,20 @@ test('a hatch is a void without a flight: placed, resized from its north-west co
   assert.throws(() => placeHatch(attic, [7.5, 2]), /contour/);
   assert.equal(deleteHatch(resized, 0).floorVoids?.length ?? 0, 0);
 });
+
+test('placeHatch accepts a disjoint hatch in the concavity of an L-shaped void and refuses overlapping ones', async () => {
+  const { placeHatch } = await import('../src/model/stairEdit');
+  const project = twoLevels();
+  const lVoid: Point2[] = [
+    [0.5, 0.5],
+    [3.5, 0.5],
+    [3.5, 1.5],
+    [1.5, 1.5],
+    [1.5, 3.5],
+    [0.5, 3.5],
+  ];
+  const withL = { ...project.levels[1], floorVoids: [lVoid] };
+  const added = placeHatch(withL, [2.0, 2.0]);
+  assert.equal(added.floorVoids?.length, 2);
+  assert.throws(() => placeHatch(withL, [1.0, 1.0]), /chevauche/);
+});

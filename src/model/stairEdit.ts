@@ -2,6 +2,7 @@ import {
   alongWall,
   pointInPolygon,
   polygonInsidePolygon,
+  polygonOverlapArea,
   polygonsOverlap,
   wallLength,
 } from './geometry';
@@ -274,7 +275,7 @@ function withHatch(level: Level, index: number, polygon: Point2[] | undefined): 
   if (polygon) {
     if (!polygonInsidePolygon(polygon, level.outline))
       throw new Error('La trémie doit rester dans le contour du niveau.');
-    if (voids.some((v, i) => i !== index && polygonsOverlap(v, polygon)))
+    if (voids.some((v, i) => i !== index && polygonOverlapArea(v, polygon) > 1e-4))
       throw new Error('La trémie chevauche une autre trémie.');
     if (index < voids.length) voids[index] = polygon;
     else voids.push(polygon);
