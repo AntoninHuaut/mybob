@@ -209,7 +209,7 @@ export function piecesMaterial(
   const kind = planks ? 'planks' : 'tiles';
   const answer = finishMaps.get(finish);
   const maps = answer instanceof Promise ? undefined : answer;
-  const { size, period } = finishLayout(finish);
+  const { size, reliefSize, period } = finishLayout(finish);
   const upload = (
     name: 'albedo' | 'normal' | 'roughness' | 'detail',
     span: readonly [number, number] = period,
@@ -225,8 +225,8 @@ export function piecesMaterial(
     );
   const textures: Partial<Record<keyof FinishMaps, RawTexture>> = {
     albedo: (material.albedoTexture = upload('albedo')),
-    normal: (material.bumpTexture = upload('normal')),
-    roughness: (material.microSurfaceTexture = upload('roughness')),
+    normal: (material.bumpTexture = upload('normal', period, reliefSize)),
+    roughness: (material.microSurfaceTexture = upload('roughness', period, reliefSize)),
   };
   material.bumpTexture!.level = planks ? 0.24 : 0.3;
   if (planks || finish.surface === 'mineral') {

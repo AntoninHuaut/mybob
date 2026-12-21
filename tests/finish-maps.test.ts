@@ -53,8 +53,14 @@ test('a material waits for its maps as pending scene data, then receives them', 
   const scene = new Scene(engine);
   try {
     const maps = finishMapData(tiles);
-    const layout = finishLayout(tiles);
-    assert.equal(maps.albedo.size, layout.size, 'the texture is allocated at the size to come');
+    for (const [finish, { albedo, normal, roughness }] of [
+      [tiles, maps],
+      [houseFloor(), finishMapData(houseFloor())],
+    ] as const) {
+      const { size, reliefSize } = finishLayout(finish);
+      const sizes = [albedo.size, normal.size, roughness.size];
+      assert.deepEqual(sizes, [size, reliefSize, reliefSize], 'allocated at the size to come');
+    }
     const pending = finishMaps.expect(tiles, Promise.resolve(maps));
     const uploads: unknown[] = [];
     const update = engine.updateRawTexture.bind(engine);

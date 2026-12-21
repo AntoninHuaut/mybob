@@ -490,6 +490,8 @@ export function planksGrid(length: number): readonly [columns: number, rows: num
 /** Real-world span (metres) of the matte porcelain micro-glaze detail map. */
 export const PLANKS_DETAIL_TILE = [0.37, 0.37] as const;
 export const PLANKS_SIZE = 2048;
+/** The relief of planks is faint: half the albedo's resolution, a quarter of the memory. */
+export const PLANKS_RELIEF_SIZE = PLANKS_SIZE / 2;
 const OAK_NOISE_SIZE = 512;
 const OAK_RING_LUT_SIZE = 2048;
 const OAK_PHASE_LUT_SIZE = 256;
@@ -696,6 +698,18 @@ class PeriodicCell {
     const bottom = field[this.c] * (1 - tx) + field[this.d] * tx;
     return top * (1 - ty) + bottom * ty;
   }
+}
+
+/** A field at half its resolution, each texel the mean of four. */
+function halved(field: Float32Array, size: number): Float32Array {
+  const half = size / 2;
+  const out = new Float32Array(half * half);
+  for (let y = 0; y < half; y++)
+    for (let x = 0; x < half; x++) {
+      const i = y * 2 * size + x * 2;
+      out[y * half + x] = (field[i] + field[i + 1] + field[i + size] + field[i + size + 1]) / 4;
+    }
+  return out;
 }
 
 export interface PlanksMaps {
@@ -906,10 +920,12 @@ export function planksMapData(finish: {
     }
   }
 
+  const half = PLANKS_RELIEF_SIZE;
   return {
     albedo: { size, data: albedo },
-    normal: { size, data: normalFromHeight(height, size, 1.25) },
-    roughness: { size, data: greyFromField(rough, size) },
+    // Half the slope per texel, twice the texel: the tilt stays the same.
+    normal: { size: half, data: normalFromHeight(halved(height, size), half, 0.625) },
+    roughness: { size: half, data: greyFromField(halved(rough, size), half) },
     period,
   };
 }

@@ -338,7 +338,8 @@ false`) gate off `orbitTaa`, `orbitOcclusion` and `orbitFxaa`, relying on canvas
   plank floor) go to up to
   three more workers while the scene is built and its shaders link: their textures are allocated
   empty, held as pending scene data so the view stays behind its overlay, and filled in place.
-  The cache keeps the finishes of the current and previous scene, so a plan edit does not
+  Planks keep their relief at half the albedo's resolution (`PLANKS_RELIEF_SIZE`), a quarter of
+  the memory. The cache keeps the finishes of the current and previous scene, so a plan edit does not
   generate its floors again. The sidebar
   takes its real state before that wait (`setSidebar` at the top of `start`). On furniture, each map is uploaded once
   per `FurnitureLayer` and shared by every material that uses it, whatever its colour; the

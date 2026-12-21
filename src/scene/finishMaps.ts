@@ -1,5 +1,6 @@
 import type { HouseProject, RoomFloorFinish } from '../model/types';
 import {
+  PLANKS_RELIEF_SIZE,
   PLANKS_SIZE,
   planksDetailData,
   planksGrid,
@@ -33,12 +34,22 @@ export function finishMapData(finish: PieceFinish): FinishMaps {
 /** What a texture needs before its pixels exist. */
 export function finishLayout(finish: PieceFinish): {
   size: number;
+  /** Texels per side of the normal and roughness maps. */
+  reliefSize: number;
   period: readonly [number, number];
 } {
   if (finish.pattern !== 'planks')
-    return { size: TILES_SIZE, period: [TILES_GRID * finish.length, TILES_GRID * finish.width] };
+    return {
+      size: TILES_SIZE,
+      reliefSize: TILES_SIZE,
+      period: [TILES_GRID * finish.length, TILES_GRID * finish.width],
+    };
   const [columns, rows] = planksGrid(finish.length);
-  return { size: PLANKS_SIZE, period: [columns * finish.length, rows * finish.width] };
+  return {
+    size: PLANKS_SIZE,
+    reliefSize: PLANKS_RELIEF_SIZE,
+    period: [columns * finish.length, rows * finish.width],
+  };
 }
 
 /** The floor of rooms without a `floorFinish`: wood-effect boards, or pale parquet strips. */
@@ -80,7 +91,7 @@ interface Entry {
 
 /**
  * The maps of the scene on screen and of the one before it: a plan edit rebuilds the scene
- * without generating its floors again, and abandoned finishes do not pile up (48 MB a floor).
+ * without generating its floors again, and abandoned finishes do not pile up (24 MB a floor).
  */
 export class FinishMapCache {
   private readonly entries = new Map<string, Entry>();
