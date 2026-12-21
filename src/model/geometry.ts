@@ -1,3 +1,4 @@
+import earcut from 'earcut';
 import type {
   HouseProject,
   Level,
@@ -765,4 +766,55 @@ export function polygonsOverlap(a: Point2[], b: Point2[], epsilon = 0.002): bool
         return false;
     }
   return true;
+}
+
+function clipConvex(subject: Point2[], convex: Point2[]): Point2[] {
+  let output = subject;
+  for (let i = 0; i < convex.length; i++) {
+    const a = convex[i];
+    const b = convex[(i + 1) % convex.length];
+    const ex = b[0] - a[0];
+    const ez = b[1] - a[1];
+    const side = (p: Point2) => ex * (p[1] - a[1]) - ez * (p[0] - a[0]);
+    const input = output;
+    output = [];
+    for (let j = 0; j < input.length; j++) {
+      const p = input[j];
+      const q = input[(j + 1) % input.length];
+      const sp = side(p);
+      const sq = side(q);
+      if (sp >= 0) output.push(p);
+      if (sp >= 0 !== sq >= 0) {
+        const t = sp / (sp - sq);
+        output.push([p[0] + t * (q[0] - p[0]), p[1] + t * (q[1] - p[1])]);
+      }
+    }
+    if (output.length < 3) return [];
+  }
+  return output;
+}
+
+/** Exact overlap area shared by two simple polygons (convex or concave). */
+export function polygonOverlapArea(a: Point2[], b: Point2[]): number {
+  if (a.length < 3 || b.length < 3) return 0;
+  const ba = bounds(a);
+  const bb = bounds(b);
+  if (ba.maxX <= bb.minX || bb.maxX <= ba.minX || ba.maxZ <= bb.minZ || bb.maxZ <= ba.minZ)
+    return 0;
+  const flat: number[] = [];
+  for (const [x, z] of b) flat.push(x, z);
+  const indices = earcut(flat);
+  let total = 0;
+  for (let i = 0; i < indices.length; i += 3) {
+    const p0 = b[indices[i]];
+    const p1 = b[indices[i + 1]];
+    const p2 = b[indices[i + 2]];
+    const tri: Point2[] =
+      (p1[0] - p0[0]) * (p2[1] - p0[1]) - (p1[1] - p0[1]) * (p2[0] - p0[0]) >= 0
+        ? [p0, p1, p2]
+        : [p0, p2, p1];
+    const clipped = clipConvex(a, tri);
+    if (clipped.length >= 3) total += polygonArea(clipped);
+  }
+  return total;
 }

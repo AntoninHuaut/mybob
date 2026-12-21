@@ -486,3 +486,87 @@ test('a short wall with a bad exterior flag reports the wall, not the flag', () 
     (wall as { exterior: unknown }).exterior = 'yes';
   }, /Mur invalide/);
 });
+
+test('room overlap threshold uses exact polygon area and is invariant to order, winding, and translation', () => {
+  const rect = (x0: number, x1: number, z0 = 0, z1 = 2): [number, number][] => [
+    [x0, z0],
+    [x1, z0],
+    [x1, z1],
+    [x0, z1],
+  ];
+  const make = (a: [number, number][], b: [number, number][]) => {
+    const p = structuredClone(original);
+    p.levels[0].outline = [
+      [-2, -2],
+      [12, -2],
+      [12, 8],
+      [-2, 8],
+    ];
+    p.levels[0].walls = [];
+    const mid = (poly: [number, number][]): [number, number] => [
+      (Math.min(...poly.map((pt) => pt[0])) + Math.max(...poly.map((pt) => pt[0]))) / 2,
+      (Math.min(...poly.map((pt) => pt[1])) + Math.max(...poly.map((pt) => pt[1]))) / 2,
+    ];
+    const labelA = mid(a);
+    const labelB = mid(b);
+    p.levels[0].rooms = [
+      { id: 'r1', name: 'A', kind: 'living', polygon: a, label: labelA, viewpoint: labelA },
+      { id: 'r2', name: 'B', kind: 'bedroom', polygon: b, label: labelB, viewpoint: labelB },
+    ];
+    return p;
+  };
+  // 1.20% of 2×2=4 m² (0.024×2 / 4) -> refused; 0.867% of 3×2=6 m² (0.026×2 / 6) -> accepted.
+  assert.throws(() => validateProject(make(rect(0, 2), rect(1.976, 5.976))), /chevauchent/);
+  assert.doesNotThrow(() => validateProject(make(rect(0, 3), rect(2.974, 6.974))));
+
+  // Edge contact and exact 1% overlap accepted; 1.01% refused.
+  assert.doesNotThrow(() => validateProject(make(rect(0, 2), rect(2, 4))));
+  assert.doesNotThrow(() => validateProject(make(rect(0, 2), rect(1.98, 4))));
+  assert.throws(() => validateProject(make(rect(0, 2), rect(1.9798, 4))), /chevauchent/);
+
+  // Invariant under permutation, vertex reversal, collinear vertices, and translation.
+  const aCollinear: [number, number][] = [
+    [0, 0],
+    [1, 0],
+    [2, 0],
+    [2, 2],
+    [0, 2],
+  ];
+  const shift = (poly: [number, number][], dx: number, dz: number): [number, number][] =>
+    poly.map(([x, z]) => [x + dx, z + dz]);
+  const bRefuse = rect(1.976, 5.976);
+  const permuted = make(bRefuse.slice().reverse(), shift(aCollinear, 0, 0).reverse());
+  assert.throws(() => validateProject(permuted), /chevauchent/);
+  const translated = make(shift(rect(0, 3), 1.37, 0.83), shift(rect(2.974, 6.974), 1.37, 0.83));
+  assert.doesNotThrow(() => validateProject(translated));
+});
+
+test('floorVoids allow a disjoint hatch in an L concavity and reject overlapping voids', () => {
+  const lVoid: [number, number][] = [
+    [0.5, 0.5],
+    [3.5, 0.5],
+    [3.5, 1.5],
+    [1.5, 1.5],
+    [1.5, 3.5],
+    [0.5, 3.5],
+  ];
+  const disjointInConcavity: [number, number][] = [
+    [2.0, 2.0],
+    [3.0, 2.0],
+    [3.0, 3.0],
+    [2.0, 3.0],
+  ];
+  const overlapping: [number, number][] = [
+    [1.0, 1.0],
+    [2.5, 1.0],
+    [2.5, 2.5],
+    [1.0, 2.5],
+  ];
+  const ok = structuredClone(original);
+  ok.levels[0].floorVoids = [lVoid, disjointInConcavity];
+  assert.doesNotThrow(() => validateProject(ok));
+
+  const bad = structuredClone(original);
+  bad.levels[0].floorVoids = [lVoid, overlapping];
+  assert.throws(() => validateProject(bad), /trémies|chevauchent/i);
+});

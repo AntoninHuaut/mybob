@@ -1,4 +1,4 @@
-import { polygonArea, polygonSignedArea as signedArea } from './geometry';
+import { polygonArea, polygonOverlapArea, polygonSignedArea as signedArea } from './geometry';
 import { withRoomPolygon } from './roomPartition';
 import { roomWithViewpoint } from './roomViewpoint';
 import type { Level, Point2, Room, Wall } from './types';
@@ -36,11 +36,16 @@ export function deriveRooms(walls: Wall[], previous: Room[], level?: Level): Roo
     .map(finishedPolygon)
     .filter(
       (polygon) =>
-        voids.reduce((sum, v) => sum + overlapArea(polygon, v), 0) < polygonArea(polygon) / 2,
+        voids.reduce((sum, v) => sum + polygonOverlapArea(polygon, v), 0) <
+        polygonArea(polygon) / 2,
     );
   const wallIds = new Set(walls.map((w) => w.id));
   const pairs = polygons.flatMap((polygon, face) =>
-    previous.map((room, index) => ({ face, index, overlap: overlapArea(polygon, room.polygon) })),
+    previous.map((room, index) => ({
+      face,
+      index,
+      overlap: polygonOverlapArea(polygon, room.polygon),
+    })),
   );
   pairs.sort((x, y) => y.overlap - x.overlap);
   const owner = new Map<number, number>();
@@ -366,63 +371,4 @@ function project(line: { p: Point2; d: Point2 }, point: Point2): Point2 {
   const r = sub(point, line.p);
   const t = (r[0] * line.d[0] + r[1] * line.d[1]) / (line.d[0] ** 2 + line.d[1] ** 2);
   return [line.p[0] + t * line.d[0], line.p[1] + t * line.d[1]];
-}
-
-/** Area shared by two simple polygons: `subject` clipped by each ear of `clip`. */
-function overlapArea(subject: Point2[], clip: Point2[]) {
-  return triangles(clip).reduce(
-    (sum, triangle) => sum + polygonArea(clipConvex(subject, triangle)),
-    0,
-  );
-}
-
-function triangles(polygon: Point2[]): Point2[][] {
-  const ring = signedArea(polygon) >= 0 ? [...polygon] : [...polygon].reverse();
-  const result: Point2[][] = [];
-  let guard = ring.length * ring.length;
-  while (ring.length > 3 && guard-- > 0) {
-    for (let i = 0; i < ring.length; i++) {
-      const a = ring[(i - 1 + ring.length) % ring.length],
-        b = ring[i],
-        c = ring[(i + 1) % ring.length];
-      if (cross(sub(b, a), sub(c, b)) <= EPS) continue;
-      const inside = ring.some(
-        (p) =>
-          p !== a &&
-          p !== b &&
-          p !== c &&
-          cross(sub(b, a), sub(p, a)) > 0 &&
-          cross(sub(c, b), sub(p, b)) > 0 &&
-          cross(sub(a, c), sub(p, c)) > 0,
-      );
-      if (inside) continue;
-      result.push([a, b, c]);
-      ring.splice(i, 1);
-      break;
-    }
-  }
-  if (ring.length === 3) result.push(ring);
-  return result;
-}
-
-/** Sutherland–Hodgman against a counter-clockwise convex polygon; area-exact for any subject. */
-function clipConvex(subject: Point2[], convex: Point2[]) {
-  let output = subject;
-  convex.forEach((a, i) => {
-    const b = convex[(i + 1) % convex.length];
-    const side = (p: Point2) => cross(sub(b, a), sub(p, a));
-    const input = output;
-    output = [];
-    input.forEach((p, j) => {
-      const q = input[(j + 1) % input.length];
-      const sp = side(p),
-        sq = side(q);
-      if (sp >= 0) output.push(p);
-      if (sp >= 0 !== sq >= 0) {
-        const t = sp / (sp - sq);
-        output.push([p[0] + t * (q[0] - p[0]), p[1] + t * (q[1] - p[1])]);
-      }
-    });
-  });
-  return output.length >= 3 ? output : [];
 }
