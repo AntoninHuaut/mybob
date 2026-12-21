@@ -140,22 +140,53 @@ test('toggling the floating desktop sidebar keeps the WebGL canvas full-bleed wi
 });
 
 test.describe('touch-only navigation', () => {
-  test.use({ hasTouch: true, isMobile: true });
-  test('refused walking preserves exterior chrome and allows the next plan transition', async ({
-    page,
-  }) => {
-    await importHouse(page);
-    await page.locator('#house-closed').click();
-    await page.locator('[data-view=walk]').click();
-    await expect(page.locator('#info-dialog')).toBeVisible();
-    await expect(page.locator('#view-title')).toHaveText('Vue 3D');
-    await expect(page.locator('#house-closed')).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.locator('[data-view=walk]')).toHaveAttribute('aria-pressed', 'false');
-    await expect(page.locator('#viewport')).not.toHaveClass(/walking/);
-    await page.locator('#close-dialog').click();
-    await page.locator('[data-view=plan]').click();
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 790 } });
+  test('a phone walks with the stick, looks with a drag and leaves the visit', async ({ page }) => {
+    test.slow();
+    const viewport = page.locator('#viewport');
+    const marker = page.locator('#map-marker');
+    const cdp = await page.context().newCDPSession(page);
+    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', x = 0, y = 0) =>
+      cdp.send('Input.dispatchTouchEvent', {
+        type,
+        touchPoints: type === 'touchEnd' ? [] : [{ x, y }],
+      });
+    await expect(page.locator('#walk-stick')).toBeHidden();
+    await page.locator('[data-view=walk]').tap();
+    await expect(viewport).toHaveClass(/walking/);
+    await expect(page.locator('#info-dialog')).toBeHidden();
+    await page.locator('#capture-mouse').tap();
+    await expect(page.locator('#walk-start')).toBeHidden();
+    await expect(page.locator('#resume-walk')).toBeHidden();
+    await expect(page.locator('#control-hint')).toContainText('Joystick pour marcher');
+
+    // The marker reads translate(x y) rotate(heading).
+    const pose = async () =>
+      ((await marker.getAttribute('transform')) ?? '').match(/-?[\d.]+(?:e-?\d+)?/g)!.map(Number);
+    const start = await pose();
+    const stick = (await page.locator('#walk-stick').boundingBox())!;
+    const [x, y] = [stick.x + stick.width / 2, stick.y + stick.height / 2];
+    await touch('touchStart', x, y);
+    await touch('touchMove', x, y - 50);
+    await expect
+      .poll(async () => {
+        const now = await pose();
+        return Math.hypot(now[0] - start[0], now[1] - start[1]);
+      })
+      .toBeGreaterThan(0.3);
+    await touch('touchEnd');
+    await expect(page.locator('#control-hint')).toBeHidden();
+
+    const heading = (await pose())[2];
+    await touch('touchStart', 200, 300);
+    await touch('touchMove', 260, 300);
+    await touch('touchMove', 320, 300);
+    await expect.poll(async () => Math.abs((await pose())[2] - heading)).toBeGreaterThan(5);
+    await touch('touchEnd');
+
+    await page.locator('[data-view=plan]').tap();
     await expect(page.locator('[data-view=plan]')).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.locator('#house-closed')).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.locator('#walk-stick')).toBeHidden();
   });
 });
 

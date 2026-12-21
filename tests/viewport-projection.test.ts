@@ -137,6 +137,12 @@ test('measurement projection uses the lowered floor, and the walk HUD respects d
   projection.update(view, { ...frame, locked: true }, preferences);
   assert.equal(el('#furniture-edit-prompt').hidden, true);
   assert.equal(el('#resume-walk').hidden, true);
+  projection.update(view, frame, preferences);
+  assert.equal(el('#resume-walk').hidden, false);
+  window.document.querySelector('#viewport')!.classList.add('touch-walk');
+  projection.update(view, frame, preferences);
+  assert.equal(el('#resume-walk').hidden, true, 'a finger has no mouse to capture again');
+  window.document.querySelector('#viewport')!.classList.remove('touch-walk');
   el('#walk-start').hidden = false;
   projection.update(view, frame, preferences);
   assert.equal(el('#door-prompt').hidden, true);

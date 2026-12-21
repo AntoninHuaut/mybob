@@ -9,6 +9,7 @@ import '@babylonjs/core/Collisions/collisionCoordinator';
 import type { HouseProject, Level, ProjectSite } from '../src/model/types';
 import {
   applyLookSensitivity,
+  walkFov,
   createWalkCamera,
   DEFAULT_WALK_SPEED,
   ELLIPSOID_HALF_HEIGHT,
@@ -54,9 +55,33 @@ test('real camera travel matches metres per second at 30–240 Hz and stops imme
     );
     const sprint = walkDisplacement(camera, 1, 0, DEFAULT_WALK_SPEED, 1, true);
     assert.ok(Math.abs(sprint.length() - DEFAULT_WALK_SPEED * 1.7) < 0.00001);
+    const strolling = walkDisplacement(camera, 0.3, 0.4, DEFAULT_WALK_SPEED, 1);
+    assert.ok(Math.abs(strolling.length() - DEFAULT_WALK_SPEED / 2) < 0.00001, 'half a tilt');
     scene.dispose();
     engine.dispose();
   }
+});
+
+test('a finger turns the visit faster than the mouse, at the same setting', () => {
+  const engine = new NullEngine();
+  const scene = new Scene(engine);
+  const camera = createWalkCamera(scene, level);
+  applyLookSensitivity(camera, 1, true);
+  assert.equal(camera.angularSensibility, 300);
+  applyLookSensitivity(camera, 2, true);
+  assert.equal(camera.angularSensibility, 150);
+  scene.dispose();
+  engine.dispose();
+});
+
+test('only a portrait touch screen widens the visit, up to 90 degrees', () => {
+  const degrees = (aspect: number, touch: boolean) =>
+    Math.round((walkFov(aspect, touch) * 180) / Math.PI);
+  assert.equal(degrees(0.5, false), 68);
+  assert.equal(degrees(16 / 9, true), 68);
+  // 390 x 790: 87 degrees high is 50 degrees wide.
+  assert.equal(degrees(390 / 790, true), 87);
+  assert.equal(degrees(0.3, true), 90);
 });
 
 test('mouse sensitivity is adjustable without changing the collision body or travel speed', () => {

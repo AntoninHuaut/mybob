@@ -27,6 +27,19 @@ test('held keys give ZQSD, WASD and arrow axes, Shift for speed', () => {
   assert.equal(keys.any, false);
 });
 
+test('a tilted stick drives the axes when no key is held, and survives a lost focus', () => {
+  const keys = new HeldKeys();
+  keys.stick = { forward: 0.5, side: -0.25 };
+  assert.equal(keys.any, true, 'a held stick keeps the scene drawing');
+  assert.deepEqual(keys.axes(), { forward: 0.5, side: -0.25, fast: false });
+  keys.press('KeyZ');
+  assert.deepEqual(keys.axes(), { forward: 1, side: 0, fast: false });
+  keys.clear();
+  assert.deepEqual(keys.axes(), { forward: 0.5, side: -0.25, fast: false });
+  keys.stick = undefined;
+  assert.equal(keys.any, false);
+});
+
 test('swinging gates move at 2.5 per second towards their target and stop there', () => {
   const gate = {
     pivot: { rotation: { y: 0 } },

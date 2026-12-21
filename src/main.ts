@@ -60,7 +60,6 @@ import { readOnboarding, saveOnboarding, showStartCard } from './app/preferences
 import { adviseChromium } from './ui/browserAdvice';
 import { openSharedLink, wireLinkHashFlush } from './app/shareLinkSync';
 import {
-  canChangeMode,
   readPlanColorsPreference,
   readShowFpsPreference,
   readSidebarPreferences,
@@ -73,6 +72,7 @@ import {
 } from './app/viewChrome';
 import { planTools } from './app/planTools';
 import { wireNavigationControls, wireProjectControls, wireViewportControls } from './app/controls';
+import { touchWalkActive, wireTouchWalk } from './app/touchWalk';
 
 /*
  * Start-up: the template, the bundled and stored projects, the viewer and its callbacks, then
@@ -92,6 +92,7 @@ function wireEvents() {
   wireNavigationControls();
   wireFurnitureShortcuts();
   wireProjectControls();
+  wireTouchWalk();
   wireViewportControls();
   wireLinkHashFlush();
 }
@@ -161,7 +162,6 @@ async function measureForReport() {
 /** The viewer's callbacks into the chrome. */
 function wireViewer(viewer: HouseViewer) {
   const frameRate = new FrameRateMeter(el('#frame-rate'));
-  viewer.canChangeMode = canChangeMode;
   viewer.onViewChange = syncViewChrome;
   viewer.onViewSettled = syncWalkStartOverlay;
   viewer.onAmbienceChange = () => syncDisplayControls();
@@ -173,7 +173,11 @@ function wireViewer(viewer: HouseViewer) {
       saveOnboarding(app.onboarding);
     }
     el<HTMLCanvasElement>('#scene').focus();
-    toast('Vous êtes à cet endroit. Glissez pour regarder ou cliquez sur Reprendre la visite.');
+    toast(
+      touchWalkActive()
+        ? 'Vous êtes à cet endroit. Glissez pour regarder, joystick pour marcher.'
+        : 'Vous êtes à cet endroit. Glissez pour regarder ou cliquez sur Reprendre la visite.',
+    );
   };
   viewer.onDestinationRejected = () =>
     toast('Choisissez un point libre, à distance des murs et des meubles.');

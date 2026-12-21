@@ -52,6 +52,7 @@ import {
   renameProject,
 } from './projectLibrary';
 import { loadProject } from './projectView';
+import { touchWalkActive } from './touchWalk';
 import { chooseQuality, dismissStartCard, updateNavigationPreferences } from './preferences';
 import { adoptReceived, copyShareLink } from './shareLinkSync';
 import {
@@ -182,10 +183,6 @@ export function wireNavigationControls() {
     chooseQuality(el<HTMLSelectElement>('#quality').value),
   );
   el('#go-to').addEventListener('click', () => {
-    if (matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches) {
-      setMode('walk');
-      return;
-    }
     const enabled = !el('#go-to').classList.contains('active');
     viewer.setGoToMode(enabled);
     activeButton('#go-to', enabled);
@@ -193,7 +190,9 @@ export function wireNavigationControls() {
     if (enabled) {
       setNavigationPanel(false);
       setSidebar(false, false);
-      toast('Cliquez sur un point libre du sol pour y commencer la visite.');
+      toast(
+        `${touchWalkActive() ? 'Touchez' : 'Cliquez sur'} un point libre du sol pour y commencer la visite.`,
+      );
     }
   });
   el<HTMLSelectElement>('#eye-height').addEventListener('change', (event) => {
@@ -408,7 +407,7 @@ export function wireViewportControls() {
   el('#mini-plan').addEventListener('click', () => setMode('plan'));
   el('#capture-mouse').addEventListener('click', () => {
     setHidden(el('#walk-start'), true);
-    viewer.captureMouse();
+    if (!touchWalkActive()) viewer.captureMouse();
   });
   el('#resume-walk').addEventListener('click', () => {
     viewer.captureMouse();

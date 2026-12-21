@@ -19,11 +19,12 @@ import {
   SIDEBAR_STYLE_STORAGE,
   type SidebarCollapsedStyle,
 } from '../ui/sidebarState';
-import { activeButton, el, openDialog } from './dom';
+import { activeButton, el } from './dom';
 import { popoverMenu } from './popover';
 import { app } from './state';
 import { setFurnitureView } from './furnitureController';
 import { saveOnboarding } from './preferences';
+import { releaseWalkStick } from './touchWalk';
 
 /*
  * The chrome around the scene, derived from the viewer's accepted state: mode buttons,
@@ -261,22 +262,6 @@ export function syncDisplayControls() {
   }
 }
 
-/** The viewer's `canChangeMode` policy: refuses the walk on a touch-only device, with a reason. */
-export function canChangeMode(next: ViewMode): boolean {
-  if (
-    next === 'walk' &&
-    matchMedia('(pointer: coarse)').matches &&
-    !matchMedia('(any-pointer: fine)').matches
-  ) {
-    openDialog(
-      'VISITE SUR ORDINATEUR',
-      '<h2>La visite utilise un clavier et une souris.</h2><p>Sur téléphone, vous pouvez consulter le plan et faire tourner la vue 3D avec les doigts. Ouvrez ce même lien sur ordinateur pour marcher dans la maison.</p>',
-    );
-    return false;
-  }
-  return true;
-}
-
 /** A transition requested by the UI; adds focus conveniences once the viewer accepted it. */
 export function setMode(next: ViewMode): boolean {
   if (!app.viewer.setMode(next)) return false;
@@ -317,6 +302,7 @@ export function syncViewChrome() {
   setHidden(el('#overview-style-switch'), next !== 'overview');
   setHidden(el('#plan-style-switch'), next !== 'plan');
   el('#viewport').classList.toggle('walking', next === 'walk');
+  if (next !== 'walk') releaseWalkStick();
   const title = modeTitle(next, number(Number(el<HTMLSelectElement>('#eye-height').value)));
   el('#view-eyebrow').textContent = title[0];
   el('#view-title').textContent = title[1];
