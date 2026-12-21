@@ -4,6 +4,7 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
 import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder';
+import { CreateLathe } from '@babylonjs/core/Meshes/Builders/latheBuilder';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
@@ -67,6 +68,7 @@ export const WALL_BEVEL = 0.004;
 export const THRESHOLD_SINK = 0.006;
 
 /** Fixture light defaults; the visit mode boosts them without touching the geometry. */
+const FLUE_PIPE_COLOR = '#2b2d2f';
 export const FIXTURE_LIGHT_INTENSITY = 0.32;
 export const FIXTURE_LIGHT_RANGE = 5.5;
 
@@ -393,6 +395,20 @@ function extendThroughDoorways(
 }
 
 /** Floors adjacent to either face determine a wall's bottom and opening datum. */
+/**
+ * Half-section of a stove pipe centred on its height: a collar at each 1 m socket and a
+ * rosette under the ceiling, in one lathe so the details cost no extra draw call.
+ */
+export function fluePipeProfile(radius: number, height: number, ceiling: number): Vector3[] {
+  const points: [number, number][] = [[radius, 0]];
+  const ring = (from: number, to: number, width: number) =>
+    points.push([radius, from], [radius + width, from], [radius + width, to], [radius, to]);
+  for (let at = 1; at < ceiling - 0.15; at += 1) ring(at, at + 0.05, 0.004);
+  if (ceiling <= height) ring(ceiling - 0.012, ceiling, 0.06);
+  points.push([radius, height]);
+  return points.map(([x, y]) => new Vector3(x, y - height / 2, 0));
+}
+
 export function wallFloorSpan(wall: Wall, level: Level) {
   const touching = level.rooms
     .filter((room) =>
@@ -1241,15 +1257,20 @@ export function buildHouse(
       const height = end - bottom;
       if (height <= 0) continue;
       const mesh = startsHere
-        ? CreateCylinder(
+        ? CreateLathe(
             `flue-pipe:${flue.id}`,
-            { height, diameter: width, tessellation: 24 },
+            {
+              shape: fluePipeProfile(width / 2, height, ceilingTop - bottom),
+              tessellation: 32,
+              cap: Mesh.CAP_ALL,
+            },
             scene,
           )
         : CreateBox(`flue-casing:${flue.id}`, { height, width, depth: width }, scene);
       mesh.parent = root;
       mesh.position.set(x, bottom + height / 2, z);
-      mesh.material = startsHere ? materials.metal : materials.plaster;
+      // Enamel, not the brushed steel: its grain stretched over a cylinder reads as ribs.
+      mesh.material = startsHere ? materials.joinery(FLUE_PIPE_COLOR) : materials.plaster;
       mesh.isPickable = false;
       mesh.checkCollisions = !startsHere;
       mesh.receiveShadows = true;

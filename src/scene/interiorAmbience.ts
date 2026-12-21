@@ -15,13 +15,13 @@ import '@babylonjs/core/Materials/Textures/baseTexture.polynomial';
 import '@babylonjs/core/Rendering/prePassRendererSceneComponent';
 
 /**
- * Bounce colours of a neutral interior, in linear light. The ceiling is the
- * brightest surface a room sees, the floor the darkest, so a vertical gradient
- * alone already reads as volume on matte plaster.
+ * Bounce colours of a daylit interior, in linear light. The ceiling is the
+ * brightest surface a room sees, the floor the darkest. A pale floor sends most of the
+ * daylight back up, so a white ceiling reads white and not as the floor's brown.
  */
-const CEILING_BOUNCE = linear('#f4efe4');
-const HORIZON_BOUNCE = linear('#ddd3c1');
-const FLOOR_BOUNCE = linear('#6c5e4c');
+const CEILING_BOUNCE = linear('#f8f7f4');
+const HORIZON_BOUNCE = linear('#e9e6e0');
+const FLOOR_BOUNCE = linear('#cfc6b8');
 
 /**
  * The bay window, and the reason the environment is high dynamic range: it is
@@ -51,14 +51,14 @@ export type BounceFace = 'right' | 'left' | 'up' | 'down' | 'front' | 'back';
 export type BounceFaces = Record<BounceFace, Float32Array>;
 
 /** How strongly the generated environment lights the interior. */
-export const INTERIOR_ENVIRONMENT_INTENSITY = 0.72;
+export const INTERIOR_ENVIRONMENT_INTENSITY = 0.84;
 
 /** The ceiling blocks the sun in visit, so the fixtures have to carry the room. */
 export const INTERIOR_FIXTURE_INTENSITY = 0.58;
 export const INTERIOR_FIXTURE_RANGE = 8.5;
 
 /** Darker ground bounce in visit, so the hemispheric light reads top-to-bottom. */
-export const INTERIOR_GROUND_COLOR = Color3.FromHexString('#706454');
+export const INTERIOR_GROUND_COLOR = Color3.FromHexString('#aca9a0');
 
 /**
  * Walk bloom, calibrated by eye on the test house. The threshold is a

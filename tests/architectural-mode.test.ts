@@ -69,7 +69,7 @@ test('SceneLighting sharpens standard 3D lighting in architectural mode while pr
     assert.equal(sky.intensity, ARCHITECTURAL_RENDER_PROFILE.overviewHemisphericIntensity);
 
     lighting.apply('walk', level, undefined, true);
-    assert.equal(sun.intensity, ARCHITECTURAL_RENDER_PROFILE.sunIntensity);
+    assert.equal(sun.intensity, ARCHITECTURAL_RENDER_PROFILE.walkSunIntensity);
     assert.equal(sky.intensity, ARCHITECTURAL_RENDER_PROFILE.walkHemisphericIntensity);
 
     lighting.apply('plan', level, undefined, true);

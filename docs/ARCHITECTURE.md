@@ -293,6 +293,10 @@ false`) gate off `orbitTaa`, `orbitOcclusion` and `orbitFxaa`, relying on canvas
   three times faster than a mouse. A tap picks under the finger (`useTouched`) within `WALK_REACH`;
   a finger never asks for the pointer lock. `walkFov` widens the 68° vertical field up to 90° on
   a portrait touch screen, to keep about 50° across.
+- The visit reads as a daylit room: a pale floor bounces most of the light back, so a white
+  ceiling stays white (`FLOOR_BOUNCE`, `INTERIOR_GROUND_COLOR`), and its own sun
+  (`walkSunIntensity`) draws frank patches through the bays. The plaster's relief is held at 35 %:
+  painted plasterboard, not roughcast.
 - ACES tone mapping, reduced sky and sun intensities. The Light button only controls the
   interior light fittings, never the sun.
 - The walk has its own ambience: a locally generated cube environment (no remote file) for an
