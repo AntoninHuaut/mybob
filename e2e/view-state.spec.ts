@@ -141,6 +141,26 @@ test('toggling the floating desktop sidebar keeps the WebGL canvas full-bleed wi
 
 test.describe('touch-only navigation', () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 790 } });
+  test('a phone header fits, and its menu and settings hold the rest', async ({ page }) => {
+    const level = page.locator('#header-level');
+    await expect(level).toHaveAttribute('data-short', 'RDC');
+    for (const id of ['#project-select', '#header-level', '#header-more']) {
+      const box = (await page.locator(id).boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(390);
+    }
+    // Neither name is cut short.
+    for (const id of ['#project-select', '#header-level'])
+      expect(await page.locator(id).evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0);
+    await page.locator('#header-more').tap();
+    await expect(page.getByRole('menuitem', { name: 'Copier le lien' })).toBeVisible();
+    // A bundled example cannot be renamed: the menu says so like the header button.
+    await expect(page.getByRole('menuitem', { name: 'Renommer le projet' })).toBeDisabled();
+    await page.keyboard.press('Escape');
+    await page.locator('#tool-navigation').tap();
+    await expect(page.locator('#quality-slot #quality')).toBeVisible();
+  });
+
   test('a phone walks with the stick, looks with a drag and leaves the visit', async ({ page }) => {
     test.slow();
     const viewport = page.locator('#viewport');
@@ -184,7 +204,7 @@ test.describe('touch-only navigation', () => {
     await expect.poll(async () => Math.abs((await pose())[2] - heading)).toBeGreaterThan(5);
     await touch('touchEnd');
 
-    await page.locator('[data-view=plan]').tap();
+    await page.locator('#mini-plan').tap();
     await expect(page.locator('[data-view=plan]')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('#walk-stick')).toBeHidden();
   });

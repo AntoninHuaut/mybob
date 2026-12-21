@@ -1,6 +1,7 @@
 import type { HouseProject } from '../model/types';
 import type { ViewMode } from '../scene/viewer';
 import { setHidden } from '../ui/domWrites';
+import { shortLevelName } from '../ui/format';
 import { icon } from '../ui/icons';
 import { minimap } from '../ui/minimap';
 import {
@@ -140,6 +141,11 @@ function renderLevelChrome() {
   renderSectionRange(level.ceilingHeight);
   const levelButton = el<HTMLButtonElement>('#header-level');
   levelButton.textContent = level.name;
+  levelButton.setAttribute('aria-label', level.name);
+  levelButton.dataset.short = shortLevelName(
+    level.name,
+    app.current.levels.map(({ name }) => name),
+  );
   const multiLevel = app.current.levels.length > 1;
   levelButton.disabled = !multiLevel;
   levelButton.setAttribute('aria-expanded', 'false');

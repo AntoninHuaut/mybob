@@ -10,6 +10,13 @@ import { el } from './dom';
 
 export type PopoverSetter = (open: boolean, restoreFocus?: boolean) => void;
 
+/** The matching controls outside a hidden group of the panel. */
+function shown(menu: HTMLElement, selector: string): HTMLElement[] {
+  return [...menu.querySelectorAll<HTMLElement>(selector)].filter(
+    (control) => !control.closest('[hidden]'),
+  );
+}
+
 export function popoverMenu(config: {
   menu: string;
   button: string;
@@ -26,7 +33,8 @@ export function popoverMenu(config: {
     setHidden(menu, !open);
     trigger.setAttribute('aria-expanded', String(open));
     if (open) {
-      const first = menu.querySelector<HTMLElement>(
+      const [first] = shown(
+        menu,
         config.firstItem ?? 'button:not(:disabled), input:not(:disabled), select:not(:disabled)',
       );
       first?.focus({ preventScroll: true });
@@ -37,7 +45,7 @@ export function popoverMenu(config: {
 }
 
 export function menuKeydown(menu: HTMLElement, set: PopoverSetter, event: KeyboardEvent) {
-  const items = [...menu.querySelectorAll<HTMLElement>('button:not(:disabled)')];
+  const items = shown(menu, 'button:not(:disabled)');
   if (!items.length) return;
   if (event.key === 'Tab') {
     set(false, false);

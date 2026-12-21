@@ -172,3 +172,22 @@ test('menuKeydown navigates enabled buttons, closes on Tab, and preserves input/
     },
   );
 });
+
+test('a menu skips the controls of a hidden group', () => {
+  withDom(
+    `<button id="trigger"></button><div id="menu" hidden>
+      <div hidden><button id="ghost">Ghost</button></div>
+      <button id="first">First</button><button id="last">Last</button></div>`,
+    (window) => {
+      const document = window.document as unknown as Document;
+      const menu = document.querySelector<HTMLElement>('#menu')!;
+      const set = popoverMenu({ menu: '#menu', button: '#trigger' });
+      set(true);
+      assert.equal(document.activeElement?.id, 'first');
+      const up = new window.KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true });
+      menu.addEventListener('keydown', (event) => menuKeydown(menu, set, event));
+      document.activeElement!.dispatchEvent(up as unknown as Event);
+      assert.equal(document.activeElement?.id, 'last');
+    },
+  );
+});

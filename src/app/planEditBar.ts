@@ -1,7 +1,7 @@
 import { userMessage } from '../errorMessage';
 import { OPENING_CATALOGUE, type OpeningFamily, type OpeningType } from '../model/openingCatalogue';
 import { setHidden } from '../ui/domWrites';
-import { fitEditBar } from '../ui/editBarFit';
+import { EDIT_CLEARANCE, editReserve, fitEditBar } from '../ui/editBarFit';
 import { alignToolOptions, showToolOptions, tallestToolOptions } from '../ui/planToolOptions';
 import { planHint, planHintHtml, siteHint, type PlanNotice, type PlanTool } from '../ui/planHint';
 import { activeButton, el } from './dom';
@@ -222,15 +222,6 @@ export function refitEditBars() {
   if (editableProject() && (open || siteEditOpen())) syncPlanReserve(true);
 }
 
-/** Width of a side panel, `.plan-inspector` in `scene.css`: the column the plan keeps clear. */
-const PANEL_WIDTH = 260;
-/** Room for a two-line hint, measured at opening while the hint may still be one line. */
-const HINT_BAND = 60;
-const CLEARANCE = 12;
-/** Gap between the stack's rows, `.plan-edit-stack` in `scene.css`. */
-const STACK_GAP = 6;
-/** One row of 40 px option buttons in `.plan-tool-options`: the least band kept for it. */
-const OPTIONS_ROW_MIN = 52;
 let planReserveKey = 'off';
 
 /**
@@ -240,10 +231,12 @@ let planReserveKey = 'off';
  */
 function syncPlanReserve(editing: boolean) {
   const desktop = matchMedia('(min-width: 761px)').matches;
+  // Same limit as the short edit stack in `feedback.css`, which moves the hint to the bottom.
+  const short = matchMedia('(max-height: 500px)').matches;
   const collapsed = el('.workspace').classList.contains('sidebar-collapsed');
   const sceneRect = el('#scene').getBoundingClientRect();
   const nextKey = editing
-    ? `${desktop ? (collapsed ? 'pill' : 'open') : 'mobile'}|${Math.round(sceneRect.width)}x${Math.round(sceneRect.height)}`
+    ? `${short}|${desktop ? (collapsed ? 'pill' : 'open') : 'mobile'}|${Math.round(sceneRect.width)}x${Math.round(sceneRect.height)}`
     : 'off';
   if (nextKey === planReserveKey) return;
   planReserveKey = nextKey;
@@ -256,33 +249,28 @@ function syncPlanReserve(editing: boolean) {
   const bar = el(siteEditOpen() ? '#site-edit-bar' : '#plan-edit-bar').getBoundingClientRect();
   const hint = el('#plan-hint');
   const hintHeight = hint.hidden ? 0 : hint.getBoundingClientRect().height;
-  // The plan bar's tools show a row of options or not: the band of the tallest one, wrapped
-  // in a narrow window, is kept either way, so switching tools never reframes the plan. The
-  // exterior bar keeps it too: switching between the two bars keeps the same framing.
-  const optionsBand = STACK_GAP + Math.max(tallestToolOptions(document), OPTIONS_ROW_MIN);
-  const panelLeft = stack.right - Math.min(PANEL_WIDTH, stack.width);
   const sidebar = el('#project-sidebar');
   const left = desktop
     ? collapsed
       ? 74
       : Math.max(
           74,
-          14 + sidebar.offsetWidth + CLEARANCE,
-          Math.round(sidebar.getBoundingClientRect().right - canvas.left + CLEARANCE),
+          14 + sidebar.offsetWidth + EDIT_CLEARANCE,
+          Math.round(sidebar.getBoundingClientRect().right - canvas.left + EDIT_CLEARANCE),
         )
     : 0;
-  app.viewer.setPlanReserve({
-    top: Math.round(
-      bar.bottom -
-        canvas.top +
-        optionsBand +
-        STACK_GAP +
-        Math.max(hintHeight, HINT_BAND) +
-        CLEARANCE,
-    ),
-    right: Math.round(canvas.right - panelLeft + CLEARANCE),
-    ...(left > 0 ? { left } : {}),
-  });
+  app.viewer.setPlanReserve(
+    editReserve({
+      barBottom: bar.bottom - canvas.top,
+      stackRight: canvas.right - stack.right,
+      stackWidth: stack.width,
+      optionsHeight: tallestToolOptions(document),
+      hintHeight,
+      left,
+      narrow: !desktop,
+      short,
+    }),
+  );
 }
 
 export function syncPlanEditBar() {

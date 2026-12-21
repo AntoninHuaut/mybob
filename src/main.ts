@@ -72,6 +72,7 @@ import {
 } from './app/viewChrome';
 import { planTools } from './app/planTools';
 import { wireNavigationControls, wireProjectControls, wireViewportControls } from './app/controls';
+import { wireCompactHeader } from './app/compactHeader';
 import { touchWalkActive, wireTouchWalk } from './app/touchWalk';
 
 /*
@@ -93,6 +94,7 @@ function wireEvents() {
   wireFurnitureShortcuts();
   wireProjectControls();
   wireTouchWalk();
+  wireCompactHeader();
   wireViewportControls();
   wireLinkHashFlush();
 }

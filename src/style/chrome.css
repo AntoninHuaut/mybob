@@ -146,6 +146,128 @@ button svg {
   color: var(--green);
 }
 
+/* Nested in the header, a menu cannot blur what is behind it: it is opaque. */
+.header-popover {
+  background: var(--surface) !important;
+}
+/* Phones and small tablets: panel, project, level, « ⋯ » (app/compactHeader.ts has the query). */
+@media (max-width: 900px), (max-height: 500px) {
+  .header-wide,
+  .app-header .floor-navigation,
+  .header-level-wrap:has(#header-level:disabled) {
+    display: none !important;
+  }
+  .app-header .project-breadcrumb {
+    flex: 1 !important;
+    gap: 6px !important;
+  }
+  .app-header :is(.header-select-wrap, .header-level-wrap) {
+    height: 40px !important;
+  }
+  .app-header :is(.header-level-wrap, #header-more) {
+    background: #f1f2ee !important;
+  }
+  /* `text-overflow` does not reach the text of a `base-select`: a long name fades out instead. */
+  .app-header .header-select-wrap select.select::picker-icon {
+    width: 58px;
+    border-radius: 0 8px 8px 0;
+    background-image:
+      var(--chevron-down-icon), linear-gradient(to right, transparent, var(--select-bg) 30px);
+  }
+  .app-header .header-select-wrap {
+    flex: 1 1 0 !important;
+    max-width: 320px !important;
+  }
+  .app-header .header-level-wrap {
+    flex: 0 1 auto !important;
+    max-width: 44% !important;
+  }
+  .app-header #header-level {
+    max-width: 100% !important;
+  }
+  .app-header :is(#toggle-sidebar, #header-more) {
+    width: 40px !important;
+    height: 40px !important;
+    min-height: 40px !important;
+  }
+  #header-level-menu {
+    right: 0 !important;
+    left: auto !important;
+  }
+  .header-popover {
+    max-height: calc(100dvh - 72px);
+    overflow-y: auto;
+  }
+  .header-popover :is(button, .header-menu-item) {
+    min-height: 40px;
+  }
+  #quality-slot [data-testid='quality-field'] {
+    justify-content: space-between !important;
+    margin-top: 10px !important;
+    padding: 0 !important;
+    background: none !important;
+    font-size: 13px !important;
+    color: var(--ink) !important;
+  }
+  #quality-slot .quality-label {
+    position: static !important;
+    width: auto !important;
+    height: auto !important;
+    margin: 0 !important;
+    clip-path: none !important;
+  }
+  #quality-slot #quality {
+    height: 36px !important;
+    padding-right: 30px !important;
+    border-color: var(--field-border) !important;
+  }
+}
+@media (max-width: 760px) {
+  .app-header .header-select-icon {
+    display: none !important;
+  }
+  .app-header .header-select-wrap select.select {
+    padding-left: 12px !important;
+  }
+  /* The short name (`shortLevelName`) leaves the room to the project's. */
+  .app-header #header-level {
+    font-size: 0 !important;
+  }
+  .app-header #header-level::before {
+    content: attr(data-short);
+    font-size: 13px;
+  }
+}
+/* A phone held sideways: the chrome closes up on the scene. */
+@media (min-width: 761px) and (max-height: 500px) {
+  :root {
+    --header-offset: 62px !important;
+  }
+  .app-header {
+    top: 6px !important;
+  }
+  .viewport-top {
+    top: 62px !important;
+  }
+  .floating-tools {
+    top: 62px !important;
+  }
+  .navigation-panel {
+    top: 62px !important;
+    max-height: calc(100dvh - 72px) !important;
+  }
+  .walk-start {
+    top: calc(50% + 28px) !important;
+    padding: 14px 22px !important;
+  }
+  .walk-start-icon {
+    display: none !important;
+  }
+  .walk-start p {
+    margin-bottom: 12px !important;
+  }
+}
+
 /* Shared sidebar hook: dynamic panels rely on it. */
 .sidebar > * {
   flex-shrink: 0;
