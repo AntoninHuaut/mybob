@@ -41,6 +41,8 @@ export function createMaterials(scene: Scene, finishes: HouseProject['finishes']
   // Half a metre per tile: plaster relief is a millimetre, so the grain has to be
   // fine enough that a wall reads as smooth from across the room.
   plaster.bumpTexture = tile(surfaces.plasterNormal, 2);
+  // Painted plasterboard: enough grain to break the flat shade, too little to read as roughcast.
+  plaster.bumpTexture.level = 0.35;
   plaster.microSurfaceTexture = tile(surfaces.plasterRoughness, 2);
 
   const parquet = finishes.floorFinish === 'blond-parquet';

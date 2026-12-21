@@ -65,7 +65,7 @@ export class SceneLighting {
     hemispheric.intensity = interior
       ? profile.walkHemisphericIntensity
       : profile.overviewHemisphericIntensity;
-    sun.intensity = profile.sunIntensity;
+    sun.intensity = interior ? profile.walkSunIntensity : profile.sunIntensity;
     if (solar) {
       const daylight = solar.daylight && solar.altitudeDeg > 0;
       const { x, y, z } = solar.lightDirection;
