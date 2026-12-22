@@ -6,6 +6,7 @@ import type {
   Point2,
   ProjectSite,
   RoofDormer,
+  RoofVent,
   RoofWindow,
   SiteRoof,
   Wall,
@@ -631,6 +632,20 @@ export function roofWindowPoint(
     frame.center[2] + frame.across[2] * across + frame.up[2] * up + frame.normal[2] * depth,
   ];
 }
+
+/** Size of each vent on its slope, and how far its mouth stands out of the covering. */
+export const ROOF_VENTS: Record<RoofVent['kind'], { width: number; height: number; rise: number }> =
+  {
+    slate: { width: 0.24, height: 0.2, rise: 0.055 },
+    outlet: { width: 0.28, height: 0.3, rise: 0.17 },
+  };
+
+/** Frame of a vent on its slope: it follows the rules of a roof window, without piercing. */
+export const resolveRoofVent = (
+  vertices: [number, number, number][],
+  faces: number[][],
+  { id, kind, center }: RoofVent,
+) => resolveRoofWindow(vertices, faces, { id, center, ...ROOF_VENTS[kind] });
 
 /**
  * Resolve the piercing frame of a roof window from the roof data alone: the

@@ -73,7 +73,8 @@ export const FIXTURE_LIGHT_INTENSITY = 0.32;
 export const FIXTURE_LIGHT_RANGE = 5.5;
 
 /** Panel count of a garage curtain; the roll animation uses one leaf per panel. */
-export const GARAGE_PANELS = 5;
+export const GARAGE_PANELS = 4;
+const GARAGE_JOINT = 0.003;
 /** Track radius of the quarter-turn the curtain follows at the lintel. */
 export const GARAGE_TRACK_RADIUS = 0.12;
 
@@ -829,7 +830,12 @@ export function buildHouse(
   }
 
   function addOpening(wall: Wall, o: Opening, parent: TransformNode, openingBase: number) {
-    const joinery = o.color ? materials.joinery(o.color) : materials.frame;
+    const solidOutside = o.exterior && (o.kind === 'garage' || (o.kind === 'door' && !o.glazed));
+    const joinery = solidOutside
+      ? materials.outdoorJoinery(o.color)
+      : o.color
+        ? materials.joinery(o.color)
+        : materials.frame;
     const glazing = o.frosted ? materials.frosted : materials.glass;
     const sill = (o.sill ?? 0) + openingBase;
     const x = o.offset + o.width / 2;
@@ -964,33 +970,24 @@ export function buildHouse(
       // A sectional curtain: each panel follows the track on its own, so the
       // door rolls under the lintel instead of lifting as one rigid slab.
       pivot.position.set(x, openingBase, 0);
-      leaf = box(
-        `garage-panel:${o.id}:0`,
-        width,
-        o.height / GARAGE_PANELS - 0.008,
-        0.06,
-        0,
-        0,
-        0,
-        joinery,
-        pivot,
-      );
-      leaves.push(leaf);
-      for (let j = 1; j < GARAGE_PANELS; j++) {
+      // Chamfered edges close to a thin joint: the panels read apart, nothing shows between.
+      for (let j = 0; j < GARAGE_PANELS; j++)
         leaves.push(
           box(
             `garage-panel:${o.id}:${j}`,
             width,
-            o.height / GARAGE_PANELS - 0.008,
+            o.height / GARAGE_PANELS - GARAGE_JOINT,
             0.06,
             0,
             0,
             0,
             joinery,
             pivot,
+            true,
+            0.008,
           ),
         );
-      }
+      leaf = leaves[0];
     } else if (o.kind === 'window') {
       // A casement: one glazed leaf on the hinge jamb, opening into the house.
       const inward = -(posed.swing ?? 1);

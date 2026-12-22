@@ -10,8 +10,15 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Scene } from '@babylonjs/core/scene';
 import type { HouseProject, Level, Point2, SiteBoundary, SiteRoof, Wall } from '../model/types';
 import { triangulateRings } from './triangulate';
+import { lowestCeiling } from '../model/ceiling';
 import { flueRoofSpan } from '../model/flue';
-import { DEFAULT_FACADE_COLOR, DEFAULT_ROOF_COLOR } from '../model/siteEdit';
+import {
+  DEFAULT_FACADE_COLOR,
+  DEFAULT_FENCE_COLOR,
+  DEFAULT_GUTTER_COLOR,
+  DEFAULT_ROOF_COLOR,
+  DEFAULT_SLATS_COLOR,
+} from '../model/siteEdit';
 import {
   alongWall,
   BOUNDARY_THICKNESS,
@@ -19,9 +26,11 @@ import {
   pointInOrOnPolygon,
   pointInPolygon,
   resolveRoofDormer,
+  resolveRoofVent,
   resolveRoofWindow,
   roofFaceHeightAt,
   roofFacePlanOutline,
+  ROOF_VENTS,
   roofWindowPoint,
   wallLength,
   wallSections,
@@ -30,7 +39,18 @@ import { TERRACE_SLABS } from './finishMaps';
 import { piecesMaterial } from './materials';
 import { polygonMesh, wallFloorSpan, worldScaleUvs } from './buildHouse';
 import {
+  CHIMNEY_CAP,
+  chimneyTrims,
+  openingTrims,
+  roofTrims,
+  roofVentTrims,
+  TrimBuilder,
+  type OpeningTrim,
+} from './exteriorDetails';
+import { roofEdges, wallSkins } from './roofEdges';
+import {
   createExteriorTextures,
+  createChainLink,
   createFenceMesh,
   createFenceSlats,
   createGravelTextures,
@@ -41,6 +61,7 @@ import {
   createHedgeTextures,
   HEDGE_DETAIL_TILE,
   HEDGE_TILE,
+  CHAIN_LINK_TILE,
   FENCE_MESH_TILE,
   LAWN_DETAIL_TILE,
   LAWN_TILE,
@@ -58,6 +79,8 @@ const DORMER_ROOF_CLEARANCE = 0.02;
 const SKIN_OFFSET = 0.012;
 const SKIN_DEPTH = 0.018;
 const SKIN_OUTER_FACE = SKIN_OFFSET + SKIN_DEPTH / 2;
+
+const DEFAULT_STACK_COLOR = '#966957';
 
 export interface ExteriorScene {
   root: TransformNode;
@@ -569,6 +592,42 @@ function cornerStretch(
   return { start, end };
 }
 
+/**
+ * Where an upper storey stands out past the one below, as plan rectangles. Outlines that are
+ * not aligned with the plan axes have no such cells: their overhang keeps the bare slab.
+ */
+export function overhangCells(upper: Point2[], lower: Point2[]): Point2[][] {
+  const aligned = (outline: Point2[]) =>
+    outline.every(([x, z], i) => {
+      const [nx, nz] = outline[(i + 1) % outline.length];
+      return Math.abs(nx - x) < 1e-6 || Math.abs(nz - z) < 1e-6;
+    });
+  if (!aligned(upper) || !aligned(lower)) return [];
+  const stops = (axis: 0 | 1) =>
+    [...upper, ...lower]
+      .map((p) => p[axis])
+      .sort((a, b) => a - b)
+      .filter((v, i, all) => i === 0 || v - all[i - 1] > 1e-3);
+  const [xs, zs] = [stops(0), stops(1)];
+  const cells: Point2[][] = [];
+  for (let i = 1; i < xs.length; i++)
+    for (let j = 1; j < zs.length; j++) {
+      const [x0, x1, z0, z1] = [xs[i - 1], xs[i], zs[j - 1], zs[j]];
+      const centre: Point2 = [(x0 + x1) / 2, (z0 + z1) / 2];
+      if (x1 - x0 < 0.05 || z1 - z0 < 0.05) continue;
+      if (!pointInPolygon(centre, upper) || pointInPolygon(centre, lower)) continue;
+      // Into the façade skins' thickness: ending on the wall itself left a slit of daylight.
+      const grow = SKIN_OFFSET;
+      cells.push([
+        [x0 - grow, z0 - grow],
+        [x1 + grow, z0 - grow],
+        [x1 + grow, z1 + grow],
+        [x0 - grow, z1 + grow],
+      ]);
+    }
+  return cells;
+}
+
 /** All geometry comes from the imported project: no personal land data in the bundle. */
 export function buildExterior(project: HouseProject, level: Level, scene: Scene): ExteriorScene {
   const root = new TransformNode('exterior', scene);
@@ -650,35 +709,41 @@ export function buildExterior(project: HouseProject, level: Level, scene: Scene)
     materials.push(m);
     return m;
   });
-  const fence = once(() => {
-    const m = material('garden-fence', '#4b514c');
+  // One material per fence colour: opaque posts, and a panel cut out by its texture's alpha.
+  const fences = new Map<string, PBRMaterial>();
+  const fenceMaterial = (name: string, color: string, cutOut?: () => Texture) => {
+    const key = `${name}:${color.toLowerCase()}`;
+    let m = fences.get(key);
+    if (m) return m;
+    m = material(name, color);
     m.roughness = 0.6;
+    if (cutOut) {
+      m.albedoTexture = cutOut();
+      m.useAlphaFromAlbedoTexture = true;
+      m.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHATEST;
+      m.alphaCutOff = 0.5;
+      m.backFaceCulling = false;
+      m.twoSidedLighting = true;
+    }
+    fences.set(key, m);
     return m;
-  });
-  // The wire panel: the fence colour, cut out by the mesh texture's alpha.
-  const fenceMesh = once(() => {
-    const m = material('garden-fence-mesh', '#4b514c');
-    m.roughness = 0.6;
-    m.albedoTexture = tiled(createFenceMesh(scene), FENCE_MESH_TILE);
-    m.useAlphaFromAlbedoTexture = true;
-    m.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHATEST;
-    m.alphaCutOff = 0.5;
-    m.backFaceCulling = false;
-    m.twoSidedLighting = true;
-    return m;
-  });
-  // Horizontal slats (PVC, wood): the same cut-out, a lighter grey.
-  const fenceSlats = once(() => {
-    const m = material('garden-fence-slats', '#6b7072');
-    m.roughness = 0.5;
-    m.albedoTexture = tiled(createFenceSlats(scene), FENCE_SLATS_TILE);
-    m.useAlphaFromAlbedoTexture = true;
-    m.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHATEST;
-    m.alphaCutOff = 0.5;
-    m.backFaceCulling = false;
-    m.twoSidedLighting = true;
-    return m;
-  });
+  };
+  const postsOf = (line: SiteBoundary) =>
+    fenceMaterial('garden-fence', line.color ?? DEFAULT_FENCE_COLOR);
+  const infillOf = (line: SiteBoundary) => {
+    if (line.infill === 'slats')
+      return fenceMaterial('garden-fence-slats', line.color ?? DEFAULT_SLATS_COLOR, () =>
+        tiled(createFenceSlats(scene), FENCE_SLATS_TILE),
+      );
+    const color = line.color ?? DEFAULT_FENCE_COLOR;
+    return line.infill === 'chain-link'
+      ? fenceMaterial('garden-fence-chain-link', color, () =>
+          tiled(createChainLink(scene), CHAIN_LINK_TILE),
+        )
+      : fenceMaterial('garden-fence-mesh', color, () =>
+          tiled(createFenceMesh(scene), FENCE_MESH_TILE),
+        );
+  };
   const hedge = once(() => {
     // The colour lives in the generated leaves; the factor stays white.
     const m = material('hedge', '#ffffff');
@@ -782,15 +847,14 @@ export function buildExterior(project: HouseProject, level: Level, scene: Scene)
     return false;
   };
   for (const [index, line] of boundaries.entries()) {
-    const infill = () => (line.infill === 'slats' ? fenceSlats() : fenceMesh());
     if (line.kind === 'gate') {
       const [posts] = boundaryMesh(line, site.elevation, scene, postSkipFor(index, line));
       if (posts) {
-        add(posts, fence(), 'boundary').checkCollisions = true;
+        add(posts, postsOf(line), 'boundary').checkCollisions = true;
         boundaryMeshes.push(posts);
       }
       const gate = gateLeaf(line, site.elevation, scene);
-      add(gate.leaf, infill(), 'boundary');
+      add(gate.leaf, infillOf(line), 'boundary');
       gate.pivot.parent = root;
       gate.leaf.parent = gate.pivot;
       // Picked like a door, and solid like one: closed, it bars the path.
@@ -845,10 +909,10 @@ export function buildExterior(project: HouseProject, level: Level, scene: Scene)
     );
     add(
       body,
-      line.kind === 'wall' ? plaster : line.kind === 'hedge' ? hedge() : infill(),
+      line.kind === 'wall' ? plaster : line.kind === 'hedge' ? hedge() : infillOf(line),
       'boundary',
     );
-    if (posts) add(posts, fence(), 'boundary');
+    if (posts) add(posts, postsOf(line), 'boundary');
     for (const mesh of posts ? [body, posts] : [body]) {
       mesh.checkCollisions = true;
       boundaryMeshes.push(mesh);
@@ -974,6 +1038,29 @@ export function buildExterior(project: HouseProject, level: Level, scene: Scene)
   // A one-storey house's dormer stands on this level: its front opens for this level's windows.
   const ownOpenings = exteriorOpenings(level);
   const claddingTops: { a: Point2; b: Point2; top: number }[] = [];
+  const { rims, seams } = roofEdges(
+    site.roofs ?? [],
+    wallSkins(project.levels, level, SKIN_OUTER_FACE),
+  );
+  const overhangs = rims.filter((rim) => rim.extension > 0.001);
+  // The bands stop under the covering as drawn, overhangs included.
+  const covering: SiteRoof[] = [
+    ...(site.roofs ?? []),
+    ...overhangs.map(({ a, b, to, from }, i) => ({
+      id: `overhang-${i}`,
+      vertices: [a, b, to, from],
+      faces: [[0, 1, 2, 3]],
+    })),
+  ];
+
+  // Every trim shares one material, coloured by vertex: one draw per wall, one for the roof.
+  const trimMaterial = once(() => {
+    const m = material('exterior-trim', '#ffffff');
+    m.roughness = 0.55;
+    return m;
+  });
+  const openingColors = { surround: site.surroundColor, shutter: site.shutterColor };
+  const roofTrim = new TrimBuilder();
 
   for (const wall of level.walls.filter((w) => w.exterior)) {
     const length = wallLength(wall),
@@ -1023,14 +1110,44 @@ export function buildExterior(project: HouseProject, level: Level, scene: Scene)
       mesh.metadata.wallId = wall.id;
       facadeMeshes.push(mesh);
     }
+    const trims = new TrimBuilder();
+    const openings = effectiveWall.openings
+      .filter((opening) => opening.kind !== 'passage')
+      .sort((a, b) => a.offset - b.offset);
+    for (const [i, opening] of openings.entries()) {
+      const before = openings[i - 1],
+        after = openings[i + 1];
+      const end = opening.offset + opening.width;
+      const trim: OpeningTrim = {
+        opening,
+        start: opening.offset,
+        end,
+        bottom: opening.sill,
+        top: opening.sill + opening.height,
+        reveal: Math.max(0.01, wall.thickness / 2 - 0.075),
+        room: [
+          before ? (opening.offset - before.offset - before.width) / 2 : opening.offset,
+          after ? (after.offset - end) / 2 : length - end,
+        ],
+        foot: Math.min(site.elevation, floorOffset),
+      };
+      openingTrims(
+        trims,
+        (along, up, out) => {
+          const [x, z] = alongWall(wall, along, sign * (wall.thickness / 2 + out));
+          return [x, up, z];
+        },
+        trim,
+        openingColors,
+      );
+    }
+    const trimMesh = trims.build(`facade-trim:${wall.id}`, scene);
+    if (trimMesh) {
+      add(trimMesh, trimMaterial(), 'facade').metadata.wallId = wall.id;
+      facadeMeshes.push(trimMesh);
+    }
     const eaveHeight = Math.min(...(site.roofs ?? []).flatMap((r) => r.vertices.map((v) => v[1])));
-    const roofHeight = roofOverStrip(
-      site.roofs ?? [],
-      wall,
-      -stretch.start,
-      length + stretch.end,
-      sign,
-    );
+    const roofHeight = roofOverStrip(covering, wall, -stretch.start, length + stretch.end, sign);
     const bandTop = Number.isFinite(roofHeight) ? roofHeight : eaveHeight;
     claddingTops.push({
       a: alongWall(wall, -stretch.start, sign * (wall.thickness / 2 + SKIN_OUTER_FACE)),
@@ -1130,7 +1247,27 @@ export function buildExterior(project: HouseProject, level: Level, scene: Scene)
     const below = project.levels
       .filter((l) => l.elevation < upper.elevation)
       .sort((a, b) => b.elevation - a.elevation)[0];
-    const baseY = below ? below.elevation + below.ceilingHeight : upper.elevation;
+    const porches = below ? overhangCells(upper.outline, below.outline) : [];
+    const slabY = below ? below.elevation + below.ceilingHeight : upper.elevation;
+    // Near the eave, the attic's sloping ceiling can hang below the slab: the porch covers it.
+    const baseY = Math.min(
+      slabY,
+      ...porches.map((cell) => upper.elevation + lowestCeiling(upper, cell) - 0.01),
+    );
+    // The underside over a recessed porch is rendered like the wall above it.
+    for (const [i, cell] of porches.entries())
+      roofMeshes.push(
+        add(
+          faceMesh(
+            `porch-soffit:${upper.id}:${i}`,
+            cell.map(([x, z]) => [x, baseY - level.elevation - 0.004, z]),
+            [0, 1, 2, 3],
+            scene,
+          ),
+          plaster,
+          'roof',
+        ),
+      );
     const upperExterior = upper.walls.filter((w) => w.exterior);
     for (const wall of upperExterior) {
       const length = wallLength(wall);
@@ -1172,7 +1309,7 @@ export function buildExterior(project: HouseProject, level: Level, scene: Scene)
         ...(site.roofs ?? []).flatMap((r) => r.vertices.map((v) => v[1])),
       );
       for (const [gi, [gStart, gEnd]] of gaps.entries()) {
-        const roofHeight = roofOverStrip(site.roofs ?? [], wall, gStart, gEnd, sign);
+        const roofHeight = roofOverStrip(covering, wall, gStart, gEnd, sign);
         const topY = Number.isFinite(roofHeight)
           ? roofHeight
           : Number.isFinite(eaveHeight)
@@ -1417,6 +1554,15 @@ export function buildExterior(project: HouseProject, level: Level, scene: Scene)
         roofWindowPoint(frame, a, u, d),
       );
     }
+    for (const vent of r.vents ?? []) {
+      const { frame } = resolveRoofVent(r.vertices, r.faces, vent);
+      if (frame)
+        roofVentTrims(
+          roofTrim,
+          (a, u, d) => roofWindowPoint(frame, a, u, d),
+          ROOF_VENTS[vent.kind],
+        );
+    }
     for (const [i, face] of r.faces.entries())
       roofMeshes.push(
         add(faceMesh(`roof:${r.id}:${i}`, r.vertices, face, scene, holes.get(i)), roof, 'roof'),
@@ -1455,7 +1601,28 @@ export function buildExterior(project: HouseProject, level: Level, scene: Scene)
       upper.top - upper.bottom,
       (across, up, depth) => upper.point(middle + across, centre + up, depth - 0.03),
     );
+    openingTrims(
+      roofTrim,
+      upper.point,
+      {
+        ...upper,
+        reveal: 0.03,
+        room: [upper.start, wallLength(upper.wall) - upper.end],
+        foot: upper.bottom - (upper.opening.sill ?? 0),
+      },
+      openingColors,
+    );
   }
+  roofTrims(roofTrim, rims, seams, {
+    roofColor: site.roofColor ?? DEFAULT_ROOF_COLOR,
+    gutterColor: site.gutterColor ?? DEFAULT_GUTTER_COLOR,
+    ground: site.elevation,
+  });
+  // The covering runs on past the wall, in its own plane, so the slates line up.
+  for (const [i, { a, b, to, from }] of overhangs.entries())
+    roofMeshes.push(
+      add(faceMesh(`roof-overhang:${i}`, [a, b, to, from], [0, 1, 2, 3], scene), roof, 'roof'),
+    );
   for (const flue of project.flues ?? []) {
     const span = flueRoofSpan(project, flue);
     if (!span) continue;
@@ -1468,13 +1635,22 @@ export function buildExterior(project: HouseProject, level: Level, scene: Scene)
           scene,
         ),
       ),
-      chimneyMaterial(flue.stackColor ?? '#966957'),
+      chimneyMaterial(flue.stackColor ?? DEFAULT_STACK_COLOR),
       'roof',
     );
     stack.position.set(flue.position[0], span.top - height / 2, flue.position[1]);
     roofMeshes.push(stack);
-    result.height = Math.max(result.height, span.top);
+    chimneyTrims(
+      roofTrim,
+      flue.position,
+      span.top,
+      flue.stack,
+      flue.stackColor ?? DEFAULT_STACK_COLOR,
+    );
+    result.height = Math.max(result.height, span.top + CHIMNEY_CAP);
   }
+  const roofTrimMesh = roofTrim.build('roof-trim', scene);
+  if (roofTrimMesh) roofMeshes.push(add(roofTrimMesh, trimMaterial(), 'roof'));
   roofMeshes.forEach((mesh) => mesh.setEnabled(false));
   for (const mesh of meshes) mesh.freezeWorldMatrix();
   for (const gate of gates) gate.leaf.unfreezeWorldMatrix();

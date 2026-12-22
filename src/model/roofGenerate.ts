@@ -12,6 +12,7 @@ import {
   distanceToPolygonBoundary,
   pointInPolygon,
   polygonArea,
+  resolveRoofVent,
   resolveRoofWindow,
   roofCeilingDrop,
   roofUnder,
@@ -856,6 +857,12 @@ export function buildRoof(project: HouseProject, settings: RoofSettings): RoofRe
     const host = roofUnder(roofs, window.center);
     if (host && !resolveRoofWindow(host.vertices, host.faces, window).error)
       host.windows = [...(host.windows ?? []), window];
+    else dropped++;
+  }
+  for (const vent of previous.flatMap((r) => r.vents ?? [])) {
+    const host = roofUnder(roofs, vent.center);
+    if (host && !resolveRoofVent(host.vertices, host.faces, vent).error)
+      host.vents = [...(host.vents ?? []), vent];
     else dropped++;
   }
   const structuralRoofs =

@@ -10,6 +10,7 @@ import type {
   ProjectSiteSchema,
   QuarterTurnSchema,
   RoofDormerSchema,
+  RoofVentSchema,
   RoofWindowSchema,
   RoomBoundarySchema,
   RoomFloorFinishSchema,
@@ -39,6 +40,7 @@ export type RoomBoundary = v.InferOutput<typeof RoomBoundarySchema>;
 export type Level = v.InferOutput<typeof LevelSchema>;
 export type RoofDormer = v.InferOutput<typeof RoofDormerSchema>;
 export type RoofWindow = v.InferOutput<typeof RoofWindowSchema>;
+export type RoofVent = v.InferOutput<typeof RoofVentSchema>;
 export type SiteRoof = v.InferOutput<typeof SiteRoofSchema>;
 export type SiteSurface = v.InferOutput<typeof SiteSurfaceSchema>;
 export type SiteSurfaceKind = SiteSurface['kind'];

@@ -47,6 +47,7 @@ import { bounds, floorElevationAt, groundElevationAt, pointInPolygon } from '../
 import { buildHouse, type HouseScene } from './buildHouse';
 import { createMaterials, type Materials } from './materials';
 import { buildExterior, type ExteriorScene } from './buildExterior';
+import { mergeStillExterior } from './exteriorDetails';
 import {
   applyLookSensitivity,
   walkFov,
@@ -622,6 +623,7 @@ export class HouseViewer {
       candidate.elevation < low.elevation ? candidate : low,
     );
     this.exterior = buildExterior(project, ground, scene);
+    mergeStillExterior(this.exterior);
     const exteriorAt = performance.now();
     this.sky = createSkyLayer(scene);
     const lowestGroundFloor =
@@ -653,6 +655,8 @@ export class HouseViewer {
       ]);
       for (const mesh of this.exterior.meshes) {
         mesh.receiveShadows = true;
+        // Gutters are thinner than a shadow texel and would scallop the covering's clean edge.
+        if (mesh.name === 'roof-trim') continue;
         if (this.exterior.roofMeshes.includes(mesh) || this.exterior.boundaryMeshes.includes(mesh))
           shadow.addShadowCaster(mesh);
       }
@@ -1743,7 +1747,11 @@ export class HouseViewer {
       this.requestRender(),
     );
     this.applyArchitecturalGrading();
-    if (this.exterior) this.viewEffects.setExteriorMaterials(this.exterior.materials);
+    if (this.exterior)
+      this.viewEffects.setExteriorMaterials([
+        ...this.exterior.materials,
+        ...(this.materials?.outdoor ?? []),
+      ]);
     this.viewEffects.updateEnvironment(
       this.mode,
       this.lighting.sun.direction,

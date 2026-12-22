@@ -97,6 +97,26 @@ test('surfaces are typed, a terrace gets a height, and each edit stays valid', (
   assert.equal(project.site!.surfaces, undefined);
 });
 
+test('a fence keeps its colour between kinds that have one, and exterior options can be cleared', () => {
+  const line: Point2[] = [
+    [-4.9, -4.9],
+    [14.9, -4.9],
+  ];
+  let project = addBoundary(plotted(), 'fence-chain-link', line, 'cloture');
+  project = updateBoundary(project, 'cloture', { color: '#2f4a34' });
+  project = updateBoundary(project, 'cloture', { type: 'gate-slats' });
+  assert.equal(project.site!.boundaries![0].color, '#2f4a34');
+  validateProject(project);
+  project = updateBoundary(project, 'cloture', { type: 'hedge' });
+  assert.equal(project.site!.boundaries![0].color, undefined);
+  assert.throws(() => updateBoundary(project, 'cloture', { color: '#2f4a34' }), /couleur/);
+  project = updatePlot(project, { gutterColor: '#d2c4a4', shutterColor: '#ffffff' });
+  validateProject(project);
+  assert.equal(updatePlot(project, { shutterColor: '' }).site!.shutterColor, undefined);
+  project.site!.boundaries![0].color = '#2f4a34';
+  assert.throws(() => validateProject(project), /couleur/);
+});
+
 test('limits carry their type, height and thickness; a gate has two posts', () => {
   const line: Point2[] = [
     [-4.9, -4.9],

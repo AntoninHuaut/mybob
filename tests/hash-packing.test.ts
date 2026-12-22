@@ -829,6 +829,34 @@ test('#259: terraces, lawn, garden walls, fences and hedges survive a share link
   assert.equal(decoded.document.site!.boundaries![1].thickness, undefined);
 });
 
+test('exterior colours travel in the link, and a plan without them keeps its bytes', () => {
+  const project = readPlan('public/projects/studio-demo.json');
+  const plain = packShareDocument(project);
+  Object.assign(project.site!, {
+    gutterColor: '#d2c4a4',
+    surroundColor: '#eae2d0',
+    shutterColor: '#ffffff',
+  });
+  const fence = project.site!.boundaries!.findIndex((line) => line.kind === 'fence');
+  Object.assign(project.site!.boundaries![fence], { infill: 'chain-link', color: '#2f4a34' });
+  const [roof] = project.site!.roofs!;
+  const face = roof.faces[0].map((index) => roof.vertices[index]);
+  const middle = [0, 2].map((axis) => face.reduce((sum, p) => sum + p[axis], 0) / face.length);
+  roof.vents = [{ id: 'vmc', kind: 'outlet', center: middle as [number, number] }];
+  const linked = validateProject(unpackShareDocument(packShareDocument(project)));
+  const [vent] = linked.site!.roofs![0].vents!;
+  assert.equal(vent.kind, 'outlet');
+  assert.ok(Math.hypot(vent.center[0] - middle[0], vent.center[1] - middle[1]) < 0.002);
+  assert.equal(linked.site!.gutterColor, '#d2c4a4');
+  assert.equal(linked.site!.surroundColor, '#eae2d0');
+  assert.equal(linked.site!.shutterColor, '#ffffff');
+  assert.equal(linked.site!.boundaries![fence].infill, 'chain-link');
+  assert.equal(linked.site!.boundaries![fence].color, '#2f4a34');
+  assert.equal(linked.flues![0].stackColor, project.flues![0].stackColor);
+  assert.equal(unpackShareDocument(plain).site!.gutterColor, undefined);
+  assert.ok(plain.length < packShareDocument(project).length);
+});
+
 test('room boundaries travel in the link', () => {
   const project = readPlan('public/projects/studio-demo.json');
   const [x, z] = project.levels[0].rooms[0].label!;

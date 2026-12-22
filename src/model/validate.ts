@@ -7,10 +7,12 @@ import {
   PointSchema,
   ProjectSiteShapeSchema,
   RoofDormerSchema,
+  RoofVentSchema,
   RoofWindowSchema,
   RoomBoundarySchema,
   RoomShapeSchema,
   WallTilesSchema,
+  SITE_COLORS,
   SiteBoundarySchema,
   SiteRoofShapeSchema,
   SiteSurfaceSchema,
@@ -42,6 +44,7 @@ import {
   polygonInsidePolygon,
   polygonOverlapArea,
   resolveRoofDormer,
+  resolveRoofVent,
   resolveRoofWindow,
   wallLength,
 } from './geometry';
@@ -542,7 +545,7 @@ export function validateProject(
       !matches(v.pick(ProjectSiteShapeSchema, ['elevation', 'notes', 'declaredArea']), site)
     )
       fail('Le terrain doit contenir un contour simple, une altitude et des notes valides.');
-    if (!matches(v.pick(ProjectSiteShapeSchema, ['facadeColor', 'roofColor']), site))
+    if (!matches(v.pick(ProjectSiteShapeSchema, SITE_COLORS), site))
       fail('Les couleurs extérieures doivent respecter le format #rrggbb.');
     if (!polygonInsidePolygon(p.levels[0].outline, site.boundary))
       fail('La maison doit rester à l’intérieur de la parcelle.');
@@ -596,6 +599,12 @@ export function validateProject(
           fail(
             `Seuls une clôture ou un portillon ont un remplissage, grillage ou lames : ${line.id}`,
           );
+        if (
+          line.color !== undefined &&
+          (!matches(SiteBoundarySchema.entries.color, line.color) ||
+            (line.kind !== 'fence' && line.kind !== 'gate'))
+        )
+          fail(`Seuls une clôture ou un portillon ont une couleur, au format #rrggbb : ${line.id}`);
       }
     }
     if (site.roofs !== undefined) {
@@ -636,6 +645,18 @@ export function validateProject(
             // with the same function as the renderer: a single rule.
             const resolved = resolveRoofWindow(roof.vertices, roof.faces, window);
             if (resolved.error) fail(resolved.error);
+          }
+        }
+        if (roof.vents !== undefined) {
+          if (!Array.isArray(roof.vents) || roof.vents.length > 60)
+            fail(`Sorties de toit invalides : ${roof.id}`);
+          for (const vent of roof.vents) {
+            if (!record(vent)) fail('Une sortie de toit doit être un objet.');
+            id(vent.id);
+            if (!matches(v.pick(RoofVentSchema, ['kind', 'center']), vent))
+              fail(`Sortie de toit invalide : ${vent.id}`);
+            if (resolveRoofVent(roof.vertices, roof.faces, vent).error)
+              fail(`La sortie de toit ${vent.id} doit rester sur un seul pan.`);
           }
         }
       }

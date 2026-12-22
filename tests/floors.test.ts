@@ -36,6 +36,7 @@ function garageScene(elevation = 0, floorOffset = -0.12) {
     frame: material,
     glass: material,
     metal: material,
+    outdoorJoinery: () => material,
     slab: material,
     glow: material,
     selection: material,
@@ -117,6 +118,7 @@ test('a room with its own floor finish gets its own floor, cut out of the house 
         (name) => [name, plain],
       ),
     ),
+    outdoorJoinery: () => plain,
     floor: (finish: unknown) => {
       assert.deepEqual(finish, bathroom.floorFinish);
       return tiled;
@@ -194,6 +196,7 @@ test('a finished room’s floor runs under its doorways to the wall axis', () =>
       ),
     ),
     floor: () => plain,
+    outdoorJoinery: () => plain,
   } as unknown as Materials;
   buildHouse(level, scene, materials);
   scene.meshes.forEach((mesh) => mesh.computeWorldMatrix(true));
@@ -608,6 +611,7 @@ test('finished room floors and slab edges never overlap finished-floor at Y=0 in
     glass: mat,
     frosted: mat,
     metal: mat,
+    outdoorJoinery: () => mat,
     slab: mat,
     glow: mat,
     selection: mat,
