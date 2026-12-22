@@ -1,6 +1,12 @@
 import * as v from 'valibot';
 import { pointInPolygon, wallLength } from './geometry';
-import { hasGlass, OPENING_CATALOGUE, retypeOpening, type OpeningType } from './openingCatalogue';
+import {
+  hasGlass,
+  OPENING_CATALOGUE,
+  retypeOpening,
+  isWindowOrBay,
+  type OpeningType,
+} from './openingCatalogue';
 import { editOpening, type OpeningMeasurements } from './openingEdit';
 import { deriveRooms, exteriorOutline } from './roomDerivation';
 import { checkJunctionOpening } from './roomPartition';
@@ -569,14 +575,15 @@ export function updateOpening(
   };
 }
 
-/** `null` gives back the house joinery colour, or a plain leaf; `false` clears the panes. */
+/** `null` gives back the house joinery colour, or a plain leaf; `false` clears panes, or brings the shutter back. */
 export interface OpeningFinish {
   color?: string | null;
   leafDesign?: Opening['leafDesign'] | null;
   frosted?: boolean;
+  noShutter?: boolean;
 }
 
-/** An opening's own joinery colour and leaf design, checked as on import. */
+/** An opening's own joinery colour, leaf design, panes and shutter, checked as on import. */
 export function setOpeningFinish(
   level: Level,
   wallId: string,
@@ -591,6 +598,8 @@ export function setOpeningFinish(
   if (change.leafDesign && (source.kind !== 'door' || source.glazed))
     throw new Error('Seule une porte pleine peut avoir un modèle de vantail.');
   if (change.frosted && !hasGlass(source)) throw new Error('Seul un vitrage peut être dépoli.');
+  if (change.noShutter && !isWindowOrBay(source))
+    throw new Error('Seule une fenêtre ou une baie peut se passer de volet roulant.');
   const opening: Opening = { ...source };
   if (change.color === null) delete opening.color;
   else if (change.color !== undefined) opening.color = change.color;
@@ -598,6 +607,8 @@ export function setOpeningFinish(
   else if (change.leafDesign !== undefined) opening.leafDesign = change.leafDesign;
   if (change.frosted) opening.frosted = true;
   else if (change.frosted === false) delete opening.frosted;
+  if (change.noShutter) opening.noShutter = true;
+  else if (change.noShutter === false) delete opening.noShutter;
   return {
     ...level,
     walls: level.walls.map((w) =>

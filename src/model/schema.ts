@@ -62,6 +62,8 @@ export const OpeningSchema = v.object({
   leafDesign: v.optional(v.picklist(LEAF_DESIGNS)),
   /** Sandblasted panes: light passes, shapes do not. Only on an opening with glass. */
   frosted: v.optional(v.literal(true)),
+  /** A window or bay left out of the house's roller shutters (`site.shutterColor`). */
+  noShutter: v.optional(v.literal(true)),
 });
 export const WallShapeSchema = v.object({
   id: text,
