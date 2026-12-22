@@ -36,6 +36,7 @@ import { app, READ_ONLY_TOAST } from './state';
 import { setMode, setSidebar, syncDisplayControls } from './viewChrome';
 import { loadLevel } from './projectView';
 import { scheduleLinkHashUpdate } from './shareLinkSync';
+import { forgetPlanHistory } from './planHistory';
 import { planSelectionKey } from './planSelection';
 
 /*
@@ -289,19 +290,12 @@ function openMoveToRoom(id: string) {
       el('#move-room-status').textContent = result.reason;
       return;
     }
-    try {
-      app.layoutSession.save(app.current.id, destLevel.id, result.targetItems, destSections);
-      const destKey = sessionKey(
-        app.current.id,
-        app.layoutSession.active(app.current.id).id,
-        destLevel.id,
-      );
-      sessions.drop(destKey);
-    } catch (error) {
-      el('#move-room-status').textContent = userMessage(error, 'Sauvegarde indisponible.');
-      return;
-    }
-    if (!commitFurniture(result.sourceItems)) return;
+    const landed = new Set(destItems.map((candidate) => candidate.id));
+    const transfer = {
+      levelId: destLevel.id,
+      items: result.targetItems.filter((candidate) => !landed.has(candidate.id)),
+    };
+    if (!report(session.commit(result.sourceItems, undefined, transfer))) return;
     const room = destLevel.rooms.find((candidate) => candidate.id === targetRoomId);
     closeDialog();
     loadLevel(destLevel.id);
@@ -599,6 +593,7 @@ function changeVariant(action: () => void, remount: boolean) {
 
 export function clearProjectHistories(projectId: string) {
   sessions.forgetProject(projectId);
+  forgetPlanHistory(projectId);
 }
 
 /** The floating bar over the selected piece, and the guard against closing with unsaved work. */

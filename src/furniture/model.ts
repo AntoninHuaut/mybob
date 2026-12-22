@@ -537,9 +537,19 @@ export function footprintParts(item: FurnitureItem): Point2[][] {
   return CATEGORY_MODELS[item.kind].footprintParts?.(item) ?? [footprint(item)];
 }
 
+/** Pieces a step moved to another level, as they landed there. */
+export interface LevelTransfer {
+  levelId: string;
+  items: FurnitureItem[];
+}
+/** The other level's half of a move: its pieces arrive there, or leave it when undone. */
+export type TransferSave = LevelTransfer & { undone: boolean };
+
 interface FurnitureSnapshot {
   items: FurnitureItem[];
   sections: FurnitureSection[];
+  /** Set when the step leading here moved pieces to another level. */
+  transfer?: LevelTransfer;
 }
 
 export class FurnitureHistory {
@@ -565,11 +575,22 @@ export class FurnitureHistory {
   get canRedo() {
     return this.future.length > 0;
   }
-  commit(items: FurnitureItem[], sections: FurnitureSection[] = this.current.sections) {
+  get undoTransfer() {
+    return structuredClone(this.current.transfer);
+  }
+  get redoTransfer() {
+    return structuredClone(this.future.at(-1)?.transfer);
+  }
+  commit(
+    items: FurnitureItem[],
+    sections: FurnitureSection[] = this.current.sections,
+    transfer?: LevelTransfer,
+  ) {
     const validSections = validateSectionList(sections);
     const next: FurnitureSnapshot = {
       items: validateFurnitureList(items, validSections),
       sections: validSections,
+      ...(transfer ? { transfer: structuredClone(transfer) } : {}),
     };
     if (JSON.stringify(next) === JSON.stringify(this.current)) return;
     this.past.push(this.current);

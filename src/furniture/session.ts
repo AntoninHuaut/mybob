@@ -15,6 +15,8 @@ import {
   validateSectionList,
   type FurnitureItem,
   type FurnitureSection,
+  type LevelTransfer,
+  type TransferSave,
 } from './model';
 import { findFurniturePlacement, getBuildingPlacementIssues } from './placement';
 import { STALE_MESSAGE } from './variants';
@@ -29,7 +31,8 @@ export interface Layout {
 export type SaveOutcome = 'ok' | 'stale' | 'readOnly';
 /** Where a session writes its layout; a refusal leaves the session untouched. */
 export interface LayoutStore {
-  save(layout: Layout): SaveOutcome;
+  /** Saves the level, and with it the other level of a move, as one write. */
+  save(layout: Layout, transfer?: TransferSave): SaveOutcome;
 }
 /** Thrown by a store whose medium failed: the layout is kept in memory, the user is told. */
 export class LayoutSaveWarning extends Error {}
@@ -49,8 +52,10 @@ export class MemoryLayoutStore implements LayoutStore {
   saved: Layout[] = [];
   outcome: SaveOutcome = 'ok';
   failure?: string;
-  save(layout: Layout): SaveOutcome {
+  transfers: (TransferSave | undefined)[] = [];
+  save(layout: Layout, transfer?: TransferSave): SaveOutcome {
     if (this.outcome !== 'ok') return this.outcome;
+    this.transfers.push(structuredClone(transfer));
     this.saved.push(structuredClone(layout));
     if (this.failure) throw new LayoutSaveWarning(this.failure);
     return 'ok';
@@ -109,9 +114,9 @@ export class FurnitureSession {
   }
 
   /** Saves `layout`; a failing medium is a warning, a stale or read-only project a refusal. */
-  private save(layout: Layout): Refusal | { warning?: string } {
+  private save(layout: Layout, transfer?: TransferSave): Refusal | { warning?: string } {
     try {
-      const outcome = this.store.save(layout);
+      const outcome = this.store.save(layout, transfer);
       if (outcome === 'stale') return refuse('stale', STALE_MESSAGE);
       if (outcome === 'readOnly') return refuse('readOnly', READ_ONLY_MESSAGE);
       return {};
@@ -121,8 +126,15 @@ export class FurnitureSession {
     }
   }
 
-  /** Applies a new arrangement after the building and storage have agreed to it. */
-  commit(items: FurnitureItem[], sections: FurnitureSection[] = this.history.sections): Result {
+  /**
+   * Applies a new arrangement after the building and storage have agreed to it. With a
+   * `transfer`, the pieces it takes to another level are saved, undone and redone with it.
+   */
+  commit(
+    items: FurnitureItem[],
+    sections: FurnitureSection[] = this.history.sections,
+    transfer?: LevelTransfer,
+  ): Result {
     let next: Layout;
     try {
       const validSections = validateSectionList(sections);
@@ -143,9 +155,9 @@ export class FurnitureSession {
       const issue = getBuildingPlacementIssues(item, this.level())[0];
       if (issue) return refuse('invalid', `Placement impossible : ${issue.message}`);
     }
-    const saved = this.save(next);
+    const saved = this.save(next, transfer && { ...transfer, undone: false });
     if ('ok' in saved) return saved;
-    this.history.commit(next.items, next.sections);
+    this.history.commit(next.items, next.sections, transfer);
     this.notify();
     return { ok: true, ...saved };
   }
@@ -294,9 +306,13 @@ export class FurnitureSession {
   }
   /** Steps through history, and steps back when storage refuses the restored layout. */
   private step(direction: 'undo' | 'redo'): Result {
+    const transfer = direction === 'undo' ? this.history.undoTransfer : this.history.redoTransfer;
     if (!(direction === 'undo' ? this.history.undo() : this.history.redo()))
       return refuse('invalid', direction === 'undo' ? 'Rien à annuler.' : 'Rien à rétablir.');
-    const saved = this.save({ items: this.history.items, sections: this.history.sections });
+    const saved = this.save(
+      { items: this.history.items, sections: this.history.sections },
+      transfer && { ...transfer, undone: direction === 'undo' },
+    );
     if ('ok' in saved) {
       if (direction === 'undo') this.history.redo();
       else this.history.undo();
@@ -324,9 +340,6 @@ export class FurnitureSessions {
     if (!session.holds(layout)) session.reset(layout);
     if (key !== undefined) this.byKey.set(key, session);
     return session;
-  }
-  drop(key: string) {
-    this.byKey.delete(key);
   }
   forgetProject(projectId: string) {
     for (const key of this.byKey.keys())

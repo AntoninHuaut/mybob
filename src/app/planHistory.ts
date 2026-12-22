@@ -5,14 +5,48 @@ import {
   stepPlanHistory,
   type PlanHistory,
 } from '../model/planHistory';
+import { userMessage } from '../errorMessage';
+import type { RemovedLevels } from '../furniture/variants';
+import type { PaintOverrides } from '../model/paint';
 import type { HouseProject } from '../model/types';
+import { toast } from './dom';
 import { savePlanProject } from './projectLibrary';
-import { prunePaintForProject } from './roomPaint';
+import { prunePaintForProject, restorePaintForProject } from './roomPaint';
+import { app } from './state';
 
 // One history per Project id, so renaming a project keeps it.
 const histories = new Map<string, PlanHistory>();
 // Saving reloads the view before the history entry exists: the edit bar refreshes afterwards.
 let changed = () => {};
+
+/** What the plan does not carry and a step away from it dropped, given back on returning to it. */
+interface Kept {
+  layouts?: RemovedLevels;
+  paint: PaintOverrides;
+}
+const kept = new WeakMap<HouseProject, Kept>();
+
+/** Drops the furniture and paint of what `after` no longer has, keeping them for `before`. */
+function leave(before: HouseProject, after: HouseProject) {
+  const removed = before.levels
+    .map((level) => level.id)
+    .filter((id) => !after.levels.some((level) => level.id === id));
+  const { layoutSession } = app;
+  let layouts: RemovedLevels | undefined;
+  try {
+    if (removed.length) {
+      layouts = layoutSession.captureLevels(before.id, removed);
+      layoutSession.removeLevels(before.id, removed);
+    }
+  } catch (error) {
+    toast(userMessage(error, 'Aménagement non sauvegardé.'));
+  }
+  kept.set(before, { layouts, paint: prunePaintForProject(after) });
+}
+
+export function forgetPlanHistory(projectId: string) {
+  histories.delete(projectId);
+}
 
 export function watchPlanHistory(listener: () => void) {
   changed = listener;
@@ -26,7 +60,7 @@ export function planHistory(project: HouseProject): PlanHistory {
 export function applyPlanEdit(current: HouseProject, edited: HouseProject, levelId?: string) {
   const next = commitPlanEdit(current, edited);
   savePlanProject(current, next, levelId);
-  prunePaintForProject(next);
+  leave(current, next);
   histories.set(current.id, recordPlanEdit(planHistory(current), current));
   changed();
 }
@@ -34,7 +68,18 @@ export function applyPlanEdit(current: HouseProject, edited: HouseProject, level
 export function restorePlanEdit(current: HouseProject, direction: keyof PlanHistory) {
   const step = stepPlanHistory(planHistory(current), direction, current);
   if (!step) return;
-  savePlanProject(current, step.target);
+  const back = kept.get(step.target);
+  // Before the view loads the target: it is drawn painted.
+  if (back) restorePaintForProject(current, back.paint);
+  // Renaming is not a plan edit: the plan goes back, not the name.
+  const target = { ...step.target, name: current.name };
+  savePlanProject(current, target);
+  leave(current, target);
+  try {
+    if (back?.layouts) app.layoutSession.restoreLevels(current.id, back.layouts);
+  } catch (error) {
+    toast(userMessage(error, 'Aménagement non sauvegardé.'));
+  }
   histories.set(current.id, step.history);
   changed();
 }

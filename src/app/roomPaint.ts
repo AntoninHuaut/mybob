@@ -6,6 +6,7 @@ import {
   PAINT_PALETTE,
   parsePaintOverrides,
   prunePaintOverrides,
+  restorePaintOverrides,
   wallFacePaint,
   withPaint,
   type PaintOverrides,
@@ -38,18 +39,26 @@ export function paintedProject(project: HouseProject): HouseProject {
   return withPaint(project, readPaint(project.id));
 }
 
-/** Removes stale local paint entries after a plan edit deletes rooms or walls. */
-export function prunePaintForProject(project: HouseProject) {
-  const raw = localStorage.getItem(paintStorageKey(project.id));
-  if (!raw) return;
-  const pruned = prunePaintOverrides(project, readPaint(project.id));
+function writePaint(projectId: string, overrides: PaintOverrides) {
   try {
-    if (Object.keys(pruned).length)
-      localStorage.setItem(paintStorageKey(project.id), JSON.stringify(pruned));
-    else localStorage.removeItem(paintStorageKey(project.id));
+    if (Object.keys(overrides).length)
+      localStorage.setItem(paintStorageKey(projectId), JSON.stringify(overrides));
+    else localStorage.removeItem(paintStorageKey(projectId));
   } catch {
     /* Non-fatal: withPaint also ignores missing wall IDs. */
   }
+}
+
+/** Removes stale local paint after a plan edit deletes rooms or walls; returns the choices before. */
+export function prunePaintForProject(project: HouseProject): PaintOverrides {
+  const before = readPaint(project.id);
+  if (Object.keys(before).length) writePaint(project.id, prunePaintOverrides(project, before));
+  return before;
+}
+
+/** Before a plan step from `left` brings rooms or walls back: their paint returns with them. */
+export function restorePaintForProject(left: HouseProject, kept: PaintOverrides) {
+  writePaint(left.id, restorePaintOverrides(left, kept, readPaint(left.id)));
 }
 
 /**

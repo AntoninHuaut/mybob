@@ -100,6 +100,37 @@ export function prunePaintOverrides(
 }
 
 /**
+ * The choices of `kept` that could not exist in `without`, the plan being left (its rooms or
+ * walls were gone), added back to the current ones.
+ */
+export function restorePaintOverrides(
+  without: HouseProject,
+  kept: PaintOverrides,
+  current: PaintOverrides,
+): PaintOverrides {
+  const result = structuredClone(current);
+  for (const [levelId, choices] of Object.entries(kept)) {
+    const level = without.levels.find((candidate) => candidate.id === levelId);
+    const walls = new Set(level?.walls.map((wall) => wall.id));
+    for (const [roomId, choice] of Object.entries(choices)) {
+      const rooms = (result[levelId] ??= {});
+      if (!level?.rooms.some((room) => room.id === roomId)) rooms[roomId] = choice;
+      else if (typeof choice === 'object' && choice !== null) {
+        const faces = choice.faces.filter((face) => !walls.has(face.wallId));
+        if (!faces.length) continue;
+        const now = rooms[roomId];
+        rooms[roomId] =
+          typeof now === 'object' && now !== null
+            ? { ...now, faces: [...now.faces, ...faces] }
+            : { ...(now === undefined ? {} : { color: now }), faces };
+      }
+    }
+    if (!Object.keys(result[levelId] ?? {}).length) delete result[levelId];
+  }
+  return result;
+}
+
+/**
  * The project as painted here: each room's `wallColor` after the local choices. Levels and
  * rooms are always fresh objects, so painting the result never reaches the stored project.
  */

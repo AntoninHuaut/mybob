@@ -39,7 +39,7 @@ import {
   type PlanSelection,
 } from '../model/planEdit';
 import { levelAbove, levelBelow } from '../model/stairs';
-import type { Level, Opening, Point2, Wall } from '../model/types';
+import type { HouseProject, Level, Opening, Point2, Wall } from '../model/types';
 import { GRID_STEPS_PER_METRE, removeRoomBoundary, snapDraftPoint } from '../model/wallDraft';
 import type { PlanPointerKind } from '../scene/viewer';
 import { centimetresLabel, escapeHtml } from '../ui/format';
@@ -333,11 +333,9 @@ export function wirePlanSelection() {
         return;
       }
       const fluesCount = (project.flues ?? []).filter((f) => f.levelId === doomed.id).length;
-      const stairsCount =
-        (doomed.stairs?.length ?? 0) +
-        project.levels
-          .filter((l) => l.id !== doomed.id)
-          .reduce((n, l) => n + (l.stairs?.length ?? 0), 0);
+      const flights = (house: HouseProject) =>
+        house.levels.reduce((n, l) => n + (l.stairs?.length ?? 0), 0);
+      const stairsCount = flights(project) - flights(deleteLevel(project, doomed.id));
       const extra = [
         fluesCount ? `${fluesCount} conduit${fluesCount > 1 ? 's' : ''}` : '',
         stairsCount ? 'les escaliers reliés à ce niveau' : '',
@@ -353,9 +351,13 @@ export function wirePlanSelection() {
         closeDialog();
         const current = editableProject();
         if (!current) return;
-        const next = deleteLevel(current, doomed.id);
-        applyPlanEdit(current, next, next.levels[0].id);
-        planNotice('Niveau supprimé. Annuler le rétablit.');
+        try {
+          const next = deleteLevel(current, doomed.id);
+          applyPlanEdit(current, next, next.levels[0].id);
+          planNotice('Niveau supprimé. Annuler le rétablit.');
+        } catch (error) {
+          planNotice(userMessage(error, 'Suppression impossible.'), 'error');
+        }
       });
     },
     onStair: (id, change) =>
