@@ -1671,6 +1671,15 @@ export class HouseViewer {
     };
   }
 
+  /**
+   * Links the dimension lines' shader: hidden on screen, they are first drawn by the capture,
+   * which skips a mesh whose shader is still compiling in the background.
+   */
+  async prepareCapture(dimensions: boolean): Promise<void> {
+    if (!dimensions || this.mode === 'walk') return;
+    await Promise.all(this.dimensions.map((mesh) => mesh.material?.forceCompilationAsync(mesh)));
+  }
+
   /** Copy WebGL synchronously before the browser discards its drawing buffer. */
   captureCanvas(dimensions = false, background = true, levelPhoto = false): HTMLCanvasElement {
     if (levelPhoto && this.mode === 'walk' && !this.immersive)
