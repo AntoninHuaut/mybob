@@ -6,6 +6,7 @@ import {
   polygonArea,
   polygonInsidePolygon,
 } from './geometry';
+import { SITE_COLORS, type FENCE_INFILLS } from './schema';
 import type {
   HouseProject,
   Point2,
@@ -17,8 +18,16 @@ import type {
 } from './types';
 import { simplePolygon } from './validate';
 
+type FenceInfill = (typeof FENCE_INFILLS)[number];
+
 export const DEFAULT_FACADE_COLOR = '#d6c5a3';
 export const DEFAULT_ROOF_COLOR = '#41484b';
+export const DEFAULT_GUTTER_COLOR = '#a3a7a6';
+/** First colour of the options a house starts without. */
+export const DEFAULT_SURROUND_COLOR = '#eae2d0';
+export const DEFAULT_SHUTTER_COLOR = '#f3f2ec';
+export const DEFAULT_FENCE_COLOR = '#4b514c';
+export const DEFAULT_SLATS_COLOR = '#6b7072';
 
 export const SURFACE_KINDS: Record<SiteSurfaceKind, string> = {
   gravel: 'Gravier',
@@ -30,21 +39,41 @@ export const SURFACE_KINDS: Record<SiteSurfaceKind, string> = {
 export const TERRACE_HEIGHT = 0.15;
 
 /** « Limites » types: a boundary kind, with a fence's or a gate's infill. */
-export type BoundaryType = 'hedge' | 'fence' | 'fence-slats' | 'wall' | 'gate' | 'gate-slats';
+export type BoundaryType =
+  | 'hedge'
+  | 'fence'
+  | 'fence-chain-link'
+  | 'fence-slats'
+  | 'wall'
+  | 'gate'
+  | 'gate-chain-link'
+  | 'gate-slats';
 export const BOUNDARY_TYPES: Record<
   BoundaryType,
-  { label: string; kind: SiteBoundaryKind; infill?: 'slats'; height: number }
+  { label: string; kind: SiteBoundaryKind; infill?: FenceInfill; height: number }
 > = {
   hedge: { label: 'Haie', kind: 'hedge', height: 1.6 },
   fence: { label: 'Clôture grillage', kind: 'fence', height: 1.5 },
+  'fence-chain-link': {
+    label: 'Clôture grillage souple',
+    kind: 'fence',
+    infill: 'chain-link',
+    height: 1.5,
+  },
   'fence-slats': { label: 'Clôture à lames', kind: 'fence', infill: 'slats', height: 1.5 },
   wall: { label: 'Mur', kind: 'wall', height: 1.8 },
   gate: { label: 'Portail', kind: 'gate', height: 1.5 },
+  'gate-chain-link': {
+    label: 'Portail grillage souple',
+    kind: 'gate',
+    infill: 'chain-link',
+    height: 1.5,
+  },
   'gate-slats': { label: 'Portail à lames', kind: 'gate', infill: 'slats', height: 1.5 },
 };
 export const boundaryType = (line: SiteBoundary): BoundaryType =>
-  line.infill === 'slats' && (line.kind === 'fence' || line.kind === 'gate')
-    ? `${line.kind}-slats`
+  line.infill && line.infill !== 'mesh' && (line.kind === 'fence' || line.kind === 'gate')
+    ? `${line.kind}-${line.infill}`
     : line.kind;
 
 export type SiteSelection =
@@ -88,6 +117,10 @@ export interface PlotChange {
   depth?: number;
   facadeColor?: string;
   roofColor?: string;
+  gutterColor?: string;
+  /** Empty means no surrounds, or no shutters. */
+  surroundColor?: string;
+  shutterColor?: string;
   /** Area stated by the deed or the plans, in m²; null clears it. */
   declaredArea?: number | null;
 }
@@ -107,7 +140,7 @@ export function updatePlot(project: HouseProject, change: PlotChange): HouseProj
       throw new Error('La surface déclarée doit être positive.');
     next.declaredArea = change.declaredArea;
   }
-  for (const key of ['facadeColor', 'roofColor'] as const) {
+  for (const key of SITE_COLORS) {
     const value = change[key];
     if (value === undefined) continue;
     if (value === '') delete next[key];
@@ -213,8 +246,9 @@ function checkLine(line: SiteBoundary) {
 
 function typed(line: SiteBoundary, type: BoundaryType): SiteBoundary {
   const { kind, infill } = BOUNDARY_TYPES[type];
-  const { infill: _, ...rest } = line;
-  return { ...rest, kind, ...(infill ? { infill } : {}) };
+  const { infill: _, color, ...rest } = line;
+  const coloured = color !== undefined && (kind === 'fence' || kind === 'gate');
+  return { ...rest, kind, ...(infill ? { infill } : {}), ...(coloured ? { color } : {}) };
 }
 
 /** « Limites »: a hedge, fence, wall or gate along an open line, at its usual height. */
@@ -235,6 +269,8 @@ export interface BoundaryChange {
   height?: number;
   /** `null` goes back to the kind's usual thickness. */
   thickness?: number | null;
+  /** Fence or gate only. */
+  color?: string;
   width?: number;
   depth?: number;
   points?: Point2[];
@@ -247,6 +283,12 @@ export function updateBoundary(project: HouseProject, id: string, change: Bounda
   let next: SiteBoundary = change.type ? typed(source, change.type) : { ...source };
   if (next.kind === 'gate' && next.points.length > 2) next.points = next.points.slice(0, 2);
   if (change.height !== undefined) next.height = change.height;
+  if (change.color !== undefined) {
+    if (!/^#[0-9a-fA-F]{6}$/.test(change.color)) throw new Error('Couleur invalide.');
+    if (next.kind !== 'fence' && next.kind !== 'gate')
+      throw new Error('Seuls une clôture ou un portail ont une couleur.');
+    next.color = change.color;
+  }
   if (change.points) next.points = change.points;
   next.points = resize(next.points, change.width, change.depth);
   if (change.thickness === null) {
@@ -265,6 +307,10 @@ export function deleteBoundary(project: HouseProject, id: string): HouseProject 
     (site(project).boundaries ?? []).filter((l) => l.id !== id),
   );
 }
+
+/** The colour a fence or a gate is drawn in when the plan names none. */
+export const boundaryColor = (line: SiteBoundary) =>
+  line.color ?? (line.infill === 'slats' ? DEFAULT_SLATS_COLOR : DEFAULT_FENCE_COLOR);
 
 export const boundaryThickness = (line: SiteBoundary) =>
   line.thickness ?? BOUNDARY_THICKNESS[line.kind];

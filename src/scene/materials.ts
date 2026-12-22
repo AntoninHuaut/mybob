@@ -80,6 +80,20 @@ export function createMaterials(scene: Scene, finishes: HouseProject['finishes']
     }
     return material;
   };
+  // An exterior leaf faces the sky: the room's reflections drew its windows on the garage door.
+  const outdoor: PBRMaterial[] = [];
+  const outdoorJoinery = (color?: string) => {
+    const name = `joinery-outdoor:${color ?? ''}`;
+    let material = joineries.get(name);
+    if (!material) {
+      material = frame.clone(name);
+      if (color) material.albedoColor = linearHex(color);
+      material.roughness = 0.5;
+      joineries.set(name, material);
+      outdoor.push(material);
+    }
+    return material;
+  };
   // Sandblasted glass: light passes, shapes do not.
   const frosted = new PBRMaterial('frosted-glass', scene);
   frosted.albedoColor = linearHex('#e9eeeb');
@@ -158,6 +172,9 @@ export function createMaterials(scene: Scene, finishes: HouseProject['finishes']
     concrete,
     frame,
     joinery,
+    /** Solid exterior leaves, and the list of them: they reflect the sky in every view. */
+    outdoorJoinery,
+    outdoor,
     frosted,
     glass,
     metal,

@@ -368,6 +368,7 @@ function scene(level: Level, project?: HouseProject) {
       ),
     ),
     paint: () => material,
+    outdoorJoinery: () => material,
   } as unknown as Materials;
   const house = buildHouse(level, built, materials, undefined, [], undefined, [], true, project);
   built.meshes.forEach((mesh) => mesh.computeWorldMatrix(true));

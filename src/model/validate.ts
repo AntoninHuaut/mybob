@@ -11,6 +11,7 @@ import {
   RoomBoundarySchema,
   RoomShapeSchema,
   WallTilesSchema,
+  SITE_COLORS,
   SiteBoundarySchema,
   SiteRoofShapeSchema,
   SiteSurfaceSchema,
@@ -542,7 +543,7 @@ export function validateProject(
       !matches(v.pick(ProjectSiteShapeSchema, ['elevation', 'notes', 'declaredArea']), site)
     )
       fail('Le terrain doit contenir un contour simple, une altitude et des notes valides.');
-    if (!matches(v.pick(ProjectSiteShapeSchema, ['facadeColor', 'roofColor']), site))
+    if (!matches(v.pick(ProjectSiteShapeSchema, SITE_COLORS), site))
       fail('Les couleurs extérieures doivent respecter le format #rrggbb.');
     if (!polygonInsidePolygon(p.levels[0].outline, site.boundary))
       fail('La maison doit rester à l’intérieur de la parcelle.');
@@ -596,6 +597,12 @@ export function validateProject(
           fail(
             `Seuls une clôture ou un portillon ont un remplissage, grillage ou lames : ${line.id}`,
           );
+        if (
+          line.color !== undefined &&
+          (!matches(SiteBoundarySchema.entries.color, line.color) ||
+            (line.kind !== 'fence' && line.kind !== 'gate'))
+        )
+          fail(`Seuls une clôture ou un portillon ont une couleur, au format #rrggbb : ${line.id}`);
       }
     }
     if (site.roofs !== undefined) {

@@ -605,6 +605,7 @@ test('setPlanStyle switches house floors to clean drafting paper with softened c
     frosted: shared,
     glass: shared,
     metal: shared,
+    outdoorJoinery: () => shared,
     slab: shared,
     glow: shared,
     selection: shared,

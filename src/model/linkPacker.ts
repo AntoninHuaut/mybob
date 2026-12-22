@@ -47,6 +47,8 @@ export interface UnpackedShare {
 
 /** Wire version of the `#p3:` share link pack. */
 export const LINK_PACK_VERSION = 2;
+/** Exterior colours added after version 2, in the order they are written. */
+const SITE_DETAIL_COLORS = ['gutterColor', 'surroundColor', 'shutterColor'] as const;
 
 const QUARTER_TURN_CODES = TURN_KINDS.length * TURN_SIDES.length * TURN_AT.length;
 /** 0 for a straight flight, then one code per kind, side and corner position. */
@@ -318,12 +320,18 @@ export function packShareDocument(document: ShareDocument): Uint8Array {
   project.levels.forEach((level, l) =>
     level.walls.forEach((wall, w) => wallPositions.set(wall.id, [l, w])),
   );
+  // Written at the end, and only when used, so every other link keeps its bytes.
+  const detailed =
+    project.site !== undefined &&
+    (SITE_DETAIL_COLORS.some((key) => project.site![key] !== undefined) ||
+      !!project.site.boundaries?.some((line) => line.color !== undefined));
   packer.u(
     (project.site ? 1 : 0) |
       (project.solar ? 2 : 0) |
       (project.finishes ? 4 : 0) |
       (furnishing ? 8 : 0) |
-      (project.finishes?.floorFinish === 'blond-parquet' ? 16 : 0),
+      (project.finishes?.floorFinish === 'blond-parquet' ? 16 : 0) |
+      (detailed ? 32 : 0),
   );
   packer.str(project.id);
   packer.str(project.name);
@@ -571,8 +579,12 @@ export function packShareDocument(document: ShareDocument): Uint8Array {
     packer.mm(flue.stack);
     packer.mm(flue.aboveRidge);
   }
-  if (document.flues?.some((flue) => flue.stackColor !== undefined))
-    for (const flue of document.flues) packer.optColor(flue.stackColor);
+  if (detailed || document.flues?.some((flue) => flue.stackColor !== undefined))
+    for (const flue of document.flues ?? []) packer.optColor(flue.stackColor);
+  if (detailed) {
+    for (const key of SITE_DETAIL_COLORS) packer.optColor(project.site![key]);
+    for (const line of project.site!.boundaries ?? []) packer.optColor(line.color);
+  }
   const body = packer.bytes();
   const sealed = new Uint8Array(body.length + 4);
   sealed.set(body);
@@ -1109,6 +1121,18 @@ export function unpackShareDocument(data: Uint8Array): ShareDocument {
         const stackColor = reader.optColor();
         if (stackColor !== undefined) flue.stackColor = stackColor;
       }
+    }
+  }
+  if (flags & 32) {
+    const site = project.site;
+    if (!site) throw new LinkPackError('Détails extérieurs sans terrain.');
+    for (const key of SITE_DETAIL_COLORS) {
+      const color = reader.optColor();
+      if (color !== undefined) site[key] = color;
+    }
+    for (const line of site.boundaries ?? []) {
+      const color = reader.optColor();
+      if (color !== undefined) line.color = color;
     }
   }
   reader.end();

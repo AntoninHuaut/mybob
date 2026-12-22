@@ -93,6 +93,26 @@ test('the plot panel shows its size in cm and edits the house colours', (t) => {
   assert.equal(field('declaredArea').value, '312.5');
 });
 
+test('surrounds and shutters are added by a checkbox, which reveals their colour', (t) => {
+  const { root, inspector, calls } = setup(t);
+  const box = (name: string) =>
+    root.querySelector(`[data-optional="${name}"]`) as unknown as HTMLInputElement;
+  const color = (name: string) =>
+    root.querySelector(`[data-color="${name}"]`) as unknown as HTMLElement;
+  inspector.show(site, { kind: 'plot' });
+  assert.equal(box('shutterColor').checked, false);
+  assert.equal(color('shutterColor').hidden, true);
+  box('shutterColor').click();
+  inspector.show({ ...site, shutterColor: '#ffffff' }, { kind: 'plot' });
+  assert.equal(box('shutterColor').checked, true);
+  assert.equal(color('shutterColor').hidden, false);
+  box('shutterColor').click();
+  assert.deepEqual(calls, [
+    ['plot', { shutterColor: '#f3f2ec' }],
+    ['plot', { shutterColor: '' }],
+  ]);
+});
+
 test('a terrace shows its height; a limit its type, length and default thickness', (t) => {
   const { root, inspector, calls, field, change } = setup(t);
   inspector.show(site, { kind: 'surface', id: 'terrasse' });

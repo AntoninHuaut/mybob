@@ -1673,12 +1673,13 @@ test('studio-demo gable facades meet their wall bands without a horizontal slit'
   }
 });
 
-test('a flush roof without overhang caps each wall band at its own roof eave', () => {
+test('a flush roof caps each wall band under its own eave, drawn past the wall', () => {
   const { built, scene, engine } = exterior();
   try {
     const north = built.roofMeshes.find((m) => m.name === 'roof-wall-band:mur-nord-01')!;
     assert.ok(north);
-    near(north.getBoundingInfo().boundingBox.maximumWorld.y, 2.7, 0.005);
+    // The eave stands at 2.70 m on the wall's centre line and falls 10 cm to its render.
+    near(north.getBoundingInfo().boundingBox.maximumWorld.y, 2.6, 0.005);
   } finally {
     built.dispose();
     scene.dispose();

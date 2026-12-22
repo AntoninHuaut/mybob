@@ -107,6 +107,28 @@ export function fenceMeshData(size = 64): SurfaceMapData {
   return { size, data };
 }
 
+/** Metres covered by one tile of the chain-link texture: two diamonds of 5 cm. */
+export const CHAIN_LINK_TILE = 0.1;
+
+/** Soft chain-link: thin wires crossing in diamonds, opaque in alpha where a wire runs. */
+export function chainLinkData(size = 64): SurfaceMapData {
+  const data = new Uint8Array(size * size * 4);
+  const pitch = size / 2;
+  for (let y = 0; y < size; y++)
+    for (let x = 0; x < size; x++) {
+      const wire = (x + y) % pitch < 3 || (x - y + size) % pitch < 3;
+      const i = (y * size + x) * 4;
+      data[i] = data[i + 1] = data[i + 2] = 255;
+      data[i + 3] = wire ? 255 : 0;
+    }
+  return { size, data };
+}
+
+/** The chain-link texture, uploaded only for a plot with such a fence. */
+export function createChainLink(scene: Scene): RawTexture {
+  return uploadSurfaceMap(scene, 'fence-chain-link', chainLinkData());
+}
+
 /** Metres covered by one tile of the slatted infill: a 12 cm slat and a 2 cm gap. */
 export const FENCE_SLATS_TILE = 0.14;
 

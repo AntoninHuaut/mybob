@@ -160,9 +160,11 @@ test('Exterior Surfaces and Limites use the same shared options row with pressed
   assert.deepEqual(visibleOptions(document), [
     'Haie',
     'Clôture grillage',
+    'Clôture grillage souple',
     'Clôture à lames',
     'Mur',
     'Portail',
+    'Portail grillage souple',
     'Portail à lames',
   ]);
   assert.equal(

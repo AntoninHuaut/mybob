@@ -145,6 +145,7 @@ function sceneFor(project: HouseProject) {
     frame: material,
     glass: material,
     metal: material,
+    outdoorJoinery: () => material,
     slab: material,
     glow: material,
     selection: material,

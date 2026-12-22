@@ -102,7 +102,10 @@ test('a quarter turn builds every tread, winders included, the top one at the fl
   const scene = new Scene(engine);
   scene.useRightHandedSystem = true;
   const material = new StandardMaterial('test', scene);
-  const materials = new Proxy({}, { get: () => material }) as unknown as Materials;
+  const materials = new Proxy(
+    {},
+    { get: (_, key) => (key === 'outdoorJoinery' ? () => material : material) },
+  ) as unknown as Materials;
   try {
     const ground = buildHouse(project.levels[0], scene, materials);
     const treads = ground.root.getChildMeshes().filter((mesh) => mesh.metadata?.kind === 'stair');
@@ -135,7 +138,10 @@ test('treads name their stair; the flight going down hangs in the void, walked d
   const scene = new Scene(engine);
   scene.useRightHandedSystem = true;
   const material = new StandardMaterial('test', scene);
-  const materials = new Proxy({}, { get: () => material }) as unknown as Materials;
+  const materials = new Proxy(
+    {},
+    { get: (_, key) => (key === 'outdoorJoinery' ? () => material : material) },
+  ) as unknown as Materials;
   try {
     const ground = buildHouse(project.levels[0], scene, materials);
     const up = ground.root.getChildMeshes().filter((mesh) => mesh.metadata?.kind === 'stair');

@@ -34,7 +34,7 @@ export const TURN_SIDES = ['left', 'right'] as const;
 export const TURN_AT = ['bottom', 'middle', 'top'] as const;
 export const SURFACE_KINDS = ['gravel', 'path', 'terrace', 'lawn'] as const;
 export const BOUNDARY_KINDS = ['wall', 'fence', 'hedge', 'gate'] as const;
-export const FENCE_INFILLS = ['mesh', 'slats'] as const;
+export const FENCE_INFILLS = ['mesh', 'slats', 'chain-link'] as const;
 /** A solid door's face: three vertical grooves, one groove curving to the top, a frosted strip. */
 export const LEAF_DESIGNS = ['grooves', 'arc', 'glazed-strip'] as const;
 export const FLOOR_PATTERNS = ['planks', 'tiles'] as const;
@@ -284,9 +284,19 @@ export const SiteBoundarySchema = v.object({
   height: v.pipe(finite, v.minValue(0.1), v.maxValue(4)),
   /** Width across the line; defaults per kind (`BOUNDARY_THICKNESS`). */
   thickness: v.optional(v.pipe(finite, v.minValue(0.02), v.maxValue(2))),
-  /** Fence or gate only: a wire `mesh` (default) or horizontal `slats` with gaps (PVC, wood). */
+  /** Fence or gate only: a rigid wire `mesh` (default), soft `chain-link`, or `slats` with gaps. */
   infill: v.optional(v.picklist(FENCE_INFILLS)),
+  /** Fence or gate only: posts and infill. */
+  color: v.optional(color),
 });
+/** The house's exterior colours, all optional. */
+export const SITE_COLORS = [
+  'facadeColor',
+  'roofColor',
+  'gutterColor',
+  'surroundColor',
+  'shutterColor',
+] as const;
 export const ProjectSiteShapeSchema = v.object({
   /** Parcel in the same x/z coordinate system as the floor plan. */
   boundary: v.pipe(v.array(PointSchema), v.minLength(3), v.maxLength(500)),
@@ -295,6 +305,12 @@ export const ProjectSiteShapeSchema = v.object({
   declaredArea: v.optional(positive),
   facadeColor: v.optional(color),
   roofColor: v.optional(color),
+  /** Gutters and downpipes, drawn on every roof. */
+  gutterColor: v.optional(color),
+  /** Band around the façade's openings; absent means none. */
+  surroundColor: v.optional(color),
+  /** Roller shutters, shown raised on windows and sliding windows; absent means none. */
+  shutterColor: v.optional(color),
   notes: v.pipe(v.array(text), v.maxLength(100)),
 });
 export const ProjectSiteSchema = v.object({
