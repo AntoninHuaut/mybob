@@ -38,7 +38,8 @@ The E2E shards start at once: each builds the public application, runs the publi
 then tests it in desktop Chromium. Chromium headless shell is cached per version. The required check
 « Tests, types, build et confidentialité » aggregates the build, plan scripts and the
 ten shards: any failure or skipped job blocks it and blocks auto-merge. Failures are
-read in the text logs: no report or trace is kept. Shard scheduling and test verification are described
+read in the text logs: no report or trace is kept. A full run takes about
+2.5 minutes, and about one when no shard has anything new to test. Shard scheduling and test verification are described
 in [E2E](E2E.md). Browser and Python checks are not part of `npm run ci` on the Cloudflare
 side: the two pipelines stay independent.
 
