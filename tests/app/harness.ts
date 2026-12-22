@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
-import type { HouseProject } from '../src/model/types';
-import type { ShareDocument } from '../src/model/linkPacker';
+import type { HouseProject } from '../../src/model/types';
+import type { ShareDocument } from '../../src/model/linkPacker';
 
 // Vite resolves these imports in the browser; Node needs a stand-in.
 registerHooks({
@@ -40,17 +40,14 @@ const GLOBALS = [
 
 /**
  * The whole application on Happy DOM and NullEngine, wired in the order of `main.ts`. Its modules
- * hold their state: boot it once per file, in the `before` of a `describe` (root hooks would cover
- * every file of the process), and call `close()` in its `after`.
+ * hold their state and their document, so each file of `tests/app` runs in its own process.
  */
 export async function bootApp() {
   const { Window } = await import('happy-dom');
   const { NullEngine } = await import('@babylonjs/core/Engines/nullEngine');
   const { Effect } = await import('@babylonjs/core/Materials/effect');
   const window = new Window({ url: 'http://localhost/', width: 1400, height: 900 });
-  const previous = new Map<string, PropertyDescriptor | undefined>();
   const define = (name: string, value: unknown) => {
-    previous.set(name, Object.getOwnPropertyDescriptor(globalThis, name));
     Object.defineProperty(globalThis, name, { configurable: true, writable: true, value });
   };
   const source = window as unknown as Record<string, unknown>;
@@ -78,7 +75,6 @@ export async function bootApp() {
   );
   define('cancelAnimationFrame', (id: number) => clearTimeout(id));
 
-  const persistentEffects = Effect.PersistentMode;
   Effect.PersistentMode = true;
   const engine = new NullEngine();
   const createRawTexture = engine.createRawTexture.bind(engine);
@@ -99,23 +95,23 @@ export async function bootApp() {
   engine.runRenderLoop = () => {};
 
   window.document.body.innerHTML = '<div id="app"></div>';
-  const { appTemplate } = await import('../src/ui/appTemplate');
-  const controls = await import('../src/app/controls');
-  const { HouseViewer } = await import('../src/scene/viewer');
-  const { SolarPanel } = await import('../src/ui/solarPanel');
-  const { app } = await import('../src/app/state');
-  const { validateProject } = await import('../src/model/validate');
-  const library = await import('../src/app/projectLibrary');
-  const view = await import('../src/app/projectView');
-  const furniture = await import('../src/app/furnitureController');
-  const planHistory = await import('../src/app/planHistory');
-  const chrome = await import('../src/app/viewChrome');
-  const share = await import('../src/app/shareLinkSync');
-  const dom = await import('../src/app/dom');
+  const { appTemplate } = await import('../../src/ui/appTemplate');
+  const controls = await import('../../src/app/controls');
+  const { HouseViewer } = await import('../../src/scene/viewer');
+  const { SolarPanel } = await import('../../src/ui/solarPanel');
+  const { app } = await import('../../src/app/state');
+  const { validateProject } = await import('../../src/model/validate');
+  const library = await import('../../src/app/projectLibrary');
+  const view = await import('../../src/app/projectView');
+  const furniture = await import('../../src/app/furnitureController');
+  const planHistory = await import('../../src/app/planHistory');
+  const chrome = await import('../../src/app/viewChrome');
+  const share = await import('../../src/app/shareLinkSync');
+  const dom = await import('../../src/app/dom');
 
   const demo = () =>
     JSON.parse(
-      readFileSync(new URL('../public/projects/studio-demo.json', import.meta.url), 'utf8'),
+      readFileSync(new URL('../../public/projects/studio-demo.json', import.meta.url), 'utf8'),
     ) as ShareDocument;
   const $ = <T extends HTMLElement = HTMLElement>(selector: string) => {
     const found = document.querySelector<T>(selector);
@@ -169,11 +165,7 @@ export async function bootApp() {
       // Lets the debounced link write and its compression finish before the page goes away.
       await new Promise((resolve) => setTimeout(resolve, 800));
       app.viewer.dispose();
-      Effect.PersistentMode = persistentEffects;
       await window.happyDOM.close();
-      for (const [name, descriptor] of previous)
-        if (descriptor) Object.defineProperty(globalThis, name, descriptor);
-        else Reflect.deleteProperty(globalThis, name);
     },
   };
 }
