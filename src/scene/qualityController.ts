@@ -362,7 +362,11 @@ export class QualityController {
       this.host.getHasOrbitTour() ||
       this.host.getCameraTransitionActive() ||
       this.host.getIsCapturing() ||
-      anySwinging(this.host.getHouse()?.doors, this.host.getExterior()?.gates) ||
+      anySwinging(
+        this.host.getHouse()?.doors,
+        this.host.getExterior()?.gates,
+        this.host.getExterior()?.shutters,
+      ) ||
       (shadowRefresh !== undefined && !shadowRefresh.settled) ||
       !this.host.engine.areAllEffectsReady() ||
       Boolean(scene && scene.getWaitingItemsCount() > 0)
