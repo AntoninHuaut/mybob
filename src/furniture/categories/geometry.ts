@@ -3,6 +3,7 @@ import type { PieceBuilder } from './geometryContext';
 import { bathtub, toilet, vanity } from './bathroom/geometry';
 import { bed } from './bed/geometry';
 import { plainBlock } from './custom/geometry';
+import { electricalPanel, heatPump, laundry, outdoorUnit, softener } from './equipment/geometry';
 import { dressing } from './runs/geometry';
 import { kitchen } from './kitchen/geometry';
 import { chair, ottoman, stool } from './seating/geometry';
@@ -39,4 +40,10 @@ export const PIECE_BUILDERS: Record<FurnitureKind, PieceBuilder> = {
   'wood-stove': stove,
   'pellet-stove': stove,
   fireplace: stove,
+  'washing-machine': laundry,
+  dryer: laundry,
+  'heat-pump': heatPump,
+  'heat-pump-outdoor': outdoorUnit,
+  'water-softener': softener,
+  'electrical-panel': electricalPanel,
 };

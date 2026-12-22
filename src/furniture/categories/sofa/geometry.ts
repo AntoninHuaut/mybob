@@ -1,56 +1,64 @@
-import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import earcut from 'earcut';
 import type { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import type { Point2 } from '../../../model/types';
 import { polygonSignedArea } from '../../../model/geometry';
 import type { PieceBuilder } from '../geometryContext';
+import { bolsterData, ringAt, softBoxData, type Point3 } from '../shapes';
+import { windsWithNormal } from '../../../scene/beveledBox';
 
-/** Six 4×4 grids projected onto a rounded box, with matching normals across face boundaries. */
-function seatData(w: number, h: number, d: number) {
-  const half = [w / 2, h / 2, d / 2];
-  const radius = Math.min(0.025, 0.18 * h, w / 4, d / 4);
-  const crown = Math.min(0.006, h * 0.05);
+/** A closed solid of any outline: flat-shaded sides, smooth over the rounded top edge. */
+function prismData(rings: Point3[][]): VertexData {
+  const count = rings[0].length;
+  const data = new VertexData();
   const positions: number[] = [],
     normals: number[] = [],
     uvs: number[] = [],
     indices: number[] = [];
-  const grids = half.map((r) => [-r, -r + radius, 0, r - radius, r]);
-  for (let axis = 0; axis < 3; axis++)
-    for (const side of [-1, 1]) {
-      const u = (axis + 1) % 3,
-        v = (axis + 2) % 3;
-      const start = positions.length / 3;
-      for (let j = 0; j < 5; j++)
-        for (let i = 0; i < 5; i++) {
-          const p = [0, 0, 0];
-          p[axis] = side * half[axis];
-          p[u] = grids[u][i];
-          p[v] = grids[v][j];
-          const core = p.map((value, k) =>
-            Math.max(-half[k] + radius, Math.min(half[k] - radius, value)),
-          );
-          const delta = p.map((value, k) => value - core[k]);
-          const length = Math.hypot(...delta);
-          const n = delta.map((value) => value / length);
-          const point = core.map((value, k) => value + radius * n[k]);
-          const t = point[0] / half[0];
-          const weight = point[1] / h + 0.5;
-          point[1] -= crown * t * t * weight;
-          n[0] += (2 * crown * t * weight * n[1]) / half[0];
-          n[1] /= 1 - (crown * t * t) / h;
-          const magnitude = Math.hypot(...n);
-          positions.push(...point);
-          normals.push(...n.map((value) => value / magnitude));
-          uvs.push(point[u], point[v]);
-          if (i && j) {
-            const a = start + j * 5 + i;
-            if (side > 0) indices.push(a - 6, a - 1, a, a - 6, a, a - 5);
-            else indices.push(a - 6, a - 5, a, a - 6, a, a - 1);
-          }
-        }
+  for (let i = 0; i < count; i++) {
+    const next = (i + 1) % count;
+    const [ax, , az] = rings[0][i],
+      [bx, , bz] = rings[0][next];
+    const length = Math.hypot(bx - ax, bz - az);
+    const out = [(bz - az) / length, (ax - bx) / length];
+    const start = positions.length / 3;
+    rings.forEach((ring, k) => {
+      const before = rings[Math.max(1, k - 1)],
+        after = rings[Math.min(rings.length - 1, k + 1)];
+      // The profile's slope tilts the side's normal; the last ring faces up.
+      const run = (before[i][0] - after[i][0]) * out[0] + (before[i][2] - after[i][2]) * out[1];
+      const rise = after[i][1] - before[i][1];
+      const size = Math.hypot(run, rise);
+      const [flat, up] = k === 0 || size < 1e-9 ? [1, 0] : [rise / size, run / size];
+      for (const [x, y, z] of [ring[i], ring[next]]) {
+        positions.push(x, y, z);
+        normals.push(out[0] * flat, up, out[1] * flat);
+        uvs.push(...(Math.abs(out[0]) > Math.abs(out[1]) ? [z, y] : [x, y]));
+      }
+      if (k) {
+        const b = start + 2 * k;
+        indices.push(b - 2, b - 1, b + 1, b - 2, b + 1, b);
+      }
+    });
+  }
+  for (const [ring, up] of [
+    [rings[0], -1],
+    [rings[rings.length - 1], 1],
+  ] as const) {
+    const start = positions.length / 3;
+    for (const [x, y, z] of ring) {
+      positions.push(x, y, z);
+      normals.push(0, up, 0);
+      uvs.push(x, z);
     }
-  const data = new VertexData();
+    const faces = earcut(ring.flatMap(([x, , z]) => [x, z]));
+    for (let i = 0; i < faces.length; i += 3) {
+      const corners = faces.slice(i, i + 3);
+      const points = corners.map((k) => ring[k]);
+      if (windsWithNormal(points, [0, up, 0])) corners.reverse();
+      indices.push(...corners.map((k) => start + k));
+    }
+  }
   data.positions = positions;
   data.normals = normals;
   data.uvs = uvs;
@@ -59,17 +67,29 @@ function seatData(w: number, h: number, d: number) {
 }
 
 export const sofa: PieceBuilder = (c) => {
-  const { item, scene, root, w, d, h, roles, box, legs } = c;
-  const roundedCushion = (
-    width: number,
-    height: number,
-    depth: number,
-    x: number,
-    y: number,
-    z: number,
-  ) => {
-    const mesh = box(width, height, depth, x, y, z, roles.soft);
-    seatData(width, height, depth).applyToMesh(mesh);
+  const { item, w, d, h, roles, box, legs, shape: place } = c;
+  type Block = [width: number, height: number, depth: number, x: number, y: number, z: number];
+  const cushion = (...[width, height, depth, x, y, z]: Block) =>
+    place(
+      softBoxData(width, height, depth, { radius: 0.045, crown: 0.012, steps: 2 }),
+      roles.soft,
+      x,
+      y,
+      z,
+    );
+  const padded = (...[width, height, depth, x, y, z]: Block) =>
+    place(
+      softBoxData(width, height, depth, { radius: 0.035, crown: 0, steps: 2 }),
+      roles.cloth,
+      x,
+      y,
+      z,
+    );
+  /** `count` equal cushions side by side between two points of a seat or a back. */
+  const cushions = (from: number, to: number, block: (x: number, width: number) => Block) => {
+    const count = Math.max(1, Math.round((to - from) / 0.8));
+    const width = (to - from) / count;
+    for (let i = 0; i < count; i++) cushion(...block(from + width * (i + 0.5), width - 0.006));
   };
   if (item.kind === 'sofa' && item.params) {
     const { side, seatDepth, returnWidth, shape } = item.params;
@@ -105,222 +125,267 @@ export const sofa: PieceBuilder = (c) => {
     // One closed prism per upholstery layer: no internal seam or empty slit at the elbow.
     const upholstery = (
       name: string,
-      polygon: Point2[],
+      inset: number,
       bottom: number,
       thickness: number,
       mat: PBRMaterial,
+      round = 0,
     ) => {
-      const positions: number[] = [],
-        indices: number[] = [],
-        count = polygon.length;
-      for (const y of [bottom, bottom + thickness])
-        for (const [x, z] of polygon) positions.push(x, y, z);
-      const caps = earcut(polygon.flat());
-      const capNormals: number[] = [];
-      VertexData.ComputeNormals(
-        polygon.flatMap(([x, z]) => [x, 0, z]),
-        caps,
-        capNormals,
-      );
-      if (capNormals[1] < 0)
-        for (let i = 0; i < caps.length; i += 3)
-          [caps[i + 1], caps[i + 2]] = [caps[i + 2], caps[i + 1]];
-      for (let i = 0; i < caps.length; i += 3) {
-        indices.push(caps[i] + count, caps[i + 1] + count, caps[i + 2] + count);
-        indices.push(caps[i], caps[i + 2], caps[i + 1]);
-      }
-      const signedArea = polygonSignedArea(polygon);
-      for (let i = 0; i < count; i++) {
-        const a = polygon[i],
-          b = polygon[(i + 1) % count],
-          start = positions.length / 3;
-        positions.push(
-          a[0],
-          bottom,
-          a[1],
-          b[0],
-          bottom,
-          b[1],
-          b[0],
-          bottom + thickness,
-          b[1],
-          a[0],
-          bottom + thickness,
-          a[1],
-        );
-        const faces = signedArea > 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2];
-        indices.push(...faces.map((index) => start + index));
-      }
-      const normals: number[] = [];
-      VertexData.ComputeNormals(positions, indices, normals);
-      const data = new VertexData();
-      data.positions = positions;
-      data.indices = indices;
-      data.normals = normals;
-      data.uvs = positions.flatMap((_, i) => {
-        if (i % 3 !== 0) return [];
-        const x = positions[i],
-          y = positions[i + 1],
-          z = positions[i + 2];
-        return Math.abs(normals[i]) > 0.5
-          ? [z, y]
-          : Math.abs(normals[i + 1]) > 0.5
-            ? [x, z]
-            : [x, y];
-      });
-      const mesh = new Mesh(`furniture:${item.id}:${name}`, scene);
-      data.applyToMesh(mesh);
-      mesh.parent = root;
-      mesh.material = mat;
-      mesh.checkCollisions = true;
-      mesh.receiveShadows = true;
-      mesh.metadata = { kind: 'furniture', id: item.id };
+      const ring = (y: number, shrink: number) => {
+        const polygon = outline(inset + shrink);
+        const ordered = polygonSignedArea(polygon) > 0 ? polygon : [...polygon].reverse();
+        return ringAt(ordered, y);
+      };
+      const top = bottom + thickness;
+      const profile = round
+        ? [0, 30, 60, 90].map((degrees) => {
+            const a = (degrees * Math.PI) / 180;
+            return ring(top - round * (1 - Math.sin(a)), round * (1 - Math.cos(a)));
+          })
+        : [ring(top, 0)];
+      const mesh = place(prismData([ring(bottom, 0), ...profile]), mat);
+      mesh.name = `furniture:${item.id}:${name}`;
     };
     if (item.params.upholstery) {
       const u = item.params.upholstery;
+      const cloth = roles.cloth;
       // Laid out with the return on +X, then mirrored for a left return.
-      const at = (x: number) => sideSign * x;
+      const bolster = (from: number, to: number, side: Point2[], radius: number, round = radius) =>
+        place(bolsterData(side, to - from, radius, round), cloth, (sideSign * (from + to)) / 2);
+      const block = (from: number, to: number, y: [number, number], z: [number, number]) =>
+        place(
+          softBoxData(to - from, y[1] - y[0], z[1] - z[0], { radius: 0.02, crown: 0, steps: 2 }),
+          cloth,
+          (sideSign * (from + to)) / 2,
+          (y[0] + y[1]) / 2,
+          (z[0] + z[1]) / 2,
+        );
       const back = -d / 2;
-      const plinth = 0.04;
-      const cushion = Math.min(0.14, u.seatHeight * 0.4);
-      const baseTop = u.seatHeight - cushion;
-      const backDepth = Math.min(0.24, seatDepth * 0.3);
-      const frame = Math.min(0.1, backDepth / 2);
-      const seatBack = back + backDepth;
-      const gap = 0.006;
+      const runFront = back + seatDepth;
       const corner = shape === 'corner';
+      const foot = 0.03;
+      const seatPad = Math.min(0.19, u.seatHeight * 0.42);
+      const baseTop = u.seatHeight - seatPad;
+      const backDepth = Math.min(0.36, seatDepth * 0.34);
+      const shell = backDepth * 0.35;
+      const lumbar = back + backDepth;
+      const gap = 0.004;
+      const left = -w / 2 + u.armWidth;
+      const right = w / 2 - (corner ? backDepth : u.armWidth);
       const returnLeft = w / 2 - returnWidth;
-      const returnRight = corner ? w / 2 - backDepth : w / 2;
-      upholstery('plinth', outline(0.03), 0, plinth, roles.main);
-      upholstery('continuous-base', outline(0), plinth, baseTop - plinth, roles.main);
-      box(
-        w,
-        u.backHeight - 0.08 - plinth,
-        frame,
-        0,
-        plinth + (u.backHeight - 0.08 - plinth) / 2,
-        back + frame / 2,
-      );
-      // One segment per seat, then the return's own: seat, back cushion and headrest each.
-      const seatWidth = (returnLeft - (-w / 2 + u.armWidth)) / u.seats;
+      // Recessed feet, under the run and under the return's own seat.
+      const plinth = (from: number, to: number, z0: number, z1: number) =>
+        box(
+          to - from,
+          foot + 0.01,
+          z1 - z0,
+          (sideSign * (from + to)) / 2,
+          (foot + 0.01) / 2,
+          (z0 + z1) / 2,
+          cloth,
+        );
+      plinth(-w / 2 + 0.06, w / 2 - 0.06, back + 0.06, runFront - 0.08);
+      plinth(returnLeft + 0.06, right - 0.06, runFront - 0.08, d / 2 - 0.08);
+      block(left, corner ? w / 2 - 0.03 : right, [foot, u.backHeight - 0.03], [back, back + shell]);
+      // One segment per seat, then the return's own: base, seat, back and headrest each.
+      const seatWidth = (returnLeft - left) / u.seats;
       const segments = Array.from({ length: u.seats }, (_, i) => ({
-        x: -w / 2 + u.armWidth + seatWidth * (i + 0.5),
-        width: seatWidth,
+        from: left + seatWidth * i,
+        to: left + seatWidth * (i + 1),
+        front: runFront,
       }));
-      segments.push({ x: (returnLeft + returnRight) / 2, width: returnRight - returnLeft });
-      for (const [i, segment] of segments.entries()) {
-        const front = i < u.seats ? -d / 2 + seatDepth : d / 2;
-        roundedCushion(
-          segment.width - gap,
-          cushion,
-          front - seatBack - gap,
-          at(segment.x),
-          baseTop + cushion / 2,
-          (seatBack + front) / 2,
+      segments.push({ from: returnLeft, to: right, front: d / 2 });
+      for (const { from, to, front } of segments) {
+        const [a, b] = [from + gap / 2, to - gap / 2];
+        block(a, b, [foot, baseTop - gap], [back + shell, front - 0.015]);
+        const nose = seatPad * 0.45;
+        bolster(
+          a,
+          b,
+          [
+            [lumbar - 0.08, baseTop],
+            [front - 0.02, baseTop],
+            [front, baseTop + nose],
+            [front - 0.04, u.seatHeight - 0.012],
+            [front - 0.2, u.seatHeight],
+            [lumbar - 0.08, u.seatHeight - 0.015],
+          ],
+          0.035,
+          0.05,
         );
-        roundedCushion(
-          segment.width - gap,
-          u.backHeight - baseTop,
-          backDepth - frame,
-          at(segment.x),
-          (baseTop + u.backHeight) / 2,
-          back + frame + (backDepth - frame) / 2,
+        bolster(
+          a,
+          b,
+          [
+            [back + shell, baseTop + 0.02],
+            [lumbar, baseTop + 0.02],
+            [lumbar + 0.015, u.seatHeight + 0.08],
+            [lumbar - 0.07, u.backHeight],
+            [back + shell, u.backHeight],
+          ],
+          0.03,
+          0.05,
         );
-        if (u.headrests && h - u.backHeight > 0.02)
-          box(
-            segment.width * 0.9,
-            h - u.backHeight + 0.04,
-            0.14,
-            at(segment.x),
-            (u.backHeight - 0.04 + h) / 2,
-            back + frame + 0.07,
-            roles.soft,
+        // Adjustable headrests share one pose, so their row stays closed from end to end.
+        const rise = h - u.backHeight;
+        if (u.headrests && rise > 0.02) {
+          const lean = Math.min(rise * 0.3, backDepth * 0.25);
+          const thick = Math.min(0.13, backDepth * 0.4);
+          const face = lumbar - 0.075;
+          bolster(
+            a,
+            b,
+            [
+              [face - thick, u.backHeight + 0.003],
+              [face, u.backHeight + 0.003],
+              [face - lean, h],
+              [face - lean - thick * 0.85, h],
+            ],
+            0.025,
+            0.045,
           );
+        }
       }
       if (corner) {
         // The corner return keeps a backrest along its outer side.
-        box(
-          frame,
-          u.backHeight - 0.08 - plinth,
-          d - frame,
-          at(w / 2 - frame / 2),
-          plinth + (u.backHeight - 0.08 - plinth) / 2,
-          frame / 2,
-        );
-        box(
-          backDepth - frame,
-          u.backHeight - baseTop,
-          d / 2 - seatBack,
-          at(w / 2 - frame - (backDepth - frame) / 2),
-          (baseTop + u.backHeight) / 2,
-          (seatBack + d / 2) / 2,
-          roles.soft,
-        );
+        const z: [number, number] = [back + shell, d / 2];
+        block(w / 2 - shell, w / 2, [foot, u.backHeight - 0.03], z);
+        block(right, w / 2 - shell, [baseTop, u.backHeight], [lumbar, d / 2]);
       }
-      // Padded arms: a body under a wider pad that overhangs the seat. A chaise keeps a short one at its back.
-      const pad = Math.min(0.12, u.armHeight - baseTop);
-      const arm = (x: number, depth: number, inward: number) => {
-        box(
-          u.armWidth,
-          u.armHeight - pad - plinth,
-          depth,
-          at(x),
-          plinth + (u.armHeight - pad - plinth) / 2,
-          back + depth / 2,
+      // Arms: a slab under a pad that overhangs the seat and dips towards the front.
+      const pad = Math.min(0.14, (u.armHeight - baseTop) * 0.6);
+      const dip = Math.min(0.2, seatDepth * 0.25);
+      const drop = Math.min(pad * 0.75, u.armHeight - pad - baseTop + 0.05);
+      const under = u.armHeight - pad;
+      const arm = (outer: number, inward: 1 | -1) => {
+        const span = (reach: number, inset: number): [number, number] => {
+          const ends = [outer + inward * inset, outer + inward * reach];
+          return [Math.min(...ends), Math.max(...ends)];
+        };
+        bolster(
+          ...span(u.armWidth - gap, 0.032),
+          [
+            [back + 0.01, foot],
+            [runFront - 0.025, foot],
+            [runFront - 0.015, under - drop],
+            [runFront - dip, under + 0.01],
+            [back + 0.01, under + 0.01],
+          ],
+          0.025,
+          0.03,
         );
-        box(
-          u.armWidth + 0.05,
-          pad,
-          depth - 0.02,
-          at(x + inward * 0.025),
-          u.armHeight - pad / 2,
-          back + depth / 2 + 0.01,
+        bolster(
+          ...span(u.armWidth + 0.045, 0),
+          [
+            [back, under],
+            [runFront - dip, under],
+            [runFront - 0.012, under - drop],
+            [runFront, under - drop + pad * 0.55],
+            [runFront - dip * 0.85, u.armHeight],
+            [back, u.armHeight],
+          ],
+          0.05,
+          0.055,
         );
       };
-      arm(-w / 2 + u.armWidth / 2, seatDepth, 1);
-      if (!corner) arm(w / 2 - u.armWidth / 2, Math.min(seatDepth, backDepth + 0.3), -1);
+      arm(-w / 2, 1);
+      if (!corner) arm(w / 2, -1);
       return;
     }
     regionalLegs(w, seatDepth, 0, rowZ);
     regionalLegs(returnWidth, returnDepth, returnX, returnZ);
-    upholstery('continuous-base', outline(0), h * 0.12, h * 0.28, roles.main);
+    upholstery('continuous-base', 0, h * 0.12, h * 0.28, roles.cloth);
+    const seatTop = h * 0.56;
     upholstery(
       'continuous-seat',
-      outline(Math.min(0.015, seatDepth * 0.02, returnWidth * 0.02, returnDepth * 0.02)),
+      Math.min(0.015, seatDepth * 0.02, returnWidth * 0.02, returnDepth * 0.02),
       h * 0.4,
-      h * 0.16,
+      seatTop - h * 0.4,
       roles.soft,
+      Math.min(0.03, h * 0.05),
     );
-    box(w, h * 0.6, seatDepth * 0.18, 0, h * 0.7, -d / 2 + seatDepth * 0.09);
+    const frame = seatDepth * 0.1;
+    const pad = seatDepth * 0.17;
     const arm = Math.min(w * 0.08, returnWidth * 0.15);
+    const corner = shape === 'corner';
+    const back = -d / 2;
+    const backBase = h * 0.4;
+    const backTop = h * 0.975;
+    padded(w, backTop - backBase, frame, 0, (backTop + backBase) / 2, back + frame / 2);
+    // Laid out with the return on +X, then mirrored for a left return.
+    cushions(-w / 2 + arm, w / 2 - (corner ? frame : arm), (x, width) => [
+      width,
+      h - seatTop,
+      pad,
+      sideSign * x,
+      (h + seatTop) / 2,
+      back + frame + pad / 2,
+    ]);
+    const armTop = h * 0.77;
     for (const sx of [-1, 1]) {
-      if (shape === 'corner' && sx === sideSign) continue;
-      box(
-        arm,
-        h * 0.37,
-        seatDepth * 0.83,
-        sx * (w / 2 - arm / 2),
-        h * 0.585,
-        rowZ + seatDepth * 0.085,
-      );
+      if (corner && sx === sideSign) continue;
+      const depth = seatDepth - frame;
+      const y = (armTop + backBase) / 2;
+      padded(arm, armTop - backBase, depth, sx * (w / 2 - arm / 2), y, back + frame + depth / 2);
     }
-    if (shape === 'corner')
-      box(
-        arm,
-        h * 0.6,
-        d - seatDepth * 0.18,
-        sideSign * (w / 2 - arm / 2),
-        h * 0.7,
-        seatDepth * 0.09,
-      );
+    if (corner) {
+      const outer = w / 2 - frame / 2;
+      const y = (backTop + backBase) / 2;
+      padded(frame, backTop - backBase, d - frame, sideSign * outer, y, frame / 2);
+      cushions(back + frame + pad, d / 2, (z, depth) => [
+        pad,
+        h - seatTop,
+        depth,
+        sideSign * (w / 2 - frame - pad / 2),
+        (h + seatTop) / 2,
+        z,
+      ]);
+    }
   } else {
-    legs(h * 0.12);
-    box(w, h * 0.28, d, 0, h * 0.26, 0);
-    roundedCushion(w * 0.84, h * 0.16, d * 0.77, 0, h * 0.48, d * 0.06);
-    box(w, h * 0.6, d * 0.18, 0, h * 0.7, -d * 0.41);
+    const foot = h * 0.12;
+    const arm = Math.min(0.22, Math.max(0.1, w * 0.09), w * 0.2);
+    const inner = w - 2 * arm;
+    const seatBase = h * 0.38;
+    const seatTop = h * 0.56;
+    const frame = d * 0.12;
+    const pad = d * 0.17;
+    const back = -d / 2;
+    legs(foot);
+    // Set back from every face it meets, so no two of them share a plane.
+    const chassis = d - frame - 0.01;
+    padded(
+      inner + 0.02,
+      seatBase - foot - 0.004,
+      chassis,
+      0,
+      (seatBase + foot + 0.004) / 2,
+      frame / 2 - 0.015,
+    );
+    padded(w, h * 0.975 - foot, frame, 0, (h * 0.975 + foot) / 2, back + frame / 2);
     for (const side of [-1, 1])
-      box(w * 0.08, h * 0.37, d * 0.83, side * w * 0.46, h * 0.585, d * 0.085);
-    // A discreet seam makes the seating direction legible from above.
-    box(w * 0.012, 0.005, d * 0.7, 0, h * 0.56 - 0.0015, d * 0.06);
+      padded(
+        arm,
+        h * 0.74 - foot,
+        d - frame,
+        side * (w / 2 - arm / 2),
+        (h * 0.74 + foot) / 2,
+        frame / 2,
+      );
+    cushions(-inner / 2, inner / 2, (x, width) => [
+      width,
+      seatTop - seatBase,
+      d - frame,
+      x,
+      (seatTop + seatBase) / 2,
+      frame / 2,
+    ]);
+    cushions(-inner / 2, inner / 2, (x, width) => [
+      width,
+      h - seatTop,
+      pad,
+      x,
+      (h + seatTop) / 2,
+      back + frame + pad / 2,
+    ]);
   }
 };

@@ -4,6 +4,7 @@ import { bathroomModel } from './bathroom/model';
 import { bedModel } from './bed/model';
 import { customModel } from './custom/model';
 import { kitchenModel } from './kitchen/model';
+import { equipmentModel } from './equipment/model';
 import { dressingModel } from './runs/model';
 import { chairModel, ottomanModel, stoolModel } from './seating/model';
 import { showerModel } from './shower/model';
@@ -39,6 +40,12 @@ export const CATEGORY_MODELS: Record<FurnitureKind, CategoryModel> = {
   'wood-stove': stovesModel,
   'pellet-stove': stovesModel,
   fireplace: stovesModel,
+  'washing-machine': equipmentModel,
+  dryer: equipmentModel,
+  'heat-pump': equipmentModel,
+  'heat-pump-outdoor': equipmentModel,
+  'water-softener': equipmentModel,
+  'electrical-panel': equipmentModel,
   custom: customModel,
 };
 

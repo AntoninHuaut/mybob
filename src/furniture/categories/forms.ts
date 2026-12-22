@@ -32,6 +32,12 @@ export const CATEGORY_FORMS: Record<FurnitureKind, readonly CategoryForm[]> = {
   'wood-stove': [],
   'pellet-stove': [],
   fireplace: [],
+  'washing-machine': [],
+  dryer: [],
+  'heat-pump': [],
+  'heat-pump-outdoor': [],
+  'water-softener': [],
+  'electrical-panel': [],
   custom: [],
 };
 
