@@ -103,6 +103,34 @@ test('the wall above a window lowers and raises its roller shutter, from both si
   engine.dispose();
 });
 
+test('a window without a shutter keeps its sill, with no rail nor zone', () => {
+  const project = house();
+  project.site!.shutterColor = '#ffffff';
+  const window = { kind: 'window', width: 1, sill: 1, height: 1.2, exterior: true } as const;
+  project.levels[0].walls[0].openings = [
+    { ...window, id: 'chambre', offset: 2 },
+    { ...window, id: 'sdb', offset: 5, noShutter: true },
+  ];
+  const trims = () => {
+    const { engine, scene, built } = build(project);
+    const ids = built.shutters.map((shutter) => shutter.id);
+    const [trim] = built.facadeMeshes.filter((mesh) => mesh.name.startsWith('facade-trim:'));
+    const vertices = trim.getTotalVertices();
+    scene.dispose();
+    engine.dispose();
+    return { ids, vertices };
+  };
+  const one = trims();
+  assert.deepEqual(one.ids, ['shutter:chambre']);
+  delete project.site!.shutterColor;
+  const none = trims().vertices;
+  project.site!.shutterColor = '#ffffff';
+  delete project.levels[0].walls[0].openings[1].noShutter;
+  const both = trims().vertices;
+  assert.ok(none > 0, 'the sills stay');
+  assert.equal(one.vertices - none, (both - none) / 2, 'only one window has its rails');
+});
+
 test('the windows of the upper levels have their shutters too, shown with the roof', async () => {
   const project: HouseProject = JSON.parse(
     await readFile(new URL('../public/projects/studio-demo.json', import.meta.url), 'utf8'),

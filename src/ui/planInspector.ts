@@ -2,6 +2,7 @@ import { userMessage } from '../errorMessage';
 import { wallLength } from '../model/geometry';
 import {
   hasGlass,
+  isWindowOrBay,
   OPENING_CATALOGUE,
   OPENING_TYPES,
   openingType,
@@ -244,7 +245,7 @@ export class PlanInspector {
     const key =
       JSON.stringify(selection) +
       (target.kind === 'opening'
-        ? `:${openingType(target.opening)}:${target.opening.leaves ?? 1}:${!!target.opening.color}`
+        ? `:${openingType(target.opening)}:${target.opening.leaves ?? 1}:${!!target.opening.color}:${!!target.wall.exterior}`
         : target.kind === 'wall'
           ? `:${!!target.wall.exterior}`
           : target.kind === 'stair'
@@ -397,6 +398,9 @@ export class PlanInspector {
         (hasGlass(opening)
           ? `<label class="plan-inspector-check"><input name="frosted" class="input" type="checkbox"${opening.frosted ? ' checked' : ''}> Vitrage dépoli</label>`
           : '') +
+        (target.wall.exterior && isWindowOrBay(opening)
+          ? `<label class="plan-inspector-check"><input name="noShutter" class="input" type="checkbox"${opening.noShutter ? ' checked' : ''}> Sans volet roulant</label>`
+          : '') +
         sideButtons(opening) +
         `<label>Mesurer depuis<select name="reference" class="select" data-size="sm">${options(
           [
@@ -486,6 +490,8 @@ export class PlanInspector {
       set('height', centimetresValue(opening.height));
       set('sill', centimetresValue(opening.sill ?? 0));
       set('distance', centimetresValue(this.distance(target.wall, opening)));
+      const noShutter = this.root.querySelector<HTMLInputElement>('[name="noShutter"]');
+      if (noShutter) noShutter.checked = !!opening.noShutter;
     }
   }
 
@@ -572,7 +578,10 @@ export class PlanInspector {
     }
     if (
       selection.kind === 'opening' &&
-      (name === 'openingColor' || name === 'leafDesign' || name === 'frosted')
+      (name === 'openingColor' ||
+        name === 'leafDesign' ||
+        name === 'frosted' ||
+        name === 'noShutter')
     ) {
       try {
         this.host.onOpeningFinish(
@@ -580,8 +589,8 @@ export class PlanInspector {
           selection.id,
           name === 'openingColor'
             ? { color: field.value }
-            : name === 'frosted'
-              ? { frosted: (field as HTMLInputElement).checked }
+            : name === 'frosted' || name === 'noShutter'
+              ? { [name]: (field as HTMLInputElement).checked }
               : { leafDesign: field.value === '' ? null : (field.value as LeafDesign) },
         );
       } catch (failure) {

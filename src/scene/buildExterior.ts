@@ -41,7 +41,7 @@ import { polygonMesh, wallFloorSpan, worldScaleUvs } from './buildHouse';
 import {
   CHIMNEY_CAP,
   chimneyTrims,
-  isGlazed,
+  hasShutter,
   openingTrims,
   roofTrims,
   roofVentTrims,
@@ -1074,7 +1074,7 @@ export function buildExterior(project: HouseProject, level: Level, scene: Scene)
     trim: OpeningTrim,
     kind: 'facade' | 'roof',
   ) => {
-    if (!site.shutterColor || !isGlazed(trim.opening)) return;
+    if (!site.shutterColor || !hasShutter(trim.opening)) return;
     const shutter = rollerShutter(wall, wallTop, at, trim, site.shutterColor, scene);
     for (const mesh of [shutter.curtain, shutter.zone]) {
       if (!mesh) continue;

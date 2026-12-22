@@ -159,17 +159,34 @@ test('a door’s colour and leaf design survive export, import, a share link and
   for (const read of frostedReads) assert.equal(read.levels[0].walls[0].openings![0].frosted, true);
   assert.equal(retypeOpening(pane, 'window').frosted, true, 'frosting follows a glazed retype');
   assert.equal(retypeOpening(pane, 'door').frosted, undefined, 'a solid door has no glass');
+  for (const noShutter of [undefined, true] as const)
+    for (const frosted of [undefined, true] as const) {
+      const { frosted: _, ...plain } = pane;
+      const opening = { ...plain, ...(frosted && { frosted }), ...(noShutter && { noShutter }) };
+      project.levels[0].walls[0].openings = [opening];
+      for (const read of [
+        validateProject(JSON.parse(JSON.stringify(project))),
+        validateProject(unpackShareDocument(packShareDocument(project))),
+      ]) {
+        const [linked] = read.levels[0].walls[0].openings!;
+        assert.deepEqual([linked.frosted, linked.noShutter], [frosted, noShutter]);
+      }
+    }
+  const bare = { ...window, noShutter: true as const };
+  assert.equal(retypeOpening(bare, 'bay').noShutter, true);
+  assert.equal(retypeOpening(bare, 'door').noShutter, undefined, 'a door has no shutter');
   for (const bad of [
     { ...front, leafDesign: 'stars' },
     { ...front, color: 'blue' },
     { ...front, glazed: true },
     { ...front, leafDesign: undefined, frosted: true },
+    { ...front, leafDesign: undefined, noShutter: true },
     { ...front, kind: 'window', height: 1.2, sill: 0.9 },
   ]) {
     project.levels[0].walls[0].openings = [bad as Opening];
     assert.throws(
       () => validateProject(JSON.parse(JSON.stringify(project))),
-      /porte|couleur|vitrage/i,
+      /porte|couleur|vitrage|volet/i,
     );
   }
 });

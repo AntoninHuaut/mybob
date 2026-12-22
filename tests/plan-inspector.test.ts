@@ -343,6 +343,26 @@ test('a glazed opening can be frosted, a solid door cannot', (t) => {
   assert.deepEqual(calls, [['opening-finish', 'wall-5', 'door', { frosted: true }]]);
 });
 
+test('only a window or a bay of an exterior wall can go without a roller shutter', (t) => {
+  const { inspector, calls, field, check } = setup(t);
+  const show = (kind: 'door' | 'window', exterior: boolean) => {
+    const next = structuredClone(level);
+    Object.assign(next.walls[0], { exterior });
+    Object.assign(next.walls[0].openings![0], { kind, exterior });
+    inspector.show(next, { kind: 'opening', wallId: 'wall-5', id: 'door' });
+  };
+  show('door', true);
+  assert.equal(field('noShutter'), null);
+  show('window', false);
+  assert.equal(field('noShutter'), null);
+  show('window', true);
+  assert.equal(field('noShutter').checked, false);
+  check('noShutter', true);
+  assert.deepEqual(calls, [['opening-finish', 'wall-5', 'door', { noShutter: true }]]);
+  show('window', true);
+  assert.equal(field('noShutter').checked, false, 'an undone edit unchecks the box');
+});
+
 test('an opening takes its own colour and a door its leaf design, or the house’s back', (t) => {
   const { root, inspector, calls, change, field } = setup(t);
   const reset = () => root.querySelector('[data-action="opening-color-reset"]');

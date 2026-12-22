@@ -5,6 +5,7 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Scene } from '@babylonjs/core/scene';
 import type { Opening, Point2 } from '../model/types';
+import { isWindowOrBay } from '../model/openingCatalogue';
 import type { ExteriorScene } from './buildExterior';
 import { facetsData, type Facet } from './beveledBox';
 import { EAVE_BOX, type RoofRim, type RoofSeam } from './roofEdges';
@@ -442,7 +443,7 @@ function pipePositions(
 }
 
 export interface OpeningTrim {
-  opening: Pick<Opening, 'id' | 'kind' | 'exterior'>;
+  opening: Pick<Opening, 'id' | 'kind' | 'exterior' | 'noShutter'>;
   start: number;
   end: number;
   bottom: number;
@@ -458,11 +459,11 @@ export interface OpeningTrim {
 /** Width of a shutter's guide rail, on each side of its curtain. */
 export const SHUTTER_RAIL = 0.045;
 
-export const isGlazed = ({ kind }: Pick<Opening, 'kind'>) =>
-  kind === 'window' || kind === 'sliding';
+export const hasShutter = (opening: OpeningTrim['opening']) =>
+  isWindowOrBay(opening) && !opening.noShutter;
 
 const hasSill = ({ opening, bottom, foot }: OpeningTrim) =>
-  isGlazed(opening) && bottom - foot > 0.25;
+  isWindowOrBay(opening) && bottom - foot > 0.25;
 
 /** Where a shutter lands: on the exterior sill, or at the bottom of the opening. */
 export const shutterFoot = (trim: OpeningTrim) => trim.bottom + (hasSill(trim) ? 0.01 : 0);
@@ -519,7 +520,7 @@ export function openingTrims(
       SILL_COLOR,
     );
   }
-  if (colors.shutter && isGlazed(opening)) {
+  if (colors.shutter && hasShutter(opening)) {
     // The rails stand against the joinery, at the back of the reveal.
     const rail = -trim.reveal;
     const depth: [number, number] = [rail, rail + 0.024];

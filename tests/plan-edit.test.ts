@@ -12,6 +12,7 @@ import {
   pickPlan,
   placeOpening,
   setOpeningFinish,
+  setOpeningType,
   setWallExterior,
   setWallHeight,
   setWallLength,
@@ -438,6 +439,20 @@ test('only glass can be frosted, and the frosting comes off again', () => {
     'frosted' in read(setOpeningFinish(frosted, wall.id, door.id, { frosted: false })),
     false,
   );
+});
+
+test('only a window or a bay can go without a shutter, and takes it back', () => {
+  const level = house();
+  const wall = level.walls.find((w) => w.openings?.some((o) => o.kind === 'door'))!;
+  const door = wall.openings!.find((o) => o.kind === 'door')!;
+  assert.throws(() => setOpeningFinish(level, wall.id, door.id, { noShutter: true }), /volet/);
+  const read = (l: Level) =>
+    l.walls.find((w) => w.id === wall.id)!.openings!.find((o) => o.id === door.id)!;
+  const window = setOpeningType(level, wall.id, door.id, 'window');
+  const bare = setOpeningFinish(window, wall.id, door.id, { noShutter: true });
+  assert.equal(read(bare).noShutter, true);
+  const back = setOpeningFinish(bare, wall.id, door.id, { noShutter: false });
+  assert.equal('noShutter' in read(back), false);
 });
 
 test('a room takes its own floor finish, and drops it back to the house floor', () => {
