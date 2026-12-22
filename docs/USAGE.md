@@ -23,7 +23,7 @@ application. The code names behind them are listed in [CONTEXT](CONTEXT.md#vocab
 - **Roller shutters**, on a house that has them (see [EXTERIOR](EXTERIOR.md)): in **Visite**, E, a click or a tap on the wall just above a window or a bay lowers or raises its shutter, from inside or outside, at the same reach as a door; so does the headset trigger. A lowered shutter also answers on its own slats from outside, and stops you like a closed door. In **Vue 3D**, the same click works wherever that part of the wall is shown; upstairs, with the house **Fermée**. Shutters are raised at start and their position is not saved.
 - If mouse capture is refused, click in the scene and drag with the left button to look.
 - Click a room in the list or the mini-map, then **Visiter cette pièce**, to go there.
-- Interior doors are open at start, windows closed. In 3D view, clicking a door or a window also operates it.
+- Interior doors are open at start, windows closed. In 3D view, clicking a door or a window also operates it. In the visit, a door or a bay does not close while you stand in it.
 - **Mesurer**: first click on the floor, preview of the segment and its distance while moving, second click to confirm. Automatic alignment near the plan axes; Shift forces a straight line, Alt keeps a free angle. A third click starts a new measurement; confirmed measurements stay displayed and « Effacer les mesures » removes them even after reopening the tool, preserving any unfinished segment. This is neither edge snapping nor construction dimensioning.
 
 ## Drawing the plan

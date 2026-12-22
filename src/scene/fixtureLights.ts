@@ -56,7 +56,6 @@ export class FixtureLights {
     // A rebuilt level replaces the previous assignment: its padding goes with it.
     assignments.get(scene)?.disposePads();
     assignments.set(scene, this);
-    scene.onDisposeObservable.addOnce(() => assignments.delete(scene));
   }
 
   syncPads(): void {

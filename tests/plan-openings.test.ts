@@ -390,6 +390,10 @@ test('a casement opens into the house, whichever way its wall is drawn', () => {
   };
   assert.equal(facingInside(twoSided, facade, window).swing, 1);
   assert.equal(facingInside(twoSided, facade, { ...window, swing: -1 }).swing, -1);
+  // Behind a dormer, the unused floor under the slope does not count as a room.
+  const eaves = { ...twoSided.rooms[1], kind: 'unused' as const };
+  const dormer = { ...inside, rooms: [inside.rooms[0], eaves] };
+  assert.equal(facingInside(dormer, facade, window).swing, -1);
   const door = { ...window, kind: 'door' as const, swing: 1 as const };
   assert.equal(facingInside(inside, facade, door), door, 'a door keeps the side chosen for it');
 });

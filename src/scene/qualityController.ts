@@ -15,6 +15,7 @@ import type { ExteriorScene } from './buildExterior';
 import type { HouseScene } from './buildHouse';
 import { RefreshRateEstimator } from './deviceProfile';
 import { anySwinging, type HeldKeys } from './frameMotion';
+import { overviewAtDefault } from './framing';
 import { RENDER_SETTLE_FRAMES, RenderScheduler, STATIC_SETTLE_FRAMES } from './renderScheduler';
 import { applyShadowTier } from './sceneLighting';
 import type { ShadowRefresh } from './shadowRefresh';
@@ -275,7 +276,7 @@ export class QualityController {
       if (this.host.planAtDefault()) this.host.framePlan();
       else this.host.setOrthoSize();
     } else if (mode === 'overview' && level && orbit) {
-      this.host.fitOverview();
+      if (overviewAtDefault(orbit)) this.host.fitOverview();
     }
     const scene = this.host.getScene();
     if (

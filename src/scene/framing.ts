@@ -114,6 +114,18 @@ export function builtOutline(level: Level, site: ProjectSite, standoffRatio = EX
   ] as [number, number][];
 }
 
+const lastFits = new WeakMap<ArcRotateCamera, { radius: number; target: Vector3 }>();
+
+/** True while the visitor has neither zoomed nor panned since the last `fitOverview`. */
+export function overviewAtDefault(camera: ArcRotateCamera): boolean {
+  const fit = lastFits.get(camera);
+  return (
+    !!fit &&
+    Math.abs(camera.radius - fit.radius) < 1e-3 &&
+    camera.target.equalsWithEpsilon(fit.target, 1e-3)
+  );
+}
+
 /** Fit the full 3D envelope, including dimension lines, inside the unobstructed canvas. */
 export function fitOverview(
   camera: ArcRotateCamera,
@@ -222,6 +234,7 @@ export function fitOverview(
   }
   if (camera.upperRadiusLimit !== null && camera.upperRadiusLimit < camera.radius)
     camera.upperRadiusLimit = camera.radius * 1.1;
+  lastFits.set(camera, { radius: camera.radius, target: camera.target.clone() });
 }
 
 /**

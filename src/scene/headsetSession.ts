@@ -49,7 +49,7 @@ export interface HeadsetHost {
   isDestination(point: Point2): boolean;
   toggleDoor(id: string): void;
   takeStair(id: string, direction: StairDirection): boolean;
-  stairAt?(point: Point2): { id: string; direction: StairDirection } | undefined;
+  stairAt(point: Point2): { id: string; direction: StairDirection } | undefined;
   /** False once the viewer replaced the scene or left the walk. */
   isCurrent(): boolean;
   onEnd(walk: ImmersiveWalk): void;
@@ -88,6 +88,7 @@ export class HeadsetSession {
         isDestination: (point) => host.isDestination(point),
         toggleDoor: (id) => host.toggleDoor(id),
         takeStair: (id, direction) => host.takeStair(id, direction),
+        stairAt: (point) => host.stairAt(point),
         isReady: () => {
           if (!host.isCurrent() || host.scene.isDisposed) return true;
           const state = sceneReadiness(host.scene, host.engine);
@@ -123,7 +124,8 @@ export class HeadsetSession {
 
   /** The scene is going away: the session belongs to it. */
   dispose() {
-    this.current?.dispose();
+    const walk = this.current;
     this.current = undefined;
+    walk?.dispose();
   }
 }

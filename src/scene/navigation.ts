@@ -1,8 +1,9 @@
-import { VISITOR_CLEARANCE } from '../model/visitor';
+import { VISITOR_CLEARANCE, VISITOR_RADIUS } from '../model/visitor';
 import { Plane } from '@babylonjs/core/Maths/math.plane';
 import type { UniversalCamera } from '@babylonjs/core/Cameras/universalCamera';
 import type { Level, Point2, ProjectSite, Wall } from '../model/types';
 import {
+  alongWall,
   bounds,
   distanceToPolygonBoundary,
   floorElevationAt,
@@ -68,6 +69,18 @@ export function isVisitDestination(level: Level, point: Point2) {
       (wall) => distanceToWall(point, wall) > wall.thickness / 2 + VISITOR_CLEARANCE,
     )
   );
+}
+
+/** Standing in the way of the closed leaves of an opening. */
+export function standsInOpening(level: Level, openingId: string, point: Point2): boolean {
+  for (const wall of level.walls) {
+    const opening = wall.openings?.find((o) => o.id === openingId);
+    if (!opening) continue;
+    const start = alongWall(wall, opening.offset);
+    const end = alongWall(wall, opening.offset + opening.width);
+    return distanceToWall(point, { start, end }) < wall.thickness / 2 + VISITOR_RADIUS;
+  }
+  return false;
 }
 
 /** The visit may leave the house onto the parcel; without a site, the outline is the limit. */

@@ -100,6 +100,47 @@ test('replacing scene resources clears old input observers and disposes the scen
   }
 });
 
+test('a scene replaced during a headset visit tells the page that the visit is over', () => {
+  const engine = new NullEngine();
+  const changes: boolean[] = [];
+  const headset = { walk: {} as unknown, dispose: () => (headset.walk = undefined) };
+  const viewer = Object.assign(Object.create(HouseViewer.prototype), {
+    engine,
+    scene: new Scene(engine),
+    keys: new HeldKeys(),
+    headset,
+    onImmersiveChange: (active: boolean) => changes.push(active),
+  }) as unknown as { releaseScene(): void };
+  viewer.releaseScene();
+  assert.deepEqual(changes, [false]);
+  engine.dispose();
+});
+
+test('an opening does not close on the visitor standing in it', () => {
+  const door = { id: 'bay', open: true, target: 1 };
+  const viewer = Object.assign(Object.create(HouseViewer.prototype), {
+    currentMode: 'walk',
+    house: { doors: [door] },
+    walk: { position: new Vector3(2, 1.65, 0.1) },
+    level: {
+      walls: [
+        {
+          id: 'w',
+          start: [0, 0],
+          end: [4, 0],
+          thickness: 0.2,
+          openings: [{ id: 'bay', kind: 'sliding', offset: 1, width: 2, height: 2.1 }],
+        },
+      ],
+    },
+  }) as HouseViewer;
+  viewer.toggleDoor('bay');
+  assert.equal(door.open, true);
+  viewer.walk.position.z = 1;
+  viewer.toggleDoor('bay');
+  assert.equal(door.open, false);
+});
+
 function gestureViewer(mode: string) {
   const calls: string[] = [];
   const viewer = Object.assign(Object.create(HouseViewer.prototype), {

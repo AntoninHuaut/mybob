@@ -256,7 +256,10 @@ export function facingInside(
     ([1, -1] as const).filter((swing) =>
       holds(alongWall(wall, middle, -swing * (wall.thickness / 2 + 0.06))),
     );
-  let inner = sides((p) => level.rooms.some((room) => pointInPolygon(p, room.polygon)));
+  // Behind a dormer, the unused floor under the slope is no room to open into.
+  let inner = sides((p) =>
+    level.rooms.some((room) => room.kind !== 'unused' && pointInPolygon(p, room.polygon)),
+  );
   if (!inner.length) inner = sides((p) => pointInPolygon(p, level.outline));
   return { ...opening, swing: inner.length === 1 ? inner[0] : (opening.swing ?? 1) };
 }

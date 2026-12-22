@@ -20,6 +20,7 @@ import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
 import { CreateDisc } from '@babylonjs/core/Meshes/Builders/discBuilder';
 import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder';
 import '@babylonjs/core/Meshes/thinInstanceMesh';
+import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import type { Scene } from '@babylonjs/core/scene';
@@ -427,7 +428,7 @@ export interface ImmersiveHost {
   /** Changes the displayed level and calls `arrive`; false if the stair leads nowhere. */
   takeStair(id: string, direction: StairDirection): boolean;
   /** The stair a visitor standing at `point` on the floor steps onto, if any. */
-  stairAt?(point: Point2): { id: string; direction: StairDirection } | undefined;
+  stairAt(point: Point2): { id: string; direction: StairDirection } | undefined;
   /** Every visible mesh can be drawn; asking starts the links of those that cannot yet. */
   isReady(): boolean;
   /** Share of the visible meshes ready to draw at the last `isReady`, 0 to 1. */
@@ -437,6 +438,12 @@ export interface ImmersiveHost {
   /** Where the headset choices are kept; the browser's localStorage when omitted. */
   storage?: Pick<Storage, 'getItem' | 'setItem'>;
 }
+
+/** What stops the teleport arc: all that is picked on screen, and the ground of the plot. */
+const isArcTarget = (mesh: AbstractMesh) =>
+  mesh.isEnabled() &&
+  mesh.isVisible &&
+  (mesh.isPickable || mesh.metadata?.exteriorKind === 'ground');
 
 /** The controllers this walk still holds that the session no longer reports. */
 export function staleSources<T>(held: Iterable<T>, live: Iterable<T>): readonly T[] {
@@ -732,19 +739,27 @@ export class ImmersiveWalk {
     // ground has no wall, so the visit is sent back inside it.
     const head = this.head();
     const point: Point2 = [head.x, head.z];
-    if (isVisitArea(this.host.level, this.host.site, point)) this.lastValid = point;
-    else if (this.lastValid) {
+    if (this.inVisitArea(point)) this.lastValid = point;
+    else if (this.lastValid && !this.blink.active) {
+      const back = this.lastValid;
       this.limitHits++;
-      this.moveHeadTo(this.lastValid);
+      this.blink.start(() => {
+        if (!this.inVisitArea(this.position)) this.moveHeadTo(back);
+      });
     }
     this.followFloor();
     this.stepOntoStair(point);
     this.lastHead = this.head();
   }
 
+  /** Inside the plot, or the outline of a house without one. */
+  private inVisitArea(point: Point2): boolean {
+    return isVisitArea(this.host.level, this.host.site, point);
+  }
+
   /** A physical step onto the first tread, or onto the top of a flight upstairs, cuts to the other floor. */
   private stepOntoStair(point: Point2) {
-    const stair = this.host.stairAt?.(point);
+    const stair = this.host.stairAt(point);
     if (!stair) this.onStair = false;
     else if (!this.onStair) {
       this.onStair = true;
@@ -879,6 +894,8 @@ export class ImmersiveWalk {
       [moved.x, moved.z],
       this.host.eyeHeight,
     );
+    // The open edge of the ground stops the stick too: walking out would be sent back.
+    if (this.inVisitArea([head.x, head.z]) && !this.inVisitArea([head.x + dx, head.z + dz])) return;
     this.rig.position.addInPlaceFromFloats(dx, 0, dz);
     this.lastHead = this.head();
   }
@@ -949,11 +966,13 @@ export class ImmersiveWalk {
    * hand, not guessed: a crouching or a tall visitor would be misread.
    */
   toggleSeated() {
-    this.seatedRaise =
-      this.seatedRaise !== 0 ? 0 : seatedLift(this.camera.position.y, this.host.eyeHeight);
-    this.followFloor();
-    this.lastHead = this.head();
-    this.flashHud();
+    this.blink.start(() => {
+      this.seatedRaise =
+        this.seatedRaise !== 0 ? 0 : seatedLift(this.camera.position.y, this.host.eyeHeight);
+      this.followFloor();
+      this.lastHead = this.head();
+      this.flashHud();
+    });
   }
 
   /** Teleport-only locomotion is on (B or Y). */
@@ -1129,13 +1148,13 @@ export class ImmersiveWalk {
       this.host.takeStair(stair.id, stair.direction);
       return;
     }
-    const land = () => {
+    this.blink.start(() => {
       this.moveHeadTo(target);
       this.lastValid = target;
       this.followFloor();
-    };
-    if (this.preferences.teleport) this.blink.start(land);
-    else land();
+      // Landing beside a flight is not stepping onto it.
+      this.onStair = true;
+    });
   }
 
   /** Follows the arc from the controller to the first surface it meets, and draws its dots. */
@@ -1151,6 +1170,7 @@ export class ImmersiveWalk {
       const length = segment.length();
       const found = this.host.scene.pickWithRay(
         new Ray(points[i - 1], segment.scaleInPlace(1 / length), length),
+        isArcTarget,
       );
       if (found?.hit) {
         hit = found;

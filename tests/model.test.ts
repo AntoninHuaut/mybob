@@ -23,7 +23,7 @@ import { createWalkCamera, EYE_HEIGHT } from '../src/scene/walkCamera';
 import { ArcRotateCamera } from '@babylonjs/core/Cameras/arcRotateCamera';
 import { Matrix } from '@babylonjs/core/Maths/math.vector';
 import { Viewport } from '@babylonjs/core/Maths/math.viewport';
-import { fitOverview, frameInsets } from '../src/scene/framing';
+import { fitOverview, overviewAtDefault, frameInsets } from '../src/scene/framing';
 import { usePlanCoordinates } from '../src/scene/coordinates';
 
 const load = async (name: string) =>
@@ -372,6 +372,11 @@ test('the whole house stays inside the visible frame in wide, narrow, and resize
       // Refit after zooming and panning, as the reset and resize controls do.
       camera.radius = 3;
       camera.target.set(20, 0, 20);
+      assert.equal(overviewAtDefault(camera), false);
+      fitOverview(camera, level, width, height);
+      assert.equal(overviewAtDefault(camera), true);
+      camera.radius *= 0.8;
+      assert.equal(overviewAtDefault(camera), false, 'a zoomed view keeps its framing on a resize');
       fitOverview(camera, level, width, height);
       const transform = camera.getViewMatrix(true).multiply(camera.getProjectionMatrix(true));
       const inset = frameInsets(width, height),
