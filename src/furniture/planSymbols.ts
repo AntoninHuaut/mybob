@@ -1,7 +1,7 @@
 import type { Point2 } from '../model/types';
 import type { FurnitureItem } from './model';
 import { dressingBounds, dressingPlacements } from './categories/runs/model';
-import { DEFAULT_SHOWER_PANELS } from './categories/shower/model';
+import { showerPanelRects } from './categories/shower/panels';
 
 export interface LocalFootprintRect {
   cx: number;
@@ -489,7 +489,6 @@ export function planSymbolLines(item: FurnitureItem): Point2[][] {
     }
 
     case 'shower': {
-      const panels = item.params?.panels ?? DEFAULT_SHOWER_PANELS;
       const r = Math.min(0.045, w * 0.08, d * 0.08);
       const curb = 0.03;
       const lines: Point2[][] = [
@@ -504,27 +503,19 @@ export function planSymbolLines(item: FurnitureItem): Point2[][] {
         ],
         ovalLines(0, 0, r, r, 14),
       ];
-      for (const side of panels) {
-        if (side === 'back')
-          lines.push([
-            [-hw, -hd + curb],
-            [hw, -hd + curb],
-          ]);
-        else if (side === 'front')
-          lines.push([
-            [-hw, hd - curb],
-            [hw, hd - curb],
-          ]);
-        else if (side === 'left')
-          lines.push([
-            [-hw + curb, -hd],
-            [-hw + curb, hd],
-          ]);
-        else if (side === 'right')
-          lines.push([
-            [hw - curb, -hd],
-            [hw - curb, hd],
-          ]);
+      for (const { side, x, z, sizeX, sizeZ } of showerPanelRects(item)) {
+        const across = side === 'left' || side === 'back' ? curb : -curb;
+        lines.push(
+          side === 'front' || side === 'back'
+            ? [
+                [x - sizeX / 2, (side === 'back' ? -hd : hd) + across],
+                [x + sizeX / 2, (side === 'back' ? -hd : hd) + across],
+              ]
+            : [
+                [(side === 'left' ? -hw : hw) + across, z - sizeZ / 2],
+                [(side === 'left' ? -hw : hw) + across, z + sizeZ / 2],
+              ],
+        );
       }
       return lines;
     }

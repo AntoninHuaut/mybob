@@ -4,6 +4,16 @@ import { defaultBedParams } from './model';
 
 const DEFAULT_BEDDING_COLOR = '#c46d4c';
 
+const BED_FIELDS = [
+  'bedHeadboard',
+  'bedLegShape',
+  'bedLegHeight',
+  'bedLegColor',
+  'bedBaseHeight',
+  'bedMattressHeight',
+  'bedHasBedding',
+];
+
 const bedOf = (item: FurnitureItem): BedParams | undefined =>
   item.kind === 'bed' ? item.params : undefined;
 
@@ -62,22 +72,17 @@ export const bedForm: CategoryForm = {
       params.beddingColor = String(data.get('bedBeddingColor') ?? DEFAULT_BEDDING_COLOR);
     measurements.params = params;
   },
-  keepExact(next, item) {
-    // Re-saving an older bed without changing its controls keeps its absent params.
-    const nextBed = bedOf(next);
-    if (bedOf(item) === undefined && nextBed) {
-      const defaults = defaultBedParams(item.height);
-      if (
-        nextBed.headboard === defaults.headboard &&
-        nextBed.legShape === defaults.legShape &&
-        nextBed.legHeight === defaults.legHeight &&
-        nextBed.legColor.toLowerCase() === defaults.legColor.toLowerCase() &&
-        nextBed.baseHeight === defaults.baseHeight &&
-        nextBed.mattressHeight === defaults.mattressHeight &&
-        nextBed.beddingColor === undefined
-      )
-        delete (next as { params?: BedParams }).params;
-    }
+  keepExact(next, item, unchanged) {
+    const bed = bedOf(next);
+    if (!bed) return false;
+    const before = bedOf(item);
+    if (before) {
+      if (unchanged('bedLegHeight')) bed.legHeight = before.legHeight;
+      if (unchanged('bedBaseHeight')) bed.baseHeight = before.baseHeight;
+      if (unchanged('bedMattressHeight')) bed.mattressHeight = before.mattressHeight;
+    } else if (BED_FIELDS.every(unchanged))
+      // Re-saving an older bed without changing its controls keeps its absent params.
+      delete (next as { params?: BedParams }).params;
     return false;
   },
 };

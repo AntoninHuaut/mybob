@@ -12,6 +12,7 @@ import {
   ceilingSteps,
   ceilingTriangles,
   headroom,
+  lowestCeiling,
   roofWindowWells,
 } from '../src/model/ceiling';
 import { validateProject } from '../src/model/validate';
@@ -46,6 +47,52 @@ const studio = (): HouseProject => {
 
 const near = (actual: number, expected: number, tolerance = 1e-6) =>
   assert.ok(Math.abs(actual - expected) <= tolerance, `${actual} ≠ ${expected}`);
+
+test('the lowest ceiling is found inside a footprint, not only at its corners', () => {
+  const level = attic([
+    {
+      id: 'dip',
+      start: [5, 1],
+      end: [3, 1],
+      height: 1.5,
+      rise: 1,
+      extent: [
+        [3, 1],
+        [5, 1],
+        [5, 2],
+        [3, 2],
+      ],
+    },
+  ]);
+  const wide: Point2[] = [
+    [1, 0.5],
+    [7, 0.5],
+    [7, 3],
+    [1, 3],
+  ];
+  near(lowestCeiling(level, wide), 1.5, 0.003);
+  // Next to the slope, touching it: the flat ceiling.
+  near(
+    lowestCeiling(level, [
+      [5, 0.5],
+      [7, 0.5],
+      [7, 3],
+      [5, 3],
+    ]),
+    2.7,
+  );
+  // A gap wider than the footprint opens the slope over it.
+  level.ceilingSlopes![0] = { ...NORTH, gaps: [[2, 5]] };
+  near(
+    lowestCeiling(level, [
+      [3, 0.5],
+      [5, 0.5],
+      [5, 1],
+      [3, 1],
+    ]),
+    2.7,
+  );
+});
 
 /**
  * The studio as an attic: an 8 × 6 m plan, a 2.70 m flat ceiling, a north slope

@@ -88,7 +88,9 @@ export function categoryChange(form: HTMLFormElement, input: HTMLInputElement) {
 
 /** A click handled by the active fields refreshes them, so totals and diagrams follow. */
 export function categoryClick(target: HTMLElement, form: HTMLFormElement, kind: string) {
-  if (!active(kind).some((family) => family.click?.(target, form))) return false;
+  // Every family sees the click: removing a run also concerns the equipment standing on it.
+  const handled = active(kind).filter((family) => family.click?.(target, form));
+  if (!handled.length) return false;
   syncCategoryFields(form, kind);
   return true;
 }

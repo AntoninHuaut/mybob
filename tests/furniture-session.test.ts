@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { checkFurniture } from '../src/furniture/checks';
 import { createFurniture, FurnitureHistory } from '../src/furniture/model';
 import { FurnitureSession, MemoryLayoutStore } from '../src/furniture/session';
 import { STALE_MESSAGE } from '../src/furniture/variants';
@@ -54,6 +55,28 @@ test('a commit the building refuses changes nothing: no save, no history, no not
   assert.equal(session.canUndo, false);
   assert.equal(store.saved.length, 0);
   assert.equal(notified, 0);
+});
+
+test('a duplicated linked set lands clear of the others, and lowering it back leaves no residue', () => {
+  const { session } = setup();
+  const set = [
+    { ...table('a', [3, 3]), groupId: 'g' },
+    { ...table('b', [4, 3]), groupId: 'g' },
+  ];
+  assert.ok(session.commit(set).ok);
+  assert.ok(session.duplicate('a').ok);
+  const copy = session.items[3];
+  // Only the second member of the copy would land on this one.
+  session.undo();
+  assert.ok(session.commit([...set, table('near', [copy.position[0] + 0.9, copy.position[1]])]).ok);
+  assert.ok(session.duplicate('a').ok);
+  assert.deepEqual(
+    checkFurniture(session.items, level).filter((issue) => issue.severity === 'error'),
+    [],
+  );
+  for (const elevation of [0.3, 0.9, 0])
+    assert.ok(session.update({ ...session.items[0], elevation }).ok, `${elevation}`);
+  assert.equal(session.items[1].elevation, 0);
 });
 
 test('a read-only project and a stale tab refuse with their own French message', () => {

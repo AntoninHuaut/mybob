@@ -534,7 +534,9 @@ export class FurniturePanel {
             : 'Modification préparée. Enregistrez pour l’appliquer, ou annulez.',
         );
       } catch (error) {
-        this.setEditStatus(error instanceof Error ? error.message : 'Cette action est impossible.');
+        // The typed values are in the draft now: the fields must start from them, or typing the
+        // old value back would read as untouched.
+        this.renderDraft(error instanceof Error ? error.message : 'Cette action est impossible.');
       }
       return;
     }
@@ -730,6 +732,10 @@ export class FurniturePanel {
     const unchanged = (name: string) => {
       const field = form.elements.namedItem(name) as HTMLInputElement | HTMLSelectElement | null;
       if (!field) return true;
+      if (field.type === 'checkbox') {
+        const box = field as HTMLInputElement;
+        return box.checked === box.defaultChecked;
+      }
       if (field instanceof HTMLSelectElement) {
         const initial =
           Array.from(field.options).find((option) => option.defaultSelected)?.value ??
@@ -870,7 +876,7 @@ export class FurniturePanel {
       nameInput.dataset.presetName = preset.name;
       (form.elements.namedItem('color') as HTMLInputElement).value = preset.color;
       const surfaceInput = form.elements.namedItem('surface') as HTMLSelectElement | null;
-      if (surfaceInput) surfaceInput.value = preset.surface ?? 'matte';
+      if (surfaceInput) surfaceInput.value = preset.surface ?? '';
       resetCategoryFields(form, preset);
       syncCategoryFields(form, preset.kind, true);
     }

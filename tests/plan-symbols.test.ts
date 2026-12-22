@@ -99,6 +99,16 @@ test('L-shaped sofa, multi-run dressing, kitchen slots and shower panels emit ac
     params: { tray: 0.05, panels: ['back', 'left', 'front'] },
   });
   assert.equal(planSymbolLines(shower).length, 7);
+  // A short panel is drawn at its length, from its own end.
+  const short = createFurniture({
+    id: 'sh-short',
+    kind: 'shower',
+    width: 1.2,
+    depth: 0.9,
+    params: { tray: 0, panels: ['front'], panelSpans: { front: { length: 0.8, from: 'right' } } },
+  });
+  const [from, to] = planSymbolLines(short).at(-1)!;
+  assert.ok(Math.abs(from[0] + 0.2) < 1e-9 && Math.abs(to[0] - 0.6) < 1e-9, `${from} → ${to}`);
 });
 
 test('overallDimensionPolylines adds witness legs, overshoots and 45-degree endpoint ticks', () => {

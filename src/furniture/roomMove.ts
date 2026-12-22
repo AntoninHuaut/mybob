@@ -9,7 +9,12 @@ import {
   type FurnitureSection,
 } from './model';
 import { groupMembers } from './groups';
-import { findFurniturePlacement, getBuildingPlacementIssues } from './placement';
+import {
+  carried,
+  findFurniturePlacement,
+  getBuildingPlacementIssues,
+  linkedSetFits,
+} from './placement';
 
 export type RoomMoveResult = { ok: true; items: FurnitureItem[] } | { ok: false; reason: string };
 export type CrossLevelMoveResult =
@@ -51,28 +56,20 @@ export function moveFurnitureBetweenLevels(
     delete copy.sectionId;
     return copy;
   };
-  const shifted = (anchor: FurnitureItem, member: FurnitureItem): FurnitureItem => ({
-    ...member,
-    position: [
-      member.position[0] + anchor.position[0] - item.position[0],
-      member.position[1] + anchor.position[1] - item.position[1],
-    ],
-  });
   if (targetItems.some((candidate) => memberIds.has(candidate.id)))
     return { ok: false, reason: 'Ce meuble existe déjà sur ce niveau.' };
-  const setFits = (anchor: FurnitureItem) =>
-    members.every(
-      (member) => !getBuildingPlacementIssues(shifted(anchor, member), targetLevel).length,
-    );
   const targetPoint = room.viewpoint ?? room.label;
   const start: FurnitureItem = { ...item, position: [...targetPoint] as Point2 };
-  const placed = findFurniturePlacement(start, targetLevel, targetItems, room, setFits);
+  const placed = findFurniturePlacement(
+    start,
+    targetLevel,
+    targetItems,
+    room,
+    linkedSetFits(members, item, targetLevel, targetItems),
+  );
   if (!placed)
-    return {
-      ok: false,
-      reason: explainNoPlace(item, targetLevel, targetItems, room, members.length > 1, setFits),
-    };
-  const moved = members.map((member) => remapSection(shifted(placed, member)));
+    return { ok: false, reason: explainNoPlace(item, members, targetLevel, targetItems, room) };
+  const moved = members.map((member) => remapSection(carried(member, item, placed)));
   const remaining = sourceItems.filter((candidate) => !memberIds.has(candidate.id));
   try {
     return {
@@ -135,35 +132,23 @@ function relocate(
   const memberIds = new Set(members.map((member) => member.id));
   // A drop ignores the other pieces, like the drag it ends; the menu action avoids them.
   const others = target ? [] : items.filter((other) => !memberIds.has(other.id));
-  // A linked set moves rigidly: a spot only counts when every member fits there.
-  const shifted = (anchor: FurnitureItem, member: FurnitureItem): FurnitureItem => ({
-    ...member,
-    position: [
-      member.position[0] + anchor.position[0] - item.position[0],
-      member.position[1] + anchor.position[1] - item.position[1],
-    ],
-  });
-  const setFits = (anchor: FurnitureItem) =>
-    members.every((member) => !getBuildingPlacementIssues(shifted(anchor, member), level).length);
   const start = target ? { ...item, position: [...target] as Point2 } : item;
+  const setFits = linkedSetFits(members, item, level, others);
   const placed = findFurniturePlacement(start, level, others, room, setFits);
-  if (!placed)
-    return {
-      ok: false,
-      reason: explainNoPlace(item, level, others, room, members.length > 1, setFits),
-    };
-  const moved = items.map((other) => (memberIds.has(other.id) ? shifted(placed, other) : other));
+  if (!placed) return { ok: false, reason: explainNoPlace(item, members, level, others, room) };
+  const moved = items.map((other) =>
+    memberIds.has(other.id) ? carried(other, item, placed) : other,
+  );
   return { ok: true, items: validateFurnitureList(moved) };
 }
 
 /** Why the search found nothing: too big for the room, room taken, or walls in the way. */
 function explainNoPlace(
   item: FurnitureItem,
+  members: FurnitureItem[],
   level: Level,
   others: FurnitureItem[],
   room: Room,
-  linked: boolean,
-  setFits: (anchor: FurnitureItem) => boolean,
 ): string {
   const box = bounds(room.polygon);
   const relative = footprint({ ...item, position: [0, 0] });
@@ -176,12 +161,14 @@ function explainNoPlace(
   );
   if (overshoot > 0.001)
     return `Ce meuble est trop grand de ${cm(overshoot)} cm pour « ${room.name} », même tourné.`;
-  if (linked && findFurniturePlacement(item, level, others, room)) {
-    // The piece alone fits but its linked set does not.
-    return `L’ensemble lié à ce meuble ne tient pas dans « ${room.name} » : séparez-les d’abord.`;
-  }
-  if (others.length && findFurniturePlacement(item, level, [], room, setFits))
+  if (
+    others.length &&
+    findFurniturePlacement(item, level, [], room, linkedSetFits(members, item, level, []))
+  )
     return `Il n’y a plus de place libre dans « ${room.name} » : d’autres meubles l’occupent.`;
+  // The piece alone fits but its linked set does not.
+  if (members.length > 1 && findFurniturePlacement(item, level, others, room))
+    return `L’ensemble lié à ce meuble ne tient pas dans « ${room.name} » : séparez-les d’abord.`;
   return `Aucun emplacement valide dans « ${room.name} » : les murs, vitrages et linteaux ne laissent pas la place.`;
 }
 

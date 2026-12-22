@@ -158,7 +158,7 @@ test('a bed saved with untouched controls keeps its absent params', () => {
     ...defaultBedParams(legacy.height),
     legShape: 'round',
   };
-  bedForm.keepExact!(edited, legacy, () => true, {} as never);
+  bedForm.keepExact!(edited, legacy, (name) => name !== 'bedLegShape', {} as never);
   assert.equal(paramsFor(edited, 'bed')?.legShape, 'round');
 });
 

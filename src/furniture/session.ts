@@ -18,7 +18,12 @@ import {
   type LevelTransfer,
   type TransferSave,
 } from './model';
-import { findFurniturePlacement, getBuildingPlacementIssues } from './placement';
+import {
+  carried,
+  findFurniturePlacement,
+  getBuildingPlacementIssues,
+  linkedSetFits,
+} from './placement';
 import { STALE_MESSAGE } from './variants';
 
 export const READ_ONLY_MESSAGE =
@@ -263,23 +268,13 @@ export class FurnitureSession {
     const room = level.rooms.find((candidate) =>
       pointInPolygon(anchor.position, candidate.polygon),
     );
-    const shifted = (placedAnchor: FurnitureItem, member: FurnitureItem): FurnitureItem => ({
-      ...member,
-      position: [
-        member.position[0] + placedAnchor.position[0] - anchor.position[0],
-        member.position[1] + placedAnchor.position[1] - anchor.position[1],
-      ],
-    });
-    const setFits = (placedAnchor: FurnitureItem) =>
-      copies.every(
-        (member) => !getBuildingPlacementIssues(shifted(placedAnchor, member), level).length,
-      );
+
     const placed = findFurniturePlacement(
       { ...anchor, position: [anchor.position[0] + 0.2, anchor.position[1] + 0.2] },
       level,
       this.history.items,
       room,
-      copies.length > 1 ? setFits : undefined,
+      copies.length > 1 ? linkedSetFits(copies, anchor, level, this.history.items) : undefined,
     );
     if (!placed)
       return refuse(
@@ -290,7 +285,7 @@ export class FurnitureSession {
       );
     const validSections = new Set(this.history.sections.map((section) => section.id));
     const placedAll = copies.map((member) => {
-      const next = shifted(placed, member);
+      const next = carried(member, anchor, placed);
       if (next.sectionId && !validSections.has(next.sectionId)) delete next.sectionId;
       return next;
     });

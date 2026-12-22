@@ -122,6 +122,48 @@ test('door swing is checked even while the wall aperture is geometrically clear'
   );
 });
 
+test('each leaf of a double door sweeps its own half', () => {
+  const level = structuredClone(room);
+  const door = { id: 'entry', kind: 'door' as const, offset: 2, width: 1.6, height: 2.1 };
+  // 1.2 m in front of the first jamb: a 1.6 m leaf reaches it, a 0.8 m one does not.
+  const item = createFurniture({ width: 0.3, depth: 0.3, position: [2.2, 1.35] });
+  const blocked = () =>
+    checkFurniture([item], level).some((issue) => issue.message.includes('débattement'));
+  level.walls[0].openings = [{ ...door, swing: -1 }];
+  assert.equal(blocked(), true);
+  level.walls[0].openings = [{ ...door, swing: -1, leaves: 2 }];
+  assert.equal(blocked(), false);
+  item.position = [3.5, 0.65];
+  assert.equal(blocked(), true);
+});
+
+test('stairs and floor openings are reported, a shelf above the steps is not', () => {
+  const level = structuredClone(room);
+  level.stairs = [
+    { id: 'flight', start: [2, 1], end: [2, 4], width: 0.9, steps: 14, rise: 2.8 },
+  ] as Level['stairs'];
+  const messages = (extra: Parameters<typeof createFurniture>[0]) =>
+    checkFurniture([createFurniture({ width: 0.4, depth: 0.4, ...extra })], level).map(
+      (issue) => `${issue.severity} ${issue.message}`,
+    );
+  assert.deepEqual(messages({ position: [2, 3] }), ['warning Empiète sur l’escalier.']);
+  assert.deepEqual(messages({ position: [2, 1.3], elevation: 1.5, height: 0.3 }), []);
+  assert.deepEqual(messages({ position: [4, 3] }), []);
+  delete level.stairs;
+  level.floorVoids = [
+    [
+      [1.5, 1],
+      [2.5, 1],
+      [2.5, 4],
+      [1.5, 4],
+    ],
+  ];
+  assert.deepEqual(messages({ position: [2, 3] }), [
+    'warning Dépasse au-dessus d’une ouverture du plancher.',
+  ]);
+  assert.deepEqual(messages({ position: [4, 3] }), []);
+});
+
 const partitioned = (): Level => {
   const level = structuredClone(room);
   const half = (id: string, name: string, x0: number, x1: number) => ({

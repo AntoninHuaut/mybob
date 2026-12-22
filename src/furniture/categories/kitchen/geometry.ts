@@ -94,8 +94,9 @@ export const kitchen: PieceBuilder = (c) => {
     // Recess all edges so an exposed island has no floating underside either.
     const recess = Math.min(0.04, k.runDepth / 4, placement.length / 4);
     const prevTurn = index > 0 ? k.runs[index - 1].turn : undefined;
-    // The corner square belongs to the previous run: drawn twice, its surfaces would flicker.
-    const corner = prevTurn ? Math.min(k.runDepth, placement.length) : 0;
+    // After an inside turn the corner square belongs to the previous run: drawn twice, its
+    // surfaces would flicker. An outside (left) turn shares no square.
+    const corner = prevTurn === 'right' ? Math.min(k.runDepth, placement.length) : 0;
     const prevHasCornerColumn =
       prevTurn === 'right' &&
       k.wallUnits !== undefined &&

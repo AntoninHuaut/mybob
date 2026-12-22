@@ -8,8 +8,11 @@ import {
 } from '../model/geometry';
 import { footprint, footprintParts, sameShape, type FurnitureItem } from './model';
 import {
+  blocksStairs,
   outsideMessage,
+  overFloorVoid,
   polygonsOverlap,
+  solidVolumes,
   wallSolids,
   type FurnitureIssue,
   type PlacementLevel,
@@ -44,7 +47,7 @@ function buildingChecker(level: Level) {
       floor = floorElevationAt(level, item.position) - level.elevation + (item.elevation ?? 0);
     if (!parts.every((part) => polygonInsidePolygon(part, level.outline)))
       add(outsideMessage(level));
-    if (floor + item.height > lowestCeiling(level, parts.flat()) + EPS)
+    if (solidVolumes(item).some((v) => floor + v.top > lowestCeiling(level, v.polygon) + EPS))
       add('Dépasse la hauteur du plafond.');
     if (
       solids.some(
@@ -222,6 +225,59 @@ export function constrainFurnitureDrag(
   return hasValid ? clone(translated(origin, movement, bestTime)) : clone(from);
 }
 
+/**
+ * Whether a piece may land somewhere by itself: allowed by the building, clear of the stairs
+ * and floor openings, and on no other piece. A drag only obeys the building.
+ */
+function landingChecker(level: Level, existing: FurnitureItem[]) {
+  const validBuilding = buildingChecker(level);
+  const span = (item: FurnitureItem): [number, number] => {
+    const floor = floorElevationAt(level, item.position) + (item.elevation ?? 0);
+    return [floor, floor + item.height];
+  };
+  const obstacles = existing.map((item) => ({
+    id: item.id,
+    span: span(item),
+    parts: footprintParts(item),
+  }));
+  return (item: FurnitureItem): boolean => {
+    if (validBuilding(item).length) return false;
+    if (blocksStairs(item, level) || overFloorVoid(item, level)) return false;
+    const [bottom, top] = span(item);
+    const parts = footprintParts(item);
+    return !obstacles.some(
+      (other) =>
+        other.id !== item.id &&
+        Math.min(top, other.span[1]) > Math.max(bottom, other.span[0]) + EPS &&
+        parts.some((part) => other.parts.some((otherPart) => polygonsOverlap(part, otherPart))),
+    );
+  };
+}
+
+/** `member` moved as rigidly as its linked set when `from` lands on `to`. */
+export const carried = (
+  member: FurnitureItem,
+  from: FurnitureItem,
+  to: FurnitureItem,
+): FurnitureItem => ({
+  ...member,
+  position: [
+    member.position[0] + to.position[0] - from.position[0],
+    member.position[1] + to.position[1] - from.position[1],
+  ],
+});
+
+/** Whether every member of a linked set may land with `from`, clear of the `others`. */
+export function linkedSetFits(
+  members: FurnitureItem[],
+  from: FurnitureItem,
+  level: Level,
+  others: FurnitureItem[],
+): (to: FurnitureItem) => boolean {
+  const lands = landingChecker(level, others);
+  return (to) => members.every((member) => lands(carried(member, from, to)));
+}
+
 /** Deterministic free placement; a requested room is never silently abandoned. */
 export function findFurniturePlacement(
   item: FurnitureItem,
@@ -236,25 +292,11 @@ export function findFurniturePlacement(
       ? level.rooms.find((r) => r.id === preferredRoom)
       : preferredRoom && level.rooms.find((r) => r.id === preferredRoom.id);
   if (preferredRoom && !requested) return undefined;
-  const validBuilding = buildingChecker(level);
+  const lands = landingChecker(level, existing);
   const free = (position: Point2) => {
     if (requested && !pointInPolygon(position, requested.polygon)) return false;
     const candidate = { ...item, position };
-    if (validBuilding(candidate).length) return false;
-    if (accept && !accept(candidate)) return false;
-    const floor = floorElevationAt(level, position) + (candidate.elevation ?? 0),
-      parts = footprintParts(candidate);
-    return !existing.some((other) => {
-      if (other.id === item.id) return false;
-      const otherFloor = floorElevationAt(level, other.position) + (other.elevation ?? 0);
-      return (
-        Math.min(floor + item.height, otherFloor + other.height) >
-          Math.max(floor, otherFloor) + EPS &&
-        parts.some((part) =>
-          footprintParts(other).some((otherPart) => polygonsOverlap(part, otherPart)),
-        )
-      );
-    });
+    return lands(candidate) && (!accept || accept(candidate));
   };
   if (free(item.position)) return clone(item);
   const containingRoom = level.rooms.find((r) => pointInPolygon(item.position, r.polygon));

@@ -37,6 +37,14 @@ const SHOWER_COLUMN_SIDE_LABELS: Record<ShowerColumn['side'], string> = {
   right: 'À droite',
 };
 
+const COLUMN_FIELDS = [
+  'showerHeadShape',
+  'showerHeadSize',
+  'showerColumnHeight',
+  'showerHandShower',
+  'showerColumnSide',
+];
+
 const showerOf = (item: FurnitureItem): ShowerParams | undefined =>
   item.kind === 'shower' ? item.params : undefined;
 
@@ -65,7 +73,7 @@ function showerFields(item: FurnitureItem) {
     (side) =>
       `<option value="${side}"${column.side === side ? ' selected' : ''}>${SHOWER_COLUMN_SIDE_LABELS[side]}</option>`,
   ).join('');
-  return `<fieldset class="furniture-shape-fields" data-shower-fields${item.locked ? ' disabled' : ''}><legend>Douche</legend><label class="furniture-field">Hauteur du bac <span>cm</span><input name="showerTray" class="input" type="number" min="0" max="40" step="0.5" value="${cm(tray)}"></label><div class="furniture-panel-sides-field mt-3 text-[13px] leading-[1.4] text-[var(--ink)]"><span>Parois vitrées</span><div class="furniture-panel-sides mt-1.5 grid grid-cols-2 gap-x-2.5 gap-y-1">${sides}</div></div>${spans}<div class="furniture-field-grid two mt-3"><label class="furniture-field">Pommeau<select name="showerHeadShape" class="select"><option value="square"${column.headShape === 'square' ? ' selected' : ''}>Carré</option><option value="round"${column.headShape === 'round' ? ' selected' : ''}>Rond</option></select></label><label class="furniture-field">Côté de la colonne<select name="showerColumnSide" class="select">${columnSides}</select></label></div><div class="furniture-field-grid two mt-3"><label class="furniture-field">Dimension du pommeau <span>cm</span><input name="showerHeadSize" class="input" type="number" min="5" max="60" step="0.1" value="${cm(column.headSize)}"></label><label class="furniture-field">Hauteur de colonne <span>cm</span><input name="showerColumnHeight" class="input" type="number" min="${Math.ceil(cm(tray)) + 5}" max="300" step="0.1" value="${cm(column.height)}"></label></div><label class="furniture-panel-side mt-3 flex min-h-[30px] items-center gap-2"><input type="checkbox" class="input" name="showerHandShower"${column.handShower ? ' checked' : ''}> Pommeau à main sur barre</label>${showerFloorFields(item)}<div class="shape-diagram mt-2.5 rounded-[var(--radius-sm)] border border-[var(--line)] bg-[var(--surface)] p-2 max-[480px]:p-[5px] [&>svg]:mx-auto [&>svg]:block [&>svg]:h-auto [&>svg]:max-h-[170px] [&>svg]:w-full" data-shower-diagram></div><p class="furniture-form-note">0 cm de bac donne une douche italienne. Laissez la longueur vide pour une paroi sur tout le côté ; une paroi plus courte laisse l’entrée ouverte. Elle part du fond pour les côtés gauche et droit. Le pommeau est au bout de la colonne ; choisissez son côté sur le bac. Un volet battant prolonge une paroi raccourcie ; il s’ouvre vers l’intérieur pendant la visite (E, clic ou gâchette).</p></fieldset>`;
+  return `<fieldset class="furniture-shape-fields" data-shower-fields${item.locked ? ' disabled' : ''}><legend>Douche</legend><label class="furniture-field">Hauteur du bac <span>cm</span><input name="showerTray" class="input" type="number" min="0" max="40" step="0.1" value="${cm(tray)}"></label><div class="furniture-panel-sides-field mt-3 text-[13px] leading-[1.4] text-[var(--ink)]"><span>Parois vitrées</span><div class="furniture-panel-sides mt-1.5 grid grid-cols-2 gap-x-2.5 gap-y-1">${sides}</div></div>${spans}<div class="furniture-field-grid two mt-3"><label class="furniture-field">Pommeau<select name="showerHeadShape" class="select"><option value="square"${column.headShape === 'square' ? ' selected' : ''}>Carré</option><option value="round"${column.headShape === 'round' ? ' selected' : ''}>Rond</option></select></label><label class="furniture-field">Côté de la colonne<select name="showerColumnSide" class="select">${columnSides}</select></label></div><div class="furniture-field-grid two mt-3"><label class="furniture-field">Dimension du pommeau <span>cm</span><input name="showerHeadSize" class="input" type="number" min="5" max="60" step="0.1" value="${cm(column.headSize)}"></label><label class="furniture-field">Hauteur de colonne <span>cm</span><input name="showerColumnHeight" class="input" type="number" min="${Math.ceil(cm(tray)) + 5}" max="300" step="0.1" value="${cm(column.height)}"></label></div><label class="furniture-panel-side mt-3 flex min-h-[30px] items-center gap-2"><input type="checkbox" class="input" name="showerHandShower"${column.handShower ? ' checked' : ''}> Pommeau à main sur barre</label>${showerFloorFields(item)}<div class="shape-diagram mt-2.5 rounded-[var(--radius-sm)] border border-[var(--line)] bg-[var(--surface)] p-2 max-[480px]:p-[5px] [&>svg]:mx-auto [&>svg]:block [&>svg]:h-auto [&>svg]:max-h-[170px] [&>svg]:w-full" data-shower-diagram></div><p class="furniture-form-note">0 cm de bac donne une douche italienne. Laissez la longueur vide pour une paroi sur tout le côté ; une paroi plus courte laisse l’entrée ouverte. Elle part du fond pour les côtés gauche et droit. Le pommeau est au bout de la colonne ; choisissez son côté sur le bac. Un volet battant prolonge une paroi raccourcie ; il s’ouvre vers l’intérieur pendant la visite (E, clic ou gâchette).</p></fieldset>`;
 }
 function showerFloorFields(item: FurnitureItem) {
   const finish = showerOf(item)?.floorFinish;
@@ -200,6 +208,11 @@ export const showerForm: CategoryForm = {
   },
   change(form, input) {
     if (input.name?.startsWith('showerPanel')) syncShowerSpans(form);
+    if (input.name === 'height') {
+      // The column stands inside the shower: lowering one brings the other down.
+      const column = control(form, 'showerColumnHeight');
+      if (column && Number(column.value) > Number(input.value)) column.value = input.value;
+    }
     if (input.name === 'showerFloorTiles' || input.name === 'showerGroutCustom')
       syncShowerTiles(form);
   },
@@ -222,24 +235,18 @@ export const showerForm: CategoryForm = {
       },
     };
   },
-  keepExact(next, item, unchanged, form) {
-    // A piece saved without touching the column controls keeps its absent column,
-    // so re-saving an older shower never moves it onto the parametric rendering.
-    const nextShower = showerOf(next);
-    if (showerOf(item)?.column === undefined && nextShower?.column) {
-      const defaults = defaultShowerColumn(item.width, item.height);
-      const col = nextShower.column;
-      const ticked = (form.elements.namedItem('showerHandShower') as HTMLInputElement | null)
-        ?.checked;
-      if (
-        !col.handShower &&
-        !ticked &&
-        col.headShape === defaults.headShape &&
-        col.headSize === defaults.headSize &&
-        col.height === defaults.height &&
-        col.side === defaults.side
-      )
-        delete (next as { params?: ShowerParams }).params?.column;
+  keepExact(next, item, unchanged) {
+    const shower = showerOf(next);
+    const before = showerOf(item);
+    if (shower && before && unchanged('showerTray')) shower.tray = before.tray;
+    if (shower?.column) {
+      if (before?.column) {
+        if (unchanged('showerHeadSize')) shower.column.headSize = before.column.headSize;
+        if (unchanged('showerColumnHeight')) shower.column.height = before.column.height;
+      } else if (COLUMN_FIELDS.every(unchanged))
+        // A piece saved without touching the column controls keeps its absent column,
+        // so re-saving an older shower never moves it onto the parametric rendering.
+        delete shower.column;
     }
     const tiles = showerOf(next)?.floorFinish;
     const tilesBefore = showerOf(item)?.floorFinish;

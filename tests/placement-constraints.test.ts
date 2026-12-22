@@ -61,6 +61,31 @@ const level: Level = {
   spawn: { position: [2.5, 3], yaw: Math.PI },
 };
 
+test('a kitchen stands under a slope its wall units clear, and lands clear of stairs', () => {
+  const attic = structuredClone(level);
+  // 1.20 m at y = 0.2, 2.50 m at y = 1.5.
+  attic.ceilingSlopes = [{ id: 'n', start: [9.8, 0.2], end: [0.2, 0.2], height: 1.2, rise: 1 }];
+  const low = createFurniture({
+    kind: 'kitchen',
+    height: 2.2,
+    position: [2.5, 0.6],
+    params: { runDepth: 0.6, runs: [{ length: 2 }], worktopHeight: 0.9, slots: [] },
+  });
+  assert.deepEqual(getBuildingPlacementIssues(low, attic), []);
+  const tall = createFurniture({ width: 2, depth: 0.6, height: 2.2, position: [2.5, 0.6] });
+  assert.match(getBuildingPlacementIssues(tall, attic)[0].message, /plafond/);
+
+  const flight = structuredClone(level);
+  flight.stairs = [{ id: 's', start: [2.5, 5], end: [2.5, 1], width: 1, steps: 14, rise: 2.8 }];
+  const placed = findFurniturePlacement(
+    createFurniture({ width: 0.6, depth: 0.6, position: [2.5, 3] }),
+    flight,
+    [],
+    'left',
+  )!;
+  assert.ok(Math.abs(placed.position[0] - 2.5) >= 0.79, `landed at ${placed.position}`);
+});
+
 test('a pointer jump to another valid room stops the whole sofa before a thin partition', () => {
   const from = createFurniture({ kind: 'sofa', position: [2, 3] });
   const result = constrainFurnitureDrag(from, { ...from, position: [8, 3] }, level);
