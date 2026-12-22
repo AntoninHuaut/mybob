@@ -17,7 +17,7 @@ const run = (...args) =>
 
 const shards = await Promise.all([
   // The application's modules keep their document: one process per file.
-  run('tests/app/*.test.ts'),
+  run('--test-force-exit', 'tests/app/*.test.ts'),
   ...Array.from({ length: count }, (_, i) =>
     run('--test-isolation=none', `--test-shard=${i + 1}/${count}`, 'tests/*.test.ts'),
   ),

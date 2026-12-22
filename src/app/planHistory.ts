@@ -10,6 +10,7 @@ import type { RemovedLevels } from '../furniture/variants';
 import type { PaintOverrides } from '../model/paint';
 import type { HouseProject } from '../model/types';
 import { toast } from './dom';
+import { recordEdit, recordStep } from './editOrder';
 import { savePlanProject } from './projectLibrary';
 import { prunePaintForProject, restorePaintForProject } from './roomPaint';
 import { app } from './state';
@@ -62,6 +63,7 @@ export function applyPlanEdit(current: HouseProject, edited: HouseProject, level
   savePlanProject(current, next, levelId);
   leave(current, next);
   histories.set(current.id, recordPlanEdit(planHistory(current), current));
+  recordEdit('plan');
   changed();
 }
 
@@ -81,5 +83,6 @@ export function restorePlanEdit(current: HouseProject, direction: keyof PlanHist
     toast(userMessage(error, 'Aménagement non sauvegardé.'));
   }
   histories.set(current.id, step.history);
+  recordStep('plan', direction);
   changed();
 }

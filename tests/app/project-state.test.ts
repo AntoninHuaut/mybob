@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import test, { after, before } from 'node:test';
+import test, { before } from 'node:test';
 import { deleteLevel } from '../../src/model/levelEdit';
 import { VariantSession, variantsStorageKey } from '../../src/furniture/variants';
 import { bootApp } from './harness';
@@ -8,7 +8,6 @@ let house: Awaited<ReturnType<typeof bootApp>>;
 before(async () => {
   house = await bootApp();
 });
-after(() => house.close());
 
 const GROUND = 'studio-rdc';
 const UPPER = 'studio-etage';

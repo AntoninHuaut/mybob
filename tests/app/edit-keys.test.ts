@@ -1,0 +1,83 @@
+import assert from 'node:assert/strict';
+import test, { before } from 'node:test';
+import type { Point2 } from '../../src/model/types';
+import { bootApp } from './harness';
+
+let house: Awaited<ReturnType<typeof bootApp>>;
+before(async () => {
+  house = await bootApp();
+  await house.install({ ...house.demo(), id: 'keys', name: 'Clavier' });
+  house.app.viewer.setMode('plan');
+  house.$('#tool-plan-edit').click();
+});
+
+const pieces = () => house.furniture.committedFurniture();
+const walls = () => house.app.viewer.level.walls.length;
+const hint = () => house.$('#plan-hint').textContent!;
+/** A full click of the Plan pointer, as the viewer reports it to the active tool. */
+const click = (at: Point2) => {
+  for (const type of ['move', 'down', 'up', 'tap'] as const)
+    house.app.viewer.planPointer?.(type, at, {
+      type: `pointer${type}`,
+      button: 0,
+      clientX: 0,
+      clientY: 0,
+      shiftKey: true,
+    } as PointerEvent);
+};
+
+test('Delete removes the furniture just selected, not the wall selected before it', () => {
+  const partition = house.app.viewer.level.walls.find((wall) => !wall.exterior)!;
+  click([(partition.start[0] + partition.end[0]) / 2, (partition.start[1] + partition.end[1]) / 2]);
+  assert.match(house.$('#plan-inspector').textContent!, /Supprimer/);
+  const [before, count] = [walls(), pieces().length];
+  house.furniture.selectFurniture('demo-chaise-1');
+  house.press('Delete');
+  assert.equal(walls(), before);
+  assert.equal(pieces().length, count - 1);
+});
+
+test('undo takes back the last edit, plan or furniture, while the plan bar is open', () => {
+  const count = pieces().length;
+  house.press('z', { ctrlKey: true });
+  assert.equal(pieces().length, count + 1);
+  house.press('y', { ctrlKey: true });
+  assert.equal(pieces().length, count);
+  house.press('z', { ctrlKey: true });
+});
+
+test('Delete on an interface button leaves the selected furniture alone', () => {
+  const count = pieces().length;
+  house.furniture.selectFurniture('demo-chaise-1');
+  house.press('Delete', {}, house.$('#tool-plan-edit'));
+  assert.equal(pieces().length, count);
+});
+
+test('keys go to the wall being drawn, not to the selected furniture', () => {
+  house.furniture.selectFurniture('demo-chaise-1');
+  const before = JSON.stringify(pieces());
+  house.$('#wall-tool').click();
+  for (const key of ['ArrowRight', 'Backspace', 'Delete']) house.press(key);
+  assert.equal(JSON.stringify(pieces()), before);
+});
+
+test('a refused drawing keeps its points', () => {
+  house.$('#tool-site-edit').click();
+  house.$('#site-plot').click();
+  // This plot cuts through the house.
+  const corners: Point2[] = [
+    [-5, -5],
+    [1, -5],
+    [1, 5],
+    [-5, 5],
+  ];
+  for (const corner of [...corners, corners[0]]) click(corner);
+  assert.equal(house.$('#plan-hint').dataset.tone, 'error', hint());
+  const site = JSON.stringify(house.app.current.site);
+  // The last corner is still there to take back, then the outline can go on.
+  house.press('Backspace');
+  click([-5, 5]);
+  click(corners[0]);
+  assert.equal(house.$('#plan-hint').dataset.tone, 'error', hint());
+  assert.equal(JSON.stringify(house.app.current.site), site);
+});
