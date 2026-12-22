@@ -48,7 +48,7 @@ read the function.
 | `src/app/furnitureController.ts`     | ~770 lines      | `grep -nE "^(export )?function" src/app/furnitureController.ts`                |
 | `src/scene/viewer.ts`                | ~2,100 lines    | `grep -nE "^  [a-zA-Z]+\(.*\) \{" src/scene/viewer.ts` (`HouseViewer` methods) |
 | `src/furniture/layer.ts`, `panel.ts` | ~1,070 / 950 l. | by method name or HTML `id`                                                    |
-| `docs/ARCHITECTURE.md`               | ~155 KB         | "In one minute", then by section: `grep -n '^#'`                               |
+| `docs/ARCHITECTURE.md`               | ~80 KB          | "In one minute", then by section: `grep -n '^#'`                               |
 
 Never read: `pnpm-lock.yaml`, `dist/`, `node_modules/`, `playwright-report/`,
 `test-results/`, the PNGs in `src/assets/brand/` (described in [BRAND.md](BRAND.md)).
@@ -57,7 +57,7 @@ not in full.
 
 ## Where to look, in order
 
-1. The area's row in the module map ([ARCHITECTURE.md](ARCHITECTURE.md)).
+1. The area's line in the module map ([ARCHITECTURE.md](ARCHITECTURE.md)).
 2. The mirror test: `tests/<area>.test.ts` describes the expected behaviour in few lines.
 3. The source file, by symbol.
 4. The document owning the area (linked from AGENTS.md), only if the rule is not in the code.

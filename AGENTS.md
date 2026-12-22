@@ -5,7 +5,7 @@
 1. [docs/CONTEXT.md](docs/CONTEXT.md) — what not to read, and how UI words map to code names.
 2. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — the code map. Read "In one minute", then only
    what your area needs: `grep -n '^#' docs/ARCHITECTURE.md` lists the sections, and
-   `grep -i '<area or file>' docs/ARCHITECTURE.md` finds its module map row. Before you change
+   `grep -i '<area or file>' docs/ARCHITECTURE.md` finds its module map line. Before you change
    behavior, also read "Invariants not to break" and "Known traps".
 3. The one doc for the area you touch: [USAGE](docs/USAGE.md),
    [PROJECT-FORMAT](docs/PROJECT-FORMAT.md), [FURNITURE](docs/FURNITURE.md), [EXTERIOR](docs/EXTERIOR.md),
