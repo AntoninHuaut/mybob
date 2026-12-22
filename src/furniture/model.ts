@@ -80,11 +80,31 @@ export interface DressingRun {
   /** Quarter turn at the end of this run. Absent on the last run. */
   turn?: 'left' | 'right';
 }
-/** A dressing is a chain of runs of equal depth; width and depth follow the chain. */
-export interface DressingConfiguration {
+/** A chain of runs of equal depth; width and depth follow the chain. */
+export interface RunChain {
   /** Depth shared by every run, in metres. */
   runDepth: number;
   runs: DressingRun[];
+}
+/** One frame of a dressing and its fittings; heights in metres above the piece's base. */
+export interface DressingBay {
+  run: number;
+  /** From the start of the run, like a kitchen slot. */
+  offset: number;
+  width: number;
+  /** Shelves on the back panel alone, without sides, top or plinth: a corner add-on. */
+  open?: true;
+  /** Depth of the shelves, when they stop short of the front. */
+  shelfDepth?: number;
+  /** Top face of each shelf. */
+  shelves: number[];
+  /** Axis of each clothes rail. */
+  rails: number[];
+  drawers: { bottom: number; height: number }[];
+}
+export interface DressingConfiguration extends RunChain {
+  /** Absent: every run is one frame with a shelf and a rail. */
+  bays?: DressingBay[];
 }
 export interface KitchenSlot {
   run: number;
@@ -96,7 +116,7 @@ export interface KitchenSlot {
 }
 /** Material effect on a finish colour; absent is plain matte. */
 export type FurnitureSurface = 'wood' | 'stone' | 'gloss';
-export interface KitchenConfiguration extends DressingConfiguration {
+export interface KitchenConfiguration extends RunChain {
   worktopHeight: number;
   worktopColor: string;
   worktopSurface?: FurnitureSurface;
