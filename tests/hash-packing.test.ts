@@ -992,6 +992,33 @@ test('every parametric category round-trips its params through #p3:, present or 
       params: { shape: 'chaise', side: 'right', seatDepth: 0.7, returnWidth: 0.8 },
     }),
     createFurniture({ kind: 'dressing' }),
+    createFurniture({
+      kind: 'dressing',
+      params: {
+        runDepth: 0.5,
+        runs: [{ length: 2.1, turn: 'right' }, { length: 1.7 }],
+        bays: [
+          {
+            run: 0,
+            offset: 0.8,
+            width: 0.6,
+            open: true,
+            shelfDepth: 0.3,
+            shelves: [0.4, 0.7],
+            rails: [],
+            drawers: [],
+          },
+          {
+            run: 1,
+            offset: 0.6,
+            width: 0.9,
+            shelves: [2.1],
+            rails: [2, 1.05],
+            drawers: [{ bottom: 0.1, height: 0.2 }],
+          },
+        ],
+      },
+    }),
     createFurniture({ kind: 'kitchen' }),
     createFurniture({ kind: 'shower' }),
     createFurniture({ kind: 'tv', params: { diagonalInches: 65 } }),

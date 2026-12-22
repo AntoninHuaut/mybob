@@ -9,6 +9,7 @@ import {
   footprintParts,
   FURNITURE_PRESETS,
   validateFurnitureList,
+  type DressingBay,
   type FurnitureItem,
   type ShowerPanelSide,
 } from '../src/furniture/model';
@@ -215,4 +216,42 @@ test('a shower without parameters is rejected, with no legacy showerType migrati
     showerType: 'italienne',
   } as unknown as FurnitureItem;
   assert.throws(() => validateFurnitureList([legacyOnly]), /paramètres de la douche/);
+});
+
+test('the bays of a dressing stay in their run and under its top', () => {
+  const bay: DressingBay = {
+    run: 0,
+    offset: 1,
+    width: 0.8,
+    shelfDepth: 0.35,
+    shelves: [0.4, 2.1],
+    rails: [1.9],
+    drawers: [{ bottom: 0.1, height: 0.17 }],
+  };
+  const list = (change: Partial<DressingBay>, others: DressingBay[] = []) => [
+    createFurniture({
+      kind: 'dressing',
+      height: 2.2,
+      position: [3, 3],
+      params: { runDepth: 0.6, runs: [{ length: 1.8 }], bays: [{ ...bay, ...change }, ...others] },
+    }),
+  ];
+  assert.deepEqual(paramsFor(validateFurnitureList(list({}))[0], 'dressing')!.bays, [bay]);
+  for (const change of [
+    { run: 1 },
+    { offset: 1.1 },
+    { shelfDepth: 0.7 },
+    { shelves: [2.3] },
+    { rails: [0] },
+    { drawers: [{ bottom: 2.1, height: 0.2 }] },
+  ])
+    assert.throws(() => validateFurnitureList(list(change)), /caissons du dressing/);
+  // Lengths rounded apart by a share link, and a drawer level with the top.
+  validateFurnitureList(list({ offset: 1.001, drawers: [{ bottom: 2, height: 0.2 }] }));
+  const beside = { ...bay, offset: 0.2 };
+  validateFurnitureList(list({}, [beside]));
+  assert.throws(
+    () => validateFurnitureList(list({}, [{ ...beside, width: 1 }])),
+    /caissons du dressing/,
+  );
 });

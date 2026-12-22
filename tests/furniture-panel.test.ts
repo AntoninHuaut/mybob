@@ -28,7 +28,7 @@ registerHooks({
 });
 const { FurniturePanel } = await import('../src/furniture/panel');
 
-function setup(initialEditing = true, initialKind: FurnitureItem['kind'] = 'sofa') {
+function setup(initialEditing = true, initial: FurnitureItem['kind'] | FurnitureItem = 'sofa') {
   const window = new Window({ url: 'http://localhost' });
   const names = [
     'document',
@@ -50,7 +50,11 @@ function setup(initialEditing = true, initialKind: FurnitureItem['kind'] = 'sofa
     });
   const container = window.document.createElement('div');
   window.document.body.append(container);
-  let items = [createFurniture({ kind: initialKind, id: 'sofa', position: [3, 3] })];
+  let items = [
+    typeof initial === 'string'
+      ? createFurniture({ kind: initial, id: 'sofa', position: [3, 3] })
+      : initial,
+  ];
   let sections: FurnitureSection[] = [];
   let selected: string | undefined = 'sofa';
   const added: FurnitureItem[] = [];
@@ -405,6 +409,33 @@ test('editing a dressing keeps untouched run lengths exact', () => {
     assert.equal(saved.depth, 0.9);
   } finally {
     cleanup();
+  }
+});
+
+test('editing a dressing keeps its bays while they fit the runs', () => {
+  const bays = [{ run: 0, offset: 1, width: 0.8, shelves: [1], rails: [], drawers: [] }];
+  const dressing = createFurniture({
+    kind: 'dressing',
+    id: 'sofa',
+    position: [3, 3],
+    params: { runDepth: 0.6, runs: [{ length: 1.8 }], bays },
+  });
+  for (const [length, kept] of [
+    ['190', bays],
+    ['150', undefined],
+  ] as const) {
+    const { window, editor, getItems, cleanup } = setup(true, dressing);
+    try {
+      const form = editor.querySelector<DOMForm>('form')!;
+      (form.elements.namedItem('dressingRunLength0') as unknown as DOMInput).value = length;
+      form.reportValidity = () => true;
+      form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
+      const params = paramsFor(getItems()[0], 'dressing')!;
+      assert.equal(params.runs[0].length, Number(length) / 100);
+      assert.deepEqual(params.bays, kept);
+    } finally {
+      cleanup();
+    }
   }
 });
 
