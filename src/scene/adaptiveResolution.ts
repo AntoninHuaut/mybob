@@ -43,29 +43,47 @@ export function qualitySeed(gpu: GpuClass): QualityStart | undefined {
 
 /** A phone's short side, in CSS pixels, stays under this. */
 const PHONE_SIDE = 600;
-/** One image pixel per CSS pixel is visibly blurry on a phone's dense screen. */
-const PHONE_CAP = 2;
+/** One image pixel per CSS pixel is visibly blurry on the dense screen of a phone or tablet. */
+const HANDHELD_CAP = 2;
 
 /**
  * How sharp a screen may be rendered (owner, 2026-11-13): 150 % on a 4K screen, 125 % on
  * a 2K one, never above 100 % under 2K. Measured on the screen's device pixels, so a 4K
- * screen scaled to 150 % (2560 CSS pixels wide) still counts as 4K. A phone goes to 200 %.
+ * screen scaled to 150 % (2560 CSS pixels wide) still counts as 4K. A phone goes to 200 %, and
+ * so does a touch tablet (`touch`: its main pointer is a finger, unlike a touch laptop's).
  */
-export function upscaleCap(width: number, height: number, pixelRatio: number): number {
+export function upscaleCap(
+  width: number,
+  height: number,
+  pixelRatio: number,
+  touch = false,
+): number {
   const pixels = Math.max(width, height) * (pixelRatio || 1);
   if (!Number.isFinite(pixels)) return 1;
-  if (pixelRatio >= PHONE_CAP && Math.min(width, height) < PHONE_SIDE) return PHONE_CAP;
+  if (pixelRatio >= HANDHELD_CAP && (touch || Math.min(width, height) < PHONE_SIDE))
+    return HANDHELD_CAP;
   if (pixels >= 3800) return 1.5;
   if (pixels >= 2500) return 1.25;
   return 1;
 }
 
+/** This screen's sharpest render scale (`upscaleCap`), from the browser's screen. */
+export function screenCap(): number {
+  if (typeof window === 'undefined') return 1;
+  return upscaleCap(
+    window.screen?.width ?? 0,
+    window.screen?.height ?? 0,
+    window.devicePixelRatio || 1,
+    window.matchMedia?.('(pointer: coarse)').matches ?? false,
+  );
+}
+
 /**
- * Scales above full resolution up to `cap`, 10 % apart, the cap itself last. A phone has twice
- * the way to go: 25 % apart, for fewer resizes.
+ * Scales above full resolution up to `cap`, 10 % apart, the cap itself last. A phone or tablet
+ * has twice the way to go: 25 % apart, for fewer resizes.
  */
 export function upscales(cap: number): number[] {
-  if (cap >= PHONE_CAP) return [1.25, 1.5, 1.75, PHONE_CAP];
+  if (cap >= HANDHELD_CAP) return [1.25, 1.5, 1.75, HANDHELD_CAP];
   return [1.1, 1.2, 1.3, 1.4, 1.5]
     .filter((scale) => scale < cap - 1e-6)
     .concat(cap > 1 ? [cap] : []);

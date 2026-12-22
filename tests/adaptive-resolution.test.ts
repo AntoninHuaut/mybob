@@ -395,13 +395,19 @@ test('holding a measured 120 Hz screen sharpens, and falling behind it at an up-
   assert.equal(feedOn(resolution, SERIES, 1000 / 60, 120), 1, '60 fps is behind 120 Hz');
 });
 
-test('a phone goes up to 200 % of its CSS pixels, a dense laptop or tablet does not', () => {
+test('a phone goes up to 200 % of its CSS pixels, a dense laptop does not', () => {
   assert.equal(upscaleCap(412, 919, 2.6), 2);
   assert.equal(upscaleCap(919, 412, 2.6), 2, 'held sideways');
   assert.equal(upscaleCap(412, 919, 1.5), 1);
-  assert.equal(upscaleCap(820, 1180, 2), 1);
   assert.equal(upscaleCap(1440, 900, 2), 1.25);
   assert.deepEqual(upscales(2), [1.25, 1.5, 1.75, 2]);
+});
+
+test('a dense touch tablet goes up to 200 % too', () => {
+  assert.equal(upscaleCap(834, 1194, 2, true), 2);
+  assert.equal(upscaleCap(1032, 1376, 2, true), 2, 'past the 2K threshold');
+  assert.equal(upscaleCap(834, 1194, 2, false), 1, 'same screen without touch');
+  assert.equal(upscaleCap(800, 1280, 1.5, true), 1, 'not dense enough');
 });
 
 test('a phone starts at the floor and only climbs while it holds the screen rate', () => {

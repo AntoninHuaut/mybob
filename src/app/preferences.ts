@@ -10,10 +10,9 @@ import {
   parseQuality,
   QUALITY_STORAGE,
   qualityNote,
-  screenCap,
   type QualitySettings,
 } from '../ui/quality';
-import { QUALITIES, qualitySeed, type Quality } from '../scene/adaptiveResolution';
+import { QUALITIES, qualitySeed, screenCap, type Quality } from '../scene/adaptiveResolution';
 import { engineInfo, gpuName, type DiagnosticEngine } from '../scene/diagnostics';
 import { gpuClass } from '../scene/deviceProfile';
 import { setHidden } from '../ui/domWrites';
