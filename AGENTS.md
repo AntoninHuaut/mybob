@@ -119,7 +119,8 @@ Types: `feat`, `fix`, `docs`, `refactor`, `test`, `perf`, `chore`, `build`, `ci`
 the type or scope for a breaking change. A local test pass is not a substitute for the remote
 CI. Never merge while any required check is pending, failed, cancelled or missing; verify the
 checks for the exact latest PR commit. The owner authorizes auto-merge through GitHub once
-required CI checks pass; enable it for completed, validated changes without asking again. Never
+required CI checks pass; enable it for completed, validated changes without asking again, and
+list in the final report the choices you made alone, since the owner may read it after the merge. Never
 bypass branch protections or required checks.
 
 Never block on CI with long sleeps. Push, enable auto-merge, then continue other work; check

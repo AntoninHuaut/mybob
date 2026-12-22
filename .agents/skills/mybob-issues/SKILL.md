@@ -73,5 +73,5 @@ public as soon as it is created, and so is its history.
 ## Afterwards
 
 - Add a label when it is obvious (`enhancement`, `bug`); otherwise none.
-- Do not close an issue because the code moved elsewhere: close it when the acceptance
-  criterion is met, and say so in the closing comment.
+- The owner manages issue state. A PR that meets the acceptance criterion carries `Closes #N`; if
+  the criterion is already met without one, tell the owner instead of closing the issue.
