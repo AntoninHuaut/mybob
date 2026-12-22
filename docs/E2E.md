@@ -27,12 +27,12 @@ loaded yet.
 
 [AGENTS.md: Local browser verification policy](../AGENTS.md#local-browser-verification-policy)
 is the single source of truth for local runs and permitted evidence. CI runs the browser
-workflows sharded in six; the same commands work locally:
+workflows in ten shards; the same commands work locally:
 
 ```sh
 pnpm run build
 pnpm run check:public
-node scripts/e2e-shard.mjs n/6
+node scripts/e2e-shard.mjs n/10
 ```
 
 To run a single test on an already-built `dist/`:
@@ -74,12 +74,12 @@ Configuration: `playwright.config.ts`.
 
 CI collects the current test list before assigning every test to exactly one shard,
 longest estimates first. `scripts/e2e-durations.json` records each test's median worker
-milliseconds over the text logs of six successful `main` runs (18 shard logs); new or
-renamed scenarios default to 30 seconds. Single-run timings vary up to 2× per test on
-the shared runners, so refresh from several runs when scenario durations change: save each
-shard log with `gh run view <run> --log --job <job> > <file>`, then
-`node scripts/e2e-shard.mjs --refresh <file>...` rewrites the estimates.
-`node scripts/e2e-shard.mjs n/6 --list` checks membership without running browsers.
+milliseconds over several CI runs; a test without a record counts as 30 seconds. Single-run
+timings vary up to 2× per test on the shared runners, hence the median. Refresh them with
+`node scripts/e2e-shard.mjs --refresh`, which reads the last six successful `main` runs through
+`gh`; give run ids instead (`--refresh <run-id>...`) for tests that only a branch has played.
+The unit test job fails once more than ten tests have no record (`--check`).
+`node scripts/e2e-shard.mjs n/10 --list` checks membership without running browsers.
 The static estimates balance expected work, not runner load; confirm the slowest shard
 stays within 25% of the fastest over three consecutive successful `main` runs.
 

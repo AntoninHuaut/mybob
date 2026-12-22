@@ -40,6 +40,8 @@ jobs:
         run: npm run format:check
       - name: Test geometry, navigation, furniture and imports
         run: npm test
+      - name: Ensure browser test durations are recorded
+        run: node scripts/e2e-shard.mjs --check
 
   build:
     name: Build public
@@ -116,13 +118,13 @@ jobs:
           python3 scripts/wall_joins.py --self-test
 
   e2e:
-    name: E2E shard ${{ matrix.shard }}/6
+    name: E2E shard ${{ matrix.shard }}/10
     runs-on: ubuntu-latest
     timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -175,7 +177,7 @@ jobs:
             echo "Chromium system libraries are already available"
           fi
       - name: Test public build in desktop Chromium
-        run: node scripts/e2e-shard.mjs ${{ matrix.shard }}/6
+        run: node scripts/e2e-shard.mjs ${{ matrix.shard }}/10
 
   verify:
     # Preserve the exact branch-protection check name; every shard must succeed.

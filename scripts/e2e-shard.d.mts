@@ -12,3 +12,4 @@ export function balanceShards(
 ): { tests: string[]; duration: number }[];
 export function parseShardLog(text: string): [test: string, ms: number][];
 export function medianDurations(logs: string[]): Record<string, number>;
+export function unrecordedTests(tests: string[], durations: Record<string, number>): string[];
