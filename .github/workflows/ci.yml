@@ -145,19 +145,36 @@ jobs:
         run: pnpm exec vite build
       - name: Ensure personal house data is absent from publication
         run: npm run check:public
+      # The same built site, tests and configuration already passed this shard: nothing to learn.
+      - name: Compute the fingerprint of the browser test inputs
+        id: inputs
+        run: |
+          hash=$(node scripts/e2e-fingerprint.mjs)
+          echo "fingerprint=$hash" >> "$GITHUB_OUTPUT"
+      # The marker is saved at the end of the job, only when it succeeds.
+      - name: Look for a run that passed with the same fingerprint
+        id: passed
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: .e2e-passed
+          key: e2e-passed-${{ runner.os }}-${{ runner.arch }}-${{ matrix.shard }}-${{ steps.inputs.outputs.fingerprint }}
       - name: Read Playwright version
+        if: steps.passed.outputs.cache-hit != 'true'
         id: playwright
         run: |
           version=$(node -p "require('@playwright/test/package.json').version")
           echo "version=$version" >> "$GITHUB_OUTPUT"
       - name: Cache Chromium headless shell
+        if: steps.passed.outputs.cache-hit != 'true'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: ~/.cache/ms-playwright
           key: ${{ runner.os }}-${{ runner.arch }}-playwright-shell-${{ steps.playwright.outputs.version }}
       - name: Install Chromium headless shell
+        if: steps.passed.outputs.cache-hit != 'true'
         run: pnpm exec playwright install --only-shell chromium
       - name: Install missing Linux browser dependencies
+        if: steps.passed.outputs.cache-hit != 'true'
         timeout-minutes: 5
         run: |
           case "${{ runner.arch }}" in
@@ -177,7 +194,10 @@ jobs:
             echo "Chromium system libraries are already available"
           fi
       - name: Test public build in desktop Chromium
-        run: node scripts/e2e-shard.mjs ${{ matrix.shard }}/10
+        if: steps.passed.outputs.cache-hit != 'true'
+        run: |
+          node scripts/e2e-shard.mjs ${{ matrix.shard }}/10
+          echo "run $GITHUB_RUN_ID" > .e2e-passed
 
   verify:
     # Preserve the exact branch-protection check name; every shard must succeed.

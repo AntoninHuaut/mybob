@@ -80,6 +80,12 @@ timings vary up to 2× per test on the shared runners, hence the median. Refresh
 `gh`; give run ids instead (`--refresh <run-id>...`) for tests that only a branch has played.
 The unit test job fails once more than ten tests have no record (`--check`).
 `node scripts/e2e-shard.mjs n/10 --list` checks membership without running browsers.
+
+A shard skips its tests when they already passed with the same inputs, on `main` or earlier in
+the same PR. `scripts/e2e-fingerprint.mjs` hashes the built `dist/` and every tracked file except
+the documentation, unit tests, skills and Python scripts, so an unknown file runs the tests. Never
+extend that ignore list with a file a scenario, the build or a configuration reads.
+
 The static estimates balance expected work, not runner load; confirm the slowest shard
 stays within 25% of the fastest over three consecutive successful `main` runs.
 
