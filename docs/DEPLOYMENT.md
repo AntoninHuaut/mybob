@@ -19,6 +19,18 @@ pnpm run build:private
 
 The output of `build:private` must never be published on a public site. `pnpm run check:public` rejects it.
 
+### Backing up personal projects
+
+`reference-documents/<id>.json` is the reference copy of a personal project; a
+`public/projects/private-*.json` file is only a working copy, loaded by `dev:private`. Import into
+the browser from `reference-documents/`. If the two disagree, the reference wins unless you know
+the working copy carries newer decisions.
+
+After each change to a working copy, run `pnpm run backup:private`. It copies every
+`private-*.json` to `reference-documents/`, and refuses to overwrite a reference that differs and
+is more recent (`--force` overrides). `reference-documents/` may be a junction to a synced folder:
+Git ignores it and never crosses it.
+
 ## GitHub Actions CI
 
 Every change goes through a `<type>/<slug>` branch and a PR to `main`; commit conventions are in [AGENTS.md](../AGENTS.md). No direct push nor merge with remote CI pending or failing. Local tests do not replace the checks of the PR's latest commit. The owner authorises GitHub auto-merge once required checks are green: enable it for completed, validated changes, without asking permission again for each PR. Cloudflare must only receive the production branch after this validation; its build pipelines stay technically independent of GitHub Actions.
@@ -31,16 +43,13 @@ Checks: formatting, tests, TypeScript check, public build, then artefact check. 
 
 Actions only have `contents: read`, no Cloudflare secret, a 15-minute limit, and cancel runs made obsolete on the same branch.
 
-Python plan-script self-tests run in a separate job, parallel with the public build.
-That job uses the Python version pinned in `.python-version` (also honoured by `uv` and
-`uvx` locally), a requirements-keyed pip cache and one dependency installation.
 The E2E shards start at once: each builds the public application, runs the public check on it,
 then tests it in desktop Chromium. Chromium headless shell is cached per version. The required check
-« Tests, types, build et confidentialité » aggregates the build, plan scripts and the
+« Tests, types, build et confidentialité » aggregates the unit tests, the build and the
 ten shards: any failure or skipped job blocks it and blocks auto-merge. Failures are
 read in the text logs: no report or trace is kept. A full run takes about
 2.5 minutes, and about one when no shard has anything new to test. Shard scheduling and test verification are described
-in [E2E](E2E.md). Browser and Python checks are not part of `npm run ci` on the Cloudflare
+in [E2E](E2E.md). Browser checks are not part of `npm run ci` on the Cloudflare
 side: the two pipelines stay independent.
 
 ## Cloudflare Pages connection

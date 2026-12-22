@@ -54,7 +54,7 @@ The exact commands, and what they must return.
   exactly these two outlines" is one.
 - **The traps already paid for.** If an attempt failed, write it down: otherwise the next
   session will repeat it. This is the most useful part of the body.
-- **The figures of both plans** when the subject touches conversion. A single case proves
+- **The figures of two plans** when the subject touches geometry. A single case proves
   nothing; two cases show what is general.
 - **The reading / decision distinction.** What a script can measure and what the AI must decide
   do not mix in the same sentence.
@@ -62,9 +62,7 @@ The exact commands, and what they must return.
 ## Anonymisation
 
 The repository is public. Never a person's name, builder, plot, file number, address, nor
-personal coordinates. A house is named by its town, as in
-[mybob-plan-conversion](../mybob-plan-conversion/SKILL.md): the owner allows it. The two
-reference cases of the conversion keep their names **plan A** and **plan B**. Dimensions, on
+personal coordinates. A house is named by its town: the owner allows it. Dimensions, on
 the other hand, may be quoted: they are measurements, not an identity.
 
 Check before sending: `gh issue create --body-file` then re-read the rendering. An issue is

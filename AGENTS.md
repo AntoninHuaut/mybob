@@ -24,8 +24,6 @@ src/ui/              pure HTML fragments and panels
 
 Skills: maintenance and releases follow
 [.agents/skills/mybob-maintenance/SKILL.md](.agents/skills/mybob-maintenance/SKILL.md);
-reconstructing a plan from an architectural PDF follows
-[.agents/skills/mybob-plan-conversion/SKILL.md](.agents/skills/mybob-plan-conversion/SKILL.md);
 opening a workable issue follows
 [.agents/skills/mybob-issues/SKILL.md](.agents/skills/mybob-issues/SKILL.md).
 These files replace reliance on any previous chat context.
@@ -46,7 +44,7 @@ These files replace reliance on any previous chat context.
   reference) and in their working copies in `public/projects/private-*.json`. Both are
   git-ignored and never committed (`dev:private` loads every `private-*.json` present), and
   their Git history has been purged before publication. Which copy wins:
-  [Backing up personal projects](.agents/skills/mybob-plan-conversion/SKILL.md#backing-up-personal-projects). Public builds include only the fictitious
+  [Backing up personal projects](docs/DEPLOYMENT.md#backing-up-personal-projects). Public builds include only the fictitious
   demonstrations; personal plans are imported locally. Preserve the allowlist in
   `vite.config.ts` and `scripts/check-public-build.mjs`. Never commit original PDF/photos,
   secrets or generated private bundles.

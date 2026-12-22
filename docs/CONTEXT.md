@@ -43,13 +43,12 @@ Toolbar buttons are `#tool-<name>` in `ui/appTemplate.ts`; their wiring is found
 A few files hold most of the volume. Do not open them in full: search for the symbol, then
 read the function.
 
-| File                                    | Size            | How to get in                                                                  |
-| --------------------------------------- | --------------- | ------------------------------------------------------------------------------ |
-| `src/app/furnitureController.ts`        | ~770 lines      | `grep -nE "^(export )?function" src/app/furnitureController.ts`                |
-| `src/scene/viewer.ts`                   | ~2,100 lines    | `grep -nE "^  [a-zA-Z]+\(.*\) \{" src/scene/viewer.ts` (`HouseViewer` methods) |
-| `src/furniture/layer.ts`, `panel.ts`    | ~1,070 / 950 l. | by method name or HTML `id`                                                    |
-| `.agents/skills/mybob-plan-conversion/` | ~95 KB          | by section: `grep -n '^##'`, see its Claude pointer                            |
-| `scripts/*.py`                          | 2–55 KB         | only for plan conversion; `--help` first                                       |
+| File                                 | Size            | How to get in                                                                  |
+| ------------------------------------ | --------------- | ------------------------------------------------------------------------------ |
+| `src/app/furnitureController.ts`     | ~770 lines      | `grep -nE "^(export )?function" src/app/furnitureController.ts`                |
+| `src/scene/viewer.ts`                | ~2,100 lines    | `grep -nE "^  [a-zA-Z]+\(.*\) \{" src/scene/viewer.ts` (`HouseViewer` methods) |
+| `src/furniture/layer.ts`, `panel.ts` | ~1,070 / 950 l. | by method name or HTML `id`                                                    |
+| `docs/ARCHITECTURE.md`               | ~155 KB         | "In one minute", then by section: `grep -n '^#'`                               |
 
 Never read: `pnpm-lock.yaml`, `dist/`, `node_modules/`, `playwright-report/`,
 `test-results/`, the PNGs in `src/assets/brand/` (described in [BRAND.md](BRAND.md)).
