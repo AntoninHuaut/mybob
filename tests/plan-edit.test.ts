@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { insideSwing } from '../src/model/geometry';
 import test from 'node:test';
 import { pointInPolygon, polygonArea } from '../src/model/geometry';
 import {
@@ -226,10 +227,22 @@ test('a door or a window is placed centred on the clicked point, inside its wall
     exterior: true,
   });
   const door = wall(addOpening(level, 'wall-2', 'door', 0.1, 'd'), 'wall-2').openings![0];
-  assert.deepEqual([door.offset, door.width, door.hinge, door.swing], [0, 0.9, 'start', 1]);
+  assert.deepEqual([door.offset, door.width, door.hinge, door.swing], [0, 0.9, 'start', -1]);
   assert.throws(() => addOpening(level, 'wall-5', 'window', 1.4, 'w'), /chevauche/);
   const snapped = addOpening(level, 'wall-1', 'door', 2.01, 's', 0.05);
   assert.ok(close(wall(snapped, 'wall-1').openings!.at(-1)!.offset, 1.55));
+});
+
+test('a new door in a façade wall opens into the house, whichever way the wall runs', () => {
+  const level = house();
+  const reversed: Level = {
+    ...level,
+    walls: level.walls.map((w) => (w.id === 'wall-2' ? { ...w, start: w.end, end: w.start } : w)),
+  };
+  const swing = (l: Level) =>
+    wall(addOpening(l, 'wall-2', 'door', 1.5, 'd'), 'wall-2').openings![0].swing;
+  assert.equal(swing(reversed), -swing(level)!);
+  assert.equal(swing(level), insideSwing(level, wall(level, 'wall-2'), { offset: 1, width: 1 }));
 });
 
 test('a door or a window is placed where the pointer is, or says why it cannot be', () => {

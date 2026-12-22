@@ -1,6 +1,6 @@
 import * as v from 'valibot';
 import { ceilingOverOpening } from './ceiling';
-import { pointInPolygon, wallLength } from './geometry';
+import { insideSwing, pointInPolygon, wallLength } from './geometry';
 import {
   hasGlass,
   OPENING_CATALOGUE,
@@ -526,6 +526,7 @@ export function addOpening(
     distance: Math.max(0, distance),
   });
   assertUnderCeiling(level, wall, opening);
+  if (opening.kind === 'door') opening.swing = insideSwing(level, wall, opening) ?? opening.swing;
   return {
     ...level,
     walls: level.walls.map((w) =>
