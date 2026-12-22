@@ -135,6 +135,7 @@ export async function bootApp() {
   controls.wireProjectControls();
   controls.wireViewportControls();
   share.wireLinkHashFlush();
+  share.wireLinkNavigation();
 
   return {
     app,
@@ -144,6 +145,7 @@ export async function bootApp() {
     view,
     furniture,
     planHistory,
+    share,
     /** Installs a document as an imported, editable project and shows it. */
     install: (document: unknown) =>
       library.installProjectDocument(library.readProjectDocument(document), { confirmed: true }),

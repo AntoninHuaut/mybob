@@ -3,11 +3,13 @@ import {
   encodeShareLinkHash,
   isLegacyShareLink,
   isOwnStaleHash,
+  isShareLink,
   OWN_HASH_MEMORY_SIZE,
   samePackedState,
   ShareLinkError,
   type DecodedShareLink,
 } from '../model/shareLink';
+import type { HouseProject } from '../model/types';
 import { emptyVariantBook } from '../furniture/variants';
 import { packShareDocument, type ShareDocument } from '../model/linkPacker';
 import { confirmLinkDivergence } from '../ui/confirmLinkDivergence';
@@ -18,6 +20,7 @@ import {
   currentDocument,
   downloadProject,
   findProject,
+  importedProjects,
   installProjectDocument,
   readProjectDocument,
   storedDocumentFor,
@@ -184,6 +187,8 @@ export async function copyShareLink(openImage: () => void) {
     if (!received) {
       readProjectDocument(snapshot);
       url.hash = await encodeShareLinkHash(snapshot);
+      // Rounded to the millimetre, a limit case may no longer pass the checks of its reader.
+      readProjectDocument((await decodeShareLinkHash(url.hash)).document);
     }
   } catch {
     if (received) return toast('Lien reçu indisponible.');
@@ -219,6 +224,31 @@ export async function copyShareLink(openImage: () => void) {
  * until « Ajouter à mes projets ».
  */
 export async function openSharedLink(fallbackId: string) {
+  if (forgetOwnStaleHash()) {
+    loadProject(fallbackId);
+    return;
+  }
+  await openLink(location.hash, () => loadProject(fallbackId));
+}
+
+/** A link pasted into the address bar of a tab where the application already runs. */
+export function wireLinkNavigation() {
+  window.addEventListener('hashchange', (event) => {
+    const { hash } = location;
+    if (!isShareLink(hash) && !isLegacyShareLink(hash)) return;
+    // The project on screen may not write its own hash over the link being read.
+    clearTimeout(linkHashTimer);
+    linkHashWriteScheduled = false;
+    desiredLinkHash = hash;
+    void openLink(hash, () => {
+      history.replaceState(null, '', new URL(event.oldURL).hash || location.pathname);
+      scheduleLinkHashUpdate();
+    });
+  });
+}
+
+/** Whether the page loads with a hash of its own, removed: the local state is more recent. */
+function forgetOwnStaleHash() {
   // Tab resume: a hash write interrupted or overtaken by a reload leaves a stale hash in
   // the URL. If this tab published it, it is not a shareable link: the (more recent)
   // local state is loaded without a dialog.
@@ -230,34 +260,41 @@ export async function openSharedLink(fallbackId: string) {
   } catch {
     /* Without memory, the dialog will judge normally. */
   }
-  if (ownStale) {
-    try {
-      history.replaceState(null, '', location.pathname + location.search);
-    } catch {
-      /* No consequence: once reloaded, the hash will be recognised again. */
-    }
-    loadProject(fallbackId);
-    return;
+  if (!ownStale) return false;
+  try {
+    history.replaceState(null, '', location.pathname + location.search);
+  } catch {
+    /* No consequence: once reloaded, the hash will be recognised again. */
   }
+  return true;
+}
+
+/** Opens the link, or shows what `fallback` leaves on screen when it cannot be. */
+async function openLink(hash: string, fallback: () => void) {
   let link: DecodedShareLink;
   try {
-    link = await decodeShareLinkHash(location.hash);
+    link = await decodeShareLinkHash(hash);
   } catch (error) {
-    loadProject(fallbackId);
+    fallback();
     toast(
-      isLegacyShareLink(location.hash) && error instanceof ShareLinkError
-        ? error.message
-        : 'Lien illisible : le projet enregistré sur cet ordinateur est chargé.',
+      `${error instanceof ShareLinkError ? error.message : 'Ce lien est illisible.'} Votre projet est affiché à la place.`,
+      8000,
     );
     return;
   }
-  const existing = findProject(link.document.id);
+  const existing = findProject(link.document.id) ?? adoptedCopy(link);
   if (!existing) {
-    openReceivedShare(link, fallbackId);
+    openReceivedShare(link, fallback);
+    return;
+  }
+  if (existing.id !== link.document.id) {
+    loadProject(existing.id);
+    toast('Ce projet reçu est déjà dans vos projets.');
     return;
   }
   const identical = samePackedState(packShareDocument(storedDocumentFor(existing)), link.packed);
-  loadProject(existing.id);
+  if (app.readOnlyLink || app.current?.id !== existing.id) loadProject(existing.id);
+  else scheduleLinkHashUpdate();
   if (identical) return;
   const choice = await confirmLinkDivergence(existing.name, pauseForDialog);
   if (choice === 'replace') {
@@ -269,8 +306,19 @@ export async function openSharedLink(fallbackId: string) {
   // 'ignore': the local project stays displayed; the hash will catch up with the current state.
 }
 
+/** The copy « Ajouter à mes projets » made of this very link, unchanged since. */
+function adoptedCopy(link: DecodedShareLink): HouseProject | undefined {
+  const { id } = link.document;
+  return importedProjects().find(
+    (project) =>
+      project.id.startsWith(`${id}-`) &&
+      /^[0-9a-f]{8}$/.test(project.id.slice(id.length + 1)) &&
+      samePackedState(packShareDocument({ ...storedDocumentFor(project), id }), link.packed),
+  );
+}
+
 /** The link's project does not exist here: opened in memory only, without touching localStorage. */
-function openReceivedShare(link: DecodedShareLink, fallbackId: string) {
+function openReceivedShare(link: DecodedShareLink, fallback: () => void) {
   try {
     const { project, variants } = readProjectDocument(link.document);
     const levelIds = project.levels.map((level) => level.id);
@@ -282,7 +330,7 @@ function openReceivedShare(link: DecodedShareLink, fallbackId: string) {
     app.receivedShare = link;
     loadProject(project.id, undefined, project);
   } catch (error) {
-    loadProject(fallbackId);
+    fallback();
     toast(
       error instanceof Error
         ? error.message

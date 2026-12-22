@@ -600,7 +600,15 @@ last call, and read back at start-up.
   document yields the same bytes.
 - **Integrity**: the pack ends with a CRC-32 (`crc32` in `linkPacker.ts`). A link altered by one
   character is refused (« Ce lien est tronqué ou illisible ») instead of decoding into another valid
-  project. Legacy `#p1:` links are rejected with a version warning.
+  project. Legacy `#p1:` links are rejected with a version warning. Inflation stops at 8 MB.
+- **Versions**: `LINK_PACK_VERSION` goes up with every change of the bytes. A whole pack of another
+  version (its checksum holds) says it comes from an older or a newer version. Version 2 covered
+  several formats: only its last one, version 3's, still opens. `tests/share-link-format.test.ts`
+  opens the reference links of `tests/fixtures/share-links/` (`v<version>.json`: the unpacked
+  document and its hash) and fails when the bytes change under the current version. A new version
+  adds its own file; the file of a version no longer read goes.
+- **Copying** reads the link back and validates it first: a limit case that the millimetre rounding
+  breaks is refused at the copy, with the JSON export offered, not at the recipient's.
 - **Reading at start-up** (`app/shareLinkSync.ts`, `openSharedLink`): the hash wins over `localStorage`.
   - The project already exists here (owner): silent comparison on the **canonical packed
     bytes** (`samePackedState`, not on the compressed hash, deflate being non-deterministic
@@ -608,7 +616,10 @@ last call, and read back at start-up.
     keep both, or ignore — never a silent loss.
   - The project does not exist here (recipient): opened **in memory only** (no `localStorage`
     write), read-only with a banner and an **Ajouter à mes projets** button that copies the
-    document under a new identifier then installs it normally.
+    document under a new identifier then installs it normally. Opened again later, the link shows
+    that copy as long as it has not changed (`adoptedCopy`).
+- **Pasting a link into an open tab** (`hashchange`, `wireLinkNavigation`) opens it the same way; a
+  link that cannot be read leaves the project and its address as they were.
 - **Tab reload**: `sessionStorage` remembers the last 8 hashes published by this tab (only
   after `replaceState` succeeded) and the hash shown at `pagehide`; no hash is published once
   the page is being left. A reload starts with the URL of the moment it was requested, so a

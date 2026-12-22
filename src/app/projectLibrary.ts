@@ -14,7 +14,7 @@ import { escapeHtml as esc } from '../ui/format';
 import { icon } from '../ui/icons';
 import { confirmImportReplacement } from '../ui/confirmImport';
 import { chooseProjectToReplace } from '../ui/chooseProjectToReplace';
-import { askProjectName, importDefaultName } from '../ui/projectName';
+import { askProjectName, exportFileName, importDefaultName } from '../ui/projectName';
 import {
   emptyVariantBook,
   STALE_MESSAGE,
@@ -27,6 +27,7 @@ import { closeDialog, downloadText, el, openDialog, pauseForDialog, toast } from
 import { app, MAX_IMPORTED, STORAGE } from './state';
 import { clearProjectHistories, setLayoutStatus } from './furnitureController';
 import { loadProject } from './projectView';
+import { scheduleLinkHashUpdate } from './shareLinkSync';
 import { paintedProject, paintStorageKey } from './roomPaint';
 import { solarStorageKey } from '../ui/solarPanel';
 
@@ -53,6 +54,8 @@ export function findProject(id: string) {
 export function firstProject(): HouseProject | undefined {
   return projects[0];
 }
+
+export const importedProjects = (): readonly HouseProject[] => imported;
 
 export function isImported(id: string) {
   return imported.some((project) => project.id === id);
@@ -315,7 +318,7 @@ export function exportProjectById(id: string) {
   try {
     const snapshot = storedDocumentFor(stored);
     if (!snapshot.furnishing) throw new Error('Impossible de lire les aménagements de ce projet.');
-    downloadText(`${stored.id}.json`, JSON.stringify(snapshot, null, 2));
+    downloadText(exportFileName(snapshot.name), JSON.stringify(snapshot, null, 2));
     toast(`Projet « ${stored.name} » exporté au format JSON.`);
   } catch (error) {
     toast(userMessage(error, 'Export indisponible.'));
@@ -330,10 +333,7 @@ export function downloadProject() {
     toast(userMessage(error, 'Export indisponible.'));
     return;
   }
-  downloadText(
-    `${app.current.id.replace(/[^a-zA-Z0-9_-]/g, '-')}.json`,
-    JSON.stringify(snapshot, null, 2),
-  );
+  downloadText(exportFileName(snapshot.name), JSON.stringify(snapshot, null, 2));
   toast('Les données de votre maison ont été exportées.');
 }
 
@@ -485,10 +485,23 @@ export async function installProjectDocument(
   return true;
 }
 
+/** The document in an imported file; a file that holds none is the file's fault, not the storage's. */
+function readProjectFile(text: string): ProjectDocument {
+  let input: unknown;
+  try {
+    input = JSON.parse(text);
+  } catch {
+    throw new Error(
+      'Ce fichier est abîmé ou n’est pas une maison exportée par MyBob. Vos projets n’ont pas changé.',
+    );
+  }
+  return readProjectDocument(input);
+}
+
 export async function importProject(file: File) {
   try {
     if (file.size > 32 * 1024 * 1024) throw new Error('Le projet doit peser moins de 32 Mo.');
-    const parsed = readProjectDocument(JSON.parse(await file.text()));
+    const parsed = readProjectFile(await file.text());
     const name = await askProjectName(
       'Importer une maison',
       importDefaultName(file.name, parsed.project.name),
@@ -554,6 +567,7 @@ export async function renameProject() {
     renderProjectOptions();
     el<HTMLSelectElement>('#project-select').value = after.id;
     el('#header-project').textContent = name;
+    scheduleLinkHashUpdate();
     toast('Projet renommé.');
   } catch (error) {
     toast(userMessage(error, 'Renommage impossible : la mémoire locale est indisponible.'));

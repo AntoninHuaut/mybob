@@ -8,6 +8,24 @@ const GENERATED_IMPORT_NAME = new RegExp(
   'i',
 );
 
+/** A project's name as a file name: lower case, without accents. */
+const fileStem = (name: string) =>
+  name
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 80) || 'maison';
+
+/** `ma-maison-2026-12-22.json`: the project's name and the day, so backups sort and tell apart. */
+export function exportFileName(name: string, now = new Date()): string {
+  const day = [now.getFullYear(), now.getMonth() + 1, now.getDate()]
+    .map((part) => String(part).padStart(2, '0'))
+    .join('-');
+  return `${fileStem(name)}-${day}.json`;
+}
+
 /** Default name when importing a JSON file: prefer a human title over generated identifiers. */
 export function importDefaultName(filename: string, fallback: string): string {
   const stem = filename
@@ -17,6 +35,10 @@ export function importDefaultName(filename: string, fallback: string): string {
   const embedded = fallback.trim();
   const stemGenerated = GENERATED_IMPORT_NAME.test(stem);
   const embeddedGenerated = GENERATED_IMPORT_NAME.test(embedded);
+  // One of our own exports, perhaps downloaded twice (« … (1).json »): the title it holds.
+  const exported = stem.replace(/\s*\(\d+\)$/, '').replace(/-\d{4}-\d{2}-\d{2}$/, '');
+  if (exported !== stem && embedded && exported === fileStem(embedded))
+    return embedded.slice(0, 120);
   if (stem && !stemGenerated) return stem.slice(0, 120);
   if (embedded && !embeddedGenerated) return embedded.slice(0, 120);
   if (embeddedGenerated || (stemGenerated && embedded === '' && /^mybob-/i.test(stem)))

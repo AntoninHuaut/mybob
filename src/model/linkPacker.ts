@@ -46,8 +46,16 @@ export interface UnpackedShare {
   variants: VariantBook;
 }
 
-/** Wire version of the `#p3:` share link pack. */
-export const LINK_PACK_VERSION = 2;
+/** A pack that is whole, but written by a version whose format this one does not read. */
+export class LinkVersionError extends LinkPackError {}
+
+/**
+ * Wire version of the `#p3:` share link pack: goes up with every change of the bytes, which
+ * `tests/share-link-format.test.ts` catches.
+ */
+export const LINK_PACK_VERSION = 3;
+/** Version 2 covers several formats; its last one is version 3's. */
+const LAST_AMBIGUOUS_VERSION = 2;
 /** Exterior colours added after version 2, in the order they are written. */
 const SITE_DETAIL_COLORS = ['gutterColor', 'surroundColor', 'shutterColor'] as const;
 
@@ -710,13 +718,31 @@ const textDecoder = new TextDecoder();
 
 /** Unpacks packed bytes into a complete export document, ready for the import validation pipeline. */
 export function unpackShareDocument(data: Uint8Array): ShareDocument {
+  const version = packVersion(data);
+  if (version !== LINK_PACK_VERSION && version !== LAST_AMBIGUOUS_VERSION)
+    throw new LinkVersionError('Version du pack inconnue.');
+  try {
+    return readPack(data);
+  } catch (error) {
+    // The checksum holds: an unreadable pack was written in another format.
+    if (version === LAST_AMBIGUOUS_VERSION && error instanceof LinkPackError)
+      throw new LinkVersionError(error.message);
+    throw error;
+  }
+}
+
+/** The version of a pack, once its checksum shows it arrived whole. */
+export function packVersion(data: Uint8Array): number {
   if (data.length < 5) throw new LinkPackError('Lien tronqué.');
   const body = data.subarray(0, data.length - 4);
   if (new DataView(data.buffer, data.byteOffset).getUint32(body.length) !== crc32(body))
     throw new LinkPackError('Somme de contrôle invalide.');
-  const reader = new Unpacker(body);
-  const version = reader.u();
-  if (version !== LINK_PACK_VERSION) throw new LinkPackError('Version du pack inconnue.');
+  return new Unpacker(body).u();
+}
+
+function readPack(data: Uint8Array): ShareDocument {
+  const reader = new Unpacker(data.subarray(0, data.length - 4));
+  reader.u();
   const flags = reader.u();
   const project: ShareDocument = {
     schemaVersion: 1,
