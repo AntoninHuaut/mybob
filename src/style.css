@@ -1,5 +1,6 @@
 @layer theme, base, app, components, utilities;
-@import 'tailwindcss';
+/* Only the app's own files: a class name quoted in a doc or a test must not reach the site. */
+@import 'tailwindcss' source('./');
 @import 'basecoat-css/base/base.css';
 @import 'basecoat-css/components/alert.css';
 @import 'basecoat-css/components/badge.css';
@@ -23,3 +24,4 @@
 @import './style/chrome.css' layer(app);
 @import './style/scene.css' layer(app);
 @import './style/feedback.css' layer(app);
+@source '../index.html';
