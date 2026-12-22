@@ -88,6 +88,9 @@ the same PR. `scripts/e2e-fingerprint.mjs` hashes the built `dist/` and every tr
 the documentation, unit tests, skills and Python scripts, so an unknown file runs the tests. Never
 extend that ignore list with a file a scenario, the build or a configuration reads.
 
+Tried on runners with llvmpipe on 2026-12-22 and dropped, for lack of any gain: three or four
+workers per shard, and a render scale of 30 % instead of 67 %.
+
 The static estimates balance expected work, not runner load; confirm the slowest shard
 stays within 25% of the fastest over three consecutive successful `main` runs.
 

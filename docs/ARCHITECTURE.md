@@ -777,7 +777,7 @@ for what a schema cannot say (with an error message in French, it is shown to th
 
 ```sh
 pnpm install --frozen-lockfile
-pnpm test          # node --test + tsx: DOM (Happy DOM) and geometry (NullEngine)
+pnpm test          # every unit test, in four processes (scripts/unit-tests.mjs): Happy DOM and NullEngine
 node --import tsx --test --test-isolation=none tests/<area>.test.ts   # a single area file
 pnpm run ci        # format, tests, build, public-build check (no e2e)
 ```
