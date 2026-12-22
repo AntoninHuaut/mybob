@@ -60,7 +60,12 @@ import {
 import { handleStairLevelChange, loadLevel, loadProject, selectRoom } from './app/projectView';
 import { readOnboarding, saveOnboarding, showStartCard } from './app/preferences';
 import { adviseChromium } from './ui/browserAdvice';
-import { openSharedLink, wireLinkHashFlush } from './app/shareLinkSync';
+import {
+  openSharedLink,
+  scheduleLinkHashUpdate,
+  wireLinkHashFlush,
+  wireLinkNavigation,
+} from './app/shareLinkSync';
 import {
   readPlanColorsPreference,
   readShowFpsPreference,
@@ -102,6 +107,7 @@ function wireEvents() {
   wireImmersive();
   wireViewportControls();
   wireLinkHashFlush();
+  wireLinkNavigation();
 }
 
 /** `?diagnostic` also asks for the headset's frame report on leaving it; the URL loses the flag. */
@@ -290,6 +296,8 @@ async function start() {
         viewer.setSolar(settings ? solarPosition(settings, instant) : undefined);
         activeButton('#tool-solar', Boolean(settings));
         el('.orientation span').textContent = settings ? 'NORD' : 'HAUT DU PLAN';
+        // The link carries the sun: the address follows it, as it does any other change.
+        if (app.current) scheduleLinkHashUpdate();
         el('.orientation').title = settings
           ? 'Nord géographique renseigné pour ce projet'
           : 'Direction du haut du document de référence';

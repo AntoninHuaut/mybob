@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
 import { Window } from 'happy-dom';
-import { askProjectName, importDefaultName } from '../src/ui/projectName';
+import { askProjectName, exportFileName, importDefaultName } from '../src/ui/projectName';
 
 function setup(t: TestContext) {
   const previous = Object.getOwnPropertyDescriptor(globalThis, 'document');
@@ -49,6 +49,16 @@ test('importDefaultName derives the project name from the JSON filename stem', (
   assert.equal(importDefaultName('Ma maison.json', 'Projet'), 'Ma maison');
   assert.equal(importDefaultName('plan-v2.JSON', 'Projet'), 'plan-v2');
   assert.equal(importDefaultName('  .json ', 'Projet'), 'Projet');
+});
+
+test('an export is named after its project and the day, and gives that name back on import', () => {
+  const name = exportFileName('Maison d’Élise (copie)', new Date(2026, 11, 5));
+  assert.equal(name, 'maison-d-elise-copie-2026-12-05.json');
+  assert.equal(exportFileName('…', new Date(2026, 0, 1)), 'maison-2026-01-01.json');
+  for (const file of [name, 'maison-d-elise-copie-2026-12-05 (1).json'])
+    assert.equal(importDefaultName(file, 'Maison d’Élise (copie)'), 'Maison d’Élise (copie)');
+  // Renamed by hand: the file's name wins, as before.
+  assert.equal(importDefaultName('plan-2026-12-05.json', 'Maison'), 'plan-2026-12-05');
 });
 
 test('transport identifiers yield to a meaningful embedded title', () => {

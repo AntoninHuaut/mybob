@@ -213,7 +213,7 @@ and may capture a previous state. If clipboard access fails, the current link is
 for manual copying. If encoding fails, an owned project can still be exported as JSON.
 
 The URL fragment has the form
-`#p3:<base64url(deflate-raw(semantic pack))>`. The `p3` prefix isolates the format version (earlier `#p1:` and `#p2:` links are rejected as an unsupported older version). Each category writes its own `params` through a codec declared in its `model.ts`. The fragment never leaves the browser:
+`#p3:<base64url(deflate-raw(semantic pack))>`. The `p3` prefix isolates the format version (earlier `#p1:` and `#p2:` links are rejected as an unsupported older version); the pack holds its own version, raised with every change of its bytes ([versions](ARCHITECTURE.md#the-share-link)). Each category writes its own `params` through a codec declared in its `model.ts`. The fragment never leaves the browser:
 it is neither sent to the hosting server nor recorded in the history
 (`history.replaceState`).
 

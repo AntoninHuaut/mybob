@@ -1,5 +1,8 @@
 import {
+  LINK_PACK_VERSION,
   LinkPackError,
+  LinkVersionError,
+  packVersion,
   packShareDocument,
   unpackShareDocument,
   type ShareDocument,
@@ -16,6 +19,10 @@ const LINK_MARKER = `#${LINK_PREFIX}:`;
 const LEGACY_LINK_MARKERS = ['#p1:', '#p2:'];
 export const LEGACY_SHARE_LINK_MESSAGE =
   'Ce lien de partage provient d’une ancienne version et ne peut plus être ouvert.';
+export const NEWER_SHARE_LINK_MESSAGE =
+  'Ce lien de partage provient d’une version plus récente. Rechargez la page, puis ouvrez-le de nouveau.';
+/** The heaviest real house unpacks to a few tens of kilobytes. */
+const MAX_PACKED_BYTES = 8 * 1024 * 1024;
 /** Strict base64url: `-` and `_`, no `=` padding. */
 const BASE64URL = /^[A-Za-z0-9_-]+$/;
 
@@ -50,6 +57,12 @@ export async function decodeShareLinkHash(hash: string): Promise<DecodedShareLin
     const document = unpackShareDocument(packed);
     return { document, packed: packShareDocument(document) };
   } catch (error) {
+    if (error instanceof LinkVersionError)
+      throw new ShareLinkError(
+        packVersion(packed) > LINK_PACK_VERSION
+          ? NEWER_SHARE_LINK_MESSAGE
+          : LEGACY_SHARE_LINK_MESSAGE,
+      );
     if (error instanceof LinkPackError)
       throw new ShareLinkError('Ce lien est tronqué ou illisible.');
     throw error;
@@ -80,7 +93,27 @@ async function inflate(bytes: Uint8Array): Promise<Uint8Array> {
   const stream = new Blob([new Uint8Array(bytes)])
     .stream()
     .pipeThrough(new DecompressionStream('deflate-raw'));
-  return new Uint8Array(await new Response(stream).arrayBuffer());
+  // Read by chunks: a few hundred kilobytes of link can inflate to hundreds of megabytes.
+  const reader = stream.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.length;
+    if (size > MAX_PACKED_BYTES) {
+      await reader.cancel();
+      throw new Error('Lien trop volumineux.');
+    }
+    chunks.push(value);
+  }
+  const packed = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) {
+    packed.set(chunk, offset);
+    offset += chunk.length;
+  }
+  return packed;
 }
 
 function toBase64Url(bytes: Uint8Array): string {
