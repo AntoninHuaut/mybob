@@ -3,8 +3,10 @@
 ## Start here
 
 1. [docs/CONTEXT.md](docs/CONTEXT.md) — what not to read, and how UI words map to code names.
-2. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — the code map: modules, data flow, the three
-   view modes, invariants, verification recipes, known traps.
+2. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — the code map. Read "In one minute", then only
+   what your area needs: `grep -n '^#' docs/ARCHITECTURE.md` lists the sections, and
+   `grep -i '<area or file>' docs/ARCHITECTURE.md` finds its module map row. Before you change
+   behavior, also read "Invariants not to break" and "Known traps".
 3. The one doc for the area you touch: [USAGE](docs/USAGE.md),
    [PROJECT-FORMAT](docs/PROJECT-FORMAT.md), [FURNITURE](docs/FURNITURE.md), [EXTERIOR](docs/EXTERIOR.md),
    [UI-REFINEMENT](docs/UI-REFINEMENT.md), [DEPLOYMENT](docs/DEPLOYMENT.md),
@@ -12,15 +14,6 @@
 4. Then only the files that map names. Do not re-read all of `src/` to "get oriented": the map
    exists so you don't have to. If it is wrong or silent about what you needed, fix the map in
    the same change.
-
-```text
-src/main.ts          start-up: template, bundled projects, viewer callbacks
-src/app/             UI composition and screen state: mode, selection, projects, furniture
-src/scene/viewer.ts  Babylon scene: cameras, modes, cutaway, lighting, measurement
-src/model/           pure data: types, validation, geometry
-src/furniture/       furniture: model, placement, groups, history, render layer
-src/ui/              pure HTML fragments and panels
-```
 
 Skills: maintenance and releases follow
 [.agents/skills/mybob-maintenance/SKILL.md](.agents/skills/mybob-maintenance/SKILL.md);
@@ -44,7 +37,7 @@ These files replace reliance on any previous chat context.
 - The owner explicitly wants their house **absent from the repository and the deployed site**.
   The repository is public: personal plans live in `reference-documents/<id>.json` (the
   reference) and in their working copies in `public/projects/private-*.json`. Both are
-  git-ignored and never committed (`dev:private` loads every `private-*.json` present), and
+  git-ignored and never committed, so never force-add a file (`dev:private` loads every `private-*.json` present), and
   their Git history has been purged before publication. Which copy wins:
   [Backing up personal projects](.agents/skills/mybob-plan-conversion/SKILL.md#backing-up-personal-projects). Public builds include only the fictitious
   demonstrations; personal plans are imported locally. Preserve the allowlist in
