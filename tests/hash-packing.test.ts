@@ -29,7 +29,7 @@ import {
 } from '../src/model/shareLink';
 
 /**
- * The repository's two test plans: the maison-atelier template and the converted plan.
+ * The repository's two test plans: the maison-atelier template and a synthetic reference plan.
  * The share link is a transport projection: pack → deflate-raw → base64url.
  */
 const PLANS = [
