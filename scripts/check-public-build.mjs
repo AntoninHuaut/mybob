@@ -4,6 +4,11 @@ import { fileURLToPath } from 'node:url';
 
 const demoName = 'projects/studio-demo.json';
 const defaultProjects = new URL('../public/projects/', import.meta.url);
+const publicSources = new URL('../public/', import.meta.url);
+/** Copied as they are from `public/`: any other content under these names is a leak or a mistake. */
+const fixedFiles = ['favicon.svg', '404.html', '_headers', demoName];
+/** The title every house drawn in the app starts with (`emptyHouse`), so the app holds it too. */
+const genericTitles = ['Dessin en plan'];
 
 // A project inlined in an asset is recognised by its shape, whoever's house it is: the
 // demonstration ships as a separate JSON file, never inside the JavaScript. Minified code
@@ -23,13 +28,26 @@ export async function personalFingerprints(projectsDirectory = defaultProjects) 
   for (const name of entries.filter((entry) => /^private-.*\.json$/.test(entry)).sort()) {
     const project = JSON.parse(await readFile(new URL(name, projectsDirectory), 'utf8'));
     files.push(name);
-    if (typeof project.source?.title === 'string') values.add(project.source.title);
-    for (const level of project.levels ?? [])
-      for (const wall of level.walls ?? [])
-        if (typeof wall.id === 'string' && wall.id.length >= 10 && wall.id.includes('-'))
-          values.add(wall.id);
+    const title = project.source?.title;
+    if (typeof title === 'string' && title && !genericTitles.includes(title)) values.add(title);
+    const addId = (id) => {
+      if (typeof id === 'string' && id.length >= 10 && id.includes('-')) values.add(id);
+    };
+    addId(project.id);
+    for (const level of project.levels ?? []) {
+      if (level.outline?.length) values.add(JSON.stringify(level.outline));
+      for (const wall of level.walls ?? []) addId(wall.id);
+    }
   }
   return { files, values: [...values] };
+}
+
+/** The text itself, without its line breaks and indents, and whatever it carries in base64. */
+function readings(source) {
+  const embedded = source.match(/[\w+/-]{160,}/g) ?? [];
+  return [source, source.replace(/\s+/g, '')].concat(
+    embedded.map((run) => Buffer.from(run, 'base64').toString('utf8')),
+  );
 }
 
 export async function verifyPublicBuild(directory, { projectsDirectory = defaultProjects } = {}) {
@@ -47,15 +65,19 @@ export async function verifyPublicBuild(directory, { projectsDirectory = default
       }
       const name = relative(root, path).replaceAll('\\', '/');
       const allowed =
-        ['index.html', '404.html', 'favicon.svg', '_headers', demoName].includes(name) ||
+        name === 'index.html' ||
+        fixedFiles.includes(name) ||
         /^assets\/[\w.-]+\.(?:js|css|woff2?)$/.test(name) ||
         /^assets\/bob-[\w-]+\.png$/.test(name);
       if (!allowed) throw new Error(`File not meant for publication: ${name}`);
-      if (/\.(?:js|json|html|css|svg)$/.test(name)) {
-        const source = await readFile(path, 'utf8');
-        const leaked = fingerprints.find((value) => source.includes(value));
+      if (fixedFiles.includes(name)) {
+        if (!(await readFile(path)).equals(await readFile(new URL(name, publicSources))))
+          throw new Error(`Not the file of public/: ${name}`);
+      } else if (/\.(?:js|html|css)$/.test(name)) {
+        const texts = readings(await readFile(path, 'utf8'));
+        const leaked = fingerprints.find((value) => texts.some((text) => text.includes(value)));
         if (leaked) throw new Error(`Personal house data detected: ${name} (contains "${leaked}")`);
-        if (name.endsWith('.js') && projectShape.every((shape) => shape.test(source)))
+        if (texts.some((text) => projectShape.every((shape) => shape.test(text))))
           throw new Error(`Embedded house project detected: ${name}`);
       }
       files.push(name);
@@ -67,9 +89,6 @@ export async function verifyPublicBuild(directory, { projectsDirectory = default
   if (!files.includes('404.html')) throw new Error('404.html missing.');
   if (!files.includes('index.html') || !files.includes(demoName))
     throw new Error('Public application or demonstration missing.');
-  const demo = JSON.parse(await readFile(resolve(root, demoName), 'utf8'));
-  if (demo.id !== 'studio-demo')
-    throw new Error('The only bundled project must be the demonstration.');
   return files;
 }
 

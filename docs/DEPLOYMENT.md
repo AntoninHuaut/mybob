@@ -2,7 +2,7 @@
 
 ## Public publication, local house data
 
-`pnpm run build` produces a public application with **only the demonstration studio**. Vite does not copy the `public/` folder: a plugin explicitly bundles the favicon and `studio-demo.json`. Any personal plan (`public/projects/private-*.json`, git-ignored), PDFs and building-site photos are not part of this artefact.
+`pnpm run build` produces a public application with **only the demonstration studio**. Vite does not copy the `public/` folder: a plugin explicitly bundles the favicon and `studio-demo.json`. Any personal plan (`public/projects/private-*.json`; git ignores every file of that folder but the two fictitious projects), PDFs and building-site photos are not part of this artefact.
 
 Furniture, solar settings and imported projects are processed and kept in the browser. Their export stays a personal file. This data is not sent to Cloudflare by the application. Changing the site origin does not transfer browser storage: **export the project and its arrangement from the old private site before the migration**, then import that file on the new site.
 
@@ -35,11 +35,11 @@ Git ignores it and never crosses it.
 
 Every change goes through a `<type>/<slug>` branch and a PR to `main`; commit conventions are in [AGENTS.md](../AGENTS.md). No direct push nor merge with remote CI pending or failing. Local tests do not replace the checks of the PR's latest commit. The owner authorises GitHub auto-merge once required checks are green: enable it for completed, validated changes, without asking permission again for each PR. Cloudflare must only receive the production branch after this validation; its build pipelines stay technically independent of GitHub Actions.
 
-GitHub protection of `main`: PR required, check « Tests, types, build et confidentialité » required from GitHub Actions, branch not required to be up to date (so the run on `main` is the one that tests the merged result), rules applied to administrators, force-push and deletion forbidden. Auto-merge waits for these checks and is not a bypass. These server settings are not contained in the Git diff. The CI job names stay in French because the required check is matched by name: renaming it breaks branch protection.
+GitHub protection of `main`: PR required, check « Tests, types, build et confidentialité » required (matched by name, whichever app reports it: the rule pins no source), branch not required to be up to date (so the run on `main` is the one that tests the merged result), rules applied to administrators, force-push and deletion forbidden. Auto-merge waits for these checks and is not a bypass. These server settings are not contained in the Git diff. The CI job names stay in French because the required check is matched by name: renaming it breaks branch protection.
 
 The `.github/workflows/ci.yml` workflow runs on pushes to `main`, pull requests targeting `main` and on manual dispatch. It uses Node 26, the pnpm version in `packageManager` and `pnpm install --frozen-lockfile` with `pnpm-lock.yaml`.
 
-Checks: formatting, tests, TypeScript check, public build, then artefact check. The public check rejects files outside the allowlist and original documents. In the JavaScript assets it looks for two things: the wall identifiers and title of every `public/projects/private-*.json` present on the machine, and the shape of an inlined project (`schemaVersion`, `"levels"` and `"outline"` together). The first only exists locally (after `build:private`): in CI no private file is present, the script says so in its output, and only the file allowlist and the project shape protect the deployment. This safeguard complements the explicit inclusion of the demonstration files only; it does not replace reviewing any new asset meant to be public.
+Checks: formatting, tests, TypeScript check, public build, then artefact check. The public check rejects files outside the allowlist and original documents. The files copied from `public/` (favicon, 404, headers, demonstration) must be identical to their source, byte for byte. In the pages, scripts and styles, base64 included, it looks for two things: the identifiers, outlines and title of every `public/projects/private-*.json` present on the machine, and the shape of an inlined project (`schemaVersion`, `"levels"` and `"outline"` together). The first only exists locally (after `build:private`): in CI no private file is present, the script says so in its output, and only the file allowlist and the project shape protect the deployment. This safeguard complements the explicit inclusion of the demonstration files only; it does not replace reviewing any new asset meant to be public.
 
 Actions only have `contents: read`, no Cloudflare secret, a 15-minute limit, and cancel runs made obsolete on the same branch.
 
@@ -56,15 +56,17 @@ side: the two pipelines stay independent.
 
 In the owner's Cloudflare account: **Workers & Pages → create a Pages application → connect GitHub**, then authorise only the `AntoninHuaut/mybob` repository.
 
-| Setting                 | Value                        |
-| ----------------------- | ---------------------------- |
-| Pages project           | `mybob` or an available name |
-| Production branch       | `main`                       |
-| Root directory          | repository root              |
-| Framework               | none / Vite                  |
-| Build command           | `npm run ci`                 |
-| Output directory        | `dist`                       |
-| `NODE_VERSION` variable | `24`                         |
+| Setting           | Value                        |
+| ----------------- | ---------------------------- |
+| Pages project     | `mybob` or an available name |
+| Production branch | `main`                       |
+| Root directory    | repository root              |
+| Framework         | none / Vite                  |
+| Build command     | `npm run ci`                 |
+| Output directory  | `dist`                       |
+
+The Node version comes from `.node-version`, as in CI; a `NODE_VERSION` variable would override it, so leave it
+unset or equal.
 
 Cloudflare installs the dependencies then runs the same checks before publishing. A test or public-check failure prevents that deployment and keeps the previous version. There is therefore no need to assume GitHub CI has already finished: the two pipelines are independent and enforce the same requirements.
 
@@ -85,6 +87,6 @@ engine. `index.html` carries a static loading skeleton inside `#app`, replaced b
 
 ## Connection status
 
-The GitHub → Cloudflare Pages connection is active on `main`. The site is `https://mybob-9rj.pages.dev/`. Cloudflare Access protects previews; do not change these restrictions to test. Check the GitHub CI and Cloudflare checks of the exact commit before announcing a publication.
+The GitHub → Cloudflare Pages connection is active on `main`. The site is `https://mybob-9rj.pages.dev/`. Branch previews hold the public application only. On 2026-12-22 one answered without a login: do not count on Cloudflare Access to hide them, and do not change its restrictions to test. Check the GitHub CI and Cloudflare checks of the exact commit before announcing a publication.
 
 The town search of the Soleil setting contacts Open-Meteo only after an explicit click and only sends the searched name. Chosen coordinates, plans and furniture stay in local storage and exports.
