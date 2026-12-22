@@ -38,6 +38,7 @@ import {
   type OpeningPlacement,
   type PlanSelection,
 } from '../model/planEdit';
+import { roofAfterLevels } from '../model/roofGenerate';
 import { levelAbove, levelBelow } from '../model/stairs';
 import type { HouseProject, Level, Opening, Point2, Wall } from '../model/types';
 import { GRID_STEPS_PER_METRE, removeRoomBoundary, snapDraftPoint } from '../model/wallDraft';
@@ -62,7 +63,7 @@ import { applyPlanEdit } from './planHistory';
 import { clearSelectedFurniture } from './furnitureController';
 import { flueKey, pickFlueAt, selectFlueFromPlan } from './flueEditing';
 import { planTools } from './planTools';
-import { roofKey } from './roofEditing';
+import { droppedNote, roofKey } from './roofEditing';
 import { siteEditKey, siteEditOpen } from './siteEditing';
 import { app } from './state';
 import { ARROWS, screenDirection, wallGridOn } from './wallDrawing';
@@ -322,8 +323,17 @@ export function wirePlanSelection() {
       const project = editableProject();
       if (!project) return;
       const added = addLevelOnTop(project);
-      applyPlanEdit(project, added.project, added.levelId);
-      planNotice('Étage ajouté, avec les murs extérieurs du niveau du dessous.');
+      const { project: next, roof, dropped } = roofAfterLevels(project, added.project);
+      applyPlanEdit(project, next, added.levelId);
+      planNotice(
+        [
+          'Étage ajouté, avec les murs extérieurs du niveau du dessous.',
+          roof ? 'Le toit est remonté au-dessus.' : '',
+          droppedNote(dropped),
+        ]
+          .filter(Boolean)
+          .join(' '),
+      );
     },
     onAddBasement: () => {
       const project = editableProject();
@@ -344,6 +354,13 @@ export function wirePlanSelection() {
       const flights = (house: HouseProject) =>
         house.levels.reduce((n, l) => n + (l.stairs?.length ?? 0), 0);
       const stairsCount = flights(project) - flights(deleteLevel(project, doomed.id));
+      const { roof } = roofAfterLevels(project, deleteLevel(project, doomed.id));
+      const roofNote =
+        roof === 'rebuilt'
+          ? ' Le toit descendra sur les murs du niveau du dessous.'
+          : roof === 'removed'
+            ? ' Le toit, qui couvrait ce niveau, sera retiré.'
+            : '';
       const extra = [
         fluesCount ? `${fluesCount} conduit${fluesCount > 1 ? 's' : ''}` : '',
         stairsCount ? 'les escaliers reliés à ce niveau' : '',
@@ -352,7 +369,7 @@ export function wirePlanSelection() {
         .join(' et ');
       openDialog(
         'SUPPRIMER CE NIVEAU',
-        `<h2>Supprimer « ${escapeHtml(doomed.name)} » ?</h2><p>Ce niveau, ses murs, ses pièces${extra ? ` ainsi que ${extra}` : ''} seront supprimés. Vous pourrez revenir en arrière avec Annuler.</p><div class="${dialogActionsClass}"><button type="button" class="btn text-button" data-variant="outline" id="cancel-delete-level">Annuler</button><button type="button" class="btn danger-button" data-variant="destructive" id="confirm-delete-level">Supprimer ce niveau</button></div>`,
+        `<h2>Supprimer « ${escapeHtml(doomed.name)} » ?</h2><p>Ce niveau, ses murs, ses pièces${extra ? ` ainsi que ${extra}` : ''} seront supprimés.${roofNote} Vous pourrez revenir en arrière avec Annuler.</p><div class="${dialogActionsClass}"><button type="button" class="btn text-button" data-variant="outline" id="cancel-delete-level">Annuler</button><button type="button" class="btn danger-button" data-variant="destructive" id="confirm-delete-level">Supprimer ce niveau</button></div>`,
       );
       el('#cancel-delete-level').addEventListener('click', closeDialog);
       el('#confirm-delete-level').addEventListener('click', () => {
@@ -360,9 +377,16 @@ export function wirePlanSelection() {
         const current = editableProject();
         if (!current) return;
         try {
-          const next = deleteLevel(current, doomed.id);
+          const { project: next, dropped } = roofAfterLevels(
+            current,
+            deleteLevel(current, doomed.id),
+          );
           applyPlanEdit(current, next, next.levels[0].id);
-          planNotice('Niveau supprimé. Annuler le rétablit.');
+          planNotice(
+            ['Niveau supprimé.', droppedNote(dropped), 'Annuler le rétablit.']
+              .filter(Boolean)
+              .join(' '),
+          );
         } catch (error) {
           planNotice(userMessage(error, 'Suppression impossible.'), 'error');
         }

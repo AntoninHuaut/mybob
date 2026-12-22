@@ -344,3 +344,12 @@ test('viewpoints follow the headroom when the ceiling changes, and the visit sta
   assert.equal(back.rooms[1].viewpoint, undefined);
   assert.deepEqual(back.spawn.position, back.rooms[0].viewpoint);
 });
+
+test('an oblique wall stopping short of a façade leaves the room whole', () => {
+  // Its axis stops 11 cm from the façade's, clear of it, but a corner of its end stands inside.
+  const oblique: Wall = { id: 'wall-5', start: [1, 1], end: [2.5, 2.99], thickness: 0.1 };
+  const [room, ...others] = deriveRooms([...box, oblique], []);
+  assert.equal(others.length, 0);
+  assert.ok(simplePolygon(room.polygon));
+  assert.ok(area(room) > 11.7, `${area(room)}`);
+});

@@ -5,6 +5,7 @@ import { ProjectValidationError, validateProject } from '../src/model/validate';
 import type { HouseProject } from '../src/model/types';
 import { pointInOrOnPolygon, polygonInsidePolygon } from '../src/model/geometry';
 import type { Point2 } from '../src/model/types';
+import { addWallChain, emptyHouse } from '../src/model/wallDraft';
 
 const original = JSON.parse(
   await readFile(new URL('../public/projects/studio-demo.json', import.meta.url), 'utf8'),
@@ -569,4 +570,51 @@ test('floorVoids allow a disjoint hatch in an L concavity and reject overlapping
   const bad = structuredClone(original);
   bad.levels[0].floorVoids = [lVoid, overlapping];
   assert.throws(() => validateProject(bad), /trémies|chevauchent/i);
+});
+
+test('refusals a plan edit can meet name the room, and say how to attach a closed core', () => {
+  const project = emptyHouse('test');
+  const box = addWallChain(
+    project.levels[0],
+    [
+      [0, 0],
+      [12, 0],
+      [12, 8],
+      [0, 8],
+    ],
+    true,
+    0.3,
+  );
+  const core = addWallChain(
+    box,
+    [
+      [4, 3],
+      [6, 3],
+      [6, 5],
+      [4, 5],
+    ],
+    true,
+    0.1,
+    false,
+  );
+  assert.throws(
+    () => validateProject({ ...project, levels: [core] }),
+    /« Pièce 2 » est entourée par « Pièce 1 ».*[Rr]eliez/,
+  );
+  const outside = addWallChain(
+    box,
+    [
+      [12, 2],
+      [15, 2],
+      [15, 5],
+      [12, 5],
+    ],
+    false,
+    0.1,
+    false,
+  );
+  assert.throws(
+    () => validateProject({ ...project, levels: [outside] }),
+    /« Pièce 2 » sort du contour du niveau/,
+  );
 });

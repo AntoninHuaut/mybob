@@ -1,4 +1,5 @@
 import * as v from 'valibot';
+import { ceilingOverOpening } from './ceiling';
 import { pointInPolygon, wallLength } from './geometry';
 import {
   hasGlass,
@@ -135,6 +136,17 @@ function axesCross(a: Wall, b: Wall) {
   return inside(t, wallLength(a)) && inside(s, wallLength(b));
 }
 
+/** An opening rises to its wall's top at most, and to the slope of the ceiling over it. */
+function assertUnderCeiling(level: Level, wall: Wall, opening: Opening) {
+  const top = opening.height + (opening.sill ?? 0);
+  if (top > (wall.height ?? level.ceilingHeight) + 0.001)
+    throw new Error('L’ouverture dépasse le haut du mur ou le plafond.');
+  // A dormer's back wall is the only one taller than the flat ceiling: it crosses the slope.
+  if (!level.ceilingSlopes?.length || (wall.height ?? 0) > level.ceilingHeight) return;
+  if (top > ceilingOverOpening(level, wall, opening) + 0.001)
+    throw new Error('L’ouverture dépasse le plafond en pente.');
+}
+
 type EndMoves = Map<string, { start?: Point2; end?: Point2 }>;
 
 function moveEnd(moves: EndMoves, wall: Wall, p: Point2, to: Point2) {
@@ -145,10 +157,12 @@ function moveEnd(moves: EndMoves, wall: Wall, p: Point2, to: Point2) {
 }
 
 /**
- * Applies new wall ends. Openings keep their place along a wall whose start moved, junctions
- * may not land in an opening, and rooms are derived again.
+ * Applies new wall ends. Openings and tiled zones keep their place along a wall whose start
+ * moved, junctions may not land in an opening, and rooms are derived again.
  */
 function relocate(level: Level, moves: EndMoves): Level {
+  /** How far the tiled zones of a wall move along it, by wall id. */
+  const shifts = new Map<string, number>();
   const walls = level.walls.map((wall) => {
     const move = moves.get(wall.id);
     if (!move) return wall;
@@ -162,6 +176,7 @@ function relocate(level: Level, moves: EndMoves): Level {
     const slide = dot([wall.start[0] - start[0], wall.start[1] - start[1]], v);
     // A start moved only across the wall leaves the stored offsets exact.
     const along = Math.abs(slide) > 1e-9 || Math.abs(u[0] * v[1] - u[1] * v[0]) > 1e-9;
+    if (move.start && along) shifts.set(wall.id, slide);
     if (move.start && along && wall.openings?.length) {
       moved.openings = wall.openings.map((o) => {
         const at: Point2 = [wall.start[0] + u[0] * o.offset, wall.start[1] + u[1] * o.offset];
@@ -193,7 +208,18 @@ function relocate(level: Level, moves: EndMoves): Level {
       }
     }
   }
-  return withWalls(level, walls);
+  const rooms = level.rooms.map((room) => {
+    if (!room.wallTiles?.some((t) => shifts.has(t.wallId))) return room;
+    const { wallTiles, ...rest } = room;
+    const moved = wallTiles.flatMap((t) => {
+      const shift = shifts.get(t.wallId);
+      if (shift === undefined) return [t];
+      const to = t.to + shift;
+      return to > 0.001 ? [{ ...t, from: Math.max(0, t.from + shift), to }] : [];
+    });
+    return moved.length ? { ...rest, wallTiles: moved } : rest;
+  });
+  return withWalls({ ...level, rooms }, walls);
 }
 
 function findWall(level: Level, id: string) {
@@ -499,6 +525,7 @@ export function addOpening(
     reference: 'start',
     distance: Math.max(0, distance),
   });
+  assertUnderCeiling(level, wall, opening);
   return {
     ...level,
     walls: level.walls.map((w) =>
@@ -567,6 +594,7 @@ export function updateOpening(
     (reference === 'end' ? wallLength(wall) - width - source.offset : source.offset);
   const { offset: _, id: __, exterior: ___, ...stored } = source;
   const opening = editOpening(wall, id, { ...stored, ...change, width, reference, distance });
+  assertUnderCeiling(level, wall, opening);
   return {
     ...level,
     walls: level.walls.map((w) =>

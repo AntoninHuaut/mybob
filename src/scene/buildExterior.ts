@@ -1046,7 +1046,11 @@ export function buildExterior(project: HouseProject, level: Level, scene: Scene)
   const claddingTops: { a: Point2; b: Point2; top: number }[] = [];
   const { rims, seams } = roofEdges(
     site.roofs ?? [],
-    wallSkins(project.levels, level, SKIN_OUTER_FACE),
+    wallSkins(
+      project.levels.filter((l) => l.elevation >= level.elevation),
+      level,
+      SKIN_OUTER_FACE,
+    ),
   );
   const overhangs = rims.filter((rim) => rim.extension > 0.001);
   // The bands stop under the covering as drawn, overhangs included.

@@ -195,8 +195,18 @@ function faces(source: Wall[]) {
   // A dangling wall stays: the face walks round both of its sides, which notches the room.
   // A dangling room boundary, without thickness, would leave a slit, and a free end buried in
   // another wall (drawn to that wall's face) would fold the room's outline: prune them.
-  const buried = (n: number, own: number) =>
-    walls.some((v, j) => j !== own && distanceToAxis(nodes[n], v) < v.thickness / 2 + SNAP);
+  const buried = (n: number, from: number, { wall: own, thickness }: Edge) => {
+    const d = sub(nodes[n], nodes[from]);
+    const half = thickness / 2 / Math.hypot(...d);
+    // An oblique end stops short of the wall with one of its corners already inside.
+    const corners = [-half, 0, half].map((k): Point2 => [
+      nodes[n][0] - d[1] * k,
+      nodes[n][1] + d[0] * k,
+    ]);
+    return walls.some(
+      (v, j) => j !== own && corners.some((p) => distanceToAxis(p, v) < v.thickness / 2 + SNAP),
+    );
+  };
   let alive = edges;
   for (;;) {
     const degree = new Map<number, number>();
@@ -206,8 +216,8 @@ function faces(source: Wall[]) {
       (e) =>
         !(free(e.a) || free(e.b)) ||
         (e.thickness > EPS &&
-          !(free(e.a) && buried(e.a, e.wall)) &&
-          !(free(e.b) && buried(e.b, e.wall))),
+          !(free(e.a) && buried(e.a, e.b, e)) &&
+          !(free(e.b) && buried(e.b, e.a, e))),
     );
     if (next.length === alive.length) break;
     alive = next;

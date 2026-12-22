@@ -8,14 +8,17 @@ import {
   generateRoofs,
   inferRoofSettings,
   placeRoofWindow,
+  roofAfterLevels,
   roofEnds,
   splitIntoRectangles,
   updateRoofWindow,
   type RoofSettings,
 } from '../src/model/roofGenerate';
 import { ceilingHeightAt } from '../src/model/ceiling';
-import { pointInPolygon } from '../src/model/geometry';
+import { pointInPolygon, roofFaceHeightAt, roofFacePlanOutline } from '../src/model/geometry';
+import { addLevelBelow, addLevelOnTop, deleteLevel } from '../src/model/levelEdit';
 import { packShareDocument, unpackShareDocument } from '../src/model/linkPacker';
+import { placeDormer } from '../src/model/roofDormer';
 import { validateProject } from '../src/model/validate';
 import { addWallChain, emptyHouse } from '../src/model/wallDraft';
 import type { HouseProject, Point2, SiteRoof } from '../src/model/types';
@@ -451,4 +454,96 @@ test('a shed roof can flip its slope direction and deleteRoof clears attic slope
   validateProject(removed);
   assert.equal(removed.site?.roofs, undefined);
   assert.equal(removed.levels[0].ceilingSlopes, undefined);
+});
+
+/** How far the ceiling stands above the underside of the roof, at worst, over the first room. */
+function ceilingAboveRoof(project: HouseProject) {
+  const level = project.levels[0];
+  const roofs = project.site!.roofs!;
+  let worst = 0;
+  for (let x = 0.17; x < 12; x += 0.31)
+    for (let z = 0.17; z < 12; z += 0.31) {
+      const at: Point2 = [x, z];
+      if (!pointInPolygon(at, level.rooms[0].polygon)) continue;
+      const roof = Math.max(
+        ...roofs.flatMap((r) =>
+          r.faces
+            .filter((f) => pointInPolygon(at, roofFacePlanOutline(r.vertices, f)))
+            .map((f) => roofFaceHeightAt(r.vertices, f, x, z)!),
+        ),
+      );
+      const expected = Math.min(level.ceilingHeight, roof);
+      worst = Math.max(worst, Math.abs(ceilingHeightAt(level, at) - expected));
+    }
+  return worst;
+}
+
+test('the attic ceiling follows the faces of a roof with mixed ends or a turned slope', () => {
+  const attic = { eave: 1.5 };
+  for (const change of [
+    { ends: { '1-west': 'hip' } },
+    { type: 'hip', ends: { '1-west': 'gable' } },
+    { type: 'hip', ridge: 'z' },
+    { type: 'shed', pitch: 15, shedFlipped: true },
+  ] as Partial<RoofSettings>[]) {
+    const built = validateProject(
+      buildRoof(rectangle(), settings({ ...attic, ...change })).project,
+    );
+    const worst = ceilingAboveRoof(built);
+    assert.ok(worst < 0.01, `${JSON.stringify(change)}: ${worst.toFixed(2)} m`);
+  }
+});
+
+const attic = settings({ eave: 1.2, thickness: 0.3 });
+
+test('a storey added over an attic takes the roof, and the attic below gets its flat ceiling back', () => {
+  const before = placeDormer(buildRoof(rectangle(), attic).project, [4, 4.8], 'lucarne');
+  const { project: added } = addLevelOnTop(before);
+  const { project, roof } = roofAfterLevels(before, added);
+  assert.equal(roof, 'rebuilt');
+  validateProject(project);
+  const [ground, upper] = project.levels;
+  assert.equal(ground.ceilingSlopes, undefined);
+  assert.equal(upper.ceilingSlopes?.length, 2);
+  near(inferRoofSettings(project.site, upper.outline)!.eave, upper.elevation + 1.2);
+  const lost = deleteRoof(project);
+  assert.ok(lost.levels.every((level) => !level.ceilingSlopes));
+});
+
+test('rebuilding a roof clears the slopes an older version left on a lower level', () => {
+  const before = buildRoof(rectangle(), attic).project;
+  const { project: added } = addLevelOnTop(before);
+  const top = added.levels[1];
+  const rebuilt = buildRoof(added, { ...attic, eave: top.elevation + 1.2 }).project;
+  validateProject(rebuilt);
+  assert.equal(rebuilt.levels[0].ceilingSlopes, undefined);
+});
+
+test('deleting the attic level puts its roof on the walls of the level below', () => {
+  const { project: two, levelId } = addLevelOnTop(rectangle());
+  const base = buildRoof(two, { ...attic, eave: two.levels[1].elevation + 1.2 }).project;
+  const before = placeRoofWindow(placeDormer(base, [4, 4.8], 'lucarne'), [2, 1.8], 'velux');
+  const { project, roof, dropped } = roofAfterLevels(before, deleteLevel(before, levelId));
+  validateProject(project);
+  assert.equal(roof, 'rebuilt');
+  assert.equal(dropped, 1);
+  near(inferRoofSettings(project.site, project.levels[0].outline)!.eave, 2.5);
+  assert.equal(project.site!.roofs![0].windows?.length, 1);
+});
+
+test('a hand-written roof goes with the level it covered, and stays on a storey added over it', () => {
+  const { project: two, levelId } = addLevelOnTop(rectangle());
+  const built = buildRoof(two, settings({ eave: defaultEave(two) })).project;
+  const custom = {
+    ...built,
+    site: { ...built.site!, roofs: built.site!.roofs!.map((r) => ({ ...r, id: 'couverture' })) },
+  };
+  const removed = roofAfterLevels(custom, deleteLevel(custom, levelId));
+  assert.equal(removed.roof, 'removed');
+  assert.equal(removed.project.site!.roofs, undefined);
+  const added = addLevelOnTop(custom).project;
+  assert.equal(roofAfterLevels(custom, added).project, added);
+  // A basement leaves the roof alone.
+  const below = addLevelBelow(built).project;
+  assert.equal(roofAfterLevels(built, below).project, below);
 });

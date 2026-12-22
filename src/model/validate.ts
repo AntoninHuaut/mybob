@@ -30,14 +30,15 @@ import {
 } from './schema';
 import {
   ceilingHeightAt,
-  ceilingProfile,
+  ceilingOverOpening,
   isWalkableRoom,
   slopeDistance,
   slopeHeightAt,
 } from './ceiling';
 import {
-  alongWall,
   bounds,
+  distanceToPolygonBoundary,
+  groundLevel,
   pointInOrOnPolygon,
   pointInPolygon,
   polygonArea,
@@ -346,15 +347,7 @@ export function validateProject(
         if (
           l.ceilingSlopes?.length &&
           !dormerWallIds.has(w.id) &&
-          o.height + (o.sill ?? 0) >
-            Math.min(
-              ...ceilingProfile(
-                l,
-                alongWall(w, o.offset),
-                alongWall(w, o.offset + o.width),
-              ).flatMap((run) => [run.from, run.to]),
-            ) +
-              0.001
+          o.height + (o.sill ?? 0) > ceilingOverOpening(l, w, o) + 0.001
         )
           fail(`L’ouverture dépasse le plafond en pente : ${o.id}`);
         if (o.width < MIN_OPENING_SIZE || o.height < MIN_OPENING_SIZE)
@@ -409,14 +402,14 @@ export function validateProject(
         !pointInPolygon(r.label, r.polygon) ||
         (r.viewpoint !== undefined && !pointInPolygon(r.viewpoint, r.polygon))
       )
-        fail(`Pièce invalide : ${r.id}`);
+        fail(`Pièce invalide : ${text(r.name) ? `« ${r.name} »` : r.id}`);
       if (
         !polygonInsidePolygon(r.polygon, l.outline) ||
         !pointInPolygon(r.label, l.outline) ||
         (r.viewpoint !== undefined && !pointInPolygon(r.viewpoint, l.outline))
       )
         fail(
-          `La pièce, son repère et son point de visite doivent rester dans le contour du niveau : ${r.id}`,
+          `La pièce « ${r.name} » sort du contour du niveau, que ferment ses murs extérieurs (elle, son repère ou son point de visite).`,
         );
       if (!matches(RoomShapeSchema.entries.note, r.note))
         fail(`La note de pièce doit être un texte : ${r.id}`);
@@ -462,7 +455,9 @@ export function validateProject(
       // never visited: it has no viewpoint. Every other room needs an upright one.
       if (!isWalkableRoom(l, r)) {
         if (r.viewpoint !== undefined)
-          fail(`Une pièce entièrement sous 1,80 m de plafond n’a pas de point de visite : ${r.id}`);
+          fail(
+            `Une pièce entièrement sous 1,80 m de plafond n’a pas de point de visite : « ${r.name} ».`,
+          );
       } else if (
         // Headroom too narrow to stand in leaves a room unvisited, as no viewpoint fits.
         r.viewpoint === undefined
@@ -470,7 +465,7 @@ export function validateProject(
           : ceilingHeightAt(l, r.viewpoint) - (r.floorOffset ?? 0) < MIN_CEILING_HEIGHT
       )
         fail(
-          `Le point de visite doit être sous au moins 1,80 m de plafond, hors du rampant : ${r.id}`,
+          `Le point de visite de la pièce « ${r.name} » doit être sous au moins 1,80 m de plafond, hors du rampant.`,
         );
     }
     if (!allowRoomOverlap) rejectOverlappingRooms(l.rooms);
@@ -549,7 +544,7 @@ export function validateProject(
       fail('Le terrain doit contenir un contour simple, une altitude et des notes valides.');
     if (!matches(v.pick(ProjectSiteShapeSchema, SITE_COLORS), site))
       fail('Les couleurs extérieures doivent respecter le format #rrggbb.');
-    if (!polygonInsidePolygon(p.levels[0].outline, site.boundary))
+    if (!polygonInsidePolygon(groundLevel(p).outline, site.boundary))
       fail('La maison doit rester à l’intérieur de la parcelle.');
     if (site.surfaces !== undefined) {
       if (!Array.isArray(site.surfaces) || site.surfaces.length > 100)
@@ -699,7 +694,19 @@ function rejectOverlappingRooms(rooms: Room[]) {
       if (
         smallArea > 0 &&
         polygonOverlapArea(small.polygon, other.polygon) / smallArea > 0.01 + 1e-9
-      )
-        fail(`Les pièces ${small.id} et ${other.id} se chevauchent.`);
+      ) {
+        // A room has no hole: a closed core standing free inside another one cannot be drawn.
+        if (
+          small.polygon.every(
+            (point) =>
+              pointInPolygon(point, other.polygon) &&
+              distanceToPolygonBoundary(point, other.polygon) > 0.01,
+          )
+        )
+          fail(
+            `La pièce « ${small.name} » est entourée par « ${other.name} » sans toucher ses murs. Reliez-la d’abord par un mur à un mur de « ${other.name} ».`,
+          );
+        fail(`Les pièces « ${small.name} » et « ${other.name} » se chevauchent.`);
+      }
     }
 }

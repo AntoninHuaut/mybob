@@ -1,5 +1,11 @@
 import type { HouseProject, Level, Point2, Room } from '../model/types';
-import { bounds, floorElevationAt, pointInPolygon, polygonInsidePolygon } from '../model/geometry';
+import {
+  bounds,
+  floorElevationAt,
+  groundLevel,
+  pointInPolygon,
+  polygonInsidePolygon,
+} from '../model/geometry';
 import { footprint, footprintParts, sameShape, type FurnitureItem } from './model';
 import {
   outsideMessage,
@@ -24,7 +30,7 @@ export function placementLevel(
   project: Pick<HouseProject, 'levels' | 'site'>,
   level: Level,
 ): PlacementLevel {
-  if (!project.site || level.id !== project.levels[0]?.id) return level;
+  if (!project.site || level.id !== groundLevel(project)?.id) return level;
   return { ...level, outline: project.site.boundary, houseOutline: level.outline };
 }
 

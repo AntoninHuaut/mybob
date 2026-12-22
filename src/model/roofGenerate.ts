@@ -10,6 +10,7 @@ import { headroomCandidates, standsUpright } from './roomViewpoint';
 import {
   alongWall,
   distanceToPolygonBoundary,
+  groundLevel,
   pointInPolygon,
   polygonArea,
   resolveRoofVent,
@@ -596,6 +597,9 @@ function rawCeilingSlopes(level: Level, roofs: SiteRoof[], settings: RoofSetting
   if (!eaveSlopesCeiling(settings.eave - drop, level.elevation + level.ceilingHeight)) return [];
   const height = settings.eave - drop - level.elevation;
   if (roofs.length > 1) return wingSlopes(level, roofs, drop);
+  const planes = roofs[0].faces.flatMap(
+    (face) => facePlane(face.map((i) => roofs[0].vertices[i])) ?? [],
+  );
   const xs = roofs[0].vertices.map((v) => v[0]);
   const zs = roofs[0].vertices.map((v) => v[2]);
   const [x0, x1, z0, z1] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
@@ -619,17 +623,17 @@ function rawCeilingSlopes(level: Level, roofs: SiteRoof[], settings: RoofSetting
       [x1, z0],
     ],
   };
-  const axis = inferRoofSettings({ boundary: [], elevation: 0, notes: [], roofs })!.ridge;
-  const sides =
-    settings.type === 'hip'
-      ? ['north', 'south', 'west', 'east']
-      : settings.type === 'shed'
-        ? [axis === 'x' ? 'south' : 'east']
-        : axis === 'x'
-          ? ['north', 'south']
-          : ['west', 'east'];
+  // An end may be hipped or gabled on its own: the sides are those the faces rise from.
+  const steep = (p: Linear) => Math.abs(p.cx) > Math.abs(p.cz);
+  const rises = {
+    north: planes.some((p) => !steep(p) && p.cz > 0),
+    south: planes.some((p) => !steep(p) && p.cz < 0),
+    west: planes.some((p) => steep(p) && p.cx > 0),
+    east: planes.some((p) => steep(p) && p.cx < 0),
+  };
+  const sides = (['north', 'south', 'west', 'east'] as const).filter((side) => rises[side]);
   return sides.map((side) => ({
-    id: `rampant-${side === 'north' ? 'nord' : side === 'south' ? 'sud' : side === 'west' ? 'ouest' : 'est'}`,
+    id: `rampant-${SIDE_NAMES[side]}`,
     start: lines[side][0],
     end: lines[side][1],
     height,
@@ -832,6 +836,63 @@ export interface RoofResult {
   dropped: number;
 }
 
+/** Ids of the slopes `deriveCeilingSlopes` makes. */
+const GENERATED_SLOPE = /^rampant-(\d+-)?(nord|sud|ouest|est)(-\d+)?$/;
+
+/** `level` without the slopes a generated roof gave its ceiling. */
+function withoutRoofSlopes(level: Level): Level {
+  const { ceilingSlopes, ...rest } = level;
+  const own = ceilingSlopes?.filter((slope) => !GENERATED_SLOPE.test(slope.id));
+  if (own?.length === ceilingSlopes?.length) return level;
+  return own?.length ? { ...rest, ceilingSlopes: own } : rest;
+}
+
+export interface RoofAfterLevels {
+  project: HouseProject;
+  /** What became of the roof, when the top level changed under it. */
+  roof?: 'rebuilt' | 'removed';
+  dropped?: number;
+}
+
+/**
+ * The roof follows a level added on top of the house or deleted from it: a generated one is
+ * built again over the new top level, as high above it as it was (on its walls after a
+ * deletion). One that cannot be is left on a taller house, and removed from a lower one.
+ */
+export function roofAfterLevels(before: HouseProject, after: HouseProject): RoofAfterLevels {
+  const roofs = before.site?.roofs;
+  if (!roofs?.length || topLevel(before).id === topLevel(after).id) return { project: after };
+  const settings =
+    roofs[0].id === `${ROOF_ID}-1`
+      ? inferRoofSettings(before.site, topLevel(before).outline)
+      : undefined;
+  const grown = after.levels.length > before.levels.length;
+  const eave = defaultEave(after);
+  const eaves = grown && settings ? [eave + settings.eave - defaultEave(before), eave] : [eave];
+  // The dormers of a deleted level went with their walls.
+  const walls = new Set(after.levels.flatMap((level) => level.walls.map((wall) => wall.id)));
+  let lost = 0;
+  const bare = {
+    ...after,
+    site: {
+      ...after.site!,
+      roofs: roofs.map(({ dormers, ...roof }) => {
+        const kept = dormers?.filter((dormer) => walls.has(dormer.wallId));
+        lost += (dormers?.length ?? 0) - (kept?.length ?? 0);
+        return kept?.length ? { ...roof, dormers: kept } : roof;
+      }),
+    },
+  };
+  for (const height of settings ? eaves : [])
+    try {
+      const { project, dropped } = buildRoof(bare, { ...settings!, eave: height });
+      return { project, roof: 'rebuilt', dropped: dropped + lost };
+    } catch {
+      // Another eave, or no generated roof fits this level.
+    }
+  return grown ? { project: after } : { project: deleteRoof(bare), roof: 'removed' };
+}
+
 /** « Ajouter un toit » or a changed setting: rebuilds every roof over the top level. */
 export function buildRoof(project: HouseProject, settings: RoofSettings): RoofResult {
   // Dormers come off with their back walls, then go back on wherever the new roof carries them.
@@ -871,7 +932,7 @@ export function buildRoof(project: HouseProject, settings: RoofSettings): RoofRe
       : roofs;
   const slopes = deriveCeilingSlopes(top, structuralRoofs, settings);
   const levels = base.levels.map((level) => {
-    if (level !== top) return level;
+    if (level !== top) return withoutRoofSlopes(level);
     const { ceilingSlopes: _, ...rest } = level;
     return slopes.length ? { ...rest, ceilingSlopes: slopes } : rest;
   });
@@ -978,8 +1039,8 @@ export function buildRoof(project: HouseProject, settings: RoofSettings): RoofRe
 
 /** Without a plot, the roof needs a `site`: a plot two metres around the ground floor. */
 function houseBoundary(project: HouseProject): Point2[] {
-  const xs = project.levels[0].outline.map((p) => p[0]);
-  const zs = project.levels[0].outline.map((p) => p[1]);
+  const xs = groundLevel(project).outline.map((p) => p[0]);
+  const zs = groundLevel(project).outline.map((p) => p[1]);
   const [x0, x1, z0, z1] = [
     Math.min(...xs) - 2,
     Math.max(...xs) + 2,
@@ -1011,7 +1072,8 @@ export function deleteRoof(project: HouseProject): HouseProject {
     ...cleaned,
     site,
     levels: cleaned.levels.map((level) => {
-      if (level.id !== top.id || !level.ceilingSlopes) return level;
+      if (level.id !== top.id) return withoutRoofSlopes(level);
+      if (!level.ceilingSlopes) return level;
       const { ceilingSlopes: __, ...rest } = level;
       return rest;
     }),
