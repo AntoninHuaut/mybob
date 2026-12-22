@@ -32,7 +32,7 @@ These parts are drawn, never written to the project: no dimension of the plan ch
 
 `src/scene/exteriorDetails.ts` draws the parts: boxed eaves with a light soffit, half-round gutters mitred at corners, one downpipe per gutter (two past 9 m) at a corner of the ground-floor wall and at least 25 cm from an opening, verge boards and ridge caps in the roof's colour, zinc valleys, and a crown with a rain cap on each stack. Aligned eaves of two roofs share one gutter. `gutterColor` colours gutters and downpipes.
 
-On façades, every window with a sill gets an exterior sill. `surroundColor` adds a 15 cm band around each opening, narrower near a corner or another opening; `shutterColor` adds roller shutters to windows and sliding windows, shown raised: guide rails and the last slat. Both are absent by default. Openings of the upper levels shown from outside get the same trims.
+On façades, every window with a sill gets an exterior sill. `surroundColor` adds a 15 cm band around each opening, narrower near a corner or another opening; `shutterColor` adds roller shutters to windows and sliding windows, shown raised: guide rails and the last slat. Both are absent by default. Openings of the upper levels shown from outside get the same trims. Where an upper storey stands out over a recessed entrance, its underside takes the façade render.
 
 All trims share one material and carry their colour in the vertices: one mesh per wall (`facade-trim:<wallId>`, cut with its wall) and one for the roof (`roof-trim`). After building, the viewer merges the still façade and roof meshes that share a material (`mergeStillExterior`), so an exterior with its trims costs fewer draws than the bare one did.
 

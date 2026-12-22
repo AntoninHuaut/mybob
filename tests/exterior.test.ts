@@ -1735,6 +1735,13 @@ test('an upper-level exterior wall bridging a recessed porch receives exterior r
     assert.ok(box.maximumWorld.y >= 3.05);
     // Ground-floor notch walls (0.3 m thick + skin) leave 1.676 m uncovered between their skins.
     near(box.maximumWorld.x - box.minimumWorld.x, 1.676, 0.02);
+    const [soffit, ...others] = built.roofMeshes.filter((m) => m.name.startsWith('porch-soffit:'));
+    assert.equal(others.length, 0);
+    assert.equal(soffit.material!.name, 'exterior-render');
+    const under = soffit.getBoundingInfo().boundingBox;
+    near(under.maximumWorld.x - under.minimumWorld.x, 1.7, 0.03);
+    near(under.maximumWorld.z - under.minimumWorld.z, 1, 0.03);
+    near(under.minimumWorld.y, ground.ceilingHeight);
   } finally {
     built.dispose();
     scene.dispose();
