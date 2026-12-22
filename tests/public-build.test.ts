@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { spawnSync } from 'node:child_process';
 import { mkdtemp, mkdir, writeFile, copyFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -11,11 +12,8 @@ async function fixture(run: (root: string) => Promise<void>) {
     await mkdir(join(root, 'projects'));
     await mkdir(join(root, 'assets'));
     await writeFile(join(root, 'index.html'), '<html lang="fr"></html>');
-    await writeFile(join(root, '404.html'), '<html lang="fr"></html>');
-    await copyFile(
-      new URL('../public/projects/studio-demo.json', import.meta.url),
-      join(root, 'projects/studio-demo.json'),
-    );
+    for (const name of ['404.html', 'projects/studio-demo.json'])
+      await copyFile(new URL(`../public/${name}`, import.meta.url), join(root, name));
     await run(root);
   } finally {
     await rm(root, { recursive: true, force: true });
@@ -60,6 +58,70 @@ test('public build rejects the wall ids of a private plan embedded inside a Java
     assert.deepEqual(files, ['private-test.json']);
     assert.deepEqual(values, ['mur-secret-chambre']);
   }));
+
+test('a house drawn in the app is recognised by its id and outline, not by its default title', () =>
+  fixture(async (root) => {
+    const folder = await mkdtemp(join(tmpdir(), 'private-'));
+    const projects = new URL(`file://${folder}/`);
+    const outline = [
+      [0.1, 0.2],
+      [7.35, 0.2],
+      [7.35, 9.15],
+    ];
+    await writeFile(
+      new URL('private-drawn.json', projects),
+      JSON.stringify({
+        id: 'local-3f6c1a',
+        source: { title: 'Dessin en plan' },
+        levels: [{ outline, walls: [{ id: 'mur-1' }] }],
+      }),
+    );
+    const verify = () => verifyPublicBuild(root, { projectsDirectory: projects });
+    await writeFile(join(root, 'assets/app.js'), 'const title="Dessin en plan"');
+    await verify();
+    await writeFile(join(root, 'assets/app.js'), JSON.stringify({ outline }, null, 2));
+    await assert.rejects(verify(), /Personal house data detected: assets\/app\.js/);
+    await rm(folder, { recursive: true, force: true });
+  }));
+
+test('public build rejects a project hidden in a page, a style or base64', () =>
+  fixture(async (root) => {
+    const project = JSON.stringify({
+      schemaVersion: 3,
+      levels: [{ outline: Array.from({ length: 12 }, (_, i) => [i, i]) }],
+    });
+    const base64 = Buffer.from(project).toString('base64');
+    for (const [name, content] of [
+      ['index.html', `<script type="application/json">${project}</script>`],
+      ['assets/app.css', `a{background:url("data:application/json;base64,${base64}")}`],
+      ['assets/app.js', `load("${base64}")`],
+    ]) {
+      await writeFile(join(root, name), content);
+      await assert.rejects(verifyPublicBuild(root), /Embedded house project/, name);
+      await writeFile(join(root, name), '');
+    }
+  }));
+
+test('public build rejects another content under the name of a public file', () =>
+  fixture(async (root) => {
+    await writeFile(join(root, 'favicon.svg'), '<svg><title>Plan</title></svg>');
+    await assert.rejects(verifyPublicBuild(root), /Not the file of public\/: favicon\.svg/);
+    await rm(join(root, 'favicon.svg'));
+    await writeFile(join(root, 'projects/studio-demo.json'), '{"id":"studio-demo"}');
+    await assert.rejects(verifyPublicBuild(root), /Not the file of public\/: projects/);
+  }));
+
+test('git tracks the two fictitious projects and ignores any other', (t) => {
+  const git = (...args: string[]) =>
+    spawnSync('git', args, { cwd: new URL('..', import.meta.url), encoding: 'utf8' });
+  const tracked = git('ls-files', 'public/projects');
+  if (tracked.status !== 0) return t.skip('not a git checkout');
+  assert.deepEqual(tracked.stdout.trim().split('\n'), [
+    'public/projects/maison-atelier.json',
+    'public/projects/studio-demo.json',
+  ]);
+  assert.equal(git('check-ignore', '-q', 'public/projects/ma-maison.json').status, 0);
+});
 
 test('public build announces when no private plan provides a fingerprint', async () => {
   const empty = new URL(`file://${await mkdtemp(join(tmpdir(), 'no-private-'))}/`);
