@@ -1,0 +1,19 @@
+#!/bin/sh
+# Type errors and unit failures caused most red CI runs: catch them before the push.
+# It checks the working tree, not the pushed commit.
+
+# Deleting a remote branch pushes no code: its local object id is all zeros.
+pushes_code=
+while read -r _ local_oid _; do
+  case $local_oid in *[!0]*) pushes_code=1 ;; esac
+done
+[ -n "$pushes_code" ] || exit 0
+
+log=$(mktemp) || exit 1
+trap 'rm -f "$log"' EXIT
+pnpm test >"$log" 2>&1 &
+tests=$!
+pnpm exec tsc --noEmit
+types=$?
+wait "$tests" || { cat "$log"; exit 1; }
+exit "$types"

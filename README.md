@@ -81,6 +81,9 @@ Checks before a pull request:
 pnpm run ci   # format, unit tests, build, public-build check
 ```
 
+`pnpm install` also enables a Git pre-push hook (`.githooks/pre-push`) that runs the type check and the
+unit tests.
+
 Browser tests are described in [docs/E2E.md](docs/E2E.md).
 
 ## Your house stays yours
