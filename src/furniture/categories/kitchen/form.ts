@@ -67,10 +67,33 @@ function nextFreeSlot(form: HTMLFormElement): KitchenSlot {
   }
   return { kind: 'sink', run: 0, offset: 0, width };
 }
-function kitchenSlotClick(target: HTMLElement): boolean {
-  const form = target.closest('form');
-  const container = form?.querySelector('[data-kitchen-slots]');
-  if (!form || !container) return false;
+/** Field names follow the order of the rows, once some are gone. */
+function renumberSlots(container: Element) {
+  Array.from(container.children).forEach((row, i) =>
+    row.querySelectorAll('input, select').forEach((input) => {
+      const element = input as HTMLInputElement;
+      element.name = element.name.replace(/\d+$/, String(i));
+    }),
+  );
+}
+/** A removed run takes its equipment along; what stands on the next ones follows its run. */
+function removeRunSlots(container: Element, removed: number) {
+  for (const row of Array.from(container.children)) {
+    const field = row.querySelector<HTMLInputElement>('input[name^="kitchenRun"]')!;
+    const run = Number(field.value) - 1;
+    if (run === removed) row.remove();
+    else if (run > removed) field.value = String(run);
+  }
+  renumberSlots(container);
+}
+function kitchenSlotClick(target: HTMLElement, form: HTMLFormElement): boolean {
+  const container = form.querySelector('[data-kitchen-slots]');
+  if (!container) return false;
+  const run = target.closest<HTMLElement>('[data-dressing-remove]');
+  if (run) {
+    removeRunSlots(container, Number(run.dataset.dressingRemove));
+    return true;
+  }
   if (target.closest('[data-kitchen-add]')) {
     const count = container.children.length;
     if (count < 48) container.insertAdjacentHTML('beforeend', slotRow(nextFreeSlot(form), count));
@@ -79,12 +102,7 @@ function kitchenSlotClick(target: HTMLElement): boolean {
   const remove = target.closest('[data-kitchen-remove]');
   if (!remove) return false;
   remove.closest('[data-kitchen-slot]')?.remove();
-  Array.from(container.children).forEach((row, i) =>
-    row.querySelectorAll('input, select').forEach((input) => {
-      const element = input as HTMLInputElement;
-      element.name = element.name.replace(/\d+$/, String(i));
-    }),
-  );
+  renumberSlots(container);
   return true;
 }
 function initializeKitchenSlots(form: HTMLFormElement, slots: KitchenSlot[]): void {
@@ -149,7 +167,7 @@ export const kitchenForm: CategoryForm = {
     if (input.name === 'kitchenWallUnits') syncKitchenWallUnits(form);
     if (input.name?.startsWith('kitchen')) drawSlots(form);
   },
-  click: (target) => kitchenSlotClick(target),
+  click: kitchenSlotClick,
   read(data, measurements) {
     measurements.params = {
       ...readRunChain(data),
@@ -191,7 +209,7 @@ export const kitchenForm: CategoryForm = {
         originalIndex !== undefined && originalIndex !== ''
           ? before.slots[Number(originalIndex)]
           : undefined;
-      if (!old || old.kind !== slot.kind || old.run !== slot.run) return;
+      if (!old || old.kind !== slot.kind) return;
       if (unchanged(`kitchenOffset${i}`)) slot.offset = old.offset;
       if (unchanged(`kitchenWidth${i}`)) slot.width = old.width;
     });

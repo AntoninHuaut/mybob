@@ -95,9 +95,37 @@ export function ceilingHeightAt(level: Level, point: Point2, cap = level.ceiling
   return height;
 }
 
-/** Lowest ceiling over a set of points (the corners of a convex footprint). */
-export function lowestCeiling(level: Level, points: Point2[]): number {
-  return Math.min(...points.map((point) => ceilingHeightAt(level, point)));
+/** A footprint this close to a slope's edge only touches it. */
+const CONTACT = 0.002;
+
+/** The parts of a convex footprint a slope covers: inside its extent, between its gaps. */
+function coveredParts(slope: CeilingSlope, footprint: Point2[]): Point2[][] {
+  const inside = (slope.extent ? extentPlanes(slope.extent) : []).reduce(
+    (part, fn) => clip(part, { ...fn, c: fn.c + CONTACT }),
+    footprint,
+  );
+  const { ux, uz } = slopeFrame(slope);
+  const origin = ux * slope.start[0] + uz * slope.start[1];
+  return (slope.gaps ?? []).reduce(
+    (parts, [from, to]) =>
+      parts.flatMap((part) => [
+        clip(part, { c: -origin - from + CONTACT, cx: ux, cz: uz }),
+        clip(part, { c: origin + to + CONTACT, cx: -ux, cz: -uz }),
+      ]),
+    [inside],
+  );
+}
+
+/** Lowest ceiling anywhere over a convex footprint, a slope that starts inside it included. */
+export function lowestCeiling(level: Level, footprint: Point2[]): number {
+  let height = level.ceilingHeight;
+  for (const slope of level.ceilingSlopes ?? []) {
+    const fn = slopeLinear(slope);
+    // Linear over each covered part: its lowest point is one of the part's corners.
+    for (const [x, z] of coveredParts(slope, footprint).flat())
+      height = Math.min(height, evaluate(fn, x, z));
+  }
+  return height;
 }
 
 /** One straight run of a ceiling profile, from `start` to `end` metres along a segment. */

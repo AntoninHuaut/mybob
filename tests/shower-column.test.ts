@@ -129,12 +129,7 @@ test('a shower saved with untouched column controls keeps its absent column', ()
   const shower = createFurniture({ kind: 'shower', width: 0.9, params: {} });
   const next = structuredClone(shower);
   (next.params! as ShowerParams).column = { ...defaultShowerColumn(0.9, shower.height) };
-  const untouchedForm = {
-    elements: {
-      namedItem: (name: string) => (name === 'showerHandShower' ? { checked: false } : null),
-    },
-  };
-  showerForm.keepExact!(next, shower, () => true, untouchedForm as never);
+  showerForm.keepExact!(next, shower, () => true, {} as never);
   assert.equal((next.params! as ShowerParams).column, undefined);
   // A ticked hand shower is a real edit: the column stays.
   const ticked = structuredClone(shower);
@@ -142,12 +137,7 @@ test('a shower saved with untouched column controls keeps its absent column', ()
     ...defaultShowerColumn(0.9, shower.height),
     handShower: true,
   };
-  const tickedForm = {
-    elements: {
-      namedItem: (name: string) => (name === 'showerHandShower' ? { checked: true } : null),
-    },
-  };
-  showerForm.keepExact!(ticked, shower, () => true, tickedForm as never);
+  showerForm.keepExact!(ticked, shower, (name) => name !== 'showerHandShower', {} as never);
   assert.ok((ticked.params! as ShowerParams).column);
 });
 

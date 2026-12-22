@@ -740,6 +740,108 @@ test('failed popup actions show an inline error and leave the draft form open', 
   }
 });
 
+test('a value abandoned after a refused action is not saved', () => {
+  const { window, setItems, panel, editor, getItems, cleanup } = setup();
+  try {
+    // The piece fills the level: no copy can stand next to it.
+    setItems([
+      createFurniture({ id: 'big', kind: 'custom', position: [5, 5], width: 9, depth: 9 }),
+    ]);
+    panel.openEdit('big');
+    const width = () =>
+      editor.querySelector<DOMForm>('form')!.elements.namedItem('width') as unknown as DOMInput;
+    editor.querySelector<DOMForm>('form')!.reportValidity = () => true;
+    width().value = '950';
+    editor
+      .querySelector('[data-furniture-action=duplicate]')!
+      .dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+    assert.match(editor.querySelector('.furniture-edit-status')!.textContent!, /Aucune place/);
+    width().value = '900';
+    const form = editor.querySelector<DOMForm>('form')!;
+    form.reportValidity = () => true;
+    form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
+    assert.equal(getItems()[0].width, 9);
+  } finally {
+    cleanup();
+  }
+});
+
+test('renaming an older bed or shower of any height keeps its look', () => {
+  for (const kind of ['bed', 'shower'] as const)
+    for (const height of kind === 'bed' ? [0.41, 0.57, 0.63] : [1.93, 2.07, 2.11]) {
+      const legacy = createFurniture({ id: 'old', kind, height, position: [3, 3] });
+      const opened = setup(false, legacy);
+      try {
+        opened.panel.openEdit('old');
+        const form = opened.editor.querySelector<DOMForm>('form')!;
+        form.reportValidity = () => true;
+        (form.elements.namedItem('name') as unknown as DOMInput).value = 'Renommé';
+        form.dispatchEvent(new opened.window.Event('submit', { bubbles: true, cancelable: true }));
+        assert.deepEqual(opened.getItems()[0].params, legacy.params, `${kind} ${height}`);
+      } finally {
+        opened.cleanup();
+      }
+    }
+});
+
+test('a shower made lower than its column brings the column down', () => {
+  const { window, panel, added, cleanup } = setup();
+  try {
+    panel.openAdd();
+    const form = window.document.querySelector<DOMForm>('#furniture-add-form')!;
+    form.reportValidity = () => true;
+    const set = (name: string, value: string) => {
+      const field = form.elements.namedItem(name) as unknown as DOMInput;
+      field.value = value;
+      field.dispatchEvent(new window.Event('change', { bubbles: true }));
+    };
+    set('kind', 'shower');
+    assert.equal((form.elements.namedItem('surface') as unknown as DOMSelect).value, '');
+    set('height', '180');
+    form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
+    assert.equal(added.length, 1);
+    assert.equal(paramsFor(added[0], 'shower')?.column?.height, 1.8);
+  } finally {
+    cleanup();
+  }
+});
+
+test('removing a kitchen run takes its equipment along and renumbers the rest', () => {
+  const { window, editor, getItems, cleanup } = setup(
+    true,
+    createFurniture({
+      id: 'sofa',
+      kind: 'kitchen',
+      position: [5, 5],
+      params: {
+        runDepth: 0.6,
+        runs: [{ length: 2, turn: 'right' }, { length: 2.5, turn: 'right' }, { length: 2 }],
+        worktopHeight: 0.9,
+        worktopColor: '#b58d62',
+        slots: [
+          { kind: 'fridge', run: 0, offset: 0, width: 0.6 },
+          { kind: 'sink', run: 1, offset: 0.8234, width: 0.6 },
+          { kind: 'hob', run: 2, offset: 0.7, width: 0.6 },
+        ],
+      },
+    }),
+  );
+  try {
+    const form = editor.querySelector<DOMForm>('form')!;
+    form.reportValidity = () => true;
+    form
+      .querySelector('[data-dressing-remove="0"]')!
+      .dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+    form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
+    assert.deepEqual(paramsFor(getItems()[0], 'kitchen')?.slots, [
+      { kind: 'sink', run: 0, offset: 0.8234, width: 0.6 },
+      { kind: 'hob', run: 1, offset: 0.7, width: 0.6 },
+    ]);
+  } finally {
+    cleanup();
+  }
+});
+
 test('renaming preserves precise geometry and absent optional spaces', () => {
   const { window, panel, editor, getItems, setItems, cleanup } = setup(true, 'tv');
   try {

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFile } from 'node:fs/promises';
+import { checkFurniture } from '../src/furniture/checks';
 import { createFurniture } from '../src/furniture/model';
 import {
   dropFurnitureInRoom,
@@ -45,6 +46,29 @@ test('a piece created in the wrong room arrives in the right one, dimensions unt
   assert.deepEqual(
     result.items.find((item) => item.id === 'autre'),
     bystander,
+  );
+});
+
+test('a linked set lands clear of the other furniture, every member included', () => {
+  const linked = [
+    cabinet({ id: 'commode', width: 0.4, position: [4, 3], groupId: 'set' }),
+    cabinet({ id: 'suite', width: 0.4, position: [4.5, 3], groupId: 'set' }),
+  ];
+  const free = moveFurnitureToRoom(linked, level, 'commode', bathroom.id);
+  assert.ok(free.ok);
+  const suite = free.items.find((item) => item.id === 'suite')!;
+  // Only the second member would land on it.
+  const obstacle = cabinet({
+    id: 'gêne',
+    width: 0.2,
+    depth: 0.2,
+    position: [suite.position[0] + 0.1, suite.position[1]],
+  });
+  const result = moveFurnitureToRoom([...linked, obstacle], level, 'commode', bathroom.id);
+  assert.ok(result.ok, result.ok ? '' : result.reason);
+  assert.deepEqual(
+    checkFurniture(result.items, level).filter((issue) => issue.message.startsWith('Chevauche «')),
+    [],
   );
 });
 

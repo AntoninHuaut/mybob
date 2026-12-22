@@ -65,6 +65,37 @@ function boundsCheck(scene: Scene, item: FurnitureItem) {
   }
 }
 
+test('a kitchen turning left is drawn over its whole footprint, corner side included', () => {
+  const { scene, layer, cleanup } = setup();
+  const kitchen = createFurniture({
+    id: 'k',
+    kind: 'kitchen',
+    height: 2.2,
+    position: [5, 5],
+    params: {
+      runDepth: 0.6,
+      runs: [{ length: 2, turn: 'left' }, { length: 2 }],
+      worktopHeight: 0.9,
+      wallUnits: { bottom: 1.4, height: 0.7, depth: 0.35 },
+      slots: [],
+    },
+  });
+  layer.setItems([kitchen]);
+  // The second run leaves the end of the first, upwards on the plan: its first 60 cm.
+  const at = (y: number) =>
+    scene.pickWithRay(
+      new Ray(
+        new Vector3(5 + kitchen.width / 2 - 0.45, level.elevation + y, 5 + kitchen.depth / 2 - 0.7),
+        new Vector3(0, -1, 0),
+        0.3,
+      ),
+      (mesh) => mesh.metadata?.id === 'k',
+    )?.hit;
+  assert.equal(at(1), true, 'worktop');
+  assert.equal(at(2.2), true, 'wall unit');
+  cleanup();
+});
+
 test('every furniture preset renders recognisable parts inside its dimensions, including elevation', () => {
   const { scene, layer, cleanup } = setup();
   for (const kind of Object.keys(FURNITURE_PRESETS) as FurnitureItem['kind'][]) {

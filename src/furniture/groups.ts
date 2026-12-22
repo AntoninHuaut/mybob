@@ -129,7 +129,9 @@ export function applyFurnitureTransform(
         item.position[0] + replacement.position[0] - previous.position[0],
         item.position[1] + replacement.position[1] - previous.position[1],
       ];
-    if (raises) next.elevation = (item.elevation ?? 0) + elevationDelta;
+    // Rounded to the micrometre: a set raised then lowered again stands exactly on the floor.
+    if (raises)
+      next.elevation = Math.round(((item.elevation ?? 0) + elevationDelta) * 1e6) / 1e6 || 0;
     return next;
   });
   for (const next of result) {

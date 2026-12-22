@@ -9,6 +9,7 @@ import {
 } from '../model/geometry';
 import { footprint, footprintParts, localToWorld, type FurnitureItem } from './model';
 import { lowestCeiling } from '../model/ceiling';
+import { stairLayout } from '../model/stairGeometry';
 import type { SolidVolume } from './categories/categoryModel';
 import { CATEGORY_MODELS } from './categories/models';
 
@@ -135,11 +136,54 @@ export function wallSolids(level: Level) {
   });
 }
 
+/** The ground each leaf of a door sweeps: one sector for a single leaf, one per jamb for two. */
+function doorSectors(wall: Wall, opening: Opening): Point2[][] {
+  const length = Math.hypot(wall.end[0] - wall.start[0], wall.end[1] - wall.start[1]);
+  const sector = (hingeEnd: boolean, width: number) => {
+    const hinge = alongWall(wall, opening.offset + (hingeEnd ? opening.width : 0));
+    const direction = hingeEnd ? -1 : 1;
+    const vx = ((wall.end[0] - wall.start[0]) / length) * width * direction;
+    const vz = ((wall.end[1] - wall.start[1]) / length) * width * direction;
+    const swing = ((opening.swing ?? 1) * direction * Math.PI) / 2;
+    const points: Point2[] = [hinge];
+    for (let n = 0; n <= 12; n++) {
+      const angle = (swing * n) / 12;
+      points.push([
+        hinge[0] + Math.cos(angle) * vx + Math.sin(angle) * vz,
+        hinge[1] - Math.sin(angle) * vx + Math.cos(angle) * vz,
+      ]);
+    }
+    return points;
+  };
+  return opening.leaves === 2
+    ? [sector(false, opening.width / 2), sector(true, opening.width / 2)]
+    : [sector(opening.hinge === 'end', opening.width)];
+}
+
+/** Whether a piece stands in a flight of stairs, built solid from the floor up. */
+export function blocksStairs(item: FurnitureItem, level: Level): boolean {
+  if (!level.stairs?.length) return false;
+  const base = itemBase(item, level);
+  const volumes = solidVolumes(item);
+  return level.stairs.some((stair) =>
+    stairLayout(stair).treads.some(({ polygon, top }) =>
+      volumes.some((v) => base + v.bottom < top - EPS && polygonsOverlap(v.polygon, polygon)),
+    ),
+  );
+}
+
+/** Whether a piece resting on the floor reaches over a stairwell or a hatch. */
+export const overFloorVoid = (item: FurnitureItem, level: Level): boolean =>
+  (item.elevation ?? 0) <= EPS &&
+  (level.floorVoids ?? []).some((floorVoid) =>
+    footprintParts(item).some((part) => polygonsOverlap(part, floorVoid)),
+  );
+
 /**
  * Actual 3D solid sub-volumes of a piece (heights relative to the piece's base): each category
  * separates what can stand above or below its parts, such as a worktop under a window.
  */
-function solidVolumes(item: FurnitureItem): SolidVolume[] {
+export function solidVolumes(item: FurnitureItem): SolidVolume[] {
   return (
     CATEGORY_MODELS[item.kind].solidVolumes?.(item) ??
     footprintParts(item).map((polygon) => ({ polygon, bottom: 0, top: item.height }))
@@ -165,6 +209,27 @@ const volumesOverlap = (
     ),
   );
 
+/** What the overlap checks read of a piece, computed once. */
+interface Piece {
+  parts: Point2[][];
+  volumes: SolidVolume[];
+  /** Height of its base above the level. */
+  floor: number;
+}
+const pieceOf = (item: FurnitureItem, level: Level): Piece => ({
+  parts: footprintParts(item),
+  volumes: solidVolumes(item),
+  floor: itemBase(item, level),
+});
+const leavesOutline = ({ parts }: Piece, level: Level) =>
+  !parts.every((part) => polygonInsidePolygon(part, level.outline));
+const passesCeiling = ({ volumes, floor }: Piece, level: Level) =>
+  volumes.some((v) => floor + v.top > lowestCeiling(level, v.polygon) + EPS);
+const hitsSolid = ({ volumes, floor }: Piece, solids: SolidVolume[]) =>
+  volumesOverlap(volumes, floor, solids, 0);
+const piecesOverlap = (a: Piece, b: Piece) =>
+  volumesOverlap(a.volumes, a.floor, b.volumes, b.floor);
+
 export function checkFurniture(items: FurnitureItem[], level: Level): FurnitureIssue[] {
   const issues: FurnitureIssue[] = [];
   const add = (
@@ -177,13 +242,11 @@ export function checkFurniture(items: FurnitureItem[], level: Level): FurnitureI
       issues.push({ itemId: item.id, severity, message, ...(code ? { code } : {}) });
   };
   const solids = wallSolids(level);
-  const allVolumes = items.map(solidVolumes);
-  const allFloors = items.map((item) => itemBase(item, level));
+  const pieces = items.map((item) => pieceOf(item, level));
   for (let i = 0; i < items.length; i++) {
     const item = items[i],
-      parts = footprintParts(item),
-      volumes = allVolumes[i];
-    const floor = allFloors[i];
+      piece = pieces[i],
+      { parts, floor } = piece;
     if (
       (item.elevation ?? 0) <= EPS &&
       parts.flat().some((point) => {
@@ -195,26 +258,16 @@ export function checkFurniture(items: FurnitureItem[], level: Level): FurnitureI
       })
     )
       add(item, 'warning', 'Chevauche une différence de niveau du sol.');
-    if (!parts.every((part) => polygonInsidePolygon(part, level.outline)))
-      add(item, 'error', outsideMessage(level));
-    if (volumes.some((v) => floor + v.top > lowestCeiling(level, v.polygon) + EPS))
-      add(item, 'error', 'Dépasse la hauteur du plafond.');
+    if (blocksStairs(item, level)) add(item, 'warning', 'Empiète sur l’escalier.');
+    if (overFloorVoid(item, level))
+      add(item, 'warning', 'Dépasse au-dessus d’une ouverture du plancher.');
+    if (leavesOutline(piece, level)) add(item, 'error', outsideMessage(level));
+    if (passesCeiling(piece, level)) add(item, 'error', 'Dépasse la hauteur du plafond.');
     const walls = solids.filter((s) => s.top > floor + EPS && s.bottom < floor + item.height - EPS);
-    if (
-      volumes.some((v) =>
-        solids.some(
-          (s) =>
-            s.top > floor + v.bottom + EPS &&
-            s.bottom < floor + v.top - EPS &&
-            polygonsOverlap(v.polygon, s.polygon),
-        ),
-      )
-    )
-      add(item, 'error', 'Chevauche un mur, un vitrage ou un linteau.');
+    if (hitsSolid(piece, solids)) add(item, 'error', 'Chevauche un mur, un vitrage ou un linteau.');
     for (let j = i + 1; j < items.length; j++) {
       const other = items[j];
-      if (!verticalOverlap(item, other, level)) continue;
-      if (volumesOverlap(volumes, floor, allVolumes[j], allFloors[j])) {
+      if (piecesOverlap(piece, pieces[j])) {
         add(item, 'error', `Chevauche « ${other.name} ».`);
         add(other, 'error', `Chevauche « ${item.name} ».`);
       }
@@ -268,23 +321,9 @@ export function checkFurniture(items: FurnitureItem[], level: Level): FurnitureI
             add(item, 'warning', 'Très proche d’un vitrage : vérifiez son ouverture et son accès.');
         }
         if (opening.kind !== 'door') continue;
-        const hingeEnd = opening.hinge === 'end';
-        const hinge = alongWall(wall, opening.offset + (hingeEnd ? opening.width : 0));
-        const length = Math.hypot(wall.end[0] - wall.start[0], wall.end[1] - wall.start[1]);
-        const direction = hingeEnd ? -1 : 1;
-        const vx = ((wall.end[0] - wall.start[0]) / length) * opening.width * direction;
-        const vz = ((wall.end[1] - wall.start[1]) / length) * opening.width * direction;
-        const swing = ((opening.swing ?? 1) * (hingeEnd ? -1 : 1) * Math.PI) / 2;
-        const sector: Point2[] = [hinge];
-        for (let n = 0; n <= 12; n++) {
-          const angle = (swing * n) / 12;
-          sector.push([
-            hinge[0] + Math.cos(angle) * vx + Math.sin(angle) * vz,
-            hinge[1] - Math.sin(angle) * vx + Math.cos(angle) * vz,
-          ]);
-        }
+        const sectors = doorSectors(wall, opening);
         if (
-          parts.some((part) => polygonsOverlap(part, sector)) &&
+          parts.some((part) => sectors.some((sector) => polygonsOverlap(part, sector))) &&
           floor < opening.height + openingBase(wall, opening.offset + opening.width / 2, level)
         )
           add(item, 'warning', doorSwingMessage(wall, opening, item.position, level));
@@ -558,12 +597,17 @@ export function snapFurnitureDetailed(
         });
     }
   }
+  if (!candidates.length) return { item: structuredClone(item) };
+  const solids = wallSolids(level);
+  const neighbours = others.filter((other) => other.id !== item.id).map((o) => pieceOf(o, level));
   for (const candidate of candidates.sort((a, b) => a.distance - b.distance)) {
     const next = { ...item, position: candidate.position };
+    const piece = pieceOf(next, level);
     if (
-      !checkFurniture([...others.filter((other) => other.id !== item.id), next], level).some(
-        (issue) => issue.itemId === next.id && issue.severity === 'error',
-      )
+      !leavesOutline(piece, level) &&
+      !passesCeiling(piece, level) &&
+      !hitsSolid(piece, solids) &&
+      !neighbours.some((neighbour) => piecesOverlap(piece, neighbour))
     )
       return { item: next, guide: candidate.guide };
   }
