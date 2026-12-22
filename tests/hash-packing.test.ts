@@ -834,6 +834,7 @@ test('exterior colours travel in the link, and a plan without them keeps its byt
   const plain = packShareDocument(project);
   Object.assign(project.site!, {
     gutterColor: '#d2c4a4',
+    downpipeColor: '#ebdfc4',
     surroundColor: '#eae2d0',
     shutterColor: '#ffffff',
   });
@@ -841,6 +842,7 @@ test('exterior colours travel in the link, and a plan without them keeps its byt
   Object.assign(project.site!.boundaries![fence], { infill: 'chain-link', color: '#2f4a34' });
   const linked = validateProject(unpackShareDocument(packShareDocument(project)));
   assert.equal(linked.site!.gutterColor, '#d2c4a4');
+  assert.equal(linked.site!.downpipeColor, '#ebdfc4');
   assert.equal(linked.site!.surroundColor, '#eae2d0');
   assert.equal(linked.site!.shutterColor, '#ffffff');
   assert.equal(linked.site!.boundaries![fence].infill, 'chain-link');

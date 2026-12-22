@@ -28,11 +28,11 @@ Exterior colours come from the site's colour fields, with no certified colorimet
 
 These parts are drawn, never written to the project: no dimension of the plan changes.
 
-`src/scene/roofEdges.ts` reads the edges of all the `roofs` together. An edge shared by two slopes is a ridge, a hip or a valley; an outer edge is an eave when the slope falls towards it, a verge otherwise. An edge under or against another slope gets nothing. Where the drawn roof stands less than 10 cm out of the façade, the covering runs on in its own plane, 30 cm at the eaves and 12 cm at the verges; a larger overhang drawn in the plan is kept. An eave stops higher when a window stands under it, and eaves on both sides of a hip drop by the same height so that their corners meet. The wall bands stop under the covering so extended.
+`src/scene/roofEdges.ts` reads the edges of all the `roofs` together. An edge shared by two slopes is a ridge, a hip or a valley; an outer edge is an eave when the slope falls towards it, a verge otherwise. An edge under or against another slope gets nothing. Overhangs come from the plan only: where the roof is drawn flush with the walls, the covering just passes the render by 3 cm. An eave stops higher when a window stands under it, and eaves on both sides of a hip drop by the same height so that their corners meet. The wall bands stop under the covering so extended.
 
-`src/scene/exteriorDetails.ts` draws the parts: boxed eaves with a light soffit, half-round gutters mitred at corners, one downpipe per gutter (two past 9 m) at a corner of the ground-floor wall and at least 25 cm from an opening, verge boards and ridge caps in the roof's colour, zinc valleys, and a crown with a rain cap on each stack. Aligned eaves of two roofs share one gutter. `gutterColor` colours gutters and downpipes.
+`src/scene/exteriorDetails.ts` draws the parts: boxed eaves with a white fascia and soffit, zinc gutters standing on the last slates and mitred at corners, one downpipe per gutter (two past 9 m) at a corner of the ground-floor wall and at least 25 cm from an opening, overlapping slates hung on the gables along the verges, ridge caps in the roof's colour, zinc valleys, and a crown with a rain cap on each stack. Aligned eaves of two roofs share one gutter. The water of an eave flush with its wall turns the corner instead: a zinc elbow and a hopper head on the gable, then the downpipe, when the gable leaves 24 cm before its first opening. `gutterColor` colours the gutters, `downpipeColor` the downpipes and hopper heads (the gutters' colour when absent).
 
-On façades, every window with a sill gets an exterior sill. `surroundColor` adds a 15 cm band around each opening, narrower near a corner or another opening; `shutterColor` adds roller shutters to windows and sliding windows, shown raised: guide rails and the last slat. Both are absent by default. Openings of the upper levels shown from outside get the same trims. Where an upper storey stands out over a recessed entrance, its underside takes the façade render.
+On façades, every window with a sill gets an exterior sill. `surroundColor` adds a 20 cm band around each opening, narrower near a corner or another opening; `shutterColor` adds roller shutters to windows and sliding windows, shown raised: guide rails and the last slat. Both are absent by default. Openings of the upper levels shown from outside get the same trims. Where an upper storey stands out over a recessed entrance, its underside takes the façade render.
 
 All trims share one material and carry their colour in the vertices: one mesh per wall (`facade-trim:<wallId>`, cut with its wall) and one for the roof (`roof-trim`). After building, the viewer merges the still façade and roof meshes that share a material (`mergeStillExterior`), so an exterior with its trims costs fewer draws than the bare one did.
 
@@ -51,7 +51,8 @@ site?: {
   declaredArea?: number;       // plan information, distinct from the computation
   facadeColor?: string;        // #rrggbb
   roofColor?: string;
-  gutterColor?: string;        // gutters and downpipes
+  gutterColor?: string;        // gutters
+  downpipeColor?: string;      // absent: the gutters' colour
   surroundColor?: string;      // band around the openings; absent: none
   shutterColor?: string;       // raised roller shutters; absent: none
   surfaces?: {

@@ -15,9 +15,8 @@ const SOFFIT_COLOR = '#e9e4d8';
 const SILL_COLOR = '#e6e2d8';
 const VALLEY_COLOR = '#8d9498';
 /** Width of the band around an opening, and how far it stands out of the wall. */
-const SURROUND_WIDTH = 0.15;
+const SURROUND_WIDTH = 0.2;
 const SURROUND_DEPTH = 0.029;
-const GUTTER_RADIUS = 0.06;
 const PIPE = { width: 0.08, depth: 0.06 };
 
 /**
@@ -100,47 +99,30 @@ function edgeSweep(trims: TrimBuilder, rim: RoofRim) {
   return { length, point, strip, along };
 }
 
-/** Boxed eaves, gutters, downpipes, verge boards, ridge and valley lines. */
+/** Boxed eaves, gutters, downpipes, slated verges, ridge and valley lines. */
 export function roofTrims(
   trims: TrimBuilder,
   rims: RoofRim[],
   seams: RoofSeam[],
-  { roofColor, gutterColor, ground }: { roofColor: string; gutterColor: string; ground: number },
+  colors: { roofColor: string; gutterColor: string; downpipeColor: string; ground: number },
 ) {
+  const { roofColor, gutterColor, downpipeColor, ground } = colors;
   const pipes: Point2[] = [];
+  const verges = rims.filter((rim) => rim.kind === 'verge');
   for (const rim of rims) {
-    const { length, point, strip, along } = edgeSweep(trims, rim);
+    const sweep = edgeSweep(trims, rim);
+    const { length, point, strip, along } = sweep;
     if (length < 0.05) continue;
     const back = along.map((v) => -v) as Point3;
     if (rim.kind !== 'eave') {
-      // The board stands 2 cm above the slates, as a verge does, and hides their cut edge.
-      strip(0, length, [0, -EAVE_BOX - 0.01], [0, 0.02], [1, 0], roofColor);
-      strip(0, length, [-0.03, -EAVE_BOX - 0.01], [-0.03, 0.02], [-1, 0], roofColor);
-      strip(0, length, [-0.03, 0.02], [0, 0.02], [0, 1], roofColor);
-      strip(0, length, [-0.03, -EAVE_BOX - 0.01], [0, -EAVE_BOX - 0.01], [0, -1], roofColor);
-      for (const [at, facing] of [
-        [0, back],
-        [length, along],
-      ] as const)
-        trims.facet(
-          [
-            point(at, -0.03, -EAVE_BOX - 0.01),
-            point(at, 0, -EAVE_BOX - 0.01),
-            point(at, 0, 0.02),
-            point(at, -0.03, 0.02),
-          ],
-          facing,
-          roofColor,
-        );
-      for (const { start, end, depth } of rim.spans)
-        if (depth > 0.03) strip(start, end, [-depth, -0.12], [-0.03, -0.12], [0, -1], SOFFIT_COLOR);
+      verge(trims, rim, sweep, roofColor);
       continue;
     }
     strip(0, length, [-0.005, -EAVE_BOX], [-0.005, -0.01], [1, 0], SOFFIT_COLOR);
     for (const { start, end, depth } of rim.spans)
       if (depth > 0.01)
         strip(start, end, [-depth, -EAVE_BOX], [-0.005, -EAVE_BOX], [0, -1], SOFFIT_COLOR);
-    // The box's end, seen from the gable side.
+    // The box's end, seen from the gable side: slated like the verge it finishes.
     for (const [open, at, inset, facing, span] of [
       [rim.openFrom, 0, 0.01, back, rim.spans[0]],
       [rim.openTo, length, length - 0.01, along, rim.spans.at(-1)],
@@ -155,7 +137,7 @@ export function roofTrims(
           point(inset, -depth, depth * rim.rise - 0.01),
         ],
         facing,
-        SOFFIT_COLOR,
+        roofColor,
       );
       // The box's back, past the wall's corner.
       const [start, end] = at ? [span.wallEnd, inset] : [inset, span.wallStart];
@@ -169,78 +151,51 @@ export function roofTrims(
           SOFFIT_COLOR,
         );
     }
-    const centre = GUTTER_RADIUS + 0.004;
-    const sides = 8;
-    const arc = (radius: number) =>
-      Array.from({ length: sides + 1 }, (_, i): [number, number] => {
-        const angle = (Math.PI * i) / sides;
-        return [centre - radius * Math.cos(angle), -0.035 - radius * Math.sin(angle)];
-      });
-    const outer = arc(GUTTER_RADIUS),
-      inner = arc(GUTTER_RADIUS - 0.006);
-    for (let i = 0; i < sides; i++) {
-      const angle = (Math.PI * (i + 0.5)) / sides;
-      const facing: [number, number] = [-Math.cos(angle), -Math.sin(angle)];
-      strip(0, length, outer[i], outer[i + 1], facing, gutterColor);
-      strip(0, length, inner[i], inner[i + 1], [-facing[0], -facing[1]], gutterColor);
-    }
-    strip(0, length, inner[sides], outer[sides], [0, 1], gutterColor);
+    // A slate roof's gutter: a zinc channel standing on the last slates, over the fascia.
+    const { rise } = rim;
+    const bed = (out: number): [number, number] => [out, 0.012 - out * rise];
+    strip(0, length, [0.002, -0.075], [0.002, -0.02], [1, 0], gutterColor);
+    strip(0, length, [0.002, -0.02], [0.03, 0.075], [1, -0.3], gutterColor);
+    strip(0, length, [0.018, 0.075], [0.03, 0.075], [0, 1], gutterColor);
+    strip(0, length, [0, 0.012], [0.018, 0.075], [-1, 0.3], gutterColor);
+    strip(0, length, bed(-0.14), bed(0), [rise, 1], gutterColor);
     for (const [open, at, facing] of [
-      [rim.openFrom, 0, back],
-      [rim.openTo, length, along],
+      [rim.openFrom, 0.001, back],
+      [rim.openTo, length - 0.001, along],
     ] as const)
       if (open)
         for (const side of [facing, facing.map((v) => -v) as Point3])
           trims.facet(
-            outer.map(([out, up]) => point(at, out, up)),
+            [point(at, 0.002, -0.02), point(at, 0.03, 0.075), point(at, ...bed(-0.1))],
             side,
             gutterColor,
           );
 
     if (length < 1.5) continue;
+    // Nothing may stand out of a flush eave: its water turns the corner onto the gable.
+    const flush = rim.spans.length > 0 && rim.spans.every((span) => span.depth < 0.1);
+    let turned = false;
+    if (flush)
+      for (const [open, end] of [
+        [rim.openFrom, rim.from],
+        [rim.openTo, rim.to],
+      ] as const)
+        if (open && gablePipe(trims, verges, end, ground, gutterColor, downpipeColor)) {
+          pipes.push([end[0], end[2]]);
+          turned = true;
+        }
+    if (turned) continue;
     for (const at of pipePositions(rim, length, pipes, point)) {
       const span = rim.spans.find((s) => at >= s.start && at <= s.end)!;
       const [x, , z] = point(at, 0, 0);
       pipes.push([x, z]);
-      // From the gutter's bottom, back under the soffit, then down along the wall.
-      const wall = PIPE.depth / 2 + 0.02 - span.depth;
-      const top = -0.035 - GUTTER_RADIUS;
-      const path: [number, number][] = [
-        [centre, top],
-        [centre, Math.min(top - 0.03, -EAVE_BOX - 0.02)],
-        [wall, Math.min(top - 0.03, -EAVE_BOX - 0.02) - Math.max(0.05, (centre - wall) * 0.6)],
-        [wall, ground - rim.from[1] + 0.02],
-      ];
-      const w = PIPE.width / 2;
-      const d = PIPE.depth / 2;
-      const offsets = path.map(([, ,], i): [number, number] => {
-        const unit = (p: [number, number], q: [number, number]) => {
-          const size = Math.hypot(q[0] - p[0], q[1] - p[1]);
-          return [-(q[1] - p[1]) / size, (q[0] - p[0]) / size];
-        };
-        const p = unit(path[Math.max(0, i - 1)], path[Math.max(1, i)]);
-        const q = unit(path[Math.min(i, path.length - 2)], path[Math.min(i + 1, path.length - 1)]);
-        const facing = 1 + p[0] * q[0] + p[1] * q[1];
-        return [((p[0] + q[0]) / facing) * d, ((p[1] + q[1]) / facing) * d];
-      });
-      for (let i = 1; i < path.length; i++) {
-        const near = [path[i - 1], path[i]];
-        const off = [offsets[i - 1], offsets[i]];
-        const ring = (k: number, sign: number, side: number) =>
-          point(at + side * w, near[k][0] + sign * off[k][0], near[k][1] + sign * off[k][1]);
-        for (const sign of [-1, 1]) {
-          trims.facet(
-            [ring(0, sign, -1), ring(0, sign, 1), ring(1, sign, 1), ring(1, sign, -1)],
-            [rim.normal[0] * off[0][0] * sign, off[0][1] * sign, rim.normal[1] * off[0][0] * sign],
-            gutterColor,
-          );
-          trims.facet(
-            [ring(0, -1, sign), ring(0, 1, sign), ring(1, 1, sign), ring(1, -1, sign)],
-            sign < 0 ? back : along,
-            gutterColor,
-          );
-        }
-      }
+      trims.box(
+        (a, u, o) => point(at + a, o - span.depth, u - rim.from[1]),
+        [-PIPE.width / 2, PIPE.width / 2],
+        [ground + 0.02, rim.from[1] - EAVE_BOX],
+        [0.01, 0.01 + PIPE.depth],
+        downpipeColor,
+      );
     }
   }
   for (const { kind, from, to, sides } of seams) {
@@ -262,6 +217,94 @@ export function roofTrims(
         );
     }
   }
+}
+
+/** Slates hung on the gable under the covering's edge, each overlapping the next one down. */
+function verge(
+  trims: TrimBuilder,
+  rim: RoofRim,
+  { length, point, strip, along }: ReturnType<typeof edgeSweep>,
+  color: string,
+) {
+  const bottom = -EAVE_BOX;
+  const rises = rim.to[1] >= rim.from[1];
+  const count = Math.max(1, Math.round(length / 0.4));
+  const lap = 0.008;
+  for (let i = 0; i < count; i++) {
+    const [start, end] = [(length * i) / count, (length * (i + 1)) / count];
+    const [o0, o1] = rises ? [lap, 0] : [0, lap];
+    trims.facet(
+      [
+        point(start, o0, bottom),
+        point(end, o1, bottom),
+        point(end, o1, 0.02),
+        point(start, o0, 0.02),
+      ],
+      [rim.normal[0], 0, rim.normal[1]],
+      color,
+    );
+    const at = rises ? start : end;
+    trims.facet(
+      [point(at, 0, bottom), point(at, lap, bottom), point(at, lap, 0.02), point(at, 0, 0.02)],
+      along.map((v) => (rises ? -v : v)) as Point3,
+      color,
+    );
+  }
+  strip(0, length, [-0.03, bottom], [-0.03, 0.02], [-1, 0], color);
+  strip(0, length, [-0.03, 0.02], [0, 0.02], [0, 1], color);
+  strip(0, length, [-0.03, bottom], [0, bottom], [0, -1], color);
+  for (const [at, sign] of [
+    [0, -1],
+    [length, 1],
+  ] as const)
+    trims.facet(
+      [point(at, -0.03, bottom), point(at, 0, bottom), point(at, 0, 0.02), point(at, -0.03, 0.02)],
+      along.map((v) => v * sign) as Point3,
+      color,
+    );
+  for (const { start, end, depth } of rim.spans)
+    if (depth > 0.04) strip(start, end, [-depth, -0.12], [-0.03, -0.12], [0, -1], SOFFIT_COLOR);
+}
+
+/** A flush eave's outlet: a zinc elbow into a hopper head on the gable, then the downpipe. */
+function gablePipe(
+  trims: TrimBuilder,
+  verges: RoofRim[],
+  end: Point3,
+  ground: number,
+  gutterColor: string,
+  downpipeColor: string,
+): boolean {
+  const same = (p: Point3) => Math.hypot(...p.map((v, i) => v - end[i])) < 0.02;
+  const gable = verges.find((rim) => same(rim.from) || same(rim.to));
+  const span = gable && (same(gable.from) ? gable.spans[0] : gable.spans.at(-1));
+  if (!gable || !span?.skin.grounded) return false;
+  const { a, b, openings } = span.skin;
+  const fromA = Math.hypot(a[0] - end[0], a[1] - end[2]) < Math.hypot(b[0] - end[0], b[1] - end[2]);
+  const [corner, far] = fromA ? [a, b] : [b, a];
+  const size = Math.hypot(far[0] - corner[0], far[1] - corner[1]);
+  const taken = openings.map((o) => (fromA ? o.start : size - o.end));
+  if (size < 0.5 || taken.some((start) => start < 0.24)) return false;
+  const [dx, dz] = [(far[0] - corner[0]) / size, (far[1] - corner[1]) / size];
+  const at = (along: number, up: number, out: number): Point3 => [
+    corner[0] + dx * along + gable.normal[0] * out,
+    up,
+    corner[1] + dz * along + gable.normal[1] * out,
+  ];
+  const head = end[1] - 0.42;
+  // The elbow leans: each of its ends keeps a level cut.
+  const lean = (along: number, up: number, out: number) =>
+    at(along + ((end[1] - up) / 0.42) * 0.12, up, out);
+  trims.box(lean, [-0.03, 0.05], [head, end[1]], [0.04, 0.11], gutterColor);
+  trims.box(at, [0.03, 0.23], [head - 0.17, head], [0, 0.16], downpipeColor);
+  trims.box(
+    at,
+    [0.13 - PIPE.width / 2, 0.13 + PIPE.width / 2],
+    [ground + 0.02, head - 0.17],
+    [0.01, 0.01 + PIPE.depth],
+    downpipeColor,
+  );
+  return true;
 }
 
 /** One downpipe per run of gutter, two on a long one, on a wall and clear of its openings. */

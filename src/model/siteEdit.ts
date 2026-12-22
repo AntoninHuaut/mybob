@@ -22,7 +22,7 @@ type FenceInfill = (typeof FENCE_INFILLS)[number];
 
 export const DEFAULT_FACADE_COLOR = '#d6c5a3';
 export const DEFAULT_ROOF_COLOR = '#41484b';
-export const DEFAULT_GUTTER_COLOR = '#a3a7a6';
+export const DEFAULT_GUTTER_COLOR = '#8f999c';
 /** First colour of the options a house starts without. */
 export const DEFAULT_SURROUND_COLOR = '#eae2d0';
 export const DEFAULT_SHUTTER_COLOR = '#f3f2ec';
@@ -118,6 +118,7 @@ export interface PlotChange {
   facadeColor?: string;
   roofColor?: string;
   gutterColor?: string;
+  downpipeColor?: string;
   /** Empty means no surrounds, or no shutters. */
   surroundColor?: string;
   shutterColor?: string;

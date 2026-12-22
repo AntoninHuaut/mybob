@@ -294,6 +294,7 @@ export const SITE_COLORS = [
   'facadeColor',
   'roofColor',
   'gutterColor',
+  'downpipeColor',
   'surroundColor',
   'shutterColor',
 ] as const;
@@ -305,8 +306,10 @@ export const ProjectSiteShapeSchema = v.object({
   declaredArea: v.optional(positive),
   facadeColor: v.optional(color),
   roofColor: v.optional(color),
-  /** Gutters and downpipes, drawn on every roof. */
+  /** Gutters, drawn on every roof. */
   gutterColor: v.optional(color),
+  /** Downpipes; the gutters' colour when absent. */
+  downpipeColor: v.optional(color),
   /** Band around the façade's openings; absent means none. */
   surroundColor: v.optional(color),
   /** Roller shutters, shown raised on windows and sliding windows; absent means none. */

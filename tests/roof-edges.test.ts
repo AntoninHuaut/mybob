@@ -5,7 +5,7 @@ import { Scene } from '@babylonjs/core/scene';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { buildExterior } from '../src/scene/buildExterior';
 import { mergeStillExterior } from '../src/scene/exteriorDetails';
-import { EAVE_OVERHANG, roofEdges, wallSkins } from '../src/scene/roofEdges';
+import { EAVE_BOX, FLUSH_COVER, roofEdges, wallSkins } from '../src/scene/roofEdges';
 import type { HouseProject, Point2, SiteRoof } from '../src/model/types';
 import { validateProject } from '../src/model/validate';
 import { addWallChain, emptyHouse } from '../src/model/wallDraft';
@@ -101,9 +101,9 @@ test('a gabled roof has two eaves, four verges and a ridge, all past the walls',
     ['ridge'],
   );
   for (const eave of rims.filter((rim) => rim.kind === 'eave')) {
-    near(eave.extension, EAVE_OVERHANG);
-    near(eave.from[1], 3 - EAVE_OVERHANG * eave.rise);
-    near(eave.spans[0].depth, EAVE_OVERHANG);
+    near(eave.extension, FLUSH_COVER);
+    near(eave.from[1], 3 - FLUSH_COVER * eave.rise);
+    near(eave.spans[0].depth, FLUSH_COVER);
   }
   // The ridge runs on to the verges.
   const verges = rims.filter((rim) => rim.kind === 'verge').flatMap(({ from, to }) => [from, to]);
@@ -136,12 +136,12 @@ test('an eave stays above the windows under it', () => {
   const project = house(GABLED);
   const wall = project.levels[0].walls[0];
   wall.openings = [
-    { id: 'haute', kind: 'window', offset: 2, width: 1, sill: 1, height: 1.75, exterior: true },
+    { id: 'haute', kind: 'window', offset: 2, width: 1, sill: 1, height: 1.765, exterior: true },
   ];
   const { rims } = edges(project);
   const above = rims.find((rim) => rim.spans.some(({ skin }) => skin.openings.length))!;
-  assert.ok(above.extension < EAVE_OVERHANG);
-  assert.ok(above.from[1] - 0.16 >= 2.75);
+  assert.ok(above.extension < FLUSH_COVER);
+  assert.ok(above.from[1] - EAVE_BOX >= 2.765);
 });
 
 test('two roofs meeting on one line share a valley, and aligned eaves one gutter', () => {
@@ -211,6 +211,33 @@ test('sills are automatic; surrounds and shutters follow their colours', () => {
   project.site!.shutterColor = '#ffffff';
   const shuttered = count();
   assert.ok(sill < surrounded && surrounded < shuttered);
+});
+
+test('the downpipe of a flush eave stands on the gable, not out of the eave wall', () => {
+  const sides = (overhang: number) => {
+    const project = house(GABLED);
+    for (const vertex of project.site!.roofs![0].vertices)
+      if (vertex[1] === 3) vertex[2] += vertex[2] < 3 ? -overhang : overhang;
+    project.site!.downpipeColor = '#ff0000';
+    const { engine, scene, built } = build(project);
+    const trim = built.roofMeshes.find((mesh) => mesh.name === 'roof-trim')!;
+    const position = trim.getVerticesData('position')!;
+    const color = trim.getVerticesData('color')!;
+    const red = Array.from({ length: position.length / 3 }, (_, i) => i).filter(
+      (i) => color[i * 4] > 0.9 && color[i * 4 + 1] < 0.1,
+    );
+    const { outline } = project.levels[0];
+    const [x1, z1] = [0, 1].map((axis) => Math.max(...outline.map((point) => point[axis])));
+    const [x0, z0] = [0, 1].map((axis) => Math.min(...outline.map((point) => point[axis])));
+    const past = (axis: number, low: number, high: number) =>
+      red.some((i) => position[i * 3 + axis] < low - 0.05 || position[i * 3 + axis] > high + 0.05);
+    const result = { gable: past(0, x0, x1), eave: past(2, z0, z1) };
+    scene.dispose();
+    engine.dispose();
+    return result;
+  };
+  assert.deepEqual(sides(0), { gable: true, eave: false });
+  assert.deepEqual(sides(0.3), { gable: false, eave: true });
 });
 
 test('downpipes reach the ground, and merging keeps the silhouette with fewer meshes', () => {

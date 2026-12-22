@@ -9,13 +9,10 @@ import type { Level, Point2, SiteRoof } from '../model/types';
 
 type Point3 = [number, number, number];
 
-/** How far an eave and a gable end stand out from the façade when the plan draws no overhang. */
-export const EAVE_OVERHANG = 0.3;
-export const VERGE_OVERHANG = 0.12;
+/** How far the covering passes the render when the plan draws no overhang: a flush edge. */
+export const FLUSH_COVER = 0.03;
 /** From the covering's edge down to the soffit. */
-export const EAVE_BOX = 0.16;
-/** A plan whose roof already stands out this far keeps its own overhang. */
-const DECLARED_OVERHANG = 0.1;
+export const EAVE_BOX = 0.2;
 const NEAR = 0.01;
 
 /** Outer face of an exterior wall, seen from above, with its openings. */
@@ -316,8 +313,7 @@ export function roofEdges(
       const kind: RoofRim['kind'] = !level ? 'verge' : rise > 0.02 ? 'eave' : 'top';
       const under = skinsUnder(piece.a, piece.b, normal, skins);
       const declared = under.length ? Math.min(...under.map((s) => s.overhang)) : 0;
-      const wanted = kind === 'eave' ? EAVE_OVERHANG : VERGE_OVERHANG;
-      let extension = !under.length || declared >= DECLARED_OVERHANG ? 0 : wanted - declared;
+      let extension = under.length ? FLUSH_COVER - declared : 0;
       if (kind === 'eave')
         for (const { skin } of under)
           for (const { bottom, top } of skin.openings)

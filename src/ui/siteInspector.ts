@@ -110,7 +110,9 @@ export class SiteInspector {
       set('elevation', centimetresValue(target.site.elevation));
       set('facadeColor', target.site.facadeColor ?? DEFAULT_FACADE_COLOR);
       set('roofColor', target.site.roofColor ?? DEFAULT_ROOF_COLOR);
-      set('gutterColor', target.site.gutterColor ?? DEFAULT_GUTTER_COLOR);
+      const gutters = target.site.gutterColor ?? DEFAULT_GUTTER_COLOR;
+      set('gutterColor', gutters);
+      set('downpipeColor', target.site.downpipeColor ?? gutters);
       for (const [name, , initial] of OPTIONAL_COLORS) {
         const color = target.site[name];
         set(name, color ?? initial);
@@ -209,6 +211,7 @@ function html(target: Target) {
       `<label>Façade<input name="facadeColor" type="color" value="${DEFAULT_FACADE_COLOR}"></label>` +
       `<label>Toit<input name="roofColor" type="color" value="${DEFAULT_ROOF_COLOR}"></label>` +
       `<label>Gouttières<input name="gutterColor" type="color" value="${DEFAULT_GUTTER_COLOR}"></label>` +
+      `<label>Descentes d’eau<input name="downpipeColor" type="color" value="${DEFAULT_GUTTER_COLOR}"></label>` +
       OPTIONAL_COLORS.map(
         ([name, label, initial]) =>
           `<label class="plan-inspector-check"><input class="input" type="checkbox" data-optional="${name}"> ${label}</label>` +

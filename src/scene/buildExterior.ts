@@ -1604,6 +1604,7 @@ export function buildExterior(project: HouseProject, level: Level, scene: Scene)
   roofTrims(roofTrim, rims, seams, {
     roofColor: site.roofColor ?? DEFAULT_ROOF_COLOR,
     gutterColor: site.gutterColor ?? DEFAULT_GUTTER_COLOR,
+    downpipeColor: site.downpipeColor ?? site.gutterColor ?? DEFAULT_GUTTER_COLOR,
     ground: site.elevation,
   });
   // The covering runs on past the wall, in its own plane, so the slates line up.

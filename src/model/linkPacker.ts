@@ -48,7 +48,12 @@ export interface UnpackedShare {
 /** Wire version of the `#p3:` share link pack. */
 export const LINK_PACK_VERSION = 2;
 /** Exterior colours added after version 2, in the order they are written. */
-const SITE_DETAIL_COLORS = ['gutterColor', 'surroundColor', 'shutterColor'] as const;
+const SITE_DETAIL_COLORS = [
+  'gutterColor',
+  'downpipeColor',
+  'surroundColor',
+  'shutterColor',
+] as const;
 
 const QUARTER_TURN_CODES = TURN_KINDS.length * TURN_SIDES.length * TURN_AT.length;
 /** 0 for a straight flight, then one code per kind, side and corner position. */
