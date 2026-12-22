@@ -31,6 +31,7 @@ One line per area: **area** — files — role.
 - **Displayed project** — `src/app/projectView.ts` — `loadProject`, level change, room list, card, labels and mini-map
 - **Project list** — `src/app/projectLibrary.ts` — Bundled and imported projects, export, import, link installation, removal, other tabs
 - **Furniture editing** — `src/app/furnitureController.ts` — Selection, preview and snap settings, panels, floating bar, furniture shortcuts; wires a `FurnitureSession` and toasts its refusals
+- **Edit order** — `src/app/editOrder.ts` — Whether the last edit was to the plan or to the furniture, so Ctrl Z takes back that one while an edit bar is open
 - **Furniture session** — `src/furniture/session.ts`, `app/layoutStore.ts` — `FurnitureSession` (pure): items, Sections, Linked Sets and history of one Project, Variant and Level; each command (`commit`, `add`, `link`, `unlink`, `remove`, `duplicate`, `applyDraft`, `undo`, `redo`) saves through a `LayoutStore` port (`ok`, `stale` or `readOnly`) and either changes and notifies or refuses with a French message. `FurnitureSessions` keeps one per level; `variantLayoutStore` is the localStorage adapter
 - **Share link sync** — `src/app/shareLinkSync.ts` — Debounced hash writes, flush on leave, copy, opening a received link
 - **View chrome** — `src/app/viewChrome.ts`, `app/popover.ts`, `ui/sidebarState.ts`, `ui/planStyleState.ts` — `setMode`, `syncViewChrome`, `syncDisplayControls`, companion mode pills (`Ouverte`/`Fermée`, `Technique`/`Couleurs` persisted in `maison-atelier:plan-colors:v1`), floating frosted glass navbar, sidebar card and collapsed pill/rail (`maison-atelier:sidebar:v1`), streamlined right rail, unified display and navigation panel (including **Afficher les FPS** for the bottom-right viewport counter); `app/popover.ts` is the one open/close, keyboard and outside-dismiss system behind the navigation panel and both header menus
@@ -790,6 +791,7 @@ pnpm install --frozen-lockfile
 pnpm test          # every unit test, in four processes (scripts/unit-tests.mjs): Happy DOM and NullEngine
                    # tests/app/: src/app workflows on the whole application (harness.ts), one process per file
 node --import tsx --test --test-isolation=none tests/<area>.test.ts   # a single area file
+node --import tsx --test --test-force-exit tests/app/<area>.test.ts    # a single workflow file
 pnpm run ci        # format, tests, build, public-build check (no e2e)
 ```
 

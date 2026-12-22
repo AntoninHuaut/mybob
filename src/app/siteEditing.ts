@@ -38,6 +38,7 @@ import {
   setPlanCursor,
   syncPlanEditBar,
 } from './planEditBar';
+import { clearSelectedFurniture } from './furnitureController';
 import { applyPlanEdit } from './planHistory';
 import { app } from './state';
 import { ARROWS, screenDirection } from './wallDrawing';
@@ -122,6 +123,13 @@ export function chooseBoundaryType(type: BoundaryType) {
   setSiteTool('boundary');
 }
 
+/** A piece of furniture was selected: keys act on one selection at a time. */
+export function clearSiteSelection() {
+  if (!selection) return;
+  selection = undefined;
+  syncPlanEditBar();
+}
+
 export function wireSiteEditing() {
   inspector = new SiteInspector(el('#site-inspector'), {
     onPlot: (change) => edit((p) => updatePlot(p, change)),
@@ -152,6 +160,7 @@ export function siteHintState(): SiteHintState {
     target: cursor && points.length ? clickTarget(cursor) : undefined,
     selection: selection?.kind,
     typeLabel: typeLabel(),
+    gate: tool === 'boundary' && gateTool(),
     typing: !!typed,
     pending: !!pending,
   };
@@ -208,11 +217,13 @@ function addPoint(at: Point2) {
   if (target) return commit();
   if (points.length && near(at, points.at(-1)!, 1e-9)) return;
   points.push(at);
-  if (tool === 'boundary' && BOUNDARY_TYPES[boundaryType].kind === 'gate' && points.length === 2)
-    commit();
+  if (tool === 'boundary' && gateTool() && points.length === 2) commit();
 }
 
+const gateTool = () => BOUNDARY_TYPES[boundaryType].kind === 'gate';
+
 function commit() {
+  if (points.length < (tool === 'boundary' ? 2 : 3)) return;
   const drawn = points;
   points = [];
   const id = crypto.randomUUID();
@@ -225,19 +236,21 @@ function commit() {
         'Terrain dessiné. Ajoutez surfaces et limites, ou réglez les couleurs de la maison dans le panneau.',
       );
     } else if (tool === 'surface') {
-      if (drawn.length < 3) return;
       edit((p) => addSurface(p, surfaceKind, drawn, id));
       selection = { kind: 'surface', id };
       planNotice(
         `${SURFACE_KINDS[surfaceKind]} : surface ajoutée. Dessinez-en une autre, ou Échap.`,
       );
     } else if (tool === 'boundary') {
-      if (drawn.length < 2) return;
       edit((p) => addBoundary(p, boundaryType, drawn, id));
       selection = { kind: 'boundary', id };
-      planNotice(`${BOUNDARY_TYPES[boundaryType].label} ajouté(e). Tracez-en une autre, ou Échap.`);
+      planNotice(
+        `${BOUNDARY_TYPES[boundaryType].label} : limite ajoutée. Tracez-en une autre, ou Échap.`,
+      );
     }
   } catch (error) {
+    // The drawing stays, to move on from its last point; a gate waits for its second post again.
+    points = tool === 'boundary' && gateTool() ? drawn.slice(0, 1) : drawn;
     planNotice(userMessage(error, 'Tracé impossible ici.'), 'error');
   }
   syncPlanEditBar();
@@ -320,6 +333,7 @@ export function sitePointer(type: PlanPointerKind, at: Point2, event: PointerEve
     return true;
   }
   selection = pickSite(editableProject()?.site, at, tolerance);
+  if (selection) clearSelectedFurniture();
   syncPlanEditBar();
   return !!selection;
 }

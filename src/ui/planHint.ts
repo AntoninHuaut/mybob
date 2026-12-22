@@ -214,6 +214,8 @@ export interface SiteHintState {
   selection?: 'plot' | 'surface' | 'boundary';
   /** The armed surface or limit type, as named in the bar. */
   typeLabel?: string;
+  /** The boundary drawn is a gate, of two posts. */
+  gate?: boolean;
   /** A distance being typed: an arrow places it. */
   typing?: boolean;
   /** A first point moved from a corner by typed distances, not set yet. */
@@ -284,7 +286,7 @@ export function siteHint(state: SiteHintState): PlanHint {
       text:
         state.target === 'end'
           ? 'Cliquez ici pour terminer la limite.'
-          : state.typeLabel === 'Portail'
+          : state.gate
             ? 'Cliquez le second poteau du portail.'
             : 'Cliquez le point suivant, puis à nouveau sur le dernier pour terminer.',
       keys: drawing,

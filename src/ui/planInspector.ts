@@ -537,6 +537,12 @@ export class PlanInspector {
             : { [field.name]: Number(field.value) / 100 },
         );
       } catch (failure) {
+        const { level } = this;
+        if (level)
+          field.value =
+            field.name === 'levelName'
+              ? level.name
+              : centimetresValue(level[field.name as 'ceilingHeight' | 'elevation']);
         error.textContent = userMessage(failure, 'Modification impossible.');
       }
       return;

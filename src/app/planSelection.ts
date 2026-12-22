@@ -59,6 +59,7 @@ import {
   syncPlanEditBar,
 } from './planEditBar';
 import { applyPlanEdit } from './planHistory';
+import { clearSelectedFurniture } from './furnitureController';
 import { flueKey, pickFlueAt, selectFlueFromPlan } from './flueEditing';
 import { planTools } from './planTools';
 import { roofKey } from './roofEditing';
@@ -140,6 +141,13 @@ function stairFootKey(event: KeyboardEvent): boolean {
 /** The armed tool, Porte or Fenêtre, from the type it places. */
 export const placingOpening = () => (placing ? OPENING_CATALOGUE[placing].family : undefined);
 export const placingType = () => placing;
+/** A piece of furniture was selected: keys act on one selection at a time. */
+export function clearPlanSelection() {
+  if (!selection && !levelPanel) return;
+  selection = undefined;
+  levelPanel = false;
+  syncPlanSelection();
+}
 export const selectedKind = () =>
   planSelectionLive() ? (selection?.kind ?? (levelPanel ? 'level' : undefined)) : undefined;
 
@@ -483,6 +491,7 @@ export function selectionPointer(type: PlanPointerKind, at: Point2, event: Point
   }
   if (type === 'down') return startDrag(at, selection, tolerance);
   selection = pickPlan(app.viewer.level, at, tolerance, hatches());
+  if (selection) clearSelectedFurniture();
   if (!selection || selection.kind === 'room') {
     const flue = pickFlueAt(at);
     if (flue) {

@@ -40,7 +40,8 @@ const GLOBALS = [
 
 /**
  * The whole application on Happy DOM and NullEngine, wired in the order of `main.ts`. Its modules
- * hold their state and their document, so each file of `tests/app` runs in its own process.
+ * hold their state and their document, so each file of `tests/app` runs in its own
+ * process, ended by `--test-force-exit`: the page keeps its timers until then.
  */
 export async function bootApp() {
   const { Window } = await import('happy-dom');
@@ -160,12 +161,6 @@ export async function bootApp() {
       });
       target.dispatchEvent(event);
       return event;
-    },
-    async close() {
-      // Lets the debounced link write and its compression finish before the page goes away.
-      await new Promise((resolve) => setTimeout(resolve, 800));
-      app.viewer.dispose();
-      await window.happyDOM.close();
     },
   };
 }

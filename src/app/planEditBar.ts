@@ -85,6 +85,12 @@ export const planTool = (): PlanTool =>
           ? 'stair'
           : (placingOpening() ?? 'select');
 
+/** A Plan or exterior tool other than Sélection is on: the keys are its own. */
+export const drawingToolArmed = () =>
+  !!editableProject() &&
+  !app.viewer.measureMode &&
+  (siteEditOpen() ? siteTool() !== 'select' : open && planTool() !== 'select');
+
 /** One tool at a time takes the Plan clicks; Sélection is the resting one. */
 export function setPlanTool(tool: PlanTool) {
   if (!editableProject()) return;

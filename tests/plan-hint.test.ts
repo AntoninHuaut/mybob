@@ -106,7 +106,8 @@ test('« Modifier l’extérieur » starts from the plot, then guides each drawi
     /fermer le contour de la surface \(Gravier\)/,
   );
   assert.match(
-    siteHint({ tool: 'boundary', plot: true, points: 1, typeLabel: 'Portail' }).text,
+    siteHint({ tool: 'boundary', plot: true, points: 1, typeLabel: 'Portail à lames', gate: true })
+      .text,
     /second poteau/,
   );
   assert.match(

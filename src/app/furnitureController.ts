@@ -37,7 +37,10 @@ import { setMode, setSidebar, syncDisplayControls } from './viewChrome';
 import { loadLevel } from './projectView';
 import { scheduleLinkHashUpdate } from './shareLinkSync';
 import { forgetPlanHistory } from './planHistory';
-import { planSelectionKey } from './planSelection';
+import { drawingToolArmed } from './planEditBar';
+import { clearPlanSelection, planSelectionKey } from './planSelection';
+import { clearSiteSelection } from './siteEditing';
+import { nextStep, recordEdit, recordStep } from './editOrder';
 
 /*
  * The furniture of the displayed level: wires its `FurnitureSession` (items, Sections, history,
@@ -136,6 +139,8 @@ function syncFurnitureTabCount(count: number) {
 }
 
 function syncFurniture() {
+  if (stepping) recordStep('furniture', stepping);
+  else recordEdit('furniture');
   previewFurniture = undefined;
   if (!session.items.some((item) => item.id === selectedFurnitureId))
     selectedFurnitureId = undefined;
@@ -173,13 +178,19 @@ function report(result: Result): boolean {
   return false;
 }
 
-function undoFurniture() {
-  if (session.canUndo) report(session.undo());
-}
+let stepping: 'undo' | 'redo' | undefined;
 
-function redoFurniture() {
-  if (session.canRedo) report(session.redo());
+function stepFurniture(direction: 'undo' | 'redo') {
+  if (!(direction === 'undo' ? session.canUndo : session.canRedo)) return;
+  stepping = direction;
+  try {
+    report(direction === 'undo' ? session.undo() : session.redo());
+  } finally {
+    stepping = undefined;
+  }
 }
+const undoFurniture = () => stepFurniture('undo');
+const redoFurniture = () => stepFurniture('redo');
 
 function commitFurniture(items: FurnitureItem[], sections?: FurnitureSection[]): boolean {
   return report(session.commit(items, sections));
@@ -400,6 +411,10 @@ export function clearSelectedFurniture(): boolean {
 export function selectFurniture(id: string | undefined) {
   if (id && app.viewer.exteriorView) setMode('overview');
   selectedFurnitureId = id;
+  if (id) {
+    clearPlanSelection();
+    clearSiteSelection();
+  }
   furnitureContextItem = id ? currentFurniture().find((item) => item.id === id) : undefined;
   furnitureContextMembers = furnitureContextItem?.groupId
     ? currentFurniture().filter((item) => item.groupId === furnitureContextItem!.groupId)
@@ -678,14 +693,25 @@ function handleFurnitureKey(event: KeyboardEvent) {
       (event.target.closest('input,textarea,select') || event.target.isContentEditable))
   )
     return;
-  // While « Modifier le plan » is open, undo, Delete and Esc act on the plan first.
-  if (planSelectionKey(event)) {
+  const modifier = event.ctrlKey || event.metaKey;
+  const shortcut = event.key.toLowerCase();
+  const direction =
+    modifier && !event.altKey && ['z', 'y'].includes(shortcut)
+      ? shortcut === 'y' || event.shiftKey
+        ? 'redo'
+        : 'undo'
+      : undefined;
+  const furnitureStep =
+    direction &&
+    nextStep(direction) === 'furniture' &&
+    (direction === 'undo' ? session.canUndo : session.canRedo);
+  // While « Modifier le plan » is open, undo, Delete and Esc act on the plan first, unless the
+  // last edit was to the furniture.
+  if (!furnitureStep && planSelectionKey(event)) {
     event.preventDefault();
     event.stopImmediatePropagation();
     return;
   }
-  const modifier = event.ctrlKey || event.metaKey;
-  const shortcut = event.key.toLowerCase();
   if (
     modifier &&
     !event.altKey &&
@@ -712,16 +738,21 @@ function handleFurnitureKey(event: KeyboardEvent) {
       }
     }
   }
-  if (modifier && !event.altKey && ['z', 'y'].includes(shortcut)) {
+  if (direction) {
     event.preventDefault();
     event.stopImmediatePropagation();
-    if (shortcut === 'y' || event.shiftKey) redoFurniture();
-    else undoFurniture();
+    stepFurniture(direction);
     return;
   }
-  if (viewer.mode === 'walk' || viewer.exteriorView) return;
+  if (viewer.mode === 'walk' || viewer.exteriorView || drawingToolArmed()) return;
   const item = currentFurniture().find((candidate) => candidate.id === selectedFurnitureId);
   if (!item) return;
+  if (
+    event.target instanceof HTMLElement &&
+    event.target.closest('button,a,summary,[role=tab],#navigation-panel') &&
+    !event.target.closest('#furniture-context-toolbar,[data-furniture-select]')
+  )
+    return;
   if (event.key === 'Delete' || event.key === 'Backspace') {
     event.preventDefault();
     event.stopImmediatePropagation();
@@ -731,12 +762,6 @@ function handleFurnitureKey(event: KeyboardEvent) {
     } else report(session.remove(item.id));
     return;
   }
-  if (
-    event.target instanceof HTMLElement &&
-    event.target.closest('button,a,summary,[role=tab],#navigation-panel') &&
-    !event.target.closest('#furniture-context-toolbar,[data-furniture-select]')
-  )
-    return;
   if (item.locked) {
     if (!event.repeat && (event.code.startsWith('Arrow') || shortcut === 'r'))
       toast(`« ${item.name} » est verrouillé. Déverrouillez-le pour le déplacer.`);

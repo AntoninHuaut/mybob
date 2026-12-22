@@ -245,6 +245,8 @@ function commit(closed: boolean) {
             : 'Murs ajoutés.',
     );
   } catch (error) {
+    // The chain stays, to correct it from its last corner.
+    points = chain;
     planNotice(userMessage(error, 'Ces murs ne peuvent pas être ajoutés.'), 'error');
   }
   render();
