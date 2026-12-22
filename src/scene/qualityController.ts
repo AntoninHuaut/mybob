@@ -6,7 +6,7 @@ import type { Scene } from '@babylonjs/core/scene';
 import type { Level } from '../model/types';
 import {
   MAX_PIXEL_RATIO,
-  upscaleCap,
+  screenCap,
   ViewResolutions,
   type Quality,
   type QualityStart,
@@ -60,13 +60,7 @@ export class QualityController {
   private readonly renderScheduler = new RenderScheduler();
   private readonly signatureValues = new Float64Array(24);
   private readonly refresh = new RefreshRateEstimator();
-  private readonly resolutions = new ViewResolutions(
-    upscaleCap(
-      typeof window === 'undefined' ? 0 : (window.screen?.width ?? 0),
-      typeof window === 'undefined' ? 0 : (window.screen?.height ?? 0),
-      typeof window === 'undefined' ? 1 : window.devicePixelRatio || 1,
-    ),
-  );
+  private readonly resolutions = new ViewResolutions(screenCap());
   /** Hardware scaling at full resolution: the screen's pixel ratio, capped (`MAX_PIXEL_RATIO`). */
   private readonly baseScaling =
     1 / Math.min(typeof window === 'undefined' ? 1 : window.devicePixelRatio || 1, MAX_PIXEL_RATIO);

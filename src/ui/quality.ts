@@ -2,21 +2,11 @@ import {
   EFFECT_TIERS,
   QUALITIES,
   RENDER_SCALES,
-  upscaleCap,
+  screenCap,
   upscales,
   type Quality,
   type QualityStart,
 } from '../scene/adaptiveResolution';
-
-/** This screen's sharpest render scale (`upscaleCap`), from the browser's screen. */
-export function screenCap(): number {
-  if (typeof window === 'undefined') return 1;
-  return upscaleCap(
-    window.screen?.width ?? 0,
-    window.screen?.height ?? 0,
-    window.devicePixelRatio || 1,
-  );
-}
 
 /** Per browser: the « Qualité » chosen, and where each view stood on this GPU. */
 export const QUALITY_STORAGE = 'maison-atelier:quality:v1';
@@ -36,7 +26,7 @@ const VIEW_LABELS: Record<string, string> = {
   plan: 'Plan',
 };
 
-// Every ladder step on a 2K (125 % cap) or 4K (150 %) screen, or a phone (200 %).
+// Every ladder step on a 2K (125 % cap) or 4K (150 %) screen, or a phone or tablet (200 %).
 const SCALES = [...RENDER_SCALES, ...upscales(1.25), ...upscales(1.5), ...upscales(2)];
 const validScale = (value: unknown): value is number =>
   typeof value === 'number' && SCALES.some((scale) => Math.abs(scale - value) < 1e-6);

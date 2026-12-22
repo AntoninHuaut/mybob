@@ -42,6 +42,11 @@ browser. One pixel per CSS pixel was then the ceiling; phones now climb to 200 %
 (`upscaleCap`) while they hold the refresh rate. A first trial stayed at 67 %: the 60 Hz screen
 read 64 Hz, so 60 fps passed for late (`screenRateHz`). After a short use the same phone stood at 100 % (411 × 773 px) in Vue 3D and Visite, still at 60 fps; why it stopped short of 200 % is not known. It is a high-end phone: slower ones are unmeasured.
 
+Measured 2026-12-22 on an iPad (`?diagnostic`, Chrome, « Haute », 60 Hz screen, ratio 2): 58 to 60 fps
+in every view at 1194 × 702 px (100 %, then the ceiling), CPU median 3 to 7 ms, targets 48 to
+95 MiB, no GPU timer. Touch tablets now climb to 200 % too; the scale this iPad holds there is
+not measured yet.
+
 ## Plan editing responsiveness
 
 Wall and corner drags on the Plan (#359, measured alongside #322): `#plan-selection` carries
