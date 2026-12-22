@@ -28,6 +28,7 @@ import { app, MAX_IMPORTED, STORAGE } from './state';
 import { clearProjectHistories, setLayoutStatus } from './furnitureController';
 import { loadProject } from './projectView';
 import { paintedProject, paintStorageKey } from './roomPaint';
+import { solarStorageKey } from '../ui/solarPanel';
 
 /*
  * The project list: bundled projects, projects imported into this browser (localStorage), and
@@ -377,7 +378,7 @@ function projectStorageKeys(project: HouseProject) {
   return [
     variantsStorageKey(project.id),
     legacyVariantsStorageKey(project.id),
-    `maison-atelier:solar:${project.id}`,
+    solarStorageKey(project.id),
     paintStorageKey(project.id),
   ];
 }
@@ -445,11 +446,13 @@ export async function installProjectDocument(
   const backups = [
     [variantsStorageKey(project.id), localStorage.getItem(variantsStorageKey(project.id))],
     [paintStorageKey(project.id), localStorage.getItem(paintStorageKey(project.id))],
+    [solarStorageKey(project.id), localStorage.getItem(solarStorageKey(project.id))],
   ] as const;
   try {
     localStorage.setItem(variantsStorageKey(project.id), JSON.stringify(nextVariants));
-    // The document carries its rooms' paint: earlier local choices would override it.
+    // The document carries its paint and its sun: earlier local choices would override them.
     localStorage.removeItem(paintStorageKey(project.id));
+    localStorage.removeItem(solarStorageKey(project.id));
     writeProjects(next);
   } catch {
     for (const [key, value] of backups) {

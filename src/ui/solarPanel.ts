@@ -11,7 +11,7 @@ interface SolarCallbacks {
   onApply(settings: SolarSettings | undefined, instant: Date): void;
   onDialogState(open: boolean): void;
 }
-const key = (id: string) => `maison-atelier:solar:${id}`;
+export const solarStorageKey = (id: string) => `maison-atelier:solar:${id}`;
 
 /** Location stays local; only an explicitly submitted town search reaches Open-Meteo. */
 export class SolarPanel {
@@ -111,7 +111,8 @@ export class SolarPanel {
   }
   private commit(settings: SolarSettings, instant: Date) {
     const next = { ...settings, instant: instant.toISOString() };
-    if (!this.readOnly) localStorage.setItem(key(this.project!.id), JSON.stringify(next));
+    if (!this.readOnly)
+      localStorage.setItem(solarStorageKey(this.project!.id), JSON.stringify(next));
     this.value = next;
     this.instant = instant;
     this.callbacks.onApply(this.settings, instant);
@@ -124,7 +125,7 @@ export class SolarPanel {
   settingsFor(project: HouseProject): SolarSettings | undefined {
     let value: SolarSettings | undefined = project.solar;
     try {
-      const saved = localStorage.getItem(key(project.id));
+      const saved = localStorage.getItem(solarStorageKey(project.id));
       if (saved) {
         const parsed: unknown = JSON.parse(saved);
         value = parsed === null ? undefined : validateSolarSettings(parsed);
@@ -245,7 +246,7 @@ export class SolarPanel {
   private reset() {
     try {
       // A null preference explicitly overrides a solar setting carried in an imported file.
-      if (!this.readOnly) localStorage.setItem(key(this.project!.id), 'null');
+      if (!this.readOnly) localStorage.setItem(solarStorageKey(this.project!.id), 'null');
       this.value = undefined;
       this.callbacks.onApply(undefined, this.instant);
       this.timeline?.update(undefined, this.instant);

@@ -160,6 +160,12 @@ public/projects/*.json
 Storage keys, all prefixed `maison-atelier:` — `projects:v1` (imported projects),
 `variants:v2:<project>` (reads `v1` once as a fallback), `navigation:v1`, `onboarding`, `browser-advice:v1`, `solar:<project>`,
 `paint:<project>`, `last-project`. Changing a key breaks local data: only do it with a migration.
+Installing a document (import, received link) replaces every one of its project's keys and drops
+its histories. A stored variant book may name a level the plan lost: it is read without that
+level, while an import that does so is refused.
+
+A plan snapshot carries neither furniture nor local paint. `app/planHistory.ts` keeps what a step
+dropped with a level, room or wall, and gives it back when undo or redo returns to that plan.
 
 `src/projectStorage.ts` owns the reading of `projects:v1`:
 
@@ -782,6 +788,7 @@ for what a schema cannot say (with an error message in French, it is shown to th
 ```sh
 pnpm install --frozen-lockfile
 pnpm test          # every unit test, in four processes (scripts/unit-tests.mjs): Happy DOM and NullEngine
+                   # tests/app/: src/app workflows on the whole application (harness.ts), one process per file
 node --import tsx --test --test-isolation=none tests/<area>.test.ts   # a single area file
 pnpm run ci        # format, tests, build, public-build check (no e2e)
 ```

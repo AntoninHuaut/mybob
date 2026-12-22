@@ -3,7 +3,9 @@ import {
   validateSectionList,
   type FurnitureItem,
   type FurnitureSection,
+  type TransferSave,
 } from './model';
+import { removeFurnitureItem } from './groups';
 import { upgradeVariantBookV1 } from './upgradeV1';
 
 export interface LayoutVariant {
@@ -17,6 +19,11 @@ export interface VariantBook {
   activeId: string;
   variants: LayoutVariant[];
 }
+/** What each variant held on levels removed from the plan, by variant then level. */
+export type RemovedLevels = Record<
+  string,
+  Record<string, { items: FurnitureItem[]; sections?: FurnitureSection[] }>
+>;
 interface Entry {
   book: VariantBook;
   dirty: boolean;
@@ -34,6 +41,27 @@ function variantName(value: unknown): string {
   if (typeof value !== 'string' || !value.trim() || value.trim().length > 60)
     throw new Error('Donnez à la variante un nom de 1 à 60 caractères.');
   return value.trim();
+}
+
+/** A book as this browser stored it, without the levels its project no longer has. */
+function withoutUnknownLevels(input: unknown, levelIds: string[]): unknown {
+  if (!record(input) || !Array.isArray(input.variants)) return input;
+  const known = (levels: unknown) =>
+    record(levels)
+      ? Object.fromEntries(Object.entries(levels).filter(([id]) => levelIds.includes(id)))
+      : levels;
+  return {
+    ...input,
+    variants: input.variants.map((variant: unknown) =>
+      record(variant)
+        ? {
+            ...variant,
+            levels: known(variant.levels),
+            ...(variant.sections === undefined ? {} : { sections: known(variant.sections) }),
+          }
+        : variant,
+    ),
+  };
 }
 
 export function validateVariantBook(rawInput: unknown, levelIds: string[]): VariantBook {
@@ -142,7 +170,7 @@ export class VariantSession {
     const stored = text ?? localStorage.getItem(legacyVariantsStorageKey(projectId));
     const bundled = this.defaults.get(projectId);
     const book: VariantBook = stored
-      ? validateVariantBook(JSON.parse(stored), levelIds)
+      ? validateVariantBook(withoutUnknownLevels(JSON.parse(stored), levelIds), levelIds)
       : bundled
         ? validateVariantBook(structuredClone(bundled), levelIds)
         : emptyVariantBook(levelIds);
@@ -208,7 +236,14 @@ export class VariantSession {
     }
     entry.dirty = false;
   }
-  save(projectId: string, levelId: string, items: FurnitureItem[], sections?: FurnitureSection[]) {
+  /** Saves a level of the active variant and, for a move between levels, both of them at once. */
+  save(
+    projectId: string,
+    levelId: string,
+    items: FurnitureItem[],
+    sections?: FurnitureSection[],
+    transfer?: TransferSave,
+  ) {
     const levelIds = this.levels.get(projectId);
     if (!levelIds?.includes(levelId)) throw new Error('Niveau de variante inconnu.');
     const book = this.ensure(projectId).book;
@@ -217,7 +252,9 @@ export class VariantSession {
       active.sections && Object.hasOwn(active.sections, levelId) ? active.sections[levelId] : [];
     const nextSections = sections !== undefined ? validateSectionList(sections) : currentSections;
     const nextItems = validateFurnitureList(items, nextSections);
+    const other = transfer && this.transferred(active, levelIds, levelId, transfer);
     active.levels[levelId] = nextItems;
+    if (other) active.levels[other.levelId] = other.items;
     if (nextSections.length) {
       active.sections ??= {};
       active.sections[levelId] = nextSections;
@@ -225,15 +262,75 @@ export class VariantSession {
       delete active.sections[levelId];
       if (!Object.keys(active.sections).length) delete active.sections;
     }
-    for (const variant of book.variants) {
-      for (const id of Object.keys(variant.levels))
-        if (!levelIds.includes(id)) delete variant.levels[id];
-      if (variant.sections) {
-        for (const id of Object.keys(variant.sections))
-          if (!levelIds.includes(id)) delete variant.sections[id];
-        if (!Object.keys(variant.sections).length) delete variant.sections;
-      }
+    this.persist(projectId);
+  }
+  /** The other level of a move: the pieces join it, or leave the level they are on when undone. */
+  private transferred(
+    active: LayoutVariant,
+    levelIds: string[],
+    sourceId: string,
+    { levelId, items, undone }: TransferSave,
+  ): { levelId: string; items: FurnitureItem[] } | undefined {
+    const moved = new Set(items.map((item) => item.id));
+    const on = (id: string) => active.levels[id] ?? [];
+    if (undone) {
+      // They may have been moved on to a third level since.
+      const at = [levelId, ...levelIds].find(
+        (id) => id !== sourceId && on(id).some((item) => moved.has(item.id)),
+      );
+      return at === undefined
+        ? undefined
+        : { levelId: at, items: [...moved].reduce(removeFurnitureItem, on(at)) };
     }
+    if (!levelIds.includes(levelId)) throw new Error('Niveau de variante inconnu.');
+    const sections = active.sections?.[levelId] ?? [];
+    const known = new Set(sections.map((section) => section.id));
+    const arriving = items.map((item) => {
+      if (item.sectionId === undefined || known.has(item.sectionId)) return item;
+      const { sectionId: _, ...rest } = item;
+      return rest as FurnitureItem;
+    });
+    return {
+      levelId,
+      items: validateFurnitureList(
+        [...on(levelId).filter((item) => !moved.has(item.id)), ...arriving],
+        sections,
+      ),
+    };
+  }
+  /** The layouts of `levelIds` in every variant, to give back if their removal is undone. */
+  captureLevels(projectId: string, levelIds: string[]): RemovedLevels {
+    return Object.fromEntries(
+      this.ensure(projectId).book.variants.map((variant) => [
+        variant.id,
+        Object.fromEntries(
+          levelIds.map((id) => [
+            id,
+            structuredClone({ items: variant.levels[id] ?? [], sections: variant.sections?.[id] }),
+          ]),
+        ),
+      ]),
+    );
+  }
+  /** Takes the layouts of levels the plan no longer has out of every variant. */
+  removeLevels(projectId: string, levelIds: string[]) {
+    for (const variant of this.ensure(projectId).book.variants) {
+      for (const id of levelIds) {
+        delete variant.levels[id];
+        delete variant.sections?.[id];
+      }
+      if (variant.sections && !Object.keys(variant.sections).length) delete variant.sections;
+    }
+    this.persist(projectId);
+  }
+  /** Puts back what `captureLevels` kept, in the variants that still exist. */
+  restoreLevels(projectId: string, removed: RemovedLevels) {
+    for (const variant of this.ensure(projectId).book.variants)
+      for (const [id, layout] of Object.entries(removed[variant.id] ?? {})) {
+        variant.levels[id] = structuredClone(layout.items);
+        if (layout.sections)
+          variant.sections = { ...variant.sections, [id]: structuredClone(layout.sections) };
+      }
     this.persist(projectId);
   }
   select(projectId: string, id: string) {

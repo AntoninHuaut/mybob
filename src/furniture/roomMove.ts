@@ -1,5 +1,6 @@
 import type { Level, Point2, Room, Wall } from '../model/types';
 import { bounds, pointInPolygon } from '../model/geometry';
+import { userMessage } from '../errorMessage';
 import {
   footprint,
   footprintParts,
@@ -57,6 +58,8 @@ export function moveFurnitureBetweenLevels(
       member.position[1] + anchor.position[1] - item.position[1],
     ],
   });
+  if (targetItems.some((candidate) => memberIds.has(candidate.id)))
+    return { ok: false, reason: 'Ce meuble existe déjà sur ce niveau.' };
   const setFits = (anchor: FurnitureItem) =>
     members.every(
       (member) => !getBuildingPlacementIssues(shifted(anchor, member), targetLevel).length,
@@ -71,11 +74,15 @@ export function moveFurnitureBetweenLevels(
     };
   const moved = members.map((member) => remapSection(shifted(placed, member)));
   const remaining = sourceItems.filter((candidate) => !memberIds.has(candidate.id));
-  return {
-    ok: true,
-    sourceItems: validateFurnitureList(remaining, sourceSections),
-    targetItems: validateFurnitureList([...targetItems, ...moved], targetSections),
-  };
+  try {
+    return {
+      ok: true,
+      sourceItems: validateFurnitureList(remaining, sourceSections),
+      targetItems: validateFurnitureList([...targetItems, ...moved], targetSections),
+    };
+  } catch (error) {
+    return { ok: false, reason: userMessage(error, 'Déplacement impossible.') };
+  }
 }
 
 const cm = (metres: number) => Math.max(1, Math.ceil(metres * 100));
