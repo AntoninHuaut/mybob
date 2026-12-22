@@ -9,11 +9,7 @@ import type { Level } from '../model/types';
 import { bounds } from '../model/geometry';
 import { FIXTURE_LIGHT_INTENSITY, FIXTURE_LIGHT_RANGE } from './buildHouse';
 import { refreshFixtureLights, syncFixturePads } from './fixtureLights';
-import {
-  INTERIOR_FIXTURE_INTENSITY,
-  INTERIOR_FIXTURE_RANGE,
-  INTERIOR_GROUND_COLOR,
-} from './interiorAmbience';
+import { INTERIOR_FIXTURE_INTENSITY, INTERIOR_FIXTURE_RANGE } from './interiorAmbience';
 import { twilight, type SolarPosition } from './solar';
 import { SHADOW_TIER } from './adaptiveResolution';
 import { activeRenderProfile } from './architecturalMode';
@@ -21,7 +17,7 @@ import { activeRenderProfile } from './architecturalMode';
 export type LightingMode = 'overview' | 'plan' | 'walk';
 
 /**
- * The scene's sky fill and sun for one loaded scene: neutral in the plan, darker bounce in
+ * The scene's sky fill and sun for one loaded scene: neutral in the plan, its own bounce in
  * the visit, driven by the solar preview when one is set. The colours the lights had when
  * this was made are the preset every mode and a cleared solar preview restore.
  */
@@ -44,7 +40,13 @@ export class SceneLighting {
     };
   }
 
-  apply(mode: LightingMode, level: Level, solar?: SolarPosition, architectural = false) {
+  apply(
+    mode: LightingMode,
+    level: Level,
+    solar?: SolarPosition,
+    architectural = false,
+    immersive = false,
+  ) {
     const { hemispheric, sun } = this;
     if (mode === 'plan') {
       this.diffuseBeforePlan ??= hemispheric.diffuse.clone();
@@ -58,10 +60,12 @@ export class SceneLighting {
       hemispheric.diffuse = this.diffuseBeforePlan;
       this.diffuseBeforePlan = undefined;
     }
-    // Always the preset bounce, never the live one, which the visit darkens.
+    // Always the preset bounce, never the live one, which the visit replaces.
     const interior = mode === 'walk';
-    const profile = activeRenderProfile(architectural, mode, false);
-    hemispheric.groundColor = (interior ? INTERIOR_GROUND_COLOR : this.baseGround).clone();
+    const profile = activeRenderProfile(architectural, mode, immersive);
+    hemispheric.groundColor = interior
+      ? Color3.FromHexString(profile.walkGroundColor)
+      : this.baseGround.clone();
     hemispheric.intensity = interior
       ? profile.walkHemisphericIntensity
       : profile.overviewHemisphericIntensity;

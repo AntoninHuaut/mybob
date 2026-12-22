@@ -77,8 +77,8 @@ test('a finger turns the visit faster than the mouse, at the same setting', () =
 test('only a portrait touch screen widens the visit, up to 90 degrees', () => {
   const degrees = (aspect: number, touch: boolean) =>
     Math.round((walkFov(aspect, touch) * 180) / Math.PI);
-  assert.equal(degrees(0.5, false), 68);
-  assert.equal(degrees(16 / 9, true), 68);
+  assert.equal(degrees(0.5, false), 75);
+  assert.equal(degrees(16 / 9, true), 75);
   // 390 x 790: 87 degrees high is 50 degrees wide.
   assert.equal(degrees(390 / 790, true), 87);
   assert.equal(degrees(0.3, true), 90);

@@ -1754,6 +1754,7 @@ export class HouseViewer {
       this.level,
       this.solarPosition,
       isArchitecturalActive(this.currentArchitecturalMode, this.mode, this.immersiveActive),
+      this.immersiveActive,
     );
     this.viewEffects ??= new ViewEffects(this.scene, undefined, undefined, () =>
       this.requestRender(),

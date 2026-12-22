@@ -57,9 +57,6 @@ export const INTERIOR_ENVIRONMENT_INTENSITY = 0.84;
 export const INTERIOR_FIXTURE_INTENSITY = 0.58;
 export const INTERIOR_FIXTURE_RANGE = 8.5;
 
-/** Darker ground bounce in visit, so the hemispheric light reads top-to-bottom. */
-export const INTERIOR_GROUND_COLOR = Color3.FromHexString('#aca9a0');
-
 /** Share of the orbit bloom added over the image. */
 export const ORBIT_BLOOM_WEIGHT = 0.2;
 

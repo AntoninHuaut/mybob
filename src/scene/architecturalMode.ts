@@ -9,6 +9,8 @@ export interface RenderProfile {
   readonly walkSunIntensity: number;
   readonly overviewHemisphericIntensity: number;
   readonly walkHemisphericIntensity: number;
+  /** Light the visit's floor sends back up, mostly read on the ceiling. */
+  readonly walkGroundColor: string;
   readonly shadowDarkness: number;
 }
 
@@ -20,7 +22,16 @@ export const STANDARD_RENDER_PROFILE: RenderProfile = {
   walkSunIntensity: 1.5,
   overviewHemisphericIntensity: 0.58,
   walkHemisphericIntensity: 0.55,
+  walkGroundColor: '#aca9a0',
   shadowDarkness: 0.2,
+};
+
+/** The visit on screen: paler walls and softer corners, so rooms read less cramped. */
+export const WALK_RENDER_PROFILE: RenderProfile = {
+  ...STANDARD_RENDER_PROFILE,
+  exposure: 1.275,
+  occlusionStrength: 0.475,
+  walkGroundColor: '#c4c1b9',
 };
 
 /**
@@ -35,6 +46,7 @@ export const ARCHITECTURAL_RENDER_PROFILE: RenderProfile = {
   walkSunIntensity: 1.9,
   overviewHemisphericIntensity: 0.46,
   walkHemisphericIntensity: 0.45,
+  walkGroundColor: '#aca9a0',
   shadowDarkness: 0.12,
 };
 
@@ -52,7 +64,6 @@ export function activeRenderProfile(
   mode: LightingMode,
   immersive: boolean,
 ): RenderProfile {
-  return isArchitecturalActive(enabled, mode, immersive)
-    ? ARCHITECTURAL_RENDER_PROFILE
-    : STANDARD_RENDER_PROFILE;
+  if (isArchitecturalActive(enabled, mode, immersive)) return ARCHITECTURAL_RENDER_PROFILE;
+  return mode === 'walk' && !immersive ? WALK_RENDER_PROFILE : STANDARD_RENDER_PROFILE;
 }
