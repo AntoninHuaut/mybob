@@ -45,7 +45,13 @@ export type FurnitureKind =
   | 'vanity'
   | 'wood-stove'
   | 'pellet-stove'
-  | 'fireplace';
+  | 'fireplace'
+  | 'washing-machine'
+  | 'dryer'
+  | 'heat-pump'
+  | 'heat-pump-outdoor'
+  | 'water-softener'
+  | 'electrical-panel';
 export interface SofaConfiguration {
   shape: 'corner' | 'chaise';
   /** Side viewed from the front: left is local negative X. */
@@ -300,6 +306,17 @@ export const FURNITURE_CATEGORIES: { title: string; kinds: FurnitureKind[] }[] =
   { title: 'Bureau', kinds: ['desk'] },
   { title: 'Salle de bain', kinds: ['toilet', 'shower', 'bathtub', 'vanity'] },
   { title: 'Chauffage', kinds: ['wood-stove', 'pellet-stove', 'fireplace'] },
+  {
+    title: 'Équipements',
+    kinds: [
+      'washing-machine',
+      'dryer',
+      'heat-pump',
+      'heat-pump-outdoor',
+      'water-softener',
+      'electrical-panel',
+    ],
+  },
   { title: 'Autre', kinds: ['custom'] },
 ];
 
@@ -482,13 +499,13 @@ export function createFurniture(input: FurnitureInput = {}): FurnitureItem {
     globalThis.crypto?.randomUUID?.() ??
     `meuble-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
   const item = {
+    color: '#a5a18a',
     ...preset,
     id,
     kind,
     position: [0, 0],
     rotation: 0,
     locked: false,
-    color: '#a5a18a',
     ...supplied,
   } as FurnitureItem;
   CATEGORY_MODELS[kind]?.complete?.(item, input);

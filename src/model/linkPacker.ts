@@ -101,6 +101,12 @@ const FURNITURE_KIND_ORDER: FurnitureKind[] = [
   'wood-stove',
   'pellet-stove',
   'fireplace',
+  'washing-machine',
+  'dryer',
+  'heat-pump',
+  'heat-pump-outdoor',
+  'water-softener',
+  'electrical-panel',
 ];
 
 const enumInt = <T extends string>(list: readonly T[], value: T): number => {

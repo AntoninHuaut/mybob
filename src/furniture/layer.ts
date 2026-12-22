@@ -47,6 +47,7 @@ import { planSymbolLines, planSymbolRects } from './planSymbols';
 import { circulationBands, CIRCULATION_TIGHT } from './circulation';
 import { constrainGroupDrag, groupMembers } from './groups';
 import { PIECE_BUILDERS } from './categories/geometry';
+import type { PieceContext, PieceRoles } from './categories/geometryContext';
 import { dropFurnitureInRoom } from './roomMove';
 import { layoutLabels, type LabelRect } from '../ui/labelLayout';
 import type { FurnitureViewState } from './viewState';
@@ -503,7 +504,7 @@ export class FurnitureLayer {
         texture.uScale = texture.vScale = scale;
         return texture;
       });
-    if (name === 'fabric') {
+    if (name === 'fabric' || name === 'upholstery') {
       const maps = fabricMapData();
       mat.albedoTexture = upload('fabric:albedo', maps.albedo, 1, 1 / FABRIC_TILE);
       mat.albedoColor.scaleInPlace(maps.albedo.gain ?? 1);
@@ -522,13 +523,23 @@ export class FurnitureLayer {
         surface === 'wood' ? 0.35 : 0.3,
       );
     }
-    mat.metallic = name === 'handles' ? 0.9 : 0;
+    mat.metallic = name === 'chrome' ? 1 : name === 'handles' ? 0.9 : 0;
     mat.roughness =
       (
-        { finish: 0.6, fabric: 0.95, feet: 0.55, linen: 0.9, handles: 0.35 } as Record<
-          string,
-          number
-        >
+        {
+          finish: 0.6,
+          fabric: 0.95,
+          upholstery: 0.95,
+          feet: 0.55,
+          linen: 0.9,
+          handles: 0.35,
+          ceramic: 0.12,
+          chrome: 0.16,
+          vitro: 0.14,
+          hose: 0.3,
+          screen: 0.2,
+          casing: 0.5,
+        } as Record<string, number>
       )[name] ?? 0.35;
     if (surface) mat.roughness = { wood: 0.72, stone: 0.78, gloss: 0.12 }[surface];
     if (surface === 'gloss') mat.clearCoat.isEnabled = true;
@@ -547,9 +558,18 @@ export class FurnitureLayer {
     const baseColor = Color3.FromHexString(
       /^#[\da-f]{6}$/i.test(item.color) ? item.color : '#c4b39f',
     );
-    const roles = {
+    const roles: PieceRoles = {
       get main() {
         return material('finish', baseColor, item.surface);
+      },
+      get cloth() {
+        return item.surface ? this.main : material('upholstery', baseColor);
+      },
+      get ceramic() {
+        return item.surface ? this.main : material('ceramic', baseColor);
+      },
+      get chrome() {
+        return material('chrome', new Color3(0.86, 0.87, 0.88));
       },
       get soft() {
         return material('fabric', baseColor.scale(1.13));
@@ -569,6 +589,22 @@ export class FurnitureLayer {
       h = item.height;
     let part = 0;
     const mapOrigin = surfaceMapOrigin(item.id);
+    const place = (
+      mesh: Mesh,
+      x: number,
+      y: number,
+      z: number,
+      mat: PBRMaterial,
+      parent: TransformNode,
+    ) => {
+      mesh.parent = parent;
+      mesh.position.set(x, y, z);
+      mesh.material = mat;
+      mesh.checkCollisions = true;
+      mesh.receiveShadows = true;
+      mesh.metadata = { kind: 'furniture', id: item.id };
+      return mesh;
+    };
     const box = (
       width: number,
       height: number,
@@ -590,13 +626,19 @@ export class FurnitureLayer {
         // Parts continue one sheet across the piece, as cut from a single board.
         [mapOrigin[0] + x, mapOrigin[1] + y, mapOrigin[2] + z],
       );
-      mesh.parent = parent;
-      mesh.position.set(x, y, z);
-      mesh.material = mat;
-      mesh.checkCollisions = true;
-      mesh.receiveShadows = true;
-      mesh.metadata = { kind: 'furniture', id: item.id };
-      return mesh;
+      return place(mesh, x, y, z, mat, parent);
+    };
+    const shape: PieceContext['shape'] = (
+      data,
+      mat = roles.main,
+      x = 0,
+      y = 0,
+      z = 0,
+      parent = root,
+    ) => {
+      const mesh = new Mesh(`furniture:${item.id}:part:${part++}`, this.scene);
+      data.applyToMesh(mesh);
+      return place(mesh, x, y, z, mat, parent);
     };
     const legs = (top: number, thickness = Math.min(w, d) * 0.08) => {
       for (const x of [-1, 1])
@@ -624,13 +666,7 @@ export class FurnitureLayer {
         { diameter, height },
         this.scene,
       );
-      mesh.parent = root;
-      mesh.position.set(x, y, z);
-      mesh.material = mat;
-      mesh.checkCollisions = true;
-      mesh.receiveShadows = true;
-      mesh.metadata = { kind: 'furniture', id: item.id };
-      return mesh;
+      return place(mesh, x, y, z, mat, root);
     };
     PIECE_BUILDERS[item.kind]({
       item,
@@ -642,6 +678,7 @@ export class FurnitureLayer {
       roles,
       material,
       box,
+      shape,
       cylinder,
       tiles,
       legs,

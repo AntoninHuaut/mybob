@@ -12,6 +12,8 @@ export interface FurniturePreset {
   depth: number;
   height: number;
   elevation?: number;
+  /** Colour of a new piece, when the neutral default would look wrong. */
+  color?: string;
   /** Parameters of a new piece of this category, when it has defaults. */
   params?: FurnitureParams;
   /** Extra actions offered on a selected piece of this category. */

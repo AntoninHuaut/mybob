@@ -14,7 +14,11 @@ export interface ShowerColumnLayout {
   headCenterY: number;
 }
 
-/** Defaults of a shower whose column settings are not stated: today's fixed column, a square head of 22 % of the width at 92 % of the height. */
+/** Wall to bar and wall to head, as on common wall-mounted systems, in metres. */
+export const SHOWER_BAR = 0.063;
+const SHOWER_ARM = 0.465;
+
+/** Defaults of a shower whose column settings are not stated: a plain column with a square head of 22 % of the width at 92 % of the height. */
 export const defaultShowerColumn = (width: number, height: number): ShowerColumn => ({
   headShape: 'square',
   headSize: Math.round(width * 220) / 1000,
@@ -37,11 +41,12 @@ export function showerColumnLayout(item: FurnitureItem): ShowerColumnLayout | un
     0.05,
     Math.min(column.headSize, w - 0.3, d - 0.3, w / 2 - 0.02, d / 2 - 0.02),
   );
-  // The head hangs on the column's arm, 15 cm from its wall, or flush on a small tray.
-  const inset = Math.max(0.15, headSize / 2 + 0.02);
+  // The arm carries the head well into the shower, as far as the tray leaves room for it.
+  const room = (sideX === 0 ? d : w) - headSize / 2 - 0.02;
+  const inset = Math.max(headSize / 2 + 0.02, Math.min(SHOWER_ARM, room));
   return {
-    barX: sideX * (w / 2 - 0.05),
-    barZ: sideX === 0 ? -d / 2 + 0.05 : 0,
+    barX: sideX * (w / 2 - SHOWER_BAR),
+    barZ: sideX === 0 ? -d / 2 + SHOWER_BAR : 0,
     headX: sideX === 0 ? 0 : sideX * (w / 2 - inset),
     headZ: sideX === 0 ? -d / 2 + inset : 0,
     headSize,
