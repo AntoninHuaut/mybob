@@ -13,7 +13,8 @@ import { headroomStep, stairStep, VISITOR_RADIUS } from '../model/visitor';
 export const EYE_HEIGHT = 1.65;
 export { VISITOR_RADIUS };
 export const ELLIPSOID_HALF_HEIGHT = 0.8;
-export const DEFAULT_WALK_SPEED = 2.8;
+/** An indoor walking pace, in m/s: crossed faster, rooms read smaller than they are. */
+export const DEFAULT_WALK_SPEED = 1.4;
 
 /** One frame of travel in metres, independent of display refresh rate or diagonal input; a half-tilted stick walks at half speed. */
 export function walkDisplacement(
