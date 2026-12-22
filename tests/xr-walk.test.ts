@@ -224,6 +224,9 @@ function headsetWalk(
   const camera = new WebXRCamera('xr', scene, manager);
   const stairActions: { id: string; direction: 'up' | 'down' }[] = [];
   const doorActions: string[] = [];
+  const stairUnder: {
+    at?: (point: [number, number]) => { id: string; direction: 'up' | 'down' } | undefined;
+  } = {};
   const helper = {
     camera,
     sessionManager: manager,
@@ -236,6 +239,7 @@ function headsetWalk(
       start,
       eyeHeight: 1.65,
       isDestination: () => true,
+      stairAt: (point) => stairUnder.at?.(point),
       toggleDoor: (id) => {
         doorActions.push(id);
       },
@@ -259,6 +263,34 @@ function headsetWalk(
     manager,
     stairActions,
     doorActions,
+    stairUnder,
+    /** Lifts the veil and hands over one controller; each call of `step` is one 90 Hz frame. */
+    drive() {
+      const internals = walk as unknown as { veil?: { dispose(): void } };
+      internals.veil?.dispose();
+      internals.veil = undefined;
+      const face = { pressed: false, value: 0, touched: false };
+      const idle = { pressed: false, value: 0, touched: false };
+      const axes = [0, 0, 0, 0];
+      const orientation = { x: 0, y: 0, z: 0, w: 1 };
+      manager.session = {
+        inputSources: [
+          {
+            targetRayMode: 'tracked-pointer',
+            handedness: 'right',
+            targetRaySpace: {},
+            gamepad: { axes, buttons: [idle, idle, idle, idle, face, idle] },
+          },
+        ],
+      } as unknown as XRSession;
+      manager.currentFrame = {
+        getPose: () => ({ transform: { position: { x: 0, y: 1.2, z: 0 }, orientation } }),
+      } as unknown as XRFrame;
+      const step = (frames = 1) => {
+        for (let i = 0; i < frames; i++) walk.step(1 / 90);
+      };
+      return { axes, face, orientation, step };
+    },
     dispose() {
       walk.dispose();
       scene.dispose();
@@ -392,25 +424,25 @@ test('a turn happens on the spot, even with the head off the rig centre', () => 
 });
 
 test('the headset visitor collides with walls but not with a step', () => {
-  const session = headsetWalk({ point: [0, 0], yaw: 0 });
+  const session = headsetWalk({ point: [3, 6], yaw: 0 });
   const { scene, walk } = session;
   const wall = MeshBuilder.CreateBox('wall', { width: 4, height: 2.5, depth: 0.2 }, scene);
-  wall.position.set(0, 1.25, -2);
+  wall.position.set(3, 1.25, 4);
   wall.checkCollisions = true;
   const step = MeshBuilder.CreateBox('step', { width: 4, height: 0.18, depth: 0.5 }, scene);
-  step.position.set(0, 0.09, 2);
+  step.position.set(3, 0.09, 8);
   step.checkCollisions = true;
   // No frame is rendered here: place the colliders before the visitor meets them.
   wall.computeWorldMatrix(true);
   step.computeWorldMatrix(true);
   for (let i = 0; i < 80; i++) walk.walk(new Vector3(0, 0, -0.05));
   let z = walk.position[1];
-  assert.ok(z > -1.9 + 0.1, `stopped at z=${z}`);
-  assert.ok(z < -1.5, `walked up to the wall, z=${z}`);
-  walk.rig.position.set(0, 0, 0);
+  assert.ok(z > 4.1 + 0.1, `stopped at z=${z}`);
+  assert.ok(z < 4.5, `walked up to the wall, z=${z}`);
+  walk.rig.position.set(3, 0, 6);
   for (let i = 0; i < 80; i++) walk.walk(new Vector3(0, 0, 0.05));
   z = walk.position[1];
-  assert.ok(z > 2.5, `crossed the step, z=${z}`);
+  assert.ok(z > 8.5, `crossed the step, z=${z}`);
   session.dispose();
 });
 
@@ -531,6 +563,63 @@ test('the headset session starts with the veil alone in its camera layers', () =
   session.dispose();
 });
 
+test('seated mode and the edge of the ground change the view behind a blink', () => {
+  const session = headsetWalk({ point: [4, 4.2], yaw: 0 });
+  try {
+    const { face, step } = session.drive();
+    step();
+    face.pressed = true;
+    step();
+    assert.equal(session.walk.seatedOffset, 0, 'nothing moves while the view is still clear');
+    face.pressed = false;
+    step(30);
+    assert.notEqual(session.walk.seatedOffset, 0);
+    // Tracked out of the ground, a metre at a time: a tracking jump, no wall to stop it.
+    const inside = session.walk.position;
+    session.camera.position.x = 100;
+    step();
+    assert.ok(session.walk.position[0] > 90, 'no jump in a clear view');
+    step(30);
+    assert.ok(Math.abs(session.walk.position[0] - inside[0]) < 1e-6);
+  } finally {
+    session.dispose();
+  }
+});
+
+test('the stick stops at the edge of the ground', () => {
+  const edge = Math.max(...level.outline.map((p) => p[0]));
+  const session = headsetWalk({ point: [edge - 0.05, 4.2], yaw: 0 });
+  session.walk.walk(new Vector3(0.1, 0, 0));
+  assert.ok(session.walk.position[0] <= edge);
+  session.dispose();
+});
+
+test('a teleport lands on the lawn, behind a blink, and not down the flight beside it', () => {
+  const session = headsetWalk({ point: [4, 4.2], yaw: 0 });
+  try {
+    const lawn = MeshBuilder.CreateGround('lawn', { width: 40, height: 40 }, session.scene);
+    lawn.isPickable = false;
+    lawn.metadata = { kind: 'exterior', exteriorKind: 'ground' };
+    lawn.computeWorldMatrix(true);
+    const { axes, step } = session.drive();
+    step();
+    const from = session.walk.position;
+    axes[3] = -1;
+    step();
+    axes[3] = 0;
+    const travelled = ([x, z]: [number, number]) => Math.hypot(x - from[0], z - from[1]);
+    session.stairUnder.at = (point) =>
+      travelled(point) > 1 ? { id: 'flight', direction: 'down' } : undefined;
+    step();
+    assert.deepEqual(session.walk.position, from, 'no jump in a clear view');
+    step(30);
+    assert.ok(travelled(session.walk.position) > 1);
+    assert.deepEqual(session.stairActions, []);
+  } finally {
+    session.dispose();
+  }
+});
+
 test('A switches seated mode: the eyes go to the eye height, then back to the real height', () => {
   assert.ok(Math.abs(seatedLift(1.11, 1.65) - 0.54) < 1e-9);
   assert.ok(Math.abs(seatedLift(2.2, 1.65) + 0.55) < 1e-9, 'a misplaced floor is lowered back');
@@ -542,10 +631,13 @@ test('A switches seated mode: the eyes go to the eye height, then back to the re
   const walk = session.walk;
   const floor = walk.rig.position.y;
   assert.equal(walk.seatedOffset, 0, 'standing by default, nothing guessed');
+  const { step } = session.drive();
   walk.toggleSeated();
+  step(30);
   assert.ok(Math.abs(walk.seatedOffset - 0.54) < 1e-9, `offset ${walk.seatedOffset}`);
   assert.ok(Math.abs(walk.head().y - floor - 1.65) < 1e-6, 'eyes at the walk eye height');
   walk.toggleSeated();
+  step(30);
   assert.equal(walk.seatedOffset, 0);
   assert.ok(Math.abs(walk.head().y - floor - 1.11) < 1e-6, 'real height back');
   session.dispose();

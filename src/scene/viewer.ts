@@ -97,6 +97,7 @@ import {
   isParcelDestination,
   isSceneVisitDestination,
   sectionPlane,
+  standsInOpening,
 } from './navigation';
 import {
   cameraYaw,
@@ -538,7 +539,9 @@ export class HouseViewer {
     this.hasRenderedFrame = false;
     this.transitions?.cancelSceneTransitions();
     // The session belongs to the scene about to be disposed.
+    const wasImmersive = this.immersiveActive;
     this.headset?.dispose();
+    if (wasImmersive) this.onImmersiveChange?.(false);
     this.wallCutaway?.dispose();
     this.wallCutaway = undefined;
     this.planOpenings?.dispose();
@@ -1207,9 +1210,17 @@ export class HouseViewer {
     const door =
       this.house.doors.find((d) => d.id === id) ?? this.exterior?.gates.find((g) => g.id === id);
     if (door) {
+      // A leaf never closes on the visitor: the two would be stuck in each other.
+      if (door.open && this.mode === 'walk' && standsInOpening(this.level, id, this.visitorPoint()))
+        return;
       door.open = !door.open;
       door.target = door.open ? 1 : 0;
     }
+  }
+
+  /** Where the visitor stands in the plan, on screen or in the headset. */
+  private visitorPoint(): Point2 {
+    return this.immersive?.position ?? [this.walk.position.x, this.walk.position.z];
   }
 
   setInteriorDoors(open: boolean) {

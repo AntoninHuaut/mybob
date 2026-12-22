@@ -522,15 +522,16 @@ walk where the headset left the visitor and restores the camera of the current m
   stick sideways turns smoothly (75°/s at full deflection, on the spot around the head; a push
   more forward than sideways never turns), pushed forward aims a teleport along an arc
   (`teleportArc`, about 8 m of reach, dots drawn as thin instances) to the first surface it
-  meets, validated like a walk destination (`isSceneVisitDestination` or
+  meets, lawn and terrace included, validated like a walk destination (`isSceneVisitDestination` or
   `isParcelDestination`), or aimed at a stair tread takes the stair (`takeStair`); trigger on a
   door or on a mesh whose metadata carries `toggle` (a shower flap) toggles it and trigger on a stair takes it; A switches seated mode (the counter shows « mode assis »); X shows or hides
   the counter.
 - **Teleport-only mode** (B or Y; the counter shows « téléportation »): no stick glides the
   visitor, for people sick even with the vignette. Either stick pushed forward aims a teleport,
-  sideways turns by 30° steps (`snapTurn`, re-armed near the centre), and both the jump and the
-  turn happen behind a short blink to black (`XrBlink`, 0.08 s out, 0.12 s in): a cut between
-  two still images shows no motion. A stair still goes behind the loading veil. This choice and
+  sideways turns by 30° steps (`snapTurn`, re-armed near the centre), and the turn happens
+  behind a short blink to black (`XrBlink`, 0.08 s out, 0.12 s in): a cut between two still
+  images shows no motion. In both modes, a teleport, seated mode and the return from the edge of
+  the ground also go through that blink. A stair still goes behind the loading veil. This choice and
   the counter's visibility are kept in `maison-atelier:headset:v1` (`XR_PREFERENCES`); a mode
   change shows a hidden counter for 2.5 s so the new mode is read.
 - **Comfort vignette** (`XrVignette`, `scene/xrHud.ts`): while a stick walks or turns, a plane
@@ -543,7 +544,7 @@ walk where the headset left the visitor and restores the camera of the current m
   moving, the emulator's ZQSD) go through the stick's collider every frame (`followPose`): the
   rig takes back what a wall refused, so the head stops at the wall. A jump over 0.5 m in one
   frame is a tracking reset and is not collided. The open edge of the modelled ground has no
-  wall: there, the `isVisitArea` guard sends the visitor back.
+  wall: the stick stops there, and `isVisitArea` sends back a visitor who walked past it.
 - No controller model is downloaded: gamepads are read directly and the pointers are drawn
   locally.
 - In a session the render loop draws every frame (a skipped frame judders in a headset) and the

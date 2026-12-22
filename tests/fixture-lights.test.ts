@@ -54,6 +54,10 @@ test('range assignments exclude distant fittings and refresh after range and mes
     edge.position.x = 1000;
     assignments.refresh();
     assert.equal(edge.lightSources.length, 0);
+    // A stair rebuilds the level in the same scene, visit after visit.
+    const observers = scene.onDisposeObservable.observers.length;
+    new FixtureLights(scene, lights, []).refresh();
+    assert.equal(scene.onDisposeObservable.observers.length, observers);
   } finally {
     scene.dispose();
     engine.dispose();
