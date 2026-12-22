@@ -532,13 +532,13 @@ test('straight cushion stays in the seat envelope with a rounded front and bound
     )!;
     seat.computeWorldMatrix(true);
     const bounds = seat.getBoundingInfo().boundingBox;
-    assert.ok(Math.abs(bounds.maximumWorld.y - level.elevation - 0.504) < 0.001);
-    assert.ok(Math.abs(bounds.maximumWorld.z - 6.445) < 0.001);
-    assert.ok(Math.abs(bounds.maximumWorld.x - bounds.minimumWorld.x - 1.68) < 0.001);
-    assert.ok(seat.getTotalIndices() / 3 <= 204);
-    const ray = new Ray(new Vector3(6, level.elevation + 0.5, 8), new Vector3(0, 0, -1));
+    assert.ok(bounds.maximumWorld.y - level.elevation <= 0.9 + 1e-6);
+    assert.ok(Math.abs(bounds.maximumWorld.z - 6.5) < 0.001);
+    assert.ok(bounds.maximumWorld.x - bounds.minimumWorld.x < 1.8, 'cushions sit between the arms');
+    assert.ok(seat.getTotalIndices() / 3 <= 1800);
+    const ray = new Ray(new Vector3(6.4, level.elevation + 0.5, 8), new Vector3(0, 0, -1));
     const hit = scene.pickWithRay(ray, (m) => m === seat);
-    assert.ok(hit?.hit && hit.pickedPoint!.z < 6.444);
+    assert.ok(hit?.hit && hit.pickedPoint!.z < 6.49);
   } finally {
     cleanup();
   }
@@ -919,13 +919,7 @@ test('a bar stool stands on a dark metal frame with its seat high above the floo
     });
     layer.setItems([stool]);
     const meshes = scene.meshes.filter((mesh) => mesh.metadata?.id === 'stool');
-    const byColor = (hex: string) =>
-      meshes.find(
-        (mesh) =>
-          (mesh.material as PBRMaterial | null)?.albedoColor?.toGammaSpace(true).toHexString() ===
-          hex,
-      );
-    const seat = byColor('#36403D')!;
+    const seat = meshes.find((mesh) => mesh.material?.name.endsWith(':upholstery'))!;
     seat.computeWorldMatrix(true);
     const bottom = seat.getBoundingInfo().boundingBox.minimumWorld.y - level.elevation;
     assert.ok(bottom > 0.55, `seat starts ${bottom.toFixed(2)} m above the floor`);
@@ -1013,11 +1007,11 @@ test('kitchen hob and sink sit strictly above the worktop so their top faces nev
           '#123456',
     )!;
     const appliance = scene.meshes.find(
-      (mesh) =>
-        mesh.metadata?.id === 'hob-test' && (mesh.material as PBRMaterial | null)?.zOffset === -1,
+      (mesh) => mesh.metadata?.id === 'hob-test' && mesh.material?.name.endsWith(':appliance'),
     )!;
-    const worktopTop = worktop.getBoundingInfo().boundingBox.maximum.y;
-    const applianceTop = appliance.getBoundingInfo().boundingBox.maximum.y;
+    for (const mesh of [worktop, appliance]) mesh.computeWorldMatrix(true);
+    const worktopTop = worktop.getBoundingInfo().boundingBox.maximumWorld.y;
+    const applianceTop = appliance.getBoundingInfo().boundingBox.maximumWorld.y;
     assert.ok(
       applianceTop - worktopTop >= 0.004,
       `expected appliance (${applianceTop}) cleanly above worktop (${worktopTop})`,

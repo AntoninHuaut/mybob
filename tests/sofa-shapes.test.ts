@@ -338,9 +338,9 @@ test('an upholstered sofa stands on a plinth instead of wooden legs', () => {
     scene.meshes.filter(
       (mesh) => mesh.metadata?.kind === 'furniture' && mesh.metadata?.id === item.id,
     ).length;
-  // Plain: fabric, cushions and wooden legs; upholstered: fabric and cushions only.
+  // Plain: fabric, cushions and wooden legs; upholstered: one cloth all over.
   assert.equal(finishes(plain), 3);
-  assert.equal(finishes(upholstered), 2);
+  assert.equal(finishes(upholstered), 1);
   for (const shape of ['chaise', 'corner'] as const)
     for (const side of ['left', 'right'] as const) {
       const item = chaise({ ...upholsteredChaise, shape, side });

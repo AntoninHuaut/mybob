@@ -570,6 +570,51 @@ export function planSymbolLines(item: FurnitureItem): Point2[][] {
       ];
     }
 
+    case 'washing-machine':
+    case 'dryer': {
+      const r = Math.min(w, d) * 0.32;
+      return [
+        rectLines(-hw, -hd, hw, hd),
+        ovalLines(0, 0, r, r, 20),
+        [
+          [-hw, hd * 0.82],
+          [hw, hd * 0.82],
+        ],
+      ];
+    }
+
+    case 'heat-pump-outdoor': {
+      const r = Math.min(w * 0.3, d * 0.4);
+      const cx = -hw + r + (hd - r);
+      return [
+        rectLines(-hw, -hd, hw, hd),
+        ovalLines(cx, 0, r, r, 18),
+        [
+          [cx - r, 0],
+          [cx + r, 0],
+        ],
+        [
+          [cx, -r],
+          [cx, r],
+        ],
+      ];
+    }
+
+    case 'heat-pump':
+    case 'water-softener': {
+      const r = Math.min(w, d) * 0.25;
+      return [rectLines(-hw, -hd, hw, hd), ovalLines(0, 0, r, r, 16)];
+    }
+
+    case 'electrical-panel':
+      return [
+        rectLines(-hw, -hd, hw, hd),
+        [
+          [-hw, hd],
+          [hw, -hd],
+        ],
+      ];
+
     case 'custom': {
       const inset = Math.min(0.04, Math.min(w, d) * 0.1);
       return [

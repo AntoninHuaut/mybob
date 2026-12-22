@@ -1,16 +1,22 @@
 import type { Scene } from '@babylonjs/core/scene';
 import type { Color3 } from '@babylonjs/core/Maths/math.color';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
+import type { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import type { FurnitureItem, FurnitureSurface, ShowerFloorFinish } from '../model';
 
 export interface PieceRoles {
   readonly main: PBRMaterial;
+  /** Upholstered body: woven cloth of the chosen colour, or the chosen surface. */
+  readonly cloth: PBRMaterial;
   readonly soft: PBRMaterial;
   readonly wood: PBRMaterial;
   readonly pale: PBRMaterial;
   readonly metal: PBRMaterial;
+  /** Glazed body of the chosen colour, or the chosen surface. */
+  readonly ceramic: PBRMaterial;
+  readonly chrome: PBRMaterial;
 }
 
 /** What a piece builder may use: it adds meshes under `root`; the layer merges and owns them. */
@@ -35,6 +41,15 @@ export interface PieceContext {
     mat?: PBRMaterial,
     parent?: TransformNode,
     bevel?: number,
+  ) => Mesh;
+  /** Any other shape, from `shapes.ts`, placed at (x, y, z). */
+  shape: (
+    data: VertexData,
+    mat?: PBRMaterial,
+    x?: number,
+    y?: number,
+    z?: number,
+    parent?: TransformNode,
   ) => Mesh;
   /** Vertical-axis cylinder of the given diameter, centred at (x, z), from y−height/2 to y+height/2. */
   cylinder: (
