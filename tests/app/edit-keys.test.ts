@@ -90,6 +90,16 @@ test('R turns the stair to come, and the click places it that way', async () => 
   assert.deepEqual(placed(0), [1, 0]);
   assert.deepEqual(placed(1), [0, 1]);
   assert.deepEqual(placed(3), [0, -1]);
+
+  // A foot typed from the pointer is the one shown, so the one a click anywhere places.
+  house.$('#place-stair').click();
+  house.app.viewer.planPointer?.('move', [6, 6], { shiftKey: true } as PointerEvent);
+  for (const key of ['1', '0', '0', 'ArrowRight']) house.press(key);
+  const shown = house.$('#plan-stair-foot').getAttribute('cx');
+  click([3, 3]);
+  const [stair] = house.app.viewer.level.stairs!;
+  assert.ok(shown);
+  assert.notDeepEqual(stair.start, [3, 3]);
 });
 
 test('a refused drawing keeps its points', () => {
@@ -111,4 +121,44 @@ test('a refused drawing keeps its points', () => {
   click(corners[0]);
   assert.equal(house.$('#plan-hint').dataset.tone, 'error', hint());
   assert.equal(JSON.stringify(house.app.current.site), site);
+});
+
+test('Delete removes the furniture just selected, not the flue placed before it', async () => {
+  await house.install({ ...house.demo(), id: 'flue', name: 'Conduit' });
+  house.app.viewer.setMode('plan');
+  if (house.$('#plan-edit-bar').hidden) house.$('#tool-plan-edit').click();
+  house.$('#flue-tool').click();
+  const [x, z] = house.app.viewer.level.spawn.position;
+  click([x, z]);
+  const flues = () => house.app.current.flues?.length ?? 0;
+  const [before, count] = [flues(), pieces().length];
+  assert.ok(before, hint());
+  house.furniture.selectFurniture('demo-chaise-1');
+  house.press('Delete');
+  assert.equal(flues(), before);
+  assert.equal(pieces().length, count - 1);
+});
+
+test('undo takes back the last edit of the level shown, plan or furniture', async () => {
+  await house.install({ ...house.demo(), id: 'order', name: 'Ordre' });
+  house.app.viewer.setMode('plan');
+  if (house.$('#plan-edit-bar').hidden) house.$('#tool-plan-edit').click();
+  const [ground, upper] = house.app.current.levels.map((level) => level.id);
+  const removeFirst = () => {
+    house.furniture.selectFurniture(pieces().find((item) => !item.locked)!.id);
+    house.press('Delete');
+  };
+  removeFirst();
+  const count = pieces().length;
+  const plan = house.library.findProject('order')!;
+  const renamed = plan.levels.map((level, i) => (i ? level : { ...level, name: 'Bas' }));
+  house.planHistory.applyPlanEdit(plan, { ...plan, levels: renamed });
+  house.view.loadLevel(upper);
+  removeFirst();
+  house.view.loadLevel(ground);
+  house.press('z', { ctrlKey: true });
+  assert.notEqual(house.app.viewer.level.name, 'Bas');
+  assert.equal(pieces().length, count);
+  house.press('z', { ctrlKey: true });
+  assert.equal(pieces().length, count + 1);
 });

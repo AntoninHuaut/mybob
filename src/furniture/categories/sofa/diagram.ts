@@ -1,3 +1,5 @@
+import { number } from '../../../ui/format';
+
 interface CornerDiagramLabels {
   /** Name of the select holding the return side. */
   sideKey: string;
@@ -30,7 +32,7 @@ export function cornerDiagram(data: FormData, labels: CornerDiagramLabels) {
   const path = left
     ? `M${x},${y}h${w}v${b}h${a - w}v${d - b}h${-a}Z`
     : `M${x},${y}h${w}v${d}h${-a}v${b - d}h${a - w}Z`;
-  const fr = (value: number) => value.toLocaleString('fr-FR', { maximumFractionDigits: 1 });
+  const fr = (value: number) => number(value, 0, 1);
   const ax = left ? x : x + w - a;
   return `<svg viewBox="0 0 380 235" role="img" aria-label="Vue de dessus : largeur ${fr(width)} cm, ${labels.body} ${fr(body)} cm, ${labels.total} ${fr(total)} cm, ${labels.arm} ${fr(arm)} cm"><path d="${path}" fill="#dfe9d8" stroke="#3d6c50" stroke-width="2"/><g fill="none" stroke="#82917d" stroke-width="1"><path d="M${x},${y - 8}v-7h${w}v7M${x - 9},${y}h-7v${b}h7M${x + w + 9},${y}h7v${d}h-7M${ax},${y + d + 9}v7h${a}v-7"/></g><g font-size="12" fill="#314c3c" font-family="system-ui,sans-serif"><text x="${x + w / 2}" y="14" text-anchor="middle">${fr(width)} cm de large</text><text x="8" y="${y + b / 2 + 4}">${fr(body)} cm</text><text x="${x + w + 22}" y="${y + d / 2 + 4}">${fr(total)} cm</text><text x="${ax + a / 2}" y="${y + d + 33}" text-anchor="middle">${fr(arm)} cm</text></g></svg>`;
 }

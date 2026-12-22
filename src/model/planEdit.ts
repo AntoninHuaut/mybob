@@ -141,7 +141,7 @@ function assertUnderCeiling(level: Level, wall: Wall, opening: Opening) {
   const top = opening.height + (opening.sill ?? 0);
   if (top > (wall.height ?? level.ceilingHeight) + 0.001)
     throw new Error('L’ouverture dépasse le haut du mur ou le plafond.');
-  // A dormer's back wall is the only one taller than the flat ceiling: it crosses the slope.
+  // A wall taller than the flat ceiling is a dormer's back wall: it crosses the slope.
   if (!level.ceilingSlopes?.length || (wall.height ?? 0) > level.ceilingHeight) return;
   if (top > ceilingOverOpening(level, wall, opening) + 0.001)
     throw new Error('L’ouverture dépasse le plafond en pente.');

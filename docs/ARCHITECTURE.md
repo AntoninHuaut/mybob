@@ -31,7 +31,7 @@ One line per area: **area** — files — role.
 - **Displayed project** — `src/app/projectView.ts` — `loadProject`, level change, room list, card, labels and mini-map
 - **Project list** — `src/app/projectLibrary.ts` — Bundled and imported projects, export, import, link installation, removal, other tabs
 - **Furniture editing** — `src/app/furnitureController.ts` — Selection, preview and snap settings, panels, floating bar, furniture shortcuts; wires a `FurnitureSession` and toasts its refusals
-- **Edit order** — `src/app/editOrder.ts` — Whether the last edit was to the plan or to the furniture, so Ctrl Z takes back that one while an edit bar is open
+- **Edit order** — `src/app/editOrder.ts` — Whether the last edit was to the plan or to the furniture of the level shown, so Ctrl Z takes back that one while an edit bar is open
 - **Furniture session** — `src/furniture/session.ts`, `app/layoutStore.ts` — `FurnitureSession` (pure): items, Sections, Linked Sets and history of one Project, Variant and Level; each command (`commit`, `add`, `link`, `unlink`, `remove`, `duplicate`, `applyDraft`, `undo`, `redo`) saves through a `LayoutStore` port (`ok`, `stale` or `readOnly`) and either changes and notifies or refuses with a French message. `FurnitureSessions` keeps one per level; `variantLayoutStore` is the localStorage adapter
 - **Share link sync** — `src/app/shareLinkSync.ts` — Debounced hash writes, flush on leave, copy, opening a received link
 - **View chrome** — `src/app/viewChrome.ts`, `app/popover.ts`, `ui/sidebarState.ts`, `ui/planStyleState.ts` — `setMode`, `syncViewChrome`, `syncDisplayControls`, companion mode pills (`Ouverte`/`Fermée`, `Technique`/`Couleurs` persisted in `maison-atelier:plan-colors:v1`), floating frosted glass navbar, sidebar card and collapsed pill/rail (`maison-atelier:sidebar:v1`), streamlined right rail, unified display and navigation panel (including **Afficher les FPS** for the bottom-right viewport counter); `app/popover.ts` is the one open/close, keyboard and outside-dismiss system behind the navigation panel and both header menus
@@ -620,7 +620,8 @@ last call, and read back at start-up.
     document under a new identifier then installs it normally. Opened again later, the link shows
     that copy as long as it has not changed (`adoptedCopy`).
 - **Pasting a link into an open tab** (`hashchange`, `wireLinkNavigation`) opens it the same way; a
-  link that cannot be read leaves the project and its address as they were.
+  link that cannot be read leaves the project and its address as they were. It is refused while a
+  window is open, whose draft belongs to the project on screen.
 - **Tab reload**: `sessionStorage` remembers the last 8 hashes published by this tab (only
   after `replaceState` succeeded) and the hash shown at `pagehide`; no hash is published once
   the page is being left. A reload starts with the URL of the moment it was requested, so a

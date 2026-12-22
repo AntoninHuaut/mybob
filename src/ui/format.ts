@@ -3,8 +3,11 @@ export const escapeHtml = (value: unknown) =>
     /[&<>"']/g,
     (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!,
   );
-export const number = (value: number, digits = 2, most = digits) =>
-  value.toLocaleString('fr-FR', { minimumFractionDigits: digits, maximumFractionDigits: most });
+export const number = (value: number, digits = 2, maxDigits = digits) =>
+  value.toLocaleString('fr-FR', {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: maxDigits,
+  });
 export const area = (value: number) => `${number(value)} m²`;
 /** A plan length given in metres, shown in centimetres to the millimetre: « 420 cm », « 12,5 cm ». */
 export const centimetresLabel = (metres: number) =>

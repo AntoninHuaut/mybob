@@ -94,7 +94,7 @@ import { twilight, type SolarPosition } from './solar';
 import {
   applyEyeHeight,
   findVisitDestination,
-  isParcelDestination,
+  isHeadsetDestination,
   isSceneVisitDestination,
   sectionPlane,
   standsInOpening,
@@ -1873,8 +1873,7 @@ export class HouseViewer {
       eyeHeight: this.eyeHeight,
       start: { point: [this.walk.position.x, this.walk.position.z], yaw: this.walk.rotation.y },
       isDestination: (point) =>
-        isSceneVisitDestination(scene, this.level, point) ||
-        isParcelDestination(this.level, this.site, point),
+        !!this.loadedProject && isHeadsetDestination(scene, this.loadedProject, this.level, point),
       toggleDoor: (id) => this.toggleDoor(id),
       takeStair: (id, direction) => this.takeStair(id, direction),
       stairAt: (point) => {

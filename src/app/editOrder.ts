@@ -1,15 +1,16 @@
 import { app } from './state';
 
 /*
- * The plan and the furniture each have their history. This is the order their edits were made
- * in, so Ctrl Z takes back the last one whichever it was.
+ * The plan has one history, the furniture one per level and variant. This is the order their
+ * edits were made in, so Ctrl Z takes back the last one whichever it was.
  */
 
-export type EditKind = 'plan' | 'furniture';
+/** Whose edit it was: the plan's, or the furniture session of that key. */
+export type EditSource = 'plan' | (string & {});
 type Direction = 'undo' | 'redo';
 
 let projectId = '';
-let order: Record<Direction, EditKind[]> = { undo: [], redo: [] };
+let order: Record<Direction, EditSource[]> = { undo: [], redo: [] };
 
 function current() {
   if (app.current.id !== projectId) {
@@ -19,17 +20,20 @@ function current() {
   return order;
 }
 
-export function recordEdit(kind: EditKind) {
+export function recordEdit(source: EditSource) {
   const { undo } = current();
-  order = { undo: [...undo.slice(-99), kind], redo: [] };
+  order = { undo: [...undo.slice(-99), source], redo: [] };
 }
 
-export function recordStep(kind: EditKind, direction: Direction) {
+export function recordStep(source: EditSource, direction: Direction) {
   const steps = current();
-  const at = steps[direction].lastIndexOf(kind);
+  const at = steps[direction].lastIndexOf(source);
   if (at >= 0) steps[direction].splice(at, 1);
-  steps[direction === 'undo' ? 'redo' : 'undo'].push(kind);
+  steps[direction === 'undo' ? 'redo' : 'undo'].push(source);
 }
 
-/** The kind of edit `direction` should step through first. */
-export const nextStep = (direction: Direction): EditKind | undefined => current()[direction].at(-1);
+/** Whether `direction` steps through the furniture of session `key` before the plan. */
+export const furnitureStepsFirst = (key: string, direction: Direction) =>
+  current()
+    [direction].filter((source) => source === 'plan' || source === key)
+    .at(-1) === key;

@@ -17,6 +17,7 @@ import {
 } from '../src/scene/walkCamera';
 import {
   applyEyeHeight,
+  isHeadsetDestination,
   isParcelDestination,
   isVisitArea,
   isVisitDestination,
@@ -277,4 +278,23 @@ test('no visit targets a room without viewpoint', () => {
   } as unknown as Level;
   assert.equal(isVisitDestination(level, [2, 0.5]), false);
   assert.equal(isVisitDestination(level, [2, 3]), true);
+});
+
+test('the headset teleports onto the plot from the ground floor only', () => {
+  const engine = new NullEngine();
+  const scene = new Scene(engine);
+  const [minX, minZ] = [0, 1].map((k) => Math.min(...level.outline.map((p) => p[k])));
+  const boundary: [number, number][] = [
+    [minX - 10, minZ - 10],
+    [minX + 40, minZ - 10],
+    [minX + 40, minZ + 40],
+    [minX - 10, minZ + 40],
+  ];
+  const upper = { ...level, id: 'upper', elevation: 3 };
+  const house = { ...project, levels: [level, upper], site: { boundary } as ProjectSite };
+  const lawn: [number, number] = [minX - 5, minZ - 5];
+  assert.equal(isHeadsetDestination(scene, house, level, lawn), true);
+  assert.equal(isHeadsetDestination(scene, house, upper, lawn), false);
+  scene.dispose();
+  engine.dispose();
 });

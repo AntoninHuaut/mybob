@@ -24,7 +24,7 @@ import {
   getBuildingPlacementIssues,
   linkedSetFits,
 } from './placement';
-import { STALE_MESSAGE } from './variants';
+import { LayoutSaveWarning, STALE_MESSAGE } from './variants';
 
 export const READ_ONLY_MESSAGE =
   'Ce projet a été reçu par lien : il est en lecture seule. « Ajouter à mes projets » pour le modifier.';
@@ -34,13 +34,14 @@ export interface Layout {
   sections: FurnitureSection[];
 }
 export type SaveOutcome = 'ok' | 'stale' | 'readOnly';
-/** Where a session writes its layout; a refusal leaves the session untouched. */
+/**
+ * Where a session writes its layout; a refusal, or any error but a `LayoutSaveWarning`, leaves
+ * the session untouched.
+ */
 export interface LayoutStore {
   /** Saves the level, and with it the other level of a move, as one write. */
   save(layout: Layout, transfer?: TransferSave): SaveOutcome;
 }
-/** Thrown by a store whose medium failed: the layout is kept in memory, the user is told. */
-export class LayoutSaveWarning extends Error {}
 
 export type Refusal = { ok: false; reason: 'stale' | 'readOnly' | 'invalid'; message: string };
 export type Done = { ok: true; warning?: string; ids?: string[] };

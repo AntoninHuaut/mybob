@@ -35,7 +35,8 @@ export async function personalFingerprints(projectsDirectory = defaultProjects) 
     };
     addId(project.id);
     for (const level of project.levels ?? []) {
-      if (level.outline?.length) values.add(JSON.stringify(level.outline));
+      // Before its first walls a house has the starting outline, which the app holds too.
+      if (level.outline?.length && level.walls?.length) values.add(JSON.stringify(level.outline));
       for (const wall of level.walls ?? []) addId(wall.id);
     }
   }

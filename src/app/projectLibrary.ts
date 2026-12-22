@@ -443,11 +443,9 @@ export async function installProjectDocument(
     next = [...imported.filter((p) => p.id !== project.id && p.id !== replaced!.id), project];
   }
   assertProjectsUnchanged();
-  const backups = [
-    [variantsStorageKey(project.id), localStorage.getItem(variantsStorageKey(project.id))],
-    [paintStorageKey(project.id), localStorage.getItem(paintStorageKey(project.id))],
-    [solarStorageKey(project.id), localStorage.getItem(solarStorageKey(project.id))],
-  ] as const;
+  const backups = projectStorageKeys(project).map(
+    (key) => [key, localStorage.getItem(key)] as const,
+  );
   try {
     localStorage.setItem(variantsStorageKey(project.id), JSON.stringify(nextVariants));
     // The document carries its paint and its sun: earlier local choices would override them.

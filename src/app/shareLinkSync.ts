@@ -236,12 +236,20 @@ export function wireLinkNavigation() {
   window.addEventListener('hashchange', (event) => {
     const { hash } = location;
     if (!isShareLink(hash) && !isLegacyShareLink(hash)) return;
+    const keepAddress = () =>
+      history.replaceState(null, '', new URL(event.oldURL).hash || location.pathname);
+    // The window's draft belongs to the project on screen: it must not outlive it.
+    if (document.querySelector('dialog[open]')) {
+      keepAddress();
+      toast('Fermez d’abord la fenêtre ouverte, puis collez le lien à nouveau.', 8000);
+      return;
+    }
     // The project on screen may not write its own hash over the link being read.
     clearTimeout(linkHashTimer);
     linkHashWriteScheduled = false;
     desiredLinkHash = hash;
     void openLink(hash, () => {
-      history.replaceState(null, '', new URL(event.oldURL).hash || location.pathname);
+      keepAddress();
       scheduleLinkHashUpdate();
     });
   });

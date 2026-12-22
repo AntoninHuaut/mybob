@@ -441,9 +441,8 @@ test('a refused URL publication does not turn the reload into a received link', 
 });
 
 test('a link with a corrupted hash keeps the local project with a warning', async ({ page }) => {
-  // The application rewrites the current state's hash 500 ms after loading: wait for that
-  // write, or it could replace `#p3:abc` before the link is read.
-  await expect.poll(() => new URL(page.url()).hash).toContain('#p3:');
+  // Opened at start-up: from another page, the address is not just a hash change.
+  await page.goto('about:blank');
   await page.goto('/#p3:abc');
   await expect(page.locator('#toast')).toContainText('lien', {
     ignoreCase: true,
@@ -454,7 +453,7 @@ test('a link with a corrupted hash keeps the local project with a warning', asyn
 });
 
 test('a legacy #p1: link keeps the local project with a warning', async ({ page }) => {
-  await expect.poll(() => new URL(page.url()).hash).toContain('#p3:');
+  await page.goto('about:blank');
   await page.goto('/#p1:abc');
   await expect(page.locator('#toast')).toContainText('ancienne version', {
     ignoreCase: true,
