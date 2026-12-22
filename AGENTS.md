@@ -79,8 +79,9 @@ These files replace reliance on any previous chat context.
 Use Node 26 and `pnpm install --frozen-lockfile`. While working, run
 only the touched unit test files; they mirror the module they test (`tests/furniture.test.ts`,
 `tests/plan-openings.test.ts`): `node --import tsx --test --test-isolation=none tests/<zone>.test.ts`.
-Before every push, run `pnpm exec tsc --noEmit` and `pnpm test` (all unit tests, under 20 s):
-most red CI runs were type errors or unit failures. Leave the full e2e suite to CI.
+The `.githooks/pre-push` hook, enabled by `pnpm install`, runs the type check and all unit tests
+(under 20 s) before every push: most red CI runs were type errors or unit failures. Fix what it
+reports; never push with `--no-verify`. Leave the full e2e suite to CI.
 `pnpm run ci` (format, unit tests, build, public-build check) is the local release gate;
 it does not run e2e. Happy DOM and Babylon NullEngine prove behavior, not visual correctness.
 
