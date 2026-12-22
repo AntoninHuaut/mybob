@@ -244,6 +244,14 @@ export const RoofWindowSchema = v.object({
   /** Height of the window measured in the roof face plane, along the rafter, in metres. */
   height: positive,
 });
+/** Append-only: share links store the index. */
+export const ROOF_VENT_KINDS = ['slate', 'outlet'] as const;
+export const RoofVentSchema = v.object({
+  id: text,
+  /** `slate`: a small attic vent; `outlet`: the hood of a ventilation duct. */
+  kind: v.picklist(ROOF_VENT_KINDS),
+  center: PointSchema,
+});
 const roofVertex = v.pipe(
   v.strictTuple([finite, finite, finite]),
   v.check(([, y]) => y >= 0 && y <= 30),
@@ -265,6 +273,8 @@ export const SiteRoofSchema = v.object({
   dormers: v.optional(v.pipe(v.array(RoofDormerSchema), v.maxLength(30))),
   /** Roof windows pierced in the faces of this roof. */
   windows: v.optional(v.pipe(v.array(RoofWindowSchema), v.maxLength(60))),
+  /** Vents and duct outlets standing on the faces of this roof. */
+  vents: v.optional(v.pipe(v.array(RoofVentSchema), v.maxLength(60))),
 });
 export const SiteSurfaceSchema = v.object({
   id: text,
@@ -294,7 +304,6 @@ export const SITE_COLORS = [
   'facadeColor',
   'roofColor',
   'gutterColor',
-  'downpipeColor',
   'surroundColor',
   'shutterColor',
 ] as const;
@@ -306,10 +315,8 @@ export const ProjectSiteShapeSchema = v.object({
   declaredArea: v.optional(positive),
   facadeColor: v.optional(color),
   roofColor: v.optional(color),
-  /** Gutters, drawn on every roof. */
+  /** Hanging gutters and downpipes, drawn on every roof. */
   gutterColor: v.optional(color),
-  /** Downpipes; the gutters' colour when absent. */
-  downpipeColor: v.optional(color),
   /** Band around the façade's openings; absent means none. */
   surroundColor: v.optional(color),
   /** Roller shutters, shown raised on windows and sliding windows; absent means none. */

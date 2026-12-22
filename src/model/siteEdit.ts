@@ -118,7 +118,6 @@ export interface PlotChange {
   facadeColor?: string;
   roofColor?: string;
   gutterColor?: string;
-  downpipeColor?: string;
   /** Empty means no surrounds, or no shutters. */
   surroundColor?: string;
   shutterColor?: string;

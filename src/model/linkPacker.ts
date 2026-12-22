@@ -16,6 +16,7 @@ import {
   TILE_SURFACES,
   MAX_CEILING_SLOPES,
   OPENING_KINDS,
+  ROOF_VENT_KINDS,
   ROOM_KINDS,
   SURFACE_KINDS,
   TURN_AT,
@@ -48,12 +49,7 @@ export interface UnpackedShare {
 /** Wire version of the `#p3:` share link pack. */
 export const LINK_PACK_VERSION = 2;
 /** Exterior colours added after version 2, in the order they are written. */
-const SITE_DETAIL_COLORS = [
-  'gutterColor',
-  'downpipeColor',
-  'surroundColor',
-  'shutterColor',
-] as const;
+const SITE_DETAIL_COLORS = ['gutterColor', 'surroundColor', 'shutterColor'] as const;
 
 const QUARTER_TURN_CODES = TURN_KINDS.length * TURN_SIDES.length * TURN_AT.length;
 /** 0 for a straight flight, then one code per kind, side and corner position. */
@@ -329,7 +325,8 @@ export function packShareDocument(document: ShareDocument): Uint8Array {
   const detailed =
     project.site !== undefined &&
     (SITE_DETAIL_COLORS.some((key) => project.site![key] !== undefined) ||
-      !!project.site.boundaries?.some((line) => line.color !== undefined));
+      !!project.site.boundaries?.some((line) => line.color !== undefined) ||
+      !!project.site.roofs?.some((roof) => roof.vents?.length));
   packer.u(
     (project.site ? 1 : 0) |
       (project.solar ? 2 : 0) |
@@ -589,6 +586,13 @@ export function packShareDocument(document: ShareDocument): Uint8Array {
   if (detailed) {
     for (const key of SITE_DETAIL_COLORS) packer.optColor(project.site![key]);
     for (const line of project.site!.boundaries ?? []) packer.optColor(line.color);
+    for (const { vents = [] } of project.site!.roofs ?? []) {
+      packer.u(vents.length);
+      for (const vent of vents) {
+        packer.u(ROOF_VENT_KINDS.indexOf(vent.kind));
+        packer.point(vent.center);
+      }
+    }
   }
   const body = packer.bytes();
   const sealed = new Uint8Array(body.length + 4);
@@ -1138,6 +1142,14 @@ export function unpackShareDocument(data: Uint8Array): ShareDocument {
     for (const line of site.boundaries ?? []) {
       const color = reader.optColor();
       if (color !== undefined) line.color = color;
+    }
+    for (const [r, roof] of (site.roofs ?? []).entries()) {
+      const count = reader.count(60);
+      for (let i = 0; i < count; i++) {
+        const kind = ROOF_VENT_KINDS[reader.u()];
+        if (!kind) throw new LinkPackError('Sortie de toit inconnue.');
+        (roof.vents ??= []).push({ id: `sortie-toit-${r}-${i}`, kind, center: reader.point() });
+      }
     }
   }
   reader.end();

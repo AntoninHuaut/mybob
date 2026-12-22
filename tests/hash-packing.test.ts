@@ -834,15 +834,20 @@ test('exterior colours travel in the link, and a plan without them keeps its byt
   const plain = packShareDocument(project);
   Object.assign(project.site!, {
     gutterColor: '#d2c4a4',
-    downpipeColor: '#ebdfc4',
     surroundColor: '#eae2d0',
     shutterColor: '#ffffff',
   });
   const fence = project.site!.boundaries!.findIndex((line) => line.kind === 'fence');
   Object.assign(project.site!.boundaries![fence], { infill: 'chain-link', color: '#2f4a34' });
+  const [roof] = project.site!.roofs!;
+  const face = roof.faces[0].map((index) => roof.vertices[index]);
+  const middle = [0, 2].map((axis) => face.reduce((sum, p) => sum + p[axis], 0) / face.length);
+  roof.vents = [{ id: 'vmc', kind: 'outlet', center: middle as [number, number] }];
   const linked = validateProject(unpackShareDocument(packShareDocument(project)));
+  const [vent] = linked.site!.roofs![0].vents!;
+  assert.equal(vent.kind, 'outlet');
+  assert.ok(Math.hypot(vent.center[0] - middle[0], vent.center[1] - middle[1]) < 0.002);
   assert.equal(linked.site!.gutterColor, '#d2c4a4');
-  assert.equal(linked.site!.downpipeColor, '#ebdfc4');
   assert.equal(linked.site!.surroundColor, '#eae2d0');
   assert.equal(linked.site!.shutterColor, '#ffffff');
   assert.equal(linked.site!.boundaries![fence].infill, 'chain-link');

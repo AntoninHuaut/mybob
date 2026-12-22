@@ -99,7 +99,9 @@ function rebuild(settings: RoofSettings) {
   const notes = [
     hadRoof ? 'Toit mis à jour.' : 'Toit ajouté.',
     !hadSite ? 'Un terrain de 2 m autour de la maison le porte.' : '',
-    result.dropped ? `${result.dropped} fenêtre(s) de toit ou lucarne(s) retirée(s).` : '',
+    result.dropped
+      ? `${result.dropped} fenêtre(s), sortie(s) de toit ou lucarne(s) retirée(s).`
+      : '',
     !hadRoof
       ? 'Cliquez un pan pour y placer une fenêtre de toit, ou choisissez Lucarne sous la barre.'
       : '',

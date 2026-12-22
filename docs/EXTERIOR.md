@@ -22,6 +22,8 @@ A slope may carry dormers in `dormers`: a footprint, `wallId` pointing to the ba
 
 A slope may also carry roof windows in `windows`: a centre in plan, a horizontal width and a height measured along the rafter. A roof window belongs to no wall: rendering opens the slope and sets the frame in the slope's plane, at its height from the section. The printed width is read horizontally, the height along the rafter; the depth position is not read on the horizontal plan but on the section, and that is what tells a skylight apart from a vertical bay set against the eaves. Frame, glazing and mullion follow the roof in visibility and shadows; the glazing sits 6 mm back under the covering and no vertex leaves the slope, so the rafter hides the window wherever it hides the covering. Validation refuses what the engine cannot place: a window outside a single slope, a vertical or horizontal slope, a window that overflows or touches an edge of the slope (5 mm inset), a window smaller than the model's profiles (10 cm). A roof window stays a covering opening: neither a roof hatch nor flashing is represented.
 
+A roof may carry `vents`: a `slate` vent (24 × 20 cm) or an `outlet`, the larger hood of a ventilation duct, placed by its centre in plan. Vents stand on one slope and follow the same placement rules as roof windows, without piercing the covering. « Toit » keeps those the rebuilt roof can still carry. They are written in the project file only: the app has no tool to place them.
+
 Exterior colours come from the site's colour fields, with no certified colorimetric value. Interior faces stay white. A solid exterior leaf (front door, garage door) takes its own joinery material, which reflects the sky in every view instead of the room.
 
 ## Roof edges and façade trims
@@ -30,11 +32,11 @@ These parts are drawn, never written to the project: no dimension of the plan ch
 
 `src/scene/roofEdges.ts` reads the edges of all the `roofs` together. An edge shared by two slopes is a ridge, a hip or a valley; an outer edge is an eave when the slope falls towards it, a verge otherwise. An edge under or against another slope gets nothing. Overhangs come from the plan only: where the roof is drawn flush with the walls, the covering just passes the render by 3 cm. An eave stops higher when a window stands under it, and eaves on both sides of a hip drop by the same height so that their corners meet. The wall bands stop under the covering so extended.
 
-`src/scene/exteriorDetails.ts` draws the parts: boxed eaves with a white fascia and soffit, zinc gutters standing on the last slates and mitred at corners, one downpipe per gutter (two past 9 m) at a corner of the ground-floor wall and at least 25 cm from an opening, overlapping slates hung on the gables along the verges, ridge caps in the roof's colour, zinc valleys, and a crown with a rain cap on each stack. Aligned eaves of two roofs share one gutter. The water of an eave flush with its wall turns the corner instead: a zinc elbow and a hopper head on the gable, then the downpipe, when the gable leaves 24 cm before its first opening. `gutterColor` colours the gutters, `downpipeColor` the downpipes and hopper heads (the gutters' colour when absent).
+`src/scene/exteriorDetails.ts` draws the parts: boxed eaves with a white fascia and a boarded soffit, moulded gutters hung on the fascia and mitred at corners, one downpipe per gutter (two past 9 m) at a corner of the ground-floor wall and at least 25 cm from an opening, joined to its gutter by a swan neck, overlapping slates hung on the gables along the verges, ridge caps in the roof's colour, a narrow zinc line in the valleys, and a crown with a rain cap on each stack. Aligned eaves of two roofs share one gutter. An eave flush with its wall has a zinc gutter standing on the last slates instead, whatever `gutterColor` says, and its water turns the corner: a zinc elbow and a hopper head on the gable, then the downpipe, when the gable leaves 24 cm before its first opening. `gutterColor` colours the hanging gutters, the downpipes and the hopper heads.
 
-On façades, every window with a sill gets an exterior sill. `surroundColor` adds a 20 cm band around each opening, narrower near a corner or another opening; `shutterColor` adds roller shutters to windows and sliding windows, shown raised: guide rails and the last slat. Both are absent by default. Openings of the upper levels shown from outside get the same trims. Where an upper storey stands out over a recessed entrance, its underside takes the façade render.
+On façades, every window with a sill gets an exterior sill. `surroundColor` adds a 20 cm band around each opening, turned into the reveal, narrower near a corner or another opening; `shutterColor` adds roller shutters to windows and sliding windows, shown raised: guide rails and the last slat. Both are absent by default. Openings of the upper levels shown from outside get the same trims. Where an upper storey stands out over a recessed entrance, its underside takes the façade render.
 
-All trims share one material and carry their colour in the vertices: one mesh per wall (`facade-trim:<wallId>`, cut with its wall) and one for the roof (`roof-trim`). After building, the viewer merges the still façade and roof meshes that share a material (`mergeStillExterior`), so an exterior with its trims costs fewer draws than the bare one did.
+All trims share one material and carry their colour in the vertices: one mesh per wall (`facade-trim:<wallId>`, cut with its wall) and one for the roof (`roof-trim`). After building, the viewer merges the still façade and roof meshes that share a material (`mergeStillExterior`), so an exterior with its trims costs fewer draws than the bare one did. The roof's trims cast no shadow: the covering's edge casts the eave's.
 
 Reference documents are used to check openings and interior volumes. No fence or planting is invented: only declared surfaces and boundaries are rendered. Every ground texture is deterministic and generated locally, with no image download.
 
@@ -51,8 +53,7 @@ site?: {
   declaredArea?: number;       // plan information, distinct from the computation
   facadeColor?: string;        // #rrggbb
   roofColor?: string;
-  gutterColor?: string;        // gutters
-  downpipeColor?: string;      // absent: the gutters' colour
+  gutterColor?: string;        // hanging gutters and downpipes
   surroundColor?: string;      // band around the openings; absent: none
   shutterColor?: string;       // raised roller shutters; absent: none
   surfaces?: {
@@ -87,6 +88,11 @@ site?: {
       center: [number, number]; // window centre in plan (x, z)
       width: number;            // horizontal width, in metres
       height: number;           // height along the rafter, in metres
+    }[];
+    vents?: {
+      id: string;
+      kind: 'slate' | 'outlet';
+      center: [number, number]; // in plan (x, z)
     }[];
     thickness?: number;         // covering top to attic ceiling, square to the slope, in metres
   }[];

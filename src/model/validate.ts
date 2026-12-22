@@ -7,6 +7,7 @@ import {
   PointSchema,
   ProjectSiteShapeSchema,
   RoofDormerSchema,
+  RoofVentSchema,
   RoofWindowSchema,
   RoomBoundarySchema,
   RoomShapeSchema,
@@ -43,6 +44,7 @@ import {
   polygonInsidePolygon,
   polygonOverlapArea,
   resolveRoofDormer,
+  resolveRoofVent,
   resolveRoofWindow,
   wallLength,
 } from './geometry';
@@ -643,6 +645,18 @@ export function validateProject(
             // with the same function as the renderer: a single rule.
             const resolved = resolveRoofWindow(roof.vertices, roof.faces, window);
             if (resolved.error) fail(resolved.error);
+          }
+        }
+        if (roof.vents !== undefined) {
+          if (!Array.isArray(roof.vents) || roof.vents.length > 60)
+            fail(`Sorties de toit invalides : ${roof.id}`);
+          for (const vent of roof.vents) {
+            if (!record(vent)) fail('Une sortie de toit doit être un objet.');
+            id(vent.id);
+            if (!matches(v.pick(RoofVentSchema, ['kind', 'center']), vent))
+              fail(`Sortie de toit invalide : ${vent.id}`);
+            if (resolveRoofVent(roof.vertices, roof.faces, vent).error)
+              fail(`La sortie de toit ${vent.id} doit rester sur un seul pan.`);
           }
         }
       }

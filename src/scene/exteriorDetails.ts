@@ -11,13 +11,26 @@ import { EAVE_BOX, type RoofRim, type RoofSeam } from './roofEdges';
 
 type Point3 = [number, number, number];
 
-const SOFFIT_COLOR = '#e9e4d8';
+const SOFFIT_COLOR = '#efeeea';
+const JOINT_COLOR = '#b9b7b0';
+const ZINC_COLOR = '#8f999c';
+const VENT_COLOR = '#26292d';
 const SILL_COLOR = '#e6e2d8';
-const VALLEY_COLOR = '#8d9498';
 /** Width of the band around an opening, and how far it stands out of the wall. */
 const SURROUND_WIDTH = 0.2;
 const SURROUND_DEPTH = 0.029;
 const PIPE = { width: 0.08, depth: 0.06 };
+/** Moulded gutter hung on the fascia, as (out, up) from the covering's edge. */
+const GUTTER: [number, number][] = [
+  [0, -0.11],
+  [0.055, -0.11],
+  [0.06, -0.095],
+  [0.075, -0.07],
+  [0.1, -0.045],
+  [0.108, -0.025],
+  [0.12, -0.02],
+  [0.12, -0.008],
+];
 
 /**
  * Collects flat facets of many colours into one mesh: a whole façade's trims, or a whole
@@ -104,9 +117,9 @@ export function roofTrims(
   trims: TrimBuilder,
   rims: RoofRim[],
   seams: RoofSeam[],
-  colors: { roofColor: string; gutterColor: string; downpipeColor: string; ground: number },
+  colors: { roofColor: string; gutterColor: string; ground: number },
 ) {
-  const { roofColor, gutterColor, downpipeColor, ground } = colors;
+  const { roofColor, gutterColor, ground } = colors;
   const pipes: Point2[] = [];
   const verges = rims.filter((rim) => rim.kind === 'verge');
   for (const rim of rims) {
@@ -119,10 +132,18 @@ export function roofTrims(
       continue;
     }
     strip(0, length, [-0.005, -EAVE_BOX], [-0.005, -0.01], [1, 0], SOFFIT_COLOR);
-    for (const { start, end, depth } of rim.spans)
-      if (depth > 0.01)
-        strip(start, end, [-depth, -EAVE_BOX], [-0.005, -EAVE_BOX], [0, -1], SOFFIT_COLOR);
-    // The box's end, seen from the gable side: slated like the verge it finishes.
+    const soffit = (start: number, end: number, depth: number) => {
+      strip(start, end, [-depth, -EAVE_BOX], [-0.005, -EAVE_BOX], [0, -1], SOFFIT_COLOR);
+      if (depth < 0.1) return;
+      const boards = Math.max(1, Math.round((end - start) / 0.25));
+      for (let i = 1; i < boards; i++) {
+        const at = start + ((end - start) * i) / boards;
+        const under = -EAVE_BOX - 0.001;
+        strip(at, at + 0.006, [-depth, under], [-0.005, under], [0, -1], JOINT_COLOR);
+      }
+    };
+    for (const { start, end, depth } of rim.spans) if (depth > 0.01) soffit(start, end, depth);
+    // The box's end, seen from the gable side under the last slate.
     for (const [open, at, inset, facing, span] of [
       [rim.openFrom, 0, 0.01, back, rim.spans[0]],
       [rim.openTo, length, length - 0.01, along, rim.spans.at(-1)],
@@ -137,7 +158,7 @@ export function roofTrims(
           point(inset, -depth, depth * rim.rise - 0.01),
         ],
         facing,
-        roofColor,
+        SOFFIT_COLOR,
       );
       // The box's back, past the wall's corner.
       const [start, end] = at ? [span.wallEnd, inset] : [inset, span.wallStart];
@@ -151,14 +172,29 @@ export function roofTrims(
           SOFFIT_COLOR,
         );
     }
-    // A slate roof's gutter: a zinc channel standing on the last slates, over the fascia.
+    // Nothing may stand out of a flush eave: its gutter stays on the slates.
+    const flush = rim.spans.length > 0 && rim.spans.every((span) => span.depth < 0.1);
     const { rise } = rim;
     const bed = (out: number): [number, number] => [out, 0.012 - out * rise];
-    strip(0, length, [0.002, -0.075], [0.002, -0.02], [1, 0], gutterColor);
-    strip(0, length, [0.002, -0.02], [0.03, 0.075], [1, -0.3], gutterColor);
-    strip(0, length, [0.018, 0.075], [0.03, 0.075], [0, 1], gutterColor);
-    strip(0, length, [0, 0.012], [0.018, 0.075], [-1, 0.3], gutterColor);
-    strip(0, length, bed(-0.14), bed(0), [rise, 1], gutterColor);
+    if (flush) {
+      strip(0, length, [0.002, -0.075], [0.002, -0.02], [1, 0], ZINC_COLOR);
+      strip(0, length, [0.002, -0.02], [0.03, 0.075], [1, -0.3], ZINC_COLOR);
+      strip(0, length, [0.018, 0.075], [0.03, 0.075], [0, 1], ZINC_COLOR);
+      strip(0, length, [0, 0.012], [0.018, 0.075], [-1, 0.3], ZINC_COLOR);
+      strip(0, length, bed(-0.14), bed(0), [rise, 1], ZINC_COLOR);
+    } else {
+      for (const [i, [o1, u1]] of GUTTER.entries()) {
+        if (!i) continue;
+        const [o0, u0] = GUTTER[i - 1];
+        strip(0, length, [o0, u0], [o1, u1], [u1 - u0, o0 - o1], gutterColor);
+      }
+      const [lip, brim] = GUTTER.at(-1)!;
+      strip(0, length, [lip - 0.012, brim], [lip, brim], [0, 1], gutterColor);
+      strip(0, length, [0.05, -0.09], [lip - 0.012, brim], [-1, 0.7], gutterColor);
+      strip(0, length, [0, -0.09], [0.05, -0.09], [0, 1], gutterColor);
+      strip(0, length, [0.001, -0.09], [0.001, -0.005], [1, 0], gutterColor);
+    }
+    const end: [number, number][] = flush ? [[0.002, -0.02], [0.03, 0.075], bed(-0.1)] : GUTTER;
     for (const [open, at, facing] of [
       [rim.openFrom, 0.001, back],
       [rim.openTo, length - 0.001, along],
@@ -166,48 +202,55 @@ export function roofTrims(
       if (open)
         for (const side of [facing, facing.map((v) => -v) as Point3])
           trims.facet(
-            [point(at, 0.002, -0.02), point(at, 0.03, 0.075), point(at, ...bed(-0.1))],
+            end.map(([out, up]) => point(at, out, up)),
             side,
-            gutterColor,
+            flush ? ZINC_COLOR : gutterColor,
           );
 
     if (length < 1.5) continue;
-    // Nothing may stand out of a flush eave: its water turns the corner onto the gable.
-    const flush = rim.spans.length > 0 && rim.spans.every((span) => span.depth < 0.1);
     let turned = false;
     if (flush)
       for (const [open, end] of [
         [rim.openFrom, rim.from],
         [rim.openTo, rim.to],
       ] as const)
-        if (open && gablePipe(trims, verges, end, ground, gutterColor, downpipeColor)) {
+        if (open && gablePipe(trims, verges, end, ground, gutterColor)) {
           pipes.push([end[0], end[2]]);
           turned = true;
         }
     if (turned) continue;
     for (const at of pipePositions(rim, length, pipes, point)) {
-      const span = rim.spans.find((s) => at >= s.start && at <= s.end)!;
+      const { depth } = rim.spans.find((s) => at >= s.start && at <= s.end)!;
       const [x, , z] = point(at, 0, 0);
       pipes.push([x, z]);
-      trims.box(
-        (a, u, o) => point(at + a, o - span.depth, u - rim.from[1]),
-        [-PIPE.width / 2, PIPE.width / 2],
-        [ground + 0.02, rim.from[1] - EAVE_BOX],
-        [0.01, 0.01 + PIPE.depth],
-        downpipeColor,
-      );
+      const wall = 0.01 + PIPE.depth / 2 - depth;
+      const low = ground + 0.02 - rim.from[1];
+      // A swan neck brings the water back under the soffit.
+      const path: [number, number][] = flush
+        ? [
+            [wall, -EAVE_BOX],
+            [wall, low],
+          ]
+        : [
+            [0.045, -0.1],
+            [0.045, -EAVE_BOX - 0.02],
+            [wall, -EAVE_BOX - 0.06 - (0.045 - wall) * 0.45],
+            [wall, low],
+          ];
+      pipe(trims, (a, o, u) => point(at + a, o, u), path, gutterColor);
     }
   }
   for (const { kind, from, to, sides } of seams) {
     const ridge = kind === 'ridge';
-    const color = ridge ? roofColor : VALLEY_COLOR;
+    const color = ridge ? roofColor : ZINC_COLOR;
+    const width = ridge ? 0.11 : 0.03;
     const up = sides[0].normal.map((v, i) => v + sides[1].normal[i]);
     const size = Math.hypot(...up);
     const move = (p: Point3, across: number[], width: number, normal: number[], lift: number) =>
       p.map((v, i) => v + across[i] * width + normal[i] * lift) as Point3;
     const crest = (p: Point3) => move(p, up, 0, up, (ridge ? 0.03 : 0.01) / size);
     for (const { across, normal } of sides) {
-      const edge = (p: Point3, lift: number) => move(p, across, 0.11, normal, lift);
+      const edge = (p: Point3, lift: number) => move(p, across, width, normal, lift);
       trims.facet([crest(from), crest(to), edge(to, 0.014), edge(from, 0.014)], normal, color);
       if (ridge)
         trims.facet(
@@ -215,6 +258,59 @@ export function roofTrims(
           across,
           color,
         );
+    }
+  }
+}
+
+/** A rectangular pipe bent along a path across the eave. */
+function pipe(
+  trims: TrimBuilder,
+  at: (along: number, out: number, up: number) => Point3,
+  path: [number, number][],
+  color: string,
+) {
+  const [half, thick] = [PIPE.width / 2, PIPE.depth / 2];
+  const sides = path.slice(1).map(([o, u], i) => {
+    const [dout, dup] = [o - path[i][0], u - path[i][1]];
+    const size = Math.hypot(dout, dup);
+    return [-dup / size, dout / size];
+  });
+  const joint = path.map((_, i) => {
+    const [a, b] = [sides[Math.max(0, i - 1)], sides[Math.min(sides.length - 1, i)]];
+    const cos = 1 + a[0] * b[0] + a[1] * b[1];
+    return [((a[0] + b[0]) * thick) / cos, ((a[1] + b[1]) * thick) / cos];
+  });
+  const origin = at(0, 0, 0);
+  const world = (along: number, out: number, up: number) =>
+    at(along, out, up).map((v, i) => v - origin[i]) as Point3;
+  for (const [i, [out, up]] of sides.entries()) {
+    const corner = (end: number, face: number, along: number) =>
+      at(
+        along,
+        path[i + end][0] + joint[i + end][0] * face,
+        path[i + end][1] + joint[i + end][1] * face,
+      );
+    for (const face of [-1, 1]) {
+      trims.facet(
+        [
+          corner(0, face, -half),
+          corner(1, face, -half),
+          corner(1, face, half),
+          corner(0, face, half),
+        ],
+        world(0, out * face, up * face),
+        color,
+      );
+      trims.facet(
+        [
+          corner(0, -1, half * face),
+          corner(1, -1, half * face),
+          corner(1, 1, half * face),
+          corner(0, 1, half * face),
+        ],
+        world(face, 0, 0),
+        color,
+      );
     }
   }
 }
@@ -272,8 +368,7 @@ function gablePipe(
   verges: RoofRim[],
   end: Point3,
   ground: number,
-  gutterColor: string,
-  downpipeColor: string,
+  color: string,
 ): boolean {
   const same = (p: Point3) => Math.hypot(...p.map((v, i) => v - end[i])) < 0.02;
   const gable = verges.find((rim) => same(rim.from) || same(rim.to));
@@ -295,14 +390,14 @@ function gablePipe(
   // The elbow leans: each of its ends keeps a level cut.
   const lean = (along: number, up: number, out: number) =>
     at(along + ((end[1] - up) / 0.42) * 0.12, up, out);
-  trims.box(lean, [-0.03, 0.05], [head, end[1]], [0.04, 0.11], gutterColor);
-  trims.box(at, [0.03, 0.23], [head - 0.17, head], [0, 0.16], downpipeColor);
+  trims.box(lean, [-0.03, 0.05], [head, end[1]], [0.04, 0.11], ZINC_COLOR);
+  trims.box(at, [0.03, 0.23], [head - 0.17, head], [0, 0.16], color);
   trims.box(
     at,
     [0.13 - PIPE.width / 2, 0.13 + PIPE.width / 2],
     [ground + 0.02, head - 0.17],
     [0.01, 0.01 + PIPE.depth],
-    downpipeColor,
+    color,
   );
   return true;
 }
@@ -377,6 +472,31 @@ export function openingTrims(
     if (left > 0.02) trims.box(at, [start - left, start], [foot, top], out, colors.surround);
     if (right > 0.02) trims.box(at, [end, end + right], [foot, top], out, colors.surround);
     trims.box(at, [start - left, end + right], [top, top + SURROUND_WIDTH], out, colors.surround);
+    // The band's render turns into the reveal, up to the joinery.
+    const [face, back] = [SURROUND_DEPTH, -trim.reveal];
+    const level = sill ? bottom : trim.foot;
+    const origin = at(0, 0, 0);
+    const toward = (sign: number, axis: Point3) =>
+      axis.map((v, i) => (v - origin[i]) * sign) as Point3;
+    for (const [side, sign] of [
+      [start + 0.002, 1],
+      [end - 0.002, -1],
+    ])
+      trims.facet(
+        [at(side, level, back), at(side, level, face), at(side, top, face), at(side, top, back)],
+        toward(sign, at(1, 0, 0)),
+        colors.surround,
+      );
+    trims.facet(
+      [
+        at(start, top - 0.002, back),
+        at(end, top - 0.002, back),
+        at(end, top - 0.002, face),
+        at(start, top - 0.002, face),
+      ],
+      toward(-1, at(0, 1, 0)),
+      colors.surround,
+    );
   }
   if (sill) {
     const ears = [left, right].map((free) => Math.min(free, 0.05));
@@ -389,7 +509,9 @@ export function openingTrims(
     );
   }
   if (colors.shutter && glazed) {
-    const depth: [number, number] = [-0.028, -0.004];
+    // The rails stand against the joinery, at the back of the reveal.
+    const rail = -trim.reveal;
+    const depth: [number, number] = [rail, rail + 0.024];
     const foot = bottom + (sill ? 0.01 : 0);
     trims.box(at, [start, start + 0.045], [foot, top], depth, colors.shutter);
     trims.box(at, [end - 0.045, end], [foot, top], depth, colors.shutter);
@@ -398,14 +520,14 @@ export function openingTrims(
       at,
       [start + 0.045, end - 0.045],
       [top - 0.075, top],
-      [-0.024, -0.01],
+      [rail + 0.004, rail + 0.018],
       colors.shutter,
     );
     trims.box(
       at,
       [start + 0.045, end - 0.045],
       [top - 0.09, top - 0.075],
-      [-0.028, -0.006],
+      [rail, rail + 0.022],
       colors.shutter,
     );
   }
@@ -490,4 +612,33 @@ export function mergeStillExterior(exterior: ExteriorScene) {
     ...exterior.facadeMeshes,
     ...exterior.roofMeshes,
   ];
+}
+
+/** A slate vent or a larger outlet hood, on its slope: `at` gives across, up the slope, out. */
+export function roofVentTrims(
+  trims: TrimBuilder,
+  at: (across: number, up: number, out: number) => Point3,
+  { width, height, rise }: { width: number; height: number; rise: number },
+) {
+  const [half, low, high] = [width / 2, -height / 2, height / 2];
+  const origin = at(0, 0, 0);
+  const facing = (across: number, up: number, out: number) =>
+    at(across, up, out).map((v, i) => v - origin[i]) as Point3;
+  // A wedge open towards the eave, its hood running a little past the mouth.
+  trims.facet(
+    [at(-half, high, 0.004), at(half, high, 0.004), at(half, low, rise), at(-half, low, rise)],
+    facing(0, rise, height),
+    VENT_COLOR,
+  );
+  for (const side of [-1, 1])
+    trims.facet(
+      [at(side * half, high, 0.004), at(side * half, low, rise), at(side * half, low, 0.004)],
+      facing(side, 0, 0),
+      VENT_COLOR,
+    );
+  trims.facet(
+    [at(-half, low, 0.004), at(half, low, 0.004), at(half, low, rise), at(-half, low, rise)],
+    facing(0, -1, 0),
+    '#0c0d0f',
+  );
 }

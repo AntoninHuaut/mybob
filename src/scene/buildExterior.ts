@@ -26,9 +26,11 @@ import {
   pointInOrOnPolygon,
   pointInPolygon,
   resolveRoofDormer,
+  resolveRoofVent,
   resolveRoofWindow,
   roofFaceHeightAt,
   roofFacePlanOutline,
+  ROOF_VENTS,
   roofWindowPoint,
   wallLength,
   wallSections,
@@ -41,6 +43,7 @@ import {
   chimneyTrims,
   openingTrims,
   roofTrims,
+  roofVentTrims,
   TrimBuilder,
   type OpeningTrim,
 } from './exteriorDetails';
@@ -1551,6 +1554,15 @@ export function buildExterior(project: HouseProject, level: Level, scene: Scene)
         roofWindowPoint(frame, a, u, d),
       );
     }
+    for (const vent of r.vents ?? []) {
+      const { frame } = resolveRoofVent(r.vertices, r.faces, vent);
+      if (frame)
+        roofVentTrims(
+          roofTrim,
+          (a, u, d) => roofWindowPoint(frame, a, u, d),
+          ROOF_VENTS[vent.kind],
+        );
+    }
     for (const [i, face] of r.faces.entries())
       roofMeshes.push(
         add(faceMesh(`roof:${r.id}:${i}`, r.vertices, face, scene, holes.get(i)), roof, 'roof'),
@@ -1604,7 +1616,6 @@ export function buildExterior(project: HouseProject, level: Level, scene: Scene)
   roofTrims(roofTrim, rims, seams, {
     roofColor: site.roofColor ?? DEFAULT_ROOF_COLOR,
     gutterColor: site.gutterColor ?? DEFAULT_GUTTER_COLOR,
-    downpipeColor: site.downpipeColor ?? site.gutterColor ?? DEFAULT_GUTTER_COLOR,
     ground: site.elevation,
   });
   // The covering runs on past the wall, in its own plane, so the slates line up.

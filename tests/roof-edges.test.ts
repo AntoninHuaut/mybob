@@ -218,13 +218,14 @@ test('the downpipe of a flush eave stands on the gable, not out of the eave wall
     const project = house(GABLED);
     for (const vertex of project.site!.roofs![0].vertices)
       if (vertex[1] === 3) vertex[2] += vertex[2] < 3 ? -overhang : overhang;
-    project.site!.downpipeColor = '#ff0000';
+    project.site!.gutterColor = '#ff0000';
     const { engine, scene, built } = build(project);
     const trim = built.roofMeshes.find((mesh) => mesh.name === 'roof-trim')!;
     const position = trim.getVerticesData('position')!;
     const color = trim.getVerticesData('color')!;
     const red = Array.from({ length: position.length / 3 }, (_, i) => i).filter(
-      (i) => color[i * 4] > 0.9 && color[i * 4 + 1] < 0.1,
+      // Below the eave: the downpipes alone, without the gutters.
+      (i) => position[i * 3 + 1] < 2 && color[i * 4] > 0.9 && color[i * 4 + 1] < 0.1,
     );
     const { outline } = project.levels[0];
     const [x1, z1] = [0, 1].map((axis) => Math.max(...outline.map((point) => point[axis])));
@@ -238,6 +239,25 @@ test('the downpipe of a flush eave stands on the gable, not out of the eave wall
   };
   assert.deepEqual(sides(0), { gable: true, eave: false });
   assert.deepEqual(sides(0.3), { gable: false, eave: true });
+});
+
+test('a vent stands on its slope and is refused across a ridge', () => {
+  const project = house(GABLED);
+  const [roof] = project.site!.roofs!;
+  const { outline } = project.levels[0];
+  const x = (outline[0][0] + outline[2][0]) / 2;
+  const count = () => {
+    const { engine, scene, built } = build(validateProject(project));
+    const vertices = built.roofMeshes.find((mesh) => mesh.name === 'roof-trim')!.getTotalVertices();
+    scene.dispose();
+    engine.dispose();
+    return vertices;
+  };
+  const bare = count();
+  roof.vents = [{ id: 'chatiere', kind: 'slate', center: [x, 1.2] }];
+  assert.ok(count() > bare);
+  roof.vents[0].center = [x, roof.vertices[4][2]];
+  assert.throws(() => validateProject(project), /un seul pan/);
 });
 
 test('downpipes reach the ground, and merging keeps the silhouette with fewer meshes', () => {
