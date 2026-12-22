@@ -11,6 +11,11 @@ CI (`CI` set) forces SwiftShader software WebGL with two workers, which also swi
 to its software-renderer path (`hardwareRenderer` in `viewer.ts`: no shader warm-up, no orbit
 occlusion). Reproduce a CI-only failure with `CI=1 pnpm exec playwright test ...`.
 
+CI records no trace, screenshot or HTML report, as it uploads none. A local failure keeps a trace
+(actions, DOM snapshots, console, network) without the filmstrip: its continuous page capture
+slows a software-rendered scene up to 20 times (measured 2026-12-22: two tests took 81 s with
+the filmstrip, 9 s with DOM snapshots only).
+
 After every `goto` or `reload` of the app, a test calls `startupDone(page)` (`e2e/startup.ts`:
 start-up finished, or stopped on a modal question such as a received link)
 before acting. Start-up awaits work (the project files, the texture worker) before it loads

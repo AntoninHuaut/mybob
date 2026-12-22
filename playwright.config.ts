@@ -33,11 +33,13 @@ export default defineConfig({
   // Software WebGL on the shared Linux runner takes longer than a local GPU.
   timeout: process.env.CI ? 90_000 : 45_000,
   expect: { timeout: 10_000 },
-  reporter: [['list'], ['html', { open: 'never' }]],
+  reporter: process.env.CI ? 'list' : [['list'], ['html', { open: 'never' }]],
   use: {
     baseURL,
-    trace: 'retain-on-failure',
-    screenshot: 'only-on-failure',
+    // CI uploads neither. The trace's screenshots film the page all through the test, which
+    // starves a software-rendered scene: up to 20 times slower.
+    trace: process.env.CI ? 'off' : { mode: 'retain-on-failure', screenshots: false },
+    screenshot: process.env.CI ? 'off' : 'only-on-failure',
     // The Linux runner has no GPU; locally Chromium keeps its hardware WebGL.
     ...(process.env.CI && {
       launchOptions: { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] },
