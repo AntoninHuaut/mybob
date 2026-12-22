@@ -40,9 +40,9 @@ export function applyLookSensitivity(camera: UniversalCamera, multiplier: number
   return value;
 }
 
-/** 75° vertical (108° across at 16:9): narrower, rooms read smaller than they are; wider, the edges stretch. */
-const WALK_FOV = (75 * Math.PI) / 180;
-/** A portrait phone would see 41° across at 75° high: it opens up to 90° to keep 50°. */
+/** 80° vertical (112° across at 16:9): narrower, rooms read smaller than they are; wider, the edges stretch. */
+const WALK_FOV = (80 * Math.PI) / 180;
+/** A portrait phone would see 44° across at 80° high: it opens up to 90° to keep 50°. */
 const PORTRAIT_WIDTH_FOV = (50 * Math.PI) / 180;
 const PORTRAIT_MAX_FOV = Math.PI / 2;
 

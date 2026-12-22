@@ -295,7 +295,7 @@ false`) gate off `orbitTaa`, `orbitOcclusion` and `orbitFxaa`, relying on canvas
   and stairs; it needs no canvas focus and `clear()` leaves it to its thumb. Babylon's own touch
   input, which walks with one finger, is removed: its mouse input takes the finger for the look,
   three times faster than a mouse. A tap picks under the finger (`useTouched`) within `WALK_REACH`;
-  a finger never asks for the pointer lock. `walkFov` widens the 75° vertical field up to 90° on
+  a finger never asks for the pointer lock. `walkFov` widens the 80° vertical field up to 90° on
   a portrait touch screen, to keep about 50° across.
 - The visit reads as a daylit room: a pale floor bounces most of the light back, so a white
   ceiling stays white (`FLOOR_BOUNCE`, `walkGroundColor`), and its own sun
