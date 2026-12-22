@@ -85,10 +85,11 @@ These files replace reliance on any previous chat context.
 
 ## Work and verification
 
-Use Node 26 and `pnpm install --frozen-lockfile`. Verify locally only what the change
-touches, never the whole suite as a reflex. Unit test files mirror the module they test
-(`tests/furniture.test.ts`, `tests/plan-openings.test.ts`): run the touched ones,
-`node --import tsx --test --test-isolation=none tests/<zone>.test.ts`.
+Use Node 26 and `pnpm install --frozen-lockfile`. While working, run
+only the touched unit test files; they mirror the module they test (`tests/furniture.test.ts`,
+`tests/plan-openings.test.ts`): `node --import tsx --test --test-isolation=none tests/<zone>.test.ts`.
+Before every push, run `pnpm exec tsc --noEmit` and `pnpm test` (all unit tests, under 20 s):
+most red CI runs were type errors or unit failures. Leave the full e2e suite to CI.
 `pnpm run ci` (format, unit tests, build, public-build check) is the local release gate;
 it does not run e2e. Happy DOM and Babylon NullEngine prove behavior, not visual correctness.
 
