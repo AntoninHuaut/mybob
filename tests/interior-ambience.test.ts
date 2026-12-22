@@ -6,9 +6,11 @@ import { ArcRotateCamera } from '@babylonjs/core/Cameras/arcRotateCamera';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { ImageProcessingConfiguration } from '@babylonjs/core/Materials/imageProcessingConfiguration';
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
+import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import type { Level } from '../src/model/types';
 import { HouseViewer } from '../src/scene/viewer';
+import { STANDARD_RENDER_PROFILE, WALK_RENDER_PROFILE } from '../src/scene/architecturalMode';
 import { createWalkCamera } from '../src/scene/walkCamera';
 import {
   bounceFaces,
@@ -25,7 +27,6 @@ import {
   toHalfFloat,
   ORBIT_BLOOM_WEIGHT,
   ORBIT_BLOOM_THRESHOLD,
-  INTERIOR_GROUND_COLOR,
   type BounceFace,
 } from '../src/scene/interiorAmbience';
 
@@ -212,13 +213,11 @@ test('half floats encode the range the environment needs', () => {
   }
 });
 
-test('the visit ground bounce is darker than the editor one and keeps a warm tone', () => {
-  const editor = [0.7137, 0.7059, 0.6353];
-  assert.ok(INTERIOR_GROUND_COLOR.r < editor[0]);
-  assert.ok(INTERIOR_GROUND_COLOR.g < editor[1]);
-  assert.ok(INTERIOR_GROUND_COLOR.b < editor[2]);
-  assert.ok(INTERIOR_GROUND_COLOR.r > INTERIOR_GROUND_COLOR.g);
-  assert.ok(INTERIOR_GROUND_COLOR.g > INTERIOR_GROUND_COLOR.b);
+test('the visit ground bounce keeps a warm tone, on screen and in the headset', () => {
+  for (const { walkGroundColor } of [STANDARD_RENDER_PROFILE, WALK_RENDER_PROFILE]) {
+    const { r, g, b } = Color3.FromHexString(walkGroundColor);
+    assert.ok(r > g && g > b, walkGroundColor);
+  }
 });
 
 test('an engine without raw textures or a pre-pass degrades to no ambience', () => {

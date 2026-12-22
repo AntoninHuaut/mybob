@@ -13,6 +13,7 @@ import {
   ARCHITECTURAL_RENDER_PROFILE,
   isArchitecturalActive,
   STANDARD_RENDER_PROFILE,
+  WALK_RENDER_PROFILE,
 } from '../src/scene/architecturalMode';
 import { SceneLighting } from '../src/scene/sceneLighting';
 import { ViewEffects } from '../src/scene/viewEffects';
@@ -55,7 +56,9 @@ test('architectural profile activates only for desktop 3D views, never Plan or V
   assert.equal(activeRenderProfile(true, 'overview', false), ARCHITECTURAL_RENDER_PROFILE);
   assert.equal(activeRenderProfile(true, 'plan', false), STANDARD_RENDER_PROFILE);
   assert.equal(activeRenderProfile(true, 'walk', true), STANDARD_RENDER_PROFILE);
-  assert.equal(activeRenderProfile(false, 'walk', false), STANDARD_RENDER_PROFILE);
+  assert.equal(activeRenderProfile(false, 'walk', false), WALK_RENDER_PROFILE);
+  assert.equal(activeRenderProfile(false, 'walk', true), STANDARD_RENDER_PROFILE);
+  assert.equal(activeRenderProfile(false, 'overview', false), STANDARD_RENDER_PROFILE);
 });
 
 test('SceneLighting sharpens standard 3D lighting in architectural mode while preserving Plan and Solar', () => {
@@ -80,6 +83,11 @@ test('SceneLighting sharpens standard 3D lighting in architectural mode while pr
     lighting.apply('walk', level, undefined, true);
     assert.equal(sun.intensity, ARCHITECTURAL_RENDER_PROFILE.walkSunIntensity);
     assert.equal(sky.intensity, ARCHITECTURAL_RENDER_PROFILE.walkHemisphericIntensity);
+
+    lighting.apply('walk', level);
+    const onScreen = sky.groundColor.r;
+    lighting.apply('walk', level, undefined, false, true);
+    assert.ok(onScreen > sky.groundColor.r, 'only the visit on screen gets the brighter bounce');
 
     lighting.apply('plan', level, undefined, true);
     assert.equal(sun.intensity, 0);
