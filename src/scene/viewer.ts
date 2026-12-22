@@ -269,7 +269,7 @@ export class HouseViewer {
   loadTimings?: { materialsMs: number; levelsMs: number; exteriorMs: number; totalMs: number };
   /**
    * A GPU rather than a software rasteriser (`isSoftwareRenderer`): only then are views
-   * prepared behind the overlay and does Vue 3D get its occlusion. CI's SwiftShader
+   * prepared behind the overlay and does Vue 3D get its occlusion. CI's software renderer
    * gets neither, which keeps its e2e scenarios within their timeouts.
    */
   private readonly hardwareRenderer: boolean;

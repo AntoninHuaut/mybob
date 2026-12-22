@@ -42,7 +42,13 @@ export default defineConfig({
     screenshot: process.env.CI ? 'off' : 'only-on-failure',
     // The Linux runner has no GPU; locally Chromium keeps its hardware WebGL.
     ...(process.env.CI && {
-      launchOptions: { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] },
+      launchOptions: {
+        // Mesa's llvmpipe draws this scene twice as fast as the bundled SwiftShader.
+        args:
+          process.platform === 'linux'
+            ? ['--use-angle=gl-egl', '--ignore-gpu-blocklist']
+            : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
+      },
     }),
   },
   projects: [

@@ -366,7 +366,7 @@ false`) gate off `orbitTaa`, `orbitOcclusion` and `orbitFxaa`, relying on canvas
   with one set of tools. It is released on leaving Vue 3D. The prepass it reads is
   shared with the walk, so whichever is released last switches the prepass off
   (`prePassInUse`). Software renderers never build it (`hardwareRenderer` in `viewer.ts`),
-  which keeps CI's SwiftShader e2e as before; the last effect tier fades it out like the
+  which keeps CI's software renderer e2e as before; the last effect tier fades it out like the
   walk's, for good.
 - Walk occlusion is **unconditional**: the probe that removed it below 24 frames per second has
   been deleted — judged on the test bench, losing the corner hollows cost more than a few
@@ -820,7 +820,7 @@ is what Babylon's Frame Graph provides, not the pipelines this app uses.
   full rebuild is deliberate (a moved stair also moves its stairwell, ceilings and
   collisions). It also makes every view cold again, so on a GPU the « Préparation de la vue… »
   overlay covers the canvas: an overlay that must outlive the edit goes through
-  `viewer.holdImage`. CI's SwiftShader skips that preparation, so only
+  `viewer.holdImage`. CI's software renderer skips that preparation, so only
   `tests/view-preparation.test.ts` covers it.
 - `viewer.setPlanReserve` moves the default Plan framing (and « Recentrer ») into the area an
   open edit bar leaves free, once per opening or closing; a view the visitor zoomed or panned
@@ -846,5 +846,5 @@ is what Babylon's Frame Graph provides, not the pipelines this app uses.
   (`Engines/WebGPU/Extensions/engine.multiRender`) the app never imports, so a WebGPU engine
   refuses the occlusion and renders the walk flatter without reporting anything. Importing it
   would not settle the question either: it is a second implementation of every pass (WGSL
-  shaders, a different prepass path) that CI's SwiftShader e2e never runs. One backend, one
+  shaders, a different prepass path) that CI's software renderer e2e never runs. One backend, one
   path to keep correct. Do not reintroduce a fallback.

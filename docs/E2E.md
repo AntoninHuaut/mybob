@@ -7,7 +7,9 @@ One-time prerequisite: `pnpm exec playwright install chromium` (on Linux,
 server: `playwright.config.ts`.
 
 Renderer: locally, Chromium keeps the machine's GPU and runs one worker, as several agents share the machine (`--workers=N` for more).
-CI (`CI` set) forces SwiftShader software WebGL with two workers, which also switches the app
+CI (`CI` set) forces software WebGL with two workers: Mesa's llvmpipe on Linux, twice as fast on
+this scene as Chromium's SwiftShader (148 s against 77 s for nine scenarios on one runner), which
+stays the fallback elsewhere. Either switches the app
 to its software-renderer path (`hardwareRenderer` in `viewer.ts`: no shader warm-up, no orbit
 occlusion). Reproduce a CI-only failure with `CI=1 pnpm exec playwright test ...`.
 
@@ -57,7 +59,7 @@ screenshots, test-results and traces are not uploaded by CI. Each shard builds
 the public application and runs its public check instead of waiting for the build job. Inspect text logs for failures and follow
 the linked local policy before reproducing a failure.
 
-Scenarios run in desktop Chromium, on the SwiftShader software renderer, to stay runnable on a
+Scenarios run in desktop Chromium, on a software renderer, to stay runnable on a
 machine without a GPU. They go through the interface and downloaded files, without accessing
 the engine's internal instance nor modifying `localStorage` directly. Assertions on visible
 text match the French interface.

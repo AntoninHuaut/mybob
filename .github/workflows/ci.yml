@@ -193,6 +193,12 @@ jobs:
           else
             echo "Chromium system libraries are already available"
           fi
+      - name: Install the Mesa software renderer
+        if: steps.passed.outputs.cache-hit != 'true'
+        timeout-minutes: 3
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends libgl1-mesa-dri libegl1 libegl-mesa0 libgles2 >/dev/null
       - name: Test public build in desktop Chromium
         if: steps.passed.outputs.cache-hit != 'true'
         run: |
