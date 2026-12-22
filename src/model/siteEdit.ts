@@ -1,6 +1,7 @@
 import {
   BOUNDARY_THICKNESS,
   bounds,
+  groundLevel,
   pointInOrOnPolygon,
   pointInPolygon,
   polygonArea,
@@ -93,7 +94,7 @@ function site(project: HouseProject): ProjectSite {
 
 /** Accesses stay within the plot, and the ground floor fits inside it. */
 function checkSite(project: HouseProject, next: ProjectSite): HouseProject {
-  if (!polygonInsidePolygon(project.levels[0].outline, next.boundary))
+  if (!polygonInsidePolygon(groundLevel(project).outline, next.boundary))
     throw new Error('La maison doit rester à l’intérieur du terrain.');
   for (const surface of next.surfaces ?? [])
     if (!polygonInsidePolygon(surface.polygon, next.boundary))

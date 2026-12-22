@@ -1,6 +1,6 @@
 import earcut from 'earcut';
-import type { CeilingSlope, HouseProject, Level, Point2, Room } from './types';
-import { resolveRoofWindow, roofFaceHeightAt } from './geometry';
+import type { CeilingSlope, HouseProject, Level, Opening, Point2, Room, Wall } from './types';
+import { alongWall, resolveRoofWindow, roofFaceHeightAt } from './geometry';
 
 /**
  * Ceiling of a level under its roof slopes. The ceiling is the lowest of the flat
@@ -592,6 +592,18 @@ export function ceilingSteps(
   }
   return faces;
 }
+
+/** The lowest ceiling over the width of an opening, on its wall's centre line. */
+export const ceilingOverOpening = (
+  level: Level,
+  wall: Wall,
+  { offset, width }: Pick<Opening, 'offset' | 'width'>,
+) =>
+  Math.min(
+    ...ceilingProfile(level, alongWall(wall, offset), alongWall(wall, offset + width)).flatMap(
+      (run) => [run.from, run.to],
+    ),
+  );
 
 /** What a roof window does to the ceiling under it: a hole, and the well's sides. */
 export interface CeilingWells {

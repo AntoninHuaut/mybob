@@ -178,6 +178,60 @@ export function wallJunctionSpan(wall: Wall, walls: readonly Wall[]): [number, n
   return spanStart < spanEnd ? [spanStart, spanEnd] : [0, len];
 }
 
+/**
+ * Two walls drawn to a shared corner on their centre lines leave a notch between their outer
+ * faces: its polygon, for each corner of `walls`. A very sharp corner is cut short instead of
+ * running to its point.
+ */
+export function cornerNotches(walls: readonly Wall[]): { polygon: Point2[]; walls: Wall[] }[] {
+  const near = (a: Point2, b: Point2) => Math.hypot(a[0] - b[0], a[1] - b[1]) <= 1e-4;
+  const nodes: Point2[] = [];
+  for (const { start, end } of walls)
+    for (const p of [start, end]) if (!nodes.some((q) => near(p, q))) nodes.push(p);
+  return nodes.flatMap((node) => {
+    // Every direction a wall leaves the corner in, both ways for a wall passing through.
+    const arms = walls.flatMap((wall) => {
+      const length = wallLength(wall);
+      if (length < 1e-6) return [];
+      const u: Point2 = [
+        (wall.end[0] - wall.start[0]) / length,
+        (wall.end[1] - wall.start[1]) / length,
+      ];
+      const r: Point2 = [node[0] - wall.start[0], node[1] - wall.start[1]];
+      const along = r[0] * u[0] + r[1] * u[1];
+      if (Math.abs(r[0] * u[1] - r[1] * u[0]) > 1e-4) return [];
+      if (along < -1e-4 || along > length + 1e-4) return [];
+      const forward = { wall, u, angle: Math.atan2(u[1], u[0]) };
+      const back = { wall, u: [-u[0], -u[1]] as Point2, angle: Math.atan2(-u[1], -u[0]) };
+      return [...(along < length - 1e-4 ? [forward] : []), ...(along > 1e-4 ? [back] : [])];
+    });
+    if (arms.length < 2) return [];
+    arms.sort((a, b) => a.angle - b.angle);
+    for (const [i, a] of arms.entries()) {
+      const b = arms[(i + 1) % arms.length];
+      const turn = b.angle - a.angle + (i === arms.length - 1 ? 2 * Math.PI : 0);
+      if (turn < Math.PI + 0.02) continue;
+      const [ha, hb] = [a.wall.thickness / 2, b.wall.thickness / 2];
+      const p: Point2 = [node[0] - a.u[1] * ha, node[1] + a.u[0] * ha];
+      const q: Point2 = [node[0] + b.u[1] * hb, node[1] - b.u[0] * hb];
+      const cross = a.u[0] * b.u[1] - a.u[1] * b.u[0];
+      const t =
+        Math.abs(cross) < 1e-6
+          ? Infinity
+          : ((q[0] - p[0]) * b.u[1] - (q[1] - p[1]) * b.u[0]) / cross;
+      const tip: Point2 = [p[0] + a.u[0] * t, p[1] + a.u[1] * t];
+      const reach = Math.hypot(tip[0] - node[0], tip[1] - node[1]);
+      return [
+        {
+          polygon: reach <= 4 * Math.max(ha, hb) ? [node, p, tip, q] : [node, p, q],
+          walls: [a.wall, b.wall],
+        },
+      ];
+    }
+    return [];
+  });
+}
+
 export function alongWall(wall: Wall, offset: number, normal = 0): Point2 {
   const length = wallLength(wall);
   const dx = (wall.end[0] - wall.start[0]) / length;
@@ -210,6 +264,9 @@ export function facingInside(
 export function traversable(opening: Opening): boolean {
   return opening.kind !== 'window';
 }
+
+/** The ground floor, which carries the plot: the first level, a basement being listed after it. */
+export const groundLevel = (project: Pick<HouseProject, 'levels'>): Level => project.levels[0];
 
 export function floorElevationAt(level: Level, point: Point2): number {
   const room = level.rooms.find(

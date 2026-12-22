@@ -8,8 +8,15 @@ import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import type { Scene } from '@babylonjs/core/scene';
 import type { Level, Opening, Point2, Stair, Wall } from '../model/types';
 import { headroom } from '../model/ceiling';
-import { alongWall, facingInside, wallLength, wallSections } from '../model/geometry';
+import {
+  alongWall,
+  cornerNotches,
+  facingInside,
+  wallLength,
+  wallSections,
+} from '../model/geometry';
 import { stairLayout } from '../model/stairGeometry';
+import { polygonMesh } from './buildHouse';
 
 /** The cut face sits just under the clip plane so the two never z-fight. */
 export const CAP_TOP_INSET = 0.018;
@@ -358,6 +365,17 @@ export function buildPlanOpenings(
     mesh.setEnabled(false);
     meshes.push(mesh);
   }
+  const cornerCaps = cornerNotches(level.walls).map(({ polygon, walls }, index) => {
+    const mesh = polygonMesh(`plan-corner-cap:${index}`, polygon, 0, scene);
+    mesh.material = capMaterial;
+    mesh.isPickable = false;
+    mesh.checkCollisions = false;
+    mesh.metadata = { kind: 'plan-wall-cap' };
+    mesh.setEnabled(false);
+    wallCaps.push(mesh);
+    const top = Math.min(...walls.map((wall) => wall.height ?? level.ceilingHeight));
+    return { mesh, top, walls: walls.map((wall) => wall.id) };
+  });
   return {
     meshes,
     wallCaps,
@@ -383,6 +401,14 @@ export function buildPlanOpenings(
             bottom <= height &&
             height < top &&
             (!options.wallIds || options.wallIds.has(mesh.metadata.wallId)),
+        );
+      }
+      for (const { mesh, top, walls } of cornerCaps) {
+        mesh.position.y = level.elevation + height - CAP_TOP_INSET;
+        mesh.setEnabled(
+          enabled &&
+            (continuous || height < top) &&
+            walls.every((id) => !options.wallIds || options.wallIds.has(id)),
         );
       }
       for (const { mesh, bottom, top } of openingFills) {

@@ -483,3 +483,39 @@ test('a room floor lowers within a metre, and a wall height must clear its openi
   assert.throws(() => setWallHeight(level, 'wall-5', 3.2), /plafond/);
   assert.throws(() => setWallHeight(level, 'wall-5', 1.9), /ouverture/);
 });
+
+const tiles = { side: 1 as const, bottom: 0, top: 1, color: '#ffffff', length: 0.1, width: 0.1 };
+
+test('a tiled zone keeps its place when the start of its wall moves', () => {
+  const level = house();
+  const tiled: Level = {
+    ...level,
+    rooms: level.rooms.map((room, i) =>
+      i ? room : { ...room, wallTiles: [{ ...tiles, wallId: 'wall-1', from: 0.5, to: 1.2 }] },
+    ),
+  };
+  const zones = (l: Level) => l.rooms.flatMap((room) => room.wallTiles ?? []);
+  const [longer] = zones(moveCorner(tiled, [-0.1, -0.1], [-1.1, -0.1]));
+  assert.ok(Math.abs(longer.from - 1.5) < 1e-9 && Math.abs(longer.to - 2.2) < 1e-9);
+  const [shorter] = zones(moveCorner(tiled, [-0.1, -0.1], [0.9, -0.1]));
+  assert.ok(shorter.from === 0 && Math.abs(shorter.to - 0.2) < 1e-9, 'cut at the new start');
+  assert.equal(zones(moveCorner(tiled, [-0.1, -0.1], [1.2, -0.1])).length, 0);
+});
+
+test('an opening under a sloping ceiling is refused before it is placed', () => {
+  // A slope rising from 1 m along the south façade at 45°: 1 m high at the wall.
+  const level: Level = {
+    ...house(),
+    ceilingSlopes: [{ id: 'pente', start: [-0.2, 3.2], end: [4.2, 3.2], height: 1, rise: 1 }],
+  };
+  const under = placeOpening(level, 'window', [2.8, 3.1], 0.1, 'o');
+  assert.ok('error' in under && under.wallId);
+  assert.match(under.error, /plafond/);
+  const north = placeOpening(level, 'window', [2.8, -0.1], 0.1, 'o');
+  assert.ok('level' in north);
+  // Raised past the flat ceiling, or slid under the slope along the side wall.
+  assert.throws(() => updateOpening(north.level, north.wallId, 'o', { sill: 2 }), /plafond/);
+  const side = placeOpening(level, 'window', [4.1, 0.6], 0.1, 's');
+  assert.ok('level' in side);
+  assert.throws(() => moveOpening(side.level, side.wallId, 's', 1.9), /plafond/);
+});

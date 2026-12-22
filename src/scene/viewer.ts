@@ -43,7 +43,13 @@ import {
   stairTrigger,
   type StairDirection,
 } from '../model/stairs';
-import { bounds, floorElevationAt, groundElevationAt, pointInPolygon } from '../model/geometry';
+import {
+  bounds,
+  floorElevationAt,
+  groundElevationAt,
+  groundLevel,
+  pointInPolygon,
+} from '../model/geometry';
 import { buildHouse, type HouseScene } from './buildHouse';
 import { createMaterials, type Materials } from './materials';
 import { buildExterior, type ExteriorScene } from './buildExterior';
@@ -616,12 +622,10 @@ export class HouseViewer {
     this.buildLevels(project, level);
     const levelsAt = performance.now();
     // The exterior is the building's, not the displayed level's: the façades
-    // are those of the lowest level, the roof covers the rest, and the upper
+    // are those of the ground floor, the roof covers the rest, and the upper
     // levels' openings are cut through it. Building from the attic only showed
     // the roof, and put the lawn at its altitude.
-    const ground = project.levels.reduce((low, candidate) =>
-      candidate.elevation < low.elevation ? candidate : low,
-    );
+    const ground = groundLevel(project);
     this.exterior = buildExterior(project, ground, scene);
     mergeStillExterior(this.exterior);
     const exteriorAt = performance.now();

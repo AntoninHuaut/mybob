@@ -170,11 +170,17 @@ export function updateLevel(project: HouseProject, levelId: string, change: Leve
     throw new Error('La hauteur sous plafond doit être comprise entre 180 et 600 cm.');
   if (change.elevation !== undefined && !Number.isFinite(change.elevation))
     throw new Error('L’élévation doit être une hauteur.');
-  const levels = project.levels.map((l) =>
-    l.id === levelId
-      ? { ...l, ...change, ...(change.name !== undefined ? { name: change.name.trim() } : {}) }
-      : l,
-  );
+  const levels = project.levels.map((l) => {
+    if (l.id !== levelId) return l;
+    const { ceilingSlopes, ...level } = {
+      ...l,
+      ...change,
+      ...(change.name !== undefined ? { name: change.name.trim() } : {}),
+    };
+    // A slope starting at or above the flat ceiling no longer cuts it.
+    const cutting = ceilingSlopes?.filter((s) => s.height < level.ceilingHeight);
+    return cutting?.length ? { ...level, ceilingSlopes: cutting } : level;
+  });
   const order = sorted(levels);
   for (let i = 1; i < order.length; i++)
     if (order[i].elevation < order[i - 1].elevation + order[i - 1].ceilingHeight - 0.001)

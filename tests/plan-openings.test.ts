@@ -20,6 +20,7 @@ import {
 } from '../src/scene/planOpenings';
 import { buildHouse, planFloorColor } from '../src/scene/buildHouse';
 import type { Materials } from '../src/scene/materials';
+import { addWallChain, emptyHouse } from '../src/model/wallDraft';
 import { HouseViewer } from '../src/scene/viewer';
 
 const project: HouseProject = JSON.parse(
@@ -634,6 +635,43 @@ test('setPlanStyle switches house floors to clean drafting paper with softened c
   assert.equal(finished.material, wood);
   assert.equal(custom.material, customBefore);
   assert.equal(garage.material, concrete);
+  scene.dispose();
+  engine.dispose();
+});
+
+test('the section fills the notch where two walls meet on their centre lines', () => {
+  const engine = new NullEngine(),
+    scene = new Scene(engine);
+  const base = emptyHouse('test').levels[0];
+  const corners: [number, number][] = [
+    [0, 0],
+    [8, 0],
+    [8, 6],
+    [0, 6],
+  ];
+  const level = addWallChain(base, corners, true, 0.2);
+  const markers = buildPlanOpenings(scene, level);
+  const patches = markers.wallCaps.filter((mesh) => mesh.name.startsWith('plan-corner-cap'));
+  assert.equal(patches.length, 4);
+  markers.setVisible(true, 1.2);
+  const covers = patches.map((mesh) => {
+    assert.ok(mesh.isEnabled());
+    mesh.computeWorldMatrix(true);
+    const { minimumWorld: a, maximumWorld: b } = mesh.getBoundingInfo().boundingBox;
+    return [a.x, a.z, b.x, b.z].map((n) => Math.round(n * 1000) / 1000);
+  });
+  assert.deepEqual(
+    covers.sort((p, q) => p[0] - q[0] || p[1] - q[1]),
+    [
+      [-0.1, -0.1, 0, 0],
+      [-0.1, 6, 0, 6.1],
+      [8, -0.1, 8.1, 0],
+      [8, 6, 8.1, 6.1],
+    ],
+  );
+  // The automatic cutaway of one wall leaves the corner to the standing one.
+  markers.setVisible(true, 1.2, { continuous: true, wallIds: new Set([level.walls[0].id]) });
+  assert.ok(patches.every((mesh) => !mesh.isEnabled()));
   scene.dispose();
   engine.dispose();
 });

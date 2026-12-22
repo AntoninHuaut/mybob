@@ -10,6 +10,7 @@ import {
   withUniqueRoomIds,
   withUniqueWallIds,
 } from '../src/model/levelEdit';
+import { buildRoof } from '../src/model/roofGenerate';
 import { validateProject } from '../src/model/validate';
 import { addWallChain, emptyHouse } from '../src/model/wallDraft';
 import type { HouseProject } from '../src/model/types';
@@ -117,4 +118,12 @@ test('addLevelBelow creates a valid basement under the ground floor while keepin
   assert.equal(basement.name, 'Sous-sol');
   assert.equal(basement.elevation, -3);
   assert.equal(project.levels[0].elevation, 0);
+});
+
+test('lowering a ceiling to the eave of its attic drops the slopes that no longer cut it', () => {
+  const { project } = buildRoof(house(), { type: 'gable', pitch: 45, ridge: 'auto', eave: 2.45 });
+  assert.equal(project.levels[0].ceilingSlopes?.length, 2);
+  const lowered = updateLevel(project, 'level-1', { ceilingHeight: 2.4 });
+  assert.equal(lowered.levels[0].ceilingSlopes, undefined);
+  validateProject(lowered);
 });

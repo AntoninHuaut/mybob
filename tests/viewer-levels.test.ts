@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { Window } from 'happy-dom';
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
+import { addLevelBelow } from '../src/model/levelEdit';
 import { validateProject } from '../src/model/validate';
 import type { HouseProject } from '../src/model/types';
 
@@ -84,6 +85,19 @@ test('only the displayed level is built until Vue 3D or the maison fermée state
       ['rdc', 'etage', 'combles'],
       'the maison fermée state shows every level',
     );
+    // A basement goes under the plot, the façades and the horizon: they stay where they stood.
+    const exterior = () =>
+      viewer.scene.meshes
+        .filter((mesh) => /^(parcel-lawn|facade:|walk-horizon)/.test(mesh.name))
+        .map((mesh) => {
+          mesh.computeWorldMatrix(true);
+          const { minimumWorld, maximumWorld } = mesh.getBoundingInfo().boundingBox;
+          return [mesh.name, minimumWorld.y.toFixed(3), maximumWorld.y.toFixed(3)];
+        });
+    const before = exterior();
+    assert.ok(before.length > 2);
+    viewer.load(addLevelBelow(project).project, 'etage');
+    assert.deepEqual(exterior(), before);
   } finally {
     viewer.dispose();
     names.forEach((name, index) => {

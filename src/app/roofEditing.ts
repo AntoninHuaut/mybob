@@ -89,6 +89,10 @@ function edit(change: (project: HouseProject) => HouseProject) {
   if (project) applyPlanEdit(project, change(project));
 }
 
+/** What a rebuilt roof could not carry, for its notice. */
+export const droppedNote = (dropped = 0) =>
+  dropped ? `${dropped} fenêtre(s), sortie(s) de toit ou lucarne(s) retirée(s).` : '';
+
 function rebuild(settings: RoofSettings) {
   const project = editableProject();
   if (!project) return;
@@ -99,9 +103,7 @@ function rebuild(settings: RoofSettings) {
   const notes = [
     hadRoof ? 'Toit mis à jour.' : 'Toit ajouté.',
     !hadSite ? 'Un terrain de 2 m autour de la maison le porte.' : '',
-    result.dropped
-      ? `${result.dropped} fenêtre(s), sortie(s) de toit ou lucarne(s) retirée(s).`
-      : '',
+    droppedNote(result.dropped),
     !hadRoof
       ? 'Cliquez un pan pour y placer une fenêtre de toit, ou choisissez Lucarne sous la barre.'
       : '',
