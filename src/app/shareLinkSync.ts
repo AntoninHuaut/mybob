@@ -178,7 +178,7 @@ export async function copyShareLink(openImage: () => void) {
       const action = await modalDialog({
         labelledBy: 'share-title',
         onDialogState: pauseForDialog,
-        html: '<h2 id="share-title">Copier le projet</h2><p>Le lien inclut tous les niveaux, toutes les variantes et la localisation solaire.</p><form method="dialog" class="flex flex-wrap justify-end gap-2"><button class="btn" value="cancel" autofocus>Annuler</button><button class="btn" value="image">Image</button><button class="btn primary-button" value="copy">Copier le lien</button></form>',
+        html: '<h2 id="share-title">Copier le projet</h2><p>Le lien inclut tous les niveaux, toutes les variantes et la localisation solaire.</p><form method="dialog" class="flex flex-wrap justify-end gap-2"><button class="btn" data-variant="outline" value="cancel" autofocus>Annuler</button><button class="btn" data-variant="outline" value="image">Image</button><button class="btn primary-button" value="copy">Copier le lien</button></form>',
         onClose: (dialog) => dialog.returnValue,
       });
       if (action === 'image') return openImage();

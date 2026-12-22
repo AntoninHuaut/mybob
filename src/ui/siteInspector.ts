@@ -19,7 +19,7 @@ import {
 } from '../model/siteEdit';
 import type { ProjectSite, SiteBoundary, SiteSurface } from '../model/types';
 import { setHidden } from './domWrites';
-import { area, escapeHtml } from './format';
+import { area, centimetresLabel, escapeHtml } from './format';
 
 export interface SiteInspectorHost {
   onPlot(change: PlotChange): void;
@@ -135,7 +135,7 @@ export class SiteInspector {
         target.line.thickness === undefined ? '' : centimetresValue(target.line.thickness),
       );
       set('color', boundaryColor(target.line));
-      write('length', `${centimetresValue(polylineLength(polygon))} cm`);
+      write('length', centimetresLabel(polylineLength(polygon)));
     }
   }
 

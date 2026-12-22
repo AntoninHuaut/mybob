@@ -1,6 +1,6 @@
 import './panel.css';
 import type { Level, Point2, Room } from '../model/types';
-import { escapeHtml as esc } from '../ui/format';
+import { escapeHtml as esc, number } from '../ui/format';
 import { icon } from '../ui/icons';
 import { captureFocus, quote, restoreFocus } from '../ui/focusKeeper';
 import { updateFootprint, updateSamples } from './formPreview';
@@ -65,6 +65,8 @@ export interface FurniturePanelAdapter {
   onDialogState?(open: boolean): void;
 }
 
+const editStatusClass =
+  'furniture-edit-status mt-3 empty:hidden rounded-[var(--radius-sm)] border border-[var(--danger-border)] bg-[var(--danger-soft)] px-3 py-2.5 text-[13px] leading-[1.5] text-[var(--danger)] data-[tone=notice]:border-[var(--line)] data-[tone=notice]:bg-[var(--surface-soft)] data-[tone=notice]:text-[var(--ink)]';
 const cm = (meters: number) => Math.round(meters * 1000) / 10;
 const degrees = (radians: number) =>
   Math.round((((((radians * 180) / Math.PI) % 360) + 360) % 360) * 10) / 10;
@@ -285,7 +287,7 @@ export class FurniturePanel {
     const focused = captureFocus(this.container);
     const summary = summarizePanelChecks(checks, items);
     const itemRow = (item: FurnitureItem) =>
-      `<div class="furniture-item${item.id === selectedId ? ' selected' : ''}"><button type="button" class="furniture-item-select" data-furniture-select="${esc(item.id)}" aria-pressed="${item.id === selectedId}"><span class="furniture-item-swatch" style="background:${/^#[a-f\d]{6}$/i.test(item.color) ? item.color : '#a5a18a'}"></span><span class="furniture-item-copy">${esc(item.name)}<small>${cm(item.width)} × ${cm(item.depth)} × ${cm(item.height)} cm</small></span><span class="furniture-item-state">${item.locked ? '🔒' : ''}${checks.some((check) => check.itemId === item.id && check.severity === 'error') ? '<span class="furniture-alert-dot" title="Un conflit est à vérifier">!</span>' : ''}</span></button><button type="button" class="furniture-item-edit" data-furniture-edit-id="${esc(item.id)}" aria-label="Modifier ${esc(item.name)}" title="Modifier">${icon('edit', 15)}</button></div>`;
+      `<div class="furniture-item${item.id === selectedId ? ' selected' : ''}"><button type="button" class="furniture-item-select" data-furniture-select="${esc(item.id)}" aria-pressed="${item.id === selectedId}"><span class="furniture-item-swatch" style="background:${/^#[a-f\d]{6}$/i.test(item.color) ? item.color : '#a5a18a'}"></span><span class="furniture-item-copy">${esc(item.name)}<small>${[item.width, item.depth, item.height].map((side) => number(cm(side), 0, 1)).join(' × ')} cm</small></span><span class="furniture-item-state">${item.locked ? '🔒' : ''}${checks.some((check) => check.itemId === item.id && check.severity === 'error') ? '<span class="furniture-alert-dot" title="Un conflit est à vérifier">!</span>' : ''}</span></button><button type="button" class="furniture-item-edit" data-furniture-edit-id="${esc(item.id)}" aria-label="Modifier ${esc(item.name)}" title="Modifier">${icon('edit', 15)}</button></div>`;
     const validSectionIds = new Set(sections.map((section) => section.id));
     const ungrouped = items.filter(
       (item) => !item.sectionId || !validSectionIds.has(item.sectionId),
@@ -363,7 +365,7 @@ export class FurniturePanel {
         </details>
       </form>
       <div data-group-controls>${this.groupControls(item)}</div>
-      <div class="furniture-edit-status mt-3 empty:hidden rounded-[var(--radius-sm)] border border-[var(--danger-border)] bg-[var(--danger-soft)] px-3 py-2.5 text-[13px] leading-[1.5] text-[var(--danger)]" role="status"></div>
+      <div class="${editStatusClass}" role="status"></div>
       <div class="furniture-dialog-footer sticky bottom-[-24px] z-[4] mt-[21px] flex flex-wrap items-center justify-between gap-3 border-t border-[var(--line)] bg-[var(--surface)] pb-3 pt-4 [box-shadow:0_-8px_10px_var(--surface),0_24px_0_var(--surface)]"><div class="furniture-footer-actions flex flex-wrap gap-1">${offersAction(item.kind, 'add-tv') ? '<button type="button" class="btn" data-variant="ghost" data-size="sm" data-furniture-action="add-tv">Ajouter une TV dessus</button>' : ''}<button type="button" class="btn" data-variant="ghost" data-size="sm" data-furniture-action="duplicate">Dupliquer</button><button type="button" data-furniture-action="delete" class="btn furniture-delete" data-variant="destructive-ghost" data-size="sm">Retirer le meuble</button></div><div class="furniture-footer-submit ml-auto flex items-center gap-2"><button type="button" class="btn furniture-cancel" data-variant="outline" data-edit-close>Annuler</button><button class="btn primary-button" type="submit" form="furniture-edit-form">Enregistrer</button></div></div></section>`;
   }
 
@@ -412,10 +414,10 @@ export class FurniturePanel {
     }
   }
 
-  private renderDraft(message = '') {
+  private renderDraft(message = '', tone: 'error' | 'notice' = 'error') {
     const item = this.draft?.selected;
     const focused = captureFocus(this.editDialog);
-    this.editDialog.innerHTML = `<div class="furniture-dialog-heading mb-4 flex items-center justify-between gap-3"><h2 id="furniture-edit-title" class="m-0 text-[20px]">${item ? `Modifier ${esc(item.name)}` : 'Retirer le meuble'}</h2><button type="button" class="btn icon-button" data-variant="ghost" data-size="icon-sm" data-edit-close aria-label="Fermer">${icon('close', 20)}</button></div>${item ? this.details(item) : '<p>Le meuble sera retiré lorsque vous enregistrerez.</p><div class="furniture-edit-status mt-3 empty:hidden rounded-[var(--radius-sm)] border border-[var(--danger-border)] bg-[var(--danger-soft)] px-3 py-2.5 text-[13px] leading-[1.5] text-[var(--danger)]" role="status"></div><div class="furniture-dialog-footer sticky bottom-[-24px] z-[4] mt-[21px] flex flex-wrap items-center justify-between gap-3 border-t border-[var(--line)] bg-[var(--surface)] pb-3 pt-4 [box-shadow:0_-8px_10px_var(--surface),0_24px_0_var(--surface)]"><button type="button" class="btn furniture-cancel" data-variant="outline" data-edit-close>Annuler</button><button type="button" class="btn primary-button" data-save-draft>Enregistrer</button></div>'}`;
+    this.editDialog.innerHTML = `<div class="furniture-dialog-heading mb-4 flex items-center justify-between gap-3"><h2 id="furniture-edit-title" class="m-0 text-[20px]">${item ? `Modifier ${esc(item.name)}` : 'Retirer le meuble'}</h2><button type="button" class="btn icon-button" data-variant="ghost" data-size="icon-sm" data-edit-close aria-label="Fermer">${icon('close', 20)}</button></div>${item ? this.details(item) : '<p>Le meuble sera retiré lorsque vous enregistrerez.</p><div class="${editStatusClass}" role="status"></div><div class="furniture-dialog-footer sticky bottom-[-24px] z-[4] mt-[21px] flex flex-wrap items-center justify-between gap-3 border-t border-[var(--line)] bg-[var(--surface)] pb-3 pt-4 [box-shadow:0_-8px_10px_var(--surface),0_24px_0_var(--surface)]"><button type="button" class="btn furniture-cancel" data-variant="outline" data-edit-close>Annuler</button><button type="button" class="btn primary-button" data-save-draft>Enregistrer</button></div>'}`;
     if (item) {
       const form = this.editDialog.querySelector<HTMLFormElement>('form')!;
       initializeCategoryFields(form, item);
@@ -423,14 +425,15 @@ export class FurniturePanel {
       updateFootprint(form, item.kind, item);
       updateSamples(form);
     }
-    this.setEditStatus(message);
+    this.setEditStatus(message, tone);
     if (focused && !restoreFocus(this.editDialog, focused)) this.focusDimensions();
   }
 
-  private setEditStatus(message: string) {
+  private setEditStatus(message: string, tone: 'error' | 'notice' = 'error') {
     const status = this.editDialog.querySelector<HTMLElement>('.furniture-edit-status');
     if (status) {
       status.textContent = message;
+      status.dataset.tone = tone;
       if (message) status.scrollIntoView?.({ block: 'nearest' });
     }
   }
@@ -532,6 +535,7 @@ export class FurniturePanel {
           action === 'link'
             ? 'Liaison préparée. Enregistrez pour déplacer ces meubles ensemble.'
             : 'Modification préparée. Enregistrez pour l’appliquer, ou annulez.',
+          'notice',
         );
       } catch (error) {
         // The typed values are in the draft now: the fields must start from them, or typing the

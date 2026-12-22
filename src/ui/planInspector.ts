@@ -24,7 +24,7 @@ import type {
   Wall,
 } from '../model/types';
 import { setHidden } from './domWrites';
-import { area, escapeHtml } from './format';
+import { area, centimetresLabel, escapeHtml } from './format';
 import { centimetresValue, cmField as cmFieldBase, options } from './inspectorFields';
 import { UNUSED_SPACE, surfaceRows } from './roomPanels';
 
@@ -313,8 +313,8 @@ export class PlanInspector {
           cmField('hatchWidth', 'Largeur', width) +
           cmField('hatchDepth', 'Profondeur', depth)
         : '<p class="plan-inspector-value">Cette trémie n’est pas un rectangle aligné sur les axes : ses dimensions sont en lecture seule pour préserver sa forme.</p>' +
-          `<p class="plan-inspector-value">Largeur (emprise) <strong>${centimetresValue(width)} cm</strong></p>` +
-          `<p class="plan-inspector-value">Profondeur (emprise) <strong>${centimetresValue(depth)} cm</strong></p>`;
+          `<p class="plan-inspector-value">Largeur (emprise) <strong>${centimetresLabel(width)}</strong></p>` +
+          `<p class="plan-inspector-value">Profondeur (emprise) <strong>${centimetresLabel(depth)}</strong></p>`;
       remove = 'Supprimer la trémie (Suppr)';
     } else if (target.kind === 'boundary') {
       title = 'Séparation de pièces';
@@ -455,8 +455,8 @@ export class PlanInspector {
         const node = this.root.querySelector(`[data-value="${name}"]`);
         if (node && node.textContent !== text) node.textContent = text;
       };
-      write('riser', `${centimetresValue(stair.rise / stair.steps)} cm`);
-      write('run', `${centimetresValue(stairWalkLength(stair))} cm`);
+      write('riser', centimetresLabel(stair.rise / stair.steps));
+      write('run', centimetresLabel(stairWalkLength(stair)));
       set('stairLength', centimetresValue(stairWalkLength(stair)));
     } else if (target.kind === 'room') {
       set('name', target.room.name);

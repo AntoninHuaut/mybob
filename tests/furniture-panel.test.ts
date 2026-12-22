@@ -295,6 +295,29 @@ test('the add menu groups every furniture kind under a room category', () => {
   }
 });
 
+test('a prepared change is a notice, a refused one an error', () => {
+  const { window, editor, setRejectUpdates, cleanup } = setup();
+  try {
+    const status = () => editor.querySelector<DOMElement>('.furniture-edit-status')!;
+    const form = () => {
+      const form = editor.querySelector<DOMForm>('form')!;
+      form.reportValidity = () => true;
+      return form;
+    };
+    form();
+    editor
+      .querySelector('[data-furniture-action=duplicate]')!
+      .dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+    assert.match(status().textContent!, /préparée/);
+    assert.equal(status().dataset.tone, 'notice');
+    setRejectUpdates(true);
+    form().dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
+    assert.equal(status().dataset.tone, 'error');
+  } finally {
+    cleanup();
+  }
+});
+
 test('choosing a kitchen fires input before change without reading runs not drawn yet', () => {
   const { window, panel, cleanup } = setup();
   try {
