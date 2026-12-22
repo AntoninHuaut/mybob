@@ -128,24 +128,19 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      # pnpm first, so setup-node finds it and caches its store.
-      - name: pnpm
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
-      - name: Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
-          node-version-file: .node-version
-          cache: pnpm
-      - name: Show pnpm version
-        run: pnpm --version
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-      # Built here in two seconds: waiting for another job's artifact cost forty.
-      - name: Build public application
-        run: pnpm exec vite build
-      - name: Ensure personal house data is absent from publication
-        run: npm run check:public
-      # The same built site, tests and configuration already passed this shard: nothing to learn.
+          # What no scenario needs is not even on the runner, so it cannot affect a result: the
+          # fingerprint below covers every other file. When in doubt, leave a file in.
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/docs/
+            !/tests/
+            !/.agents/
+            !/.claude/
+            !/*.md
+            !/scripts/*.py
+      # The same files already passed this shard: nothing to learn.
       - name: Compute the fingerprint of the browser test inputs
         id: inputs
         run: |
@@ -158,6 +153,29 @@ jobs:
         with:
           path: .e2e-passed
           key: e2e-passed-${{ runner.os }}-${{ runner.arch }}-${{ matrix.shard }}-${{ steps.inputs.outputs.fingerprint }}
+      # pnpm first, so setup-node finds it and caches its store.
+      - name: pnpm
+        if: steps.passed.outputs.cache-hit != 'true'
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+      - name: Node.js
+        if: steps.passed.outputs.cache-hit != 'true'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - name: Show pnpm version
+        if: steps.passed.outputs.cache-hit != 'true'
+        run: pnpm --version
+      - name: Install dependencies
+        if: steps.passed.outputs.cache-hit != 'true'
+        run: pnpm install --frozen-lockfile
+      # Built here in two seconds: waiting for another job's artifact cost forty.
+      - name: Build public application
+        if: steps.passed.outputs.cache-hit != 'true'
+        run: pnpm exec vite build
+      - name: Ensure personal house data is absent from publication
+        if: steps.passed.outputs.cache-hit != 'true'
+        run: npm run check:public
       - name: Read Playwright version
         if: steps.passed.outputs.cache-hit != 'true'
         id: playwright

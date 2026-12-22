@@ -1,28 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { fingerprint, isBrowserTestInput } from '../scripts/e2e-fingerprint.mjs';
+import { checkedOutFiles, fingerprint } from '../scripts/e2e-fingerprint.mjs';
 
-test('only documentation, unit tests and plan scripts are left out of the browser test inputs', () => {
-  for (const path of [
-    'docs/USAGE.md',
-    'tests/sky.test.ts',
-    '.agents/skills/mybob-issues/SKILL.md',
-    'README.md',
-    'scripts/check_site.py',
-    '.github/renovate.json5',
-  ])
-    assert.equal(isBrowserTestInput(path), false, path);
-  for (const path of [
-    'src/main.ts',
-    'src/assets/brand/README.md',
-    'e2e/startup.ts',
-    'public/projects/maison-atelier.json',
-    'scripts/e2e-durations.json',
-    '.github/workflows/ci.yml',
-    'pnpm-lock.yaml',
-    'some-new-file.md',
-  ])
-    assert.equal(isBrowserTestInput(path), true, path);
+test('only files left out of the sparse checkout escape the fingerprint', () => {
+  const listing = 'H src/main.ts\0S docs/USAGE.md\0H Some file.md\0';
+  assert.deepEqual(checkedOutFiles(listing), ['src/main.ts', 'Some file.md']);
 });
 
 test('the fingerprint follows names and contents, not the listing order', () => {
