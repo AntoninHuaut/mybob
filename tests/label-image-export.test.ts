@@ -150,7 +150,8 @@ test('capture restores dimensions, furniture overlays and animation guard after 
   });
   const dimension = mesh('width-dimension', false),
     selection = mesh('furniture:selection', true),
-    distance = mesh('furniture:dimension-label', true, '1 m');
+    distance = mesh('furniture:dimension-label', true, '1 m'),
+    tint = mesh('highlight:room', true);
   let fail = false;
   let historyResets = 0,
     requestedFrames = 0;
@@ -160,6 +161,7 @@ test('capture restores dimensions, furniture overlays and animation guard after 
     engine: { getRenderWidth: () => 1200, getRenderHeight: () => 800 },
     dimensions: [dimension],
     measureMeshes: [],
+    house: { highlights: new Map([['room', tint]]) },
     pinnedMeasurements: [],
     requestRender: () => requestedFrames++,
     paused: false,
@@ -173,6 +175,7 @@ test('capture restores dimensions, furniture overlays and animation guard after 
         assert.equal(ignore, true);
         assert.equal(dimension.isEnabled(), true);
         assert.equal(selection.isEnabled(), false);
+        assert.equal(tint.isEnabled(), false);
         assert.equal(distance.isEnabled(), true);
         if (fail) throw new Error('WebGL capture failed');
       },
@@ -181,6 +184,7 @@ test('capture restores dimensions, furniture overlays and animation guard after 
   try {
     assert.equal(viewer.captureCanvas(true).width, 1200);
     assert.equal(copied, 1);
+    assert.equal(tint.isEnabled(), true);
     fail = true;
     assert.throws(() => viewer.captureCanvas(true), /WebGL capture failed/);
     assert.equal(dimension.isEnabled(), false);

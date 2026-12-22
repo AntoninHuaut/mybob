@@ -558,6 +558,12 @@ test('blueprint Plan enables dark wall poche, white window breaks and dashed doo
   markers.setVisible(true, 1.2, { markers: false, continuous: true });
   assert.equal(capMat.emissiveColor.toHexString().toLowerCase(), CUTAWAY_CAP_COLOR);
   assert.equal(fill.isEnabled(), false);
+  // Unlit, the cut faces of the 3D view dim with the night sky, and stay dimmed when re-cut.
+  markers.setCutawayGain(0.1);
+  markers.setVisible(true, 1.2, { markers: false, continuous: true });
+  assert.ok(capMat.emissiveColor.g < 0.1);
+  markers.setVisible(true, 1.2);
+  assert.equal(capMat.emissiveColor.toHexString().toLowerCase(), PLAN_POCHE_COLOR);
   // Door plan mesh keeps dashed arc segments (> 2 lines for a single leaf + dashed arc).
   assert.ok(doorMesh.getVerticesData('position')!.length > 69);
   markers.dispose();

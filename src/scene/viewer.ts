@@ -711,6 +711,7 @@ export class HouseViewer {
   private buildLevelOverlays() {
     const below = this.loadedProject && levelBelow(this.loadedProject, this.level);
     this.planOpenings = buildPlanOpenings(this.scene, this.level, hatchIndices(this.level, below));
+    this.planOpenings.setCutawayGain(this.skyGain);
     this.wallCutaway = buildWallCutaway(this.scene, this.level);
     this.buildDimensions();
   }
@@ -1542,16 +1543,25 @@ export class HouseViewer {
     this.updateLighting();
   }
 
+  private get skyGain() {
+    return this.solarPosition && this.mode !== 'plan'
+      ? 0.08 + 0.92 * twilight(this.solarPosition.altitudeDeg)
+      : 1;
+  }
+
+  /** The background is too dark for the page's ink: the texts laid straight on it turn light. */
+  get darkSky() {
+    return this.skyGain < 0.45;
+  }
+
   /**
    * The sky everywhere but the plan, which keeps its flat background, and a
    * headset, where a screen-space gradient would turn with the head. Slightly brighter
    * in Visite, seen from a room.
    */
   private updateSky() {
-    const gainFactor =
-      this.solarPosition && this.mode !== 'plan'
-        ? 0.08 + 0.92 * twilight(this.solarPosition.altitudeDeg)
-        : 1;
+    const gainFactor = this.skyGain;
+    this.planOpenings?.setCutawayGain(gainFactor);
     const horizon = this.walkHorizon?.material as StandardMaterial | undefined;
     horizon?.emissiveColor.set(gainFactor, gainFactor, gainFactor);
     horizon?.diffuseColor.set(gainFactor, gainFactor, gainFactor);
@@ -1737,6 +1747,7 @@ export class HouseViewer {
         if (this.walkHorizon && !background) set(this.walkHorizon, false);
         for (const mesh of this.dimensions) set(mesh, dimensions && this.mode !== 'walk');
         if (!dimensions) for (const mesh of this.measureTool?.meshes ?? []) set(mesh, false);
+        for (const mesh of this.house?.highlights.values() ?? []) set(mesh, false);
         for (const mesh of this.scene.meshes) {
           if (mesh.metadata?.kind !== 'furniture-overlay') continue;
           const dimension = !!mesh.metadata.label || mesh.name === 'furniture:dimension-label';
