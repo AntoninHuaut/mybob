@@ -126,6 +126,11 @@ test('toggling the floating desktop sidebar keeps the WebGL canvas full-bleed wi
       clientHeight: el.clientHeight,
     }));
   await expect(sidebar).toHaveAttribute('inert', '');
+  // « Automatique » resizes the drawing buffer by itself once it has measured a slow machine.
+  await page.locator('#tool-navigation').click();
+  await page.locator('#quality').selectOption('high');
+  await page.locator('#close-navigation').click();
+  await expect.poll(async () => (await readCanvas()).width).toBe(1280);
   const initial = await readCanvas();
   await page.locator('#rail-furniture').click();
   await expect(sidebar).not.toHaveAttribute('inert', '');
