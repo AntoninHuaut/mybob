@@ -12,6 +12,7 @@ import { OPENING_CATALOGUE, type OpeningType } from '../model/openingCatalogue';
 import {
   deleteStair,
   placeStair,
+  proposeStair,
   stairFootprint,
   updateStair,
   type StairTool,
@@ -39,6 +40,7 @@ import {
   type PlanSelection,
 } from '../model/planEdit';
 import { roofAfterLevels } from '../model/roofGenerate';
+import { stairLayout } from '../model/stairGeometry';
 import { levelAbove, levelBelow } from '../model/stairs';
 import type { HouseProject, Level, Opening, Point2, Wall } from '../model/types';
 import { GRID_STEPS_PER_METRE, removeRoomBoundary, snapDraftPoint } from '../model/wallDraft';
@@ -96,12 +98,19 @@ export const placingStairShape = () => stairShape;
 export function setStairShape(shape: StairTool) {
   stairShape = shape;
   syncPlanEditBar();
+  renderPlanSelection();
 }
+/** The way the next flight climbs, chosen with R; the first that fits otherwise. */
+let stairHeading: number | undefined;
+/** Where a click would set the foot, on the grid; undefined before the pointer enters. */
+let stairAim: Point2 | undefined;
 export function setStairTool(on: boolean) {
   placingStair = on;
   if (on) placing = undefined;
   stairTyped = '';
   stairFoot = undefined;
+  stairHeading = undefined;
+  stairAim = undefined;
 }
 
 /**
@@ -168,14 +177,21 @@ export function setPlacing(type: OpeningType | undefined) {
   if (type) placingStair = false;
 }
 
-/** The rise to the level above the displayed one, if there is one. */
-function riseAbove() {
+/** The flight « Escalier » would place with its foot at `foot`, if there is a level above. */
+function stairProposal(foot: Point2) {
   const project = editableProject();
   const level = app.viewer.level;
-  const above = project?.levels
-    .filter((l) => l.elevation > level.elevation)
-    .sort((a, b) => a.elevation - b.elevation)[0];
-  return above && above.elevation - level.elevation;
+  const above = project && levelAbove(project, level);
+  if (!above || stairShape === 'hatch') return;
+  return proposeStair(level, above, foot, stairShape, stairHeading);
+}
+
+/** R while « Escalier » is armed: the next flight climbs a quarter turn further. */
+function turnNextStair() {
+  const foot = stairFoot ?? stairAim;
+  const shown = stairHeading ?? (foot && stairProposal(foot)?.heading) ?? 0;
+  stairHeading = (shown + 1) % 4;
+  renderPlanSelection();
 }
 
 function placeStairAt(at: Point2, exact = false) {
@@ -183,19 +199,17 @@ function placeStairAt(at: Point2, exact = false) {
     placeHatchAt(exact ? at : snapped(at));
     return;
   }
-  const rise = riseAbove();
-  if (rise === undefined) {
+  const id = crypto.randomUUID();
+  const shape = stairShape;
+  const foot = exact ? at : snapped(at);
+  const proposal = stairProposal(foot);
+  if (!proposal) {
     planNotice('Ajoutez d’abord un étage au-dessus de ce niveau, avec le bouton Niveau.', 'error');
     return;
   }
-  const id = crypto.randomUUID();
-  const snap = exact ? undefined : openingStep();
-  const foot: Point2 = snap
-    ? [Math.round(at[0] / snap) * snap, Math.round(at[1] / snap) * snap]
-    : at;
   try {
-    const shape = stairShape;
-    edit((level) => placeStair(level, foot, rise, id, shape));
+    if (proposal.error) throw new Error(proposal.error);
+    edit((level) => placeStair(level, foot, proposal.stair.rise, id, shape, proposal.heading));
     setPlanTool('select');
     selection = { kind: 'stair', id };
     syncPlanEditBar();
@@ -492,12 +506,15 @@ export function selectionPointer(type: PlanPointerKind, at: Point2, event: Point
     if (planSelectionLive()) levelPanel = false;
   }
   if (type === 'move') {
-    if (placingStair)
+    if (placingStair) {
       stairHover = snapDraftPoint(app.viewer.level.walls, at, {
         angle: false,
         grid: false,
         tolerance,
       }).point;
+      stairAim = snapped(at);
+      renderPlanSelection();
+    }
     moveDrag(at, event, tolerance);
     if (planSelectionLive()) hoverAt(at, tolerance);
     return false;
@@ -558,6 +575,15 @@ export function planSelectionKey(event: KeyboardEvent): boolean {
   const shortcut = event.key.toLowerCase();
   if ((event.ctrlKey || event.metaKey) && !event.altKey && (shortcut === 'z' || shortcut === 'y')) {
     restorePlan(shortcut === 'y' || event.shiftKey ? 'redo' : 'undo');
+    return true;
+  }
+  if (
+    placingStair &&
+    stairShape !== 'hatch' &&
+    shortcut === 'r' &&
+    !(event.ctrlKey || event.metaKey || event.altKey)
+  ) {
+    turnNextStair();
     return true;
   }
   const tool = planToolForKey(event);
@@ -692,6 +718,17 @@ export function renderPlanSelection() {
       const [x, y] = xy(hoverPoint);
       html += `<text id="plan-ghost-message" class="plan-drag-message" x="${(Number(x) + 14).toFixed(1)}" y="${(Number(y) - 14).toFixed(1)}">${escapeHtml(hover.error)}</text>`;
     }
+  }
+  const proposal =
+    placingStair && (stairFoot ?? stairAim) && stairProposal((stairFoot ?? stairAim)!);
+  if (proposal) {
+    const { stair, error } = proposal;
+    const { line, footprint } = stairLayout(stair);
+    const [x, y] = xy(stair.start);
+    html += `<polygon id="plan-stair-preview" class="plan-drag-wall plan-drag-stair${error ? ' invalid' : ''}" points="${points(footprint)}"/>`;
+    html += `<polyline class="plan-stair-way" points="${points(line)}"/><circle class="plan-stair-way" cx="${x}" cy="${y}" r="3"/>`;
+    if (error)
+      html += `<text id="plan-ghost-message" class="plan-drag-message" x="${(Number(x) + 14).toFixed(1)}" y="${(Number(y) - 14).toFixed(1)}">${escapeHtml(error)}</text>`;
   }
   if (placingStair && (stairFoot || (stairTyped && stairHover))) {
     const pt = stairFoot ?? stairHover!;
