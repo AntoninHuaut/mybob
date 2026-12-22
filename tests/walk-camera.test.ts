@@ -156,7 +156,7 @@ test('the touch stick walks without the canvas holding the focus, at the speed o
   };
   viewer.canvas.blur();
   const full = travel(1);
-  assert.ok(Math.abs(full - 1.4 * 20 * (FRAME_MS / 1000)) < 0.15, `${full} m`);
+  assert.ok(Math.abs(full - 2 * 20 * (FRAME_MS / 1000)) < 0.15, `${full} m`);
   const half = travel(0.5);
   assert.ok(Math.abs(half / full - 0.5) < 0.05, `${half} m for ${full} m`);
 });

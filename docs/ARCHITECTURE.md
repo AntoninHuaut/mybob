@@ -286,7 +286,7 @@ false`) gate off `orbitTaa`, `orbitOcclusion` and `orbitFxaa`, relying on canvas
   re-exports all of them and cost about 80 kB of minified engine chunk
   (`tests/bundle-imports.test.ts`).
 
-- Walking speed is 1.4 m/s by default (a real indoor pace), adjustable from 1 to 5 m/s; Shift multiplies it by 1.7.
+- Walking speed is 2 m/s by default, adjustable from 1 to 5 m/s; Shift multiplies it by 1.7.
   Look sensitivity ranges from 50 to 200 %. Both settings are local
   (`maison-atelier:navigation:v1`) and apply to every project.
 - Touch visit: `app/touchWalk.ts` sets it from the start on a touch-only device, else from the
