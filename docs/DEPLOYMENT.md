@@ -87,6 +87,6 @@ engine. `index.html` carries a static loading skeleton inside `#app`, replaced b
 
 ## Connection status
 
-The GitHub → Cloudflare Pages connection is active on `main`. The site is `https://mybob-9rj.pages.dev/`. Branch previews hold the public application only. On 2026-12-22 one answered without a login: do not count on Cloudflare Access to hide them, and do not change its restrictions to test. Check the GitHub CI and Cloudflare checks of the exact commit before announcing a publication.
+The GitHub → Cloudflare Pages connection is active on `main`. The site is `https://mybob-9rj.pages.dev/`. Branch previews hold the public application only and may answer without a login: do not count on Cloudflare Access to hide them, and do not change its restrictions to test. Check the GitHub CI and Cloudflare checks of the exact commit before announcing a publication.
 
 The town search of the Soleil setting contacts Open-Meteo only after an explicit click and only sends the searched name. Chosen coordinates, plans and furniture stay in local storage and exports.

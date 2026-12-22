@@ -81,6 +81,14 @@ test('a house drawn in the app is recognised by its id and outline, not by its d
     await verify();
     await writeFile(join(root, 'assets/app.js'), JSON.stringify({ outline }, null, 2));
     await assert.rejects(verify(), /Personal house data detected: assets\/app\.js/);
+
+    // Nothing drawn yet: the starting outline is in the app's own code.
+    const started = { outline, walls: [] };
+    await writeFile(
+      new URL('private-drawn.json', projects),
+      JSON.stringify({ id: 'local-3f6c1b', levels: [started] }),
+    );
+    await verify();
     await rm(folder, { recursive: true, force: true });
   }));
 

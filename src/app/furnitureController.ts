@@ -40,7 +40,7 @@ import { forgetPlanHistory } from './planHistory';
 import { drawingToolArmed } from './planEditBar';
 import { clearPlanSelection, planSelectionKey } from './planSelection';
 import { clearSiteSelection } from './siteEditing';
-import { nextStep, recordEdit, recordStep } from './editOrder';
+import { furnitureStepsFirst, recordEdit, recordStep } from './editOrder';
 
 /*
  * The furniture of the displayed level: wires its `FurnitureSession` (items, Sections, history,
@@ -138,9 +138,12 @@ function syncFurnitureTabCount(count: number) {
   }
 }
 
+const currentSessionKey = () =>
+  sessionKey(app.current.id, app.layoutSession.active(app.current.id).id, app.viewer.level.id);
+
 function syncFurniture() {
-  if (stepping) recordStep('furniture', stepping);
-  else recordEdit('furniture');
+  if (stepping) recordStep(currentSessionKey(), stepping);
+  else recordEdit(currentSessionKey());
   previewFurniture = undefined;
   if (!session.items.some((item) => item.id === selectedFurnitureId))
     selectedFurnitureId = undefined;
@@ -455,9 +458,7 @@ export function mountFurniture() {
     toast(userMessage(error, 'Aménagement illisible.'));
   }
   session = sessions.open(
-    restoreError
-      ? undefined
-      : sessionKey(current.id, layoutSession.active(current.id).id, viewer.level.id),
+    restoreError ? undefined : currentSessionKey(),
     { items, sections },
     variantLayoutStore(current.id, viewer.level.id),
     furnitureLevel,
@@ -703,8 +704,8 @@ function handleFurnitureKey(event: KeyboardEvent) {
       : undefined;
   const furnitureStep =
     direction &&
-    nextStep(direction) === 'furniture' &&
-    (direction === 'undo' ? session.canUndo : session.canRedo);
+    (direction === 'undo' ? session.canUndo : session.canRedo) &&
+    furnitureStepsFirst(currentSessionKey(), direction);
   // While « Modifier le plan » is open, undo, Delete and Esc act on the plan first, unless the
   // last edit was to the furniture.
   if (!furnitureStep && planSelectionKey(event)) {

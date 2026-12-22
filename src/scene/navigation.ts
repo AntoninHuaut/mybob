@@ -1,12 +1,13 @@
 import { VISITOR_CLEARANCE, VISITOR_RADIUS } from '../model/visitor';
 import { Plane } from '@babylonjs/core/Maths/math.plane';
 import type { UniversalCamera } from '@babylonjs/core/Cameras/universalCamera';
-import type { Level, Point2, ProjectSite, Wall } from '../model/types';
+import type { HouseProject, Level, Point2, ProjectSite, Wall } from '../model/types';
 import {
   alongWall,
   bounds,
   distanceToPolygonBoundary,
   floorElevationAt,
+  groundLevel,
   pointInPolygon,
 } from '../model/geometry';
 import { stairFootprint } from '../model/stairGeometry';
@@ -100,6 +101,16 @@ export function isParcelDestination(level: Level, site: ProjectSite | undefined,
     )
   );
 }
+
+/** Where the headset may teleport: a free floor, or from the ground floor the plot around it. */
+export const isHeadsetDestination = (
+  scene: Scene,
+  project: HouseProject,
+  level: Level,
+  point: Point2,
+) =>
+  isSceneVisitDestination(scene, level, point) ||
+  (level.id === groundLevel(project).id && isParcelDestination(level, project.site, point));
 
 export function isSceneVisitDestination(scene: Scene, level: Level, point: Point2) {
   if (!isVisitDestination(level, point)) return false;

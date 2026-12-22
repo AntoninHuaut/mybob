@@ -26,6 +26,7 @@ import {
   removeDormer,
   restoreRooms,
 } from './roofDormer';
+import { validateProject } from './validate';
 import { VISITOR_CLEARANCE } from './visitor';
 import type {
   CeilingSlope,
@@ -857,7 +858,8 @@ export interface RoofAfterLevels {
 /**
  * The roof follows a level added on top of the house or deleted from it: a generated one is
  * built again over the new top level, as high above it as it was (on its walls after a
- * deletion). One that cannot be is left on a taller house, and removed from a lower one.
+ * deletion, or up to 60 cm higher where the slope would cut an opening). One that cannot be is
+ * left on a taller house, and removed from a lower one.
  */
 export function roofAfterLevels(before: HouseProject, after: HouseProject): RoofAfterLevels {
   const roofs = before.site?.roofs;
@@ -868,7 +870,10 @@ export function roofAfterLevels(before: HouseProject, after: HouseProject): Roof
       : undefined;
   const grown = after.levels.length > before.levels.length;
   const eave = defaultEave(after);
-  const eaves = grown && settings ? [eave + settings.eave - defaultEave(before), eave] : [eave];
+  const eaves =
+    grown && settings
+      ? [eave + settings.eave - defaultEave(before), eave]
+      : [0, 0.2, 0.4, 0.6].map((raised) => eave + raised);
   // The dormers of a deleted level went with their walls.
   const walls = new Set(after.levels.flatMap((level) => level.walls.map((wall) => wall.id)));
   let lost = 0;
@@ -886,6 +891,7 @@ export function roofAfterLevels(before: HouseProject, after: HouseProject): Roof
   for (const height of settings ? eaves : [])
     try {
       const { project, dropped } = buildRoof(bare, { ...settings!, eave: height });
+      validateProject(project);
       return { project, roof: 'rebuilt', dropped: dropped + lost };
     } catch {
       // Another eave, or no generated roof fits this level.

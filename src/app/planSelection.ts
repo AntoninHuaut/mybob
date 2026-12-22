@@ -136,9 +136,7 @@ function stairFootKey(event: KeyboardEvent): boolean {
     stairFoot = [from[0] + dx * length, from[1] + dz * length];
     stairTyped = '';
   } else if (key === 'Enter' && stairFoot && !stairTyped) {
-    const foot = stairFoot;
-    stairFoot = undefined;
-    placeStairAt(foot, true);
+    confirmStair();
   } else if (key === 'Escape' && (stairFoot || stairTyped)) {
     stairFoot = undefined;
     stairTyped = '';
@@ -148,11 +146,22 @@ function stairFootKey(event: KeyboardEvent): boolean {
   return true;
 }
 
+/** Places the flight where its preview stands: at the typed foot, or under the pointer. */
+function confirmStair(at?: Point2) {
+  const foot = stairFoot;
+  if (!foot && !at) return;
+  stairFoot = undefined;
+  stairTyped = '';
+  placeStairAt(foot ?? at!, !!foot);
+}
+
 /** The armed tool, Porte or Fenêtre, from the type it places. */
 export const placingOpening = () => (placing ? OPENING_CATALOGUE[placing].family : undefined);
 export const placingType = () => placing;
 /** A piece of furniture was selected: keys act on one selection at a time. */
 export function clearPlanSelection() {
+  // « Conduit » and « Toit » hold their own selection, and take the keys while they are on.
+  if (planTools.isActive('flue') || planTools.isActive('roof')) setPlanTool('select');
   if (!selection && !levelPanel) return;
   selection = undefined;
   levelPanel = false;
@@ -208,7 +217,7 @@ function placeStairAt(at: Point2, exact = false) {
     return;
   }
   try {
-    if (proposal.error) throw new Error(proposal.error);
+    if (proposal.error) throw proposal.error;
     edit((level) => placeStair(level, foot, proposal.stair.rise, id, shape, proposal.heading));
     setPlanTool('select');
     selection = { kind: 'stair', id };
@@ -527,7 +536,7 @@ export function selectionPointer(type: PlanPointerKind, at: Point2, event: Point
     return type === 'up';
   }
   if (placingStair) {
-    if (type === 'up') placeStairAt(at);
+    if (type === 'up') confirmStair(at);
     return type === 'up';
   }
   if (type === 'down') return startDrag(at, selection, tolerance);
@@ -663,6 +672,8 @@ export function renderPlanSelection() {
     return [q.x.toFixed(1), q.y.toFixed(1)] as const;
   };
   const points = (polygon: Point2[]) => polygon.map((p) => xy(p).join(',')).join(' ');
+  const ghostMessage = ([x, y]: readonly [string, string], message?: string) =>
+    `<text id="plan-ghost-message" class="plan-drag-message" x="${(Number(x) + 14).toFixed(1)}" y="${(Number(y) - 14).toFixed(1)}">${escapeHtml(message)}</text>`;
   let html = '';
   // Every corner can be dragged with Sélection: it shows as a handle.
   if (!placing) {
@@ -715,8 +726,7 @@ export function renderPlanSelection() {
       html += `<polygon class="plan-ghost" points="${points(ghost)}"/>`;
       html += dimensions(level, wall, [hover.opening], xy);
     } else if (hover.wallId) {
-      const [x, y] = xy(hoverPoint);
-      html += `<text id="plan-ghost-message" class="plan-drag-message" x="${(Number(x) + 14).toFixed(1)}" y="${(Number(y) - 14).toFixed(1)}">${escapeHtml(hover.error)}</text>`;
+      html += ghostMessage(xy(hoverPoint), hover.error);
     }
   }
   const proposal =
@@ -727,8 +737,7 @@ export function renderPlanSelection() {
     const [x, y] = xy(stair.start);
     html += `<polygon id="plan-stair-preview" class="plan-drag-wall plan-drag-stair${error ? ' invalid' : ''}" points="${points(footprint)}"/>`;
     html += `<polyline class="plan-stair-way" points="${points(line)}"/><circle class="plan-stair-way" cx="${x}" cy="${y}" r="3"/>`;
-    if (error)
-      html += `<text id="plan-ghost-message" class="plan-drag-message" x="${(Number(x) + 14).toFixed(1)}" y="${(Number(y) - 14).toFixed(1)}">${escapeHtml(error)}</text>`;
+    if (error) html += ghostMessage([x, y], userMessage(error, 'Escalier impossible ici.'));
   }
   if (placingStair && (stairFoot || (stairTyped && stairHover))) {
     const pt = stairFoot ?? stairHover!;

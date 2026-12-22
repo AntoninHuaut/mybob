@@ -6,7 +6,6 @@ import {
   polygonsOverlap,
   wallLength,
 } from './geometry';
-import { userMessage } from '../errorMessage';
 import { deriveRooms } from './roomDerivation';
 import { minStairSteps, stairFootprint, stairLayout } from './stairGeometry';
 import type { HouseProject, Level, Point2, QuarterTurn, Stair } from './types';
@@ -114,7 +113,7 @@ export function proposeStair(
   at: Point2,
   shape: StairShape,
   heading?: number,
-): { stair: Stair; heading: number; error?: string } {
+): { stair: Stair; heading: number; error?: unknown } {
   const ways = heading === undefined ? HEADINGS.map((_, way) => way) : [heading];
   const rise = above.elevation - level.elevation;
   const proposals = ways.map((way) => {
@@ -123,7 +122,7 @@ export function proposeStair(
       checkStairwell(above, fits(level, stair));
       return { stair, heading: way };
     } catch (error) {
-      return { stair, heading: way, error: userMessage(error, 'Escalier impossible ici.') };
+      return { stair, heading: way, error };
     }
   });
   return proposals.find((proposal) => !proposal.error) ?? proposals[0];

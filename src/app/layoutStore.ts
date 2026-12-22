@@ -1,5 +1,4 @@
-import { userMessage } from '../errorMessage';
-import { LayoutSaveWarning, type LayoutStore } from '../furniture/session';
+import type { LayoutStore } from '../furniture/session';
 import { app } from './state';
 
 /** Saves a level's layout into the active variant in localStorage, through the variant session. */
@@ -9,11 +8,7 @@ export const variantLayoutStore = (projectId: string, levelId: string): LayoutSt
     if (app.readOnlyLink) return 'readOnly';
     // An unreadable saved book must be restored by import before editing an empty fallback.
     app.layoutSession.active(projectId);
-    try {
-      app.layoutSession.save(projectId, levelId, items, sections, transfer);
-    } catch (error) {
-      throw new LayoutSaveWarning(userMessage(error, 'Sauvegarde indisponible.'));
-    }
+    app.layoutSession.save(projectId, levelId, items, sections, transfer);
     return 'ok';
   },
 });

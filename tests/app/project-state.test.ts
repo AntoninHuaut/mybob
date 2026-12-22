@@ -111,3 +111,38 @@ test('undoing a plan edit keeps the project name', async () => {
   assert.equal(house.app.current.levels.length, 2);
   assert.equal(house.app.current.name, 'Nouveau nom');
 });
+
+/** Moves the chair of the ground floor upstairs with « Déplacer vers… ». */
+const moveChairUp = (project: string) => {
+  house.view.loadProject(project, GROUND);
+  house.furniture.selectFurniture('demo-chaise-1');
+  house.$('#move-selected-furniture').click();
+  house.$(`[data-move-level="${UPPER}"]:not([disabled])`).click();
+  assert.ok(pieces(project, UPPER).includes('demo-chaise-1'));
+  house.view.loadLevel(GROUND);
+};
+
+test('redoing a move to a level deleted since is refused, and the piece stays', async () => {
+  await open('gone');
+  moveChairUp('gone');
+  house.press('z', { ctrlKey: true });
+  const before = pieces('gone', GROUND);
+  deleteUpper();
+  house.$('#redo-selected-furniture').click();
+  assert.deepEqual(
+    house.furniture.committedFurniture().map((item) => item.id),
+    before,
+  );
+  assert.deepEqual(pieces('gone', GROUND), before);
+});
+
+test('a level given back leaves out the piece an undone move took off it', async () => {
+  await open('twice');
+  moveChairUp('twice');
+  deleteUpper();
+  house.press('z', { ctrlKey: true });
+  assert.ok(pieces('twice', GROUND).includes('demo-chaise-1'));
+  stepPlan('undo');
+  assert.ok(pieces('twice', UPPER).length);
+  assert.ok(!pieces('twice', UPPER).includes('demo-chaise-1'));
+});

@@ -22,7 +22,15 @@ export interface VariantBook {
 /** What each variant held on levels removed from the plan, by variant then level. */
 export type RemovedLevels = Record<
   string,
-  Record<string, { items: FurnitureItem[]; sections?: FurnitureSection[] }>
+  Record<
+    string,
+    {
+      items: FurnitureItem[];
+      sections?: FurnitureSection[];
+      /** Ids a remaining level had too: a hand-written file may repeat one. */
+      repeated: string[];
+    }
+  >
 >;
 interface Entry {
   book: VariantBook;
@@ -124,9 +132,19 @@ export function emptyVariantBook(levelIds: string[]): VariantBook {
   };
 }
 
+const itemIdsOutside = (variant: LayoutVariant, levelIds: string[]) =>
+  new Set(
+    Object.entries(variant.levels).flatMap(([id, items]) =>
+      levelIds.includes(id) ? [] : items.map((item) => item.id),
+    ),
+  );
+
 /** One atomic document per project. */
 export const STALE_MESSAGE =
   'Ce projet a été modifié dans un autre onglet : rechargez la page avant de continuer, rien n’a été écrasé.';
+
+/** The medium failed: the layout is kept in memory, the user is told. */
+export class LayoutSaveWarning extends Error {}
 
 export class VariantSession {
   private entries = new Map<string, Entry>();
@@ -220,17 +238,17 @@ export class VariantSession {
     const entry = this.ensure(projectId);
     entry.dirty = true;
     const key = variantsStorageKey(projectId);
-    if (this.stale.has(projectId)) throw new Error(STALE_MESSAGE);
+    if (this.stale.has(projectId)) throw new LayoutSaveWarning(STALE_MESSAGE);
     if (this.raw.has(projectId) && localStorage.getItem(key) !== this.raw.get(projectId)) {
       this.markStale(projectId);
-      throw new Error(STALE_MESSAGE);
+      throw new LayoutSaveWarning(STALE_MESSAGE);
     }
     try {
       const text = JSON.stringify(entry.book);
       localStorage.setItem(key, text);
       this.raw.set(projectId, text);
     } catch {
-      throw new Error(
+      throw new LayoutSaveWarning(
         'Variante conservée dans cette session mais non sauvegardée : exportez le projet avant de fermer.',
       );
     }
@@ -282,7 +300,8 @@ export class VariantSession {
         ? undefined
         : { levelId: at, items: [...moved].reduce(removeFurnitureItem, on(at)) };
     }
-    if (!levelIds.includes(levelId)) throw new Error('Niveau de variante inconnu.');
+    if (!levelIds.includes(levelId))
+      throw new Error('Le niveau où ce meuble avait été déplacé n’existe plus.');
     const sections = active.sections?.[levelId] ?? [];
     const known = new Set(sections.map((section) => section.id));
     const arriving = items.map((item) => {
@@ -301,15 +320,19 @@ export class VariantSession {
   /** The layouts of `levelIds` in every variant, to give back if their removal is undone. */
   captureLevels(projectId: string, levelIds: string[]): RemovedLevels {
     return Object.fromEntries(
-      this.ensure(projectId).book.variants.map((variant) => [
-        variant.id,
-        Object.fromEntries(
-          levelIds.map((id) => [
-            id,
-            structuredClone({ items: variant.levels[id] ?? [], sections: variant.sections?.[id] }),
-          ]),
-        ),
-      ]),
+      this.ensure(projectId).book.variants.map((variant) => {
+        const remaining = itemIdsOutside(variant, levelIds);
+        return [
+          variant.id,
+          Object.fromEntries(
+            levelIds.map((id) => {
+              const items = structuredClone(variant.levels[id] ?? []);
+              const repeated = items.map((item) => item.id).filter((item) => remaining.has(item));
+              return [id, { items, sections: structuredClone(variant.sections?.[id]), repeated }];
+            }),
+          ),
+        ];
+      }),
     );
   }
   /** Takes the layouts of levels the plan no longer has out of every variant. */
@@ -323,14 +346,27 @@ export class VariantSession {
     }
     this.persist(projectId);
   }
-  /** Puts back what `captureLevels` kept, in the variants that still exist. */
+  /**
+   * Puts back what `captureLevels` kept, in the variants that still exist. A piece that went
+   * back to another level since, its move undone, stays there only.
+   */
   restoreLevels(projectId: string, removed: RemovedLevels) {
-    for (const variant of this.ensure(projectId).book.variants)
-      for (const [id, layout] of Object.entries(removed[variant.id] ?? {})) {
-        variant.levels[id] = structuredClone(layout.items);
+    for (const variant of this.ensure(projectId).book.variants) {
+      const levels = Object.entries(removed[variant.id] ?? {});
+      const remaining = itemIdsOutside(
+        variant,
+        levels.map(([id]) => id),
+      );
+      for (const [id, layout] of levels) {
+        const items = structuredClone(layout.items);
+        variant.levels[id] = items
+          .map((item) => item.id)
+          .filter((item) => remaining.has(item) && !layout.repeated.includes(item))
+          .reduce(removeFurnitureItem, items);
         if (layout.sections)
           variant.sections = { ...variant.sections, [id]: structuredClone(layout.sections) };
       }
+    }
     this.persist(projectId);
   }
   select(projectId: string, id: string) {

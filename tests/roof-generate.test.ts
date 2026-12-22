@@ -547,3 +547,21 @@ test('a hand-written roof goes with the level it covered, and stays on a storey 
   const below = addLevelBelow(built).project;
   assert.equal(roofAfterLevels(built, below).project, below);
 });
+
+test('deleting the level under the roof works over a door the lowered slope would cut', () => {
+  const door = { id: 'porte', kind: 'door' as const, offset: 2, width: 0.9, height: 2.05 };
+  for (const [pitch, thickness] of [
+    [45, 0.4],
+    [60, 0.6],
+  ]) {
+    const base = rectangle();
+    const wall = base.levels[0].walls.find((w) => w.start[1] === w.end[1])!;
+    wall.openings = [door];
+    const { project: two, levelId } = addLevelOnTop(base);
+    const top = defaultEave(two);
+    const before = buildRoof(two, settings({ eave: top, pitch, thickness })).project;
+    const { project, roof } = roofAfterLevels(before, deleteLevel(before, levelId));
+    validateProject(project);
+    assert.equal(roof, 'rebuilt');
+  }
+});

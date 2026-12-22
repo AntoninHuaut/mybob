@@ -69,7 +69,7 @@ test('a flight climbs the first way that fits, or the way asked for', () => {
   const proposal = proposeStair(level, above, [7, 1], 'straight');
   assert.deepEqual([proposal.heading, proposal.error], [1, undefined]);
   closeTo([proposal.stair.end], [[7, 1 + proposal.stair.steps * STAIR_GOING]]);
-  assert.match(proposeStair(level, above, [7, 1], 'straight', 0).error!, /contour/);
+  assert.match(String(proposeStair(level, above, [7, 1], 'straight', 0).error), /contour/);
   const small = { ...above, outline: above.outline.map(([x, z]): Point2 => [x, z / 4]) };
   assert.equal(proposeStair(level, small, [7, 1], 'straight').heading, 2, 'the stairwell too');
 });

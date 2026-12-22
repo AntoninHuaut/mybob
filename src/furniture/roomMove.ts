@@ -169,7 +169,7 @@ function explainNoPlace(
   // The piece alone fits but its linked set does not.
   if (members.length > 1 && findFurniturePlacement(item, level, others, room))
     return `L’ensemble lié à ce meuble ne tient pas dans « ${room.name} » : séparez-les d’abord.`;
-  return `Aucun emplacement valide dans « ${room.name} » : les murs, vitrages et linteaux ne laissent pas la place.`;
+  return `Aucun emplacement valide dans « ${room.name} » : les murs, vitrages, linteaux, escaliers et trémies ne laissent pas la place.`;
 }
 
 /** How far a back may stand off a partition face and still count as against it. */

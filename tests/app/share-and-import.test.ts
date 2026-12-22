@@ -72,3 +72,22 @@ test('renaming a project refreshes the address', async () => {
   await renaming;
   await until(() => location.hash !== address, 'the address follows the name');
 });
+
+test('a link pasted while a window is open waits, so its draft cannot reach another project', async () => {
+  await house.install(document_('target'));
+  const link = await encodeShareLinkHash(document_('target'));
+  await house.install(document_('edited'));
+  const address = location.hash;
+  const dialog = document.createElement('dialog');
+  document.body.append(dialog);
+  dialog.showModal();
+  paste(link);
+  assert.match(toastText(), /Fermez/);
+  assert.equal(location.hash, address);
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  assert.equal(house.app.current.id, 'edited');
+  dialog.close();
+  dialog.remove();
+  paste(link);
+  await until(() => house.app.current.id === 'target', 'the link opens once the window is closed');
+});
