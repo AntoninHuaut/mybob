@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { registerHooks } from 'node:module';
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import { Scene } from '@babylonjs/core/scene';
 import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight';
@@ -16,9 +17,17 @@ import {
 import { SceneLighting } from '../src/scene/sceneLighting';
 import { ViewEffects } from '../src/scene/viewEffects';
 import { OCCLUSION_TIER } from '../src/scene/adaptiveResolution';
-import { appTemplate } from '../src/ui/appTemplate';
 import type { Level } from '../src/model/types';
 import type { SolarPosition } from '../src/scene/solar';
+
+registerHooks({
+  load(url, context, nextLoad) {
+    if (/\.(css|png|svg)$/.test(url))
+      return { format: 'module', source: 'export default "";', shortCircuit: true };
+    return nextLoad(url, context);
+  },
+});
+const { appTemplate } = await import('../src/ui/appTemplate');
 
 const level: Level = {
   id: 'rdc',
