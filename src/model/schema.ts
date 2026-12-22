@@ -319,7 +319,7 @@ export const ProjectSiteShapeSchema = v.object({
   gutterColor: v.optional(color),
   /** Band around the façade's openings; absent means none. */
   surroundColor: v.optional(color),
-  /** Roller shutters, shown raised on windows and sliding windows; absent means none. */
+  /** Roller shutters on windows and sliding windows; absent means none. */
   shutterColor: v.optional(color),
   notes: v.pipe(v.array(text), v.maxLength(100)),
 });

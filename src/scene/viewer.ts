@@ -656,10 +656,11 @@ export class HouseViewer {
       for (const mesh of this.exterior.meshes) {
         mesh.receiveShadows = true;
         // Gutters are thinner than a shadow texel and would scallop the covering's clean edge.
-        if (mesh.name === 'roof-trim') continue;
+        if (mesh.name === 'roof-trim' || mesh.layerMask === 0) continue;
         if (this.exterior.roofMeshes.includes(mesh) || this.exterior.boundaryMeshes.includes(mesh))
           shadow.addShadowCaster(mesh);
       }
+      for (const { curtain } of exteriorScene.shutters) shadow.addShadowCaster(curtain);
     }
     this.buildLevelOverlays();
     refreshFixtureLights(scene);
@@ -795,6 +796,11 @@ export class HouseViewer {
       const hit = event.pickInfo;
       if (hit?.pickedMesh?.metadata?.kind === 'furniture') return;
       if (hit?.pickedMesh?.metadata?.kind === 'door') {
+        const { id } = hit.pickedMesh.metadata;
+        // A shutter does not answer where its wall is not drawn: in the plan, or above a section.
+        const hidden =
+          this.mode === 'plan' || (scene.clipPlane?.dotCoordinate(hit.pickedPoint!) ?? 0) > 0;
+        if (hidden && this.exterior?.shutters.some((shutter) => shutter.id === id)) return;
         this.toggleDoor(hit.pickedMesh.metadata.id);
         return;
       }
@@ -1187,7 +1193,13 @@ export class HouseViewer {
     this.updateCutaway();
   }
 
+  /** A door, a window, a garden gate or a roller shutter. */
   toggleDoor(id: string) {
+    const shutter = this.exterior?.shutters.find((s) => s.id === id);
+    if (shutter) {
+      shutter.target = 1 - shutter.target;
+      return;
+    }
     const door =
       this.house.doors.find((d) => d.id === id) ?? this.exterior?.gates.find((g) => g.id === id);
     if (door) {
@@ -2034,7 +2046,12 @@ export class HouseViewer {
     const dt = Math.min(this.engine.getDeltaTime() / 1000, 0.045);
     // Match the collision displacement to frame time, including the garage step.
     this.scene.gravity.y = -15 * dt;
-    const doorsMoved = stepSwings(dt, this.house.doors, this.exterior?.gates);
+    const doorsMoved = stepSwings(
+      dt,
+      this.house.doors,
+      this.exterior?.gates,
+      this.exterior?.shutters,
+    );
     if (doorsMoved) this.shadowRefresh?.invalidate();
     this.shadowRefresh?.step();
     const immersive = this.immersive;

@@ -9,11 +9,15 @@ import type { StairDirection } from '../model/stairs';
 import { onFlight } from '../model/visitor';
 import { poseDoor, type DoorInstance } from './buildHouse';
 import { poseGate, type GateInstance } from './buildExterior';
+import { poseShutter, type ShutterInstance } from './rollerShutters';
 import { isVisitArea } from './navigation';
 import { prepareWalkStep, walkDisplacement } from './walkCamera';
 
 /** How far E or a click reaches in the visit: a door or a stair ahead. */
 export const WALK_REACH = 2.4;
+
+/** Travels per second: a motor takes two seconds, a door less than half of one. */
+const SHUTTER_SPEED = 0.5;
 
 export interface MoveAxes {
   forward: number;
@@ -53,17 +57,26 @@ export class HeldKeys {
 const swinging = (swing: { progress: number; target: number }) =>
   Math.abs(swing.progress - swing.target) > 0.001;
 
-/** True while a door or a gate has not reached its target yet. */
-export function anySwinging(doors: DoorInstance[] = [], gates: GateInstance[] = []) {
-  return doors.some(swinging) || gates.some(swinging);
+/** True while a door, a gate or a shutter has not reached its target yet. */
+export function anySwinging(
+  doors: DoorInstance[] = [],
+  gates: GateInstance[] = [],
+  shutters: ShutterInstance[] = [],
+) {
+  return doors.some(swinging) || gates.some(swinging) || shutters.some(swinging);
 }
 
-/** Moves each swinging door and gate towards its target; true when one moved. */
-export function stepSwings(dt: number, doors: DoorInstance[], gates: GateInstance[] = []) {
-  const advance = (swing: { progress: number; target: number }) => {
+/** Moves each door, gate and shutter towards its target; true when one moved. */
+export function stepSwings(
+  dt: number,
+  doors: DoorInstance[],
+  gates: GateInstance[] = [],
+  shutters: ShutterInstance[] = [],
+) {
+  const advance = (swing: { progress: number; target: number }, speed = 2.5) => {
     swing.progress +=
       Math.sign(swing.target - swing.progress) *
-      Math.min(Math.abs(swing.target - swing.progress), dt * 2.5);
+      Math.min(Math.abs(swing.target - swing.progress), dt * speed);
   };
   let moved = false;
   for (const door of doors.filter(swinging)) {
@@ -74,6 +87,11 @@ export function stepSwings(dt: number, doors: DoorInstance[], gates: GateInstanc
   for (const gate of gates.filter(swinging)) {
     advance(gate);
     poseGate(gate);
+    moved = true;
+  }
+  for (const shutter of shutters.filter(swinging)) {
+    advance(shutter, SHUTTER_SPEED);
+    poseShutter(shutter);
     moved = true;
   }
   return moved;

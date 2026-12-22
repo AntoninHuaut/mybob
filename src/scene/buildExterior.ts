@@ -41,6 +41,7 @@ import { polygonMesh, wallFloorSpan, worldScaleUvs } from './buildHouse';
 import {
   CHIMNEY_CAP,
   chimneyTrims,
+  isGlazed,
   openingTrims,
   roofTrims,
   roofVentTrims,
@@ -48,6 +49,7 @@ import {
   type OpeningTrim,
 } from './exteriorDetails';
 import { roofEdges, wallSkins } from './roofEdges';
+import { poseShutter, rollerShutter, type ShutterInstance } from './rollerShutters';
 import {
   createExteriorTextures,
   createChainLink,
@@ -92,6 +94,8 @@ export interface ExteriorScene {
   boundaryMeshes: Mesh[];
   /** Garden gates, opened and closed like doors by the visit. */
   gates: GateInstance[];
+  /** Roller shutters of every level, lowered and raised like doors. */
+  shutters: ShutterInstance[];
   /** The exterior's own materials: they keep the sky environment in every view. */
   materials: PBRMaterial[];
   bounds: ReturnType<typeof bounds>;
@@ -637,6 +641,7 @@ export function buildExterior(project: HouseProject, level: Level, scene: Scene)
     facadeMeshes: Mesh[] = [],
     boundaryMeshes: Mesh[] = [];
   const gates: GateInstance[] = [];
+  const shutters: ShutterInstance[] = [];
   const materials: PBRMaterial[] = [];
   const site = project.site;
   const result: ExteriorScene = {
@@ -646,6 +651,7 @@ export function buildExterior(project: HouseProject, level: Level, scene: Scene)
     facadeMeshes,
     boundaryMeshes,
     gates,
+    shutters,
     materials,
     bounds: bounds(site?.boundary ?? level.outline),
     height: Math.max(
@@ -1061,6 +1067,25 @@ export function buildExterior(project: HouseProject, level: Level, scene: Scene)
   });
   const openingColors = { surround: site.surroundColor, shutter: site.shutterColor };
   const roofTrim = new TrimBuilder();
+  const addShutter = (
+    wall: Wall,
+    wallTop: number,
+    at: (along: number, up: number, out: number) => [number, number, number],
+    trim: OpeningTrim,
+    kind: 'facade' | 'roof',
+  ) => {
+    if (!site.shutterColor || !isGlazed(trim.opening)) return;
+    const shutter = rollerShutter(wall, wallTop, at, trim, site.shutterColor, scene);
+    for (const mesh of [shutter.curtain, shutter.zone]) {
+      if (!mesh) continue;
+      add(mesh, trimMaterial(), kind);
+      mesh.isPickable = true;
+      mesh.metadata = { ...mesh.metadata, wallId: wall.id, kind: 'door', id: shutter.id };
+      if (kind === 'roof') roofMeshes.push(mesh);
+    }
+    poseShutter(shutter);
+    shutters.push(shutter);
+  };
 
   for (const wall of level.walls.filter((w) => w.exterior)) {
     const length = wallLength(wall),
@@ -1131,15 +1156,12 @@ export function buildExterior(project: HouseProject, level: Level, scene: Scene)
         ],
         foot: Math.min(site.elevation, floorOffset),
       };
-      openingTrims(
-        trims,
-        (along, up, out) => {
-          const [x, z] = alongWall(wall, along, sign * (wall.thickness / 2 + out));
-          return [x, up, z];
-        },
-        trim,
-        openingColors,
-      );
+      const at = (along: number, up: number, out: number): [number, number, number] => {
+        const [x, z] = alongWall(wall, along, sign * (wall.thickness / 2 + out));
+        return [x, up, z];
+      };
+      openingTrims(trims, at, trim, openingColors);
+      addShutter(wall, height, at, trim, 'facade');
     }
     const trimMesh = trims.build(`facade-trim:${wall.id}`, scene);
     if (trimMesh) {
@@ -1601,17 +1623,16 @@ export function buildExterior(project: HouseProject, level: Level, scene: Scene)
       upper.top - upper.bottom,
       (across, up, depth) => upper.point(middle + across, centre + up, depth - 0.03),
     );
-    openingTrims(
-      roofTrim,
-      upper.point,
-      {
-        ...upper,
-        reveal: 0.03,
-        room: [upper.start, wallLength(upper.wall) - upper.end],
-        foot: upper.bottom - (upper.opening.sill ?? 0),
-      },
-      openingColors,
-    );
+    const trim: OpeningTrim = {
+      ...upper,
+      reveal: 0.03,
+      room: [upper.start, wallLength(upper.wall) - upper.end],
+      foot: upper.bottom - (upper.opening.sill ?? 0),
+    };
+    openingTrims(roofTrim, upper.point, trim, openingColors);
+    const wallTop =
+      upper.level.elevation - level.elevation + (upper.wall.height ?? upper.level.ceilingHeight);
+    addShutter(upper.wall, wallTop, upper.point, trim, 'roof');
   }
   roofTrims(roofTrim, rims, seams, {
     roofColor: site.roofColor ?? DEFAULT_ROOF_COLOR,

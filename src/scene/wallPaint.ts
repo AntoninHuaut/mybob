@@ -37,6 +37,8 @@ function pickUnclippedHit(scene: Scene, x: number, y: number) {
       mesh.isEnabled() &&
       mesh.isVisible &&
       mesh.visibility > 0 &&
+      // The zone of a roller shutter: picked over the wall, never drawn.
+      mesh.layerMask !== 0 &&
       mesh.metadata?.kind !== 'paint' &&
       mesh.metadata?.kind !== 'furniture-overlay' &&
       (mesh.isPickable || !!mesh.material?.clipPlane),

@@ -70,12 +70,12 @@ export class TrimBuilder {
       this.facet(ring.map(corner), axes[axis].map((v) => v * sign) as Point3, color);
   }
 
-  build(name: string, scene: Scene): Mesh | undefined {
+  build(name: string, scene: Scene, updatable = false): Mesh | undefined {
     if (!this.facets.length) return;
     const data = facetsData(this.facets);
     data.colors = this.colors;
     const mesh = new Mesh(name, scene);
-    data.applyToMesh(mesh);
+    data.applyToMesh(mesh, updatable);
     return mesh;
   }
 }
@@ -442,7 +442,7 @@ function pipePositions(
 }
 
 export interface OpeningTrim {
-  opening: Pick<Opening, 'kind' | 'exterior'>;
+  opening: Pick<Opening, 'id' | 'kind' | 'exterior'>;
   start: number;
   end: number;
   bottom: number;
@@ -455,7 +455,19 @@ export interface OpeningTrim {
   foot: number;
 }
 
-/** The sill, surround and raised roller shutter of one opening, in its wall's frame. */
+/** Width of a shutter's guide rail, on each side of its curtain. */
+export const SHUTTER_RAIL = 0.045;
+
+export const isGlazed = ({ kind }: Pick<Opening, 'kind'>) =>
+  kind === 'window' || kind === 'sliding';
+
+const hasSill = ({ opening, bottom, foot }: OpeningTrim) =>
+  isGlazed(opening) && bottom - foot > 0.25;
+
+/** Where a shutter lands: on the exterior sill, or at the bottom of the opening. */
+export const shutterFoot = (trim: OpeningTrim) => trim.bottom + (hasSill(trim) ? 0.01 : 0);
+
+/** The sill, surround and shutter rails of one opening, in its wall's frame. */
 export function openingTrims(
   trims: TrimBuilder,
   at: (along: number, up: number, out: number) => Point3,
@@ -463,8 +475,7 @@ export function openingTrims(
   colors: { surround?: string; shutter?: string },
 ) {
   const { start, end, bottom, top, opening, room } = trim;
-  const glazed = opening.kind === 'window' || opening.kind === 'sliding';
-  const sill = glazed && bottom - trim.foot > 0.25;
+  const sill = hasSill(trim);
   const [left, right] = room.map((free) => Math.min(SURROUND_WIDTH, Math.max(0, free)));
   if (colors.surround) {
     const out: [number, number] = [0.01, SURROUND_DEPTH];
@@ -508,24 +519,24 @@ export function openingTrims(
       SILL_COLOR,
     );
   }
-  if (colors.shutter && glazed) {
+  if (colors.shutter && isGlazed(opening)) {
     // The rails stand against the joinery, at the back of the reveal.
     const rail = -trim.reveal;
     const depth: [number, number] = [rail, rail + 0.024];
-    const foot = bottom + (sill ? 0.01 : 0);
-    trims.box(at, [start, start + 0.045], [foot, top], depth, colors.shutter);
-    trims.box(at, [end - 0.045, end], [foot, top], depth, colors.shutter);
-    // Raised: only the last slat and its stop show under the lintel.
+    const foot = shutterFoot(trim);
+    trims.box(at, [start, start + SHUTTER_RAIL], [foot, top], depth, colors.shutter);
+    trims.box(at, [end - SHUTTER_RAIL, end], [foot, top], depth, colors.shutter);
+    // The last slat and its stop always show under the lintel; `rollerShutter` adds the curtain.
     trims.box(
       at,
-      [start + 0.045, end - 0.045],
+      [start + SHUTTER_RAIL, end - SHUTTER_RAIL],
       [top - 0.075, top],
       [rail + 0.004, rail + 0.018],
       colors.shutter,
     );
     trims.box(
       at,
-      [start + 0.045, end - 0.045],
+      [start + SHUTTER_RAIL, end - SHUTTER_RAIL],
       [top - 0.09, top - 0.075],
       [rail, rail + 0.022],
       colors.shutter,
@@ -570,7 +581,8 @@ function mergeStill(meshes: Mesh[], root: TransformNode): Mesh[] {
   const result: Mesh[] = [];
   for (const mesh of meshes) {
     const material: Material | null = mesh.material;
-    if (!material || material.needAlphaBlending()) {
+    // A shutter moves on its own.
+    if (!material || material.needAlphaBlending() || mesh.metadata?.kind === 'door') {
       result.push(mesh);
       continue;
     }

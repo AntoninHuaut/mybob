@@ -315,6 +315,12 @@ test('a 3D pick identifies the visible room side of the partition', () => {
       engine.getRenderHeight() / 2,
     );
   assert.deepEqual(pick(), { roomId: 'a', wallId: 'cloison', side: 1 });
+  // The undrawn zone of a roller shutter stands before its wall and must not hide it.
+  const zone = MeshBuilder.CreateBox('shutter-zone', { size: 0.4 }, scene);
+  zone.position.set(4, 1.4, 2);
+  zone.layerMask = 0;
+  assert.deepEqual(pick(), { roomId: 'a', wallId: 'cloison', side: 1 });
+  zone.dispose();
   camera.position.x = 6;
   camera.setTarget(new Vector3(4, 1.4, 2));
   scene.render();

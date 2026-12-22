@@ -42,7 +42,8 @@ One line per area: **area** — files — role.
 - **Engine** — `src/scene/engine.ts` — WebGL engine, message when graphics acceleration is missing
 - **Scene** — `src/scene/viewer.ts`, `modeTransitionCoordinator.ts`, `planViewController.ts`, `qualityController.ts`, `cameraTransition.ts` — `HouseViewer`: modes, cameras, calm desktop transitions across Vue 3D / Plan / Visite (`viewSettled` / `onViewSettled`, `prefers-reduced-motion` / XR instant), silent cold-view frame hold with deferred loader, Plan framing/zoom, adaptive quality/render scheduling, cutaway, shadows, measurements, doors
 - **Scene lighting** — `src/scene/sceneLighting.ts`, `scene/architecturalMode.ts` — Sky fill, sun and its shadow map per scene; plan/visit/solar settings, shadow suppression, fixture lights, pure standard vs architectural render profile (`activeRenderProfile`)
-- **Frame motion** — `src/scene/frameMotion.ts` — Held movement keys, door and gate swings, walk step and parcel guard, cached walk aim
+- **Roller shutters** — `src/scene/rollerShutters.ts` — Curtain of slats posed by its vertices (its matrix stays frozen), and the zone picked above the opening: on layer 0, so never drawn, with a door's metadata
+- **Frame motion** — `src/scene/frameMotion.ts` — Held movement keys, door, gate and shutter motion, walk step and parcel guard, cached walk aim
 - **House geometry** — `src/scene/buildHouse.ts` — Walls, floors, ceilings, joinery, doors, blueprint Plan floor paper toggle (`setPlanStyle`)
 - **Wall edges** — `src/scene/beveledBox.ts` — Box with chamfered edges, for walls
 - **Exterior** — `src/scene/buildExterior.ts` — Façades, roof, terrain, garden surfaces and boundaries
