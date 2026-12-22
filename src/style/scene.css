@@ -159,6 +159,10 @@
   color: var(--green);
   font-weight: 600;
 }
+/* Laid straight on the sky, without a panel behind them. */
+.viewport.dark-sky :is(#view-title, #view-subtitle, .orientation) {
+  color: #e8ece6 !important;
+}
 .stair-navigation {
   position: absolute;
   inset: 0;
@@ -327,6 +331,7 @@
 }
 .plan-inspector-form {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
   color: var(--ink);
   font-size: 13px;
@@ -378,6 +383,14 @@
   display: flex;
   align-items: center;
   gap: 5px;
+}
+.plan-inspector-unit > input {
+  min-width: 0;
+}
+.plan-inspector-form .btn {
+  height: auto !important;
+  padding-block: 6px !important;
+  white-space: normal !important;
 }
 .plan-inspector-areas {
   display: grid;
@@ -533,6 +546,11 @@ polyline.site-selection {
 .plan-drag-wall.invalid {
   fill: #b5462f55;
   stroke: #a34d39;
+}
+.plan-stair-way {
+  fill: none;
+  stroke: #20312e;
+  stroke-width: 1.5;
 }
 .plan-drag-furniture {
   fill: #d8962a33;

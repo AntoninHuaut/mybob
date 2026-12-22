@@ -25,6 +25,8 @@ const CAP_THICKNESS = 0.008;
 export interface PlanOpenings {
   readonly meshes: LinesMesh[];
   readonly wallCaps: Mesh[];
+  /** Dims the unlit cut faces of the 3D view with the sky; the plan's poché keeps its ink. */
+  setCutawayGain(gain: number): void;
   setVisible(
     enabled: boolean,
     cutHeight?: number,
@@ -376,18 +378,28 @@ export function buildPlanOpenings(
     const top = Math.min(...walls.map((wall) => wall.height ?? level.ceilingHeight));
     return { mesh, top, walls: walls.map((wall) => wall.id) };
   });
+  let cutaway = false;
+  let cutawayGain = 1;
+  const paintCaps = () => {
+    const color = Color3.FromHexString(cutaway ? CUTAWAY_CAP_COLOR : PLAN_POCHE_COLOR);
+    capMaterial.emissiveColor = cutaway ? color.scale(cutawayGain) : color;
+    capMaterial.diffuseColor = capMaterial.emissiveColor;
+  };
   return {
     meshes,
     wallCaps,
+    setCutawayGain(gain) {
+      cutawayGain = gain;
+      paintCaps();
+    },
     setVisible(enabled, cutHeight = 1.2, options = {}) {
       const height = Number.isFinite(cutHeight)
         ? Math.max(0.1, Math.min(level.ceilingHeight, cutHeight))
         : 1.2;
       const planStyle = options.markers !== false;
       const poche = planStyle && options.poche !== false;
-      const capColor = Color3.FromHexString(poche ? PLAN_POCHE_COLOR : CUTAWAY_CAP_COLOR);
-      capMaterial.emissiveColor = capColor;
-      capMaterial.diffuseColor = capColor;
+      cutaway = !poche;
+      paintCaps();
       for (const mesh of meshes) {
         mesh.position.y = level.elevation + height - 0.012;
         mesh.setEnabled(enabled && planStyle);

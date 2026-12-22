@@ -74,6 +74,7 @@ import {
   setSidebar,
   setSidebarCollapsedStyle,
   syncDisplayControls,
+  syncDarkSky,
   syncViewChrome,
   syncWalkStartOverlay,
 } from './app/viewChrome';
@@ -294,6 +295,7 @@ async function start() {
     app.solarPanel = new SolarPanel({
       onApply: (settings, instant) => {
         viewer.setSolar(settings ? solarPosition(settings, instant) : undefined);
+        syncDarkSky();
         activeButton('#tool-solar', Boolean(settings));
         el('.orientation span').textContent = settings ? 'NORD' : 'HAUT DU PLAN';
         // The link carries the sun: the address follows it, as it does any other change.

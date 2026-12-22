@@ -5,6 +5,7 @@ import {
   STAIR_GOING,
   deleteStair,
   placeStair,
+  proposeStair,
   stairAt,
   stairFootprint,
   updateStair,
@@ -58,6 +59,19 @@ test('a placed flight climbs to the level above in 18 cm risers and 25 cm goings
   assert.deepEqual(stair.end, [1 + stair.steps * STAIR_GOING, 1]);
   assert.equal(stairAt(level, [2, 1])?.id, 's');
   assert.throws(() => placeStair(ground(project), [7.5, 1], rise, 'x'), /contour/);
+});
+
+test('a flight climbs the first way that fits, or the way asked for', () => {
+  const project = twoLevels();
+  const [level, above] = project.levels;
+  assert.equal(proposeStair(level, above, [1, 1], 'straight').heading, 0);
+  // 4.25 m of flight do not fit to the right of x = 7.
+  const proposal = proposeStair(level, above, [7, 1], 'straight');
+  assert.deepEqual([proposal.heading, proposal.error], [1, undefined]);
+  closeTo([proposal.stair.end], [[7, 1 + proposal.stair.steps * STAIR_GOING]]);
+  assert.match(proposeStair(level, above, [7, 1], 'straight', 0).error!, /contour/);
+  const small = { ...above, outline: above.outline.map(([x, z]): Point2 => [x, z / 4]) };
+  assert.equal(proposeStair(level, small, [7, 1], 'straight').heading, 2, 'the stairwell too');
 });
 
 test('the stairwell follows its flight on the level above, and validates', () => {

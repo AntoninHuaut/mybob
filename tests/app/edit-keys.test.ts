@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import test, { before } from 'node:test';
+import { addLevelOnTop } from '../../src/model/levelEdit';
+import { addWallChain, emptyHouse } from '../../src/model/wallDraft';
 import type { Point2 } from '../../src/model/types';
 import { bootApp } from './harness';
 
@@ -59,6 +61,35 @@ test('keys go to the wall being drawn, not to the selected furniture', () => {
   house.$('#wall-tool').click();
   for (const key of ['ArrowRight', 'Backspace', 'Delete']) house.press(key);
   assert.equal(JSON.stringify(pieces()), before);
+});
+
+test('R turns the stair to come, and the click places it that way', async () => {
+  const empty = emptyHouse('Escalier');
+  const square: Point2[] = [
+    [0, 0],
+    [12, 0],
+    [12, 12],
+    [0, 12],
+  ];
+  const ground = addWallChain(empty.levels[0], square, true, 0.2);
+  const { project } = addLevelOnTop({ ...empty, id: 'stair', levels: [ground] });
+  await house.install(project);
+  house.app.viewer.setMode('plan');
+  if (house.$('#plan-edit-bar').hidden) house.$('#tool-plan-edit').click();
+  const placed = (turns: number) => {
+    house.$('#place-stair').click();
+    house.app.viewer.planPointer?.('move', [6, 6], { shiftKey: true } as PointerEvent);
+    for (let turn = 0; turn < turns; turn++) house.press('r');
+    assert.equal(house.$('#place-stair').getAttribute('aria-pressed'), 'true', 'not « Toit »');
+    assert.ok(house.$('#plan-stair-preview'));
+    click([6, 6]);
+    const [stair] = house.app.viewer.level.stairs!;
+    house.press('z', { ctrlKey: true });
+    return [Math.sign(stair.end![0] - 6), Math.sign(stair.end![1] - 6)];
+  };
+  assert.deepEqual(placed(0), [1, 0]);
+  assert.deepEqual(placed(1), [0, 1]);
+  assert.deepEqual(placed(3), [0, -1]);
 });
 
 test('a refused drawing keeps its points', () => {

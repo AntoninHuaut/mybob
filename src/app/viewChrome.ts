@@ -289,6 +289,8 @@ export function syncWalkStartOverlay() {
   }
 }
 
+export const syncDarkSky = () => el('#viewport').classList.toggle('dark-sky', app.viewer.darkSky);
+
 /** Called only after the viewer has accepted and applied a transition. */
 export function syncViewChrome() {
   endWallBrush();
@@ -302,6 +304,7 @@ export function syncViewChrome() {
   setHidden(el('#overview-style-switch'), next !== 'overview');
   setHidden(el('#plan-style-switch'), next !== 'plan');
   el('#viewport').classList.toggle('walking', next === 'walk');
+  syncDarkSky();
   if (next !== 'walk') releaseWalkStick();
   const title = modeTitle(next, number(Number(el<HTMLSelectElement>('#eye-height').value)));
   el('#view-eyebrow').textContent = title[0];

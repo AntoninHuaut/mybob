@@ -110,13 +110,17 @@ export function planHint(state: PlanHintState): PlanHint {
       text: 'Tapez une autre distance et une flèche pour déplacer encore le pied, ou posez l’escalier ici.',
       keys: [
         ['Entrée', 'Poser l’escalier'],
+        ['R', 'Tourner'],
         ['Échap', 'Annuler'],
       ],
     };
   if (state.tool === 'stair')
     return {
-      text: 'Cliquez où commence la première marche : l’escalier monte vers la droite jusqu’à l’étage du dessus. Tournez-le ensuite dans le panneau. Pour le poser exactement, visez un angle et tapez une distance en centimètres puis une flèche.',
-      keys: [['Échap', 'Sélection']],
+      text: 'Cliquez où commence la première marche ; l’aperçu montre l’escalier jusqu’à l’étage du dessus. Pour le poser exactement, visez un angle et tapez une distance en centimètres puis une flèche.',
+      keys: [
+        ['R', 'Tourner'],
+        ['Échap', 'Sélection'],
+      ],
     };
   if (state.tool === 'roof') {
     const leave: [string, string][] = [['Échap', 'Sélection']];

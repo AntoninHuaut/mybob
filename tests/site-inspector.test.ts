@@ -123,7 +123,7 @@ test('a terrace shows its height; a limit its type, length and default thickness
   assert.equal(root.querySelector('h2')!.textContent, 'Haie');
   assert.equal(field('thickness').value, '');
   assert.equal(field('thickness').placeholder, '60');
-  assert.equal(root.querySelector('[data-value=length]')!.textContent, '1000 cm');
+  assert.match(root.querySelector('[data-value=length]')!.textContent!, /^1\s000 cm$/);
   change('type', 'fence-slats');
   change('thickness', '');
   (root.querySelector('[data-action=delete]') as unknown as HTMLButtonElement).click();

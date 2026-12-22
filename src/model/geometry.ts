@@ -250,6 +250,15 @@ export function facingInside(
   opening: Opening,
 ): Opening {
   if (opening.kind !== 'window' && opening.kind !== 'sliding') return opening;
+  return { ...opening, swing: insideSwing(level, wall, opening) ?? opening.swing ?? 1 };
+}
+
+/** The `swing` that turns an opening into the house; undefined between two rooms. */
+export function insideSwing(
+  level: Pick<Level, 'rooms' | 'outline'>,
+  wall: Wall,
+  opening: Pick<Opening, 'offset' | 'width'>,
+): 1 | -1 | undefined {
   const middle = opening.offset + opening.width / 2;
   const sides = (holds: (point: Point2) => boolean) =>
     // `swing` 1 turns towards the wall's negative normal, as for a door.
@@ -261,7 +270,7 @@ export function facingInside(
     level.rooms.some((room) => room.kind !== 'unused' && pointInPolygon(p, room.polygon)),
   );
   if (!inner.length) inner = sides((p) => pointInPolygon(p, level.outline));
-  return { ...opening, swing: inner.length === 1 ? inner[0] : (opening.swing ?? 1) };
+  return inner.length === 1 ? inner[0] : undefined;
 }
 
 export function traversable(opening: Opening): boolean {

@@ -120,6 +120,23 @@ dialog p {
   .plan-edit-bar > button > .plan-edit-label {
     display: none;
   }
+  /* A phone has no Ctrl+Z: undo and redo stay in sight while the tools scroll under them. */
+  .plan-edit-bar > :is(#undo-plan, #redo-plan, #undo-site, #redo-site) {
+    position: sticky;
+    right: 0;
+    background: var(--surface);
+    box-shadow: 4px 0 var(--surface);
+  }
+  .plan-edit-bar > :is(#undo-plan, #undo-site) {
+    right: 37px;
+    box-shadow:
+      3px 0 var(--surface),
+      -8px 0 8px -6px rgb(32 49 46 / 25%);
+  }
+  .plan-edit-bar > :is(#undo-plan, #redo-plan, #undo-site, #redo-site):disabled {
+    opacity: 1;
+    color: color-mix(in srgb, var(--ink) 40%, var(--surface));
+  }
   .scene-label {
     padding: 4px 6px;
   }

@@ -6,6 +6,7 @@ import {
   polygonsOverlap,
   wallLength,
 } from './geometry';
+import { userMessage } from '../errorMessage';
 import { deriveRooms } from './roomDerivation';
 import { minStairSteps, stairFootprint, stairLayout } from './stairGeometry';
 import type { HouseProject, Level, Point2, QuarterTurn, Stair } from './types';
@@ -67,25 +68,65 @@ export type StairTool = StairShape | 'hatch';
 /** The quarter turn a new flight takes: turning left at the top best fits the flight's room. */
 export const DEFAULT_QUARTER_TURN: QuarterTurn = { kind: 'winders', side: 'left', at: 'top' };
 
-/** A flight whose foot is at `at`, climbing `rise` towards +x with the default proportions. */
+/** Unit steps of the four ways a new flight may climb, clockwise on the plan from +x. */
+const HEADINGS: Point2[] = [
+  [1, 0],
+  [0, 1],
+  [-1, 0],
+  [0, -1],
+];
+
+/** A flight of the default proportions, its foot at `at`, `heading` quarter turns from +x. */
+function newStair(at: Point2, rise: number, id: string, shape: StairShape, heading: number): Stair {
+  const steps = Math.ceil(rise / STAIR_RISER - 1e-9);
+  const [dx, dz] = HEADINGS[heading];
+  return {
+    id,
+    start: at,
+    end: [at[0] + dx * steps * STAIR_GOING, at[1] + dz * steps * STAIR_GOING],
+    width: STAIR_WIDTH,
+    steps,
+    rise,
+    ...(shape === 'quarter' ? { quarterTurn: { ...DEFAULT_QUARTER_TURN } } : {}),
+  };
+}
+
+/** A flight whose foot is at `at`, climbing `rise` towards +x unless a `heading` turns it. */
 export function placeStair(
   level: Level,
   at: Point2,
   rise: number,
   id: string,
   shape: StairShape = 'straight',
+  heading = 0,
 ): Level {
-  const steps = Math.ceil(rise / STAIR_RISER - 1e-9);
-  const stair = fits(level, {
-    id,
-    start: at,
-    end: [at[0] + steps * STAIR_GOING, at[1]],
-    width: STAIR_WIDTH,
-    steps,
-    rise,
-    ...(shape === 'quarter' ? { quarterTurn: { ...DEFAULT_QUARTER_TURN } } : {}),
-  });
+  const stair = fits(level, newStair(at, rise, id, shape, heading));
   return withStairs(level, [...(level.stairs ?? []), stair]);
+}
+
+/**
+ * The flight « Escalier » would place with its foot at `at`, and why it cannot stand there if
+ * so. Without a `heading`, the first of the four ways that fits both levels.
+ */
+export function proposeStair(
+  level: Level,
+  above: Level,
+  at: Point2,
+  shape: StairShape,
+  heading?: number,
+): { stair: Stair; heading: number; error?: string } {
+  const ways = heading === undefined ? HEADINGS.map((_, way) => way) : [heading];
+  const rise = above.elevation - level.elevation;
+  const proposals = ways.map((way) => {
+    const stair = newStair(at, rise, 'preview', shape, way);
+    try {
+      checkStairwell(above, fits(level, stair));
+      return { stair, heading: way };
+    } catch (error) {
+      return { stair, heading: way, error: userMessage(error, 'Escalier impossible ici.') };
+    }
+  });
+  return proposals.find((proposal) => !proposal.error) ?? proposals[0];
 }
 
 export interface StairChange {
