@@ -7,9 +7,16 @@ One-time prerequisite: `pnpm exec playwright install chromium` (on Linux,
 server: `playwright.config.ts`.
 
 Renderer: locally, Chromium keeps the machine's GPU and runs one worker, as several agents share the machine (`--workers=N` for more).
-CI (`CI` set) forces SwiftShader software WebGL with two workers, which also switches the app
+CI (`CI` set) forces software WebGL with two workers: Mesa's llvmpipe on Linux, twice as fast on
+this scene as Chromium's SwiftShader (148 s against 77 s for nine scenarios on one runner), which
+stays the fallback elsewhere. Either switches the app
 to its software-renderer path (`hardwareRenderer` in `viewer.ts`: no shader warm-up, no orbit
 occlusion). Reproduce a CI-only failure with `CI=1 pnpm exec playwright test ...`.
+
+CI records no trace, screenshot or HTML report, as it uploads none. A local failure keeps a trace
+(actions, DOM snapshots, console, network) without the filmstrip: its continuous page capture
+slows a software-rendered scene up to 20 times (measured 2026-12-22: two tests took 81 s with
+the filmstrip, 9 s with DOM snapshots only).
 
 After every `goto` or `reload` of the app, a test calls `startupDone(page)` (`e2e/startup.ts`:
 start-up finished, or stopped on a modal question such as a received link)
@@ -22,12 +29,12 @@ loaded yet.
 
 [AGENTS.md: Local browser verification policy](../AGENTS.md#local-browser-verification-policy)
 is the single source of truth for local runs and permitted evidence. CI runs the browser
-workflows sharded in six; the same commands work locally:
+workflows in ten shards; the same commands work locally:
 
 ```sh
 pnpm run build
 pnpm run check:public
-node scripts/e2e-shard.mjs n/6
+node scripts/e2e-shard.mjs n/10
 ```
 
 To run a single test on an already-built `dist/`:
@@ -48,11 +55,11 @@ redone, a too-narrow drag refused, inspector edits, a window dragged onto the do
 stands in; every Plan click selects, quick successive clicks and a long press included; a newcomer draws a room with the mouse, guided by `#plan-hint` and the pointer label, then undoes it).
 `pnpm run test:e2e` builds and checks the public output before running all scenarios in CI.
 `pnpm run test:e2e:built` runs scenarios on the already verified build. Browser HTML reports,
-screenshots, test-results and traces are not uploaded by CI. The public-build artifact is
-still exchanged between build and browser jobs. Inspect text logs for failures and follow
+screenshots, test-results and traces are not uploaded by CI. Each shard builds
+the public application and runs its public check instead of waiting for the build job. Inspect text logs for failures and follow
 the linked local policy before reproducing a failure.
 
-Scenarios run in desktop Chromium, on the SwiftShader software renderer, to stay runnable on a
+Scenarios run in desktop Chromium, on a software renderer, to stay runnable on a
 machine without a GPU. They go through the interface and downloaded files, without accessing
 the engine's internal instance nor modifying `localStorage` directly. Assertions on visible
 text match the French interface.
@@ -69,12 +76,22 @@ Configuration: `playwright.config.ts`.
 
 CI collects the current test list before assigning every test to exactly one shard,
 longest estimates first. `scripts/e2e-durations.json` records each test's median worker
-milliseconds over the text logs of six successful `main` runs (18 shard logs); new or
-renamed scenarios default to 30 seconds. Single-run timings vary up to 2× per test on
-the shared runners, so refresh from several runs when scenario durations change: save each
-shard log with `gh run view <run> --log --job <job> > <file>`, then
-`node scripts/e2e-shard.mjs --refresh <file>...` rewrites the estimates.
-`node scripts/e2e-shard.mjs n/6 --list` checks membership without running browsers.
+milliseconds over several CI runs; a test without a record counts as 30 seconds. Single-run
+timings vary up to 2× per test on the shared runners, hence the median. Refresh them with
+`node scripts/e2e-shard.mjs --refresh`, which reads the last six successful `main` runs through
+`gh`; give run ids instead (`--refresh <run-id>...`) for tests that only a branch has played.
+The unit test job fails once more than ten tests have no record (`--check`).
+`node scripts/e2e-shard.mjs n/10 --list` checks membership without running browsers.
+
+A shard skips its tests when they already passed with the same inputs, on `main` or earlier in
+the same PR. The shards' sparse checkout (`ci.yml`) leaves the documentation, unit tests, skills
+and Python scripts off the runner, and `scripts/e2e-fingerprint.mjs` hashes every file present: what
+is not hashed cannot be read. The built `dist/` is not compared: Tailwind's optimiser drops one
+unused rule in about one build out of twelve, from the same sources.
+
+Tried on runners with llvmpipe on 2026-12-22 and dropped, for lack of any gain: three or four
+workers per shard, and a render scale of 30 % instead of 67 %.
+
 The static estimates balance expected work, not runner load; confirm the slowest shard
 stays within 25% of the fastest over three consecutive successful `main` runs.
 

@@ -1,9 +1,11 @@
-import { spawnSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+
+const cli = createRequire(import.meta.url).resolve('@playwright/test/cli');
 
 /** List every collected test exactly once, preserving describe and project names. */
 export function collectedTests(report) {
@@ -75,36 +77,85 @@ export function medianDurations(logs) {
   );
 }
 
-function refresh(files) {
-  if (!files.length) throw new Error('Usage: node scripts/e2e-shard.mjs --refresh <log>...');
-  const durations = medianDurations(files.map((file) => readFileSync(file, 'utf8')));
-  if (!Object.keys(durations).length) throw new Error('No test result found in the logs');
-  writeFileSync(
-    new URL('./e2e-durations.json', import.meta.url),
-    `${JSON.stringify(durations, null, 2)}\n`,
-  );
-  console.log(`Recorded ${Object.keys(durations).length} tests from ${files.length} logs`);
+/** Collected tests with no recorded duration: each one is balanced on a guess. */
+export function unrecordedTests(tests, durations) {
+  return tests.filter((test) => !(test in durations));
 }
 
-function main() {
-  if (process.argv[2] === '--refresh') return refresh(process.argv.slice(3));
-  const match = /^(\d+)\/(\d+)$/.exec(process.argv[2] ?? '');
-  if (!match)
-    throw new Error(
-      'Usage: node scripts/e2e-shard.mjs <index>/<count> [--list] | --refresh <log>...',
-    );
-  const [, index, count] = match.map(Number);
-  if (index < 1 || index > count) throw new Error('Invalid shard index');
-  const cli = createRequire(import.meta.url).resolve('@playwright/test/cli');
+const MAX_UNRECORDED = 10;
+const DURATIONS = new URL('./e2e-durations.json', import.meta.url);
+const readDurations = () => JSON.parse(readFileSync(DURATIONS, 'utf8'));
+
+function collect() {
   const collected = spawnSync(process.execPath, [cli, 'test', '--list', '--reporter=json'], {
     encoding: 'utf8',
   });
   if (collected.status !== 0) throw new Error(collected.stderr || collected.stdout);
-  const tests = collectedTests(JSON.parse(collected.stdout));
-  const durations = JSON.parse(
-    readFileSync(new URL('./e2e-durations.json', import.meta.url), 'utf8'),
+  return collectedTests(JSON.parse(collected.stdout));
+}
+
+/** Rewrite the durations from the given CI runs, or from the last six successful `main` runs. */
+function refresh(runs) {
+  const gh = (...args) =>
+    execFileSync('gh', args, {
+      encoding: 'utf8',
+      maxBuffer: 1e8,
+      stdio: ['ignore', 'pipe', 'inherit'],
+    });
+  const recent = () =>
+    JSON.parse(
+      gh(
+        'run',
+        'list',
+        '--workflow=ci.yml',
+        '--branch=main',
+        '--status=success',
+        '--limit=6',
+        '--json=databaseId',
+      ),
+    ).map((run) => String(run.databaseId));
+  const logs = (runs.length ? runs : recent()).flatMap((run) =>
+    JSON.parse(gh('run', 'view', run, '--json=jobs'))
+      .jobs.filter((job) => job.name.startsWith('E2E shard'))
+      .map((job) => gh('run', 'view', run, '--log', `--job=${job.databaseId}`)),
   );
-  const shards = balanceShards(tests, durations, count);
+  const measured = medianDurations(logs);
+  if (!Object.keys(measured).length) throw new Error('No test result found in the logs');
+  // A test those runs did not play keeps its record; a deleted or renamed one loses it.
+  const merged = { ...readDurations(), ...measured };
+  const durations = Object.fromEntries(
+    collect()
+      .filter((test) => test in merged)
+      .sort((a, b) => a.localeCompare(b, 'en'))
+      .map((test) => [test, merged[test]]),
+  );
+  writeFileSync(DURATIONS, `${JSON.stringify(durations, null, 2)}\n`);
+  console.log(`Recorded ${Object.keys(durations).length} tests from ${logs.length} shard logs`);
+}
+
+function check() {
+  const missing = unrecordedTests(collect(), readDurations());
+  if (missing.length <= MAX_UNRECORDED) return;
+  console.error(
+    `${missing.length} browser tests have no recorded duration (limit ${MAX_UNRECORDED}), so the shards are unbalanced.\n` +
+      'Run `node scripts/e2e-shard.mjs --refresh`, adding the id of a CI run of this branch for tests that are not on main yet.\n' +
+      missing.join('\n'),
+  );
+  process.exitCode = 1;
+}
+
+function main() {
+  if (process.argv[2] === '--refresh') return refresh(process.argv.slice(3));
+  if (process.argv[2] === '--check') return check();
+  const match = /^(\d+)\/(\d+)$/.exec(process.argv[2] ?? '');
+  if (!match)
+    throw new Error(
+      'Usage: node scripts/e2e-shard.mjs <index>/<count> [--list] | --check | --refresh [run-id]...',
+    );
+  const [, index, count] = match.map(Number);
+  if (index < 1 || index > count) throw new Error('Invalid shard index');
+  const tests = collect();
+  const shards = balanceShards(tests, readDurations(), count);
   const shard = shards[index - 1];
   console.log(
     `Shard ${index}/${count}: ${shard.tests.length}/${tests.length} tests, estimated ${(shard.duration / 1000).toFixed(1)} s of worker time`,

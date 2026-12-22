@@ -5,6 +5,7 @@ import {
   collectedTests,
   medianDurations,
   parseShardLog,
+  unrecordedTests,
 } from '../scripts/e2e-shard.mjs';
 
 test('duration sharding covers every test once, balances long tests and includes new tests', () => {
@@ -58,4 +59,10 @@ test('shard logs refresh durations with the median of every finished test', () =
     '[desktop-chromium] › view.spec.ts › fast': 1000,
     '[desktop-chromium] › view.spec.ts › slow › nested': 90000,
   });
+});
+
+test('a test without a recorded duration is reported, whatever its record says', () => {
+  assert.deepEqual(unrecordedTests(['known', 'instant', 'new'], { known: 900, instant: 0 }), [
+    'new',
+  ]);
 });
