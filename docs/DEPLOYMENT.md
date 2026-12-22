@@ -34,8 +34,8 @@ Actions only have `contents: read`, no Cloudflare secret, a 15-minute limit, and
 Python plan-script self-tests run in a separate job, parallel with the public build.
 That job uses the Python version pinned in `.python-version` (also honoured by `uv` and
 `uvx` locally), a requirements-keyed pip cache and one dependency installation.
-After the public check, GitHub shares the build with three runners that run the E2E tests
-in desktop Chromium. Chromium headless shell is cached per version. The required check
+The E2E shards start at once: each builds the public application, runs the public check on it,
+then tests it in desktop Chromium. Chromium headless shell is cached per version. The required check
 « Tests, types, build et confidentialité » aggregates the build, plan scripts and the
 six shards: any failure or skipped job blocks it and blocks auto-merge. Failures are
 read in the text logs: no report or trace is kept. Shard scheduling and test verification are described

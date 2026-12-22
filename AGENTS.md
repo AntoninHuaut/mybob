@@ -103,7 +103,7 @@ or external services. One exception, on the owner's request: the README screensh
 `docs/images/`, captured from `studio-demo` only, are committed. Only `studio-demo` may be
 used for public-facing visual validation; never publish captures of other house fixtures. Text evidence must omit private identifying
 information and encoded image attachments. CI keeps its browser tests but uploads no browser
-image/report/trace artifacts; the verified public-build artifact exchange is preserved.
+image/report/trace artifacts; every shard builds and checks the public application itself.
 
 Several agents share this machine. The e2e suite takes a free port on every run
 (`playwright.config.ts`): never hardcode a port, never add `--strictPort` on a known one, and

@@ -53,8 +53,8 @@ redone, a too-narrow drag refused, inspector edits, a window dragged onto the do
 stands in; every Plan click selects, quick successive clicks and a long press included; a newcomer draws a room with the mouse, guided by `#plan-hint` and the pointer label, then undoes it).
 `pnpm run test:e2e` builds and checks the public output before running all scenarios in CI.
 `pnpm run test:e2e:built` runs scenarios on the already verified build. Browser HTML reports,
-screenshots, test-results and traces are not uploaded by CI. The public-build artifact is
-still exchanged between build and browser jobs. Inspect text logs for failures and follow
+screenshots, test-results and traces are not uploaded by CI. Each shard builds
+the public application and runs its public check instead of waiting for the build job. Inspect text logs for failures and follow
 the linked local policy before reproducing a failure.
 
 Scenarios run in desktop Chromium, on the SwiftShader software renderer, to stay runnable on a
