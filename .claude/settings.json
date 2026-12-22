@@ -21,6 +21,13 @@
       "Bash(gh issue list:*)",
       "Bash(gh issue view:*)"
     ],
-    "deny": ["Read(./.env)", "Read(./.env.*)"]
+    "deny": [
+      "Read(./.env)",
+      "Read(./.env.*)",
+      "Bash(*git add -f*)",
+      "Bash(*git add --force*)",
+      "Bash(*git add * -f*)",
+      "Bash(*git add * --force*)"
+    ]
   }
 }

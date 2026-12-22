@@ -1,7 +1,7 @@
 # Architecture — code map
 
-This document exists so that nobody has to re-read all of `src/` for every task. Read this
-page, then only the files of the area concerned. Product rules and delivery constraints are in
+This document exists so that nobody has to re-read all of `src/` for every task. Read
+"In one minute", then the sections and files of the area concerned. Product rules and delivery constraints are in
 [AGENTS.md](../AGENTS.md); the data format in [PROJECT-FORMAT.md](PROJECT-FORMAT.md).
 
 ## In one minute
