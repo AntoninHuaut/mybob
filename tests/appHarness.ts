@@ -40,7 +40,8 @@ const GLOBALS = [
 
 /**
  * The whole application on Happy DOM and NullEngine, wired in the order of `main.ts`. Its modules
- * hold their state: boot it once per test file, and call `close()` when done.
+ * hold their state: boot it once per file, in the `before` of a `describe` (root hooks would cover
+ * every file of the process), and call `close()` in its `after`.
  */
 export async function bootApp() {
   const { Window } = await import('happy-dom');
