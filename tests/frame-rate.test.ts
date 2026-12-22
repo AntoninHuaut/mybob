@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { registerHooks } from 'node:module';
 import { Window } from 'happy-dom';
 import {
   FrameRateMeter,
@@ -11,7 +12,15 @@ import {
   parseShowFps,
   serializeShowFps,
 } from '../src/ui/frameRate';
-import { appTemplate } from '../src/ui/appTemplate';
+
+registerHooks({
+  load(url, context, nextLoad) {
+    if (/\.(css|png|svg)$/.test(url))
+      return { format: 'module', source: 'export default "";', shortCircuit: true };
+    return nextLoad(url, context);
+  },
+});
+const { appTemplate } = await import('../src/ui/appTemplate');
 
 function setup() {
   const window = new Window({ url: 'http://localhost' });

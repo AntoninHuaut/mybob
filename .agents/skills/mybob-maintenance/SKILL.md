@@ -36,7 +36,7 @@ Check both day and night, multiple time zones and project switches when changing
 
 ## Validate and release
 
-1. Format changed files with Prettier and verify only the touched unit files. Follow [AGENTS.md](../../../AGENTS.md#local-browser-verification-policy) for browser verification; [E2E.md](../../../docs/E2E.md) contains CI recipes. `pnpm run ci` stays the local release gate and does not run e2e.
+1. Format changed files with Prettier, then run the checks [AGENTS.md](../../../AGENTS.md#work-and-verification) requires before a push. Follow [AGENTS.md](../../../AGENTS.md#local-browser-verification-policy) for browser verification; [E2E.md](../../../docs/E2E.md) contains CI recipes. `pnpm run ci` stays the local release gate and does not run e2e.
 2. Inspect `git diff --check` and the staged diff. Verify no original plans/photos, tokens or private exports entered the public asset allowlist.
 3. Commit a coherent change. Push only within the user's authorized scope. Find the GitHub remote using `git remote -v` (usually `origin` after a fresh clone; it was `github` in the cloud workspace).
 4. Inspect GitHub checks for that exact commit, for example `gh api repos/AntoninHuaut/mybob/commits/<sha>/check-runs`. Both CI and Cloudflare Pages must succeed. The public URL is in `docs/DEPLOYMENT.md`.

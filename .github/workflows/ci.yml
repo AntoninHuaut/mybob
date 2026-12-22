@@ -15,7 +15,6 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Apart from the build, so the E2E shards wait only for dist/.
   checks:
     name: Format et tests unitaires
     runs-on: ubuntu-latest
@@ -41,6 +40,8 @@ jobs:
         run: npm run format:check
       - name: Test geometry, navigation, furniture and imports
         run: npm test
+      - name: Ensure browser test durations are recorded
+        run: node scripts/e2e-shard.mjs --check
 
   build:
     name: Build public
@@ -67,56 +68,82 @@ jobs:
         run: npm run build
       - name: Ensure personal house data is absent from publication
         run: npm run check:public
-      - name: Share verified public build
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        with:
-          name: public-build
-          path: dist/
-          retention-days: 1
-          if-no-files-found: error
 
   e2e:
-    name: E2E shard ${{ matrix.shard }}/6
-    needs: build
+    name: E2E shard ${{ matrix.shard }}/10
     runs-on: ubuntu-latest
     timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          # What no scenario needs is not even on the runner, so it cannot affect a result: the
+          # fingerprint below covers every other file. When in doubt, leave a file in.
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/docs/
+            !/tests/
+            !/.agents/
+            !/.claude/
+            !/*.md
+      # The same files already passed this shard: nothing to learn.
+      - name: Compute the fingerprint of the browser test inputs
+        id: inputs
+        run: |
+          hash=$(node scripts/e2e-fingerprint.mjs)
+          echo "fingerprint=$hash" >> "$GITHUB_OUTPUT"
+      # The marker is saved at the end of the job, only when it succeeds.
+      - name: Look for a run that passed with the same fingerprint
+        id: passed
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: .e2e-passed
+          key: e2e-passed-${{ runner.os }}-${{ runner.arch }}-${{ matrix.shard }}-${{ steps.inputs.outputs.fingerprint }}
       # pnpm first, so setup-node finds it and caches its store.
       - name: pnpm
+        if: steps.passed.outputs.cache-hit != 'true'
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
       - name: Node.js
+        if: steps.passed.outputs.cache-hit != 'true'
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version-file: .node-version
           cache: pnpm
       - name: Show pnpm version
+        if: steps.passed.outputs.cache-hit != 'true'
         run: pnpm --version
       - name: Install dependencies
+        if: steps.passed.outputs.cache-hit != 'true'
         run: pnpm install --frozen-lockfile
-      - name: Download verified public build
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
-        with:
-          name: public-build
-          path: dist/
+      # Built here in two seconds: waiting for another job's artifact cost forty.
+      - name: Build public application
+        if: steps.passed.outputs.cache-hit != 'true'
+        run: pnpm exec vite build
+      - name: Ensure personal house data is absent from publication
+        if: steps.passed.outputs.cache-hit != 'true'
+        run: npm run check:public
       - name: Read Playwright version
+        if: steps.passed.outputs.cache-hit != 'true'
         id: playwright
         run: |
           version=$(node -p "require('@playwright/test/package.json').version")
           echo "version=$version" >> "$GITHUB_OUTPUT"
       - name: Cache Chromium headless shell
+        if: steps.passed.outputs.cache-hit != 'true'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: ~/.cache/ms-playwright
           key: ${{ runner.os }}-${{ runner.arch }}-playwright-shell-${{ steps.playwright.outputs.version }}
       - name: Install Chromium headless shell
+        if: steps.passed.outputs.cache-hit != 'true'
         run: pnpm exec playwright install --only-shell chromium
       - name: Install missing Linux browser dependencies
+        if: steps.passed.outputs.cache-hit != 'true'
         timeout-minutes: 5
         run: |
           case "${{ runner.arch }}" in
@@ -135,8 +162,17 @@ jobs:
           else
             echo "Chromium system libraries are already available"
           fi
+      - name: Install the Mesa software renderer
+        if: steps.passed.outputs.cache-hit != 'true'
+        timeout-minutes: 3
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends libgl1-mesa-dri libegl1 libegl-mesa0 libgles2 >/dev/null
       - name: Test public build in desktop Chromium
-        run: node scripts/e2e-shard.mjs ${{ matrix.shard }}/6
+        if: steps.passed.outputs.cache-hit != 'true'
+        run: |
+          node scripts/e2e-shard.mjs ${{ matrix.shard }}/10
+          echo "run $GITHUB_RUN_ID" > .e2e-passed
 
   verify:
     # Preserve the exact branch-protection check name; every shard must succeed.

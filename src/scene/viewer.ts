@@ -269,7 +269,7 @@ export class HouseViewer {
   loadTimings?: { materialsMs: number; levelsMs: number; exteriorMs: number; totalMs: number };
   /**
    * A GPU rather than a software rasteriser (`isSoftwareRenderer`): only then are views
-   * prepared behind the overlay and does Vue 3D get its occlusion. CI's SwiftShader
+   * prepared behind the overlay and does Vue 3D get its occlusion. CI's software renderer
    * gets neither, which keeps its e2e scenarios within their timeouts.
    */
   private readonly hardwareRenderer: boolean;
@@ -1669,6 +1669,15 @@ export class HouseViewer {
         visible: v.z > 0 && v.z < 1 && x > -30 && y > -30 && x < width + 30 && y < height + 30,
       };
     };
+  }
+
+  /**
+   * Links the dimension lines' shader: hidden on screen, they are first drawn by the capture,
+   * which skips a mesh whose shader is still compiling in the background.
+   */
+  async prepareCapture(dimensions: boolean): Promise<void> {
+    if (!dimensions || this.mode === 'walk') return;
+    await Promise.all(this.dimensions.map((mesh) => mesh.material?.forceCompilationAsync(mesh)));
   }
 
   /** Copy WebGL synchronously before the browser discards its drawing buffer. */

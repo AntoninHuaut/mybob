@@ -83,10 +83,11 @@ These files replace reliance on any previous chat context.
 
 ## Work and verification
 
-Use Node 26 and `pnpm install --frozen-lockfile`. Verify locally only what the change
-touches, never the whole suite as a reflex. Unit test files mirror the module they test
-(`tests/furniture.test.ts`, `tests/plan-openings.test.ts`): run the touched ones,
-`node --import tsx --test --test-isolation=none tests/<zone>.test.ts`.
+Use Node 26 and `pnpm install --frozen-lockfile`. While working, run
+only the touched unit test files; they mirror the module they test (`tests/furniture.test.ts`,
+`tests/plan-openings.test.ts`): `node --import tsx --test --test-isolation=none tests/<zone>.test.ts`.
+Before every push, run `pnpm exec tsc --noEmit` and `pnpm test` (all unit tests, under 20 s):
+most red CI runs were type errors or unit failures. Leave the full e2e suite to CI.
 `pnpm run ci` (format, unit tests, build, public-build check) is the local release gate;
 it does not run e2e. Happy DOM and Babylon NullEngine prove behavior, not visual correctness.
 
@@ -101,7 +102,7 @@ or external services. One exception, on the owner's request: the README screensh
 `docs/images/`, captured from `studio-demo` only, are committed. Only `studio-demo` may be
 used for public-facing visual validation; never publish captures of other house fixtures. Text evidence must omit private identifying
 information and encoded image attachments. CI keeps its browser tests but uploads no browser
-image/report/trace artifacts; the verified public-build artifact exchange is preserved.
+image/report/trace artifacts; every shard builds and checks the public application itself.
 
 Several agents share this machine. The e2e suite takes a free port on every run
 (`playwright.config.ts`): never hardcode a port, never add `--strictPort` on a known one, and

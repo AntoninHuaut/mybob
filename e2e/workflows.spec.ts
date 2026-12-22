@@ -183,7 +183,7 @@ test('add, cancelled draft and reload keep the saved values', async ({ page }) =
   const base = await page.locator('[data-furniture-edit-id]').count();
   // Keep the notification alive while software WebGL resizes both viewports.
   const now = new Date();
-  // Clock installation can take seconds on SwiftShader. Keep the target ahead for the entire test budget.
+  // Clock installation can take seconds on a software renderer. Keep the target ahead for the entire test budget.
   await page.clock.install({ time: new Date(now.getTime() - test.info().timeout) });
   await page.clock.pauseAt(now);
   await addSofa(page);
