@@ -186,7 +186,7 @@ export const sofa: PieceBuilder = (c) => {
         );
       plinth(-w / 2 + 0.06, w / 2 - 0.06, back + 0.06, runFront - 0.08);
       plinth(returnLeft + 0.06, right - 0.06, runFront - 0.08, d / 2 - 0.08);
-      block(-w / 2 + 0.03, w / 2 - 0.03, [foot, u.backHeight - 0.03], [back, back + shell]);
+      block(left, corner ? w / 2 - 0.03 : right, [foot, u.backHeight - 0.03], [back, back + shell]);
       // One segment per seat, then the return's own: base, seat, back and headrest each.
       const seatWidth = (returnLeft - left) / u.seats;
       const segments = Array.from({ length: u.seats }, (_, i) => ({
