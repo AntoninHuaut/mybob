@@ -295,9 +295,6 @@ test('a link older than the local state offers to keep both', async ({ page }) =
   await expect.poll(() => new URL(page.url()).hash).not.toBe(new URL(older).hash);
 
   await page.goto(older);
-  await startupDone(page);
-  await page.reload();
-  await startupDone(page);
   const divergence = page.getByText('diffèrent', { exact: false });
   await expect(divergence).toBeVisible({ timeout: 20_000 });
   await page.getByRole('button', { name: 'Garder les deux' }).click();
@@ -443,15 +440,11 @@ test('a refused URL publication does not turn the reload into a received link', 
     .not.toBe(new URL(older).hash);
 });
 
-test('a link with a corrupted hash loads the local project with a warning', async ({ page }) => {
-  // The application rewrites the current state's hash 500 ms after loading. Without waiting
-  // for that write, it overwrites `#p3:abc` before the reload and no warning
-  // appears: the test only held thanks to the machine's speed.
+test('a link with a corrupted hash keeps the local project with a warning', async ({ page }) => {
+  // The application rewrites the current state's hash 500 ms after loading: wait for that
+  // write, or it could replace `#p3:abc` before the link is read.
   await expect.poll(() => new URL(page.url()).hash).toContain('#p3:');
   await page.goto('/#p3:abc');
-  await startupDone(page);
-  await page.reload();
-  await startupDone(page);
   await expect(page.locator('#toast')).toContainText('lien', {
     ignoreCase: true,
     timeout: 20_000,
@@ -460,12 +453,9 @@ test('a link with a corrupted hash loads the local project with a warning', asyn
   await expect(page.locator('#project-select')).toContainText('Démonstration');
 });
 
-test('a legacy #p1: link loads the local project with a warning', async ({ page }) => {
+test('a legacy #p1: link keeps the local project with a warning', async ({ page }) => {
   await expect.poll(() => new URL(page.url()).hash).toContain('#p3:');
   await page.goto('/#p1:abc');
-  await startupDone(page);
-  await page.reload();
-  await startupDone(page);
   await expect(page.locator('#toast')).toContainText('ancienne version', {
     ignoreCase: true,
     timeout: 20_000,
