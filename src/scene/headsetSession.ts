@@ -2,6 +2,7 @@ import type { AbstractEngine } from '@babylonjs/core/Engines/abstractEngine';
 import type { Scene } from '@babylonjs/core/scene';
 import type { Level, Point2, ProjectSite } from '../model/types';
 import type { StairDirection } from '../model/stairs';
+import type { AimedPost } from './plateAim';
 import type { ImmersiveWalk } from './xrWalk';
 
 /** True when this browser can open a headset session (Quest browser, desktop VR). */
@@ -48,6 +49,7 @@ export interface HeadsetHost {
   start: { point: Point2; yaw: number };
   isDestination(point: Point2): boolean;
   toggleDoor(id: string): void;
+  operatePost(post: AimedPost): void;
   takeStair(id: string, direction: StairDirection): boolean;
   stairAt(point: Point2): { id: string; direction: StairDirection } | undefined;
   /** False once the viewer replaced the scene or left the walk. */
@@ -87,6 +89,7 @@ export class HeadsetSession {
         start: host.start,
         isDestination: (point) => host.isDestination(point),
         toggleDoor: (id) => host.toggleDoor(id),
+        operatePost: (post) => host.operatePost(post),
         takeStair: (id, direction) => host.takeStair(id, direction),
         stairAt: (point) => host.stairAt(point),
         isReady: () => {

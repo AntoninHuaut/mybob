@@ -1,4 +1,4 @@
-import { pointInPolygon } from './geometry';
+import { groundLevel, pointInPolygon, roofFaceHeightAt, roofFacePlanOutline } from './geometry';
 import { levelAbove } from './stairs';
 import type { HouseProject, Level, Point2 } from './types';
 
@@ -11,9 +11,32 @@ export const lightAt = (level: Level, at: Point2) =>
     ({ position }) => Math.hypot(position[0] - at[0], position[1] - at[1]) <= LIGHT_RADIUS,
   );
 
+const inRoom = (level: Level, at: Point2) =>
+  level.rooms.some((room) => pointInPolygon(at, room.polygon));
+
+/** Outside the level, under an upper storey or a roof. */
+function underOverhang(project: HouseProject, level: Level, at: Point2) {
+  if (pointInPolygon(at, level.outline)) return false;
+  const ground = groundLevel(project).elevation;
+  return (
+    project.levels.some(
+      ({ elevation, outline }) => elevation > level.elevation && pointInPolygon(at, outline),
+    ) ||
+    (project.site?.roofs ?? []).some(({ vertices, faces }) =>
+      faces.some(
+        (face) =>
+          pointInPolygon(at, roofFacePlanOutline(vertices, face)) &&
+          ground + roofFaceHeightAt(vertices, face, ...at) > level.elevation,
+      ),
+    )
+  );
+}
+
 function checkLight(project: HouseProject, level: Level, position: Point2) {
-  if (!level.rooms.some((room) => pointInPolygon(position, room.polygon)))
-    throw new Error('Le luminaire doit être dans une pièce.');
+  if (!inRoom(level, position)) {
+    if (underOverhang(project, level, position)) return;
+    throw new Error('Le luminaire doit être dans une pièce ou sous un débord de toit.');
+  }
   if (levelAbove(project, level)?.floorVoids?.some((hole) => pointInPolygon(position, hole)))
     throw new Error('Pas de plafond ici : la trémie du dessus s’ouvre à cet endroit.');
 }

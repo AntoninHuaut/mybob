@@ -466,6 +466,15 @@ test('only a window or a bay can go without a shutter, and takes it back', () =>
   assert.equal(read(bare).noShutter, true);
   const back = setOpeningFinish(bare, wall.id, door.id, { noShutter: false });
   assert.equal('noShutter' in read(back), false);
+  assert.throws(
+    () => setOpeningFinish(level, wall.id, door.id, { shutter: true }),
+    /porte-fenêtre/,
+  );
+  const french = setOpeningType(level, wall.id, door.id, 'french-window');
+  const rolled = setOpeningFinish(french, wall.id, door.id, { shutter: true });
+  assert.equal(read(rolled).shutter, true);
+  const without = setOpeningFinish(rolled, wall.id, door.id, { shutter: false });
+  assert.equal('shutter' in read(without), false);
 });
 
 test('a room takes its own floor finish, and drops it back to the house floor', () => {

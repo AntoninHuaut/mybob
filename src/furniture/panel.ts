@@ -22,6 +22,7 @@ import {
   syncCategoryFields,
 } from './categories/forms';
 import { categoryPreset, offersAction } from './categories/models';
+import type { PlateTarget } from './categories/wall-plate/controls';
 import type { Picture } from './thumbnail';
 import {
   createFurniture,
@@ -40,6 +41,8 @@ export interface FurniturePanelAdapter {
   getSections(): FurnitureSection[];
   getSelectedId(): string | undefined;
   getLevel(): Level;
+  /** What the level's switches and shutter controls can operate. */
+  getPlateTargets(): PlateTarget[];
   getAddPosition?(): Point2;
   getAddRoomName?(): string | undefined;
   onAdd(item: FurnitureItem, linkedTo?: string, newSection?: FurnitureSection): void;
@@ -367,7 +370,7 @@ export class FurniturePanel {
         ${surfaceField('surface', 'Matière', item.surface)}
         ${sectionField(sections, item.sectionId)}
         ${categorySizeFields(item)}${dimensionsFields(item)}
-        ${categoryFields(item)}
+        ${categoryFields(item, this.adapter.getPlateTargets())}
         <details class="furniture-placement mt-4 border-t border-[var(--line)] pt-2"><summary class="min-h-9 cursor-pointer px-0 py-2 text-[13px] font-[550] text-[var(--ink)]">Placement et options</summary>
         <label class="furniture-field">Hauteur de pose au-dessus du sol <span>cm</span><input name="elevation" class="input" type="number" min="0" max="2000" step="0.1" value="${cm(item.elevation ?? 0)}"${disabled(item.locked)}></label>
         <div class="furniture-field-grid"><label class="furniture-field">Position X <span>cm</span><input name="x" class="input" type="number" min="-100000" max="100000" step="0.1" value="${cm(item.position[0])}" required${disabled(item.locked)}></label><label class="furniture-field">Position Z <span>cm</span><input name="z" class="input" type="number" min="-100000" max="100000" step="0.1" value="${cm(item.position[1])}" required${disabled(item.locked)}></label><label class="furniture-field">Rotation <span>°</span><input name="rotation" class="input" type="number" min="-3600" max="3600" step="0.1" value="${degrees(item.rotation)}" required${disabled(item.locked)}></label></div>
@@ -855,7 +858,7 @@ export class FurniturePanel {
         ? `<label class="furniture-field">Pièce de placement<select name="targetRoom" class="select">${rooms.map((room) => `<option value="${esc(room.id)}"${room.id === defaultRoom?.id ? ' selected' : ''}>${esc(room.name)}</option>`).join('')}</select></label>`
         : '';
     this.dialog.innerHTML = `<div class="furniture-dialog-heading"><h2 id="furniture-add-title">Ajouter un meuble</h2><button type="button" class="btn icon-button" data-variant="ghost" data-size="icon-sm" data-add-close aria-label="Fermer">${icon('close', 20)}</button></div><p>Renseignez ses dimensions réelles.${!rooms.length && preferredName ? ` Placement dans : <strong>${esc(preferredName)}</strong>.` : ''} Posez-le d’un clic sur le plan, ou ajoutez-le dans la pièce choisie.</p>
-      <form id="furniture-add-form">${catalogue(initial.kind)}<div class="furniture-field-grid two"><label class="furniture-field">Nom<input name="name" class="input" value="${esc(initial.name)}" data-preset-name="${esc(initial.name)}" maxlength="100" required></label>${roomPicker}</div>${sectionField(sections, defaultSectionId)}${categorySizeFields(initial)}${dimensionsFields(initial)}<label class="furniture-field">Hauteur de pose au-dessus du sol <span>cm</span><input name="elevation" class="input" type="number" min="0" max="2000" step="0.1" value="${cm(initial.elevation ?? 0)}"></label>${categoryFields(initial)}<p class="furniture-form-note">Les valeurs proposées sont des exemples. Remplacez-les par les mesures du meuble, poignées et accoudoirs compris.</p><label class="furniture-field furniture-tone-field">Teinte du volume<input name="color" type="color" value="${initial.color}"><span>Une teinte de repérage pour le volume simplifié.</span></label>${surfaceField('surface', 'Matière')}
+      <form id="furniture-add-form">${catalogue(initial.kind)}<div class="furniture-field-grid two"><label class="furniture-field">Nom<input name="name" class="input" value="${esc(initial.name)}" data-preset-name="${esc(initial.name)}" maxlength="100" required></label>${roomPicker}</div>${sectionField(sections, defaultSectionId)}${categorySizeFields(initial)}${dimensionsFields(initial)}<label class="furniture-field">Hauteur de pose au-dessus du sol <span>cm</span><input name="elevation" class="input" type="number" min="0" max="2000" step="0.1" value="${cm(initial.elevation ?? 0)}"></label>${categoryFields(initial, this.adapter.getPlateTargets())}<p class="furniture-form-note">Les valeurs proposées sont des exemples. Remplacez-les par les mesures du meuble, poignées et accoudoirs compris.</p><label class="furniture-field furniture-tone-field">Teinte du volume<input name="color" type="color" value="${initial.color}"><span>Une teinte de repérage pour le volume simplifié.</span></label>${surfaceField('surface', 'Matière')}
       <div class="furniture-add-status mt-3 text-sm text-[var(--danger)] empty:hidden" role="status"></div><div class="furniture-dialog-footer sticky bottom-0 z-[4] mt-4 flex flex-wrap items-center justify-end gap-2 border-t border-[var(--line)] bg-[var(--surface)] pt-3 pb-2 [box-shadow:0_-8px_10px_var(--surface),0_24px_0_var(--surface)]"><button type="button" class="btn furniture-cancel" data-variant="outline" data-add-close>Annuler</button><button type="submit" class="btn" data-variant="outline">Ajouter dans la maison</button><button type="submit" name="place" class="btn primary-button">Poser d’un clic ${icon('arrow', 17)}</button></div></form>`;
     const form = this.dialog.querySelector<HTMLFormElement>('form')!;
     syncCategoryFields(form, initial.kind, true);

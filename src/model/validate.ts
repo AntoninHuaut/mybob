@@ -51,7 +51,7 @@ import {
   resolveRoofWindow,
   wallLength,
 } from './geometry';
-import { hasGlass, isWindowOrBay } from './openingCatalogue';
+import { hasGlass, isFrenchWindow, isWindowOrBay } from './openingCatalogue';
 import { isFacePaint } from './paint';
 import { roomWithViewpoint } from './roomViewpoint';
 import { minStairSteps, stairLayout } from './stairGeometry';
@@ -383,6 +383,8 @@ export function validateProject(
           fail(`Seule une porte pleine peut avoir un modèle de vantail : ${o.id}`);
         if (o.frosted !== undefined && (o.frosted !== true || !hasGlass(o)))
           fail(`Seul un vitrage peut être dépoli : ${o.id}`);
+        if (o.shutter !== undefined && (o.shutter !== true || !isFrenchWindow(o)))
+          fail(`Seule une porte-fenêtre demande son volet roulant : ${o.id}`);
         if (o.noShutter !== undefined && (o.noShutter !== true || !isWindowOrBay(o)))
           fail(`Seule une fenêtre ou une baie peut se passer de volet roulant : ${o.id}`);
       }

@@ -52,7 +52,8 @@ export type FurnitureKind =
   | 'heat-pump-outdoor'
   | 'water-softener'
   | 'electrical-panel'
-  | 'wall-plate';
+  | 'wall-plate'
+  | 'wall-light';
 export interface SofaConfiguration {
   shape: 'corner' | 'chaise';
   /** Side viewed from the front: left is local negative X. */
@@ -210,6 +211,8 @@ export type WallPlatePost = 'socket' | 'rj45' | 'tv' | 'cable' | 'switch' | 'shu
 export interface WallPlateParams {
   /** One to five, from left to right seen from the front. */
   posts: WallPlatePost[];
+  /** What each post operates, in the order of `posts`; an id gone from the level is ignored. */
+  targets?: string[][];
 }
 
 /** The parameters a category carries, by kind; every other kind carries none. */
@@ -346,6 +349,7 @@ export const FURNITURE_CATEGORIES: { title: string; kinds: FurnitureKind[] }[] =
       'water-softener',
       'electrical-panel',
       'wall-plate',
+      'wall-light',
     ],
   },
   { title: 'Autre', kinds: ['custom'] },

@@ -1,4 +1,3 @@
-import { refreshFixtureLights } from '../scene/fixtureLights';
 import type { Scene } from '@babylonjs/core/scene';
 import { CreateLines } from '@babylonjs/core/Meshes/Builders/linesBuilder';
 import { CreateLineSystem } from '@babylonjs/core/Meshes/Builders/linesBuilder';
@@ -29,6 +28,7 @@ import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Plane } from '@babylonjs/core/Maths/math.plane';
 import { Camera } from '@babylonjs/core/Cameras/camera';
+import type { PickingInfo } from '@babylonjs/core/Collisions/pickingInfo';
 import { PointerEventTypes, type PointerInfo } from '@babylonjs/core/Events/pointerEvents';
 import type { Observer } from '@babylonjs/core/Misc/observable';
 import { floorElevationAt, pointInPolygon } from '../model/geometry';
@@ -40,6 +40,8 @@ import {
   type FurnitureSurface,
   type ShowerFloorFinish,
 } from './model';
+import { wallLamps } from './categories/wall-light/model';
+import type { RoomLight } from '../scene/roomLights';
 import { furnitureDistances, type SnapGuide, type SnapResult } from './checks';
 import { planSymbolLines, planSymbolRects } from './planSymbols';
 import { circulationBands, CIRCULATION_TIGHT } from './circulation';
@@ -128,6 +130,8 @@ function billboardLabelMesh(scene: Scene, name: string, material: StandardMateri
   return mesh;
 }
 
+const LAMP_GLOW = Color3.FromHexString('#f4dec0').toLinearSpace(true);
+
 /** Metres throughout. Furniture front is local +Z; yaw follows Babylon rotation.y. */
 export class FurnitureLayer {
   onSelect?: (id: string | undefined) => void;
@@ -140,6 +144,10 @@ export class FurnitureLayer {
   /** A drag released over another room landed the piece there. */
   onDroppedInRoom?: (room: Room) => void;
   snapPlacement?: (item: FurnitureItem, items: FurnitureItem[]) => SnapResult;
+  /** The house answers this press itself (a linked switch in Vue 3D): nothing is selected. */
+  claims?: (hit: PickingInfo | null) => boolean;
+  /** The wall lights now standing, each time a piece changes or moves. */
+  onLamps?: (lamps: readonly RoomLight[]) => void;
   private items: FurnitureItem[] = [];
   private visuals = new Map<string, Visual>();
   private planMaterials = new Map<PBRMaterial, StandardMaterial>();
@@ -235,7 +243,26 @@ export class FurnitureLayer {
     if (this.selected && !ids.has(this.selected)) this.selected = undefined;
     this.drawOverlays();
     this.drawCirculation();
-    refreshFixtureLights(this.scene);
+    this.tellLamps();
+  }
+
+  private tellLamps() {
+    if (!this.onLamps) return;
+    const items = new Map(this.items.map((item) => [item.id, item]));
+    this.onLamps(
+      wallLamps(this.items).map(({ id, position: [x, z] }) => {
+        const { position, elevation = 0, height } = items.get(id)!;
+        const y = floorElevationAt(this.level, position) + elevation + height / 2;
+        const glass = this.visuals.get(id)!.materials.find(({ name }) => name.includes(':lamp:'))!;
+        return {
+          id,
+          position: new Vector3(x, y, z),
+          intensity: 0,
+          strength: 0.5,
+          setGlow: (lit) => void (glass.emissiveColor = lit ? LAMP_GLOW : Color3.Black()),
+        };
+      }),
+    );
   }
 
   select(id: string | undefined): void {
@@ -593,11 +620,12 @@ export class FurnitureLayer {
       const group = parts.filter((mesh) => mesh.material === mat);
       if (group.length < 2) continue;
       const name = group.find((mesh) => mesh.name.includes(':continuous-'))?.name ?? group[0].name;
+      const { metadata } = group[0];
       const merged = Mesh.MergeMeshes(group, true, true);
       if (!merged) throw new Error('Furniture part merge failed');
       merged.parent = root;
       merged.name = name;
-      merged.metadata = { kind: 'furniture', id: item.id };
+      merged.metadata = metadata;
       merged.checkCollisions = true;
       merged.receiveShadows = true;
     }
@@ -618,6 +646,12 @@ export class FurnitureLayer {
 
   private pointer(event: PointerInfo): void {
     if (!this.interactive || this.disposed) return;
+    if (
+      (event.type === PointerEventTypes.POINTERDOUBLETAP ||
+        event.type === PointerEventTypes.POINTERDOWN) &&
+      this.claims?.(event.pickInfo)
+    )
+      return;
     if (event.type === PointerEventTypes.POINTERDOUBLETAP) {
       const mesh = event.pickInfo?.pickedMesh;
       if (mesh?.metadata?.kind === 'furniture') this.onEdit?.(mesh.metadata.id);
@@ -724,8 +758,8 @@ export class FurnitureLayer {
       const visual = this.visuals.get(member.id);
       if (visual) this.placeVisual(visual, member);
     }
+    this.tellLamps();
     this.drawOverlays();
-    refreshFixtureLights(this.scene);
     this.onChange?.(structuredClone(this.items), false);
   }
 
@@ -842,7 +876,6 @@ export class FurnitureLayer {
         const visual = this.visuals.get(member.id);
         if (visual) this.placeVisual(visual, member);
       }
-      refreshFixtureLights(this.scene);
       this.drawOverlays();
       moved = true;
     }
@@ -1153,6 +1186,7 @@ export class FurnitureLayer {
     if (this.disposed) return;
     this.finishDrag(false);
     this.disposed = true;
+    this.onLamps?.([]);
     this.scene.onPointerObservable.remove(this.observer);
     this.scene.onBeforeRenderObservable.remove(this.labelObserver);
     if (typeof window !== 'undefined') {

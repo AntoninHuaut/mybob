@@ -30,6 +30,14 @@ export function hasGlass(opening: Opening): boolean {
 export const isWindowOrBay = ({ kind }: Pick<Opening, 'kind'>) =>
   kind === 'window' || kind === 'sliding';
 
+/** Whether the opening takes a roller shutter, on a house that has them (`site.shutterColor`). */
+export const hasShutter = (
+  opening: Pick<Opening, 'kind' | 'glazed' | 'noShutter' | 'shutter'>,
+): boolean => (isWindowOrBay(opening) ? !opening.noShutter : !!opening.shutter);
+
+export const isFrenchWindow = ({ kind, glazed }: Pick<Opening, 'kind' | 'glazed'>) =>
+  kind === 'door' && glazed === true;
+
 export const OPENING_CATALOGUE: Record<OpeningType, CatalogueEntry> = {
   door: {
     label: 'Porte',
@@ -117,6 +125,7 @@ export function retypeOpening(opening: Opening, type: OpeningType): Opening {
     next.leafDesign = opening.leafDesign;
   if (opening.frosted && hasGlass(next)) next.frosted = true;
   if (opening.noShutter && isWindowOrBay(next)) next.noShutter = true;
+  if (opening.shutter && isFrenchWindow(next)) next.shutter = true;
   if (sameKind && template.sill !== undefined && opening.sill !== undefined)
     next.sill = opening.sill;
   if (template.kind === 'door' && opening.kind === 'door' && opening.swing !== undefined)

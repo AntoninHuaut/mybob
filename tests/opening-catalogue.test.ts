@@ -173,6 +173,15 @@ test('a door’s colour and leaf design survive export, import, a share link and
         assert.deepEqual([linked.frosted, linked.noShutter], [frosted, noShutter]);
       }
     }
+  const rolled: Opening = { ...retypeOpening(front, 'french-window'), shutter: true };
+  project.levels[0].walls[0].openings = [rolled];
+  for (const read of [
+    validateProject(JSON.parse(JSON.stringify(project))),
+    validateProject(unpackPlan(packShareDocument(project))),
+  ])
+    assert.equal(read.levels[0].walls[0].openings![0].shutter, true);
+  assert.equal(retypeOpening(rolled, 'french-window').shutter, true);
+  assert.equal('shutter' in retypeOpening(rolled, 'door'), false);
   const bare = { ...window, noShutter: true as const };
   assert.equal(retypeOpening(bare, 'bay').noShutter, true);
   assert.equal(retypeOpening(bare, 'door').noShutter, undefined, 'a door has no shutter');
@@ -182,6 +191,7 @@ test('a door’s colour and leaf design survive export, import, a share link and
     { ...front, glazed: true },
     { ...front, leafDesign: undefined, frosted: true },
     { ...front, leafDesign: undefined, noShutter: true },
+    { ...front, leafDesign: undefined, shutter: true },
     { ...front, kind: 'window', height: 1.2, sill: 0.9 },
   ]) {
     project.levels[0].walls[0].openings = [bad as Opening];

@@ -22,6 +22,10 @@ _Avoid_: Floor, story, storey, layer
 A bounded interior space within a level, carrying its own name, usage type, and optional wall finishes.
 _Avoid_: Zone, space, polygon, cell
 
+**Light Zone**:
+The rooms a lamp fills together because no wall separates them; the outside is one too.
+_Avoid_: Room, area
+
 **Category**:
 The functional usage group of a room or furniture piece, such as living, bedroom, sofa, or kitchen.
 _Avoid_: Type, kind, tag, class

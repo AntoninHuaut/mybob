@@ -68,7 +68,7 @@ function setup(
   window.document.body.innerHTML = `<div id="viewport">
     <div id="orientation-arrow"></div><div id="scene-labels"><button data-label="small"></button></div>
     <span id="width-label"></span><span id="depth-label"></span>
-    <div id="walk-start" hidden></div><div id="door-prompt"></div><div id="stair-prompt" hidden><span id="stair-prompt-label"></span></div><div id="furniture-edit-prompt"></div>
+    <div id="walk-start" hidden></div><div id="door-prompt"><kbd>E</kbd><span id="door-prompt-label"></span></div><div id="stair-prompt" hidden><span id="stair-prompt-label"></span></div><div id="furniture-edit-prompt"></div>
     <button id="resume-walk"></button><svg><g id="map-marker"></g></svg><span id="mini-caption"></span>
   </div>`;
   const viewport = window.document.querySelector('#viewport')! as unknown as HTMLElement;
@@ -125,8 +125,16 @@ test('measurement projection uses the lowered floor, and the walk HUD respects d
   assert.equal(el('#furniture-edit-prompt').hidden, false);
   // A swinging part of a piece (a shower flap) offers both keys: the furniture prompt steps below.
   assert.equal(el('#furniture-edit-prompt').dataset.stacked, 'true');
+  assert.equal(el('#door-prompt-label').textContent, 'Ouvrir / fermer');
   projection.update(view, { ...frame, nearDoor: false }, preferences);
   assert.equal(el('#furniture-edit-prompt').dataset.stacked, 'false');
+  const nearPost = { label: 'Baisser le volet', on: false };
+  projection.update(view, { ...frame, nearDoor: false, nearPost }, preferences);
+  assert.equal(el('#door-prompt').hidden, false);
+  assert.equal(el('#door-prompt-label').textContent, 'Baisser le volet');
+  const unlinked = { ...frame, nearDoor: false, nearPost: { label: 'Non relié' } };
+  projection.update(view, unlinked, preferences);
+  assert.equal(el('#door-prompt kbd').hidden, true, 'an unlinked post has no key to press');
   projection.update(view, frame, preferences);
   assert.equal(el('#resume-walk').hidden, false);
   assert.equal(el('#stair-prompt').hidden, true);

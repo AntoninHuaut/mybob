@@ -28,6 +28,7 @@ import type { Level, Point2, ProjectSite } from '../model/types';
 import type { StairDirection } from '../model/stairs';
 import { groundElevationAt } from '../model/geometry';
 import { isVisitArea } from './navigation';
+import { aimedPost, type AimedPost } from './plateAim';
 import { VISITOR_RADIUS } from './walkCamera';
 import { HEAD_CLEARANCE, headroomAt, headroomStep } from '../model/visitor';
 import { PreparationProgress } from './shaderWarmup';
@@ -425,6 +426,8 @@ export interface ImmersiveHost {
   /** A floor point where the visitor may stand: inside a room or on the parcel. */
   isDestination(point: Point2): boolean;
   toggleDoor(id: string): void;
+  /** A wall plate's switch or shutter control. */
+  operatePost(post: AimedPost): void;
   /** Changes the displayed level and calls `arrive`; false if the stair leads nowhere. */
   takeStair(id: string, direction: StairDirection): boolean;
   /** The stair a visitor standing at `point` on the floor steps onto, if any. */
@@ -688,7 +691,10 @@ export class ImmersiveWalk {
       pointer.ray.scaling.z = hit?.hit ? hit.distance : XR_DOOR_REACH;
       const pressed = state.trigger && !pointer.trigger;
       pointer.trigger = state.trigger;
-      if (pressed && target?.kind === 'door') {
+      const post = pressed ? aimedPost(hit) : undefined;
+      if (post) {
+        this.host.operatePost(post);
+      } else if (pressed && target?.kind === 'door') {
         this.host.toggleDoor(target.id);
       } else if (pressed && typeof target?.toggle === 'function') {
         // A part of a piece that swings on its own, such as a shower flap.

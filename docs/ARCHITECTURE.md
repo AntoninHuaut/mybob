@@ -45,6 +45,7 @@ One line per area: **area** — files — role.
 - **Scene** — `src/scene/viewer.ts`, `modeTransitionCoordinator.ts`, `planViewController.ts`, `qualityController.ts`, `cameraTransition.ts` — `HouseViewer`: modes, cameras, calm desktop transitions across Vue 3D / Plan / Visite (`viewSettled` / `onViewSettled`, `prefers-reduced-motion` / XR instant), silent cold-view frame hold with deferred loader, Plan framing/zoom, adaptive quality/render scheduling, cutaway, shadows, measurements, doors
 - **Scene lighting** — `src/scene/sceneLighting.ts`, `scene/architecturalMode.ts` — Sky fill, sun and its shadow map per scene; plan/visit/solar settings, shadow suppression, fixture lights, pure standard vs architectural render profile (`activeRenderProfile`)
 - **Roller shutters** — `src/scene/rollerShutters.ts` — Curtain of slats posed by its vertices (its matrix stays frozen), and the zone picked above the opening: on layer 0, so never drawn, with a door's metadata
+- **Wall plate controls** — `src/furniture/categories/wall-plate/controls.ts`, `src/scene/plateAim.ts` — What a level's plates can operate, what a post does next; the post under a hit, read from the plate's mesh metadata. `HouseViewer.operatePost` applies it
 - **Frame motion** — `src/scene/frameMotion.ts` — Held movement keys, door, gate and shutter motion, walk step and parcel guard, cached walk aim
 - **Mouse look** — `src/scene/mouseLook.ts` — The visit's look where the browser cannot capture the mouse (Safari on iPad)
 - **House geometry** — `src/scene/buildHouse.ts` — Walls, floors, ceilings, joinery, doors, blueprint Plan floor paper toggle (`setPlanStyle`)
@@ -78,7 +79,7 @@ One line per area: **area** — files — role.
 - **Stair editing** — `model/stairEdit.ts`, `app/planSelection.ts`, `app/planDrag.ts` — « Escalier »: `placeStair` from the clicked foot, `updateStair` (width, steps, turns, moves, quarter-turn shape, `open`; `fits` refuses an interior wall crossing a tread, and a refused rotation slides the flight to the nearest valid place within 1 m), `deleteStair`; `applyPlanEdit` keeps the stairwell of the level above in step (`withStairVoids`)
 - **Roof generation** — `model/roofGenerate.ts`, `app/roofEditing.ts`, `ui/roofInspector.ts` — « Toit »: `generateRoofs` splits the top outline into rectangles, one roof per wing, wings reaching into the bigger roof up to its ridge; `buildRoof` rebuilds, re-homes roof windows and dormers, derives the attic slopes, one per wing face piece, and clears those of the levels below; `roofAfterLevels` takes the roof along when the top level is added or deleted; `inferRoofSettings` reads settings back; roof windows placed, dragged, edited (`placeRoofWindow`, `updateRoofWindow`)
 - **Flues** — `model/flue.ts`, `app/flueEditing.ts`, `scene/buildHouse.ts`, `scene/buildExterior.ts` — « Conduit » places and edits a project flue. The model derives its floor and ceiling openings and its stack height.
-- **Lights** — `model/light.ts`, `app/lightEditing.ts`, `scene/fixtureLights.ts` — « Luminaire » places, moves and deletes a level's `lights`; each needs a room under it and a ceiling over it.
+- **Lights** — `model/light.ts`, `app/lightEditing.ts`, `model/roomZones.ts`, `scene/roomLights.ts` — « Luminaire » places, moves and deletes a level's `lights`; each needs a room under it and a ceiling over it, or outside an overhang whose underside `scene/overhang.ts` finds, and lights the rooms no wall separates from it.
 - **Point tools** — `app/pointTool.ts` — `PointTool`: the clicks, drags and keys of an element that stands at a point, shared by « Conduit » and « Luminaire ».
 - **Dormers** — `model/roofDormer.ts` — « Lucarne »: `placeDormer` cuts the back wall out of the eave wall (`splitWall`), raises it with a window and opens the ceiling slope; `updateDormer` places it again; `removeDormer` closes the gap and joins the wall back (`joinWall`)
 - **Level editing** — `model/levelEdit.ts`, `app/planSelection.ts`, `ui/planInspector.ts` — « Niveau » panel: name and heights (`updateLevel`), house finishes (`updateFinishes`), « Ajouter un étage » (`addLevelOnTop`), delete (`deleteLevel`); flights follow the level above; `applyPlanEdit` keeps room and wall ids unique across levels (`withUnique*Ids`)
@@ -117,7 +118,7 @@ One line per area: **area** — files — role.
 - **Furniture materials** — `src/furniture/surfaceField.ts`, `formPreview.ts` — « Matière » select of the popup and add form; values in `model.ts`
 - **Furniture — rendering** — `src/furniture/layer.ts`, `planSymbols.ts` — Meshes, selection, dragging, layers, plan clipping, 2D architectural Plan silhouettes
 - **Furniture catalogue** — `src/furniture/thumbnail.ts`, `pieceParts.ts`, `panel.ts`, `app/furniturePlacing.ts` — The add dialog's pictures: `furniturePicture` builds a new piece in a virtual scene (`buildPieceParts`, the same parts as `FurnitureLayer`) and rasterizes it on the processor, a picture per frame, kept for the visit. « Poser d’un clic »: the `placing` Plan tool, whose ghost is what `findFurniturePlacement` returns
-- **Furniture — categories** — `src/furniture/categories/` — One folder per family (`tables`, `seating`, `sofa`, `storage`, `runs` for dressing chains, `kitchen`, `shower`, `tv`, `bathroom`, `stoves`, `equipment`, `wall-plate`, `custom`), each split into pure `model.ts` (presets, validation, creation defaults, footprint, solid volumes, actions), DOM `form.ts` (dialog fields, reading, exact values) and Babylon `geometry.ts`; the shower adds `column.ts`, the column layout its model and geometry share. `models.ts`, `forms.ts` and `geometry.ts` are the `Record<FurnitureKind, …>` registries; see [ADR 0004](adr/0004-furniture-categories-as-layered-folders.md)
+- **Furniture — categories** — `src/furniture/categories/` — One folder per family (`tables`, `seating`, `sofa`, `storage`, `runs` for dressing chains, `kitchen`, `shower`, `tv`, `bathroom`, `stoves`, `equipment`, `wall-plate`, `wall-light`, `custom`), each split into pure `model.ts` (presets, validation, creation defaults, footprint, solid volumes, actions), DOM `form.ts` (dialog fields, reading, exact values) and Babylon `geometry.ts`; the shower adds `column.ts`, the column layout its model and geometry share. `models.ts`, `forms.ts` and `geometry.ts` are the `Record<FurnitureKind, …>` registries; see [ADR 0004](adr/0004-furniture-categories-as-layered-folders.md)
 - **Furniture — shapes** — `src/furniture/categories/shapes.ts` — Pure vertex data of the curved solids every category draws with: lofts, tubes, turned parts, cushions
 - **Furniture — drawn details** — `src/furniture/categories/drawing.ts` — Flat faces whose thin details (fan guard, fins, breakers) are a texture instead of geometry: `drawingMap` paints it, `drawingData` carries it. `FurnitureLayer` shares one per identical drawing and frees it with its last owner; the catalogue pictures sample it on the processor
 - **Furniture contact** — `src/furniture/contactShadow.ts` — Procedural rounded-rect alpha tile, deeper without ambient occlusion, skipped above 5 cm elevation
@@ -200,7 +201,7 @@ dropped with a level, room or wall, and gives it back when undo or redo returns 
   Refusal returns `false`, preserving the accepted mode, exterior, camera and active tools.
 - The displayed level is the only one with lights, furniture, picking and collisions. The
   other levels (`otherLevels`) have no fixtures or lights (`buildHouse(..., false)`, which
-  leaves the displayed level's `FixtureLights` in place) and are never picked nor collided:
+  leaves the displayed level's `RoomLights` in place) and are never picked nor collided:
   Vue 3D shows the levels under the displayed one, the maison fermée state shows them all (seen through
   the windows), Plan hides them and Visite draws the floors directly above and below the visitor, so a climb never meets an empty storey and a stair taken to a floor already drawn skips the preparation overlay (`shows`, `updateOtherLevels`). Each is built the first
   time a view shows it, at the start of that view's next image (`buildPendingLevels`, behind
@@ -337,7 +338,7 @@ false`) gate off `orbitTaa`, `orbitOcclusion` and `orbitFxaa`, relying on canvas
   smudge. It is generated at 128 px — a reflection resolves no more than that, and the six
   faces cost about thirty milliseconds when entering the walk. The geometry buffer is
   attached during the walk and released on exit. Mode environment selection is described
-  below in Fixture ranges and exterior environment.
+  below in Room lights and exterior environment.
 - Walls are boxes with chamfered edges (`beveledBox.ts`, 4 mm): a sharp edge is the number-one
   marker of a computer-generated image, a chamfer catches the light. The wall/ceiling and
   wall/floor junctions carry one.
@@ -470,24 +471,28 @@ false`) gate off `orbitTaa`, `orbitOcclusion` and `orbitFxaa`, relying on canvas
   outside, it renders the whole house. Exterior walls keep their collisions, so you only leave
   through an open door.
 
-## Fixture ranges and exterior environment
+## Room lights and exterior environment
 
-`scene/fixtureLights.ts` assigns fittings to world AABBs by sphere intersection. It runs
-at house/exterior construction, range changes (5.5 m overview, 7 m walk), furniture
-`setItems`, and a completed group drag position update. Materials retain their light
-limits. Door descendants use conservative swept bounds around both jambs, including
-handles and sectional travel; animated poses do not rebuild assignments. An empty
-intersection explicitly excludes receivers because Babylon treats an empty inclusion
-list as unrestricted. The eight-room test fixture has a clean floor-plane audit.
+Ceiling lamps are not Babylon lights. `scene/roomLights.ts` adds them to every PBR material
+through a material plugin, installed by the viewer before any material exists. The plugin
+reads two textures of the displayed level:
 
-Every refresh also tops each mesh up to the same number of point lights with
-**zero-intensity padding lights** (`fixture-pad-*`, within each material's
-`maxSimultaneousLights` minus the sky and the sun), switched on and off with the fixtures
-(`syncFixturePads`). Babylon links one program per light count, so a wall lit by one fixture
-and a wall lit by two did not share one: on a converted house this cut the PBR programs over
-all views from 44 to 19 (Vue 3D at start-up: 18 to 6), each a blocking link on ANGLE/D3D11 and
-a headset. A zero-intensity light adds exactly nothing to the image; its cost is one more
-point-light evaluation per pixel on meshes that had fewer fixtures.
+- the **plan**, which gives each 4 cm square its zone. `model/roomZones.ts` fills it: a
+  room is a zone, rooms that no wall separates over 20 cm or more share one, the outside is
+  another. A partition under 1.9 m lets the light over it. Door panels are not looked at, so
+  an open door lets no light through (known limit);
+- the **lamp table**, one column per lit lamp: its place, its zone and its colour.
+
+A pixel takes its zone a few centimetres in front of its surface, then adds the lamps of that
+zone through Babylon's own point-light code. A square inside a wall takes every lamp. Lamps
+are therefore not counted against `maxSimultaneousLights`, and switching one only rewrites
+the table: no material is recompiled. Lamps cast no shadow.
+
+Wall lights are furniture: `FurnitureLayer.onLamps` hands them to `HouseViewer.setWallLamps`,
+which lights them with the ceiling lamps.
+
+The lamps are inserted at Babylon's `CUSTOM_LIGHT0_COLOR` marker; `tests/room-lights.test.ts`
+fails if an update renames it.
 
 `scene/exteriorAmbience.ts` generates a local half-float sky, sun lobe and ground bounce.
 `ViewEffects.updateEnvironment` explicitly selects sky in overview/exterior, no environment

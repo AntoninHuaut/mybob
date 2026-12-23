@@ -15,7 +15,7 @@ import {
   roomSummaryHtml,
   sceneLabelsHtml,
 } from '../ui/roomPanels';
-import { el, toast } from './dom';
+import { activeButton, el, toast } from './dom';
 import { app } from './state';
 import { openWithFeedback } from './projectOpening';
 import { mountFurniture, unmountFurniture } from './furnitureController';
@@ -62,6 +62,10 @@ export function loadProject(
     app.receivedProjects = [];
   }
   unmountFurniture();
+  if (app.current?.id !== p.id) {
+    app.display.lights = true;
+    activeButton('#tool-lights', true);
+  }
   app.current = p;
   app.layoutSession.register(
     p.id,

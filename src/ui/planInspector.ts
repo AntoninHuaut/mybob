@@ -2,6 +2,7 @@ import { userMessage } from '../errorMessage';
 import { wallLength } from '../model/geometry';
 import {
   hasGlass,
+  isFrenchWindow,
   isWindowOrBay,
   OPENING_CATALOGUE,
   OPENING_TYPES,
@@ -413,6 +414,9 @@ export class PlanInspector {
         (target.wall.exterior && isWindowOrBay(opening)
           ? `<label class="plan-inspector-check"><input name="noShutter" class="input" type="checkbox"${opening.noShutter ? ' checked' : ''}> Sans volet roulant</label>`
           : '') +
+        (target.wall.exterior && isFrenchWindow(opening)
+          ? `<label class="plan-inspector-check"><input name="shutter" class="input" type="checkbox"${opening.shutter ? ' checked' : ''}> Volet roulant</label>`
+          : '') +
         sideButtons(opening) +
         `<label>Mesurer depuis<select name="reference" class="select" data-size="sm">${options(
           [
@@ -505,6 +509,8 @@ export class PlanInspector {
       set('distance', centimetresValue(this.distance(target.wall, opening)));
       const noShutter = this.root.querySelector<HTMLInputElement>('[name="noShutter"]');
       if (noShutter) noShutter.checked = !!opening.noShutter;
+      const shutter = this.root.querySelector<HTMLInputElement>('[name="shutter"]');
+      if (shutter) shutter.checked = !!opening.shutter;
     }
   }
 
@@ -600,7 +606,8 @@ export class PlanInspector {
       (name === 'openingColor' ||
         name === 'leafDesign' ||
         name === 'frosted' ||
-        name === 'noShutter')
+        name === 'noShutter' ||
+        name === 'shutter')
     ) {
       try {
         this.host.onOpeningFinish(
@@ -608,7 +615,7 @@ export class PlanInspector {
           selection.id,
           name === 'openingColor'
             ? { color: field.value }
-            : name === 'frosted' || name === 'noShutter'
+            : name === 'frosted' || name === 'noShutter' || name === 'shutter'
               ? { [name]: (field as HTMLInputElement).checked }
               : { leafDesign: field.value === '' ? null : (field.value as LeafDesign) },
         );
