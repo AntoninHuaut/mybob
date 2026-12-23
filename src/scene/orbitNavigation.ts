@@ -30,3 +30,19 @@ export function panOrbitWithKeys(
   // costs nothing at rest because an idle key returns above.
   camera.resetViewHistory();
 }
+
+/**
+ * Near plane as a share of the orbit distance. Depth precision falls with the square of the
+ * distance: a fixed 3 cm merged details 1 mm apart (fan of the outdoor unit) from 18 m away.
+ */
+const NEAR_PLANE_SHARE = 0.02;
+const NEAREST_PLANE = 0.03;
+
+/** Babylon announces the view matrix before it reads the projection, so both agree on each image. */
+export function fitOrbitNearPlane(camera: ArcRotateCamera) {
+  const fit = () => {
+    camera.minZ = Math.max(NEAREST_PLANE, camera.radius * NEAR_PLANE_SHARE);
+  };
+  fit();
+  camera.onViewMatrixChangedObservable.add(fit);
+}
