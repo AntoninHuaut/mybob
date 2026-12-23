@@ -283,7 +283,7 @@
   min-width: 36px;
   min-height: 36px;
   justify-content: center;
-  padding: 6px 10px;
+  padding: 6px 9px;
   border-radius: var(--radius-sm);
   color: var(--ink);
   font-size: 13px;
@@ -313,7 +313,8 @@
   color: rgb(255 255 255 / 88%);
 }
 .plan-edit-bar .plan-wall-types button[aria-pressed='true'],
-#wall-grid[aria-pressed='true'] {
+#wall-grid[aria-pressed='true'],
+#trace-options button[aria-pressed='true'] {
   background: var(--surface-hover);
   color: var(--green);
 }
@@ -431,6 +432,15 @@
   fill: #fcfef7;
   stroke: #2f6b3d;
   stroke-width: 1.5;
+}
+/* Multiplied: the paper disappears and the lines show over the floors already drawn. */
+.trace-overlay {
+  mix-blend-mode: multiply;
+}
+.trace-line {
+  fill: #875335;
+  stroke: #875335;
+  stroke-width: 2;
 }
 .placing-overlay {
   fill: none;
@@ -705,6 +715,8 @@ polyline.site-selection {
   min-width: 36px;
   padding: 6px 4px;
 }
+/* Two icons everyone knows: their words would push the tools' own out at 1440 px. */
+.plan-edit-bar > :is(#undo-plan, #redo-plan, #undo-site, #redo-site) > .plan-edit-label,
 .plan-edit-bar.compact > button > .plan-edit-label {
   display: none;
 }

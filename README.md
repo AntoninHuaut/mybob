@@ -25,7 +25,7 @@ The interface is in French. Code and documentation are in English.
 ## What you can do
 
 **Draw the plan.** Start from « Nouvelle maison » and click the corners of your walls. Add
-doors, windows, stairs, a flue, floors and a roof. Every length is in centimetres, and every
+doors, windows, stairs, a flue, floors and a roof, or trace over the picture of an existing plan. Every length is in centimetres, and every
 change can be undone.
 
 ![Plan editing with the roof panel open](docs/images/plan-editing.jpg)
@@ -44,7 +44,8 @@ a tap opens doors. A VR headset works too, with no artificial camera motion.
 
 ![Walking through the studio](docs/images/walk.jpg)
 
-**Furnish it.** Add sofas, beds, tables, kitchens and wardrobes by their dimensions. Pieces
+**Furnish it.** Choose sofas, beds, tables, kitchens and wardrobes by their picture, give their
+dimensions and click where they go. Pieces
 cannot go through walls. Preview furniture proportions and finishes in the form. Organize pieces into collapsible sections and save several layouts
 as variants to compare them.
 

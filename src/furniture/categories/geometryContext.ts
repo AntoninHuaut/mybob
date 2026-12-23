@@ -19,7 +19,7 @@ export interface PieceRoles {
   readonly chrome: PBRMaterial;
 }
 
-/** What a piece builder may use: it adds meshes under `root`; the layer merges and owns them. */
+/** What a piece builder may use: it adds meshes under `root`; the caller merges and owns them. */
 export interface PieceContext {
   item: FurnitureItem;
   scene: Scene;

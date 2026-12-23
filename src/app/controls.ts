@@ -22,6 +22,7 @@ import {
 } from './planEditBar';
 import { watchPlanHistory } from './planHistory';
 import { setStairShape, showLevelPanel, wirePlanSelection } from './planSelection';
+import { wireTracing } from './planTracing';
 import { registerPlanTools } from './planToolSet';
 import { setRoofPlace, wireRoofEditing } from './roofEditing';
 import type { StairTool } from '../model/stairEdit';
@@ -315,6 +316,7 @@ export function wireProjectControls() {
     else if (button?.dataset.boundary) chooseBoundaryType(button.dataset.boundary as BoundaryType);
   });
   registerPlanTools();
+  wireTracing();
   wirePlanSelection();
   wireRoofEditing();
   watchPlanHistory(syncPlanEditBar);

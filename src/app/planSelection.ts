@@ -66,6 +66,7 @@ import { clearSelectedFurniture } from './furnitureController';
 import { flueTool, pickFlueAt } from './flueEditing';
 import { lightTool, pickLightAt } from './lightEditing';
 import { planTools } from './planTools';
+import { forgetTracing, tracingKey } from './planTracing';
 import { droppedNote, roofKey } from './roofEditing';
 import { siteEditKey, siteEditOpen } from './siteEditing';
 import { app } from './state';
@@ -163,7 +164,8 @@ export const placingType = () => placing;
 /** A piece of furniture was selected: keys act on one selection at a time. */
 export function clearPlanSelection() {
   // These tools hold their own selection, and take the keys while they are on.
-  if (['flue', 'light', 'roof'].some((tool) => planTools.isActive(tool))) setPlanTool('select');
+  if (['flue', 'light', 'roof', 'trace'].some((tool) => planTools.isActive(tool)))
+    setPlanTool('select');
   if (!selection && !levelPanel) return;
   selection = undefined;
   levelPanel = false;
@@ -349,6 +351,7 @@ export function wirePlanSelection() {
       if (!project) return;
       const added = addLevelOnTop(project);
       const { project: next, roof, dropped } = roofAfterLevels(project, added.project);
+      forgetTracing(project.id, added.levelId);
       applyPlanEdit(project, next, added.levelId);
       planNotice(
         [
@@ -364,6 +367,7 @@ export function wirePlanSelection() {
       const project = editableProject();
       if (!project) return;
       const added = addLevelBelow(project);
+      forgetTracing(project.id, added.levelId);
       applyPlanEdit(project, added.project, added.levelId);
       planNotice('Sous-sol ajouté sous la maison.');
     },
@@ -616,7 +620,8 @@ export function planSelectionKey(event: KeyboardEvent): boolean {
     if (!event.repeat) setPlanTool(tool);
     return true;
   }
-  if (roofKey(event) || flueTool.key(event) || lightTool.key(event)) return true;
+  if (tracingKey(event) || roofKey(event) || flueTool.key(event) || lightTool.key(event))
+    return true;
   if (placingStair && stairFootKey(event)) return true;
   if ((placing || placingStair) && event.key === 'Escape') {
     setPlanTool('select');

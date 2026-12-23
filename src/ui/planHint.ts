@@ -1,7 +1,11 @@
 import { escapeHtml } from './format';
 
 /** The « Modifier le plan » tool that receives Plan clicks. */
-export type PlanTool = 'select' | 'wall' | 'door' | 'window' | 'stair' | 'roof' | 'flue' | 'light';
+export type PlanTool =
+  'select' | 'wall' | 'door' | 'window' | 'stair' | 'roof' | 'flue' | 'light' | 'trace';
+
+/** « Calque »: no picture yet, one in place, or its scale being given by two points and a length. */
+export type TracingStep = 'empty' | 'placed' | 'first' | 'second' | 'length';
 
 export interface PlanHintState {
   tool: PlanTool;
@@ -16,6 +20,7 @@ export interface PlanHintState {
   selection?: 'wall' | 'room' | 'opening' | 'level' | 'stair' | 'boundary' | 'hatch';
   /** With « Escalier »: a distance being typed, and a foot already moved from a corner. */
   stairFoot?: { typing: boolean; foot: boolean };
+  tracing?: TracingStep;
   /** The armed opening type, with its article: « la baie vitrée ». */
   openingNoun?: string;
   /**
@@ -44,10 +49,11 @@ const TOOL_KEYS: Record<string, PlanTool> = {
   e: 'stair',
   c: 'flue',
   l: 'light',
+  i: 'trace',
   r: 'roof',
 };
 
-/** The tool a plain letter key picks: V, M, P, F, E, C, L, R. */
+/** The tool a plain letter key picks: V, M, P, F, E, C, L, R, I. */
 export function planToolForKey(
   event: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'altKey'>,
 ): PlanTool | undefined {
@@ -103,6 +109,23 @@ export function planHint(state: PlanHintState): PlanHint {
       text: 'Cliquez pour poser un luminaire au plafond ou sélectionner un luminaire existant.',
       keys: [['Échap', 'Sélection']],
     };
+  if (state.tool === 'trace') {
+    const texts: Record<TracingStep, string> = {
+      empty:
+        'Choisissez la photo ou le scan d’un plan : il s’affiche sous vos tracés, sur cet ordinateur seulement.',
+      placed:
+        'Glissez l’image pour l’aligner sur vos murs, puis choisissez Murs pour tracer par-dessus.',
+      first: 'Cliquez une extrémité d’une cote connue du plan, la plus longue possible.',
+      second: 'Cliquez l’autre extrémité de cette cote.',
+      length: 'Tapez la longueur réelle de cette cote, en centimètres.',
+    };
+    const step = state.tracing ?? 'empty';
+    return {
+      text: texts[step],
+      keys:
+        step === 'empty' || step === 'placed' ? [['Échap', 'Sélection']] : [['Échap', 'Plus tard']],
+    };
+  }
   if (state.tool === 'stair' && state.stairFoot?.typing)
     return {
       text: 'Choisissez une flèche : le pied de l’escalier se déplace de cette distance.',
@@ -162,8 +185,11 @@ export function planHint(state: PlanHintState): PlanHint {
     };
   if (!state.walls)
     return {
-      text: 'Pas encore de mur. Choisissez Murs pour dessiner le contour de la maison.',
-      keys: [['M', 'Murs']],
+      text: 'Pas encore de mur. Choisissez Murs pour dessiner le contour de la maison, ou Calque pour partir de l’image d’un plan.',
+      keys: [
+        ['M', 'Murs'],
+        ['I', 'Calque'],
+      ],
     };
   if (state.selection === 'wall')
     return {

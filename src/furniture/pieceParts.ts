@@ -13,7 +13,7 @@ import type { FurnitureItem } from './model';
  * Where a piece sits on the metre-periodic surface maps: a fixed shift drawn from its id, so
  * two identical pieces side by side never show the same grain or cleavage.
  */
-export function surfaceMapOrigin(id: string): [number, number, number] {
+function surfaceMapOrigin(id: string): [number, number, number] {
   let h = 2166136261;
   for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619);
   const next = () => ((h = Math.imul(h ^ (h >>> 15), 2246822507)) >>> 0) / 4294967296;

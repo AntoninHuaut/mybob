@@ -867,7 +867,7 @@ export class FurniturePanel {
     this.drawCatalogue([...form.querySelectorAll<HTMLCanvasElement>('canvas[data-picture]')]);
   }
 
-  /** A few pictures per frame, so the dialog opens at once. */
+  /** One picture per frame, so the dialog opens at once. */
   private drawCatalogue(canvases: HTMLCanvasElement[]) {
     const draw = this.adapter.drawPicture;
     const [canvas] = canvases;

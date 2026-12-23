@@ -5,7 +5,7 @@ import { planSymbolLines } from '../furniture/planSymbols';
 import { pointInPolygon } from '../model/geometry';
 import type { Level, Point2 } from '../model/types';
 import type { PlanPointerKind } from '../scene/viewer';
-import { setHidden } from '../ui/domWrites';
+import { setHidden, setText } from '../ui/domWrites';
 import { el } from './dom';
 import { passageToolActive, setPassageTool } from './passageTool';
 import { drawingToolArmed, setPlanTool } from './planEditBar';
@@ -43,12 +43,10 @@ export function startPlacing(item: FurnitureItem, newSection?: FurnitureSection)
   if (app.viewer.measureMode) app.viewer.setMeasureMode(false);
   if (app.viewer.goToMode) app.viewer.setGoToMode(false);
   setPassageTool(false);
-  if (siteEditOpen()) setSiteTool('select');
-  else setPlanTool('select');
   waiting = { item, newSection, projectId: app.current.id };
   at = landing = undefined;
-  planSeen = app.viewer.mode === 'plan';
-  if (!planSeen) setMode('plan');
+  planSeen = false;
+  if (app.viewer.mode !== 'plan') setMode('plan');
   syncDisplayControls();
 }
 
@@ -109,15 +107,23 @@ const abandoned = () =>
   drawingToolArmed();
 
 export function syncPlacing() {
+  if (waiting && !planSeen && app.viewer.mode === 'plan') {
+    planSeen = true;
+    // Only now: the Plan tools refuse to change from another view.
+    if (siteEditOpen()) setSiteTool('select');
+    else setPlanTool('select');
+  }
   if (waiting && abandoned()) waiting = at = landing = undefined;
-  planSeen ||= app.viewer.mode === 'plan';
   setHidden(el('#placing-bar'), !waiting);
   if (waiting) {
     const refused = !!at && !landing;
     const status = el('#placing-status');
-    status.textContent = refused
-      ? `Pas de place ici pour « ${waiting.item.name} ».`
-      : `Cliquez sur le plan pour poser « ${waiting.item.name} ».`;
+    setText(
+      status,
+      refused
+        ? `Pas de place ici pour « ${waiting.item.name} ».`
+        : `Cliquez sur le plan pour poser « ${waiting.item.name} ».`,
+    );
     status.toggleAttribute('data-refused', refused);
   }
   renderPlacing();

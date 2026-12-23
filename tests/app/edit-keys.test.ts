@@ -267,6 +267,18 @@ test('« Poser d’un clic »: the piece goes where the plan is clicked, turned 
   assert.deepEqual(pieces()[0].position, [3, 2.5]);
   assert.ok(Math.abs(Math.abs(pieces()[0].rotation) - Math.PI / 2) < 1e-9);
 
+  // A tool left armed gives way, whether the piece is chosen in Plan or in 3D.
+  if (house.$('#plan-edit-bar').hidden) house.$('#tool-plan-edit').click();
+  for (const view of ['plan', 'overview'] as const)
+    for (const key of ['m', 'p', 'e', 'c', 'l', 'r', 'i']) {
+      house.app.viewer.setMode('plan');
+      house.press(key);
+      house.app.viewer.setMode(view);
+      startPlacing(createFurniture({ kind: 'chair' }));
+      assert.ok(placingFurniture(), `${key} from ${view}`);
+      house.press('Escape');
+    }
+
   startPlacing(createFurniture({ kind: 'chair' }));
   house.press('Escape');
   assert.ok(!placingFurniture());
