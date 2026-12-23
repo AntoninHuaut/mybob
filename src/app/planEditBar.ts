@@ -319,6 +319,7 @@ export function syncPlanEditBar() {
   }
   activeButton('#wall-grid', wallGridOn());
   app.viewer.planPointer = project || placingFurniture() ? planTools.pointer() : undefined;
+  app.viewer.pointerIn3d = placingFurniture();
   if (!project || (!open && !siteEditOpen())) setPlanCursor('');
   planTools.sync();
   fitEditBars();

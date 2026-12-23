@@ -253,6 +253,8 @@ export class HouseViewer {
    * took them, so that room selection does not also run.
    */
   planPointer?: (type: PlanPointerKind, point: Point2, event: PointerEvent) => boolean;
+  /** Lets `planPointer` answer in Vue 3D too. */
+  pointerIn3d = false;
   onPointerLockError?: () => void;
   /** Optional host policy, checked before any transition side effects. */
   onViewChange?: (mode: ViewMode) => void;
@@ -769,7 +771,8 @@ export class HouseViewer {
         event.event.button === 0;
       const down = event.type === PointerEventTypes.POINTERDOWN && event.event.button === 0;
       const up = event.type === PointerEventTypes.POINTERUP;
-      if (this.planPointer && this.mode === 'plan' && (move || tap || down || up)) {
+      const pointed = this.mode === 'plan' || (this.mode === 'overview' && this.pointerIn3d);
+      if (this.planPointer && pointed && (move || tap || down || up)) {
         const point = this.groundPoint(scene.pointerX, scene.pointerY);
         const kind = move ? 'move' : tap ? 'tap' : down ? 'down' : 'up';
         if (point && this.planPointer(kind, point, event.event as PointerEvent)) return;

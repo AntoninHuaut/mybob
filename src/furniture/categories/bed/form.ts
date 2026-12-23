@@ -1,5 +1,5 @@
 import type { BedParams, FurnitureItem } from '../../model';
-import { cm, control, type CategoryForm } from '../categoryForm';
+import { cm, type CategoryForm } from '../categoryForm';
 import { defaultBedParams } from './model';
 
 const DEFAULT_BEDDING_COLOR = '#c46d4c';
@@ -35,24 +35,10 @@ function syncBeddingColor(form: HTMLFormElement) {
 
 export const bedForm: CategoryForm = {
   fields: bedFields,
-  sync(form, kind) {
+  sync(form) {
     const fields = form.querySelector<HTMLFieldSetElement>('[data-bed-fields]');
     if (!fields) return;
-    fields.hidden = kind === undefined;
-    fields.disabled = kind === undefined || form.dataset.geometryLocked === 'true';
-    if (kind !== undefined) syncBeddingColor(form);
-  },
-  reset(form, preset) {
-    const params = bedOf(preset);
-    const p = params ?? defaultBedParams(preset.height);
-    control(form, 'bedHeadboard')!.checked = p.headboard;
-    control(form, 'bedLegShape')!.value = p.legShape;
-    control(form, 'bedLegHeight')!.value = String(cm(p.legHeight));
-    control(form, 'bedLegColor')!.value = p.legColor;
-    control(form, 'bedBaseHeight')!.value = String(cm(p.baseHeight));
-    control(form, 'bedMattressHeight')!.value = String(cm(p.mattressHeight));
-    control(form, 'bedHasBedding')!.checked = params?.beddingColor !== undefined;
-    control(form, 'bedBeddingColor')!.value = params?.beddingColor ?? DEFAULT_BEDDING_COLOR;
+    fields.disabled = form.dataset.geometryLocked === 'true';
     syncBeddingColor(form);
   },
   change(form, input) {

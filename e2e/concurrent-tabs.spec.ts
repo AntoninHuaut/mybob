@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { startupDone } from './startup';
+import { addFurniture } from './furniture';
 
 // Two tabs on the same house: the second must never overwrite the first one's work.
 
@@ -20,22 +21,6 @@ async function openTab(page: Page) {
   await appReady(page);
 }
 
-async function addFurniture(page: Page, name: string) {
-  const menu = page.locator('#toggle-sidebar');
-  if (await menu.isVisible()) {
-    if ((await menu.getAttribute('aria-expanded')) !== 'true') await menu.click();
-  }
-  await page.getByRole('tab', { name: /Meubles/ }).click();
-  await page.getByRole('button', { name: 'Ajouter un meuble', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: 'Ajouter un meuble', exact: true });
-  await dialog.getByLabel('Nom', { exact: true }).fill(name);
-  await dialog
-    .getByLabel(/Largeur/)
-    .first()
-    .fill('90');
-  await dialog.getByRole('button', { name: 'Ajouter dans la maison' }).click();
-}
-
 const stored = (page: Page) =>
   page.evaluate(() =>
     Object.entries(localStorage)
@@ -52,20 +37,18 @@ test('the second tab is read-only and does not delete the first one’s sofa', a
   await openTab(a);
   await openTab(b);
 
-  await addFurniture(a, 'Canapé onglet A');
-  await expect.poll(() => stored(a)).toContain('Canapé onglet A');
+  await addFurniture(a, 'Chaise', 'Chaise onglet A');
+  await expect.poll(() => stored(a)).toContain('Chaise onglet A');
 
   // The storage event warns tab B; its addition is refused and nothing is written.
   // The event is queued, never lost, but the software-rendered CI runner can starve
   // tab B's main thread for more than the default 10 s of an assertion.
   await expect(b.locator('#stale-banner')).toBeVisible({ timeout: BOOT_TIMEOUT });
-  await addFurniture(b, 'Table onglet B');
-  const draft = b.getByRole('dialog', { name: 'Ajouter un meuble', exact: true });
-  await expect(draft).toContainText('autre onglet');
-  await draft.getByRole('button', { name: 'Annuler' }).click();
+  await addFurniture(b, 'Table basse');
+  await expect(b.locator('#toast')).toContainText('autre onglet');
   const after = await stored(a);
-  expect(after).toContain('Canapé onglet A');
-  expect(after).not.toContain('Table onglet B');
+  expect(after).toContain('Chaise onglet A');
+  expect(after).not.toContain('Table basse');
 
   // Tag the stale document: the checks below must run on the reloaded one, not pass
   // on the old page before the reload has even started.

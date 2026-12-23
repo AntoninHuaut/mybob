@@ -486,7 +486,7 @@ export class FurnitureInspector {
     const field = event.target as HTMLInputElement;
     if (!field.name) return;
     const form = this.form!;
-    categoryChange(form, field);
+    categoryChange(form, this.item!.kind, field);
     if (field.name === 'sectionId') {
       syncNewSectionField(form);
       (form.elements.namedItem('newSectionName') as HTMLInputElement).required = false;

@@ -407,7 +407,7 @@ button svg {
 }
 /* On a tablet the open sidebar reaches the middle: the furniture actions centre beside it. */
 @media (min-width: 761px) and (max-width: 1050px) {
-  .workspace:not(.sidebar-collapsed) .furniture-context-toolbar {
+  .workspace:not(.sidebar-collapsed) :is(.furniture-context-toolbar, #placing-bar) {
     left: calc(50% + (var(--sidebar-panel-width) + 14px) / 2) !important;
     max-width: calc(100% - var(--sidebar-panel-width) - 38px) !important;
   }
@@ -457,6 +457,11 @@ button svg {
     border-top: 1px solid var(--line);
     border-right: 0;
     border-radius: 16px 16px 0 0;
+  }
+  /* Out from under the panel, which holds the bottom of the screen. */
+  .workspace.inspecting #placing-bar {
+    top: 62px;
+    bottom: auto !important;
   }
   .workspace.inspecting :is(.sidebar-top, .sidebar-backdrop) {
     display: none !important;

@@ -4,6 +4,7 @@ import { createFurniture } from '../src/furniture/model';
 import { decodeShareLinkHash } from '../src/model/shareLink';
 import { startupDone } from './startup';
 import { importProject, projectReady } from './importProject';
+import { addFurniture, openFurnishings } from './furniture';
 
 // The link carries the project state: check the emission (#p4:), the recipient's
 // read-only state, adoption, silence for the owner and the divergence of an old link.
@@ -14,14 +15,6 @@ test.beforeEach(async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Plan', exact: true })).toBeEnabled();
   await expect(page.locator('#project-select')).toContainText('Démonstration');
 });
-
-async function furnishings(page: Page) {
-  const menu = page.locator('#toggle-sidebar');
-  if (await menu.isVisible()) {
-    if ((await menu.getAttribute('aria-expanded')) !== 'true') await menu.click();
-  }
-  await page.getByRole('tab', { name: /Meubles/ }).click();
-}
 
 async function importLinkProject(
   page: Page,
@@ -202,7 +195,7 @@ test('a shared link opens read-only, then editable after adding it', async ({
     await expect(banner).toBeVisible({ timeout: 20_000 });
     await expect(banner).toContainText('Projet reçu');
     expect((await sharedHash(received)) === shared).toBe(true);
-    await furnishings(received);
+    await openFurnishings(received);
     await expect(received.locator('#project-select')).toContainText('Maison du lien');
     await received.getByRole('button', { name: 'Modifier Canapé lien', exact: true }).click();
     await expect(received.locator('#toast')).toContainText('lecture seule');
@@ -215,7 +208,7 @@ test('a shared link opens read-only, then editable after adding it', async ({
     await expect(banner).toBeHidden();
     await received.reload();
     await startupDone(received);
-    await furnishings(received);
+    await openFurnishings(received);
     await expect(banner).toBeHidden();
     await expect(
       received.getByRole('button', { name: 'Modifier Canapé lien', exact: true }),
@@ -272,7 +265,7 @@ test('the owner reloading their own link sees no dialog', async ({ page }) => {
   await expect(page.locator('#received-banner')).toBeHidden();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.locator('#project-select option:checked')).toHaveText('Maison du lien');
-  await furnishings(page);
+  await openFurnishings(page);
   await expect(page.locator('[data-furniture-edit-id]')).toHaveCount(1);
 });
 
@@ -281,16 +274,7 @@ test('a link older than the local state offers to keep both', async ({ page }) =
   const before = await page.locator('#project-select option').count();
   const older = await sharedHash(page);
   // A change after emission makes the link divergent.
-  await furnishings(page);
-  await page.getByRole('button', { name: 'Ajouter un meuble', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: 'Ajouter un meuble', exact: true });
-  await dialog.getByLabel('Nom', { exact: true }).fill('Fauteuil lien');
-  await dialog
-    .getByLabel(/Largeur/)
-    .first()
-    .fill('90');
-  await dialog.getByRole('button', { name: 'Ajouter dans la maison' }).click();
-  await expect(dialog).not.toBeVisible();
+  await addFurniture(page, 'Chaise', 'Fauteuil lien');
   await expect.poll(() => new URL(page.url()).hash).not.toBe(new URL(older).hash);
 
   await page.goto(older);
@@ -328,16 +312,7 @@ test('at 50 projects, « Garder les deux » offers to replace a project from
   await expect(page.locator('#project-select')).toContainText('Remplissage 48');
   await importLinkProject(page);
   const older = await sharedHash(page);
-  await furnishings(page);
-  await page.getByRole('button', { name: 'Ajouter un meuble', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: 'Ajouter un meuble', exact: true });
-  await dialog.getByLabel('Nom', { exact: true }).fill('Fauteuil limite');
-  await dialog
-    .getByLabel(/Largeur/)
-    .first()
-    .fill('90');
-  await dialog.getByRole('button', { name: 'Ajouter dans la maison' }).click();
-  await expect(dialog).not.toBeVisible();
+  await addFurniture(page, 'Chaise', 'Fauteuil limite');
   await expect.poll(() => new URL(page.url()).hash).not.toBe(new URL(older).hash);
 
   // Each opening of the link happens in a new tab: a tab that wrote the hash of
@@ -404,16 +379,7 @@ test('a refused URL publication does not turn the reload into a received link', 
     (window as unknown as { refuseShareHash: boolean }).refuseShareHash = true;
   });
   // The change can no longer reach the URL: it only lives in local storage.
-  await furnishings(page);
-  await page.getByRole('button', { name: 'Ajouter un meuble', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: 'Ajouter un meuble', exact: true });
-  await dialog.getByLabel('Nom', { exact: true }).fill('Fauteuil refusé');
-  await dialog
-    .getByLabel(/Largeur/)
-    .first()
-    .fill('90');
-  await dialog.getByRole('button', { name: 'Ajouter dans la maison' }).click();
-  await expect(dialog).not.toBeVisible();
+  await addFurniture(page, 'Chaise', 'Fauteuil refusé');
   // The write was indeed attempted and refused before the reload.
   await expect
     .poll(() =>
@@ -429,7 +395,7 @@ test('a refused URL publication does not turn the reload into a received link', 
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.getByText('diffèrent', { exact: false })).toHaveCount(0);
   await expect(page.locator('#received-banner')).toBeHidden();
-  await furnishings(page);
+  await openFurnishings(page);
   // The local state, more recent than the URL, stays the reference on reload.
   await expect(
     page.getByRole('button', { name: 'Modifier Fauteuil refusé', exact: true }),

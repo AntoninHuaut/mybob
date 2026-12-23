@@ -80,23 +80,15 @@ export const runsForm: CategoryForm = {
   sync(form, kind) {
     const fields = form.querySelector<HTMLFieldSetElement>('[data-dressing-fields]');
     if (!fields) return;
-    const active = kind !== undefined;
-    const locked = form.dataset.geometryLocked === 'true';
-    fields.hidden = !active;
-    fields.disabled = !active || locked;
+    fields.disabled = form.dataset.geometryLocked === 'true';
     for (const name of ['width', 'depth']) {
       const input = control(form, name);
-      if (input) input.disabled = locked || active;
+      if (input) input.disabled = true;
     }
-    if (active) syncRunTotals(form, kind === 'kitchen');
+    syncRunTotals(form, kind === 'kitchen');
   },
   initialize(form, item) {
     applyRuns(form, runChainOf(item)?.runs ?? [{ length: item.width }]);
-  },
-  reset(form, preset) {
-    // A fresh chain starts as a single run matching the preset width.
-    control(form, 'dressingRunDepth')!.value = String(cm(runChainOf(preset)?.runDepth ?? 0.6));
-    applyRuns(form, runChainOf(preset)?.runs ?? [{ length: preset.width }]);
   },
   /** Adding or removing a run rebuilds only the run rows, never the whole form. */
   click(target, form) {

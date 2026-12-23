@@ -7,18 +7,13 @@ export const deskForm: CategoryForm = {
     const { base, drawers } = deskParams(item);
     return `<fieldset data-desk-fields class="furniture-shape-fields"><legend>Bureau</legend><label class="furniture-field">Piètement<select name="deskBase" class="select"><option value="legs"${base === 'legs' ? ' selected' : ''}>Quatre pieds</option><option value="lift"${base === 'lift' ? ' selected' : ''}>Électrique, réglable en hauteur</option></select></label><label class="furniture-lock"><input type="checkbox" class="input" name="deskDrawers"${drawers ? ' checked' : ''}> Caisson à tiroirs</label></fieldset>`;
   },
-  sync(form, kind) {
+  sync(form) {
     const fields = form.querySelector<HTMLFieldSetElement>('[data-desk-fields]');
     if (!fields) return;
-    fields.hidden = kind === undefined;
-    fields.disabled = kind === undefined || form.dataset.geometryLocked === 'true';
+    fields.disabled = form.dataset.geometryLocked === 'true';
   },
   initialize(form, item) {
     control<HTMLSelectElement>(form, 'deskBase')!.value = deskParams(item).base;
-  },
-  reset(form) {
-    control<HTMLSelectElement>(form, 'deskBase')!.value = DEFAULT_DESK.base;
-    control(form, 'deskDrawers')!.checked = DEFAULT_DESK.drawers;
   },
   read(data, measurements) {
     const params: DeskParams = {

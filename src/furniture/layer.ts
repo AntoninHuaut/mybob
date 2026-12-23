@@ -811,25 +811,34 @@ export class FurnitureLayer {
         this.destroyVisual(ghost);
         this.ghosts.delete(ghostId);
       }
-    for (const member of result.items.filter((candidate) => memberIds.has(candidate.id))) {
-      let ghost = this.ghosts.get(member.id);
-      if (!ghost) {
-        ghost = this.build(member, 'ghost');
-        ghost.root.name = `furniture-ghost:${member.id}`;
-        for (const mesh of ghost.root.getChildMeshes()) {
-          mesh.isPickable = false;
-          mesh.metadata = undefined;
-          mesh.visibility = 0.55;
-        }
-        for (const material of ghost.materials)
-          material.clipPlane =
-            this.mode === 'plan' || this.scene.activeCamera?.mode === Camera.ORTHOGRAPHIC_CAMERA
-              ? new Plane(0, 1, 0, -10000)
-              : null;
-        this.ghosts.set(member.id, ghost);
+    for (const member of result.items.filter((candidate) => memberIds.has(candidate.id)))
+      this.showGhost(member);
+  }
+
+  private showGhost(item: FurnitureItem) {
+    let ghost = this.ghosts.get(item.id);
+    if (!ghost) {
+      ghost = this.build(item, 'ghost');
+      ghost.root.name = `furniture-ghost:${item.id}`;
+      for (const mesh of ghost.root.getChildMeshes()) {
+        mesh.isPickable = false;
+        mesh.metadata = undefined;
+        mesh.visibility = 0.55;
       }
-      this.placeVisual(ghost, member);
+      for (const material of ghost.materials)
+        material.clipPlane =
+          this.mode === 'plan' || this.scene.activeCamera?.mode === Camera.ORTHOGRAPHIC_CAMERA
+            ? new Plane(0, 1, 0, -10000)
+            : null;
+      this.ghosts.set(item.id, ghost);
     }
+    this.placeVisual(ghost, item);
+  }
+
+  /** A piece not added yet, see-through where it would stand. */
+  setWaiting(item: FurnitureItem | undefined) {
+    if (!item || !this.ghosts.has(item.id)) this.clearGhosts();
+    if (item) this.showGhost(item);
   }
 
   private clearDrop() {

@@ -33,7 +33,6 @@ function baysPage(item: FurnitureItem): FormPage {
   return {
     title: 'Aménagement intérieur',
     marker: 'data-bays-fields',
-    advanced: true,
     body: `<p class="furniture-form-note">Sans caisson, chaque tronçon porte une étagère et une tringle. Les caissons fixent la largeur et les aménagements de chaque partie ; les hauteurs partent du bas du meuble.</p>
     <div data-bays>${bays.map((bay, i) => bayRow(bay, i, true)).join('')}</div>
     <button type="button" class="btn dressing-add-run" data-variant="outline" data-size="sm" data-bay-add>Ajouter un caisson</button>`,
@@ -135,13 +134,11 @@ function halveWidest(form: HTMLFormElement) {
 /** The frames of a dressing and their fittings. */
 export const baysForm: CategoryForm = {
   pages: (item) => [baysPage(item)],
-  sync(form, kind) {
+  sync(form) {
     const fields = form.querySelector<HTMLFieldSetElement>('[data-bays-fields]');
     if (!fields) return;
-    fields.hidden = kind === undefined;
-    fields.disabled = kind === undefined || form.dataset.geometryLocked === 'true';
+    fields.disabled = form.dataset.geometryLocked === 'true';
   },
-  reset: (form) => form.querySelector('[data-bays]')?.replaceChildren(),
   click(target, form) {
     const container = form.querySelector('[data-bays]');
     if (!container) return false;

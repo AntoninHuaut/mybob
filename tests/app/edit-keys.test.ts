@@ -238,7 +238,7 @@ test('a dimension of the selection is typed in place: Entrée applies, Échap an
   assert.ok(lengths.includes(700), String(lengths));
 });
 
-test('« Poser d’un clic »: the piece goes where the plan is clicked, turned by R', async () => {
+test('a new piece goes where the house is clicked, in Vue 3D or Plan, turned by R', async () => {
   const { startPlacing, placingFurniture } = await import('../../src/app/furniturePlacing');
   const empty = emptyHouse('Pose');
   const square: Point2[] = [
@@ -252,7 +252,8 @@ test('« Poser d’un clic »: the piece goes where the plan is clicked, turned 
   house.app.viewer.setMode('overview');
   const table = createFurniture({ kind: 'table', width: 1.6, depth: 0.8 });
   startPlacing(table);
-  assert.equal(house.app.viewer.mode, 'plan');
+  assert.equal(house.app.viewer.mode, 'overview', 'placed from the view in use');
+  assert.ok(house.app.viewer.pointerIn3d);
   assert.ok(!house.$('#placing-bar').hidden);
 
   click([20, 20]);
@@ -288,4 +289,17 @@ test('« Poser d’un clic »: the piece goes where the plan is clicked, turned 
   assert.ok(!placingFurniture(), 'another tool takes the plan');
   house.$('#tool-measure').click();
   assert.equal(pieces().length, 1);
+  assert.ok(!house.app.viewer.pointerIn3d);
+
+  // Changing between the two views keeps the piece; a visit has no floor to click.
+  startPlacing(createFurniture({ kind: 'chair' }));
+  for (const view of ['overview', 'plan'] as const) house.app.viewer.setMode(view);
+  assert.ok(placingFurniture());
+  house.$('#placing-here').click();
+  assert.equal(pieces().length, 2, 'placed without a pointer');
+  house.app.viewer.setMode('walk');
+  startPlacing(createFurniture({ kind: 'chair' }));
+  assert.equal(house.app.viewer.mode, 'plan');
+  assert.ok(placingFurniture());
+  house.press('Escape');
 });

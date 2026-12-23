@@ -33,11 +33,13 @@ import {
   partitionBehind,
 } from '../furniture/roomMove';
 import { constrainGroupDrag } from '../furniture/groups';
-import { closeDialog, el, holdWalk, openDialog, pauseForDialog, toast } from './dom';
+import { closeDialog, el, holdWalk, openDialog, toast } from './dom';
 import {
   placingFurniture,
+  placingKind,
   placingKey,
   startPlacing,
+  stopPlacing,
   wireFurniturePlacing,
 } from './furniturePlacing';
 import { setDisabled, setHidden, setText, setTitle } from '../ui/domWrites';
@@ -220,6 +222,17 @@ function rotateSelectedFurniture(degrees: number) {
   const item = currentFurniture().find((candidate) => candidate.id === selectedFurnitureId);
   if (!item || item.locked || app.viewer.mode === 'walk' || app.viewer.exteriorView) return;
   updateFurniture({ ...item, rotation: item.rotation + (degrees * Math.PI) / 180 });
+}
+
+const herePosition = () =>
+  app.selectedRoom?.viewpoint ?? app.selectedRoom?.label ?? app.viewer.level.spawn.position;
+
+function addPiece(item: FurnitureItem, options: Parameters<FurnitureSession['add']>[1] = {}) {
+  const result = session.add(item, options);
+  if (!report(result) || !result.ok) return false;
+  selectFurniture(result.ids![0]);
+  toast(`« ${item.name} » posé. Glissez-le pour ajuster, Ctrl Z l’enlève.`);
+  return true;
 }
 
 function duplicateFurniture(id: string) {
@@ -468,7 +481,7 @@ function showInspector(open: boolean) {
 }
 
 export function closeFurnitureEditor() {
-  furniturePanel?.closeEdit();
+  furniturePanel?.closeAll();
 }
 
 export function openFurnitureEditor(id: string) {
@@ -570,27 +583,14 @@ function createFurniturePanel() {
     getLevel: furnitureLevel,
     getPlateTargets: () =>
       plateTargets(app.viewer.level, app.current.site, wallLamps(currentFurniture())),
-    getAddPosition: () =>
-      app.selectedRoom?.viewpoint ?? app.selectedRoom?.label ?? app.viewer.level.spawn.position,
-    getAddRoomName: () =>
-      app.selectedRoom?.name ??
-      app.viewer.level.rooms.find((room) =>
-        pointInPolygon(app.viewer.level.spawn.position, room.polygon),
-      )?.name,
     canUndo: () => session.canUndo,
     canRedo: () => session.canRedo,
-    onAdd: (item, linkedTo, newSection) => {
-      if (app.viewer.exteriorView) setMode('overview');
-      const result = session.add(item, { fallbackRoom: app.selectedRoom, linkedTo, newSection });
-      if (!result.ok) throw new Error(result.message);
-      if (result.warning) toast(result.warning);
-      selectFurniture(result.ids![0]);
-      if (!matchMedia('(min-width: 761px)').matches) setSidebar(false);
+    getPlacing: placingKind,
+    onPlace: (item) => {
+      if (app.readOnlyLink) toast(READ_ONLY_TOAST);
+      else startPlacing(item);
     },
-    onPlace: (item, newSection) => {
-      if (!matchMedia('(min-width: 761px)').matches) setSidebar(false);
-      startPlacing(item, newSection);
-    },
+    onStopPlacing: stopPlacing,
     drawPicture: (kind, width, height) => furniturePicture(app.viewer.engine, kind, width, height),
     onUpdate: updateFurniture,
     onApplyDraft: (items, selectedId, sections) => {
@@ -624,7 +624,6 @@ function createFurniturePanel() {
           (overlays.openings || issue.code !== 'opening'),
       ),
     onToast: toast,
-    onDialogState: pauseForDialog,
     onInspect: showInspector,
     onPreview: (items) => {
       previewFurniture = items;
@@ -651,13 +650,19 @@ export function wireFurnitureToolbar() {
         snapSettings,
         !magnetSuspended,
       ).item,
-    add: (item, newSection) => {
-      const result = session.add(item, { newSection });
-      if (!report(result) || !result.ok) return false;
-      selectFurniture(result.ids![0]);
-      toast(`« ${item.name} » posé. Glissez-le pour ajuster, Ctrl Z l’enlève.`);
-      return true;
+    add: addPiece,
+    addHere: (item) =>
+      addPiece({ ...item, position: [...herePosition()] }, { fallbackRoom: app.selectedRoom }),
+    hereName: () =>
+      (
+        app.selectedRoom ??
+        app.viewer.level.rooms.find((room) => pointInPolygon(herePosition(), room.polygon))
+      )?.name,
+    ghost: (item) => {
+      furnitureLayer?.setWaiting(item);
+      app.viewer.requestRender();
     },
+    onChange: () => furniturePanel?.syncCatalogue(),
   });
   const groupCount = document.createElement('span');
   groupCount.id = 'furniture-group-count';
