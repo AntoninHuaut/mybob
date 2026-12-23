@@ -141,4 +141,6 @@ the final counts plus 10%. NullEngine resource counts do not measure GPU frame t
 
 Curved shapes and the Équipements family then brought one piece of every kind to 81 meshes and
 19 materials, and the furnished scenes to 40,511 (large benchmark) and 33,495 (studio-demo)
-vertices; the budgets in `tests/scene-budget.test.ts` follow with the same headroom.
+vertices. Drawing the thin details of two fronts added three materials, one per drawn face (22), and
+brought the vertices down to 38,740 and 31,208, for the same 81 meshes. The budgets in
+`tests/scene-budget.test.ts` follow with the same headroom.
