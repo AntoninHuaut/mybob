@@ -6,7 +6,7 @@ import { plainBlock } from './custom/geometry';
 import { electricalPanel, heatPump, laundry, outdoorUnit, softener } from './equipment/geometry';
 import { dressing } from './runs/geometry';
 import { kitchen } from './kitchen/geometry';
-import { chair, ottoman, stool } from './seating/geometry';
+import { chair, officeChair, ottoman, stool } from './seating/geometry';
 import { shower } from './shower/geometry';
 import { sofa } from './sofa/geometry';
 import { stove } from './stoves/geometry';
@@ -50,4 +50,5 @@ export const PIECE_BUILDERS: Record<FurnitureKind, PieceBuilder> = {
   'electrical-panel': electricalPanel,
   'wall-plate': wallPlate,
   'wall-light': wallLight,
+  'office-chair': officeChair,
 };

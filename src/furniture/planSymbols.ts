@@ -679,6 +679,18 @@ export function planSymbolLines(item: FurnitureItem): Point2[][] {
       ];
     }
 
+    case 'office-chair': {
+      const r = Math.min(hw, hd);
+      return [
+        ovalLines(0, 0, r, r, 20),
+        roundedRectLines(-hw * 0.7, -hd * 0.7, hw * 0.7, hd * 0.7, 0.06),
+        [
+          [-hw * 0.7, -hd * 0.5],
+          [hw * 0.7, -hd * 0.5],
+        ],
+      ];
+    }
+
     case 'custom': {
       const inset = Math.min(0.04, Math.min(w, d) * 0.1);
       return [

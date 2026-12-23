@@ -2,11 +2,13 @@ import { Color3 } from '@babylonjs/core/Maths/math.color';
 import type { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import type { Point2 } from '../../../model/types';
 import type { PieceBuilder, PieceContext } from '../geometryContext';
+import { OFFICE_CHAIR } from './model';
 import {
   closingRing,
   legData,
   loftData,
   ringAt,
+  latheData,
   softBoxData,
   superellipse,
   tubeData,
@@ -86,4 +88,108 @@ export const ottoman: PieceBuilder = (c) => {
   shape(softBoxData(w, h * 0.63, d, { radius: 0.03, crown: 0 }), roles.cloth, 0, h * 0.435);
   const pad = softBoxData(w, h * 0.27, d, { radius: 0.05, crown: 0.012, steps: 2 });
   shape(pad, roles.soft, 0, h * 0.865);
+};
+
+/** Padded seat and curved back on a gas lift, armrests, and a five-star base on castors. */
+export const officeChair: PieceBuilder = (c) => {
+  const { w, d, h, roles, material, shape, cylinder } = c;
+  const frame = material('frame', new Color3(0.05, 0.05, 0.05));
+  const { seatTop, armTop, arms, backWidth } = OFFICE_CHAIR;
+  const seat = h * seatTop;
+  const pad = Math.min(0.09, h * 0.08);
+  // Base: castors, tapered arms rising to the hub, then the gas lift.
+  const caster = Math.min(0.055, h * 0.05);
+  const reach = Math.min(w, d) / 2 - caster * 0.62;
+  const hub = caster + h * 0.05;
+  const wheel = latheData(
+    [
+      [0, 0],
+      [caster / 2, 0],
+      [caster / 2, caster * 0.32],
+      [0, caster * 0.32],
+    ].reverse() as [number, number][],
+    14,
+    [1, 2],
+  );
+  for (let i = 0; i < 5; i++) {
+    const angle = (i / 5) * Math.PI * 2 + Math.PI / 2;
+    const [x, z] = [Math.cos(angle), Math.sin(angle)];
+    const at = (r: number, y: number): Point3 => [x * r, y, z * r];
+    shape(
+      tubeData([at(0.02, hub), at(reach * 0.55, hub - 0.012), at(reach, caster + 0.012)], 0.016, 8),
+      frame,
+    );
+    for (const side of [-1, 1])
+      shape(wheel, frame, x * reach, caster / 2, z * reach + side * caster * 0.22 - caster * 0.16);
+  }
+  cylinder(0.07, h * 0.06, 0, hub, 0, frame);
+  cylinder(0.05, (seat - hub) * 0.5, 0, hub + (seat - hub) * 0.25, 0, frame);
+  cylinder(0.028, seat - hub - pad, 0, (seat - pad + hub) / 2, 0, roles.chrome);
+  shape(softBoxData(w * 0.34, 0.035, d * 0.36, { radius: 0.012 }), frame, 0, seat - pad - 0.012, 0);
+  // Seat: rounded in plan, its front edge falling away under the knees.
+  const outline = superellipse(w * 0.37, d * 0.35, 4.5, 32, d * 0.06);
+  const fall = ([, z]: Point2) => {
+    const t = Math.max(0, z / (d * 0.41) - 0.55) / 0.45;
+    return -pad * 0.35 * t * t;
+  };
+  const ring = (scale: number, y: number): Point3[] =>
+    outline.map((p) => [p[0] * scale, y + fall(p), d * 0.06 + (p[1] - d * 0.06) * scale]);
+  const [under, crown] = [ring(0.86, seat - pad), ring(0.6, seat - pad * 0.02)];
+  shape(
+    loftData([
+      closingRing(under),
+      under,
+      ring(0.98, seat - pad * 0.78),
+      ring(1, seat - pad * 0.45),
+      ring(0.97, seat - pad * 0.14),
+      ring(0.88, seat),
+      crown,
+      closingRing(crown, seat - pad * 0.05),
+    ]),
+    roles.cloth,
+  );
+  // Back: a padded panel rising in rings, a lumbar bulge below, leaning and wrapping round the sitter.
+  const [low, high] = [seat + h * 0.035, h];
+  const thickness = Math.min(0.055, d * 0.085);
+  const lean = (t: number) => d * (0.05 * Math.sin(t * Math.PI) - 0.29 - 0.1 * t * t);
+  const backRing = (t: number, scale: number, y = low + (high - low) * t): Point3[] =>
+    superellipse((w * backWidth * scale) / 2, (thickness * scale) / 2, 3, 24).map(([x, z]) => {
+      const wrap = (0.03 * d * x * x) / (w * 0.3) ** 2;
+      return [x, y, lean(t) + z + wrap];
+    });
+  const rounded = [0, 0.05, 0.18, 0.35, 0.52, 0.7, 0.86, 0.96, 1].map((t, i) =>
+    backRing(t, [0.72, 0.9, 0.97, 1, 1, 0.98, 0.93, 0.84, 0.68][i]),
+  );
+  shape(
+    loftData([closingRing(rounded[0]), ...rounded, closingRing(rounded[rounded.length - 1])]),
+    roles.cloth,
+  );
+  // Spine joining the back to the mechanism.
+  shape(
+    tubeData(
+      [
+        [0, seat - pad * 0.9, -d * 0.12],
+        [0, seat - pad * 0.7, -d * 0.34],
+        [0, seat + h * 0.05, -d * 0.36],
+        [0, seat + h * 0.2, lean(0.35) - thickness / 2],
+      ],
+      0.018,
+      8,
+    ),
+    frame,
+  );
+  const armX = w / 2 - 0.035;
+  const [from, to] = [d * arms.back, d * arms.front];
+  for (const s of [-1, 1]) {
+    const x = s * armX;
+    const rest = softBoxData(0.07, 0.026, to - from, { radius: 0.012, crown: 0 });
+    shape(rest, frame, x, h * armTop - 0.013, (from + to) / 2);
+    const post: Point3[] = [
+      [s * w * 0.2, seat - pad - 0.004, -d * 0.04],
+      [x - s * 0.012, seat - pad + 0.002, -d * 0.04],
+      [x, seat, -d * 0.05],
+      [x, h * armTop - 0.02, -d * 0.06],
+    ];
+    shape(tubeData(post, 0.014, 8), frame);
+  }
 };

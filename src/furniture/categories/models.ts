@@ -6,7 +6,7 @@ import { customModel } from './custom/model';
 import { kitchenModel } from './kitchen/model';
 import { equipmentModel } from './equipment/model';
 import { dressingModel } from './runs/model';
-import { chairModel, ottomanModel, stoolModel } from './seating/model';
+import { chairModel, officeChairModel, ottomanModel, stoolModel } from './seating/model';
 import { showerModel } from './shower/model';
 import { sofaModel } from './sofa/model';
 import { stovesModel } from './stoves/model';
@@ -50,6 +50,7 @@ export const CATEGORY_MODELS: Record<FurnitureKind, CategoryModel> = {
   'electrical-panel': equipmentModel,
   'wall-plate': wallPlateModel,
   'wall-light': wallLightModel,
+  'office-chair': officeChairModel,
   custom: customModel,
 };
 

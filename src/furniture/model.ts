@@ -53,7 +53,8 @@ export type FurnitureKind =
   | 'water-softener'
   | 'electrical-panel'
   | 'wall-plate'
-  | 'wall-light';
+  | 'wall-light'
+  | 'office-chair';
 export interface SofaConfiguration {
   shape: 'corner' | 'chaise';
   /** Side viewed from the front: left is local negative X. */
@@ -347,7 +348,7 @@ export const FURNITURE_CATEGORIES: { title: string; kinds: FurnitureKind[] }[] =
   { title: 'Chambre', kinds: ['bed', 'wardrobe', 'cabinet'] },
   { title: 'Cuisine', kinds: ['kitchen', 'stool'] },
   { title: 'Dressing', kinds: ['dressing'] },
-  { title: 'Bureau', kinds: ['desk'] },
+  { title: 'Bureau', kinds: ['desk', 'office-chair'] },
   { title: 'Salle de bain', kinds: ['toilet', 'shower', 'bathtub', 'vanity'] },
   { title: 'Chauffage', kinds: ['wood-stove', 'pellet-stove', 'fireplace'] },
   {

@@ -43,6 +43,7 @@ export const CATEGORY_FORMS: Record<FurnitureKind, readonly CategoryForm[]> = {
   'electrical-panel': [],
   'wall-plate': [wallPlateForm],
   'wall-light': [],
+  'office-chair': [],
   custom: [],
 };
 

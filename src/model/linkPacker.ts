@@ -119,6 +119,7 @@ const FURNITURE_KIND_ORDER: FurnitureKind[] = [
   'electrical-panel',
   'wall-plate',
   'wall-light',
+  'office-chair',
 ];
 
 const enumInt = <T extends string>(list: readonly T[], value: T): number => {
