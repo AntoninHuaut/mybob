@@ -56,6 +56,9 @@ These files replace reliance on any previous chat context.
   resize a room to hide a discrepancy with the source plan.
 - Furniture edit dialogs are transactional: every action remains a draft until Save; Cancel
   discards all changes. Preserve exact unedited values despite rounded UI measurements.
+- Every setting the project JSON can carry has its control in the UI, in a folded « Avancé »
+  section when it is rarely needed, and travels in exports and share links. A few older ones still
+  lack theirs.
 - Reactivity must not replace active native form controls on every keystroke or selection.
   Keep units attached to fields and inputs aligned when labels wrap.
 - Overview uses camera-facing façade cutaways by default; plan uses neutral lighting. Full

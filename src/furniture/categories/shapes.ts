@@ -219,10 +219,40 @@ export function bolsterData(
 }
 
 /** A round leg between two heights, cut level at both ends however much it leans. */
-export function legData(foot: Point3, top: Point3, radius: number, sides = 8): VertexData {
-  const disc = ([x, y, z]: Point3) =>
-    superellipse(radius, radius, 2, sides).map((p): Point3 => [x + p[0], y, z + p[1]]);
-  return loftData([closingRing(disc(foot)), disc(foot), disc(top), closingRing(disc(top))], [1, 2]);
+export function legData(
+  foot: Point3,
+  top: Point3,
+  radius: number,
+  sides = 8,
+  footRadius = radius,
+): VertexData {
+  const disc = ([x, y, z]: Point3, r: number) =>
+    superellipse(r, r, 2, sides).map((p): Point3 => [x + p[0], y, z + p[1]]);
+  const [low, high] = [disc(foot, footRadius), disc(top, radius)];
+  return loftData([closingRing(low), low, high, closingRing(high)], [1, 2]);
+}
+
+/** A level board centred on the origin: rounded corners in plan, chamfered edges. */
+export function boardData(w: number, h: number, d: number, radius: number, edge = 0.004) {
+  const bevel = Math.min(edge, h / 3);
+  const outline = (inset: number) => {
+    const [x, z] = [w / 2 - inset, d / 2 - inset];
+    const corners: Point2[] = [
+      [x, z],
+      [-x, z],
+      [-x, -z],
+      [x, -z],
+    ];
+    return softenedOutline(corners, Math.min(radius, x, z));
+  };
+  const [face, side] = [outline(bevel), outline(0)];
+  const rings = [
+    ringAt(face, -h / 2),
+    ringAt(side, bevel - h / 2),
+    ringAt(side, h / 2 - bevel),
+    ringAt(face, h / 2),
+  ];
+  return loftData([closingRing(rings[0]), ...rings, closingRing(rings[3])], [1, 2, 3, 4]);
 }
 
 /** A box with rounded edges and a slightly crowned top, for cushions and soft parts. */

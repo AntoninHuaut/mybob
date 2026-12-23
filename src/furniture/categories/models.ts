@@ -3,15 +3,18 @@ import type { CategoryAction, CategoryModel, FurniturePreset } from './categoryM
 import { bathroomModel } from './bathroom/model';
 import { bedModel } from './bed/model';
 import { customModel } from './custom/model';
+import { hoodModel } from './hood/model';
 import { kitchenModel } from './kitchen/model';
 import { equipmentModel } from './equipment/model';
 import { dressingModel } from './runs/model';
-import { chairModel, ottomanModel, stoolModel } from './seating/model';
+import { chairModel, officeChairModel, ottomanModel, stoolModel } from './seating/model';
+import { cubeShelfModel } from './cube-shelf/model';
 import { showerModel } from './shower/model';
 import { sofaModel } from './sofa/model';
 import { stovesModel } from './stoves/model';
 import { storageModel } from './storage/model';
-import { tablesModel } from './tables/model';
+import { deskModel, tablesModel } from './tables/model';
+import { turntableModel } from './turntable/model';
 import { tvModel } from './tv/model';
 import { wallLightModel } from './wall-light/model';
 import { wallPlateModel } from './wall-plate/model';
@@ -26,7 +29,7 @@ export const CATEGORY_MODELS: Record<FurnitureKind, CategoryModel> = {
   shower: showerModel,
   bed: bedModel,
   table: tablesModel,
-  desk: tablesModel,
+  desk: deskModel,
   'coffee-table': tablesModel,
   'side-table': tablesModel,
   chair: chairModel,
@@ -50,6 +53,10 @@ export const CATEGORY_MODELS: Record<FurnitureKind, CategoryModel> = {
   'electrical-panel': equipmentModel,
   'wall-plate': wallPlateModel,
   'wall-light': wallLightModel,
+  'office-chair': officeChairModel,
+  'cube-shelf': cubeShelfModel,
+  turntable: turntableModel,
+  hood: hoodModel,
   custom: customModel,
 };
 

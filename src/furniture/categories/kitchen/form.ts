@@ -2,15 +2,20 @@ import type { FurnitureItem, KitchenConfiguration, KitchenSlot } from '../../mod
 import { surfaceField, surfaceFromForm } from '../../surfaceField';
 import { cm, control, type CategoryForm } from '../categoryForm';
 import { readRunChain, syncRunTotals } from '../runs/form';
-const numberField = (
-  name: string,
-  label: string,
-  value: number,
-  min = 0,
-  max = 2000,
-  unit = 'cm',
-) =>
-  `<label class="furniture-field">${label}${unit ? ` <span>${unit}</span>` : ''}<input type="number" class="input" name="${name}" value="${value}" min="${min}" max="${max}" step="0.1" required></label>`;
+import {
+  advancedFields,
+  extrasClick,
+  extrasFields,
+  islandActive,
+  keepExactExtras,
+  readExtras,
+  removeRunExtras,
+  resetExtras,
+  syncExtras,
+  toggleFields,
+} from './extrasForm';
+import { isColumn } from './model';
+import { freeSpan, numberField, removeRunRows, renumberRows } from './fields';
 
 const kitchenOf = (item: FurnitureItem): KitchenConfiguration | undefined =>
   item.kind === 'kitchen' ? item.params : undefined;
@@ -26,83 +31,52 @@ function kitchenFields(item: FurnitureItem): string {
     <div data-kitchen-wall-fields class="furniture-field-grid"${wallOn ? '' : ' hidden'}>${numberField('kitchenWallBottom', 'Bas des meubles hauts', cm(k?.wallUnits?.bottom ?? 1.4))}
     ${numberField('kitchenWallHeight', 'Hauteur meubles hauts', cm(k?.wallUnits?.height ?? 0.7), 10)}
     ${numberField('kitchenWallDepth', 'Profondeur meubles hauts', cm(k?.wallUnits?.depth ?? 0.35), 10)}</div>
-    <p class="furniture-form-note">La hauteur hors tout inclut les colonnes et les meubles hauts. Les positions des équipements partent du repère 0 cm du tronçon. Pour un îlot, ajoutez une cuisine droite distincte.</p>
+    ${extrasFields(k)}
+    <p class="furniture-form-note">La hauteur hors tout inclut les colonnes et les meubles hauts. Les positions des équipements partent du repère 0 cm du tronçon.</p>
     <div data-kitchen-slots>${(k?.slots ?? []).map((slot, i) => slotRow(slot, i, true)).join('')}</div>
-    <button type="button" class="dressing-add-run" data-kitchen-add>Ajouter un équipement</button></fieldset>`;
+    <button type="button" class="dressing-add-run" data-kitchen-add>Ajouter un équipement</button>
+    ${advancedFields(k)}</fieldset>`;
 }
 function syncKitchenWallUnits(form: HTMLFormElement): void {
-  const box = form.elements.namedItem('kitchenWallUnits') as HTMLInputElement | null;
-  const group = form.querySelector<HTMLElement>('[data-kitchen-wall-fields]');
-  if (!box || !group) return;
-  const active = box.checked;
-  group.hidden = !active;
-  for (const input of group.querySelectorAll<HTMLInputElement>('input')) input.disabled = !active;
+  const box = control(form, 'kitchenWallUnits');
+  if (!box) return;
+  const island = islandActive(form);
+  box.disabled = island;
+  box.closest('label')!.hidden = island;
+  toggleFields(form.querySelector('[data-kitchen-wall-fields]'), !island && box.checked);
 }
 function slotRow(slot: KitchenSlot, i: number, original = false): string {
   return `<div data-kitchen-slot data-original-slot="${original ? i : ''}" class="kitchen-slot-card mt-2.5 rounded-[var(--radius-sm)] border border-[var(--line)] bg-[var(--surface-subtle)] p-2.5"><div class="furniture-field-grid two"><label class="furniture-field">Équipement<select name="kitchenKind${i}" class="select">${(['sink', 'hob', 'oven', 'fridge'] as const).map((kind, n) => `<option value="${kind}"${slot.kind === kind ? ' selected' : ''}>${['Évier', 'Plaque', 'Colonne four', 'Colonne réfrigérateur'][n]}</option>`).join('')}</select></label>
     ${numberField(`kitchenRun${i}`, 'Tronçon', slot.run + 1, 1, 12, '')}
     ${numberField(`kitchenOffset${i}`, 'Position', cm(slot.offset))}
-    ${numberField(`kitchenWidth${i}`, 'Largeur', cm(slot.width), 20)}</div>
+    ${numberField(`kitchenWidth${i}`, 'Largeur', cm(slot.width), 20)}
+    <label class="furniture-field" data-kitchen-lower-door${slot.kind === 'fridge' ? '' : ' hidden'}>Hauteur porte du bas <span>cm</span><input type="number" class="input" name="kitchenLowerDoor${i}" value="${slot.lowerDoor === undefined ? '' : cm(slot.lowerDoor)}" min="10" max="1000" step="0.1" placeholder="Automatique"${slot.kind === 'fridge' ? '' : ' disabled'}></label></div>
     <div class="kitchen-slot-actions mt-2 flex items-center justify-between gap-2 text-xs"><label class="flex items-center gap-2" data-kitchen-microwave${slot.kind === 'oven' ? '' : ' hidden'}><input type="checkbox" class="input" name="kitchenMicrowave${i}"${slot.microwave ? ' checked' : ''}${slot.kind === 'oven' ? '' : ' disabled'}> Micro-ondes au-dessus du four</label>
     <button type="button" class="btn text-button" data-variant="destructive-ghost" data-size="sm" data-kitchen-remove="${i}">Retirer cet équipement</button></div></div>`;
-}
-function nextFreeSlot(form: HTMLFormElement): KitchenSlot {
-  const existing = kitchenSlotsFromForm(new FormData(form));
-  const width = 0.6;
-  const runLengths: number[] = [];
-  for (let i = 0; ; i++) {
-    const input = form.elements.namedItem(`dressingRunLength${i}`) as HTMLInputElement | null;
-    if (!input) break;
-    runLengths.push(Math.max(0.6, Number(input.value) / 100 || 0.6));
-  }
-  for (let run = 0; run < Math.max(1, runLengths.length); run++) {
-    const maxLen = runLengths[run] ?? 3.2;
-    const onRun = existing.filter((s) => s.run === run).sort((a, b) => a.offset - b.offset);
-    let cursor = 0;
-    for (const s of onRun) {
-      if (s.offset - cursor >= width - 1e-4) return { kind: 'sink', run, offset: cursor, width };
-      cursor = Math.max(cursor, s.offset + s.width);
-    }
-    if (cursor + width <= maxLen + 1e-4) return { kind: 'sink', run, offset: cursor, width };
-  }
-  return { kind: 'sink', run: 0, offset: 0, width };
-}
-/** Field names follow the order of the rows, once some are gone. */
-function renumberSlots(container: Element) {
-  Array.from(container.children).forEach((row, i) =>
-    row.querySelectorAll('input, select').forEach((input) => {
-      const element = input as HTMLInputElement;
-      element.name = element.name.replace(/\d+$/, String(i));
-    }),
-  );
-}
-/** A removed run takes its equipment along; what stands on the next ones follows its run. */
-function removeRunSlots(container: Element, removed: number) {
-  for (const row of Array.from(container.children)) {
-    const field = row.querySelector<HTMLInputElement>('input[name^="kitchenRun"]')!;
-    const run = Number(field.value) - 1;
-    if (run === removed) row.remove();
-    else if (run > removed) field.value = String(run);
-  }
-  renumberSlots(container);
 }
 function kitchenSlotClick(target: HTMLElement, form: HTMLFormElement): boolean {
   const container = form.querySelector('[data-kitchen-slots]');
   if (!container) return false;
   const run = target.closest<HTMLElement>('[data-dressing-remove]');
   if (run) {
-    removeRunSlots(container, Number(run.dataset.dressingRemove));
+    const removed = Number(run.dataset.dressingRemove);
+    removeRunRows(container, 'kitchenRun', removed);
+    removeRunExtras(form, removed);
     return true;
   }
+  const slots = kitchenSlotsFromForm(new FormData(form));
+  const columns = slots.filter(isColumn);
+  if (extrasClick(target, form, columns)) return true;
   if (target.closest('[data-kitchen-add]')) {
     const count = container.children.length;
-    if (count < 48) container.insertAdjacentHTML('beforeend', slotRow(nextFreeSlot(form), count));
+    const slot: KitchenSlot = { kind: 'sink', ...freeSpan(form, slots, 0.6) };
+    if (count < 48) container.insertAdjacentHTML('beforeend', slotRow(slot, count));
     return true;
   }
   const remove = target.closest('[data-kitchen-remove]');
   if (!remove) return false;
   remove.closest('[data-kitchen-slot]')?.remove();
-  renumberSlots(container);
+  renumberRows(container);
   return true;
 }
 function initializeKitchenSlots(form: HTMLFormElement, slots: KitchenSlot[]): void {
@@ -116,13 +90,11 @@ function kitchenSlotChange(target: HTMLElement): void {
   const select = target as HTMLSelectElement;
   if (!select.name?.startsWith('kitchenKind')) return;
   const row = select.closest('[data-kitchen-slot]');
-  const label = row?.querySelector<HTMLElement>('[data-kitchen-microwave]');
-  const input = label?.querySelector<HTMLInputElement>('input');
-  if (!label || !input) return;
-  const oven = select.value === 'oven';
-  label.hidden = !oven;
-  input.disabled = !oven;
-  if (!oven) input.checked = false;
+  const microwave = row?.querySelector<HTMLElement>('[data-kitchen-microwave]') ?? null;
+  toggleFields(microwave, select.value === 'oven');
+  const box = microwave?.querySelector('input');
+  if (box && select.value !== 'oven') box.checked = false;
+  toggleFields(row?.querySelector('[data-kitchen-lower-door]') ?? null, select.value === 'fridge');
 }
 function kitchenSlotsFromForm(data: FormData): KitchenSlot[] {
   const slots: KitchenSlot[] = [];
@@ -134,6 +106,10 @@ function kitchenSlotsFromForm(data: FormData): KitchenSlot[] {
       width: Number(data.get(`kitchenWidth${i}`)) / 100,
       ...(data.get(`kitchenKind${i}`) === 'oven' && data.has(`kitchenMicrowave${i}`)
         ? { microwave: true }
+        : {}),
+      // Blank: the door follows the column's height.
+      ...(data.get(`kitchenLowerDoor${i}`)
+        ? { lowerDoor: Number(data.get(`kitchenLowerDoor${i}`)) / 100 }
         : {}),
     });
   return slots;
@@ -153,6 +129,7 @@ export const kitchenForm: CategoryForm = {
     fields.hidden = !active;
     fields.disabled = !active || form.dataset.geometryLocked === 'true';
     if (!active) return;
+    syncExtras(form);
     syncKitchenWallUnits(form);
     drawSlots(form);
   },
@@ -161,11 +138,14 @@ export const kitchenForm: CategoryForm = {
     const wallBox = control(form, 'kitchenWallUnits');
     if (wallBox) wallBox.checked = false;
     form.querySelector<HTMLElement>('[data-kitchen-slots]')?.replaceChildren();
+    resetExtras(form);
   },
   change(form, input) {
     kitchenSlotChange(input);
-    if (input.name === 'kitchenWallUnits') syncKitchenWallUnits(form);
-    if (input.name?.startsWith('kitchen')) drawSlots(form);
+    if (!input.name?.startsWith('kitchen')) return;
+    syncExtras(form);
+    syncKitchenWallUnits(form);
+    drawSlots(form);
   },
   click: kitchenSlotClick,
   read(data, measurements) {
@@ -186,12 +166,14 @@ export const kitchenForm: CategoryForm = {
             },
           }
         : {}),
+      ...readExtras(data),
     };
   },
   keepExact(next, item, unchanged, form) {
     const k = kitchenOf(next),
       before = kitchenOf(item);
-    if (!k || !before) return false;
+    // A locked piece keeps its own parameters: nothing was read.
+    if (!k || !before || k === before) return false;
     if (unchanged('worktopHeight')) k.worktopHeight = before.worktopHeight;
     if (unchanged('worktopColor')) k.worktopColor = before.worktopColor;
     if (k.wallUnits && before.wallUnits) {
@@ -212,7 +194,10 @@ export const kitchenForm: CategoryForm = {
       if (!old || old.kind !== slot.kind) return;
       if (unchanged(`kitchenOffset${i}`)) slot.offset = old.offset;
       if (unchanged(`kitchenWidth${i}`)) slot.width = old.width;
+      if (slot.lowerDoor !== undefined && unchanged(`kitchenLowerDoor${i}`))
+        slot.lowerDoor = old.lowerDoor;
     });
+    keepExactExtras(k, before, unchanged, form);
     return false;
   },
 };

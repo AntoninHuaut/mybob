@@ -1,10 +1,12 @@
 import { minFurnitureDimension, type FurnitureItem, type FurnitureKind } from '../model';
 import type { CategoryForm, FormMeasurements, Unchanged } from './categoryForm';
 import { bedForm } from './bed/form';
+import { cubeShelfForm } from './cube-shelf/form';
 import { kitchenForm } from './kitchen/form';
 import { runsForm } from './runs/form';
 import { showerForm } from './shower/form';
 import { sofaForm } from './sofa/form';
+import { deskForm } from './tables/form';
 import { tvForm } from './tv/form';
 import type { PlateTarget } from './wall-plate/controls';
 import { wallPlateForm } from './wall-plate/form';
@@ -17,7 +19,7 @@ export const CATEGORY_FORMS: Record<FurnitureKind, readonly CategoryForm[]> = {
   kitchen: [runsForm, kitchenForm],
   shower: [showerForm],
   table: [],
-  desk: [],
+  desk: [deskForm],
   'coffee-table': [],
   'side-table': [],
   chair: [],
@@ -42,6 +44,10 @@ export const CATEGORY_FORMS: Record<FurnitureKind, readonly CategoryForm[]> = {
   'electrical-panel': [],
   'wall-plate': [wallPlateForm],
   'wall-light': [],
+  'office-chair': [],
+  'cube-shelf': [cubeShelfForm],
+  turntable: [],
+  hood: [],
   custom: [],
 };
 

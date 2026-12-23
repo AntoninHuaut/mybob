@@ -65,6 +65,8 @@ export interface PieceContext {
   ) => Mesh;
   /** Shared tiled material for a surface whose UVs are in metres. */
   tiles: (finish: ShowerFloorFinish) => PBRMaterial;
+  /** The material of a drawing, for a shape whose UVs pick their own part of it. */
+  drawn: (drawing: Drawing) => PBRMaterial;
   /** A flat drawn face looking towards +z, its centre at (x, y, z). */
   drawing: (drawing: Drawing, x: number, y: number, z: number) => Mesh;
   /** Four corner legs of the given height. */

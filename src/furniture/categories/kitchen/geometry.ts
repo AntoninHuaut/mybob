@@ -1,7 +1,20 @@
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { dressingBounds, dressingPlacements } from '../../model';
+import type { KitchenFront } from '../../model';
 import type { PieceBuilder } from '../geometryContext';
+import {
+  frontHeights,
+  isColumn,
+  ISLAND_LEG,
+  ISLAND_PANEL,
+  ISLAND_SETBACK,
+  islandLegs,
+  islandUnits,
+  KITCHEN_PLINTH,
+  splashbackSpans,
+  WORKTOP_THICKNESS,
+} from './model';
 import { closingRing, loftData, ringAt, superellipse, tubeData, type Point3 } from '../shapes';
 
 /** Slots arrive in run order. Absorb short margins into the neighbouring appliance front. */
@@ -30,6 +43,38 @@ export function baseFrontEdges(
   edges.push(end);
   return edges;
 }
+
+/**
+ * Fronts from `start` to `end`: the chosen modules, and between them panels that divide the free
+ * width by themselves. A gap too narrow for a front gets a plain filler.
+ */
+export function baseFronts(
+  start: number,
+  end: number,
+  slots: readonly { offset: number; width: number }[],
+  modules: readonly KitchenFront[],
+): { from: number; to: number; module?: KitchenFront }[] {
+  const fronts: { from: number; to: number; module?: KitchenFront }[] = [];
+  const free = (from: number, to: number) => {
+    if (to - from < 0.004) return;
+    const edges = to - from < 0.255 ? [from, to] : baseFrontEdges(from, to, slots);
+    for (let i = 1; i < edges.length; i++) fronts.push({ from: edges[i - 1], to: edges[i] });
+  };
+  let cursor = start;
+  for (const module of [...modules].sort((a, b) => a.offset - b.offset)) {
+    const [from, to] = [
+      Math.max(cursor, module.offset),
+      Math.min(end, module.offset + module.width),
+    ];
+    if (to - from < 0.05) continue;
+    free(cursor, from);
+    fronts.push({ from, to, module });
+    cursor = to;
+  }
+  free(cursor, end);
+  return fronts;
+}
+
 export const kitchen: PieceBuilder = (c) => {
   const { item, scene, root, w, d, h, roles, box, shape, material } = c;
   if (item.kind !== 'kitchen') {
@@ -37,7 +82,8 @@ export const kitchen: PieceBuilder = (c) => {
     return;
   }
   const k = item.params;
-  const plinthHeight = 0.1;
+  const plinthHeight = KITCHEN_PLINTH;
+  const thickness = k.worktopThickness ?? WORKTOP_THICKNESS;
   const bounds = dressingBounds(k.runDepth, k.runs);
   const top = material('worktop', Color3.FromHexString(k.worktopColor), k.worktopSurface);
   const appliance = () => {
@@ -63,9 +109,11 @@ export const kitchen: PieceBuilder = (c) => {
       height: number,
       depth: number,
       mat = roles.main,
-    ) => box(length, height, depth, start + length / 2, bottom + height / 2, depth / 2, mat, run);
+      parent = run,
+    ) =>
+      box(length, height, depth, start + length / 2, bottom + height / 2, depth / 2, mat, parent);
     const slots = k.slots.filter((slot) => slot.run === index).sort((a, b) => a.offset - b.offset);
-    const columns = slots.filter((slot) => slot.kind === 'oven' || slot.kind === 'fridge');
+    const columns = slots.filter(isColumn);
     // Keep hob/sink surfaces 5 mm proud of the worktop so they never Z-fight from afar.
     const surfaceLift = 0.005;
     const hasSurfaceSlot = slots.some((slot) => slot.kind === 'sink' || slot.kind === 'hob');
@@ -103,7 +151,7 @@ export const kitchen: PieceBuilder = (c) => {
       k.slots.some(
         (slot) =>
           slot.run === index - 1 &&
-          (slot.kind === 'oven' || slot.kind === 'fridge') &&
+          isColumn(slot) &&
           slot.offset + slot.width > k.runs[index - 1].length - k.wallUnits!.depth + 1e-6,
       );
     // Wall units are shallower than base cabinets, so after an inside turn they meet at wall-unit depth.
@@ -113,99 +161,185 @@ export const kitchen: PieceBuilder = (c) => {
         : corner;
     // After a corner the plinth starts flush against the previous one, avoiding corner Z-fighting.
     const plinthStart = corner ? corner - recess : recess;
+    const units = k.island
+      ? islandUnits(placement.length, k.island)
+      : { from: corner, to: placement.length };
+    const plinthFrom = k.island ? units.from + recess : plinthStart;
     box(
-      placement.length - recess - plinthStart,
+      units.to - recess - plinthFrom,
       plinthHeight,
       k.runDepth - 2 * recess,
-      (plinthStart + placement.length - recess) / 2,
+      (plinthFrom + units.to - recess) / 2,
       plinthHeight / 2,
       k.runDepth / 2,
       roles.main,
       run,
     );
-    const cabinet = (
+    const reveal = 0.0025;
+    // Shallow upper units keep their continuous top almost to the front edge.
+    const frontThickness = { base: 0.012, wall: 0.005 };
+    const band = worktopTop - thickness - plinthHeight;
+    /** The base fronts of one side, in the plane at `depth` of `parent`. */
+    const baseFrontRow = (
+      start: number,
+      end: number,
+      depth: number,
+      rowSlots: typeof slots,
+      modules: KitchenFront[],
+      parent = run,
+    ) => {
+      const fronts = baseFronts(start, end, rowSlots, modules);
+      fronts.forEach(({ from, to, module }, i) => {
+        const left = from + (i === 0 ? reveal : reveal / 2);
+        const right = to - (i === fronts.length - 1 ? reveal : reveal / 2);
+        const heights = module ? frontHeights(module, band) : [band];
+        let bottom = plinthHeight;
+        heights.forEach((height, row) => {
+          const low = bottom + (row === 0 ? reveal : reveal / 2);
+          const high = bottom + height - (row === heights.length - 1 ? reveal : reveal / 2);
+          const t = frontThickness.base;
+          box(
+            right - left,
+            high - low,
+            t,
+            (left + right) / 2,
+            (low + high) / 2,
+            depth - t / 2,
+            roles.main,
+            parent,
+            0,
+          );
+          bottom += height;
+        });
+      });
+    };
+    const modulesOn = (back: boolean) =>
+      (k.fronts ?? []).filter((front) => front.run === index && (front.back ?? false) === back);
+    /** Base units between the plinth and the worktop, with their front row. */
+    const baseUnits = (start: number, length: number, depth: number, parent = run) => {
+      const t = frontThickness.base;
+      if (length < 0.02 || band < 0.02 || depth < 0.025) {
+        part(start, length, plinthHeight, band, depth, roles.main, parent);
+        return;
+      }
+      // The carcass drops under a sink bowl, behind a back panel that keeps its height.
+      for (const { from, to, open } of aroundSinks(start, start + length)) {
+        const width = to - from;
+        part(from, width, plinthHeight, open ? band - bowl : band, depth - t, roles.main, parent);
+        if (open) part(from, width, plinthHeight + band - bowl, bowl, 0.012, roles.main, parent);
+      }
+      const above = slots.filter((s) => s.kind === 'sink' || s.kind === 'hob');
+      baseFrontRow(start, start + length, depth, above, modulesOn(false), parent);
+    };
+    const wallUnits = (
       start: number,
       length: number,
       bottom: number,
       height: number,
       depth: number,
-      base = false,
     ) => {
-      const reveal = 0.0025;
-      // Shallow upper units keep their continuous top almost to the front edge.
-      const thickness = base ? 0.012 : 0.005;
       if (length < 0.02 || height < 0.02 || depth < 0.025) {
         part(start, length, bottom, height, depth);
         return;
       }
-      if (base) {
-        // The carcass drops under a sink bowl, behind a back panel that keeps its height.
-        for (const { from, to, open } of aroundSinks(start, start + length)) {
-          part(from, to - from, bottom, open ? height - bowl : height, depth - thickness);
-          if (open) part(from, to - from, bottom + height - bowl, bowl, 0.012);
-        }
-      } else part(start, length, bottom, height, depth - thickness);
-      const end = start + length;
-      const edges = base
-        ? baseFrontEdges(
-            start,
-            end,
-            slots.filter((s) => s.kind === 'sink' || s.kind === 'hob'),
-          )
-        : [start, end];
-      for (let i = 1; i < edges.length; i++) {
-        const left = edges[i - 1] + (i === 1 ? reveal : reveal / 2);
-        const right = edges[i] - (i === edges.length - 1 ? reveal : reveal / 2);
-        box(
-          right - left,
-          height - 2 * reveal,
-          thickness,
-          (left + right) / 2,
-          bottom + height / 2,
-          depth - thickness / 2,
-          roles.main,
-          run,
-          base ? 0 : undefined,
-        );
-      }
+      const t = frontThickness.wall;
+      part(start, length, bottom, height, depth - t);
+      box(
+        length - 2 * reveal,
+        height - 2 * reveal,
+        t,
+        start + length / 2,
+        bottom + height / 2,
+        depth - t / 2,
+        roles.main,
+        run,
+      );
     };
+    const worktop = (start: number, end: number) => {
+      const spans = aroundSinks(start, end);
+      // Pieces of a cut worktop meet without a bevel, so no joint shows between them.
+      const slab = (from: number, to: number, back: number, front: number) =>
+        box(
+          to - from,
+          thickness,
+          front - back,
+          (from + to) / 2,
+          worktopTop - thickness / 2,
+          (back + front) / 2,
+          top,
+          run,
+          spans.length > 1 ? 0 : undefined,
+        );
+      for (const { from, to, open } of spans)
+        if (open) {
+          slab(from, to, 0, sinkBack);
+          slab(from, to, sinkFront, k.runDepth);
+        } else slab(from, to, 0, k.runDepth);
+    };
+    if (k.island) {
+      const { panels } = k.island;
+      const t = frontThickness.base;
+      const under = worktopTop - thickness;
+      const finishes = { front: roles.main, worktop: top };
+      const inner = {
+        from: units.from + (panels.start ? ISLAND_PANEL : 0),
+        to: units.to - (panels.end ? ISLAND_PANEL : 0),
+      };
+      // The carcass starts behind the back fronts.
+      const body = new TransformNode(`furniture:${item.id}:island`, scene);
+      body.parent = run;
+      body.position.z = ISLAND_SETBACK + t;
+      baseUnits(inner.from, inner.to - inner.from, k.runDepth - 2 * ISLAND_SETBACK - t, body);
+      const back = new TransformNode(`furniture:${item.id}:island-back`, scene);
+      back.parent = run;
+      back.position.set(inner.from + inner.to, 0, ISLAND_SETBACK + t);
+      back.rotation.y = Math.PI;
+      // Seen from behind, the run goes the other way.
+      const mirrored = modulesOn(true).map((front) => ({
+        ...front,
+        offset: inner.from + inner.to - front.offset - front.width,
+      }));
+      baseFrontRow(inner.from, inner.to, t, [], mirrored, back);
+      for (const [finish, x] of [
+        [panels.start, units.from + ISLAND_PANEL / 2],
+        [panels.end, units.to - ISLAND_PANEL / 2],
+      ] as const)
+        if (finish)
+          box(
+            ISLAND_PANEL,
+            under,
+            k.runDepth - 2 * ISLAND_SETBACK,
+            x,
+            under / 2,
+            k.runDepth / 2,
+            finishes[finish],
+            run,
+          );
+      const frame = () => material('frame', new Color3(0.05, 0.05, 0.05));
+      const { side, inset } = ISLAND_LEG;
+      for (const x of islandLegs(placement.length, k.island))
+        for (const z of [inset, k.runDepth - inset])
+          box(side, under, side, x, under / 2, z, frame(), run);
+      worktop(0, placement.length);
+    }
     let baseStart = corner;
     let wallStart = wallCorner;
-    for (const column of [...columns, { offset: placement.length, width: 0 }]) {
+    for (const column of k.island ? [] : [...columns, { offset: placement.length, width: 0 }]) {
       const baseLength = column.offset - baseStart;
       if (baseLength > 0) {
-        cabinet(
-          baseStart,
-          baseLength,
-          plinthHeight,
-          worktopTop - 0.04 - plinthHeight,
-          k.runDepth,
-          true,
-        );
-        const spans = aroundSinks(baseStart, baseStart + baseLength);
-        // Pieces of a cut worktop meet without a bevel, so no joint shows between them.
-        const slab = (from: number, to: number, back: number, front: number) =>
-          box(
-            to - from,
-            0.04,
-            front - back,
-            (from + to) / 2,
-            worktopTop - 0.02,
-            (back + front) / 2,
-            top,
-            run,
-            spans.length > 1 ? 0 : undefined,
-          );
-        for (const { from, to, open } of spans)
-          if (open) {
-            slab(from, to, 0, sinkBack);
-            slab(from, to, sinkFront, k.runDepth);
-          } else slab(from, to, 0, k.runDepth);
+        baseUnits(baseStart, baseLength, k.runDepth);
+        worktop(baseStart, baseStart + baseLength);
       }
       if (k.wallUnits) {
         const wallLength = column.offset - wallStart;
         if (wallLength > 0)
-          cabinet(wallStart, wallLength, k.wallUnits.bottom, k.wallUnits.height, k.wallUnits.depth);
+          wallUnits(
+            wallStart,
+            wallLength,
+            k.wallUnits.bottom,
+            k.wallUnits.height,
+            k.wallUnits.depth,
+          );
       }
       if (column.width > 0) {
         if ('kind' in column && column.kind === 'oven') {
@@ -255,7 +389,9 @@ export const kitchen: PieceBuilder = (c) => {
           front(column.offset, column.width, bottom, h - bottom);
         } else {
           // Built-in fridge: freezer door below, tall fridge door above.
-          const split = plinthHeight + (h - plinthHeight) * 0.34;
+          const split =
+            plinthHeight +
+            (('lowerDoor' in column && column.lowerDoor) || (h - plinthHeight) * 0.34);
           part(column.offset, column.width, plinthHeight, h - plinthHeight, k.runDepth - 0.012);
           for (const [from, to] of [
             [plinthHeight, split],
@@ -277,6 +413,12 @@ export const kitchen: PieceBuilder = (c) => {
       baseStart = Math.max(baseStart, column.offset + column.width);
       wallStart = Math.max(wallStart, column.offset + column.width);
     }
+    const { splashback } = k;
+    if (splashback)
+      for (const { from, to, height } of splashbackSpans(k, index)) {
+        const mat = material('worktop', Color3.FromHexString(splashback.color), splashback.surface);
+        part(from, to - from, worktopTop, height, splashback.thickness, mat);
+      }
     for (const slot of slots) {
       const centre = slot.offset + slot.width / 2;
       const wide = slot.width * 0.85;

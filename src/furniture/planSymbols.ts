@@ -1,6 +1,8 @@
 import type { Point2 } from '../model/types';
 import type { FurnitureItem, WallPlatePost } from './model';
+import { islandUnits } from './categories/kitchen/model';
 import { dressingBounds, dressingPlacements } from './categories/runs/model';
+import { deskParams } from './categories/tables/model';
 import { showerPanelRects } from './categories/shower/panels';
 import { postOffsets } from './categories/wall-plate/model';
 
@@ -309,7 +311,7 @@ export function planSymbolLines(item: FurnitureItem): Point2[][] {
           [hw - 0.04, hd - 0.05],
         ],
       ];
-      if (w >= 0.9) {
+      if (w >= 0.9 && deskParams(item).drawers) {
         lines.push([
           [w * 0.17, -hd + 0.04],
           [w * 0.17, hd - 0.05],
@@ -446,6 +448,14 @@ export function planSymbolLines(item: FurnitureItem): Point2[][] {
           pt(0, pl.depth),
           pt(0, 0),
         ]);
+        if (item.params?.island) {
+          // Where the units stop under the worktop.
+          const { from, to } = islandUnits(pl.length, item.params.island);
+          for (const along of [from, to])
+            if (along > 0.01 && along < pl.length - 0.01)
+              lines.push([pt(along, 0), pt(along, pl.depth)]);
+          continue;
+        }
         lines.push([pt(0, pl.depth - 0.03), pt(pl.length, pl.depth - 0.03)]);
       }
       for (const slot of cfg.slots) {
@@ -678,6 +688,44 @@ export function planSymbolLines(item: FurnitureItem): Point2[][] {
         ),
       ];
     }
+
+    case 'office-chair': {
+      const r = Math.min(hw, hd);
+      return [
+        ovalLines(0, 0, r, r, 20),
+        roundedRectLines(-hw * 0.7, -hd * 0.7, hw * 0.7, hd * 0.7, 0.06),
+        [
+          [-hw * 0.7, -hd * 0.5],
+          [hw * 0.7, -hd * 0.5],
+        ],
+      ];
+    }
+
+    case 'cube-shelf': {
+      const { columns } = item.params;
+      return [
+        rectLines(-hw, -hd, hw, hd),
+        ...Array.from({ length: columns - 1 }, (_, i): Point2[] => {
+          const x = -hw + (w * (i + 1)) / columns;
+          return [
+            [x, -hd],
+            [x, hd],
+          ];
+        }),
+      ];
+    }
+
+    case 'turntable': {
+      const r = Math.min(hw * 0.7, hd * 0.85);
+      return [
+        rectLines(-hw, -hd, hw, hd),
+        ovalLines(-hw * 0.2, 0, r, r, 20),
+        ovalLines(-hw * 0.2, 0, r * 0.1, r * 0.1, 8),
+      ];
+    }
+
+    case 'hood':
+      return [rectLines(-hw, -hd, hw, hd), rectLines(-hw * 0.26, -hd, hw * 0.26, -hd * 0.12)];
 
     case 'custom': {
       const inset = Math.min(0.04, Math.min(w, d) * 0.1);
