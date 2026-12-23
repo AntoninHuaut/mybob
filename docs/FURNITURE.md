@@ -116,6 +116,9 @@ The 3D finishes use PBR: finish roughness 0.6, fabric 0.95 with a shared 512² p
 counterpart with the previous diffuse/specular palette, alpha and face-culling policy. Counterparts are released on return
 to 3D. Box parts have a 4 mm chamfer, reduced to one fifth of the thinnest dimension for
 small parts; curved parts come from `categories/shapes.ts`; L-shaped upholstery keeps its closed continuous polygonal solids.
+Details a few millimetres wide on a flat front (the outdoor unit's guard and fins, the electrical panel's breakers)
+are drawn with `c.drawing` rather than modelled: seen from the garden they are thinner than a pixel, and
+geometry that thin shimmers when the view turns while a mipmapped texture averages out.
 
 One non-pickable contact mesh per piece follows its occupied convex footprints, including
 L-shaped voids. It shares a generated alpha tile, sits 2 mm above its room's finished floor,
@@ -138,4 +141,6 @@ the final counts plus 10%. NullEngine resource counts do not measure GPU frame t
 
 Curved shapes and the Équipements family then brought one piece of every kind to 81 meshes and
 19 materials, and the furnished scenes to 40,511 (large benchmark) and 33,495 (studio-demo)
-vertices; the budgets in `tests/scene-budget.test.ts` follow with the same headroom.
+vertices. Drawing the thin details of two fronts added three materials, one per drawn face (22), and
+brought the vertices down to 38,740 and 31,208, for the same 81 meshes. The budgets in
+`tests/scene-budget.test.ts` follow with the same headroom.
