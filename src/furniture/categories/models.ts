@@ -3,6 +3,7 @@ import type { CategoryAction, CategoryModel, FurniturePreset } from './categoryM
 import { bathroomModel } from './bathroom/model';
 import { bedModel } from './bed/model';
 import { customModel } from './custom/model';
+import { hoodModel } from './hood/model';
 import { kitchenModel } from './kitchen/model';
 import { equipmentModel } from './equipment/model';
 import { dressingModel } from './runs/model';
@@ -55,6 +56,7 @@ export const CATEGORY_MODELS: Record<FurnitureKind, CategoryModel> = {
   'office-chair': officeChairModel,
   'cube-shelf': cubeShelfModel,
   turntable: turntableModel,
+  hood: hoodModel,
   custom: customModel,
 };
 

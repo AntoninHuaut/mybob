@@ -56,7 +56,8 @@ export type FurnitureKind =
   | 'wall-light'
   | 'office-chair'
   | 'cube-shelf'
-  | 'turntable';
+  | 'turntable'
+  | 'hood';
 export interface SofaConfiguration {
   shape: 'corner' | 'chaise';
   /** Side viewed from the front: left is local negative X. */
@@ -366,7 +367,7 @@ export const FURNITURE_CATEGORIES: { title: string; kinds: FurnitureKind[] }[] =
   },
   { title: 'Salle à manger', kinds: ['table', 'chair'] },
   { title: 'Chambre', kinds: ['bed', 'wardrobe', 'cabinet'] },
-  { title: 'Cuisine', kinds: ['kitchen', 'stool'] },
+  { title: 'Cuisine', kinds: ['kitchen', 'hood', 'stool'] },
   { title: 'Dressing', kinds: ['dressing'] },
   { title: 'Bureau', kinds: ['desk', 'office-chair'] },
   { title: 'Salle de bain', kinds: ['toilet', 'shower', 'bathtub', 'vanity'] },

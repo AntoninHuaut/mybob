@@ -714,6 +714,9 @@ export function planSymbolLines(item: FurnitureItem): Point2[][] {
       ];
     }
 
+    case 'hood':
+      return [rectLines(-hw, -hd, hw, hd), rectLines(-hw * 0.26, -hd, hw * 0.26, -hd * 0.12)];
+
     case 'custom': {
       const inset = Math.min(0.04, Math.min(w, d) * 0.1);
       return [

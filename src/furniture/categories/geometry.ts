@@ -5,6 +5,7 @@ import { bed } from './bed/geometry';
 import { plainBlock } from './custom/geometry';
 import { electricalPanel, heatPump, laundry, outdoorUnit, softener } from './equipment/geometry';
 import { cubeShelf } from './cube-shelf/geometry';
+import { hood } from './hood/geometry';
 import { dressing } from './runs/geometry';
 import { kitchen } from './kitchen/geometry';
 import { chair, officeChair, ottoman, stool } from './seating/geometry';
@@ -55,4 +56,5 @@ export const PIECE_BUILDERS: Record<FurnitureKind, PieceBuilder> = {
   'office-chair': officeChair,
   'cube-shelf': cubeShelf,
   turntable,
+  hood,
 };

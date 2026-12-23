@@ -78,6 +78,7 @@ test('the new pieces and desk settings survive a share link, and an old desk sta
     createFurniture({ kind: 'office-chair' }),
     createFurniture({ kind: 'cube-shelf', params: { columns: 2, rows: 3, filling: 'records' } }),
     createFurniture({ kind: 'turntable' }),
+    createFurniture({ kind: 'hood' }),
   ];
   const levels = Object.fromEntries(project.levels.map(({ id }) => [id, []]));
   const packed = packShareDocument({
@@ -93,6 +94,7 @@ test('the new pieces and desk settings survive a share link, and an old desk sta
       ['office-chair', undefined],
       ['cube-shelf', { columns: 2, rows: 3, filling: 'records' }],
       ['turntable', undefined],
+      ['hood', undefined],
     ],
   );
 });

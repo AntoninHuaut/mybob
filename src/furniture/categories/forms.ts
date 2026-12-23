@@ -47,6 +47,7 @@ export const CATEGORY_FORMS: Record<FurnitureKind, readonly CategoryForm[]> = {
   'office-chair': [],
   'cube-shelf': [cubeShelfForm],
   turntable: [],
+  hood: [],
   custom: [],
 };
 
