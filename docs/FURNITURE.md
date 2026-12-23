@@ -10,7 +10,7 @@ The Placement précis pane has a multiple selection distinct from the edited pie
 
 The Grille and Murs proches checkboxes separately enable snapping while dragging. The grid step is entered in centimetres. Both are off at start and stay optional aids; they never allow crossing walls and never change furniture measurements.
 
-In the **Meubles** tab, add a piece by its category and its dimensions in centimetres. Custom pieces (`Meuble personnalisé`) accept dimensions down to 0.5 cm (5 mm) so thin panels, fronts or mats can sit flush without penetrating neighbours; typed presets keep the 5 cm minimum. Adding uses the entered dimensions and a parametric configuration. The old Photo and merchant-link tabs have been removed: they generated no geometry.
+In the **Meubles** tab, add a piece by its category and its dimensions in centimetres. Custom pieces (`Meuble personnalisé`) accept dimensions down to 0.5 cm (5 mm) so thin panels, fronts or mats can sit flush without penetrating neighbours; typed presets keep the 5 cm minimum, except the wall plate (0.5 cm). Adding uses the entered dimensions and a parametric configuration. The old Photo and merchant-link tabs have been removed: they generated no geometry.
 
 Select a piece in the scene or in the list of present objects. Move it by dragging, enter a rotation, or use the arrows (1 cm, Shift: 10 cm). R rotates by 15°, Delete removes, Ctrl Z undoes and Ctrl Shift Z redoes. A complete drag is a single history action. Locking protects the placement.
 

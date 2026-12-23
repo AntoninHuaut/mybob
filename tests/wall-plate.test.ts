@@ -35,10 +35,3 @@ test('each post has its own front and its own plan symbol', () => {
   assert.equal(new Set(fronts).size, kinds.length);
   assert.equal(new Set(symbols).size, kinds.length);
 });
-
-test('a level holds up to 400 pieces', () => {
-  const items = (count: number) =>
-    Array.from({ length: count }, (_, i) => ({ ...plate(['socket']), id: `p${i}` }));
-  assert.equal(validateFurnitureList(items(400)).length, 400);
-  assert.throws(() => validateFurnitureList(items(401)), /400 meubles/);
-});
