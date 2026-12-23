@@ -22,6 +22,8 @@ const paths: Record<string, string> = {
   plus: '<path d="M12 5v14M5 12h14"/>',
   import: '<path d="M12 16V3m-5 5 5-5 5 5M4 14v6h16v-6"/>',
   export: '<path d="M12 3v13m-5-5 5 5 5-5M4 14v6h16v-6"/>',
+  play: '<path d="M8 5v14l11-7Z" fill="currentColor"/>',
+  pause: '<path d="M8 5v14M16 5v14" stroke-width="3.5"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>',
   bulb: '<path d="M9 18h6m-5 3h4M8 14a6 6 0 1 1 8 0c-1.5 1.2-1 3-1 4H9c0-1 .5-2.8-1-4Z"/>',
   flue: '<path d="M9 21V8h6v13M8 8h8M10 5c0-1.5 2-1.5 2-3m2 3c0-1.5 2-1.5 2-3M4 21h16"/>',

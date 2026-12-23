@@ -70,6 +70,10 @@ import {
   syncDisplayControls,
 } from './viewChrome';
 
+/** The scene's sun bar, with its date and seasons unfolded. */
+const unfoldedSolarBar =
+  '.solar-timeline:not([hidden]) [data-solar-timeline-more][aria-expanded="true"]';
+
 /*
  * Wiring of the static controls of `ui/appTemplate.ts`: each listener is attached once, at
  * start-up. Furniture controls live in furnitureController.ts.
@@ -482,9 +486,8 @@ export function wireViewportControls() {
     } else if (passageToolActive()) {
       setPassageTool(false);
       syncDisplayControls();
-    } else if (document.querySelector<HTMLDetailsElement>('.solar-timeline[open]:not([hidden])')) {
-      document.querySelector<HTMLDetailsElement>('.solar-timeline[open]:not([hidden])')!.open =
-        false;
+    } else if (document.querySelector(unfoldedSolarBar)) {
+      document.querySelector<HTMLButtonElement>(unfoldedSolarBar)!.click();
     } else if (clearSelectedFurniture()) {
       return;
     } else if (el('.workspace').classList.contains('sidebar-open')) {
