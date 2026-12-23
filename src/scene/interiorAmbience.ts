@@ -52,6 +52,9 @@ export type BounceFaces = Record<BounceFace, Float32Array>;
 
 /** How strongly the generated environment lights the interior. */
 export const INTERIOR_ENVIRONMENT_INTENSITY = 0.84;
+/** What is left of it in the visit at night: an unlit room is dark, but its shapes still read. */
+export const NIGHT_ENVIRONMENT_SHARE = 0.18;
+export const NIGHT_HEMISPHERIC_INTENSITY = 0.02;
 
 /** The ceiling blocks the sun in visit, so the fixtures have to carry the room. */
 export const INTERIOR_FIXTURE_INTENSITY = 0.58;

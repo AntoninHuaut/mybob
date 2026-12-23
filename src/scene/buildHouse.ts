@@ -28,7 +28,9 @@ import {
   facingInside,
   floorElevationAt,
   pointInPolygon,
+  pointSegmentDistance,
   polygonInsidePolygon,
+  wallFloorSpan,
   wallJunctionSpan,
   wallLength,
   wallSections,
@@ -241,16 +243,6 @@ export function prism(
   return mesh;
 }
 
-function pointSegmentDistance(point: Point2, a: Point2, b: Point2) {
-  const dx = b[0] - a[0],
-    dz = b[1] - a[1];
-  const t = Math.max(
-    0,
-    Math.min(1, ((point[0] - a[0]) * dx + (point[1] - a[1]) * dz) / (dx * dx + dz * dz || 1)),
-  );
-  return Math.hypot(point[0] - a[0] - t * dx, point[1] - a[1] - t * dz);
-}
-
 interface DoorwayRecess {
   edge: number;
   t0: number;
@@ -386,28 +378,6 @@ export function fluePipeProfile(radius: number, height: number, ceiling: number)
   if (ceiling <= height) ring(ceiling - 0.012, ceiling, 0.06);
   points.push([radius, height]);
   return points.map(([x, y]) => new Vector3(x, y - height / 2, 0));
-}
-
-export function wallFloorSpan(wall: Wall, level: Level) {
-  const touching = level.rooms
-    .filter((room) =>
-      room.polygon.some((a, i) => {
-        const b = room.polygon[(i + 1) % room.polygon.length];
-        return (
-          Math.min(
-            pointSegmentDistance(a, wall.start, wall.end),
-            pointSegmentDistance(b, wall.start, wall.end),
-            pointSegmentDistance(wall.start, a, b),
-            pointSegmentDistance(wall.end, a, b),
-          ) <=
-          wall.thickness / 2 + 0.015
-        );
-      }),
-    )
-    .map((room) => room.floorOffset ?? 0);
-  return touching.length
-    ? { bottom: Math.min(...touching), openingBase: Math.max(...touching) }
-    : { bottom: 0, openingBase: 0 };
 }
 
 /** One draw for the small parts of a leaf: they share a material and ride the same hinge. */

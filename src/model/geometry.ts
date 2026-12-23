@@ -902,3 +902,36 @@ export function polygonOverlapArea(a: Point2[], b: Point2[]): number {
   }
   return total;
 }
+
+export function pointSegmentDistance(point: Point2, a: Point2, b: Point2) {
+  const dx = b[0] - a[0],
+    dz = b[1] - a[1];
+  const t = Math.max(
+    0,
+    Math.min(1, ((point[0] - a[0]) * dx + (point[1] - a[1]) * dz) / (dx * dx + dz * dz || 1)),
+  );
+  return Math.hypot(point[0] - a[0] - t * dx, point[1] - a[1] - t * dz);
+}
+
+/** Lowest and highest floors, above the level, of the rooms a wall touches. */
+export function wallFloorSpan(wall: Wall, level: Level) {
+  const touching = level.rooms
+    .filter((room) =>
+      room.polygon.some((a, i) => {
+        const b = room.polygon[(i + 1) % room.polygon.length];
+        return (
+          Math.min(
+            pointSegmentDistance(a, wall.start, wall.end),
+            pointSegmentDistance(b, wall.start, wall.end),
+            pointSegmentDistance(wall.start, a, b),
+            pointSegmentDistance(wall.end, a, b),
+          ) <=
+          wall.thickness / 2 + 0.015
+        );
+      }),
+    )
+    .map((room) => room.floorOffset ?? 0);
+  return touching.length
+    ? { bottom: Math.min(...touching), openingBase: Math.max(...touching) }
+    : { bottom: 0, openingBase: 0 };
+}

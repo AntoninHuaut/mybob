@@ -35,7 +35,7 @@ export function zoneAt({ origin, step, width, height, data }: RoomZones, [x, z]:
     : data[row * width + column];
 }
 
-/** Rooms that no wall separates share a zone; an open door still parts two of them. */
+/** Rooms that no wall separates share a zone; `lightPortals` finds the openings between two of them. */
 export function roomZones(level: Level): RoomZones {
   const rooms = level.rooms.slice(0, LAST_ZONE - FIRST_ROOM_ZONE + 1);
   const box = bounds([...level.outline, ...rooms.flatMap((room) => room.polygon)]);

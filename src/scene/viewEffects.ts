@@ -21,6 +21,7 @@ import {
   createOrbitOcclusion,
   createOrbitTaa,
   INTERIOR_ENVIRONMENT_INTENSITY,
+  NIGHT_ENVIRONMENT_SHARE,
 } from './interiorAmbience';
 import { BLOOM_TIER, OCCLUSION_TIER } from './adaptiveResolution';
 import { STANDARD_RENDER_PROFILE } from './architecturalMode';
@@ -190,7 +191,8 @@ export class ViewEffects {
     this.cancelExteriorRebuild();
     if (mode === 'walk') {
       if (this.environment && this.scene.environmentTexture === this.environment) {
-        const gain = altitudeDeg === undefined ? 1 : 0.6 + 0.4 * twilight(altitudeDeg);
+        const day = altitudeDeg === undefined ? 1 : twilight(altitudeDeg);
+        const gain = NIGHT_ENVIRONMENT_SHARE + (1 - NIGHT_ENVIRONMENT_SHARE) * day;
         this.scene.environmentIntensity = INTERIOR_ENVIRONMENT_INTENSITY * gain;
       }
       return;

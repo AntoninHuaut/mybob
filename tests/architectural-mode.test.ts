@@ -15,6 +15,7 @@ import {
   STANDARD_RENDER_PROFILE,
   WALK_RENDER_PROFILE,
 } from '../src/scene/architecturalMode';
+import { NIGHT_HEMISPHERIC_INTENSITY } from '../src/scene/interiorAmbience';
 import { SceneLighting } from '../src/scene/sceneLighting';
 import { ViewEffects } from '../src/scene/viewEffects';
 import { OCCLUSION_TIER } from '../src/scene/adaptiveResolution';
@@ -95,7 +96,7 @@ test('SceneLighting sharpens standard 3D lighting in architectural mode while pr
 
     lighting.apply('walk', level, nightSolar, true);
     assert.equal(sun.intensity, 0);
-    assert.equal(sky.intensity, 0.1);
+    assert.equal(sky.intensity, NIGHT_HEMISPHERIC_INTENSITY);
 
     lighting.apply('overview', level, undefined, false);
     assert.equal(sun.intensity, STANDARD_RENDER_PROFILE.sunIntensity);

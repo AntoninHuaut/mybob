@@ -115,7 +115,7 @@ test('walk effects release their environment on exit and preserve a later owner'
     assert.equal(scene.environmentTexture, environment);
     const daylight = scene.environmentIntensity;
     effects.updateEnvironment('walk', Vector3.Up(), -12);
-    assert.equal(scene.environmentIntensity, daylight * 0.6);
+    assert.ok(scene.environmentIntensity < daylight / 4, 'an unlit room is dark at night');
     effects.updateEnvironment('walk', Vector3.Down(), 35);
     assert.equal(scene.environmentIntensity, daylight);
     effects.updateEnvironment('walk', Vector3.Up(), -12);

@@ -95,7 +95,7 @@ function setup(params: WallPlateParams) {
     lightOn: true,
     switched: new Set(),
     wallLamps: [],
-    house: { roomLights },
+    house: { roomLights, doors: [] },
     requestRender() {},
   }) as HouseViewer;
   /** Looks `offset` metres to the right of the plate's centre. */
