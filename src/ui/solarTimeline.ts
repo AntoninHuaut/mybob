@@ -27,11 +27,11 @@ export class SolarTimeline {
     this.element.className = 'solar-timeline';
     setHidden(this.element, true);
     this.element.innerHTML = `<div id="solar-timeline-options" class="solar-timeline-options" data-solar-timeline-options hidden>
-        <div class="solar-timeline-row"><input type="date" class="input" min="0001-01-01" max="9999-12-30" aria-label="Date sur place" data-solar-timeline-date><button type="button" class="btn" data-variant="outline" data-size="sm" data-solar-season="summer">Été</button><button type="button" class="btn" data-variant="outline" data-size="sm" data-solar-season="winter">Hiver</button><button type="button" class="btn" data-variant="ghost" data-size="sm" data-solar-timeline-settings aria-label="Localisation et orientation du soleil" title="Localisation et orientation">${icon('sliders', 16)}</button></div>
-        <p data-solar-timeline-day class="m-0 text-[var(--muted-foreground)]"></p>
+        <div class="solar-timeline-row"><input type="date" class="solar-timeline-date" min="0001-01-01" max="9999-12-30" aria-label="Date sur place" data-solar-timeline-date><div class="solar-seasons" role="group" aria-label="Saison"><button type="button" data-solar-season="summer" aria-pressed="false">Été</button><button type="button" data-solar-season="winter" aria-pressed="false">Hiver</button></div><button type="button" class="solar-icon-button" data-solar-timeline-settings aria-label="Localisation et orientation du soleil" title="Localisation et orientation">${icon('sliders', 15)}</button></div>
+        <p class="solar-timeline-day" data-solar-timeline-day></p>
       </div>
       <p class="m-0 px-1 pt-1 empty:hidden text-[var(--warning)]" data-solar-timeline-status role="status"></p>
-      <div class="solar-timeline-row"><button type="button" class="btn" data-variant="ghost" data-size="sm" data-solar-timeline-play></button><input type="range" class="input" min="0" step="1" aria-label="Heure sur place" data-solar-timeline-slider><span data-solar-timeline-time class="font-semibold tabular-nums"></span><button type="button" class="btn" data-variant="ghost" data-size="sm" data-solar-timeline-more aria-controls="solar-timeline-options" aria-expanded="false" aria-label="Date et saison" title="Date et saison">${icon('chevron-up', 16)}</button></div>`;
+      <div class="solar-timeline-row"><button type="button" class="solar-icon-button" data-solar-timeline-play></button><input type="range" class="input" min="0" step="1" aria-label="Heure sur place" data-solar-timeline-slider><span data-solar-timeline-time class="font-semibold tabular-nums"></span><button type="button" class="solar-icon-button" data-solar-timeline-more aria-controls="solar-timeline-options" aria-expanded="false" aria-label="Date et saison" title="Date et saison">${icon('chevron-up', 15)}</button></div>`;
     this.showPlaying(false);
     host.append(this.element);
     this.control<HTMLInputElement>('[data-solar-timeline-slider]').addEventListener('input', () => {
@@ -63,8 +63,7 @@ export class SolarTimeline {
       if (season && this.settings) {
         this.stopAnimation();
         const year = solarLocalDate(this.instant, this.timeZone()).slice(0, 4);
-        const june = (season === 'summer') === this.settings.latitude >= 0;
-        this.changeDate(`${year}-${june ? '06-21' : '12-21'}`);
+        this.changeDate(`${year}-${this.seasonDay(season, this.settings)}`);
       }
     });
   }
@@ -116,10 +115,14 @@ export class SolarTimeline {
           ? 'Soleil sous l’horizon toute la journée'
           : `Lever ${day.sunrise ? `vers ${solarLocalTime(day.sunrise, zone)}` : 'absent ce jour'} · Coucher ${day.sunset ? `vers ${solarLocalTime(day.sunset, zone)}` : 'absent ce jour'}`;
     for (const season of ['summer', 'winter']) {
-      const june = (season === 'summer') === settings.latitude >= 0;
-      this.control<HTMLButtonElement>(`[data-solar-season=${season}]`).title =
-        `${june ? '21 juin' : '21 décembre'} · même heure locale, même caméra`;
+      const day = this.seasonDay(season, settings);
+      const button = this.control<HTMLButtonElement>(`[data-solar-season=${season}]`);
+      button.title = `${day === '06-21' ? '21 juin' : '21 décembre'} · même heure locale, même caméra`;
+      button.setAttribute('aria-pressed', String(date.endsWith(day)));
     }
+  }
+  private seasonDay(season: string, settings: SolarSettings): string {
+    return (season === 'summer') === settings.latitude >= 0 ? '06-21' : '12-21';
   }
   private startAnimation() {
     if (!this.day || !this.settings) return;
@@ -170,7 +173,7 @@ export class SolarTimeline {
     button.setAttribute('aria-pressed', String(playing));
     button.setAttribute('aria-label', playing ? 'Arrêter' : 'Animer la journée');
     button.title = playing ? 'Arrêter' : 'Dérouler la journée en 12 secondes';
-    button.innerHTML = icon(playing ? 'pause' : 'play', 16);
+    button.innerHTML = icon(playing ? 'pause' : 'play', 15);
   }
   private changeDate(date: string) {
     try {

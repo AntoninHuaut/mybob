@@ -535,10 +535,17 @@ test('season shortcuts preserve local clock time and use the configured hemisphe
     ctx.panel.load(project);
     const clickSeason = (season: string) =>
       host.querySelector<HTMLButtonElement>(`[data-solar-season=${season}]`)!.click();
+    const active = () =>
+      [...host.querySelectorAll('[data-solar-season][aria-pressed=true]')].map(
+        (button) => button.textContent,
+      );
+    assert.deepEqual(active(), []);
     clickSeason('winter');
     assert.equal(ctx.applications.at(-1)!.instant.toISOString(), '2026-12-21T11:30:00.000Z');
+    assert.deepEqual(active(), ['Hiver']);
     clickSeason('summer');
     assert.equal(ctx.applications.at(-1)!.instant.toISOString(), '2026-06-21T10:30:00.000Z');
+    assert.deepEqual(active(), ['Été']);
     ctx.panel.load({
       ...project,
       id: 'south-seasons',
@@ -549,6 +556,7 @@ test('season shortcuts preserve local clock time and use the configured hemisphe
       host.querySelector<HTMLInputElement>('[data-solar-timeline-date]')!.value,
       '2026-12-21',
     );
+    assert.deepEqual(active(), ['Été']);
     const original = ctx.panel.settings;
     ctx.panel.open();
     ctx.input('latitude', '0');
