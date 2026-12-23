@@ -7,7 +7,8 @@ Entry page for an agent discovering the repository. It restates neither the rule
 ## In three lines
 
 3D house walkthrough in the browser, no backend: Vite + TypeScript + Babylon.js 9, JSON
-projects (`schemaVersion: 1`), parametric furniture, all state in `localStorage`. The interface
+projects (`schemaVersion: 1`), parametric furniture, all state in the browser (`localStorage`,
+IndexedDB for traced pictures). The interface
 is French, everything else is English; the repository is public and only contains fictitious
 houses.
 

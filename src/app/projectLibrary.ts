@@ -394,6 +394,7 @@ function purgeProjectData(project: HouseProject) {
   }
   app.layoutSession.forgetProject(project.id);
   clearProjectHistories(project.id);
+  deleteProjectTracings(project.id).catch(() => {});
 }
 
 /**

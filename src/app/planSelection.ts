@@ -66,7 +66,7 @@ import { clearSelectedFurniture } from './furnitureController';
 import { flueTool, pickFlueAt } from './flueEditing';
 import { lightTool, pickLightAt } from './lightEditing';
 import { planTools } from './planTools';
-import { tracingKey } from './planTracing';
+import { forgetTracing, tracingKey } from './planTracing';
 import { droppedNote, roofKey } from './roofEditing';
 import { siteEditKey, siteEditOpen } from './siteEditing';
 import { app } from './state';
@@ -351,6 +351,7 @@ export function wirePlanSelection() {
       if (!project) return;
       const added = addLevelOnTop(project);
       const { project: next, roof, dropped } = roofAfterLevels(project, added.project);
+      forgetTracing(project.id, added.levelId);
       applyPlanEdit(project, next, added.levelId);
       planNotice(
         [
@@ -366,6 +367,7 @@ export function wirePlanSelection() {
       const project = editableProject();
       if (!project) return;
       const added = addLevelBelow(project);
+      forgetTracing(project.id, added.levelId);
       applyPlanEdit(project, added.project, added.levelId);
       planNotice('Sous-sol ajouté sous la maison.');
     },

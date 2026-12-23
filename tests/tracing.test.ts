@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { placeTracing, scaleTracing, tracingPoint } from '../src/model/tracing';
+import {
+  farEnoughToScale,
+  insideTracing,
+  placeTracing,
+  scaleTracing,
+  tracingPoint,
+} from '../src/model/tracing';
 import type { Point2 } from '../src/model/types';
 
 const near = (actual: Point2, expected: Point2) =>
@@ -42,8 +48,21 @@ test('a scan slightly askew is straightened, a slanted line only scales', () => 
   assert.equal(slanted.rotation, frame.rotation);
 });
 
-test('a scale from two points at the same place, or a zero length, is refused', () => {
+test('a click slightly off a straight line does not turn the picture', () => {
   const frame = placeTracing(2000, 1000, [5, 4], 10);
-  assert.throws(() => scaleTracing(frame, [1, 1], [1, 1], 4), /trop proches/);
+  const scaled = scaleTracing(frame, [1, 1], [3, 1.03], 4, 0.04);
+  assert.equal(scaled.rotation, 0);
+});
+
+test('a point of the plan is on the picture or beside it, turned as it is', () => {
+  const frame = { ...placeTracing(2000, 1000, [5, 4], 10), rotation: 0.05 };
+  assert.ok(insideTracing(frame, tracingPoint(frame, [1990, 10])));
+  assert.ok(!insideTracing(frame, tracingPoint(frame, [2010, 10])));
+});
+
+test('two points at the same place give no scale, nor does a zero length', () => {
+  const frame = placeTracing(2000, 1000, [5, 4], 10);
+  assert.ok(!farEnoughToScale(frame, [1, 1], [1.01, 1]));
+  assert.ok(farEnoughToScale(frame, [1, 1], [3, 1]));
   assert.throws(() => scaleTracing(frame, [1, 1], [3, 1], 0), /positive/);
 });
