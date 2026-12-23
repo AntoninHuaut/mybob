@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import test, { before } from 'node:test';
 import { deleteLevel } from '../../src/model/levelEdit';
-import { VariantSession, variantsStorageKey } from '../../src/furniture/variants';
+import {
+  validateFurnishing,
+  LayoutSession,
+  furnishingStorageKey,
+} from '../../src/furniture/layouts';
 import { bootApp } from './harness';
 
 let house: Awaited<ReturnType<typeof bootApp>>;
@@ -25,16 +29,16 @@ test('a stored arrangement still naming a deleted level opens without it', async
   assert.ok(pieces('deleted-level', GROUND).length);
   const kept = pieces('deleted-level', GROUND);
   // Written by a version that left the deleted level in the book.
-  const book = localStorage.getItem(variantsStorageKey('deleted-level'))!;
-  assert.ok(JSON.parse(book).variants[0].levels[UPPER].length);
-  const reloaded = new VariantSession();
+  const book = localStorage.getItem(furnishingStorageKey('deleted-level'))!;
+  assert.ok(JSON.parse(book).levels[UPPER].length);
+  const reloaded = new LayoutSession();
   reloaded.register('deleted-level', [GROUND]);
   assert.deepEqual(
     reloaded.load('deleted-level', GROUND).map((item) => item.id),
     kept,
   );
   assert.throws(
-    () => reloaded.prepareImport('deleted-level', [GROUND], JSON.parse(book)),
+    () => validateFurnishing(JSON.parse(book), [GROUND]),
     /niveau absent du projet/,
     'an import stays strict',
   );

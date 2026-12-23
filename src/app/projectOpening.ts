@@ -3,6 +3,10 @@ import { icon } from '../ui/icons';
 import { el } from './dom';
 import { app } from './state';
 
+let opened = Promise.resolve();
+/** Settles once the opening in progress has uncovered the page; another one is ignored until then. */
+export const openingFinished = () => opened;
+
 /** Leave the outgoing image in place until the replacement has drawn complete frames. */
 export async function openWithFeedback(change: () => void, message = 'Ouverture de la maison…') {
   if (el('#loading').classList.contains('loading-startup')) {
@@ -20,10 +24,13 @@ export async function openWithFeedback(change: () => void, message = 'Ouverture 
   veil.addEventListener('cancel', (event) => event.preventDefault());
   document.body.append(veil);
   veil.showModal();
+  let uncovered = () => {};
+  opened = new Promise((resolve) => (uncovered = resolve));
   let changed = false;
   const close = () => {
     veil.close();
     veil.remove();
+    uncovered();
     // The modal prevented setMode from returning keyboard control to the canvas.
     if (changed && app.viewer.mode !== 'walk') app.viewer.canvas.focus({ preventScroll: true });
   };

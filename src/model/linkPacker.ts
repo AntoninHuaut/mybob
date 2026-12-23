@@ -32,7 +32,8 @@ import type {
 import { FURNITURE_SURFACES, MAX_FURNITURE, MAX_FURNITURE_SECTIONS } from '../furniture/model';
 import type { FurnitureSurface } from '../furniture/model';
 import { CATEGORY_MODELS } from '../furniture/categories/models';
-import type { LayoutVariant, VariantBook } from '../furniture/variants';
+import type { Furnishing } from '../furniture/layouts';
+import { isHouseFile, MAX_SUBPROJECTS, type HouseDocument } from './subprojects';
 
 /**
  * Home-made pack of the share link. The pack only exists in the URL hash: in memory,
@@ -42,26 +43,18 @@ import type { LayoutVariant, VariantBook } from '../furniture/variants';
  */
 export class LinkPackError extends Error {}
 
-/** A complete export project: the project and all its variants. */
-export type ShareDocument = HouseProject & {
-  furnishing?: { version: 2; variants: VariantBook };
-};
-export interface UnpackedShare {
-  project: HouseProject;
-  variants: VariantBook;
-}
+/** A complete export plan: the project and its furniture. */
+export type ShareDocument = HouseProject & { furnishing?: Furnishing };
 
 /** A pack that is whole, but written by a version whose format this one does not read. */
 export class LinkVersionError extends LinkPackError {}
 
 /**
- * Wire version of the `#p3:` share link pack: goes up with every change of the bytes, which
+ * Wire version of the `#p4:` share link pack: goes up with every change of the bytes, which
  * `tests/share-link-format.test.ts` catches.
  */
-export const LINK_PACK_VERSION = 3;
-/** Version 2 covers several formats; its last one is version 3's. */
-const LAST_AMBIGUOUS_VERSION = 2;
-/** Exterior colours added after version 2, in the order they are written. */
+export const LINK_PACK_VERSION = 4;
+/** Optional exterior colours, in the order they are written. */
 const SITE_DETAIL_COLORS = ['gutterColor', 'surroundColor', 'shutterColor'] as const;
 
 const quarterTurns = (positions: readonly QuarterTurn['at'][]) =>
@@ -289,18 +282,16 @@ function packFurnitureItem(
 const surfaceCode = (surface?: FurnitureSurface) =>
   surface === undefined ? 0 : FURNITURE_SURFACES.indexOf(surface) + 1;
 
-function packVariant(packer: Packer, variant: LayoutVariant, levelIds: string[]): void {
-  packer.str(variant.id);
-  packer.str(variant.name);
+function packFurnishing(packer: Packer, furnishing: Furnishing, levelIds: string[]): void {
   for (const levelId of levelIds) {
-    const sections = variant.sections?.[levelId] ?? [];
+    const sections = furnishing.sections?.[levelId] ?? [];
     packer.u(sections.length);
     const sectionIndices = new Map<string, number>();
     sections.forEach((section, index) => {
       packer.str(section.name);
       sectionIndices.set(section.id, index + 1);
     });
-    const items = variant.levels[levelId] ?? [];
+    const items = furnishing.levels[levelId] ?? [];
     packer.u(items.length);
     const groups = new Map<string, number>();
     items.forEach((item, index) => {
@@ -346,21 +337,19 @@ function linkPlace(
   return undefined;
 }
 
-/** Every link of a wall plate's posts: variant, level, piece and post, then the target's place. */
+/** Every link of a wall plate's posts: level, piece and post, then the target's place. */
 function plateLinks({ levels, furnishing }: ShareDocument): number[][] {
   const links: number[][] = [];
-  (furnishing?.variants.variants ?? []).forEach((variant, v) =>
-    levels.forEach((level, l) =>
-      (variant.levels[level.id] ?? []).forEach((item, i, items) => {
-        if (item.kind !== 'wall-plate') return;
-        item.params.targets?.forEach((ids, p) => {
-          for (const id of ids) {
-            const place = linkPlace(level, items, item.params.posts[p], id);
-            if (place) links.push([v, l, i, p, ...place]);
-          }
-        });
-      }),
-    ),
+  levels.forEach((level, l) =>
+    (furnishing?.levels[level.id] ?? []).forEach((item, i, items) => {
+      if (item.kind !== 'wall-plate') return;
+      item.params.targets?.forEach((ids, p) => {
+        for (const id of ids) {
+          const place = linkPlace(level, items, item.params.posts[p], id);
+          if (place) links.push([l, i, p, ...place]);
+        }
+      });
+    }),
   );
   return links;
 }
@@ -369,11 +358,30 @@ function plateLinks({ levels, furnishing }: ShareDocument): number[][] {
  * Packs a complete export document. The binary description is deterministic: two identical
  * states always produce the same bytes, whatever the platform.
  */
-export function packShareDocument(document: ShareDocument): Uint8Array {
-  const project = document;
-  const furnishing = document.furnishing;
+export function packShareDocument(document: HouseDocument): Uint8Array {
   const packer = new Packer();
   packer.u(LINK_PACK_VERSION);
+  if (isHouseFile(document)) {
+    const active = document.subprojects.findIndex(({ id }) => id === document.activeId);
+    if (active < 0) throw new LinkPackError('Sous-projet affiché introuvable.');
+    packer.u(document.subprojects.length);
+    packer.str(document.id);
+    packer.str(document.name);
+    packer.u(active);
+    for (const subproject of document.subprojects) packProject(packer, subproject);
+  } else {
+    packer.u(0);
+    packProject(packer, document);
+  }
+  const body = packer.bytes();
+  const sealed = new Uint8Array(body.length + 4);
+  sealed.set(body);
+  new DataView(sealed.buffer).setUint32(body.length, crc32(body));
+  return sealed;
+}
+
+function packProject(packer: Packer, project: ShareDocument): void {
+  const { furnishing } = project;
   // Position (level, wall) of every wall: identifiers are renumbered on unpacking.
   const wallPositions = new Map<string, [number, number]>();
   project.levels.forEach((level, l) =>
@@ -385,7 +393,8 @@ export function packShareDocument(document: ShareDocument): Uint8Array {
     (SITE_DETAIL_COLORS.some((key) => project.site![key] !== undefined) ||
       !!project.site.boundaries?.some((line) => line.color !== undefined) ||
       !!project.site.roofs?.some((roof) => roof.vents?.length));
-  const links = plateLinks(document);
+  const flueColors = !!project.flues?.some((flue) => flue.stackColor !== undefined);
+  const links = plateLinks(project);
   packer.u(
     (project.site ? 1 : 0) |
       (project.solar ? 2 : 0) |
@@ -393,7 +402,8 @@ export function packShareDocument(document: ShareDocument): Uint8Array {
       (furnishing ? 8 : 0) |
       (project.finishes?.floorFinish === 'blond-parquet' ? 16 : 0) |
       (detailed ? 32 : 0) |
-      (links.length ? 64 : 0),
+      (flueColors ? 64 : 0) |
+      (links.length ? 128 : 0),
   );
   packer.str(project.id);
   packer.str(project.name);
@@ -609,34 +619,12 @@ export function packShareDocument(document: ShareDocument): Uint8Array {
     for (const note of site.notes) packer.str(note);
   }
   if (furnishing) {
-    const book = furnishing.variants;
-    if (
-      !book ||
-      typeof book !== 'object' ||
-      book.version !== 2 ||
-      !Array.isArray(book.variants) ||
-      !book.variants.length
-    )
-      throw new LinkPackError('Variantes d’aménagement invalides pour le pack.');
-    packer.u(book.variants.length);
-    for (const variant of book.variants) {
-      if (
-        !variant ||
-        typeof variant !== 'object' ||
-        typeof variant.id !== 'string' ||
-        typeof variant.name !== 'string' ||
-        !variant.levels ||
-        typeof variant.levels !== 'object'
-      )
-        throw new LinkPackError('Variante d’aménagement invalide pour le pack.');
-      packVariant(packer, variant, levelIds);
-    }
-    const activeIndex = book.variants.findIndex((variant) => variant.id === book.activeId);
-    if (activeIndex < 0) throw new LinkPackError('Variante active introuvable.');
-    packer.u(activeIndex);
+    if (furnishing.version !== 3 || !furnishing.levels)
+      throw new LinkPackError('Aménagement invalide pour le pack.');
+    packFurnishing(packer, furnishing, levelIds);
   }
-  packer.u(document.flues?.length ?? 0);
-  for (const flue of document.flues ?? []) {
+  packer.u(project.flues?.length ?? 0);
+  for (const flue of project.flues ?? []) {
     const levelIndex = levelIds.indexOf(flue.levelId);
     if (levelIndex < 0) throw new LinkPackError('Niveau de départ du conduit introuvable.');
     packer.u(levelIndex);
@@ -646,8 +634,7 @@ export function packShareDocument(document: ShareDocument): Uint8Array {
     packer.mm(flue.stack);
     packer.mm(flue.aboveRidge);
   }
-  if (detailed || links.length || document.flues?.some((flue) => flue.stackColor !== undefined))
-    for (const flue of document.flues ?? []) packer.optColor(flue.stackColor);
+  if (flueColors) for (const flue of project.flues ?? []) packer.optColor(flue.stackColor);
   if (detailed) {
     for (const key of SITE_DETAIL_COLORS) packer.optColor(project.site![key]);
     for (const line of project.site!.boundaries ?? []) packer.optColor(line.color);
@@ -663,11 +650,6 @@ export function packShareDocument(document: ShareDocument): Uint8Array {
     packer.u(links.length);
     for (const link of links) for (const index of link) packer.u(index);
   }
-  const body = packer.bytes();
-  const sealed = new Uint8Array(body.length + 4);
-  sealed.set(body);
-  new DataView(sealed.buffer).setUint32(body.length, crc32(body));
-  return sealed;
 }
 
 /* ---------------------------------------------------------------------------------------------- */
@@ -765,9 +747,6 @@ class Unpacker {
     if (count > max) throw new LinkPackError('Lien illisible.');
     return count;
   }
-  hasMore(): boolean {
-    return this.offset < this.data.length;
-  }
   end(): void {
     if (this.offset !== this.data.length) throw new LinkPackError('Lien illisible.');
   }
@@ -777,18 +756,23 @@ const textEncoder = new TextEncoder();
 const textDecoder = new TextDecoder();
 
 /** Unpacks packed bytes into a complete export document, ready for the import validation pipeline. */
-export function unpackShareDocument(data: Uint8Array): ShareDocument {
-  const version = packVersion(data);
-  if (version !== LINK_PACK_VERSION && version !== LAST_AMBIGUOUS_VERSION)
+export function unpackShareDocument(data: Uint8Array): HouseDocument {
+  if (packVersion(data) !== LINK_PACK_VERSION)
     throw new LinkVersionError('Version du pack inconnue.');
-  try {
-    return readPack(data);
-  } catch (error) {
-    // The checksum holds: an unreadable pack was written in another format.
-    if (version === LAST_AMBIGUOUS_VERSION && error instanceof LinkPackError)
-      throw new LinkVersionError(error.message);
-    throw error;
-  }
+  const reader = new Unpacker(data.subarray(0, data.length - 4));
+  reader.u();
+  const count = reader.count(MAX_SUBPROJECTS);
+  let document: HouseDocument;
+  if (count) {
+    const id = reader.str();
+    const name = reader.str();
+    const active = reader.u();
+    const subprojects = Array.from({ length: count }, () => readProject(reader));
+    if (!subprojects[active]) throw new LinkPackError('Sous-projet affiché introuvable.');
+    document = { schemaVersion: 1, id, name, activeId: subprojects[active].id, subprojects };
+  } else document = readProject(reader);
+  reader.end();
+  return document;
 }
 
 /** The version of a pack, once its checksum shows it arrived whole. */
@@ -800,9 +784,7 @@ export function packVersion(data: Uint8Array): number {
   return new Unpacker(body).u();
 }
 
-function readPack(data: Uint8Array): ShareDocument {
-  const reader = new Unpacker(data.subarray(0, data.length - 4));
-  reader.u();
+function readProject(reader: Unpacker): ShareDocument {
   const flags = reader.u();
   const project: ShareDocument = {
     schemaVersion: 1,
@@ -1134,77 +1116,63 @@ function readPack(data: Uint8Array): ShareDocument {
     project.site = site;
   }
   if (flags & 8) {
-    const variants: LayoutVariant[] = [];
-    const variantCount = reader.count(10);
-    for (let v = 0; v < variantCount; v++) {
-      const variant: LayoutVariant = {
-        id: reader.str(),
-        name: reader.str(),
-        levels: {},
-      };
-      for (const levelId of levelIds) {
-        const sectionCount = reader.count(MAX_FURNITURE_SECTIONS);
-        const sections: FurnitureSection[] = [];
-        for (let s = 0; s < sectionCount; s++)
-          sections.push({ id: `section-${s}`, name: reader.str() });
-        if (sections.length) (variant.sections ??= {})[levelId] = sections;
-        variant.levels[levelId] = [];
-        const itemCount = reader.count(MAX_FURNITURE);
-        for (let it = 0; it < itemCount; it++) {
-          const item = {
-            // The link's identifier is its position in the list: renumbered on unpacking.
-            id: `meuble-${it}`,
-            name: reader.str(),
-            kind: enumValue(FURNITURE_KIND_ORDER, reader.u()),
-            width: reader.mm(),
-            depth: reader.mm(),
-            height: reader.mm(),
-            elevation: reader.optMM(),
-            position: [0, 0],
-            rotation: 0,
-            locked: false,
-            color: '#000000',
-          } as FurnitureItem;
-          item.params = CATEGORY_MODELS[item.kind].codec?.unpack(reader);
-          item.position = reader.point();
-          item.rotation = reader.angle();
-          item.locked = reader.b();
-          item.color = `#${reader.u().toString(16).padStart(6, '0')}`;
-          const groupFirstIndex = reader.u();
-          if (groupFirstIndex > 0) item.groupId = `groupe-${groupFirstIndex - 1}`;
-          const sectionIndex = reader.u();
-          if (sectionIndex > 0) {
-            const section = sections[sectionIndex - 1];
-            if (!section) throw new LinkPackError('Section de meuble introuvable.');
-            item.sectionId = section.id;
-          }
-          if (reader.u() === 1) {
-            item.clearances = {
-              front: reader.mm(),
-              back: reader.mm(),
-              left: reader.mm(),
-              right: reader.mm(),
-            };
-          }
-          if (reader.u() === 1) {
-            item.opening = {
-              kind: enumValue(['hinged', 'drawer'], reader.u()),
-              reach: reader.mm(),
-            };
-          }
-          const surface = reader.u();
-          if (surface > 0) item.surface = enumValue(FURNITURE_SURFACES, surface - 1);
-          variant.levels[levelId].push(item);
+    const furnishing: Furnishing = { version: 3, levels: {} };
+    for (const levelId of levelIds) {
+      const sectionCount = reader.count(MAX_FURNITURE_SECTIONS);
+      const sections: FurnitureSection[] = [];
+      for (let s = 0; s < sectionCount; s++)
+        sections.push({ id: `section-${s}`, name: reader.str() });
+      if (sections.length) (furnishing.sections ??= {})[levelId] = sections;
+      furnishing.levels[levelId] = [];
+      const itemCount = reader.count(MAX_FURNITURE);
+      for (let it = 0; it < itemCount; it++) {
+        const item = {
+          // The link's identifier is its position in the list: renumbered on unpacking.
+          id: `meuble-${it}`,
+          name: reader.str(),
+          kind: enumValue(FURNITURE_KIND_ORDER, reader.u()),
+          width: reader.mm(),
+          depth: reader.mm(),
+          height: reader.mm(),
+          elevation: reader.optMM(),
+          position: [0, 0],
+          rotation: 0,
+          locked: false,
+          color: '#000000',
+        } as FurnitureItem;
+        item.params = CATEGORY_MODELS[item.kind].codec?.unpack(reader);
+        item.position = reader.point();
+        item.rotation = reader.angle();
+        item.locked = reader.b();
+        item.color = `#${reader.u().toString(16).padStart(6, '0')}`;
+        const groupFirstIndex = reader.u();
+        if (groupFirstIndex > 0) item.groupId = `groupe-${groupFirstIndex - 1}`;
+        const sectionIndex = reader.u();
+        if (sectionIndex > 0) {
+          const section = sections[sectionIndex - 1];
+          if (!section) throw new LinkPackError('Section de meuble introuvable.');
+          item.sectionId = section.id;
         }
+        if (reader.u() === 1) {
+          item.clearances = {
+            front: reader.mm(),
+            back: reader.mm(),
+            left: reader.mm(),
+            right: reader.mm(),
+          };
+        }
+        if (reader.u() === 1) {
+          item.opening = {
+            kind: enumValue(['hinged', 'drawer'], reader.u()),
+            reach: reader.mm(),
+          };
+        }
+        const surface = reader.u();
+        if (surface > 0) item.surface = enumValue(FURNITURE_SURFACES, surface - 1);
+        furnishing.levels[levelId].push(item);
       }
-      variants.push(variant);
     }
-    const activeIndex = reader.u();
-    if (!variants[activeIndex]) throw new LinkPackError('Variante active introuvable.');
-    project.furnishing = {
-      version: 2,
-      variants: { version: 2, activeId: variants[activeIndex].id, variants },
-    };
+    project.furnishing = furnishing;
   }
   const flueCount = reader.count(20);
   if (flueCount) {
@@ -1221,7 +1189,7 @@ function readPack(data: Uint8Array): ShareDocument {
         aboveRidge: reader.mm(),
       };
     });
-    if (reader.hasMore()) {
+    if (flags & 64) {
       for (const flue of project.flues) {
         const stackColor = reader.optColor();
         if (stackColor !== undefined) flue.stackColor = stackColor;
@@ -1248,12 +1216,11 @@ function readPack(data: Uint8Array): ShareDocument {
       }
     }
   }
-  if (flags & 64) {
+  if (flags & 128) {
     const count = reader.count(100_000);
     for (let i = 0; i < count; i++) {
-      const variant = project.furnishing?.variants.variants[reader.u()];
       const level = project.levels[reader.u()];
-      const item = level && variant?.levels[level.id][reader.u()];
+      const item = level && project.furnishing?.levels[level.id][reader.u()];
       const post = reader.u();
       const target = reader.oneOf(LINK_TARGETS);
       const place = reader.u();
@@ -1261,14 +1228,13 @@ function readPack(data: Uint8Array): ShareDocument {
         target === 'light'
           ? level?.lights[place]?.id
           : target === 'furniture'
-            ? level && variant?.levels[level.id][place]?.id
+            ? level && project.furnishing?.levels[level.id][place]?.id
             : level?.walls[place]?.openings?.[reader.u()]?.id;
       if (item?.kind !== 'wall-plate' || post >= item.params.posts.length || !id)
         throw new LinkPackError('Liaison de plaque illisible.');
       (item.params.targets ??= item.params.posts.map(() => []))[post].push(id);
     }
   }
-  reader.end();
   return project;
 }
 

@@ -1,6 +1,6 @@
 # First-class furniture section entities per variant and level
 
-Status: accepted
+Status: accepted. Variants are gone since [ADR-0007](0007-subprojects-replace-variants.md): sections are now per level of a sub-project.
 
 Furniture sections organize a long furniture list into collapsible groups without affecting 3D geometry, collision checks, or linked sets. We chose to store sections as an ordered list of `{ id, name }` entities per `(variant, level)` referenced by optional `sectionId` on each furniture piece, rather than storing `section?: string` tags directly on furniture items.
 

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { unpackPlan } from './planLinks';
 import test from 'node:test';
 import { Window } from 'happy-dom';
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
@@ -20,7 +21,7 @@ import { buildWallCutaway } from '../src/scene/wallCutaway';
 import { pointInPolygon } from '../src/model/geometry';
 import { PAINT_PALETTE, parsePaintOverrides, wallSideSpans, withPaint } from '../src/model/paint';
 import { validateProject } from '../src/model/validate';
-import { packShareDocument, unpackShareDocument } from '../src/model/linkPacker';
+import { packShareDocument } from '../src/model/linkPacker';
 import type { HouseProject, Level, Wall } from '../src/model/types';
 import { roomPaintHtml, syncRoomPaint } from '../src/ui/roomPanels';
 
@@ -384,7 +385,7 @@ test('a single wall face overrides the room and survives wall renumbering in a l
       .map((mesh) => mesh.parent?.name),
     ['wall:cloison'],
   );
-  const roundTrip = unpackShareDocument(packShareDocument(doc)).levels[0];
+  const roundTrip = unpackPlan(packShareDocument(doc)).levels[0];
   assert.deepEqual(roundTrip.rooms[0].wallFaces, [
     { wallId: roundTrip.walls[4].id, side: 1, color: '#123456' },
   ]);
@@ -420,7 +421,7 @@ test('wall paint is validated, and travels in the share link', () => {
   const wrong = structuredClone(project);
   (wrong.levels[0].rooms[1] as { wallColor?: unknown }).wallColor = 'rouge';
   assert.throws(() => validateProject(wrong), /peinture des murs/i);
-  const unpacked = unpackShareDocument(packShareDocument(painted));
+  const unpacked = unpackPlan(packShareDocument(painted));
   assert.equal(unpacked.levels[0].rooms[1].wallColor, '#c9876b');
   assert.equal(unpacked.levels[0].rooms[0].wallColor, undefined);
 });

@@ -197,26 +197,16 @@ export function endDrag(): Pick<Preview, 'apply' | 'error'> | undefined {
 
 const none = () => ({ names: [], outlines: [] });
 
-/** Furniture of every arrangement that a moved wall now crosses: listed, never moved. */
+/** Furniture that a moved wall now crosses: listed, never moved. */
 function blockedFurniture(next: Level): Preview['furniture'] {
-  const project = app.current;
   const level = app.viewer.level;
   const changed = next.walls.filter((w) => !level.walls.includes(w));
   if (!changed.length) return none();
   const probe = { ...next, walls: changed };
-  const book = app.layoutSession.book(project.id);
-  const names: string[] = [];
-  const outlines: Point2[][] = [];
-  for (const variant of book.variants) {
-    const items =
-      variant.id === book.activeId ? committedFurniture() : (variant.levels[level.id] ?? []);
-    for (const item of items) {
-      if (!getBuildingPlacementIssues(item, probe).some((issue) => issue.code === 'wall')) continue;
-      names.push(book.variants.length > 1 ? `${variant.name} · ${item.name}` : item.name);
-      if (variant.id === book.activeId) outlines.push(footprint(item));
-    }
-  }
-  return { names, outlines };
+  const blocked = committedFurniture().filter((item) =>
+    getBuildingPlacementIssues(item, probe).some((issue) => issue.code === 'wall'),
+  );
+  return { names: blocked.map((item) => item.name), outlines: blocked.map(footprint) };
 }
 
 function dragSvg() {

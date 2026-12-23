@@ -5,18 +5,18 @@ import {
   packVersion,
   packShareDocument,
   unpackShareDocument,
-  type ShareDocument,
 } from './linkPacker';
+import type { HouseDocument } from './subprojects';
 
 /**
- * Share link: `#p3:<base64url(deflate-raw(semantic pack))>`. The prefix isolates the
+ * Share link: `#p4:<base64url(deflate-raw(semantic pack))>`. The prefix isolates the
  * format for a future migration without reading ambiguity. The fragment is never
  * sent to the hosting server.
  */
-export const LINK_PREFIX = 'p3';
+export const LINK_PREFIX = 'p4';
 const LINK_MARKER = `#${LINK_PREFIX}:`;
 // Earlier wire formats are rejected, never read (ADR-0001).
-const LEGACY_LINK_MARKERS = ['#p1:', '#p2:'];
+const LEGACY_LINK_MARKERS = ['#p1:', '#p2:', '#p3:'];
 export const LEGACY_SHARE_LINK_MESSAGE =
   'Ce lien de partage provient d’une ancienne version et ne peut plus être ouvert.';
 export const NEWER_SHARE_LINK_MESSAGE =
@@ -29,7 +29,7 @@ const BASE64URL = /^[A-Za-z0-9_-]+$/;
 export class ShareLinkError extends Error {}
 
 export interface DecodedShareLink {
-  document: ShareDocument;
+  document: HouseDocument;
   /** Canonical packed representation, uncompressed: basis of the silent comparison. */
   packed: Uint8Array;
 }
@@ -38,7 +38,7 @@ export const isShareLink = (hash: string) => hash.startsWith(LINK_MARKER);
 export const isLegacyShareLink = (hash: string) =>
   LEGACY_LINK_MARKERS.some((marker) => hash.startsWith(marker));
 
-export async function encodeShareLinkHash(document: ShareDocument): Promise<string> {
+export async function encodeShareLinkHash(document: HouseDocument): Promise<string> {
   return LINK_MARKER + toBase64Url(await deflate(packShareDocument(document)));
 }
 

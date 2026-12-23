@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { unpackPlan } from './planLinks';
 import test from 'node:test';
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Scene } from '@babylonjs/core/scene';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
-import { packShareDocument, unpackShareDocument } from '../src/model/linkPacker';
+import { packShareDocument } from '../src/model/linkPacker';
 import { validateProject } from '../src/model/validate';
 import { createMaterials } from '../src/scene/materials';
 import { planksGrid } from '../src/scene/surfaceMaps';
@@ -17,7 +18,7 @@ test('import and sharing preserve the blond parquet finish', async () => {
   project.finishes = { ...project.finishes, floorFinish: 'blond-parquet' };
   const imported = validateProject(project);
   assert.equal(imported.finishes?.floorFinish, 'blond-parquet');
-  assert.deepEqual(unpackShareDocument(packShareDocument(imported)).finishes, imported.finishes);
+  assert.deepEqual(unpackPlan(packShareDocument(imported)).finishes, imported.finishes);
   project.finishes.floorFinish = 'unknown';
   assert.throws(() => validateProject(project), /Finition de sol/);
 });
@@ -64,7 +65,7 @@ test('import and sharing preserve a room floor finish, and refuse a malformed on
   project.levels[0].rooms[0].floorFinish = oakPlanks;
   const imported = validateProject(project);
   assert.deepEqual(imported.levels[0].rooms[0].floorFinish, oakPlanks);
-  const shared = unpackShareDocument(packShareDocument(imported));
+  const shared = unpackPlan(packShareDocument(imported));
   assert.deepEqual(shared.levels[0].rooms[0].floorFinish, oakPlanks);
   assert.equal(shared.levels[0].rooms[1]?.floorFinish, undefined);
   for (const bad of [
@@ -192,7 +193,7 @@ test('import and sharing keep a tiled finish’s mineral surface and grout colou
   project.levels[0].rooms[0].floorFinish = mineral;
   const imported = validateProject(project);
   assert.deepEqual(imported.levels[0].rooms[0].floorFinish, mineral);
-  const shared = unpackShareDocument(packShareDocument(imported));
+  const shared = unpackPlan(packShareDocument(imported));
   assert.deepEqual(shared.levels[0].rooms[0].floorFinish, mineral);
   for (const bad of [
     { ...mineral, surface: 'polished' },

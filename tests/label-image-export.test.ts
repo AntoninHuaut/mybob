@@ -120,7 +120,7 @@ test('PNG sizing bounds memory and keeps scene aspect ratio; filenames remain po
     imageExportFilename({
       projectName: 'Séjour / été',
       levelName: 'RDC',
-      variantName: 'A: canapé',
+      subprojectName: 'A: canapé',
     }),
     'Sejour-ete-RDC-A-canape.png',
   );

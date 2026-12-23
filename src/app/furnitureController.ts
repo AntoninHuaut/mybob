@@ -7,7 +7,7 @@ import { furnitureFinishes } from '../scene/materials';
 import type { FurnitureViewState } from '../furniture/viewState';
 import { FurniturePanel } from '../furniture/panel';
 import { furniturePicture } from '../furniture/thumbnail';
-import { STALE_MESSAGE } from '../furniture/variants';
+import { STALE_MESSAGE } from '../furniture/layouts';
 import {
   FurnitureSession,
   FurnitureSessions,
@@ -15,8 +15,7 @@ import {
   sessionKey,
   type Result,
 } from '../furniture/session';
-import { variantLayoutStore } from './layoutStore';
-import { VariantsPanel } from '../ui/variantsPanel';
+import { localLayoutStore } from './layoutStore';
 import { ArrangementPanel } from '../ui/arrangementPanel';
 import { FurnitureClipboard } from '../furniture/clipboard';
 import { chairsAroundTable } from '../furniture/categories/tables/chairs';
@@ -43,7 +42,7 @@ import {
 } from './furniturePlacing';
 import { setDisabled, setHidden, setText, setTitle } from '../ui/domWrites';
 import { app, READ_ONLY_TOAST } from './state';
-import { setMode, setSidebar, syncDisplayControls } from './viewChrome';
+import { setMode, setSidebar } from './viewChrome';
 import { loadLevel } from './projectView';
 import { scheduleLinkHashUpdate } from './shareLinkSync';
 import { forgetPlanHistory } from './planHistory';
@@ -63,7 +62,6 @@ let session = new FurnitureSession(new FurnitureHistory(), new MemoryLayoutStore
 );
 const sessions = new FurnitureSessions();
 const furnitureClipboard = new FurnitureClipboard();
-let variantsPanel: VariantsPanel | undefined;
 let arrangementPanel: ArrangementPanel | undefined;
 let arrangedIds: string[] = [];
 let snapSettings = { ...defaultSnapSettings };
@@ -148,8 +146,7 @@ function syncFurnitureTabCount(count: number) {
   }
 }
 
-const currentSessionKey = () =>
-  sessionKey(app.current.id, app.layoutSession.active(app.current.id).id, app.viewer.level.id);
+const currentSessionKey = () => sessionKey(app.current.id, app.viewer.level.id);
 
 function syncFurniture() {
   if (stepping) recordStep(currentSessionKey(), stepping);
@@ -452,10 +449,10 @@ export function unmountFurniture() {
   furnitureLayer = undefined;
 }
 
-/** Loads the active variant of the displayed level into a new scene layer and the panels. */
 /** How long the last `mountFurniture` spent building the pieces, for the start-up report. */
 export let furnitureBuildMs = 0;
 
+/** Loads the furniture of the displayed level into a new scene layer and the panels. */
 export function mountFurniture() {
   const { current, viewer, layoutSession } = app;
   let items: FurnitureItem[] = [];
@@ -471,7 +468,7 @@ export function mountFurniture() {
   session = sessions.open(
     restoreError ? undefined : currentSessionKey(),
     { items, sections },
-    variantLayoutStore(current.id, viewer.level.id),
+    localLayoutStore(current.id, viewer.level.id),
     furnitureLevel,
   );
   session.onChange(syncFurniture);
@@ -522,17 +519,6 @@ export function mountFurniture() {
     },
   });
   arrangementPanel.render();
-  variantsPanel ??= new VariantsPanel(el('#variants-panel'), {
-    getBook: () => app.layoutSession.book(app.current.id),
-    getLevel: () => app.viewer.level,
-    onSelect: (id) => changeVariant(() => app.layoutSession.select(app.current.id, id), true),
-    onDuplicate: (name) =>
-      changeVariant(() => app.layoutSession.duplicate(app.current.id, name), true),
-    onRename: (name) => changeVariant(() => app.layoutSession.rename(app.current.id, name), false),
-    onDelete: () => changeVariant(() => app.layoutSession.deleteActive(app.current.id), true),
-    onError: toast,
-  });
-  variantsPanel.render();
   syncFurnitureTabCount(items.length);
   if (restoreError)
     setLayoutStatus('Aménagement non restauré · importez une sauvegarde', true, 'Non restauré');
@@ -603,30 +589,6 @@ function createFurniturePanel() {
     onToast: toast,
     onDialogState: pauseForDialog,
   });
-}
-
-function changeVariant(action: () => void, remount: boolean) {
-  if (app.readOnlyLink) {
-    toast(READ_ONLY_TOAST);
-    return;
-  }
-  const before = JSON.stringify(app.layoutSession.book(app.current.id));
-  try {
-    action();
-  } catch (error) {
-    toast(userMessage(error, 'Variante indisponible.'));
-  }
-  const changed = JSON.stringify(app.layoutSession.book(app.current.id)) !== before;
-  if (changed) {
-    variantsPanel?.finishEditing();
-    if (remount) {
-      unmountFurniture();
-      mountFurniture();
-      syncDisplayControls();
-    }
-    scheduleLinkHashUpdate();
-  }
-  refreshLayoutStatus();
 }
 
 export function clearProjectHistories(projectId: string) {

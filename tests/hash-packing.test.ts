@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { paramsFor } from '../src/furniture/model';
 import { readFileSync } from 'node:fs';
+import { decodePlanLink, unpackPlan } from './planLinks';
 import test from 'node:test';
 import {
   createFurniture,
@@ -8,11 +9,7 @@ import {
   validateFurnitureList,
   type FurnitureItem,
 } from '../src/furniture/model';
-import {
-  validateVariantBook,
-  type LayoutVariant,
-  type VariantBook,
-} from '../src/furniture/variants';
+import { validateFurnishing, type Furnishing } from '../src/furniture/layouts';
 import { validateProject } from '../src/model/validate';
 import { placeFlue } from '../src/model/flue';
 import { addWallChain, emptyHouse } from '../src/model/wallDraft';
@@ -47,7 +44,7 @@ const readPlan = (path: string): HouseProject =>
   validateProject(JSON.parse(readFileSync(path, 'utf8')));
 
 /** Varied furniture family: L sofa, cornered wardrobe, shower panel, television, link. */
-function planFurnishing(project: HouseProject): VariantBook {
+function planFurnishing(project: HouseProject): Furnishing {
   const levelIds = project.levels.map((level) => level.id);
   const sections = [
     { id: 'sec-salon', name: 'Salon' },
@@ -71,42 +68,22 @@ function planFurnishing(project: HouseProject): VariantBook {
     position: [item.position[0] + 0.31, item.position[1] + 0.17 + index * 0.01],
     rotation: item.rotation + Math.PI / 12,
   }));
-  const variant = (list: FurnitureItem[]): LayoutVariant => ({
-    id: 'initial',
-    name: 'Aménagement initial',
-    levels: Object.fromEntries(
-      levelIds.map((id, index): [string, FurnitureItem[]] => [id, index % 2 === 0 ? list : []]),
-    ),
-    sections: Object.fromEntries(
-      levelIds.filter((_, index) => index % 2 === 0).map((id) => [id, structuredClone(sections)]),
-    ),
-  });
-  const option: LayoutVariant = {
-    id: 'option',
-    name: 'Option décalée',
-    levels: Object.fromEntries(
-      levelIds.map((id, index): [string, FurnitureItem[]] => [
-        id,
-        index % 2 === 1 ? shifted : shifted.slice(0, 3),
-      ]),
-    ),
-    sections: Object.fromEntries(levelIds.map((id) => [id, structuredClone(sections)])),
-  };
-  return validateVariantBook(
-    { version: 1, activeId: 'initial', variants: [variant(items), option] },
+  return validateFurnishing(
+    {
+      version: 3,
+      levels: Object.fromEntries(
+        levelIds.map((id, index) => [id, index % 2 === 0 ? items : shifted]),
+      ),
+      sections: Object.fromEntries(levelIds.map((id) => [id, structuredClone(sections)])),
+    },
     levelIds,
   );
 }
 
-function shareDocument(project: HouseProject, book: VariantBook): ShareDocument {
-  return {
-    ...project,
-    furnishing: {
-      version: 2,
-      variants: book,
-    },
-  };
-}
+const shareDocument = (project: HouseProject, furnishing: Furnishing): ShareDocument => ({
+  ...project,
+  furnishing,
+});
 
 /** Applies to the original document the identifier renumbering performed by the pack. */
 function renumberLikePack(doc: ShareDocument): ShareDocument {
@@ -170,32 +147,30 @@ function renumberLikePack(doc: ShareDocument): ShareDocument {
           item.sectionId = sectionIdMap.get(item.sectionId) ?? item.sectionId;
       });
     };
-    const book = clone.furnishing.variants;
-    book.variants.forEach((variant) => {
-      const nextSections: NonNullable<LayoutVariant['sections']> = {};
-      const perLevelMap = new Map<string, Map<string, string>>();
-      for (const [oldLevelId, list] of Object.entries(variant.sections ?? {})) {
-        const mappedLevelId = levelIdMap.get(oldLevelId) ?? oldLevelId;
-        const map = new Map<string, string>();
-        perLevelMap.set(mappedLevelId, map);
-        if (list.length) {
-          nextSections[mappedLevelId] = list.map((section, s) => {
-            const nextId = `section-${s}`;
-            map.set(section.id, nextId);
-            return { ...section, id: nextId };
-          });
-        }
+    const { furnishing } = clone;
+    const nextSections: NonNullable<Furnishing['sections']> = {};
+    const perLevelMap = new Map<string, Map<string, string>>();
+    for (const [oldLevelId, list] of Object.entries(furnishing.sections ?? {})) {
+      const mappedLevelId = levelIdMap.get(oldLevelId) ?? oldLevelId;
+      const map = new Map<string, string>();
+      perLevelMap.set(mappedLevelId, map);
+      if (list.length) {
+        nextSections[mappedLevelId] = list.map((section, s) => {
+          const nextId = `section-${s}`;
+          map.set(section.id, nextId);
+          return { ...section, id: nextId };
+        });
       }
-      if (Object.keys(nextSections).length) variant.sections = nextSections;
-      else delete variant.sections;
-      variant.levels = Object.fromEntries(
-        Object.entries(variant.levels).map(([id, items]) => {
-          const mappedLevelId = levelIdMap.get(id) ?? id;
-          rename(items, perLevelMap.get(mappedLevelId) ?? new Map());
-          return [mappedLevelId, items];
-        }),
-      );
-    });
+    }
+    if (Object.keys(nextSections).length) furnishing.sections = nextSections;
+    else delete furnishing.sections;
+    furnishing.levels = Object.fromEntries(
+      Object.entries(furnishing.levels).map(([id, items]) => {
+        const mappedLevelId = levelIdMap.get(id) ?? id;
+        rename(items, perLevelMap.get(mappedLevelId) ?? new Map());
+        return [mappedLevelId, items];
+      }),
+    );
   }
   return clone;
 }
@@ -253,15 +228,12 @@ test('pack / unpack round trip on both plans: identical project, up to quantisat
     const project = readPlan(plan);
     const doc = shareDocument(project, planFurnishing(project));
     const hash = await encodeShareLinkHash(doc);
-    assert.ok(hash.startsWith('#p3:'));
-    const decoded = await decodeShareLinkHash(hash);
-    assert.equal('levels' in decoded.document.furnishing!, false);
+    assert.ok(hash.startsWith('#p4:'));
+    const decoded = await decodePlanLink(hash);
     // The import pipeline applies to the unpacked document, never short-circuited.
     const validated = validateProject(decoded.document);
     const levelIds = validated.levels.map((level) => level.id);
-    const outputBook = validateVariantBook(decoded.document.furnishing?.variants, levelIds);
-    for (const variant of outputBook.variants)
-      for (const id of levelIds) validateFurnitureList(variant.levels[id]);
+    validateFurnishing(decoded.document.furnishing, levelIds);
     // The link is a projection: generated identifiers become positional.
     expectDeepEqual(decoded.document, renumberLikePack(doc), plan);
     // The same state, repacked, gives back exactly the same canonical bytes.
@@ -290,7 +262,7 @@ test('a surface vertex lying on the plot edge survives the link', async () => {
   ];
   validateProject(project);
   const hash = await encodeShareLinkHash(shareDocument(project, planFurnishing(project)));
-  const decoded = await decodeShareLinkHash(hash);
+  const decoded = await decodePlanLink(hash);
   const unpacked = decoded.document.site!.surfaces![0].polygon[0];
   assert.ok(unpacked[1] > onEdge[1], 'la quantification doit pousser le sommet vers l’extérieur');
   assert.ok(unpacked[1] - onEdge[1] < 0.001, 'l’écart doit rester sous le millimètre');
@@ -314,15 +286,19 @@ test('unknown prefix, legacy #p1:, truncated hash or invalid base64url: readable
     new ShareLinkError(LEGACY_SHARE_LINK_MESSAGE),
   );
   await assert.rejects(
+    () => decodeShareLinkHash(`#p3:${hash.slice(4)}`),
+    new ShareLinkError(LEGACY_SHARE_LINK_MESSAGE),
+  );
+  await assert.rejects(
     () => decodeShareLinkHash(`#p2:${hash.slice(4)}`),
     new ShareLinkError(LEGACY_SHARE_LINK_MESSAGE),
   );
   for (const bad of [
-    `#p4:${hash.slice(4)}`,
-    '#p3:abc',
+    `#p5:${hash.slice(4)}`,
+    '#p4:abc',
     hash.slice(0, Math.max(8, Math.floor(hash.length / 2))),
-    '#p3::AAA',
-    '#p3:AAAA==',
+    '#p4::AAA',
+    '#p4:AAAA==',
   ]) {
     await assert.rejects(() => decodeShareLinkHash(bad), ShareLinkError, bad);
   }
@@ -398,38 +374,20 @@ test('maison-atelier with two levels and 60 pieces: the heaviest link fits under
     ...structuredClone(item),
     position: [item.position[0], item.position[1] - 0.3 - (i % 3) * 0.05],
   }));
-  const book = validateVariantBook(
-    {
-      version: 2,
-      activeId: 'initial',
-      variants: [
-        {
-          id: 'initial',
-          name: 'Aménagement initial',
-          levels: { [levelIds[0]]: initial, [levelIds[1]]: [] },
-        },
-        {
-          id: 'option',
-          name: 'Option remaniée',
-          levels: { [levelIds[0]]: reformatted, [levelIds[1]]: reformatted.slice(0, 30) },
-        },
-      ],
-    },
+  const book = validateFurnishing(
+    { version: 3, levels: { [levelIds[0]]: initial, [levelIds[1]]: reformatted.slice(0, 30) } },
     levelIds,
   );
   const doc = shareDocument(twoLevels, book);
   const hash = await encodeShareLinkHash(doc);
   assert.ok(hash.length < 3000, `le lien fait ${hash.length} caractères, la cible est 3 Ko`);
-  const decoded = await decodeShareLinkHash(hash);
+  const decoded = await decodePlanLink(hash);
   const validated = validateProject(decoded.document);
   assert.equal(validated.levels.length, twoLevels.levels.length);
-  const active = decoded.document.furnishing!.variants.variants.find(
-    (v) => v.id === decoded.document.furnishing!.variants.activeId,
-  )!;
   assert.equal(
-    Object.values(active.levels)
-      .flat()
-      .filter((item) => item.kind === 'sofa').length,
+    decoded.document.furnishing!.levels[validated.levels[0].id].filter(
+      (item) => item.kind === 'sofa',
+    ).length,
     initial.filter((item) => item.kind === 'sofa').length,
   );
 });
@@ -467,7 +425,7 @@ test('#116: glazing, leaves, dormers and roof windows survive the round trip', a
       },
     ],
   } as HouseProject['site'];
-  const decoded = unpackShareDocument(packShareDocument(project as ShareDocument));
+  const decoded = unpackPlan(packShareDocument(project as ShareDocument));
   const openings = decoded.levels[0].walls[wallIndex].openings!;
   const back = openings[wall.openings!.indexOf(door)];
   assert.equal(back.glazed, true);
@@ -517,7 +475,7 @@ test('a quarter-turn stair keeps its shape through a share link, a straight one 
       open: true,
     },
   ];
-  const [straight, turned, twice] = unpackShareDocument(packShareDocument(project as ShareDocument))
+  const [straight, turned, twice] = unpackPlan(packShareDocument(project as ShareDocument))
     .levels[0].stairs!;
   assert.equal('quarterTurn' in straight, false);
   assert.deepEqual([straight.open, turned.open, twice.open], [undefined, undefined, true]);
@@ -539,19 +497,13 @@ test('shower panel lengths survive the link', async () => {
     }),
     createFurniture({ kind: 'shower', params: { panels: ['back'] } }),
   ]);
-  const book = validateVariantBook(
-    {
-      version: 2,
-      activeId: 'initial',
-      variants: [{ id: 'initial', name: 'Initial', levels: { [levelId]: items } }],
-    },
+  const book = validateFurnishing(
+    { version: 3, levels: { [levelId]: items } },
     project.levels.map((level) => level.id),
   );
-  const decoded = await decodeShareLinkHash(
-    await encodeShareLinkHash(shareDocument(project, book)),
-  );
+  const decoded = await decodePlanLink(await encodeShareLinkHash(shareDocument(project, book)));
   const [partial, whole] = validateFurnitureList(
-    Object.values(decoded.document.furnishing!.variants.variants[0].levels)[0],
+    Object.values(decoded.document.furnishing!.levels)[0],
   );
   assert.deepEqual(paramsFor(partial, 'shower')?.panelSpans, {
     left: { length: 0.55 },
@@ -566,7 +518,7 @@ test('#125: a link altered by one character never decodes into another project',
   const hash = await encodeShareLinkHash(doc);
   const original = (await decodeShareLinkHash(hash)).packed;
   const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
-  const start = '#p3:'.length;
+  const start = '#p4:'.length;
   // Deterministic generator: the run is reproducible.
   let seed = 12345;
   const next = (bound: number) => {
@@ -580,7 +532,7 @@ test('#125: a link altered by one character never decodes into another project',
     if (replacement === hash[at]) continue;
     const altered = hash.slice(0, at) + replacement + hash.slice(at + 1);
     try {
-      const decoded = await decodeShareLinkHash(altered);
+      const decoded = await decodePlanLink(altered);
       // Same bytes (an unused trailing bit) is the same project: harmless.
       assert.ok(samePackedState(decoded.packed, original), `altered link ${at} decoded elsewhere`);
     } catch (error) {
@@ -616,34 +568,24 @@ test('kitchen runs, finishes, wall units and equipment survive a share link', as
       slots: [{ run: 1, offset: 0.8, width: 0.6, kind: 'sink' }],
     },
   });
-  const variants: VariantBook = {
-    version: 2,
-    activeId: 'k',
-    variants: [
-      {
-        id: 'k',
-        name: 'Cuisine',
-        levels: Object.fromEntries(project.levels.map((l) => [l.id, [kitchen]])),
-      },
-    ],
+  const variants: Furnishing = {
+    version: 3,
+    levels: Object.fromEntries(project.levels.map((l) => [l.id, [kitchen]])),
   };
   const exported = JSON.parse(JSON.stringify(shareDocument(project, variants)));
   validateProject(exported);
-  const imported = validateVariantBook(
-    exported.furnishing.variants,
+  const imported = validateFurnishing(
+    exported.furnishing,
     project.levels.map((l) => l.id),
   );
-  assert.deepEqual(
-    imported.variants[0].levels[project.levels[0].id][0].params,
-    paramsFor(kitchen, 'kitchen'),
-  );
+  assert.deepEqual(imported.levels[project.levels[0].id][0].params, paramsFor(kitchen, 'kitchen'));
   const hash = await encodeShareLinkHash(shareDocument(project, variants));
-  const restored = await decodeShareLinkHash(hash);
+  const restored = await decodePlanLink(hash);
   assert.deepEqual(
-    validateVariantBook(
-      restored.document.furnishing!.variants,
+    validateFurnishing(
+      restored.document.furnishing,
       restored.document.levels.map((l) => l.id),
-    ).variants[0].levels[restored.document.levels[0].id][0].params,
+    ).levels[restored.document.levels[0].id][0].params,
     paramsFor(kitchen, 'kitchen'),
   );
 });
@@ -665,31 +607,22 @@ test('microwave choices survive kitchen export and share links', async () => {
         ],
       },
     });
-    const book: VariantBook = {
-      version: 2,
-      activeId: 'initial',
-      variants: [
-        {
-          id: 'initial',
-          name: 'Cuisine',
-          levels: Object.fromEntries(project.levels.map((l) => [l.id, [kitchen]])),
-        },
-      ],
+    const book: Furnishing = {
+      version: 3,
+      levels: Object.fromEntries(project.levels.map((l) => [l.id, [kitchen]])),
     };
     const imported = JSON.parse(JSON.stringify(shareDocument(project, book)));
     assert.deepEqual(
-      validateFurnitureList(
-        imported.furnishing.variants.variants[0].levels[project.levels[0].id],
-      )[0].params,
+      validateFurnitureList(imported.furnishing.levels[project.levels[0].id])[0].params,
       paramsFor(kitchen, 'kitchen'),
     );
-    const restored = await decodeShareLinkHash(await encodeShareLinkHash(imported));
-    const outputBook = validateVariantBook(
-      restored.document.furnishing!.variants,
+    const restored = await decodePlanLink(await encodeShareLinkHash(imported));
+    const outputBook = validateFurnishing(
+      restored.document.furnishing,
       restored.document.levels.map((l) => l.id),
     );
     assert.deepEqual(
-      outputBook.variants[0].levels[restored.document.levels[0].id][0].params,
+      outputBook.levels[restored.document.levels[0].id][0].params,
       paramsFor(kitchen, 'kitchen'),
     );
   }
@@ -704,16 +637,9 @@ test('furniture surfaces and the worktop surface survive export and share links'
     createFurniture({ kind: 'custom', surface: 'gloss' }),
     createFurniture({ kind: 'custom' }),
   ];
-  const book: VariantBook = {
-    version: 2,
-    activeId: 'initial',
-    variants: [
-      {
-        id: 'initial',
-        name: 'Matières',
-        levels: Object.fromEntries(project.levels.map((l) => [l.id, items])),
-      },
-    ],
+  const book: Furnishing = {
+    version: 3,
+    levels: Object.fromEntries(project.levels.map((l) => [l.id, items])),
   };
   const surfaces = (list: FurnitureItem[]) =>
     list.map((item) => [item.surface, paramsFor(item, 'kitchen')?.worktopSurface]);
@@ -724,43 +650,29 @@ test('furniture surfaces and the worktop surface survive export and share links'
   ];
   const imported = JSON.parse(JSON.stringify(shareDocument(project, book)));
   assert.deepEqual(
-    surfaces(
-      validateFurnitureList(imported.furnishing.variants.variants[0].levels[project.levels[0].id]),
-    ),
+    surfaces(validateFurnitureList(imported.furnishing.levels[project.levels[0].id])),
     expected,
   );
-  const restored = await decodeShareLinkHash(await encodeShareLinkHash(imported));
-  const outputBook = validateVariantBook(
-    restored.document.furnishing!.variants,
+  const restored = await decodePlanLink(await encodeShareLinkHash(imported));
+  const outputBook = validateFurnishing(
+    restored.document.furnishing,
     restored.document.levels.map((l) => l.id),
   );
-  assert.deepEqual(
-    surfaces(outputBook.variants[0].levels[restored.document.levels[0].id]),
-    expected,
-  );
+  assert.deepEqual(surfaces(outputBook.levels[restored.document.levels[0].id]), expected);
 });
 
 test('a bar stool keeps its kind through a share link', async () => {
   const project = readPlan('public/projects/studio-demo.json');
   const stool = createFurniture({ kind: 'stool', color: '#36403d' });
-  const book: VariantBook = {
-    version: 2,
-    activeId: 'initial',
-    variants: [
-      {
-        id: 'initial',
-        name: 'Îlot',
-        levels: Object.fromEntries(project.levels.map((l) => [l.id, [stool]])),
-      },
-    ],
+  const book: Furnishing = {
+    version: 3,
+    levels: Object.fromEntries(project.levels.map((l) => [l.id, [stool]])),
   };
-  const restored = await decodeShareLinkHash(
-    await encodeShareLinkHash(shareDocument(project, book)),
-  );
-  const item = validateVariantBook(
-    restored.document.furnishing!.variants,
+  const restored = await decodePlanLink(await encodeShareLinkHash(shareDocument(project, book)));
+  const item = validateFurnishing(
+    restored.document.furnishing,
     restored.document.levels.map((l) => l.id),
-  ).variants[0].levels[restored.document.levels[0].id][0];
+  ).levels[restored.document.levels[0].id][0];
   assert.equal(item.kind, 'stool');
   assert.equal(item.height, stool.height);
 });
@@ -835,7 +747,7 @@ test('#259: terraces, lawn, garden walls, fences and hedges survive a share link
   ];
   validateProject(project);
   const doc = shareDocument(project, planFurnishing(project));
-  const decoded = await decodeShareLinkHash(await encodeShareLinkHash(doc));
+  const decoded = await decodePlanLink(await encodeShareLinkHash(doc));
   validateProject(decoded.document);
   expectDeepEqual(decoded.document, renumberLikePack(doc), 'garden');
   assert.equal(decoded.document.site!.surfaces![2].height, 0.15);
@@ -859,7 +771,7 @@ test('exterior colours travel in the link, and a plan without them keeps its byt
   const face = roof.faces[0].map((index) => roof.vertices[index]);
   const middle = [0, 2].map((axis) => face.reduce((sum, p) => sum + p[axis], 0) / face.length);
   roof.vents = [{ id: 'vmc', kind: 'outlet', center: middle as [number, number] }];
-  const linked = validateProject(unpackShareDocument(packShareDocument(project)));
+  const linked = validateProject(unpackPlan(packShareDocument(project)));
   const [vent] = linked.site!.roofs![0].vents!;
   assert.equal(vent.kind, 'outlet');
   assert.ok(Math.hypot(vent.center[0] - middle[0], vent.center[1] - middle[1]) < 0.002);
@@ -869,7 +781,7 @@ test('exterior colours travel in the link, and a plan without them keeps its byt
   assert.equal(linked.site!.boundaries![fence].infill, 'chain-link');
   assert.equal(linked.site!.boundaries![fence].color, '#2f4a34');
   assert.equal(linked.flues![0].stackColor, project.flues![0].stackColor);
-  assert.equal(unpackShareDocument(plain).site!.gutterColor, undefined);
+  assert.equal(unpackPlan(plain).site!.gutterColor, undefined);
   assert.ok(plain.length < packShareDocument(project).length);
 });
 
@@ -877,7 +789,7 @@ test('room boundaries travel in the link', () => {
   const project = readPlan('public/projects/studio-demo.json');
   const [x, z] = project.levels[0].rooms[0].label!;
   project.levels[0].roomBoundaries = [{ id: 'b', start: [x, z], end: [x + 0.5, z] }];
-  const linked = validateProject(unpackShareDocument(packShareDocument(project)));
+  const linked = validateProject(unpackPlan(packShareDocument(project)));
   assert.equal(linked.levels[0].roomBoundaries?.length, 1);
   const [boundary] = linked.levels[0].roomBoundaries!;
   assert.ok(Math.abs(boundary.start[0] - x) < 1e-3 && Math.abs(boundary.end[0] - x - 0.5) < 1e-3);
@@ -925,7 +837,7 @@ test('flues survive share links on multi-level projects with custom level ids', 
   validateProject(project);
 
   const hash = await encodeShareLinkHash(project as ShareDocument);
-  const decoded = await decodeShareLinkHash(hash);
+  const decoded = await decodePlanLink(hash);
   const validated = validateProject(decoded.document);
   assert.deepEqual(
     validated.flues?.map(({ id, levelId, position }) => ({ id, levelId, position })),
@@ -954,49 +866,40 @@ test('ordered furniture sections and item sectionId round-trip cleanly with iden
     ],
     sections,
   );
-  const book = validateVariantBook(
+  const book = validateFurnishing(
     {
-      version: 2,
-      activeId: 'initial',
-      variants: [
-        {
-          id: 'initial',
-          name: 'Aménagement initial',
-          levels: Object.fromEntries(
-            project.levels.map((l) => [l.id, l.id === levelId ? items : []]),
-          ),
-          sections: { [levelId]: sections },
-        },
-      ],
+      version: 3,
+      levels: Object.fromEntries(project.levels.map((l) => [l.id, l.id === levelId ? items : []])),
+      sections: { [levelId]: sections },
     },
     project.levels.map((l) => l.id),
   );
   const doc = shareDocument(project, book);
   const hash = await encodeShareLinkHash(doc);
-  const decoded = await decodeShareLinkHash(hash);
-  const outBook = validateVariantBook(
-    decoded.document.furnishing?.variants,
+  const decoded = await decodePlanLink(hash);
+  const outBook = validateFurnishing(
+    decoded.document.furnishing,
     decoded.document.levels.map((l) => l.id),
   );
   const unpackedLevelId = decoded.document.levels[0].id;
-  assert.deepEqual(outBook.variants[0].sections?.[unpackedLevelId], [
+  assert.deepEqual(outBook.sections?.[unpackedLevelId], [
     { id: 'section-0', name: 'Coin nuit' },
     { id: 'section-1', name: 'Salon' },
     { id: 'section-2', name: 'À prévoir' },
   ]);
   assert.deepEqual(
-    outBook.variants[0].levels[unpackedLevelId].map((item) => item.sectionId),
+    outBook.levels[unpackedLevelId].map((item) => item.sectionId),
     ['section-1', 'section-0', undefined],
   );
   assert.ok(samePackedState(packShareDocument(doc), decoded.packed));
   assert.ok(samePackedState(packShareDocument(decoded.document), decoded.packed));
 
   const badDoc = structuredClone(doc);
-  badDoc.furnishing!.variants.variants[0].levels[levelId][0].sectionId = 'dangling';
+  badDoc.furnishing!.levels[levelId][0].sectionId = 'dangling';
   assert.throws(() => packShareDocument(badDoc), LinkPackError);
 });
 
-test('every parametric category round-trips its params through #p3:, on a full level', async () => {
+test('every parametric category round-trips its params through #p4:, on a full level', async () => {
   const project = readPlan(PLANS[0]);
   const levelId = project.levels[0].id;
   const items = validateFurnitureList([
@@ -1042,20 +945,12 @@ test('every parametric category round-trips its params through #p3:, on a full l
     ...Array.from({ length: MAX_FURNITURE - 8 }, () => createFurniture({ kind: 'table' })),
   ]);
   assert.equal(items.length, MAX_FURNITURE);
-  const book = validateVariantBook(
-    {
-      version: 2,
-      activeId: 'initial',
-      variants: [{ id: 'initial', name: 'Initial', levels: { [levelId]: items } }],
-    },
+  const book = validateFurnishing(
+    { version: 3, levels: { [levelId]: items } },
     project.levels.map((level) => level.id),
   );
-  const decoded = await decodeShareLinkHash(
-    await encodeShareLinkHash(shareDocument(project, book)),
-  );
-  const back = validateFurnitureList(
-    Object.values(decoded.document.furnishing!.variants.variants[0].levels)[0],
-  );
+  const decoded = await decodePlanLink(await encodeShareLinkHash(shareDocument(project, book)));
+  const back = validateFurnitureList(Object.values(decoded.document.furnishing!.levels)[0]);
   assert.deepEqual(
     back.map((item) => item.params),
     items.map((item) => item.params),
@@ -1069,20 +964,14 @@ test('a share link keeps what each post operates, and drops links to deleted tar
   const plate = (targets?: string[][]) =>
     createFurniture({ kind: 'wall-plate', params: { posts: ['shutter', 'shutter'], targets } });
   const book = (...items: ReturnType<typeof plate>[]) =>
-    validateVariantBook(
-      {
-        version: 2,
-        activeId: 'initial',
-        variants: [{ id: 'initial', name: 'Initial', levels: { [level.id]: items } }],
-      },
+    validateFurnishing(
+      { version: 3, levels: { [level.id]: items } },
       project.levels.map(({ id }) => id),
     );
   const pack = (...items: ReturnType<typeof plate>[]) =>
     packShareDocument(shareDocument(project, book(...items)));
-  const document = unpackShareDocument(
-    pack(plate(), plate([['gone'], [wall.openings![0].id, 'gone']])),
-  );
-  const back = document.furnishing!.variants.variants[0].levels[document.levels[0].id];
+  const document = unpackPlan(pack(plate(), plate([['gone'], [wall.openings![0].id, 'gone']])));
+  const back = document.furnishing!.levels[document.levels[0].id];
   const opening = document.levels[0].walls[level.walls.indexOf(wall)].openings![0];
   assert.deepEqual(back[0].params, { posts: ['shutter', 'shutter'] });
   assert.deepEqual(back[1].params, {
@@ -1091,7 +980,7 @@ test('a share link keeps what each post operates, and drops links to deleted tar
   });
   assert.deepEqual(packShareDocument(document), pack(plate(), plate([[], [wall.openings![0].id]])));
   const lamp = level.lights.at(-1)!;
-  const lit = unpackShareDocument(
+  const lit = unpackPlan(
     pack(
       createFurniture({
         kind: 'wall-plate',
@@ -1100,7 +989,7 @@ test('a share link keeps what each post operates, and drops links to deleted tar
       createFurniture({ kind: 'wall-light', id: 'applique' }),
     ),
   );
-  const pieces = lit.furnishing!.variants.variants[0].levels[lit.levels[0].id];
+  const pieces = lit.furnishing!.levels[lit.levels[0].id];
   assert.deepEqual(pieces[0].params, {
     posts: ['switch'],
     targets: [[lit.levels[0].lights.at(-1)!.id, pieces[1].id]],

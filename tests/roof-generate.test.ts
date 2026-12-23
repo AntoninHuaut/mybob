@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { unpackPlan } from './planLinks';
 import test from 'node:test';
 import {
   buildRoof,
@@ -17,7 +18,7 @@ import {
 import { ceilingHeightAt } from '../src/model/ceiling';
 import { pointInPolygon, roofFaceHeightAt, roofFacePlanOutline } from '../src/model/geometry';
 import { addLevelBelow, addLevelOnTop, deleteLevel } from '../src/model/levelEdit';
-import { packShareDocument, unpackShareDocument } from '../src/model/linkPacker';
+import { packShareDocument } from '../src/model/linkPacker';
 import { placeDormer } from '../src/model/roofDormer';
 import { validateProject } from '../src/model/validate';
 import { addWallChain, emptyHouse } from '../src/model/wallDraft';
@@ -380,7 +381,7 @@ test('a roof thickness sets the attic ceiling under the covering, square to the 
     buildRoof(rectangle(), settings({ eave: 2.6, thickness })).project.levels[0].ceilingSlopes;
   assert.equal(high(), undefined);
   assert.ok(high(0.3)?.length);
-  const linked = validateProject(unpackShareDocument(packShareDocument(project)));
+  const linked = validateProject(unpackPlan(packShareDocument(project)));
   assert.equal(linked.site!.roofs![0].thickness, 0.3);
 });
 

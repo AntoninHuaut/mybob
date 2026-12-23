@@ -22,7 +22,7 @@ import {
 } from './planEditBar';
 import { applyPlanEdit } from './planHistory';
 import { dismissStartCard } from './preferences';
-import { installProjectDocument } from './projectLibrary';
+import { installHouse } from './projectLibrary';
 import { app } from './state';
 import { setMode, setSidebar, syncDisplayControls } from './viewChrome';
 
@@ -140,7 +140,7 @@ export function toggleWallGrid() {
 export async function startNewHouse() {
   try {
     const project = emptyHouse(crypto.randomUUID());
-    if (!(await installProjectDocument({ project, variants: undefined }))) return;
+    if (!(await installHouse({ activeId: project.id, projects: [{ project }] }))) return;
     openPlanEditBar();
     // On a narrow screen the project drawer covers the plan to draw on.
     if (!matchMedia('(min-width: 761px)').matches) setSidebar(false);

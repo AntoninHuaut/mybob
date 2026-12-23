@@ -108,6 +108,7 @@ export async function bootApp() {
   const { validateProject } = await import('../../src/model/validate');
   const library = await import('../../src/app/projectLibrary');
   const view = await import('../../src/app/projectView');
+  const subprojects = await import('../../src/app/subprojectActions');
   const furniture = await import('../../src/app/furnitureController');
   const planHistory = await import('../../src/app/planHistory');
   const chrome = await import('../../src/app/viewChrome');
@@ -146,13 +147,14 @@ export async function bootApp() {
     $,
     demo,
     library,
+    subprojects,
     view,
     furniture,
     planHistory,
     share,
     /** Installs a document as an imported, editable project and shows it. */
     install: (document: unknown) =>
-      library.installProjectDocument(library.readProjectDocument(document), { confirmed: true }),
+      library.installHouse(library.readHouse(document), { confirmed: true }),
     stored: (id: string) =>
       (
         JSON.parse(localStorage.getItem('maison-atelier:projects:v1') ?? '[]') as HouseProject[]

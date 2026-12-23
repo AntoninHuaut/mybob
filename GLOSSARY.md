@@ -7,11 +7,15 @@ A browser-based architectural home planner where residents draw floor plans, wal
 ### House & Space
 
 **Project**:
-A self-contained house description consisting of levels, exterior site features, and furniture layouts.
+A self-contained house description made of one or more sub-projects. The code calls it a house (`houseId`), since each stored `HouseProject` is one sub-project.
 _Avoid_: Document, file, workspace, model
 
+**Sub-project**:
+A complete, independent version of the house within a project, with its own levels, exterior site features, furniture layouts and finishes.
+_Avoid_: Variant, version, option, branch
+
 **Level**:
-A horizontal story of a project with its own floor elevation, ceiling height, walls, rooms, and furniture layout.
+A horizontal story of a sub-project with its own floor elevation, ceiling height, walls, rooms, and furniture layout.
 _Avoid_: Floor, story, storey, layer
 
 **Room**:
@@ -32,12 +36,8 @@ _Avoid_: Configuration, options, settings
 
 ### Furnishing & Sharing
 
-**Variant**:
-An independent furnishing arrangement across every level of a project, allowing side-by-side comparison of layout options.
-_Avoid_: Preset, theme, version, branch
-
 **Section**:
-An ordered, named organizational container within a single level of a variant used to group furniture pieces in the list without altering their physical placement or links.
+An ordered, named organizational container within a single level used to group furniture pieces in the list without altering their physical placement or links.
 _Avoid_: Group, folder, tag, room, category
 
 **Linked Set**:
@@ -45,5 +45,5 @@ Two or more furniture pieces joined on a level so they move and rotate together 
 _Avoid_: Group, section, cluster, bundle
 
 **Share Link**:
-A self-contained URL encoding a complete snapshot of a project and all its furnishing variants for read-only viewing or adoption by another person.
+A self-contained URL encoding a complete snapshot of a project and all its sub-projects for read-only viewing or adoption by another person.
 _Avoid_: Token, permalink, cloud save, hash

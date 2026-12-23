@@ -30,6 +30,7 @@ import {
 } from './ui/performanceReport';
 import { shaderLog } from './scene/shaderLog';
 import { FrameRateMeter } from './ui/frameRate';
+import { splitHouse } from './model/subprojects';
 import { validateProject } from './model/validate';
 import { loadBundledProjects } from './projectStorage';
 import { icon } from './ui/icons';
@@ -263,10 +264,10 @@ async function start() {
       : [...__PRIVATE_PROJECTS__, '/projects/studio-demo.json'];
     const { projects: bundled, failed: failedBundled } = await loadBundledProjects(
       projectPaths,
-      validateProject,
+      (raw) => splitHouse(raw).plans.map((plan) => validateProject(plan)),
     );
     const projectsAt = performance.now();
-    const unreadableProjects = restoreLibrary(bundled);
+    const unreadableProjects = restoreLibrary(bundled.flat());
     renderProjectOptions();
     let initial = firstProject()!.id;
     try {

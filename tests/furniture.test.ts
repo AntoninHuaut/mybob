@@ -735,7 +735,7 @@ test('the demo house places the kitchen fridge flush at run start and faces the 
     await readFile(new URL('../public/projects/studio-demo.json', import.meta.url), 'utf8'),
   );
   const project = validateProject(structuredClone(raw));
-  const variant = raw.furnishing.variants.variants[0];
+  const variant = raw.furnishing;
   for (const level of project.levels) {
     const items = validateFurnitureList(variant.levels[level.id] ?? []);
     assert.deepEqual(checkFurniture(items, level), []);

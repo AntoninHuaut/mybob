@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { unpackPlan } from './planLinks';
 import test from 'node:test';
 import {
   OPENING_CATALOGUE,
@@ -6,7 +7,7 @@ import {
   openingType,
   retypeOpening,
 } from '../src/model/openingCatalogue';
-import { packShareDocument, unpackShareDocument } from '../src/model/linkPacker';
+import { packShareDocument } from '../src/model/linkPacker';
 import type { Opening } from '../src/model/types';
 import { validateProject } from '../src/model/validate';
 import { addWallChain, emptyHouse } from '../src/model/wallDraft';
@@ -108,7 +109,7 @@ test('a window’s and a bay’s hinge survive export, import and a share link',
     { id: 'b', kind: 'sliding', offset: 2.5, width: 2.4, height: 2.15, sill: 0, hinge: 'end' },
   ];
   const exported = validateProject(JSON.parse(JSON.stringify(project)));
-  const linked = validateProject(unpackShareDocument(packShareDocument(project)));
+  const linked = validateProject(unpackPlan(packShareDocument(project)));
   for (const read of [exported, linked])
     assert.deepEqual(
       read.levels[0].walls[0].openings!.map((o) => o.hinge),
@@ -140,7 +141,7 @@ test('a door’s colour and leaf design survive export, import, a share link and
   };
   project.levels[0].walls[0].openings = [front];
   const exported = validateProject(JSON.parse(JSON.stringify(project)));
-  const linked = validateProject(unpackShareDocument(packShareDocument(project)));
+  const linked = validateProject(unpackPlan(packShareDocument(project)));
   for (const read of [exported, linked]) {
     const door = read.levels[0].walls[0].openings![0];
     assert.equal(door.color, '#263038');
@@ -154,7 +155,7 @@ test('a door’s colour and leaf design survive export, import, a share link and
   project.levels[0].walls[0].openings = [pane];
   const frostedReads = [
     validateProject(JSON.parse(JSON.stringify(project))),
-    validateProject(unpackShareDocument(packShareDocument(project))),
+    validateProject(unpackPlan(packShareDocument(project))),
   ];
   for (const read of frostedReads) assert.equal(read.levels[0].walls[0].openings![0].frosted, true);
   assert.equal(retypeOpening(pane, 'window').frosted, true, 'frosting follows a glazed retype');
@@ -166,7 +167,7 @@ test('a door’s colour and leaf design survive export, import, a share link and
       project.levels[0].walls[0].openings = [opening];
       for (const read of [
         validateProject(JSON.parse(JSON.stringify(project))),
-        validateProject(unpackShareDocument(packShareDocument(project))),
+        validateProject(unpackPlan(packShareDocument(project))),
       ]) {
         const [linked] = read.levels[0].walls[0].openings!;
         assert.deepEqual([linked.frosted, linked.noShutter], [frosted, noShutter]);
@@ -176,7 +177,7 @@ test('a door’s colour and leaf design survive export, import, a share link and
   project.levels[0].walls[0].openings = [rolled];
   for (const read of [
     validateProject(JSON.parse(JSON.stringify(project))),
-    validateProject(unpackShareDocument(packShareDocument(project))),
+    validateProject(unpackPlan(packShareDocument(project))),
   ])
     assert.equal(read.levels[0].walls[0].openings![0].shutter, true);
   assert.equal(retypeOpening(rolled, 'french-window').shutter, true);

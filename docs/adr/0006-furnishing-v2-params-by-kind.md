@@ -1,6 +1,6 @@
 # Furnishing v2: category settings in typed `params`
 
-Status: accepted
+Status: accepted. The version numbers and storage keys below are replaced by [ADR-0007](0007-subprojects-replace-variants.md).
 
 Each category used to add its own flat fields to every furniture item (`sofa`, `dressing`, `kitchen`, `showerTray`, `showerPanels`, `showerPanelSpans`, `tvDiagonalInches`), and every shape comparison listed them by hand. `furnishing.version`, `variants.version` and the storage key go to 2: an item is a discriminated union by `kind`, with its settings in `params`.
 

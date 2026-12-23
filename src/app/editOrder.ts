@@ -1,7 +1,7 @@
 import { app } from './state';
 
 /*
- * The plan has one history, the furniture one per level and variant. This is the order their
+ * The plan has one history, the furniture one per level. This is the order their
  * edits were made in, so Ctrl Z takes back the last one whichever it was.
  */
 

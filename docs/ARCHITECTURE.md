@@ -33,7 +33,7 @@ One line per area: **area** — files — role.
 - **Project list** — `src/app/projectLibrary.ts` — Bundled and imported projects, export, import, link installation, removal, other tabs
 - **Furniture editing** — `src/app/furnitureController.ts` — Selection, preview and snap settings, panels, floating bar, furniture shortcuts; wires a `FurnitureSession` and toasts its refusals
 - **Edit order** — `src/app/editOrder.ts` — Whether the last edit was to the plan or to the furniture of the level shown, so Ctrl Z takes back that one while an edit bar is open
-- **Furniture session** — `src/furniture/session.ts`, `app/layoutStore.ts` — `FurnitureSession` (pure): items, Sections, Linked Sets and history of one Project, Variant and Level; each command (`commit`, `add`, `link`, `unlink`, `remove`, `duplicate`, `applyDraft`, `undo`, `redo`) saves through a `LayoutStore` port (`ok`, `stale` or `readOnly`) and either changes and notifies or refuses with a French message. `FurnitureSessions` keeps one per level; `variantLayoutStore` is the localStorage adapter
+- **Furniture session** — `src/furniture/session.ts`, `app/layoutStore.ts` — `FurnitureSession` (pure): items, Sections, Linked Sets and history of one Sub-project and Level; each command (`commit`, `add`, `link`, `unlink`, `remove`, `duplicate`, `applyDraft`, `undo`, `redo`) saves through a `LayoutStore` port (`ok`, `stale` or `readOnly`) and either changes and notifies or refuses with a French message. `FurnitureSessions` keeps one per level; `localLayoutStore` is the localStorage adapter
 - **Share link sync** — `src/app/shareLinkSync.ts` — Debounced hash writes, flush on leave, copy, opening a received link
 - **View chrome** — `src/app/viewChrome.ts`, `app/popover.ts`, `ui/sidebarState.ts`, `ui/planStyleState.ts` — `setMode`, `syncViewChrome`, `syncDisplayControls`, companion mode pills (`Ouverte`/`Fermée`, `Technique`/`Couleurs` persisted in `maison-atelier:plan-colors:v1`), floating frosted glass navbar, sidebar card and collapsed pill/rail (`maison-atelier:sidebar:v1`), streamlined right rail, unified display and navigation panel (including **Afficher les FPS** for the bottom-right viewport counter); `app/popover.ts` is the one open/close, keyboard and outside-dismiss system behind the navigation panel and both header menus
 - **Wall paint** — `src/app/roomPaint.ts`, `model/paint.ts`, `scene/wallPaint.ts` — Room and face colours stored per project; paint per wall side and room, rebuilt by `viewer.repaintWalls`
@@ -110,7 +110,8 @@ One line per area: **area** — files — role.
 - **Room viewpoints** — `src/model/roomViewpoint.ts` — None for a room entirely under 1.80 m, else an upright one; applied by room derivation and `applyPlanEdit` (`withRoomViewpoints`); roof building picks among the same candidates, also clear of walls and door swings
 - **Pure geometry** — `src/model/geometry.ts` — Areas, containment, wall segments, floor elevation
 - **Sloping ceilings** — `src/model/ceiling.ts` — Ceiling height under roof slopes (limited by `gaps` and `extent`), wall top profiles, ceiling triangles; `headroom`: a room's habitable area (ceiling ≥ 1.80 m) and its 1.80 m line; `isWalkableRoom`
-- **Share link — pack** — `src/model/linkPacker.ts` — Semantic binary pack of the `#p3:` hash (furniture params through each category's `model.ts` codec) (varints, quantisation)
+- **Share link — pack** — `src/model/linkPacker.ts` — Semantic binary pack of the `#p4:` hash (furniture params through each category's `model.ts` codec) (varints, quantisation)
+- **Sub-projects** — `src/model/subprojects.ts` — `splitHouse` and `joinHouse` turn a file or link into the plans stored here and back; `houseId` tells which house a plan belongs to. Duplicating, renaming and deleting them is in `app/subprojectActions.ts`, `openSubproject` in `app/projectView.ts`
 - **Share link — URL** — `src/model/shareLink.ts` — Hash encoding/decoding, canonical state comparison
 - **Project storage** — `src/projectStorage.ts` — Reading imported projects, quarantine, 50-project limit
 - **Furniture — model** — `src/furniture/model.ts` — Types (items, sections), identifiers, storage key, unified `{ items, sections }` history
@@ -126,8 +127,8 @@ One line per area: **area** — files — role.
 - **Furniture — groups** — `src/furniture/groups.ts` — Linking, transforms, constrained dragging
 - **Furniture — editing** — `src/furniture/editorDraft.ts` — Transactional draft of the popup (items and sections)
 - **Furniture — panel** — `src/furniture/panel.ts` — List (flat or collapsible sections), add, edit popup
-- **Furniture — variants** — `src/furniture/variants.ts` — Variant book per project; `VariantSession` loads and writes items and sections per project and level
-- **Furniture — v1 upgrade** — `src/furniture/upgradeV1.ts` — Flat v1 category fields to `params` on read; delete with its calls in `validateVariantBook` and `validateFurnitureList` when no v1 data is left
+- **Furniture — layouts** — `src/furniture/layouts.ts` — The furnishing of one sub-project; `LayoutSession` loads and writes items and sections per sub-project and level, and reads older variant books (active variant only)
+- **Furniture — v1 upgrade** — `src/furniture/upgradeV1.ts` — Flat v1 category fields to `params` on read; delete with its calls in `layouts.ts` and `validateFurnitureList` when no v1 data is left
 - **Furniture — arrangement** — `src/furniture/arrangement.ts` — Align, distribute, magnet (wall contact, neighbour alignment)
 - **Furniture — circulation** — `src/furniture/circulation.ts` — Remaining passage strips around bed, sofa and table
 - **Furniture — room move** — `src/furniture/roomMove.ts` — Move a piece or linked set into another room (menu or drop), flip it against a partition's other face, with reasons
@@ -138,7 +139,6 @@ One line per area: **area** — files — role.
 - **Stair shortcuts** — `src/ui/stairNavigation.ts` — Camera-projected stair buttons in Vue 3D; under the view tabs, the floor control (chevron up, level name, chevron down; a missing direction disabled; none on a single-level house) in every view; both through the level loader
 - **Frame-rate counter** — `src/ui/frameRate.ts` — fps display, written at most four times per second
 - **Panels** — `src/ui/roomPanels.ts`, `minimap.ts` — Room list, room card, mini-map; areas: a room's shown figure (`roomArea`), its card lines (`surfaceRows`, shared with the Plan panel) and the level and house totals (`areaTotals`)
-- **Variants panel** — `src/ui/variantsPanel.ts`, `variantThumbnail.ts` — Variant list, plan preview per variant
 - **Focus keeper** — `src/ui/focusKeeper.ts` — Keeps keyboard focus on the same control when a panel rebuilds its HTML
 - **Arrangement panel** — `src/ui/arrangementPanel.ts` — Align/distribute actions, bulk section assignment, grid snapping
 - **Sun panel** — `src/ui/solarPanel.ts`, `solarTimeline.ts`, `solarDay.ts` — Location (Open-Meteo only on an explicit search), timeline, day bounds
@@ -169,11 +169,11 @@ public/projects/*.json
 ```
 
 Storage keys, all prefixed `maison-atelier:` — `projects:v1` (imported projects),
-`variants:v2:<project>` (reads `v1` once as a fallback), `navigation:v1`, `onboarding`, `browser-advice:v1`, `solar:<project>`,
+`furnishing:v3:<project>` (reads `variants:v2:`, then `variants:v1:`, as a fallback), `active-subproject:<house>`, `navigation:v1`, `onboarding`, `browser-advice:v1`, `solar:<project>`,
 `paint:<project>`, `last-project`. Changing a key breaks local data: only do it with a migration.
 The pictures of « Calque » are in IndexedDB (`mybob-tracings`), by project then level.
 Installing a document (import, received link) replaces every one of its project's keys and drops
-its histories. A stored variant book may name a level the plan lost: it is read without that
+its histories. A stored furnishing may name a level the plan lost: it is read without that
 level, while an import that does so is refused.
 
 A plan snapshot carries neither furniture nor local paint. `app/planHistory.ts` keeps what a step
@@ -365,7 +365,7 @@ false`) gate off `orbitTaa`, `orbitOcclusion` and `orbitFxaa`, relying on canvas
   read (`attente des textures` in the `démarrage` line, given up after 2 s) and adopts their
   buffers as that cache. Without an answer, the maps are generated on first use. The floor and
   tile finishes of each loaded project (`projectFinishes`, including the base floor of an empty
-  level) and the displayed variant's shower tiles (`furnitureFinishes`) go through
+  level) and the displayed shower tiles (`furnitureFinishes`) go through
   `app.prepareFinishes`. Each batch uses up to three workers while the scene is built and its shaders link. Textures are allocated
   empty, held as pending scene data so the view stays behind its overlay, and filled in place.
   Planks keep their relief at half the albedo's resolution (`PLANKS_RELIEF_SIZE`), a quarter of
@@ -615,26 +615,25 @@ walk where the headset left the visitor and restores the camera of the current m
 
 ## The share link
 
-The header's **Lien** button copies a URL whose `#p3:<base64url>` fragment is a snapshot of
+The header's **Lien** button copies a URL whose `#p4:<base64url>` fragment is a snapshot of
 the current state (`history.replaceState`, never `location.hash`: navigation does not stack
 up). The fragment is written after every change, with a 500 ms debounce guaranteed on the
 last call, and read back at start-up.
 
-- **Content**: `model/linkPacker.ts` packs a complete export document — project, arrangement
-  of every level and all the variants — never the camera nor the navigation preferences.
+- **Content**: `model/linkPacker.ts` packs a complete export document — every sub-project of the
+  house with its furniture, opening on the one on screen — never the camera nor the navigation
+  preferences. Sub-projects resemble each other, so deflate makes each extra one cheap.
 - **Transport projection**: the pack only exists in the URL. Identifiers (furniture, sections, levels,
   walls, openings, rooms) are **renumbered positionally** in it (`meuble-0`, `section-0`, `mur-0-1`…): UUID
   entropy does not fit under 3 KB. Only fields carrying a stable meaning are kept:
-  `project.id`, names, notes, description, source, variant identifiers. Repacking an unpacked
+  `project.id`, names, notes, description, source, sub-project identifiers. Repacking an unpacked
   document yields the same bytes.
 - **Integrity**: the pack ends with a CRC-32 (`crc32` in `linkPacker.ts`). A link altered by one
   character is refused (« Ce lien est tronqué ou illisible ») instead of decoding into another valid
-  project. Legacy `#p1:` links are rejected with a version warning. Inflation stops at 8 MB.
+  project. Legacy `#p1:`, `#p2:` and `#p3:` links are rejected with a version warning. Inflation stops at 8 MB.
 - **Versions**: `LINK_PACK_VERSION` goes up with every change of the bytes of a document. A new code for
   a new option (an open flight) leaves it: older readers refuse that link as unreadable. A whole pack of another
-  version (its checksum holds) says it comes from an older or a newer version. Version 2 covered
-  several formats: only its last one, version 3's, still opens. `tests/share-link-format.test.ts`
-  opens the reference links of `tests/fixtures/share-links/` (`v<version>.json`: the unpacked
+  version (its checksum holds) says it comes from an older or a newer version. `tests/share-link-format.test.ts` opens the reference links of `tests/fixtures/share-links/` (`v<version>.json`: the unpacked
   document and its hash) and fails when the bytes change under the current version. A new version
   adds its own file; the file of a version no longer read goes.
 - **Copying** reads the link back and validates it first: a limit case that the millimetre rounding
@@ -661,6 +660,11 @@ last call, and read back at start-up.
 - An unreadable hash never prevents start-up: the local project is loaded, a warning is shown.
 
 ## Invariants not to break
+
+- Each sub-project of a house is stored in `projects:v1` as a complete plan with its own `id`;
+  its `subproject.house` names the house. Whatever is keyed by `project.id` (furniture, paint, sun,
+  tracing, histories) is therefore separate per sub-project. Whatever concerns the house (list,
+  limit of 50, import, rename, delete, link) goes through `houseId`.
 
 - Metres internally, centimetres in fields; unedited values keep their exact value despite
   display rounding.

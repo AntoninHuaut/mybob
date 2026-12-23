@@ -48,7 +48,7 @@ To run a single test on an already-built `dist/`:
 pnpm exec playwright test e2e/<failing-file>.spec.ts --grep "^exact failing test title$" --workers=1 --repeat-each=1
 ```
 
-Scenarios: `e2e/workflows.spec.ts` (sofa against a wall, draft, variants, JSON
+Scenarios: `e2e/workflows.spec.ts` (sofa against a wall, draft, sub-projects, JSON
 export/import, plan/PNG, measurements, welcome), `e2e/furniture-actions.spec.ts` (chairs and
 table, TV link, dragging), `e2e/share-link.spec.ts` (link sharing: recipient read-only,
 adoption, silence for the owner, old link, corrupted hash), `e2e/first-steps.spec.ts`

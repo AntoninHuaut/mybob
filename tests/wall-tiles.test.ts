@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 
+import { unpackPlan } from './planLinks';
 import test from 'node:test';
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import { Scene } from '@babylonjs/core/scene';
@@ -7,7 +8,7 @@ import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { buildHouse } from '../src/scene/buildHouse';
 import type { Materials } from '../src/scene/materials';
-import { packShareDocument, unpackShareDocument } from '../src/model/linkPacker';
+import { packShareDocument } from '../src/model/linkPacker';
 import { validateProject } from '../src/model/validate';
 import type { Level, WallTiles } from '../src/model/types';
 import { emptyHouse } from '../src/model/wallDraft';
@@ -74,16 +75,14 @@ test('wall tiles are validated, and travel in the share link', () => {
   project.levels = [{ ...room(), id: project.levels[0].id }];
   const imported = validateProject(structuredClone(project));
   assert.deepEqual(imported.levels[0].rooms[0].wallTiles, room().rooms[0].wallTiles);
-  const shared = unpackShareDocument(packShareDocument(imported));
+  const shared = unpackPlan(packShareDocument(imported));
   assert.deepEqual(
     shared.levels[0].rooms[0].wallTiles?.map(({ wallId: _, ...zone }) => zone),
     [{ side: 1, ...faience }],
   );
   const mineral = { ...faience, surface: 'mineral', groutColor: '#4b4d50' } as const;
   project.levels[0].rooms[0].wallTiles = [{ wallId: 'bas', side: 1, ...mineral }];
-  const sharedMineral = unpackShareDocument(
-    packShareDocument(validateProject(structuredClone(project))),
-  );
+  const sharedMineral = unpackPlan(packShareDocument(validateProject(structuredClone(project))));
   assert.deepEqual(
     sharedMineral.levels[0].rooms[0].wallTiles?.map(({ wallId: _, ...zone }) => zone),
     [{ side: 1, ...mineral }],

@@ -5,7 +5,7 @@ import { decodeShareLinkHash } from '../src/model/shareLink';
 import { startupDone } from './startup';
 import { importProject, projectReady } from './importProject';
 
-// The link carries the project state: check the emission (#p3:), the recipient's
+// The link carries the project state: check the emission (#p4:), the recipient's
 // read-only state, adoption, silence for the owner and the divergence of an old link.
 test.beforeEach(async ({ page }) => {
   await page.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, (route) => route.abort());
@@ -83,14 +83,7 @@ async function importLinkProject(
     site: undefined,
     flues: undefined,
     levels: options.upperLevel ? [level, upper] : [level],
-    furnishing: {
-      version: 1,
-      variants: {
-        version: 1,
-        activeId: 'initial',
-        variants: [{ id: 'initial', name: 'Aménagement initial', levels: { [level.id]: [sofa] } }],
-      },
-    },
+    furnishing: { version: 3, levels: { [level.id]: [sofa] } },
   };
   const menu = page.locator('#toggle-sidebar');
   if ((await menu.getAttribute('aria-expanded')) !== 'true') await menu.click();
@@ -184,7 +177,9 @@ test('solar sharing can be cancelled or replaced with a local image', async ({ p
   await page.getByRole('button', { name: 'Copier le lien', exact: true }).click();
   await expect(page.locator('#toast')).toContainText('Lien copié');
   const shared = await writes.evaluate((values) => values[0]);
-  expect((await decodeShareLinkHash(new URL(shared).hash)).document.solar?.latitude).toBe(48);
+  expect((await decodeShareLinkHash(new URL(shared).hash)).document).toMatchObject({
+    solar: { latitude: 48 },
+  });
 });
 
 test('a shared link opens read-only, then editable after adding it', async ({
@@ -227,7 +222,7 @@ test('a shared link opens read-only, then editable after adding it', async ({
     ).toBeVisible();
     // The owned project also rewrites the hash, without banner nor dialog.
     const owned = await sharedHash(received);
-    expect(new URL(owned).hash).toContain('#p3:');
+    expect(new URL(owned).hash).toContain('#p4:');
   } finally {
     await context.close();
   }
@@ -395,7 +390,7 @@ test('a refused URL publication does not turn the reload into a received link', 
     state.refuseShareHash = false;
     state.refusedHashWrites = 0;
     History.prototype.replaceState = function (data, unused, url) {
-      if (state.refuseShareHash && String(url ?? '').startsWith('#p3:')) {
+      if (state.refuseShareHash && String(url ?? '').startsWith('#p4:')) {
         state.refusedHashWrites += 1;
         throw new DOMException('Publication refusée pour le test.', 'SecurityError');
       }
@@ -427,7 +422,7 @@ test('a refused URL publication does not turn the reload into a received link', 
     .toBeGreaterThan(0);
   const latest = await sharedHash(page);
   const decoded = await decodeShareLinkHash(new URL(latest).hash);
-  expect(JSON.stringify(decoded.document.furnishing).includes('Fauteuil refusé')).toBe(true);
+  expect(JSON.stringify(decoded.document).includes('Fauteuil refusé')).toBe(true);
 
   await page.reload();
   await startupDone(page);
@@ -447,7 +442,7 @@ test('a refused URL publication does not turn the reload into a received link', 
 test('a link with a corrupted hash keeps the local project with a warning', async ({ page }) => {
   // Opened at start-up: from another page, the address is not just a hash change.
   await page.goto('about:blank');
-  await page.goto('/#p3:abc');
+  await page.goto('/#p4:abc');
   await expect(page.locator('#toast')).toContainText('lien', {
     ignoreCase: true,
     timeout: 20_000,

@@ -23,6 +23,7 @@ import {
   LightSchema,
   QuarterTurnSchema,
   FinishesSchema,
+  HouseProjectSchema,
   FiniteSchema,
   MAX_CEILING_SLOPES,
   PolygonSchema,
@@ -238,6 +239,8 @@ export function validateProject(
     fail('Format attendu : schemaVersion 1, unités en mètres (m).');
   if (!text(p.id) || !text(p.name) || typeof p.description !== 'string')
     fail('Identifiant, nom ou description du projet manquant.');
+  if (!matches(HouseProjectSchema.entries.subproject, p.subproject))
+    fail('Le rattachement du sous-projet à sa maison est invalide.');
   let solar: HouseProject['solar'];
   if (p.solar !== undefined) {
     try {

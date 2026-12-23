@@ -81,10 +81,7 @@ test('place a flue and add a wood stove from the furniture catalogue', async ({ 
   expect(exported.flues).toEqual([
     expect.objectContaining({ diameter: 0.15, casing: 0.4, stack: 0.6 }),
   ]);
-  const activeVariant = exported.furnishing.variants.variants.find(
-    (v: { id: string }) => v.id === exported.furnishing.variants.activeId,
-  );
-  expect(activeVariant.levels[exported.levels[0].id]).toEqual([
+  expect(exported.furnishing.levels[exported.levels[0].id]).toEqual([
     expect.objectContaining({ kind: 'wood-stove' }),
   ]);
 });

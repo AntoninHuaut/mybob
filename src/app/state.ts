@@ -4,7 +4,7 @@ import type { HouseViewer } from '../scene/viewer';
 import type { PieceFinish } from '../scene/finishMaps';
 import type { SolarPanel } from '../ui/solarPanel';
 import { MeasureBar } from '../ui/measureBar';
-import { VariantSession } from '../furniture/variants';
+import { LayoutSession } from '../furniture/layouts';
 import { READ_ONLY_MESSAGE } from '../furniture/session';
 import { parseOnboarding, type OnboardingState } from '../ui/onboarding';
 import { MAX_IMPORTED_PROJECTS } from '../projectStorage';
@@ -31,16 +31,18 @@ export const app = {
   /** Written by the room panels (projectView.ts). */
   selectedRoom: undefined as Room | undefined,
   /**
-   * Share link: a project received through #p3: lives in memory only, read-only until
+   * Share link: a project received through #p4: lives in memory only, read-only until
    * « Ajouter à mes projets ». Written by `loadProject`.
    */
   readOnlyLink: false,
   /** Written by `loadProject` and `openReceivedShare` (shareLinkSync.ts). */
   receivedShare: undefined as DecodedShareLink | undefined,
+  /** The sub-projects of the received house; same writers as `receivedShare`. */
+  receivedProjects: [] as HouseProject[],
   /** Toolbar toggles; written by the viewport controls (controls.ts). */
   display: { labels: true, dimensions: false, circulation: false, lights: true },
   /** Written by preferences.ts and `syncViewChrome` (viewChrome.ts). */
   onboarding: parseOnboarding(null) as OnboardingState,
   measureBar: new MeasureBar(),
-  layoutSession: new VariantSession(),
+  layoutSession: new LayoutSession(),
 };

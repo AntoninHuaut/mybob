@@ -9,6 +9,6 @@ The application carried 23 share-pack revisions (`#p1:`) alongside storage and s
 - `#p1:` share links and pre-variants (`furnishing.levels` without `variants`) or `showerType` exports are intentionally rejected with clear French messages instead of maintaining 22 wire revisions and storage fallbacks.
 - Legacy browser-local keys (`layout:v1`, `render-scale:v1`, `plan-photo`) are ignored rather than migrated on startup.
 
-## Amendment: packs of version 2
+## Amendment
 
-Version 2 was not raised when its format changed, so it covers several formats. The last one is version 3's: such a pack is still read, and one of the others is refused as an older version. No other compatibility branch is kept.
+Packs of version 2 were still read until [ADR-0007](0007-subprojects-replace-variants.md); they are now refused like the others.

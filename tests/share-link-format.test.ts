@@ -2,12 +2,8 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 import { deflateRawSync } from 'node:zlib';
-import {
-  crc32,
-  LINK_PACK_VERSION,
-  packShareDocument,
-  type ShareDocument,
-} from '../src/model/linkPacker';
+import { crc32, LINK_PACK_VERSION, packShareDocument } from '../src/model/linkPacker';
+import type { HouseDocument } from '../src/model/subprojects';
 import {
   decodeShareLinkHash,
   LEGACY_SHARE_LINK_MESSAGE,
@@ -17,7 +13,7 @@ import {
 const FOLDER = new URL('./fixtures/share-links/', import.meta.url);
 const read = (name: string) =>
   JSON.parse(readFileSync(new URL(name, FOLDER), 'utf8')) as {
-    document: ShareDocument;
+    document: HouseDocument;
     hash: string;
   };
 
@@ -27,7 +23,7 @@ const linkOf = (packed: Uint8Array, change: (bytes: Uint8Array) => void) => {
   change(bytes);
   const body = bytes.subarray(0, bytes.length - 4);
   new DataView(bytes.buffer).setUint32(body.length, crc32(body));
-  return `#p3:${deflateRawSync(bytes).toString('base64url')}`;
+  return `#p4:${deflateRawSync(bytes).toString('base64url')}`;
 };
 
 test('links already shared still open, and the format has not changed under its version', async () => {
@@ -60,16 +56,11 @@ test('a whole link of another version says so instead of « tronqué »', async 
   assert.equal(await refusal(older), LEGACY_SHARE_LINK_MESSAGE);
   const newer = linkOf(packed, (bytes) => (bytes[0] = LINK_PACK_VERSION + 1));
   assert.equal(await refusal(newer), NEWER_SHARE_LINK_MESSAGE);
-  // Version 2 named several formats: read as the last one, or recognised as older.
-  const last = linkOf(packed, (bytes) => (bytes[0] = 2));
-  await decodeShareLinkHash(last);
-  const before = linkOf(packed.subarray(0, packed.length - 9), (bytes) => (bytes[0] = 2));
-  assert.equal(await refusal(before), LEGACY_SHARE_LINK_MESSAGE);
 });
 
 test('a link that inflates past any house is refused before it fills the memory', async () => {
   const bomb = deflateRawSync(Buffer.alloc(64 * 1024 * 1024), { level: 9 });
   const before = process.memoryUsage().arrayBuffers;
-  await assert.rejects(decodeShareLinkHash(`#p3:${bomb.toString('base64url')}`), /illisible/);
+  await assert.rejects(decodeShareLinkHash(`#p4:${bomb.toString('base64url')}`), /illisible/);
   assert.ok(process.memoryUsage().arrayBuffers - before < 32 * 1024 * 1024);
 });

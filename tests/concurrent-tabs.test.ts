@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { VariantSession, variantsStorageKey, STALE_MESSAGE } from '../src/furniture/variants';
+import { LayoutSession, furnishingStorageKey, STALE_MESSAGE } from '../src/furniture/layouts';
 import { createFurniture } from '../src/furniture/model';
 
 function withStorage(run: (storage: Map<string, string>) => void) {
@@ -23,9 +23,9 @@ function withStorage(run: (storage: Map<string, string>) => void) {
 }
 
 function openTab() {
-  const session = new VariantSession();
+  const session = new LayoutSession();
   session.register('p', ['ground']);
-  session.active('p');
+  session.load('p', 'ground');
   return session;
 }
 
@@ -36,16 +36,16 @@ test('the second tab cannot overwrite the first one’s work', () =>
     const stale: string[] = [];
     b.onStale = (id) => stale.push(id);
     a.save('p', 'ground', [createFurniture({ kind: 'sofa', position: [3, 3] })]);
-    const written = storage.get(variantsStorageKey('p'));
+    const written = storage.get(furnishingStorageKey('p'));
     assert.throws(
       () => b.save('p', 'ground', [createFurniture({ kind: 'table', position: [2, 2] })]),
       new Error(STALE_MESSAGE),
     );
-    assert.equal(storage.get(variantsStorageKey('p')), written);
+    assert.equal(storage.get(furnishingStorageKey('p')), written);
     assert.equal(b.isStale('p'), true);
     assert.deepEqual(stale, ['p']);
     // Even without a new comparison, the tab stays read-only.
-    assert.throws(() => b.select('p', 'initial'), new Error(STALE_MESSAGE));
+    assert.throws(() => b.save('p', 'ground', []), new Error(STALE_MESSAGE));
   }));
 
 test('a lone tab keeps saving normally', () =>
