@@ -25,6 +25,7 @@ import { roofHintState, hasRoof, roofPlace, roofToolActive, setRoofTool } from '
 import { closeSiteEdit, siteEditOpen, siteHintState, siteTool } from './siteEditing';
 import { placingFurniture } from './furniturePlacing';
 import { planTools } from './planTools';
+import { setTracingTool, tracingStep, tracingToolActive } from './planTracing';
 import { app } from './state';
 import {
   startWallTool,
@@ -77,17 +78,19 @@ export function togglePlanEditBar() {
 }
 
 export const planTool = (): PlanTool =>
-  flueTool.active
-    ? 'flue'
-    : lightTool.active
-      ? 'light'
-      : wallToolActive()
-        ? 'wall'
-        : roofToolActive()
-          ? 'roof'
-          : placingStairOn()
-            ? 'stair'
-            : (placingOpening() ?? 'select');
+  tracingToolActive()
+    ? 'trace'
+    : flueTool.active
+      ? 'flue'
+      : lightTool.active
+        ? 'light'
+        : wallToolActive()
+          ? 'wall'
+          : roofToolActive()
+            ? 'roof'
+            : placingStairOn()
+              ? 'stair'
+              : (placingOpening() ?? 'select');
 
 /** A Plan or exterior tool other than Sélection is on: the keys are its own. */
 export const drawingToolArmed = () =>
@@ -103,6 +106,7 @@ export function setPlanTool(tool: PlanTool) {
   flueTool.setActive(tool === 'flue');
   lightTool.setActive(tool === 'light');
   setRoofTool(tool === 'roof');
+  setTracingTool(tool === 'trace');
   if (tool === 'wall') {
     setPlacing(undefined);
     if (!wallToolActive()) startWallTool();
@@ -181,6 +185,7 @@ export function renderPlanHint() {
           openingNoun: placingType() && OPENING_CATALOGUE[placingType()!].noun,
           roof: roofToolActive() ? roofHintState() : undefined,
           stairFoot: stairFootState(),
+          tracing: tracingStep(),
           ...wallDraftState(),
         }),
     notice,
@@ -300,6 +305,7 @@ export function syncPlanEditBar() {
   activeButton('#flue-tool', tool === 'flue');
   activeButton('#light-tool', tool === 'light');
   activeButton('#roof-tool', tool === 'roof');
+  activeButton('#trace-tool', tool === 'trace');
   if (!project || (!open && !siteEditOpen())) {
     setHidden(el('#plan-tool-options'), true);
   } else if (open) {

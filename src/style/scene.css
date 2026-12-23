@@ -313,7 +313,8 @@
   color: rgb(255 255 255 / 88%);
 }
 .plan-edit-bar .plan-wall-types button[aria-pressed='true'],
-#wall-grid[aria-pressed='true'] {
+#wall-grid[aria-pressed='true'],
+#trace-options button[aria-pressed='true'] {
   background: var(--surface-hover);
   color: var(--green);
 }
@@ -431,6 +432,15 @@
   fill: #fcfef7;
   stroke: #2f6b3d;
   stroke-width: 1.5;
+}
+/* Multiplied: the paper disappears and the lines show over the floors already drawn. */
+.trace-overlay {
+  mix-blend-mode: multiply;
+}
+.trace-line {
+  fill: #875335;
+  stroke: #875335;
+  stroke-width: 2;
 }
 .placing-overlay {
   fill: none;

@@ -25,6 +25,7 @@ import {
 } from '../furniture/variants';
 import { closeDialog, downloadText, el, openDialog, pauseForDialog, toast } from './dom';
 import { app, MAX_IMPORTED, STORAGE } from './state';
+import { deleteProjectTracings } from './tracingStore';
 import { clearProjectHistories, setLayoutStatus } from './furnitureController';
 import { loadProject } from './projectView';
 import { scheduleLinkHashUpdate } from './shareLinkSync';
@@ -608,6 +609,7 @@ export function openRemoveProject() {
     imported = next;
     app.layoutSession.forgetProject(project.id);
     clearProjectHistories(project.id);
+    deleteProjectTracings(project.id).catch(() => {});
     closeDialog();
     renderProjectOptions();
     try {

@@ -85,6 +85,7 @@ test('tool keys ignore modifiers and unrelated letters', () => {
   assert.equal(key('r'), 'roof');
   assert.equal(key('c'), 'flue');
   assert.equal(key('l'), 'light');
+  assert.equal(key('i'), 'trace');
   assert.equal(key('c', { ctrlKey: true }), undefined, 'Ctrl+C still copies');
 });
 

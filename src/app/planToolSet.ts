@@ -10,6 +10,7 @@ import {
 import { planEditBarOpen } from './planEditBar';
 import { renderPlanSelection, selectionPointer, syncPlanSelection } from './planSelection';
 import { planTools } from './planTools';
+import { renderTracing, syncTracing, tracingPointer, tracingToolActive } from './planTracing';
 import { renderRoofEditing, roofPointer, roofToolActive, syncRoofEditing } from './roofEditing';
 import { renderSiteEdit, siteEditOpen, sitePointer, syncSiteEdit } from './siteEditing';
 import { render as renderWallDraft, wallPointer, wallToolActive } from './wallDrawing';
@@ -70,6 +71,15 @@ export function registerPlanTools() {
       sync: syncFlueEditing,
       render: renderFlueEditing,
       isActive: () => planEditBarOpen() && flueTool.active,
+      drawing: true,
+      renderWhenIdle: true,
+    },
+    {
+      name: 'trace',
+      pointer: tracingPointer,
+      sync: syncTracing,
+      render: renderTracing,
+      isActive: () => planEditBarOpen() && tracingToolActive(),
       drawing: true,
       renderWhenIdle: true,
     },

@@ -106,6 +106,7 @@ export function toolOptionsHtml(): string {
     `<span id="opening-options" class="${toolOptionsGroupClass}" hidden>${choices('Type d’ouverture', openings)}</span>` +
     `<span id="stair-options" class="${toolOptionsGroupClass}" hidden><span class="${toolOptionsLeadClass}">Forme :</span>${choices('Forme de l’escalier', stairs)}</span>` +
     `<span id="roof-options" class="${toolOptionsGroupClass}" hidden><span class="${toolOptionsLeadClass}">Un clic sur un pan place :</span>${choices('Un clic sur un pan place', roofs)}</span>` +
+    `<span id="trace-options" class="${toolOptionsGroupClass}" hidden><input id="trace-file" type="file" accept="image/*" aria-label="Image du plan à tracer" hidden><button type="button" id="trace-choose">Choisir une image…</button><button type="button" id="trace-scale" aria-pressed="false" title="Deux clics sur une cote connue, puis sa longueur">Mettre à l’échelle</button><form id="trace-length" class="inline-flex items-center gap-1" novalidate hidden><label class="${toolOptionsLabelClass}">Longueur réelle <span class="${toolOptionsUnitClass}"><input class="input" type="number" min="1" step="1"><span>cm</span></span></label><button type="submit">Valider</button></form><button type="button" id="trace-show" aria-pressed="true">Afficher</button><label id="trace-opacity-field" class="${toolOptionsLabelClass}">Opacité <input id="trace-opacity" type="range" min="10" max="100" step="5" value="60"></label><button type="button" id="trace-remove">Retirer</button></span>` +
     `<span id="surface-options" class="${toolOptionsGroupClass}" hidden>${choices('Type de surface', surfaces)}</span>` +
     `<span id="boundary-options" class="${toolOptionsGroupClass}" hidden>${choices('Type de limite', boundaries)}</span>` +
     `</div>`
@@ -117,6 +118,7 @@ const GROUPS = [
   'opening-options',
   'stair-options',
   'roof-options',
+  'trace-options',
   'surface-options',
   'boundary-options',
 ];
@@ -159,6 +161,7 @@ const PLAN_TOOL_BUTTONS: Partial<Record<PlanTool, string>> = {
   window: '#place-window',
   stair: '#place-stair',
   roof: '#roof-tool',
+  trace: '#trace-tool',
 };
 
 const SITE_TOOL_BUTTONS: Partial<Record<SiteTool, string>> = {
@@ -206,6 +209,7 @@ export function showToolOptions(root: ParentNode, state: ToolOptionsState) {
           'opening-options': false,
           'stair-options': false,
           'roof-options': false,
+          'trace-options': false,
           'surface-options': state.tool === 'surface',
           'boundary-options': state.tool === 'boundary',
         }
@@ -214,6 +218,7 @@ export function showToolOptions(root: ParentNode, state: ToolOptionsState) {
           'opening-options': state.tool === 'door' || state.tool === 'window',
           'stair-options': state.tool === 'stair',
           'roof-options': state.tool === 'roof',
+          'trace-options': state.tool === 'trace',
           'surface-options': false,
           'boundary-options': false,
         };
