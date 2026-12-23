@@ -38,6 +38,12 @@ included), ceiling lamps evaluated per room in the materials instead of as Babyl
 
 A pixel now pays only for the lamps of its room, and switching one compiles nothing.
 
+Measured 2026-12-23 on the same GPU and at the same size, private house with every door open,
+lamps lighting through openings against the commit before, two runs each: Visite 3.2 and
+3.2 ms → 3.5 and 2.9 ms, Vue 3D 2.8 and 2.4 → 3.0 and 2.4 ms, programs unchanged (37 / 61).
+The cost is within the noise because the lamp table is sorted by zone: looping over every lamp
+and opening for each pixel took 5.5–7.7 ms. Not measured in a headset.
+
 ## Still short of the goal
 
 Owner reports since then: an RTX 3060 laptop runs at ~50 frames/s, and the Quest 2 alone
