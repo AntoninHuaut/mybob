@@ -6,6 +6,7 @@ import { runsForm } from './runs/form';
 import { showerForm } from './shower/form';
 import { sofaForm } from './sofa/form';
 import { tvForm } from './tv/form';
+import type { PlateTarget } from './wall-plate/controls';
 import { wallPlateForm } from './wall-plate/form';
 
 /** Dialog fields of each category, in display order; most categories have none. */
@@ -49,8 +50,9 @@ const active = (kind: string) => CATEGORY_FORMS[kind as FurnitureKind] ?? [];
 
 export const categorySizeFields = (item: FurnitureItem) =>
   FORMS.map((form) => form.sizeFields?.(item) ?? '').join('');
-export const categoryFields = (item: FurnitureItem) =>
-  FORMS.map((form) => form.fields?.(item) ?? '').join('');
+/** `targets` is what the level's wall plates can operate. */
+export const categoryFields = (item: FurnitureItem, targets: readonly PlateTarget[]) =>
+  FORMS.map((form) => form.fields?.(item, targets) ?? '').join('');
 
 export const depthField = (kind: string) =>
   active(kind).find((form) => form.depth)?.depth ?? { label: 'Profondeur' };

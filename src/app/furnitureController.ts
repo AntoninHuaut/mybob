@@ -21,6 +21,7 @@ import { ArrangementPanel } from '../ui/arrangementPanel';
 import { FurnitureClipboard } from '../furniture/clipboard';
 import { chairsAroundTable } from '../furniture/categories/tables/chairs';
 import { offersAction } from '../furniture/categories/models';
+import { plateTargets } from '../furniture/categories/wall-plate/controls';
 import { snapDraggedFurniture, defaultSnapSettings } from '../furniture/arrangement';
 import { FurnitureHistory, type FurnitureItem, type FurnitureSection } from '../furniture/model';
 import { checkFurniture } from '../furniture/checks';
@@ -486,6 +487,7 @@ export function mountFurniture() {
   furnitureLayer.setCirculation(app.display.circulation);
   furnitureLayer.onSelect = selectFurniture;
   furnitureLayer.onEdit = openFurnitureEditor;
+  furnitureLayer.claims = (hit) => viewer.answersPost(hit);
   furnitureLayer.onDragBlocked = toast;
   furnitureLayer.onDropPreview = (room) =>
     toast(`Relâchez pour déposer le meuble dans « ${room.name} ».`);
@@ -541,6 +543,7 @@ function createFurniturePanel() {
     getSections: () => session.sections,
     getSelectedId: () => selectedFurnitureId,
     getLevel: furnitureLevel,
+    getPlateTargets: () => plateTargets(app.viewer.level, app.current.site),
     getAddPosition: () =>
       app.selectedRoom?.viewpoint ?? app.selectedRoom?.label ?? app.viewer.level.spawn.position,
     getAddRoomName: () =>

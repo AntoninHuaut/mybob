@@ -1061,3 +1061,34 @@ test('every parametric category round-trips its params through #p3:, on a full l
     items.map((item) => item.params),
   );
 });
+
+test('a share link keeps what each post operates, and drops links to deleted openings', async () => {
+  const project = readPlan(PLANS[0]);
+  const level = project.levels[0];
+  const wall = level.walls.find((candidate) => candidate.openings?.length)!;
+  const plate = (targets?: string[][]) =>
+    createFurniture({ kind: 'wall-plate', params: { posts: ['shutter', 'shutter'], targets } });
+  const book = (...items: ReturnType<typeof plate>[]) =>
+    validateVariantBook(
+      {
+        version: 2,
+        activeId: 'initial',
+        variants: [{ id: 'initial', name: 'Initial', levels: { [level.id]: items } }],
+      },
+      project.levels.map(({ id }) => id),
+    );
+  const pack = (...items: ReturnType<typeof plate>[]) =>
+    packShareDocument(shareDocument(project, book(...items)));
+  const document = unpackShareDocument(
+    pack(plate(), plate([['gone'], [wall.openings![0].id, 'gone']])),
+  );
+  const back = document.furnishing!.variants.variants[0].levels[document.levels[0].id];
+  const opening = document.levels[0].walls[level.walls.indexOf(wall)].openings![0];
+  assert.deepEqual(back[0].params, { posts: ['shutter', 'shutter'] });
+  assert.deepEqual(back[1].params, {
+    posts: ['shutter', 'shutter'],
+    targets: [[], [opening.id]],
+  });
+  assert.deepEqual(packShareDocument(document), pack(plate(), plate([[], [wall.openings![0].id]])));
+  assert.deepEqual(pack(plate([['gone'], []])), pack(plate()), 'no link left: the same bytes');
+});

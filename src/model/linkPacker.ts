@@ -316,6 +316,32 @@ function packVariant(packer: Packer, variant: LayoutVariant, levelIds: string[])
   }
 }
 
+/** What a link of a wall plate leads to, written before its position. Append only. */
+const LINK_TARGETS = ['opening'] as const;
+
+/**
+ * Every link of a wall plate's posts, as positions: variant, level, piece, post, then the
+ * target's kind and place. A link to something gone from the level is left out.
+ */
+function plateLinks({ levels, furnishing }: ShareDocument): number[][] {
+  const links: number[][] = [];
+  (furnishing?.variants.variants ?? []).forEach((variant, v) =>
+    levels.forEach((level, l) =>
+      (variant.levels[level.id] ?? []).forEach((item, i) => {
+        if (item.kind !== 'wall-plate') return;
+        item.params.targets?.forEach((ids, p) => {
+          for (const id of ids)
+            level.walls.forEach((wall, w) => {
+              const o = (wall.openings ?? []).findIndex((opening) => opening.id === id);
+              if (o >= 0) links.push([v, l, i, p, LINK_TARGETS.indexOf('opening'), w, o]);
+            });
+        });
+      }),
+    ),
+  );
+  return links;
+}
+
 /**
  * Packs a complete export document. The binary description is deterministic: two identical
  * states always produce the same bytes, whatever the platform.
@@ -336,13 +362,15 @@ export function packShareDocument(document: ShareDocument): Uint8Array {
     (SITE_DETAIL_COLORS.some((key) => project.site![key] !== undefined) ||
       !!project.site.boundaries?.some((line) => line.color !== undefined) ||
       !!project.site.roofs?.some((roof) => roof.vents?.length));
+  const links = plateLinks(document);
   packer.u(
     (project.site ? 1 : 0) |
       (project.solar ? 2 : 0) |
       (project.finishes ? 4 : 0) |
       (furnishing ? 8 : 0) |
       (project.finishes?.floorFinish === 'blond-parquet' ? 16 : 0) |
-      (detailed ? 32 : 0),
+      (detailed ? 32 : 0) |
+      (links.length ? 64 : 0),
   );
   packer.str(project.id);
   packer.str(project.name);
@@ -593,7 +621,7 @@ export function packShareDocument(document: ShareDocument): Uint8Array {
     packer.mm(flue.stack);
     packer.mm(flue.aboveRidge);
   }
-  if (detailed || document.flues?.some((flue) => flue.stackColor !== undefined))
+  if (detailed || links.length || document.flues?.some((flue) => flue.stackColor !== undefined))
     for (const flue of document.flues ?? []) packer.optColor(flue.stackColor);
   if (detailed) {
     for (const key of SITE_DETAIL_COLORS) packer.optColor(project.site![key]);
@@ -605,6 +633,10 @@ export function packShareDocument(document: ShareDocument): Uint8Array {
         packer.point(vent.center);
       }
     }
+  }
+  if (links.length) {
+    packer.u(links.length);
+    for (const link of links) for (const index of link) packer.u(index);
   }
   const body = packer.bytes();
   const sealed = new Uint8Array(body.length + 4);
@@ -1188,6 +1220,20 @@ function readPack(data: Uint8Array): ShareDocument {
         if (!kind) throw new LinkPackError('Sortie de toit inconnue.');
         (roof.vents ??= []).push({ id: `sortie-toit-${r}-${i}`, kind, center: reader.point() });
       }
+    }
+  }
+  if (flags & 64) {
+    const count = reader.count(100_000);
+    for (let i = 0; i < count; i++) {
+      const variant = project.furnishing?.variants.variants[reader.u()];
+      const level = project.levels[reader.u()];
+      const item = level && variant?.levels[level.id][reader.u()];
+      const post = reader.u();
+      reader.oneOf(LINK_TARGETS);
+      const id = level?.walls[reader.u()]?.openings?.[reader.u()]?.id;
+      if (item?.kind !== 'wall-plate' || post >= item.params.posts.length || !id)
+        throw new LinkPackError('Liaison de plaque illisible.');
+      (item.params.targets ??= item.params.posts.map(() => []))[post].push(id);
     }
   }
   reader.end();

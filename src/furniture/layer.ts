@@ -29,6 +29,7 @@ import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Plane } from '@babylonjs/core/Maths/math.plane';
 import { Camera } from '@babylonjs/core/Cameras/camera';
+import type { PickingInfo } from '@babylonjs/core/Collisions/pickingInfo';
 import { PointerEventTypes, type PointerInfo } from '@babylonjs/core/Events/pointerEvents';
 import type { Observer } from '@babylonjs/core/Misc/observable';
 import { floorElevationAt, pointInPolygon } from '../model/geometry';
@@ -140,6 +141,8 @@ export class FurnitureLayer {
   /** A drag released over another room landed the piece there. */
   onDroppedInRoom?: (room: Room) => void;
   snapPlacement?: (item: FurnitureItem, items: FurnitureItem[]) => SnapResult;
+  /** The house answers this press itself (a linked switch in Vue 3D): nothing is selected. */
+  claims?: (hit: PickingInfo | null) => boolean;
   private items: FurnitureItem[] = [];
   private visuals = new Map<string, Visual>();
   private planMaterials = new Map<PBRMaterial, StandardMaterial>();
@@ -571,6 +574,9 @@ export class FurnitureLayer {
     const root = buildPieceParts(item, this.scene, material, tiles, (drawing) =>
       this.drawnMaterial(materials, drawing),
     );
+    if (item.kind === 'wall-plate')
+      for (const mesh of root.getChildMeshes())
+        mesh.metadata.plate = { ...item.params, width: item.width };
     // Bake child transforms (including dressing runs) while the piece root is
     // still identity, then retain one collidable triangle mesh per finish.
     // A part that moves on its own (a swing flap) keeps its mesh and pivot, thawed to move.
@@ -593,11 +599,12 @@ export class FurnitureLayer {
       const group = parts.filter((mesh) => mesh.material === mat);
       if (group.length < 2) continue;
       const name = group.find((mesh) => mesh.name.includes(':continuous-'))?.name ?? group[0].name;
+      const { metadata } = group[0];
       const merged = Mesh.MergeMeshes(group, true, true);
       if (!merged) throw new Error('Furniture part merge failed');
       merged.parent = root;
       merged.name = name;
-      merged.metadata = { kind: 'furniture', id: item.id };
+      merged.metadata = metadata;
       merged.checkCollisions = true;
       merged.receiveShadows = true;
     }
@@ -618,6 +625,12 @@ export class FurnitureLayer {
 
   private pointer(event: PointerInfo): void {
     if (!this.interactive || this.disposed) return;
+    if (
+      (event.type === PointerEventTypes.POINTERDOUBLETAP ||
+        event.type === PointerEventTypes.POINTERDOWN) &&
+      this.claims?.(event.pickInfo)
+    )
+      return;
     if (event.type === PointerEventTypes.POINTERDOUBLETAP) {
       const mesh = event.pickInfo?.pickedMesh;
       if (mesh?.metadata?.kind === 'furniture') this.onEdit?.(mesh.metadata.id);

@@ -91,6 +91,10 @@ function setup(initialEditing = true, initial: FurnitureItem['kind'] | Furniture
       lights: [],
       spawn: { position: [3, 3], yaw: 0 },
     }),
+    getPlateTargets: () => [
+      { id: 'bay', post: 'shutter', room: 'Séjour', label: 'Baie vitrée' },
+      { id: 'window', post: 'shutter', room: 'Chambre', label: 'Fenêtre' },
+    ],
     getAddPosition: () => [3, 3],
     onPlace: (item) => placing.push(item),
     onAdd: (item, _linkedTo, newSection) => {
@@ -1671,6 +1675,45 @@ test('dimension inputs lower their minimum to 0.5 cm for custom pieces and keep 
     for (const name of ['width', 'depth', 'height']) {
       assert.equal((addForm.elements.namedItem(name) as unknown as DOMInput).min, '0.5');
     }
+  } finally {
+    cleanup();
+  }
+});
+
+test('a shutter control lists the level shutters by room and keeps the ticked ones', () => {
+  const plate = createFurniture({
+    kind: 'wall-plate',
+    id: 'sofa',
+    position: [3, 3],
+    params: { posts: ['shutter', 'socket'], targets: [['gone'], []] },
+  });
+  const { window, editor, getItems, cleanup } = setup(true, plate);
+  try {
+    const boxes = () => [
+      ...editor.querySelectorAll<DOMInput>('[data-plate-links] input[type=checkbox]'),
+    ];
+    // Happy DOM misreads the `selected` option of a parsed list: choose it as a user would.
+    const post = editor.querySelector<DOMInput>('select[name=platePost1]')!;
+    post.value = 'shutter';
+    post.dispatchEvent(new window.Event('input', { bubbles: true }));
+    const unlinked = () => editor.querySelector<DOMInput>('[data-plate-unlinked]')!.hidden;
+    assert.deepEqual(
+      [...editor.querySelectorAll('[data-plate-links] [role=group]')].map((group) =>
+        group.textContent!.replace(/\s+/g, ' ').trim(),
+      ),
+      ['Séjour Baie vitrée', 'Chambre Fenêtre'],
+    );
+    assert.equal(unlinked(), false, 'a link to a deleted opening is no link');
+    boxes()[1].checked = true;
+    boxes()[1].dispatchEvent(new window.Event('input', { bubbles: true }));
+    assert.equal(unlinked(), true);
+    const form = editor.querySelector<DOMForm>('form')!;
+    form.reportValidity = () => true;
+    form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
+    assert.deepEqual(getItems()[0].params, {
+      posts: ['shutter', 'socket'],
+      targets: [['window'], []],
+    });
   } finally {
     cleanup();
   }

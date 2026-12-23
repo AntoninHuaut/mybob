@@ -43,13 +43,13 @@ import {
   wallLength,
   wallSections,
 } from '../model/geometry';
+import { hasShutter } from '../model/openingCatalogue';
 import { TERRACE_BOARDS, TERRACE_SLABS, type PieceFinish } from './finishMaps';
 import { piecesMaterial } from './materials';
 import { polygonMesh, wallFloorSpan, worldScaleUvs } from './buildHouse';
 import {
   CHIMNEY_CAP,
   chimneyTrims,
-  hasShutter,
   openingTrims,
   roofTrims,
   roofVentTrims,

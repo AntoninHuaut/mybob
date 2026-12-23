@@ -337,14 +337,17 @@ export class ViewportProjection {
     const marker = this.viewport.querySelector<SVGGElement>('#map-marker');
     if (viewer.mode === 'walk') {
       const starting = !el('#walk-start').hidden || viewer.viewSettled === false;
-      setHidden(el('#door-prompt'), !frame.nearDoor || starting);
+      const usable = frame.nearDoor || !!frame.nearPost;
+      setHidden(el('#door-prompt'), !usable || starting);
+      setHidden(el('#door-prompt kbd'), !!frame.nearPost && frame.nearPost.on === undefined);
+      setText(el('#door-prompt-label'), frame.nearPost?.label ?? 'Ouvrir / fermer');
       setHidden(el('#stair-prompt'), !frame.nearStair || starting);
       if (frame.nearStair)
         setText(
           el('#stair-prompt-label'),
           frame.nearStair === 'up' ? 'Monter à l’étage' : 'Descendre',
         );
-      setAttribute(el('#furniture-edit-prompt'), 'data-stacked', String(frame.nearDoor));
+      setAttribute(el('#furniture-edit-prompt'), 'data-stacked', String(usable));
       setHidden(
         el('#furniture-edit-prompt'),
         !frame.nearFurnitureId ||

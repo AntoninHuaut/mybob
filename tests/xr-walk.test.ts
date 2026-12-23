@@ -243,6 +243,9 @@ function headsetWalk(
       toggleDoor: (id) => {
         doorActions.push(id);
       },
+      operatePost: ({ post, targets }) => {
+        doorActions.push(`${post}:${targets}`);
+      },
       takeStair: (id, direction) => {
         stairActions.push({ id, direction });
         return true;
@@ -362,6 +365,11 @@ test('the controller trigger takes the aimed stair once per press and respects o
     step(true);
     assert.equal(toggled, 1, 'the trigger swings a shower flap like a door');
     assert.deepEqual(session.doorActions, ['door']);
+    const plate = { posts: ['shutter'], targets: [['bay']], width: 0.08 };
+    stair.metadata = { kind: 'furniture', id: 'plate', plate };
+    step(false);
+    step(true);
+    assert.deepEqual(session.doorActions, ['door', 'shutter:bay']);
     stair.metadata = { kind: 'stair', id: 'far', direction: 'up' };
     stair.position.z = -2;
     stair.computeWorldMatrix(true);

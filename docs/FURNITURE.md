@@ -65,7 +65,9 @@ A shower is described by two independent settings: the tray height in centimetre
 
 The shower form also describes its column, so a named product renders as itself. **Pommeau** chooses a round or square rain head, **Dimension du pommeau** its size (5–60 cm) and **Hauteur de colonne** the height of the head (the column tops out there); **Côté de la colonne** moves the column to the back, left or right of the tray, and **Pommeau à main sur barre** adds a thermostatic mixer, a hand shower on its slider and the hose. The arm holds the head 46 cm from the wall, or less on a shallow tray. A stated head size is clamped to the tray, so shrinking a shower never pushes the head through the glass; the column and the head count in the « Très proche d’un vitrage » check. A shower without column settings shows a plain bar with a square head of 22 % of its width at 92 % of its height.
 
-A **Prise ou interrupteur** is a wall plate of one to five posts, listed from left to right seen from the front: power socket, RJ45, TV socket, cable outlet, light switch or roller shutter control. Its width follows the number of posts, 71 mm apart, and can still be typed. The mechanisms are drawn on its front; Plan shows one symbol per post in front of the plate, larger than the plate is deep. It switches nothing in the visit.
+A **Prise ou interrupteur** is a wall plate of one to five posts, listed from left to right seen from the front: power socket, RJ45, TV socket, cable outlet, light switch or roller shutter control. Its width follows the number of posts, 71 mm apart, and can still be typed. The mechanisms are drawn on its front; Plan shows one symbol per post in front of the plate, larger than the plate is deep.
+
+Under the posts, each **Commande de volet** lists the level's roller shutters by room: tick the ones it works in the visit and in Vue 3D ([USAGE](USAGE.md)). Several posts may share a shutter. A post with nothing ticked is « Non relié ». A plate only works its own level, and a link goes with the opening it named.
 
 A level holds up to 400 pieces per variant.
 

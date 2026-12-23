@@ -1,4 +1,5 @@
 import type { FurnitureItem, FurnitureKind, FurnitureParams } from '../model';
+import type { PlateTarget } from './wall-plate/controls';
 
 /** Measurements read from a dialog, in metres; `params` stays undefined unless the category sets it. */
 export interface FormMeasurements {
@@ -20,7 +21,7 @@ export interface CategoryForm {
   /** Fields shown above the exact dimensions, as the main way to size the piece. */
   sizeFields?(item: FurnitureItem): string;
   /** Fields shown below the dimensions. */
-  fields?(item: FurnitureItem): string;
+  fields?(item: FurnitureItem, targets: readonly PlateTarget[]): string;
   /** Label and initial value of the depth field, when depth means something else here. */
   depth?: { label: string; value?(item: FurnitureItem): number };
   /** Width and depth follow these fields and are never typed. */

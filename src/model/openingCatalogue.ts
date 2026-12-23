@@ -30,6 +30,10 @@ export function hasGlass(opening: Opening): boolean {
 export const isWindowOrBay = ({ kind }: Pick<Opening, 'kind'>) =>
   kind === 'window' || kind === 'sliding';
 
+/** Whether the opening takes a roller shutter, on a house that has them (`site.shutterColor`). */
+export const hasShutter = (opening: Pick<Opening, 'kind' | 'noShutter'>) =>
+  isWindowOrBay(opening) && !opening.noShutter;
+
 export const OPENING_CATALOGUE: Record<OpeningType, CatalogueEntry> = {
   door: {
     label: 'Porte',

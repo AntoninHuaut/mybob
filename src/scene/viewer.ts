@@ -9,6 +9,12 @@ import {
 } from './cameraTransition';
 import { smoothstep } from './surfaceMaps';
 import { refreshFixtureLights } from './fixtureLights';
+import { aimedPost, type AimedPost } from './plateAim';
+import {
+  plateTargets,
+  postAction,
+  type PostAction,
+} from '../furniture/categories/wall-plate/controls';
 import { createSkyLayer, createWalkHorizon, WALK_SKY_GAIN } from './sky';
 import type { Layer } from '@babylonjs/core/Layers/layer';
 import { installCanonicalDefineOrder } from './canonicalDefines';
@@ -141,6 +147,8 @@ export interface FrameInfo {
   nearDoor: boolean;
   /** A stair tread within reach ahead, and the way it leads. */
   nearStair?: StairDirection;
+  /** The control post aimed at within reach, and what it would do. */
+  nearPost?: PostAction;
   nearFurnitureId?: string;
   locked: boolean;
 }
@@ -811,7 +819,10 @@ export class HouseViewer {
         return;
       }
       const hit = event.pickInfo;
-      if (hit?.pickedMesh?.metadata?.kind === 'furniture') return;
+      if (hit?.pickedMesh?.metadata?.kind === 'furniture') {
+        if (this.answersPost(hit)) this.operatePost(aimedPost(hit)!);
+        return;
+      }
       if (hit?.pickedMesh?.metadata?.kind === 'door') {
         const { id } = hit.pickedMesh.metadata;
         // A shutter does not answer where its wall is not drawn: in the plan, or above a section.
@@ -1113,7 +1124,8 @@ export class HouseViewer {
   }
 
   /**
-   * E or a click in the visit: the door or shower flap ahead opens or closes, the stair ahead is taken.
+   * E or a click in the visit: the door, shower flap, switch or shutter control ahead answers,
+   * the stair ahead is taken.
    * A click that is not made with a captured mouse never changes floor.
    */
   useAhead(stairs = true) {
@@ -1128,7 +1140,9 @@ export class HouseViewer {
 
   private use(hit: PickingInfo | null, stairs: boolean) {
     const metadata = hit?.pickedMesh?.metadata;
-    if (metadata?.kind === 'door') this.toggleDoor(metadata.id);
+    const post = aimedPost(hit);
+    if (post) this.operatePost(post);
+    else if (metadata?.kind === 'door') this.toggleDoor(metadata.id);
     else if (typeof metadata?.toggle === 'function') {
       metadata.toggle();
       this.requestRender();
@@ -1219,6 +1233,30 @@ export class HouseViewer {
     this.dimensions.forEach((mesh) => mesh.setEnabled(false));
     this.updateSection();
     this.updateCutaway();
+  }
+
+  /** What the post's links still lead to on the displayed level, with their present state. */
+  private postTargets({ post, targets }: AimedPost) {
+    return plateTargets(this.level, this.site)
+      .filter((target) => target.post === post && targets.includes(target.id))
+      .flatMap((target) => {
+        const shutter = this.exterior?.shutters.find((s) => s.id === `shutter:${target.id}`);
+        return shutter ? [{ ...target, shutter, on: shutter.target === 0 }] : [];
+      });
+  }
+
+  private operatePost(aimed: AimedPost) {
+    const targets = this.postTargets(aimed);
+    const { on } = postAction(aimed.post, targets);
+    if (on === undefined) return;
+    for (const { shutter } of targets) shutter.target = on ? 0 : 1;
+    this.requestRender();
+  }
+
+  /** In Vue 3D, a click on a linked switch or shutter control operates it. */
+  answersPost(hit: PickingInfo | null): boolean {
+    const post = this.mode === 'overview' ? aimedPost(hit) : undefined;
+    return !!post && this.postTargets(post).length > 0;
   }
 
   /** A door, a window, a garden gate or a roller shutter. */
@@ -1904,6 +1942,7 @@ export class HouseViewer {
       isDestination: (point) =>
         !!this.loadedProject && isHeadsetDestination(scene, this.loadedProject, this.level, point),
       toggleDoor: (id) => this.toggleDoor(id),
+      operatePost: (post) => this.operatePost(post),
       takeStair: (id, direction) => this.takeStair(id, direction),
       stairAt: (point) => {
         const passage = this.loadedProject && stairTrigger(this.loadedProject, this.level, point);
@@ -2141,6 +2180,7 @@ export class HouseViewer {
         roomId: room?.id,
         nearDoor: aim.nearDoor,
         nearStair: aim.nearStair,
+        nearPost: aim.post && postAction(aim.post.post, this.postTargets(aim.post)),
         nearFurnitureId: this.paused ? undefined : aim.furnitureId,
         locked: this.mouseCaptured,
       }));
