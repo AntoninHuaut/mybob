@@ -262,6 +262,8 @@ camera moves. Neither fires during a headset session: nothing in the page is see
   `PrePassRenderer` defers `postProcessManager._prepareFrame()` until after mesh draw,
   `createOrbitTaa` applies projection jitter before the draw phase (deduplicated per render id)
   and restores the clean projection matrix after the camera finishes and on move/exit/disposal;
+  a furniture change under a still camera (a drag) counts as a camera move for that image
+  (`OrbitContentMotion`), or the blend would smear the piece over its past positions;
   `ViewEffects.updateOrbit` also calls `camera.resetViewHistory()` when switching between
   Vue 3D and the maison fermée state so stale TAA history never ghosts across the jump. Full-resolution
   `FxaaPostProcess` (`createOrbitFxaa`) runs at the tail of the orbit chain (`orbitTaa` ->

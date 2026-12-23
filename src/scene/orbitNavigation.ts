@@ -46,3 +46,22 @@ export function fitOrbitNearPlane(camera: ArcRotateCamera) {
   fit();
   camera.onViewMatrixChangedObservable.add(fit);
 }
+
+/**
+ * Something moved under a still camera (a dragged piece). The orbit's temporal antialiasing only
+ * watches the camera: left alone, it blends the piece's past positions into a smear.
+ */
+export class OrbitContentMotion {
+  private seen?: number;
+
+  constructor(private readonly revision: () => number) {}
+
+  /** Call after Babylon's `camera.update()`, which clears the flag, and before the image is drawn. */
+  apply(camera: ArcRotateCamera) {
+    const revision = this.revision();
+    const moved = this.seen !== undefined && this.seen !== revision;
+    this.seen = revision;
+    // A forced view matrix marks the camera as moved: no blending and no jitter for this image.
+    if (moved) camera.getViewMatrix(true);
+  }
+}

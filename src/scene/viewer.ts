@@ -64,7 +64,7 @@ import {
   withLevelPhoto,
 } from './walkCamera';
 import { builtOutline, fitOverview, siteOverviewLevel, type PlanReserve } from './framing';
-import { fitOrbitNearPlane, panOrbitWithKeys } from './orbitNavigation';
+import { fitOrbitNearPlane, OrbitContentMotion, panOrbitWithKeys } from './orbitNavigation';
 import {
   editableFurnitureId,
   HeldKeys,
@@ -825,7 +825,9 @@ export class HouseViewer {
   private watchFrames(scene: Scene) {
     scene.onBeforeAnimationsObservable.add(() => this.beforeFrame());
     // Update the cutaway after Babylon's camera.update() advances orbit position without pre-syncing _cache.
+    const furniture = new OrbitContentMotion(() => furnitureObstaclesRevision(scene));
     scene.onBeforeRenderObservable.add(() => {
+      if (scene.activeCamera === this.orbit) furniture.apply(this.orbit);
       if (
         this.transitions?.cameraTransition.active &&
         this.mode === 'overview' &&
