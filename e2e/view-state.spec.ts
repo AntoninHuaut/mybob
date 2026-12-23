@@ -270,7 +270,8 @@ test.describe('touch-only navigation', () => {
     await expect.poll(async () => Math.abs((await pose())[2] - heading)).toBeGreaterThan(5);
     await touch('touchEnd');
 
-    await page.locator('#mini-plan').tap();
+    // Anywhere on the tile opens the plan.
+    await page.locator('.mini-card').tap();
     await expect(page.locator('[data-view=plan]')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('#walk-stick')).toBeHidden();
   });

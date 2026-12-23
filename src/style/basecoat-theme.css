@@ -317,8 +317,9 @@
       --control-height: 40px;
       --control-height-sm: 40px;
     }
+    /* Over the fields' own text utility: Safari zooms into a focused field under 16 px. */
     .solar-dialog :is(.input, .select) {
-      font-size: 16px;
+      font-size: 16px !important;
     }
   }
   .plan-edit-options input.input {
