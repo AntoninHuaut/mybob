@@ -2,12 +2,16 @@ import type { Page } from '@playwright/test';
 
 type Files = Parameters<Page['setInputFiles']>[1];
 
+/** The new project title can appear while its first frames are still behind a modal. */
+export async function projectReady(page: Page) {
+  await page.locator('dialog[aria-busy=true]').waitFor({ state: 'detached' });
+}
+
 /** selectOption can change a native control even when a modal makes it inert. */
 export async function selectProject(page: Page, id: string) {
-  const opening = page.locator('dialog[aria-busy=true]');
-  await opening.waitFor({ state: 'detached' });
+  await projectReady(page);
   await page.locator('#project-select').selectOption(id);
-  await opening.waitFor({ state: 'detached' });
+  await projectReady(page);
 }
 
 /** « Importer »: the file, then its name, kept as the file has it unless `name` is given. */

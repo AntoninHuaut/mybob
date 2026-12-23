@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { createFurniture } from '../src/furniture/model';
 import { decodeShareLinkHash } from '../src/model/shareLink';
 import { startupDone } from './startup';
-import { importProject } from './importProject';
+import { importProject, projectReady } from './importProject';
 
 // The link carries the project state: check the emission (#p3:), the recipient's
 // read-only state, adoption, silence for the owner and the divergence of an old link.
@@ -100,6 +100,7 @@ async function importLinkProject(
     buffer: Buffer.from(JSON.stringify(project)),
   });
   await expect(page.locator('#project-select option:checked')).toHaveText('Maison du lien');
+  await projectReady(page);
 }
 
 async function captureClipboard(page: Page) {

@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { startupDone } from './startup';
-import { importProject, selectProject } from './importProject';
+import { importProject, projectReady, selectProject } from './importProject';
 
 async function importHouse(page: Page) {
   const project = JSON.parse(await readFile('public/projects/maison-atelier.json', 'utf8'));
@@ -57,8 +57,7 @@ test('import and project selection acknowledge the action before replacing the h
       }),
   );
   expect(firstFrame).toEqual({ busy: true, project: 'studio-demo' });
-  const opening = page.locator('dialog[aria-busy=true]');
-  await expect(opening).toHaveCount(0);
+  await projectReady(page);
   const select = page.locator('#project-select');
   await expect(select).toHaveValue(demo.id);
   await select.focus();
@@ -68,7 +67,7 @@ test('import and project selection acknowledge the action before replacing the h
     return !!document.querySelector('dialog:modal[aria-busy=true]');
   });
   expect(guarded).toBe(true);
-  await expect(opening).toHaveCount(0);
+  await projectReady(page);
   await expect(page.locator('#rename-project')).toBeDisabled();
   await expect(page.locator('#scene')).toBeFocused();
 });

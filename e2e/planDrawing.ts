@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test';
+import { projectReady } from './importProject';
 
 type Point = [number, number];
 
@@ -64,6 +65,15 @@ export async function clickPlan(page: Page, at: Point) {
   await page.mouse.click(...at);
 }
 
+export async function startDrawing(page: Page) {
+  const menu = page.locator('#toggle-sidebar');
+  if ((await menu.getAttribute('aria-expanded')) !== 'true') await menu.click();
+  await page.getByRole('button', { name: 'Nouvelle maison' }).click();
+  await expect(page.locator('#header-project')).toHaveText('Nouvelle maison');
+  await expect(page.locator('#plan-hint')).toContainText('premier angle');
+  await projectReady(page);
+}
+
 /**
  * « Nouvelle maison », then a 4 × 3 m clear room with 0.20 m walls drawn on the Plan: a first
  * corner on the 5 cm grid, then axis lengths 420 / 320 cm typed with arrow keys. Returns that
@@ -74,13 +84,9 @@ export async function drawClearRoom(
   /** Width and depth of the room, in centimetres. */
   [width, depth] = ['420', '320'],
 ): Promise<Point> {
-  const menu = page.locator('#toggle-sidebar');
-  if ((await menu.getAttribute('aria-expanded')) !== 'true') await menu.click();
-  await page.getByRole('button', { name: 'Nouvelle maison' }).click();
-  await expect(page.locator('#header-project')).toHaveText('Nouvelle maison');
-  await expect(page.locator('#plan-hint')).toContainText('premier angle');
+  await startDrawing(page);
   const box = (await page.locator('#scene').boundingBox())!;
-  await page.mouse.click(box.x + box.width * 0.45, box.y + box.height * 0.45);
+  await clickPlan(page, [box.x + box.width * 0.45, box.y + box.height * 0.45]);
   for (const [length, arrow] of [
     [width, 'ArrowRight'],
     [depth, 'ArrowDown'],
