@@ -28,7 +28,7 @@ const geometryChanged = (before: FurnitureItem | undefined, after: FurnitureItem
   before.position[0] !== after.position[0] ||
   before.position[1] !== after.position[1];
 
-/** Isolated popup transaction. Only the caller's explicit Save commits this snapshot. */
+/** One candidate layout: a change that breaks a rule throws and leaves it as it was. */
 export class FurnitureEditorDraft {
   private current: FurnitureItem[];
   private currentSections: FurnitureSection[];
@@ -64,7 +64,7 @@ export class FurnitureEditorDraft {
 
   private requireSelected(): FurnitureItem {
     const selected = this.current.find((item) => item.id === this.selection);
-    if (!selected) throw new Error('Aucun meuble n’est sélectionné dans ce brouillon.');
+    if (!selected) throw new Error('Aucun meuble n’est sélectionné.');
     return selected;
   }
 
@@ -96,7 +96,7 @@ export class FurnitureEditorDraft {
   update(item: FurnitureItem, sections: FurnitureSection[] = this.currentSections): void {
     const selected = this.requireSelected();
     if (item.id !== selected.id)
-      throw new Error('Le meuble modifié ne correspond pas à la sélection du brouillon.');
+      throw new Error('Le meuble modifié n’est plus celui qui est sélectionné.');
     const adjusted = fitFurnitureResize(selected, item, this.level, (candidate) => {
       try {
         const moved = constrainGroupDrag(

@@ -164,7 +164,8 @@ test('eight chairs, independent copy and history without intercepting fields', a
   await expect(page.locator('[data-furniture-edit-id]')).toHaveCount(9);
   await furnishings(page);
   await page.getByRole('button', { name: 'Modifier Chaise 1', exact: true }).click();
-  const editor = page.getByRole('dialog', { name: 'Modifier Chaise 1', exact: true });
+  const editor = page.getByRole('region', { name: 'Modifier Chaise 1', exact: true });
+  await editor.getByRole('button', { name: 'Avancé', exact: true }).click();
   await editor.getByLabel('Nom', { exact: true }).fill('Brouillon');
   await editor
     .getByLabel('Nom', { exact: true })
@@ -173,7 +174,9 @@ test('eight chairs, independent copy and history without intercepting fields', a
     .getByLabel('Nom', { exact: true })
     .dispatchEvent('keydown', { code: 'KeyV', key: 'v', ctrlKey: true, bubbles: true });
   await expect(page.locator('[data-furniture-edit-id]')).toHaveCount(9);
-  await editor.getByRole('button', { name: 'Annuler', exact: true }).click();
+  // Escape drops what is typed, then leaves the page, then the settings.
+  for (let i = 0; i < 3; i++) await page.keyboard.press('Escape');
+  await expect(editor).toBeHidden();
   await page.keyboard.press('ControlOrMeta+v');
   await expect(
     page.getByRole('button', { name: 'Modifier Chaise 1 (copie)', exact: true }),
@@ -192,14 +195,14 @@ test('linked TV unit and saved TV keep the group on drag, keyboard and reload', 
     createFurniture({ id: 'tv', kind: 'tv', name: 'TV test', position: [4, 3], elevation: 0.55 }),
   ]);
   await page.getByRole('button', { name: 'Modifier Meuble TV test', exact: true }).click();
-  const editor = page.getByRole('dialog', { name: 'Modifier Meuble TV test', exact: true });
-  await editor.getByText('Lier à un autre meuble', { exact: true }).click();
+  const editor = page.getByRole('region', { name: 'Modifier Meuble TV test', exact: true });
+  await editor.getByRole('button', { name: 'Ensemble', exact: true }).click();
   await editor.getByLabel('Meuble à ajouter').selectOption('tv');
   await editor.getByRole('button', { name: 'Ajouter à l’ensemble', exact: true }).click();
   await expect(editor.locator('.furniture-group-members li')).toHaveCount(2);
   await page.screenshot({ path: info.outputPath('group-editor.png') });
-  await editor.getByRole('button', { name: 'Enregistrer', exact: true }).click();
-  await expect(editor).not.toBeVisible();
+  for (let i = 0; i < 2; i++) await editor.locator('[data-inspect-action=back]').click();
+  await expect(editor).toBeHidden();
   await closePanel(page);
   await page.getByRole('button', { name: 'Plan', exact: true }).click();
   await page.keyboard.press('Escape');

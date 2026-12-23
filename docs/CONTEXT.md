@@ -24,7 +24,7 @@ Requests arrive with the interface's (French) words. The code name is the one to
 | Visite                           | mode `walk`, `scene/walkCamera.ts`                           |
 | Casque (VR headset visit)        | `walk` + `viewer.enterImmersive()`, `scene/xrWalk.ts`        |
 | Coupe des murs (wall cutaway)    | `cutaway` (`auto` / `full` / `low`), `scene/wallCutaway.ts`  |
-| Meubles, edit popup              | `src/furniture/`, draft in `editorDraft.ts`                  |
+| Meubles, settings of a piece     | `src/furniture/inspector.ts`, checks in `editorDraft.ts`     |
 | Sous-projets                     | `model/subprojects.ts`, `app/subprojectActions.ts`           |
 | Soleil                           | `solar`, `scene/solar.ts`, `ui/solarPanel.ts`                |
 | Mesurer                          | `measure`, `scene/measurement.ts`, `ui/measureBar.ts`        |
@@ -48,7 +48,7 @@ read the function.
 | ------------------------------------ | --------------- | ------------------------------------------------------------------------------ |
 | `src/app/furnitureController.ts`     | ~770 lines      | `grep -nE "^(export )?function" src/app/furnitureController.ts`                |
 | `src/scene/viewer.ts`                | ~2,100 lines    | `grep -nE "^  [a-zA-Z]+\(.*\) \{" src/scene/viewer.ts` (`HouseViewer` methods) |
-| `src/furniture/layer.ts`, `panel.ts` | ~1,070 / 950 l. | by method name or HTML `id`                                                    |
+| `src/furniture/layer.ts`, `panel.ts` | ~1,070 / 650 l. | by method name or HTML `id`                                                    |
 | `docs/ARCHITECTURE.md`               | ~80 KB          | "In one minute", then by section: `grep -n '^#'`                               |
 
 Never read: `pnpm-lock.yaml`, `dist/`, `node_modules/`, `playwright-report/`,

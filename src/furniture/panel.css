@@ -295,10 +295,167 @@
     font-size: 12px;
     font-weight: 600;
   }
-  .furniture-detail {
-    margin-top: 16px;
-    padding-top: 15px;
+  /* The settings of a piece take the place of the list. */
+  [data-inspecting] > :not(.furniture-inspector) {
+    display: none;
+  }
+  .furniture-inspector {
+    padding: 0 14px 16px;
+    scroll-margin-top: 53px;
+  }
+  .furniture-inspector-head {
+    position: sticky;
+    /* Under the sidebar's own sticky tabs. */
+    top: 53px;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    margin: 0 -14px 10px;
+    padding: 8px 8px 6px;
+    border-bottom: 1px solid var(--line);
+    background: var(--surface);
+  }
+  .furniture-inspector-head h2 {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    font-size: 14.5px;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .furniture-inspector-head > :first-child svg {
+    transform: rotate(180deg);
+  }
+  .furniture-card-block,
+  .furniture-inspector .furniture-shape-fields,
+  .furniture-inspector .furniture-tv-fields {
+    min-width: 0;
+    margin: 0 0 10px;
+    padding: 10px 11px 12px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    background: var(--surface);
+  }
+  .furniture-card-block > h3 {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .furniture-card-block .furniture-field {
+    margin-top: 8px;
+  }
+  .furniture-inspector [data-page='main'] legend {
+    float: left;
+    width: 100%;
+    margin-bottom: 8px;
+    padding: 0;
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .furniture-inspector [data-page='main'] legend + * {
+    clear: both;
+  }
+  .furniture-inspector .furniture-dimensions {
+    margin-top: 0;
+  }
+  .furniture-inspector-pages {
+    display: grid;
+    margin-bottom: 12px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    background: var(--surface);
+    overflow: hidden;
+  }
+  .furniture-inspector-pages > button {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 40px;
+    padding: 8px 9px 8px 12px;
+    color: var(--ink);
+    font-size: 13px;
+    text-align: left;
+  }
+  .furniture-inspector-pages > button + button {
     border-top: 1px solid var(--line);
+  }
+  .furniture-inspector-pages > button:hover {
+    background: var(--surface-soft);
+  }
+  .furniture-inspector-pages > button:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: -2px;
+  }
+  .furniture-inspector-pages svg {
+    color: var(--muted-foreground);
+  }
+  /* A page with its own title does not repeat it in the legend. */
+  .furniture-inspector [data-page]:not([data-page='main']) > .furniture-shape-fields {
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+  .furniture-inspector [data-page]:not([data-page='main']) > .furniture-shape-fields > legend {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .furniture-inspector-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .furniture-inspector-footer {
+    position: sticky;
+    bottom: 0;
+    margin: 12px -14px -16px;
+    padding: 9px 14px;
+    border-top: 1px solid var(--line);
+    background: var(--surface);
+  }
+  .furniture-inspector-footer .btn {
+    width: 100%;
+  }
+  .furniture-locked-banner:not([hidden]) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 10px;
+    padding: 9px 11px;
+    border: 1px solid var(--warning-border);
+    border-radius: var(--radius-sm);
+    background: var(--warning-soft);
+    color: var(--warning);
+    font-size: 12.5px;
+  }
+  .furniture-edit-status {
+    margin: 6px 0 10px;
+    padding: 7px 9px;
+    border-radius: var(--radius-sm);
+    background: var(--danger-soft);
+    color: var(--danger);
+    font-size: 12.5px;
+    line-height: 1.45;
+  }
+  .furniture-group-members {
+    margin: 6px 0 10px;
+    padding-left: 18px;
+    list-style: disc;
+    font-size: 13px;
+    line-height: 1.6;
+  }
+  .furniture-group-controls {
+    font-size: 13px;
+  }
+  .furniture-group-controls .furniture-field {
+    margin-bottom: 8px;
   }
   .furniture-field {
     position: relative;
@@ -371,21 +528,6 @@
     min-height: 36px;
     color: var(--ink);
     font-size: 13px;
-  }
-  .furniture-advanced {
-    margin-top: 16px;
-  }
-  .furniture-advanced summary {
-    min-height: 26px;
-    color: var(--ink);
-    font-size: 13px;
-    font-weight: 550;
-    cursor: pointer;
-  }
-  .furniture-advanced p {
-    font-size: 12px;
-    line-height: 1.65;
-    color: var(--muted-foreground);
   }
   .furniture-overlays {
     display: flex;
@@ -641,6 +783,12 @@
     line-height: 1.7;
   }
   @media (max-width: 760px) {
+    .furniture-inspector {
+      scroll-margin-top: 0;
+    }
+    .furniture-inspector-head {
+      top: 0;
+    }
     .furniture-field input:not([type='color']),
     .furniture-field select {
       min-height: 42px;

@@ -83,9 +83,9 @@ each sample; no target is set yet.
 ## Furniture dialogs
 
 Measured 2026-11-25 at CPU ×4 (Event Timing, input to paint, studio demo): « Modifier … »
-opens in 64 ms and « Enregistrer » paints in 48 ms, down from 112 and 128 ms (#370). The
+opened in 64 ms and « Enregistrer », then a dialog, painted in 48 ms, down from 112 and 128 ms (#370). The
 selection overlays are rebuilt only when their lines or labels change, and label textures are
-reused across redraws. What remains when a dialog opens is building and laying out its form.
+reused across redraws. What remains when the settings open is building and laying out its form.
 
 ## Plan ↔ Vue 3D switch
 

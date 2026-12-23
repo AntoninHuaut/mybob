@@ -111,24 +111,18 @@ test('collapsible furniture sections work end-to-end on studio-demo', async ({ p
   await expect(addDialog).toBeHidden();
   await expect(diningSection.locator('.furniture-section-count')).toHaveText('1');
 
-  // Edit popup: "+ Nouvelle section…" + Annuler discards both section and assignment.
+  // « + Nouvelle section… » waits for a name, then creates the section and moves the piece.
   await diningSection.locator('[data-furniture-edit-id]').first().click();
-  const editDialog = page.locator('dialog.furniture-edit-dialog[open]');
-  await expect(editDialog).toBeVisible();
-  await editDialog.locator('select[name="sectionId"]').selectOption('__new__');
-  await editDialog.locator('input[name="newSectionName"]').fill('Brouillon annulé');
-  await editDialog.locator('[data-edit-close]').first().click();
-  await expect(editDialog).toBeHidden();
+  const settings = page.locator('.furniture-inspector');
+  await settings.getByRole('button', { name: 'Avancé', exact: true }).click();
+  await settings.locator('select[name="sectionId"]').selectOption('__new__');
+  await expect(settings.locator('input[name="newSectionName"]')).toBeFocused();
   await expect(panel.locator('.furniture-section')).toHaveCount(2);
-  await expect(diningSection.locator('.furniture-section-count')).toHaveText('1');
-
-  // Edit popup: "+ Nouvelle section…" + Enregistrer commits both together.
-  await diningSection.locator('[data-furniture-edit-id]').first().click();
-  await expect(editDialog).toBeVisible();
-  await editDialog.locator('select[name="sectionId"]').selectOption('__new__');
-  await editDialog.locator('input[name="newSectionName"]').fill('Coin café');
-  await editDialog.locator('button[type="submit"]').click();
-  await expect(editDialog).toBeHidden();
+  await settings.locator('input[name="newSectionName"]').fill('Coin café');
+  await page.keyboard.press('Enter');
+  await expect(panel.locator('.furniture-section')).toHaveCount(3);
+  for (let i = 0; i < 2; i++) await settings.locator('[data-inspect-action=back]').click();
+  await expect(settings).toBeHidden();
   await expect(panel.locator('.furniture-section-name')).toHaveText([
     'Espace repas',
     'Coin lecture',

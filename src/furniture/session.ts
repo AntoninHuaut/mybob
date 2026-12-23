@@ -168,7 +168,7 @@ export class FurnitureSession {
     return { ok: true, ...saved };
   }
 
-  /** Applies a popup draft: items and Sections together, one history step. */
+  /** Applies a change of the settings: items and Sections together, one history step. */
   applyDraft(items: FurnitureItem[], sections: FurnitureSection[]): Result {
     return this.commit(items, sections);
   }

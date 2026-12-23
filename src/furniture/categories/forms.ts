@@ -1,5 +1,5 @@
 import { minFurnitureDimension, type FurnitureItem, type FurnitureKind } from '../model';
-import type { CategoryForm, FormMeasurements, Unchanged } from './categoryForm';
+import type { CategoryForm, FormMeasurements, FormPage, Unchanged } from './categoryForm';
 import { bedForm } from './bed/form';
 import { cubeShelfForm } from './cube-shelf/form';
 import { kitchenForm } from './kitchen/form';
@@ -58,9 +58,31 @@ const active = (kind: string) => CATEGORY_FORMS[kind as FurnitureKind] ?? [];
 
 export const categorySizeFields = (item: FurnitureItem) =>
   FORMS.map((form) => form.sizeFields?.(item) ?? '').join('');
+const pageFieldset = ({ title, marker, body }: FormPage) =>
+  `<fieldset ${marker} class="furniture-shape-fields"><legend>${title}</legend>${body}</fieldset>`;
+const foldedFieldset = ({ marker, body }: FormPage) =>
+  `<fieldset ${marker} class="furniture-shape-fields"><details><summary class="min-h-9 cursor-pointer px-0 py-2 text-[13px] font-[550]">Avancé</summary>${body}</details></fieldset>`;
 /** `targets` is what the level's wall plates can operate. */
 export const categoryFields = (item: FurnitureItem, targets: readonly PlateTarget[]) =>
-  FORMS.map((form) => form.fields?.(item, targets) ?? '').join('');
+  FORMS.map(
+    (form) =>
+      (form.fields?.(item, targets) ?? '') +
+      (form.pages?.(item) ?? [])
+        .map((page) => (page.advanced ? foldedFieldset(page) : pageFieldset(page)))
+        .join(''),
+  ).join('');
+
+/** The fields of the item's own category: those of the first page, and the pages behind it. */
+export function categoryPages(item: FurnitureItem, targets: readonly PlateTarget[]) {
+  const forms = active(item.kind);
+  return {
+    size: forms.map((form) => form.sizeFields?.(item) ?? '').join(''),
+    fields: forms.map((form) => form.fields?.(item, targets) ?? '').join(''),
+    pages: forms
+      .flatMap((form) => form.pages?.(item) ?? [])
+      .map((page) => ({ title: page.title, html: pageFieldset(page) })),
+  };
+}
 
 export const depthField = (kind: string) =>
   active(kind).find((form) => form.depth)?.depth ?? { label: 'Profondeur' };

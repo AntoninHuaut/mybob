@@ -1,6 +1,6 @@
 import { icon } from '../../../ui/icons';
 import type { DressingRun, FurnitureItem, KitchenSlot } from '../../model';
-import { cm, control, type CategoryForm } from '../categoryForm';
+import { cm, control, type CategoryForm, type FormPage } from '../categoryForm';
 import { dressingDiagram } from './diagram';
 import { dressingBounds, runChainOf } from './model';
 
@@ -22,9 +22,11 @@ function dressingRunRow(run: DressingRun, index: number, count: number) {
   const last = index === count - 1;
   return `<div class="dressing-run grid items-end gap-2 [grid-template-columns:20px_minmax(0,1fr)_minmax(0,1fr)_30px]" data-dressing-run="${index}"><span class="dressing-run-index grid h-[var(--control-height)] place-items-center text-xs tabular-nums text-[var(--muted-foreground)]">${index + 1}</span><label class="furniture-field mt-0 items-end self-stretch [grid-template-rows:minmax(1.4em,1fr)_auto]">Longueur <span>cm</span><input name="dressingRunLength${index}" class="input" data-exact-length="${run.length}" type="number" min="20" max="2000" step="0.1" value="${cm(run.length)}" required></label><label class="furniture-field mt-0 items-end self-stretch [grid-template-rows:minmax(1.4em,1fr)_auto]">Ensuite<select name="dressingRunTurn${index}" class="select"${last ? ' disabled' : ''}><option value="end"${!run.turn ? ' selected' : ''}>Fin</option><option value="left"${run.turn === 'left' ? ' selected' : ''}>Angle à gauche</option><option value="right"${run.turn === 'right' ? ' selected' : ''}>Angle à droite</option></select></label>${count > 1 ? `<button type="button" class="btn dressing-remove-run" data-variant="destructive-ghost" data-size="icon-sm" data-dressing-remove="${index}" aria-label="Retirer le tronçon ${index + 1}" title="Retirer ce tronçon">${icon('close', 14)}</button>` : ''}</div>`;
 }
-function dressingFields(item: FurnitureItem) {
-  return `<fieldset class="furniture-shape-fields" data-dressing-fields${item.locked ? ' disabled' : ''}><legend>${item.kind === 'kitchen' ? 'Tronçons de la cuisine' : 'Tronçons du dressing'}</legend><label class="furniture-field">Profondeur <span>cm</span><input name="dressingRunDepth" class="input" type="number" min="20" max="2000" step="0.1" value="${cm(runChainOf(item)?.runDepth ?? 0.6)}"></label><div class="dressing-runs mt-2.5 grid gap-2" data-dressing-runs></div><button type="button" class="dressing-add-run" data-dressing-add>Ajouter un tronçon</button><p class="furniture-form-note">Chaque tronçon longe un mur ; l’angle part à gauche ou à droite en avançant. Les tronçons partagent leur angle et gardent la même profondeur.</p><div class="shape-diagram mt-2.5 rounded-[var(--radius-sm)] border border-[var(--line)] bg-[var(--surface)] p-2 max-[480px]:p-[5px] [&>svg]:mx-auto [&>svg]:block [&>svg]:h-auto [&>svg]:max-h-[170px] [&>svg]:w-full" data-dressing-diagram></div></fieldset>`;
-}
+const runsPage = (item: FurnitureItem): FormPage => ({
+  title: 'Forme et tronçons',
+  marker: 'data-dressing-fields',
+  body: `<label class="furniture-field">Profondeur <span>cm</span><input name="dressingRunDepth" class="input" type="number" min="20" max="2000" step="0.1" value="${cm(runChainOf(item)?.runDepth ?? 0.6)}"></label><div class="dressing-runs mt-2.5 grid gap-2" data-dressing-runs></div><button type="button" class="btn dressing-add-run" data-variant="outline" data-size="sm" data-dressing-add>Ajouter un tronçon</button><p class="furniture-form-note">Chaque tronçon longe un mur ; l’angle part à gauche ou à droite en avançant. Les tronçons partagent leur angle et gardent la même profondeur.</p><div class="shape-diagram mt-2.5 rounded-[var(--radius-sm)] border border-[var(--line)] bg-[var(--surface)] p-2 max-[480px]:p-[5px] [&>svg]:mx-auto [&>svg]:block [&>svg]:h-auto [&>svg]:max-h-[170px] [&>svg]:w-full" data-dressing-diagram></div>`,
+});
 export function readRunsFromForm(form: HTMLFormElement): DressingRun[] {
   return readDressingRuns(
     (name) => (form.elements.namedItem(name) as HTMLInputElement | null)?.value ?? null,
@@ -72,16 +74,13 @@ export function readRunChain(data: FormData) {
 
 /** Run chain shared by the dressing and the kitchen; the kitchen adds its own fields. */
 export const runsForm: CategoryForm = {
-  fields: dressingFields,
+  pages: (item) => [runsPage(item)],
   depth: { label: 'Profondeur hors tout' },
   derivedSize: true,
   sync(form, kind) {
     const fields = form.querySelector<HTMLFieldSetElement>('[data-dressing-fields]');
     if (!fields) return;
     const active = kind !== undefined;
-    const legend = fields.querySelector('legend');
-    if (legend)
-      legend.textContent = kind === 'kitchen' ? 'Tronçons de la cuisine' : 'Tronçons du dressing';
     const locked = form.dataset.geometryLocked === 'true';
     fields.hidden = !active;
     fields.disabled = !active || locked;

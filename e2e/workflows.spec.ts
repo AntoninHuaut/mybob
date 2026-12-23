@@ -70,32 +70,24 @@ test('enlarging a sofa against a wall keeps the blocked edge and stays undoable'
   await furnishings(page);
   const edit = page.getByRole('button', { name: 'Modifier Canapé au mur', exact: true });
   await edit.click();
-  const dialog = page.getByRole('dialog', { name: 'Modifier Canapé au mur', exact: true });
-  await dialog
-    .getByLabel(/Largeur/)
-    .first()
-    .fill('300');
-  await dialog.getByRole('button', { name: 'Annuler', exact: true }).click();
-  await edit.click();
-  await expect(dialog.getByLabel(/Largeur/).first()).toHaveValue('200');
-  await dialog
-    .getByLabel(/Largeur/)
-    .first()
-    .fill('300');
-  await dialog.getByRole('button', { name: 'Enregistrer', exact: true }).click();
-  await expect(dialog).not.toBeVisible();
-  await furnishings(page);
-  await edit.click();
-  await expect(dialog.getByLabel(/Largeur/).first()).toHaveValue('300');
-  await dialog.getByText('Placement et options', { exact: true }).click();
+  const dialog = page.getByRole('region', { name: 'Modifier Canapé au mur', exact: true });
+  const width = dialog.getByLabel(/Largeur/).first();
+  await width.fill('5000');
+  await width.press('Enter');
+  await expect(dialog.getByRole('alert')).toContainText('« 5000 » refusé');
+  await expect(width).toHaveValue('200');
+  await width.fill('300');
+  await width.press('Enter');
+  await expect(dialog.getByRole('alert')).toBeHidden();
+  await expect(width).toHaveValue('300');
+  await dialog.getByRole('button', { name: 'Placement', exact: true }).click();
   const x = Number(await dialog.locator('[name=x]').inputValue());
   expect(x).toBeGreaterThan(169);
   expect(x).toBeLessThanOrEqual(170.1);
-  await dialog.getByRole('button', { name: 'Annuler', exact: true }).click();
   await page.screenshot({ path: testInfo.outputPath('resized-sofa.png') });
+  await dialog.locator('[data-inspect-action=back]').click();
   await page.keyboard.press('ControlOrMeta+z');
-  await edit.click();
-  await expect(dialog.getByLabel(/Largeur/).first()).toHaveValue('200');
+  await expect(width).toHaveValue('200');
 });
 
 async function furnishings(page: Page) {
@@ -207,20 +199,18 @@ test('add, cancelled draft and reload keep the saved values', async ({ page }) =
   }
   await page.clock.resume();
   await page.getByRole('button', { name: 'Modifier Canapé E2E', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: 'Modifier Canapé E2E', exact: true });
-  await dialog.getByLabel('Nom', { exact: true }).fill('Brouillon à jeter');
+  const dialog = page.getByRole('region', { name: 'Modifier Canapé E2E', exact: true });
   await dialog
     .getByLabel(/Largeur/)
     .first()
-    .fill('250');
-  await dialog.getByRole('button', { name: 'Dupliquer', exact: true }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Annuler', exact: true }).click();
+    .fill('215');
+  await dialog.locator('input[name=color]').focus();
+  await dialog.getByRole('button', { name: 'Revenir au départ', exact: true }).click();
   await page.reload();
   await startupDone(page);
   await furnishings(page);
   await expect(page.locator('[data-furniture-edit-id]')).toHaveCount(base + 1);
   await page.getByRole('button', { name: 'Modifier Canapé E2E', exact: true }).click();
-  await expect(dialog.getByLabel('Nom', { exact: true })).toHaveValue('Canapé E2E');
   await expect(dialog.getByLabel(/Largeur/).first()).toHaveValue('210');
 });
 
@@ -238,9 +228,9 @@ async function twoSubprojects(page: Page) {
   await expect(select.locator('option:checked')).toHaveText('Option E2E');
   await furnishings(page);
   await page.getByRole('button', { name: 'Modifier Canapé E2E', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: 'Modifier Canapé E2E', exact: true });
-  await dialog.getByRole('button', { name: 'Retirer le meuble' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Enregistrer', exact: true }).click();
+  const dialog = page.getByRole('region', { name: 'Modifier Canapé E2E', exact: true });
+  await dialog.getByRole('button', { name: 'Retirer', exact: true }).click();
+  await expect(dialog).toBeHidden();
   await furnishings(page);
   await expect(page.locator('[data-furniture-edit-id]')).toHaveCount(base);
   return { base, select };

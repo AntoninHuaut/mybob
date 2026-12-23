@@ -42,18 +42,16 @@ const PANELS: [string, string][] = [
   ['worktop', 'Comme le plan'],
 ];
 
-/** Fronts, exact heights, end panels and legs, folded until a kitchen uses them. */
+/** Fronts, exact heights, end panels and legs. */
 export function advancedFields(k?: KitchenConfiguration): string {
   const island = k?.island;
-  const used = Boolean(k?.fronts || island || k?.worktopThickness !== undefined);
-  return `<details class="mt-2.5" data-kitchen-advanced${used ? ' open' : ''}><summary class="min-h-9 cursor-pointer px-0 py-2 text-[13px] font-[550]">Avancé</summary>
-    ${numberField('kitchenThickness', 'Épaisseur du plan', cm(k?.worktopThickness ?? WORKTOP_THICKNESS), 1, 15)}
+  return `${numberField('kitchenThickness', 'Épaisseur du plan', cm(k?.worktopThickness ?? WORKTOP_THICKNESS), 1, 15)}
     <div data-kitchen-island-advanced><div class="furniture-field-grid two">${select('kitchenPanelStart', 'Joue côté 0 cm', PANELS, island?.panels.start ?? '')}
     ${select('kitchenPanelEnd', 'Joue à l’autre bout', PANELS, island?.panels.end ?? '')}</div>
     ${checkbox('kitchenLegs', `Pieds sous les débords de ${cm(ISLAND_LEG.overhang)} cm et plus`, island?.legs ?? true)}</div>
     <p class="furniture-form-note">Sans module, les façades se répartissent seules. Un module fixe la place et la largeur d’une porte ou d’une pile de tiroirs ; le tiroir du haut prend la hauteur que les autres laissent.</p>
     <div data-kitchen-fronts>${(k?.fronts ?? []).map((front, i) => frontRow(front, i, true)).join('')}</div>
-    <button type="button" class="dressing-add-run" data-kitchen-front-add>Ajouter un module de façade</button></details>`;
+    <button type="button" class="btn dressing-add-run" data-variant="outline" data-size="sm" data-kitchen-front-add>Ajouter un module de façade</button>`;
 }
 
 const heightsText = (heights?: number[]) =>
@@ -123,11 +121,23 @@ export function syncExtras(form: HTMLFormElement) {
   for (const row of form.querySelectorAll<HTMLElement>('[data-kitchen-front]')) {
     const kind = row.querySelector<HTMLSelectElement>('select')!.value;
     toggleFields(row.querySelector('[data-kitchen-drawers]'), kind === 'drawers');
-    // A module on the back waits, out of sight, for the island to come back.
+    // Without an island, a module on its back is left out of the kitchen.
     row.querySelector<HTMLElement>('[data-kitchen-back]')!.hidden = !island;
     row.hidden =
       !island && row.querySelector<HTMLInputElement>('[name^="kitchenFrontBack"]')!.checked;
   }
+}
+
+/** One height per drawer: typing heights sets the count, and another count shares them out again. */
+export function matchDrawers(form: HTMLFormElement, name: string) {
+  const [, field, i] = /^kitchenFront(Heights|Drawers)(\d+)$/.exec(name) ?? [];
+  if (!field) return;
+  const heights = control(form, `kitchenFrontHeights${i}`)!;
+  const drawers = control(form, `kitchenFrontDrawers${i}`)!;
+  const count = readHeights(heights.value).length;
+  if (!count || count === Number(drawers.value)) return;
+  if (field === 'Heights') drawers.value = String(count);
+  else heights.value = '';
 }
 
 export function resetExtras(form: HTMLFormElement) {

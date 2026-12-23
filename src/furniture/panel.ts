@@ -1,28 +1,31 @@
 import './panel.css';
-import type { Level, Point2, Room } from '../model/types';
+import type { Point2, Room } from '../model/types';
 import { escapeHtml as esc, number } from '../ui/format';
 import { icon } from '../ui/icons';
 import { captureFocus, quote, restoreFocus } from '../ui/focusKeeper';
 import { updateFootprint, updateSamples } from './formPreview';
 import { measurementsFromForm } from './measurements';
-import { groupMembers } from './groups';
 import { surfaceField, surfaceFromForm } from './surfaceField';
-import { FurnitureEditorDraft } from './editorDraft';
+import {
+  checked,
+  dimensionsFields,
+  disabled,
+  sectionField,
+  sectionFromForm,
+  syncNewSectionField,
+} from './formFields';
+import { FurnitureInspector, type FurnitureInspectorAdapter } from './inspector';
+import { cm } from './categories/categoryForm';
 import {
   categoryChange,
   categoryClick,
   categoryFields,
   categoryInput,
   categorySizeFields,
-  depthField,
-  initializeCategoryFields,
-  keepExactCategoryFields,
   resetCategoryFields,
-  sizeIsDerived,
   syncCategoryFields,
 } from './categories/forms';
-import { categoryPreset, offersAction } from './categories/models';
-import type { PlateTarget } from './categories/wall-plate/controls';
+import { categoryPreset } from './categories/models';
 import type { Picture } from './thumbnail';
 import {
   createFurniture,
@@ -30,19 +33,12 @@ import {
   deleteFurnitureSection,
   FURNITURE_CATEGORIES,
   MAX_FURNITURE_SECTIONS,
-  minFurnitureDimension,
   validateSectionList,
   type FurnitureItem,
   type FurnitureSection,
 } from './model';
 
-export interface FurniturePanelAdapter {
-  getItems(): FurnitureItem[];
-  getSections(): FurnitureSection[];
-  getSelectedId(): string | undefined;
-  getLevel(): Level;
-  /** What the level's switches and shutter controls can operate. */
-  getPlateTargets(): PlateTarget[];
+export interface FurniturePanelAdapter extends FurnitureInspectorAdapter {
   getAddPosition?(): Point2;
   getAddRoomName?(): string | undefined;
   onAdd(item: FurnitureItem, linkedTo?: string, newSection?: FurnitureSection): void;
@@ -51,11 +47,6 @@ export interface FurniturePanelAdapter {
   /** A kind as it stands in the house; none without a 3D engine. */
   drawPicture?(kind: FurnitureItem['kind'], width: number, height: number): Picture;
   onUpdate(item: FurnitureItem): boolean | undefined;
-  onApplyDraft(
-    items: FurnitureItem[],
-    selectedId: string | undefined,
-    sections: FurnitureSection[],
-  ): boolean;
   onCommitLayout(items: FurnitureItem[], sections: FurnitureSection[]): boolean;
   onDelete(id: string): void;
   onDuplicate(id: string): void;
@@ -63,59 +54,16 @@ export interface FurniturePanelAdapter {
   onUnlink(id: string): void;
   onSelect(id: string | undefined): void;
   onEdit(id: string): void;
-  onUndo(): void;
-  onRedo(): void;
-  canUndo(): boolean;
-  canRedo(): boolean;
   onOverlays(options: { distances: boolean; clearances: boolean; openings: boolean }): void;
   getChecks(): { itemId: string; severity: 'warning' | 'error'; message: string }[];
-  onToast(message: string): void;
   onDialogState?(open: boolean): void;
 }
-
-const editStatusClass =
-  'furniture-edit-status mt-3 empty:hidden rounded-[var(--radius-sm)] border border-[var(--danger-border)] bg-[var(--danger-soft)] px-3 py-2.5 text-[13px] leading-[1.5] text-[var(--danger)] data-[tone=notice]:border-[var(--line)] data-[tone=notice]:bg-[var(--surface-soft)] data-[tone=notice]:text-[var(--ink)]';
-const cm = (meters: number) => Math.round(meters * 1000) / 10;
-const degrees = (radians: number) =>
-  Math.round((((((radians * 180) / Math.PI) % 360) + 360) % 360) * 10) / 10;
-
-function checked(value: boolean) {
-  return value ? ' checked' : '';
-}
-function disabled(value: boolean) {
-  return value ? ' disabled' : '';
-}
-
-const NEW_SECTION_VALUE = '__new__';
 
 /** Category offered first when adding a piece to a room of this usage. */
 const ROOM_DEFAULT_CATEGORY: Partial<Record<Room['kind'], FurnitureItem['kind']>> = {
   bedroom: 'bed',
   bathroom: 'shower',
 };
-
-function sectionField(sections: FurnitureSection[], selectedSectionId?: string) {
-  const options = sections
-    .map(
-      (section) =>
-        `<option value="${esc(section.id)}"${section.id === selectedSectionId ? ' selected' : ''}>${esc(section.name)}</option>`,
-    )
-    .join('');
-  return `<div class="furniture-section-picker"><label class="furniture-field">Section<select name="sectionId" class="select"><option value=""${!selectedSectionId ? ' selected' : ''}>Aucune section</option>${options}<option value="${NEW_SECTION_VALUE}">+ Nouvelle section…</option></select></label><label class="furniture-field" data-new-section-field hidden>Nom de la nouvelle section<input name="newSectionName" class="input" maxlength="60" placeholder="Ex. Salon, Coin nuit…" disabled></label></div>`;
-}
-
-function syncNewSectionField(form: HTMLFormElement) {
-  const select = form.elements.namedItem('sectionId') as HTMLSelectElement | null;
-  const row = form.querySelector<HTMLElement>('[data-new-section-field]');
-  const input = form.elements.namedItem('newSectionName') as HTMLInputElement | null;
-  if (!select || !row || !input) return;
-  const creating = select.value === NEW_SECTION_VALUE;
-  row.hidden = !creating;
-  input.disabled = !creating;
-  input.required = creating;
-  if (creating) input.focus();
-  else input.value = '';
-}
 
 /** Every kind by its picture, grouped by room. */
 function catalogue(selected: FurnitureItem['kind']) {
@@ -133,13 +81,6 @@ function catalogue(selected: FurnitureItem['kind']) {
 
 /** In canvas pixels: twice the size on screen, for sharp edges. */
 const PICTURE = { width: 176, height: 128 };
-
-/** Exact dimensions; a category's own size fields may fold them away. */
-function dimensionsFields(item: FurnitureItem) {
-  const minCm = minFurnitureDimension(item.kind) * 100;
-  const depth = depthField(item.kind);
-  return `<div data-footprint class="mx-auto w-fit text-[var(--green)]" hidden></div><details class="furniture-dimensions mt-2.5" data-dimensions open><summary class="min-h-9 cursor-pointer px-0 py-2 text-[13px]" hidden>Dimensions exactes (facultatif)</summary><div class="furniture-field-grid"><label class="furniture-field">Largeur <span>cm</span><input name="width" class="input" type="number" min="${minCm}" max="2000" step="0.1" value="${cm(item.width)}" required${disabled(item.locked)}></label><label class="furniture-field"><span data-depth-label>${depth.label}</span><span>cm</span><input name="depth" class="input" type="number" min="${minCm}" max="2000" step="0.1" value="${cm(depth.value?.(item) ?? item.depth)}" required${disabled(item.locked)}></label><label class="furniture-field">Hauteur <span>cm</span><input name="height" class="input" type="number" min="${minCm}" max="1000" step="0.1" value="${cm(item.height)}" required${disabled(item.locked)}></label></div></details>`;
-}
 
 export interface PanelCheckRow {
   itemId: string;
@@ -216,9 +157,8 @@ export function summarizePanelChecks(
 export class FurniturePanel {
   private dialog: HTMLDialogElement;
   private overlays = { distances: true, clearances: false, openings: false };
-  private editDialog: HTMLDialogElement;
-  private draft?: FurnitureEditorDraft;
-  /** Control that opened the open popup, so closing it hands focus back. */
+  private inspector: FurnitureInspector;
+  /** Control that opened the add dialog, so closing it hands focus back. */
   private opener?: string;
   /** The catalogue's pictures, drawn once per visit. */
   private pictures = new Map<FurnitureItem['kind'], Picture>();
@@ -246,7 +186,6 @@ export class FurniturePanel {
     container.addEventListener('click', this.click);
     container.addEventListener('dblclick', this.doubleClick);
     container.addEventListener('change', this.change);
-    container.addEventListener('input', this.measurementInput);
     container.addEventListener('submit', this.panelSubmit);
     container.addEventListener('toggle', this.sectionToggled, true);
     this.dialog.addEventListener('click', this.dialogClick);
@@ -255,17 +194,7 @@ export class FurniturePanel {
     this.dialog.addEventListener('submit', this.submitAdd);
     this.dialog.addEventListener('invalid', this.revealInvalid, true);
     this.dialog.addEventListener('close', this.dialogClosed);
-    this.editDialog = document.createElement('dialog');
-    this.editDialog.className =
-      'furniture-dialog furniture-edit-dialog w-[600px] bg-[var(--surface)] text-[var(--ink)]';
-    this.editDialog.setAttribute('aria-labelledby', 'furniture-edit-title');
-    document.body.append(this.editDialog);
-    this.editDialog.addEventListener('click', this.editClick);
-    this.editDialog.addEventListener('change', this.change);
-    this.editDialog.addEventListener('input', this.measurementInput);
-    this.editDialog.addEventListener('submit', this.submitDetails);
-    this.editDialog.addEventListener('invalid', this.revealInvalid, true);
-    this.editDialog.addEventListener('close', this.editClosed);
+    this.inspector = new FurnitureInspector(container, adapter);
     this.render();
   }
 
@@ -354,130 +283,22 @@ export class FurniturePanel {
     `;
     // A disabled Annuler/Rétablir cannot keep focus: Ajouter is the nearest stable control.
     if (focused) restoreFocus(this.container, focused, '[data-furniture-action="add"]');
+    this.inspector.sync();
   }
 
   get overlayOptions() {
     return { ...this.overlays };
   }
 
-  private details(item: FurnitureItem) {
-    const sections = this.draft?.sections ?? this.adapter.getSections();
-    return `<section class="furniture-detail" aria-label="Réglages du meuble">
-      <form id="furniture-edit-form" class="furniture-edit-form" data-furniture-edit="${esc(item.id)}" data-geometry-locked="${item.locked}">
-        <div class="furniture-locked-banner mb-3 flex items-center justify-between gap-2.5 rounded-[var(--radius-sm)] border border-[var(--warning-border)] bg-[var(--warning-soft)] px-3 py-[9px] text-[12.5px] text-[var(--warning)]" data-locked-banner${item.locked ? '' : ' hidden'}><span>Meuble verrouillé : dimensions et position sont protégées.</span><button type="button" class="btn" data-variant="outline" data-size="sm" data-unlock-now>Déverrouiller</button></div>
-        <label class="furniture-field">Nom<input name="name" class="input" value="${esc(item.name)}" maxlength="100" required></label>
-        <label class="furniture-field furniture-tone-field">Teinte du volume<input name="color" type="color" value="${esc(item.color.toLowerCase())}"></label>
-        ${surfaceField('surface', 'Matière', item.surface)}
-        ${sectionField(sections, item.sectionId)}
-        ${categorySizeFields(item)}${dimensionsFields(item)}
-        ${categoryFields(item, this.adapter.getPlateTargets())}
-        <details class="furniture-placement mt-4 border-t border-[var(--line)] pt-2"><summary class="min-h-9 cursor-pointer px-0 py-2 text-[13px] font-[550] text-[var(--ink)]">Placement et options</summary>
-        <label class="furniture-field">Hauteur de pose au-dessus du sol <span>cm</span><input name="elevation" class="input" type="number" min="0" max="2000" step="0.1" value="${cm(item.elevation ?? 0)}"${disabled(item.locked)}></label>
-        <div class="furniture-field-grid"><label class="furniture-field">Position X <span>cm</span><input name="x" class="input" type="number" min="-100000" max="100000" step="0.1" value="${cm(item.position[0])}" required${disabled(item.locked)}></label><label class="furniture-field">Position Z <span>cm</span><input name="z" class="input" type="number" min="-100000" max="100000" step="0.1" value="${cm(item.position[1])}" required${disabled(item.locked)}></label><label class="furniture-field">Rotation <span>°</span><input name="rotation" class="input" type="number" min="-3600" max="3600" step="0.1" value="${degrees(item.rotation)}" required${disabled(item.locked)}></label></div>
-        <details class="furniture-advanced mt-2.5"${this.editDialog.querySelector<HTMLDetailsElement>('.furniture-advanced')?.open ? ' open' : ''}><summary class="min-h-[26px] cursor-pointer text-[13px] font-[550] text-[var(--ink)]">Passage et ouverture</summary><p class="text-xs leading-[1.65] text-[var(--muted-foreground)]">Les distances sont proposées pour tester votre aménagement ; ajustez-les à votre usage.</p><div class="furniture-field-grid"><label class="furniture-field">Devant <span>cm</span><input name="front" class="input" type="number" min="0" max="500" step="any" value="${cm(item.clearances?.front ?? 0)}"></label><label class="furniture-field">Derrière <span>cm</span><input name="back" class="input" type="number" min="0" max="500" step="any" value="${cm(item.clearances?.back ?? 0)}"></label><label class="furniture-field">À gauche <span>cm</span><input name="left" class="input" type="number" min="0" max="500" step="any" value="${cm(item.clearances?.left ?? 0)}"></label><label class="furniture-field">À droite <span>cm</span><input name="right" class="input" type="number" min="0" max="500" step="any" value="${cm(item.clearances?.right ?? 0)}"></label></div><div class="furniture-field-grid two"><label class="furniture-field">Ouverture<select name="openingKind" class="select"><option value="none"${!item.opening ? ' selected' : ''}>Aucune</option><option value="hinged"${item.opening?.kind === 'hinged' ? ' selected' : ''}>Porte battante</option><option value="drawer"${item.opening?.kind === 'drawer' ? ' selected' : ''}>Tiroir</option></select></label><label class="furniture-field">Débattement <span>cm</span><input name="reach" class="input" type="number" min="0" max="500" step="any" value="${cm(item.opening?.reach ?? 0.6)}"></label></div></details>
-        <label class="furniture-lock"><input type="checkbox" class="input" name="locked"${checked(item.locked)}> Verrouiller le meuble</label>
-        </details>
-      </form>
-      <div data-group-controls>${this.groupControls(item)}</div>
-      <div class="${editStatusClass}" role="status"></div>
-      <div class="furniture-dialog-footer sticky bottom-[-24px] z-[4] mt-[21px] flex flex-wrap items-center justify-between gap-3 border-t border-[var(--line)] bg-[var(--surface)] pb-3 pt-4 [box-shadow:0_-8px_10px_var(--surface),0_24px_0_var(--surface)]"><div class="furniture-footer-actions flex flex-wrap gap-1">${offersAction(item.kind, 'add-tv') ? '<button type="button" class="btn" data-variant="ghost" data-size="sm" data-furniture-action="add-tv">Ajouter une TV dessus</button>' : ''}<button type="button" class="btn" data-variant="ghost" data-size="sm" data-furniture-action="duplicate">Dupliquer</button><button type="button" data-furniture-action="delete" class="btn furniture-delete" data-variant="destructive-ghost" data-size="sm">Retirer le meuble</button></div><div class="furniture-footer-submit ml-auto flex items-center gap-2"><button type="button" class="btn furniture-cancel" data-variant="outline" data-edit-close>Annuler</button><button class="btn primary-button" type="submit" form="furniture-edit-form">Enregistrer</button></div></div></section>`;
-  }
-
-  private dimensionsInput() {
-    return this.editDialog.querySelector<HTMLInputElement>(
-      '[data-tv-fields]:not([hidden]) input:not(:disabled), input[name="width"]:not(:disabled), input[name="locked"]',
-    );
-  }
-
-  focusDimensions() {
-    const input = this.dimensionsInput();
-    if (input && input !== document.activeElement) input.focus({ preventScroll: true });
-    if (input?.type === 'number') input.select();
-  }
-
-  private groupControls(item: FurnitureItem) {
-    const items = this.draft?.items ?? this.adapter.getItems();
-    const members = groupMembers(items, item.id);
-    const candidates = items.filter((other) => !members.some((member) => member.id === other.id));
-    if (members.length < 2 && !candidates.length) return '';
-    return `<section class="furniture-group-controls mt-4 rounded-[var(--radius-md)] border border-[var(--line)] bg-[var(--surface-subtle)] p-3.5 text-[13px] leading-[1.6]" aria-label="Ensemble de meubles"><div class="furniture-group-heading flex flex-wrap items-center justify-between gap-2"><strong>Ensemble</strong><span class="badge rounded-full bg-[var(--surface-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--green)]" data-variant="secondary">${members.length > 1 ? `${members.length} meubles` : 'Meuble indépendant'}</span></div>${members.length > 1 ? `<ul class="furniture-group-members my-3 flex flex-wrap gap-1.5 list-none p-0">${members.map((m) => `<li class="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-[var(--line)] bg-[var(--surface)] px-[9px] py-[5px] [overflow-wrap:anywhere]">${icon('cube', 15)}<span>${esc(m.name)}</span></li>`).join('')}</ul><button type="button" class="btn" data-variant="outline" data-size="sm" data-furniture-action="unlink">Séparer les meubles</button>` : ''}<p class="furniture-group-note mb-0 mt-2.5 text-xs text-[var(--muted-foreground)]">Déplacement et rotation ensemble. Les changements seront appliqués avec Enregistrer.</p>${candidates.length ? ` <details class="furniture-linker"${this.editDialog.querySelector<HTMLDetailsElement>('.furniture-linker')?.open ? ' open' : ''}><summary class="min-h-9 cursor-pointer px-0 py-1.5 font-[550]">Lier à un autre meuble</summary><div class="furniture-link-row mt-3 flex flex-wrap items-end gap-2.5"><label class="furniture-field min-w-0 grow basis-[190px]">Meuble à ajouter<select data-link-target class="select"><option value="" disabled selected>Choisir un meuble…</option>${candidates.map((other) => `<option value="${esc(other.id)}">${esc(other.name)}</option>`).join('')}</select></label><button type="button" class="btn" data-variant="outline" data-furniture-action="link">Ajouter à l’ensemble</button></div></details>` : ''}</section>`;
-  }
-
+  /** Opens the settings of a piece in place of the list. */
   openEdit(id: string) {
-    try {
-      this.draft = new FurnitureEditorDraft(
-        this.adapter.getItems(),
-        this.adapter.getLevel(),
-        id,
-        this.adapter.getSections(),
-      );
-      this.opener ??= captureFocus(this.container);
-      if (this.dialog.open) this.dialog.close();
-      this.renderDraft();
-      if (!this.editDialog.open) {
-        // showModal then focuses this field itself, sparing a second style and layout pass.
-        this.dimensionsInput()?.setAttribute('autofocus', '');
-        this.editDialog.showModal();
-      }
-      this.adapter.onDialogState?.(true);
-      this.focusDimensions();
-    } catch (error) {
-      this.adapter.onToast(
-        error instanceof Error ? error.message : 'Impossible d’ouvrir ce meuble.',
-      );
-    }
+    if (this.dialog.open) this.dialog.close();
+    this.inspector.open(id);
   }
 
-  private renderDraft(message = '', tone: 'error' | 'notice' = 'error') {
-    const item = this.draft?.selected;
-    const focused = captureFocus(this.editDialog);
-    this.editDialog.innerHTML = `<div class="furniture-dialog-heading mb-4 flex items-center justify-between gap-3"><h2 id="furniture-edit-title" class="m-0 text-[20px]">${item ? `Modifier ${esc(item.name)}` : 'Retirer le meuble'}</h2><button type="button" class="btn icon-button" data-variant="ghost" data-size="icon-sm" data-edit-close aria-label="Fermer">${icon('close', 20)}</button></div>${item ? this.details(item) : '<p>Le meuble sera retiré lorsque vous enregistrerez.</p><div class="${editStatusClass}" role="status"></div><div class="furniture-dialog-footer sticky bottom-[-24px] z-[4] mt-[21px] flex flex-wrap items-center justify-between gap-3 border-t border-[var(--line)] bg-[var(--surface)] pb-3 pt-4 [box-shadow:0_-8px_10px_var(--surface),0_24px_0_var(--surface)]"><button type="button" class="btn furniture-cancel" data-variant="outline" data-edit-close>Annuler</button><button type="button" class="btn primary-button" data-save-draft>Enregistrer</button></div>'}`;
-    if (item) {
-      const form = this.editDialog.querySelector<HTMLFormElement>('form')!;
-      initializeCategoryFields(form, item);
-      syncCategoryFields(form, item.kind, true);
-      updateFootprint(form, item.kind, item);
-      updateSamples(form);
-    }
-    this.setEditStatus(message, tone);
-    if (focused && !restoreFocus(this.editDialog, focused)) this.focusDimensions();
+  closeEdit() {
+    this.inspector.close();
   }
-
-  private setEditStatus(message: string, tone: 'error' | 'notice' = 'error') {
-    const status = this.editDialog.querySelector<HTMLElement>('.furniture-edit-status');
-    if (status) {
-      status.textContent = message;
-      status.dataset.tone = tone;
-      if (message) status.scrollIntoView?.({ block: 'nearest' });
-    }
-  }
-
-  private editClick = (event: Event) => {
-    const target = event.target as HTMLElement;
-    if (target.closest('[data-unlock-now]')) {
-      const box = this.editDialog.querySelector<HTMLInputElement>('input[name="locked"]');
-      if (box && box.checked) {
-        box.checked = false;
-        box.dispatchEvent(new Event('change', { bubbles: true }));
-      }
-      return;
-    }
-    if (target.closest('[data-edit-close]')) {
-      this.editDialog.close();
-      return;
-    }
-    if ((event.target as HTMLElement).closest('[data-save-draft]')) {
-      this.saveDraft();
-      return;
-    }
-    this.click(event);
-  };
-
-  private editClosed = () => {
-    if (this.editDialog.open) return;
-    this.draft = undefined;
-    this.dialogClosed();
-  };
 
   private doubleClick = (event: Event) => {
     const id = (event.target as HTMLElement).closest<HTMLElement>('[data-furniture-select]')
@@ -490,17 +311,12 @@ export class FurniturePanel {
     return !!form && categoryClick(target, form, this.formKind(form));
   }
 
-  /** The add dialog names its category; the edit dialog shows a stored piece. */
-  private formKind(form: HTMLFormElement): FurnitureItem['kind'] {
-    return ((form.elements.namedItem('kind') as HTMLSelectElement | null)?.value ??
-      this.draft?.items.find((item) => item.id === form.dataset.furnitureEdit)?.kind ??
-      this.adapter.getItems().find((item) => item.id === form.dataset.furnitureEdit)?.kind ??
-      'custom') as FurnitureItem['kind'];
+  private formKind(form: HTMLFormElement) {
+    return (form.elements.namedItem('kind') as HTMLSelectElement).value as FurnitureItem['kind'];
   }
 
   private click = (event: Event) => {
     const target = event.target as HTMLElement;
-    if (this.categoryClick(target)) return;
     if (target.closest('.furniture-section-actions')) {
       event.preventDefault();
       event.stopPropagation();
@@ -530,34 +346,6 @@ export class FurniturePanel {
     }
     const action = target.closest<HTMLElement>('[data-furniture-action]')?.dataset.furnitureAction;
     if (!action) return;
-    if (this.editDialog.contains(target) && this.draft) {
-      try {
-        const other = this.editDialog.querySelector<HTMLSelectElement>('[data-link-target]')?.value;
-        if (action === 'link' && !other) {
-          this.setEditStatus('Choisissez le meuble à ajouter à l’ensemble.');
-          return;
-        }
-        const form = this.editDialog.querySelector<HTMLFormElement>('form');
-        if (form && !this.stageForm(form)) return;
-        if (action === 'link' && other) this.draft.link(other);
-        else if (action === 'unlink') this.draft.unlink();
-        else if (action === 'duplicate') this.draft.duplicate();
-        else if (action === 'add-tv') this.draft.addTelevision();
-        else if (action === 'delete') this.draft.remove();
-        else return;
-        this.renderDraft(
-          action === 'link'
-            ? 'Liaison préparée. Enregistrez pour déplacer ces meubles ensemble.'
-            : 'Modification préparée. Enregistrez pour l’appliquer, ou annulez.',
-          'notice',
-        );
-      } catch (error) {
-        // The typed values are in the draft now: the fields must start from them, or typing the
-        // old value back would read as untouched.
-        this.renderDraft(error instanceof Error ? error.message : 'Cette action est impossible.');
-      }
-      return;
-    }
     if (action === 'add') this.openAdd();
     else if (action === 'add-section') {
       this.creatingSection = !this.creatingSection;
@@ -684,146 +472,14 @@ export class FurniturePanel {
 
   private change = (event: Event) => {
     const input = event.target as HTMLInputElement;
-    const form = input.closest<HTMLFormElement>('form');
-    if (form) {
-      categoryChange(form, input);
-      updateFootprint(form, this.formKind(form), this.draft?.selected);
-      updateSamples(form);
-    }
-    if (input.name === 'sectionId' && form) syncNewSectionField(form);
-    if (input.name === 'locked' && this.editDialog.contains(input)) {
-      const item = this.draft?.selected;
-      if (item && form) {
-        // Keep the isolated draft and form lock state in sync in both directions before Save.
-        const locked = input.checked;
-        this.draft!.update({ ...item, locked });
-        form.dataset.geometryLocked = String(locked);
-        const banner = form.querySelector<HTMLElement>('[data-locked-banner]');
-        if (banner) banner.hidden = !locked;
-        for (const name of ['width', 'depth', 'height', 'elevation', 'x', 'z', 'rotation']) {
-          const field = form.elements.namedItem(name) as HTMLInputElement | null;
-          if (field) field.disabled = locked;
-        }
-        syncCategoryFields(form, item.kind);
-      }
-    }
     const key = input.dataset.furnitureOverlay as keyof typeof this.overlays | undefined;
-    if (key) {
-      this.overlays[key] = input.checked;
-      this.adapter.onOverlays({ ...this.overlays });
-    }
+    if (!key) return;
+    this.overlays[key] = input.checked;
+    this.adapter.onOverlays({ ...this.overlays });
   };
 
-  private stageForm(form: HTMLFormElement): boolean {
-    const item = this.draft?.selected;
-    if (!item || !form.reportValidity()) return false;
-    const data = new FormData(form);
-    const value = (key: string, fallback: number) =>
-      data.has(key) ? Number(data.get(key)) : fallback;
-    const openingKind = String(data.get('openingKind'));
-    const next = {
-      ...item,
-      name: String(data.get('name')).trim(),
-      // Colour is not geometry: a locked piece can still be repainted.
-      color: data.has('color') ? String(data.get('color')) : item.color,
-      // A locked piece keeps its geometry, already copied from the item.
-      ...(item.locked ? {} : measurementsFromForm(data, item.kind)),
-      position: [
-        value('x', item.position[0] * 100) / 100,
-        value('z', item.position[1] * 100) / 100,
-      ],
-      rotation: (value('rotation', degrees(item.rotation)) * Math.PI) / 180,
-      locked: data.get('locked') === 'on',
-      clearances: {
-        front: value('front', 0) / 100,
-        back: value('back', 0) / 100,
-        left: value('left', 0) / 100,
-        right: value('right', 0) / 100,
-      },
-      opening:
-        openingKind === 'none'
-          ? undefined
-          : { kind: openingKind as 'hinged' | 'drawer', reach: value('reach', 60) / 100 },
-    } as FurnitureItem;
-    // Displayed centimetres are rounded for readability. Untouched controls must
-    // preserve the original metres, particularly for objects flush against a wall.
-    const unchanged = (name: string) => {
-      const field = form.elements.namedItem(name) as HTMLInputElement | HTMLSelectElement | null;
-      if (!field) return true;
-      if (field.type === 'checkbox') {
-        const box = field as HTMLInputElement;
-        return box.checked === box.defaultChecked;
-      }
-      if (field instanceof HTMLSelectElement) {
-        const initial =
-          Array.from(field.options).find((option) => option.defaultSelected)?.value ??
-          field.options[0]?.value;
-        return field.value === initial;
-      }
-      return field.value === field.defaultValue;
-    };
-    if (!sizeIsDerived(item.kind) && unchanged('width')) next.width = item.width;
-    if (unchanged('height')) next.height = item.height;
-    if (unchanged('elevation')) next.elevation = item.elevation;
-    if (!keepExactCategoryFields(next, item, unchanged, form) && unchanged('depth'))
-      next.depth = depthField(item.kind).value?.(item) ?? item.depth;
-    // The colour control reports lowercase hex: an untouched one keeps the stored spelling.
-    if (unchanged('color')) next.color = item.color;
-    // Like colour, the material is not geometry: a locked piece can change it.
-    const surface = data.has('surface') ? surfaceFromForm(data.get('surface')) : item.surface;
-    if (surface) next.surface = surface;
-    else delete next.surface;
-    let nextSections = this.draft!.sections;
-    const rawSection = data.get('sectionId');
-    if (rawSection !== null) {
-      const selectedSection = String(rawSection);
-      if (selectedSection === '') {
-        delete next.sectionId;
-      } else if (selectedSection === NEW_SECTION_VALUE) {
-        const created = createFurnitureSection(
-          String(data.get('newSectionName') ?? ''),
-          nextSections,
-        );
-        nextSections = [...nextSections, created];
-        next.sectionId = created.id;
-      } else {
-        next.sectionId = selectedSection;
-      }
-    }
-    if (unchanged('x')) next.position[0] = item.position[0];
-    if (unchanged('z')) next.position[1] = item.position[1];
-    if (unchanged('rotation')) next.rotation = item.rotation;
-    if (['front', 'back', 'left', 'right'].every(unchanged)) next.clearances = item.clearances;
-    if (unchanged('openingKind') && unchanged('reach')) next.opening = item.opening;
-    this.draft!.update(next, nextSections);
-    return true;
-  }
-
-  private saveDraft() {
-    if (!this.draft) return;
-    try {
-      const form = this.editDialog.querySelector<HTMLFormElement>('form');
-      if (form && !this.stageForm(form)) return;
-      if (
-        !this.adapter.onApplyDraft(this.draft.items, this.draft.selectedId, this.draft.sections)
-      ) {
-        this.setEditStatus(
-          'Modification refusée. Vérifiez les dimensions et la position du meuble.',
-        );
-        return;
-      }
-      this.editDialog.close();
-      this.render();
-      this.adapter.onToast('Aménagement modifié.');
-    } catch (error) {
-      this.setEditStatus(
-        error instanceof Error ? error.message : 'Impossible de modifier ce meuble.',
-      );
-    }
-  }
-
   // Native validation must never point at a field hidden in a collapsed
-  // section: Save would otherwise do nothing visible.
+  // section: adding would otherwise do nothing visible.
   private revealInvalid = (event: Event) => {
     const field = event.target as HTMLInputElement;
     for (let node = field.parentElement; node; node = node.parentElement)
@@ -838,14 +494,9 @@ export class FurniturePanel {
     }
   };
 
-  private submitDetails = (event: Event) => {
-    event.preventDefault();
-    this.saveDraft();
-  };
-
   openAdd(defaultSectionId?: string) {
+    this.inspector.close();
     this.opener ??= captureFocus(this.container);
-    if (this.editDialog.open) this.editDialog.close();
     const level = this.adapter.getLevel();
     const sections = this.adapter.getSections();
     const rooms = level.rooms.filter((room) => room.kind !== 'unused');
@@ -936,19 +587,7 @@ export class FurniturePanel {
         targetRoom?.label ??
         this.adapter.getAddPosition?.() ??
         this.adapter.getLevel().spawn.position;
-      const sections = this.adapter.getSections();
-      const rawSection = data.get('sectionId');
-      let sectionId: string | undefined;
-      let newSection: FurnitureSection | undefined;
-      if (rawSection !== null) {
-        const chosen = String(rawSection);
-        if (chosen === NEW_SECTION_VALUE) {
-          newSection = createFurnitureSection(String(data.get('newSectionName') ?? ''), sections);
-          sectionId = newSection.id;
-        } else if (chosen !== '' && sections.some((section) => section.id === chosen)) {
-          sectionId = chosen;
-        }
-      }
+      const { sectionId, created } = sectionFromForm(data, this.adapter.getSections());
       const item = createFurniture({
         kind: String(data.get('kind')) as FurnitureItem['kind'],
         name: String(data.get('name')).trim(),
@@ -961,10 +600,10 @@ export class FurniturePanel {
       if (((event as SubmitEvent).submitter as HTMLButtonElement | null)?.name === 'place') {
         this.opener = undefined;
         this.dialog.close();
-        this.adapter.onPlace(item, newSection);
+        this.adapter.onPlace(item, created);
         return;
       }
-      this.adapter.onAdd(item, undefined, newSection);
+      this.adapter.onAdd(item, undefined, created);
       this.dialog.close();
       this.adapter.onToast('Meuble ajouté. Glissez-le dans la vue pour le placer.');
     } catch (error) {
@@ -975,16 +614,16 @@ export class FurniturePanel {
   };
 
   private dialogClosed = () => {
-    this.adapter.onDialogState?.(this.dialog.open || this.editDialog.open);
+    this.adapter.onDialogState?.(this.dialog.open);
     this.restoreAfterDialog();
   };
 
   /**
-   * The panel is often rebuilt while a popup is open (Ajouter, Enregistrer), so the control
+   * The panel is often rebuilt while the dialog is open, so the control
    * that opened it may be gone: fall back to the selected piece's row, then to Ajouter.
    */
   private restoreAfterDialog() {
-    if (this.dialog.open || this.editDialog.open) return;
+    if (this.dialog.open) return;
     const opener = this.opener;
     this.opener = undefined;
     const selected = this.adapter.getSelectedId();
@@ -1001,13 +640,11 @@ export class FurniturePanel {
     this.container.removeEventListener('click', this.click);
     this.container.removeEventListener('dblclick', this.doubleClick);
     this.container.removeEventListener('change', this.change);
-    this.container.removeEventListener('input', this.measurementInput);
     this.container.removeEventListener('submit', this.panelSubmit);
     this.container.removeEventListener('toggle', this.sectionToggled, true);
     if (this.dialog.open) this.dialog.close();
-    if (this.editDialog.open) this.editDialog.close();
+    this.inspector.dispose();
     this.dialog.remove();
-    this.editDialog.remove();
     this.container.replaceChildren();
   }
 }

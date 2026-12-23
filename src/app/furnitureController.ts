@@ -33,7 +33,7 @@ import {
   partitionBehind,
 } from '../furniture/roomMove';
 import { constrainGroupDrag } from '../furniture/groups';
-import { closeDialog, el, openDialog, pauseForDialog, toast } from './dom';
+import { closeDialog, el, holdWalk, openDialog, pauseForDialog, toast } from './dom';
 import {
   placingFurniture,
   placingKey,
@@ -42,7 +42,7 @@ import {
 } from './furniturePlacing';
 import { setDisabled, setHidden, setText, setTitle } from '../ui/domWrites';
 import { app, READ_ONLY_TOAST } from './state';
-import { setMode, setSidebar } from './viewChrome';
+import { setMode, setSidebar, setSidebarTab } from './viewChrome';
 import { loadLevel } from './projectView';
 import { scheduleLinkHashUpdate } from './shareLinkSync';
 import { forgetPlanHistory } from './planHistory';
@@ -90,6 +90,12 @@ export function committedFurniture() {
 }
 
 export function setFurnitureView(state: FurnitureViewState) {
+  // A visit starts free of settings; one paused by them resumes when it is left.
+  if (state.mode === 'walk' && !openedInWalk) closeFurnitureEditor();
+  if (state.mode !== 'walk' && openedInWalk) {
+    openedInWalk = false;
+    holdWalk(false);
+  }
   furnitureLayer?.setView(state);
 }
 
@@ -168,7 +174,7 @@ function syncFurniture() {
   scheduleLinkHashUpdate();
 }
 
-/** Another tab has written this project: no more changes here, popup draft included. */
+/** Another tab has written this project: no more changes here. */
 function furnitureStale(): boolean {
   if (!app.current || !app.layoutSession.isStale(app.current.id)) return false;
   toast(STALE_MESSAGE);
@@ -434,6 +440,37 @@ export function selectFurniture(id: string | undefined) {
   furniturePanel?.render();
 }
 
+/** The sidebar as it was before the settings of a piece borrowed it. */
+let borrowed: { open: boolean; tab: 'house' | 'furniture' } | undefined;
+let openedInWalk = false;
+
+function showInspector(open: boolean) {
+  el('.workspace').classList.toggle('inspecting', open);
+  if (open) {
+    borrowed ??= {
+      open: el('#toggle-sidebar').getAttribute('aria-expanded') === 'true',
+      tab: el('#house-panel').hidden ? 'furniture' : 'house',
+    };
+    openedInWalk = app.viewer.mode === 'walk';
+    if (openedInWalk) holdWalk(true);
+    setSidebar(true, false);
+    setSidebarTab('furniture');
+    return;
+  }
+  const before = borrowed;
+  borrowed = undefined;
+  if (openedInWalk) holdWalk(false);
+  openedInWalk = false;
+  if (before?.tab === 'house') setSidebarTab('house');
+  if (before?.open) return;
+  setSidebar(false, false);
+  if (document.activeElement === document.body) app.viewer.canvas.focus({ preventScroll: true });
+}
+
+export function closeFurnitureEditor() {
+  furniturePanel?.closeEdit();
+}
+
 export function openFurnitureEditor(id: string) {
   if (app.readOnlyLink) {
     toast(READ_ONLY_TOAST);
@@ -558,7 +595,7 @@ function createFurniturePanel() {
     onUpdate: updateFurniture,
     onApplyDraft: (items, selectedId, sections) => {
       if (!report(session.applyDraft(items, sections))) return false;
-      selectFurniture(selectedId);
+      if (selectedId !== selectedFurnitureId) selectFurniture(selectedId);
       return true;
     },
     onCommitLayout: commitFurniture,
@@ -588,6 +625,11 @@ function createFurniturePanel() {
       ),
     onToast: toast,
     onDialogState: pauseForDialog,
+    onInspect: showInspector,
+    onPreview: (items) => {
+      previewFurniture = items;
+      furnitureLayer?.setItems(items ?? session.items);
+    },
   });
 }
 

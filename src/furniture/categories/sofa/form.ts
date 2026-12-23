@@ -106,6 +106,13 @@ export const sofaForm: CategoryForm = {
     if (unchanged('depth')) shaped.seatDepth = before?.seatDepth ?? item.depth;
     if (before && unchanged('returnWidth')) shaped.returnWidth = before.returnWidth;
     if (before && unchanged('returnDepth')) next.depth = item.depth;
+    const [u, old] = [shaped.upholstery, before?.upholstery];
+    if (u && old) {
+      if (unchanged('sofaSeatHeight')) u.seatHeight = old.seatHeight;
+      if (unchanged('sofaBackHeight')) u.backHeight = old.backHeight;
+      if (unchanged('sofaArmHeight')) u.armHeight = old.armHeight;
+      if (unchanged('sofaArmWidth')) u.armWidth = old.armWidth;
+    }
     return true;
   },
 };

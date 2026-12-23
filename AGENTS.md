@@ -54,8 +54,10 @@ These files replace reliance on any previous chat context.
 
 - Preserve geometry, collision constraints, stable IDs, import validation and undo/redo. Never
   resize a room to hide a discrepancy with the source plan.
-- Furniture edit dialogs are transactional: every action remains a draft until Save; Cancel
-  discards all changes. Preserve exact unedited values despite rounded UI measurements.
+- Settings of an existing object apply at once, one undoable step per change, in the left panel
+  beside the house ([ADR-0008](docs/adr/0008-settings-apply-at-once.md)). An impossible value is
+  refused under its field and changes nothing. Preserve exact unedited values despite rounded UI
+  measurements.
 - Every setting the project JSON can carry has its control in the UI, in a folded « Avancé »
   section when it is rarely needed, and travels in exports and share links.
 - Reactivity must not replace active native form controls on every keystroke or selection.
@@ -63,7 +65,7 @@ These files replace reliance on any previous chat context.
 - Overview uses camera-facing façade cutaways by default; plan uses neutral lighting. Full
   volumes remain in walk and in Vue 3D’s maison fermée state. Solar preview is approximate and requires explicit
   location/orientation.
-- Keep controls compact and task-specific. Navigation is global; furniture editing is a popup.
+- Keep controls compact and task-specific. Navigation is global; furniture is edited in the side panel.
   No favorite feature, misleading photo/link-to-3D flow, shopping list or compulsory furniture
   clearances.
 

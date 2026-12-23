@@ -206,7 +206,7 @@ test('a shared link opens read-only, then editable after adding it', async ({
     await expect(received.locator('#project-select')).toContainText('Maison du lien');
     await received.getByRole('button', { name: 'Modifier Canapé lien', exact: true }).click();
     await expect(received.locator('#toast')).toContainText('lecture seule');
-    await expect(received.getByRole('dialog', { name: 'Modifier Canapé lien' })).toHaveCount(0);
+    await expect(received.getByRole('region', { name: 'Modifier Canapé lien' })).toHaveCount(0);
     await expect(received.locator('[data-furniture-edit-id]')).toHaveCount(1);
 
     // « Ajouter à mes projets »: copy under a new identifier, now editable.
