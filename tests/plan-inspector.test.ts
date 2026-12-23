@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
 import { Window } from 'happy-dom';
 import { PlanInspector } from '../src/ui/planInspector';
-import type { Level } from '../src/model/types';
+import type { Level, Room, WallTiles } from '../src/model/types';
 
 const level: Level = {
   id: 'level',
@@ -69,6 +69,9 @@ function setup(t: TestContext) {
   const inspector = new PlanInspector(root as unknown as HTMLElement, {
     onWall: record('wall'),
     onRoom: record('room'),
+    onAddTiles: record('add-tiles'),
+    onTiles: record('tiles'),
+    onDeleteTiles: record('delete-tiles'),
     onOpening: record('opening'),
     onOpeningFinish: record('opening-finish'),
     onDelete: record('delete'),
@@ -427,5 +430,65 @@ test('a room takes its own floor covering, sized and coloured, or the house floo
     ['room', 'room-1', { floorFinish: { ...tiles, length: 0.45 } }],
     ['room', 'room-1', { floorFinish: { ...tiles, color: '#4a4b4d' } }],
     ['room', 'room-1', { floorFinish: null }],
+  ]);
+});
+
+test('a tiled floor sets its sheen and its joint, and takes them back', (t) => {
+  const { inspector, calls, field, change, check } = setup(t);
+  const tiles = { pattern: 'tiles', color: '#404040', length: 0.6, width: 0.6 } as const;
+  const show = (floorFinish: Room['floorFinish']) =>
+    inspector.show(
+      { ...level, rooms: [{ ...level.rooms[0], floorFinish }] },
+      { kind: 'room', id: 'room-1' },
+    );
+  show({ ...tiles, pattern: 'planks' });
+  assert.equal(field('floorLook:groutColor'), null);
+  show(tiles);
+  change('floorLook:surface', 'mineral');
+  change('floorLook:groutColor', '#ffffff');
+  show({ ...tiles, groutColor: '#ffffff' });
+  assert.equal(field('floorLook:groutColor:own').checked, true);
+  check('floorLook:groutColor:own', false);
+  assert.deepEqual(
+    calls.map(([, , change]) => change),
+    [
+      { floorFinish: { ...tiles, surface: 'mineral' } },
+      { floorFinish: { ...tiles, groutColor: '#ffffff' } },
+      { floorFinish: tiles },
+    ],
+  );
+});
+
+test('a wall adds, changes and removes its tiled zones', (t) => {
+  const { root, inspector, calls, field, change } = setup(t);
+  const select = { kind: 'wall', id: 'wall-5' } as const;
+  const press = (action: string) =>
+    (root.querySelector(`[data-action=${action}]`) as unknown as HTMLButtonElement).click();
+  inspector.show(level, select);
+  assert.equal(root.querySelector('details')!.hasAttribute('open'), false);
+  press('add-tiles');
+  const zone: WallTiles = {
+    wallId: 'wall-5',
+    side: 1,
+    from: 0.12345,
+    to: 3,
+    bottom: 0,
+    top: 2,
+    color: '#f2f1ec',
+    length: 0.2,
+    width: 0.2,
+  };
+  inspector.show({ ...level, rooms: [{ ...level.rooms[0], wallTiles: [zone] }] }, select);
+  assert.equal(root.querySelector('details')!.hasAttribute('open'), true);
+  assert.equal(field('tiles0:from').value, '12.3');
+  change('tiles0:top', '120');
+  change('tiles0:surface', 'mineral');
+  press('delete-tiles');
+  const at = { roomId: 'room-1', index: 0 };
+  assert.deepEqual(calls, [
+    ['add-tiles', 'wall-5'],
+    ['tiles', at, { ...zone, top: 1.2 }, 'room-1'],
+    ['tiles', at, { ...zone, surface: 'mineral' }, 'room-1'],
+    ['delete-tiles', at],
   ]);
 });

@@ -16,6 +16,8 @@ export const FLUE_FIELDS = {
   stack: { label: 'Largeur de la souche', min: 0.1, max: 2 },
   aboveRidge: { label: 'Hauteur au-dessus du faîtage', min: 0.05, max: 3 },
 } as const;
+/** Brick of a stack whose flue names no colour. */
+export const DEFAULT_STACK_COLOR = '#966957';
 export type FlueField = keyof typeof FLUE_FIELDS;
 
 export function flueSquare([x, z]: Point2, width: number): Point2[] {
@@ -169,6 +171,23 @@ export function updateFlue(
       const next = { ...flue, [field]: value };
       checkFlue(project, next);
       return next;
+    }),
+  };
+}
+
+/** Colour of the stack above the roof; `undefined` goes back to brick. */
+export function setStackColor(
+  project: HouseProject,
+  id: string,
+  color: string | undefined,
+): HouseProject {
+  if (color !== undefined && !/^#[0-9a-fA-F]{6}$/.test(color)) throw new Error('Couleur invalide.');
+  return {
+    ...project,
+    flues: project.flues?.map((flue) => {
+      if (flue.id !== id) return flue;
+      const { stackColor: _, ...rest } = flue;
+      return color ? { ...rest, stackColor: color } : rest;
     }),
   };
 }

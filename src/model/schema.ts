@@ -130,10 +130,11 @@ export const WallTilesSchema = v.object({
   surface: v.optional(v.picklist(TILE_SURFACES)),
   groutColor: v.optional(color),
 });
+export const MAX_WALL_TILES = 50;
 export const RoomSchema = v.object({
   ...RoomShapeSchema.entries,
   wallFaces: v.optional(v.array(WallFacePaintSchema)),
-  wallTiles: v.optional(v.pipe(v.array(WallTilesSchema), v.maxLength(50))),
+  wallTiles: v.optional(v.pipe(v.array(WallTilesSchema), v.maxLength(MAX_WALL_TILES))),
 });
 /** A flight that turns a quarter, once or twice, its corner square filled with winders or a landing. */
 export const QuarterTurnSchema = v.object({
@@ -250,6 +251,7 @@ export const RoofWindowSchema = v.object({
   /** Height of the window measured in the roof face plane, along the rafter, in metres. */
   height: positive,
 });
+export const MAX_ROOF_VENTS = 60;
 /** Append-only: share links store the index. */
 export const ROOF_VENT_KINDS = ['slate', 'outlet'] as const;
 export const RoofVentSchema = v.object({

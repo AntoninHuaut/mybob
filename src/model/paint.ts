@@ -162,6 +162,9 @@ export function withPaint(project: HouseProject, overrides: PaintOverrides): Hou
   };
 }
 
+/** Where a side's room is looked for: just off the face, as the skirting does. */
+export const SIDE_SAMPLE = 0.01;
+
 export interface WallSideSpan {
   start: number;
   end: number;

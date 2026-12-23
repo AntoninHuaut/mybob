@@ -7,6 +7,8 @@ import {
   PointSchema,
   ProjectSiteShapeSchema,
   RoofDormerSchema,
+  MAX_ROOF_VENTS,
+  MAX_WALL_TILES,
   RoofVentSchema,
   RoofWindowSchema,
   RoomBoundarySchema,
@@ -422,7 +424,7 @@ export function validateProject(
       if (!matches(RoomShapeSchema.entries.wallColor, r.wallColor))
         fail(`La peinture des murs doit être une couleur #rrggbb : ${r.id}`);
       if (r.wallTiles !== undefined) {
-        if (!Array.isArray(r.wallTiles) || r.wallTiles.length > 50)
+        if (!Array.isArray(r.wallTiles) || r.wallTiles.length > MAX_WALL_TILES)
           fail(`Faïence invalide : ${r.id}`);
         for (const zone of r.wallTiles) {
           const wall = record(zone) ? l.walls.find((w) => w.id === zone.wallId) : undefined;
@@ -658,7 +660,7 @@ export function validateProject(
           }
         }
         if (roof.vents !== undefined) {
-          if (!Array.isArray(roof.vents) || roof.vents.length > 60)
+          if (!Array.isArray(roof.vents) || roof.vents.length > MAX_ROOF_VENTS)
             fail(`Sorties de toit invalides : ${roof.id}`);
           for (const vent of roof.vents) {
             if (!record(vent)) fail('Une sortie de toit doit être un objet.');
