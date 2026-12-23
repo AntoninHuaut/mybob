@@ -51,7 +51,8 @@ export type FurnitureKind =
   | 'heat-pump'
   | 'heat-pump-outdoor'
   | 'water-softener'
-  | 'electrical-panel';
+  | 'electrical-panel'
+  | 'wall-plate';
 export interface SofaConfiguration {
   shape: 'corner' | 'chaise';
   /** Side viewed from the front: left is local negative X. */
@@ -204,6 +205,13 @@ export interface BedParams {
   beddingColor?: string;
 }
 
+/** One mechanism of a wall plate; `cable` is a cable outlet, `shutter` a roller shutter's control. */
+export type WallPlatePost = 'socket' | 'rj45' | 'tv' | 'cable' | 'switch' | 'shutter';
+export interface WallPlateParams {
+  /** One to five, from left to right seen from the front. */
+  posts: WallPlatePost[];
+}
+
 /** The parameters a category carries, by kind; every other kind carries none. */
 export interface FurnitureParamsByKind {
   /** Absent: a straight sofa. */
@@ -215,6 +223,7 @@ export interface FurnitureParamsByKind {
   tv?: TvParams;
   /** Absent: the default generic bed. */
   bed?: BedParams;
+  'wall-plate': WallPlateParams;
 }
 export type ParametricKind = keyof FurnitureParamsByKind;
 export type FurnitureParams = NonNullable<FurnitureParamsByKind[ParametricKind]>;
@@ -262,6 +271,7 @@ const PARAMETRIC: Record<ParametricKind, true> = {
   shower: true,
   tv: true,
   bed: true,
+  'wall-plate': true,
 };
 /** The kinds that carry parameters; the record above makes the compiler flag a missing kind. */
 export const PARAMETRIC_KINDS = Object.keys(PARAMETRIC) as ParametricKind[];
@@ -335,11 +345,14 @@ export const FURNITURE_CATEGORIES: { title: string; kinds: FurnitureKind[] }[] =
       'heat-pump-outdoor',
       'water-softener',
       'electrical-panel',
+      'wall-plate',
     ],
   },
   { title: 'Autre', kinds: ['custom'] },
 ];
 
+/** Per level. */
+export const MAX_FURNITURE = 400;
 export const MAX_FURNITURE_SECTIONS = 30;
 
 /** Validates ordered level sections: 0 to 30 items, unique IDs, unique trimmed 1-60 char names. */
@@ -403,8 +416,8 @@ export function validateFurnitureList(
   input: unknown,
   sections?: FurnitureSection[],
 ): FurnitureItem[] {
-  if (!Array.isArray(input) || input.length > 200)
-    fail('Un aménagement peut contenir au plus 200 meubles.');
+  if (!Array.isArray(input) || input.length > MAX_FURNITURE)
+    fail(`Un aménagement peut contenir au plus ${MAX_FURNITURE} meubles.`);
   const sectionIds = sections ? new Set(validateSectionList(sections).map((s) => s.id)) : undefined;
   const ids = new Set<string>();
   const items: FurnitureItem[] = [];
@@ -506,7 +519,8 @@ export type FurnitureInput = Partial<FurnitureBase> & {
     Partial<KitchenConfiguration> &
     Partial<ShowerParams> &
     Partial<TvParams> &
-    Partial<BedParams>;
+    Partial<BedParams> &
+    Partial<WallPlateParams>;
 };
 
 export function createFurniture(input: FurnitureInput = {}): FurnitureItem {

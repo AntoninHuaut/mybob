@@ -13,6 +13,7 @@ import { stovesModel } from './stoves/model';
 import { storageModel } from './storage/model';
 import { tablesModel } from './tables/model';
 import { tvModel } from './tv/model';
+import { wallPlateModel } from './wall-plate/model';
 
 /** The data rules of each category; the compiler flags a kind without one. */
 export const CATEGORY_MODELS: Record<FurnitureKind, CategoryModel> = {
@@ -46,6 +47,7 @@ export const CATEGORY_MODELS: Record<FurnitureKind, CategoryModel> = {
   'heat-pump-outdoor': equipmentModel,
   'water-softener': equipmentModel,
   'electrical-panel': equipmentModel,
+  'wall-plate': wallPlateModel,
   custom: customModel,
 };
 

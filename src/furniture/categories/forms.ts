@@ -6,6 +6,7 @@ import { runsForm } from './runs/form';
 import { showerForm } from './shower/form';
 import { sofaForm } from './sofa/form';
 import { tvForm } from './tv/form';
+import { wallPlateForm } from './wall-plate/form';
 
 /** Dialog fields of each category, in display order; most categories have none. */
 export const CATEGORY_FORMS: Record<FurnitureKind, readonly CategoryForm[]> = {
@@ -38,6 +39,7 @@ export const CATEGORY_FORMS: Record<FurnitureKind, readonly CategoryForm[]> = {
   'heat-pump-outdoor': [],
   'water-softener': [],
   'electrical-panel': [],
+  'wall-plate': [wallPlateForm],
   custom: [],
 };
 

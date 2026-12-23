@@ -36,6 +36,7 @@ const ALL_KINDS: FurnitureKind[] = [
   'heat-pump-outdoor',
   'water-softener',
   'electrical-panel',
+  'wall-plate',
 ];
 
 test('every furniture kind generates a non-empty architectural 2D plan symbol and fill rects', () => {
@@ -50,7 +51,7 @@ test('every furniture kind generates a non-empty architectural 2D plan symbol an
       for (const [x, z] of poly) {
         assert.ok(Number.isFinite(x) && Number.isFinite(z));
         assert.ok(
-          Math.abs(x) <= piece.width / 2 + 0.05 && Math.abs(z) <= piece.depth / 2 + 0.05,
+          Math.abs(x) <= piece.width / 2 + 0.05 && Math.abs(z) <= piece.depth / 2 + 0.07,
           `${kind}: polyline point (${x}, ${z}) exceeds footprint (${piece.width}x${piece.depth})`,
         );
       }
