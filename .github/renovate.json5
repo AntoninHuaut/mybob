@@ -10,9 +10,10 @@
   // best-practices adds, on top of config:recommended: actions and Docker
   // images pinned to digests, devDependencies pinned, a strict
   // minimumReleaseAge on npm (shortened to a day below), weekly lock file
-  // maintenance, config migration PRs and abandoned-package warnings on the
-  // dashboard.
+  // maintenance and config migration PRs.
   extends: ['config:best-practices'],
+  // Updates show as pull requests only: no permanently open issue.
+  dependencyDashboard: false,
   timezone: 'Europe/Paris',
   schedule: ['* 7-12 * * 6'],
   labels: ['dependencies'],
