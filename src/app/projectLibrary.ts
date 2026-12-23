@@ -28,6 +28,7 @@ import { app, MAX_IMPORTED, STORAGE } from './state';
 import { deleteProjectTracings } from './tracingStore';
 import { clearProjectHistories, setLayoutStatus } from './furnitureController';
 import { loadProject } from './projectView';
+import { openWithFeedback } from './projectOpening';
 import { scheduleLinkHashUpdate } from './shareLinkSync';
 import { paintedProject, paintStorageKey } from './roomPaint';
 import { solarStorageKey } from '../ui/solarPanel';
@@ -444,45 +445,46 @@ export async function installProjectDocument(
     if (!replaced) return false;
     next = [...imported.filter((p) => p.id !== project.id && p.id !== replaced!.id), project];
   }
-  assertProjectsUnchanged();
-  const backups = projectStorageKeys(project).map(
-    (key) => [key, localStorage.getItem(key)] as const,
-  );
-  try {
-    localStorage.setItem(variantsStorageKey(project.id), JSON.stringify(nextVariants));
-    // The document carries its paint and its sun: earlier local choices would override them.
-    localStorage.removeItem(paintStorageKey(project.id));
-    localStorage.removeItem(solarStorageKey(project.id));
-    writeProjects(next);
-  } catch {
-    for (const [key, value] of backups) {
-      if (value === null) localStorage.removeItem(key);
-      else localStorage.setItem(key, value);
-    }
-    throw new Error(
-      'La mémoire locale est indisponible ou pleine. Exportez vos projets avant de libérer de la place.',
+  return openWithFeedback(() => {
+    assertProjectsUnchanged();
+    const backups = projectStorageKeys(project).map(
+      (key) => [key, localStorage.getItem(key)] as const,
     );
-  }
-  imported = next;
-  layoutSession.install(project.id, nextVariants);
-  clearProjectHistories(project.id);
-  try {
-    renderProjectOptions();
-    loadProject(project.id);
-  } catch (error) {
-    imported = previous;
-    layoutSession.restore(project.id, previousVariantEntry);
-    for (const [key, value] of backups) {
-      if (value === null) localStorage.removeItem(key);
-      else localStorage.setItem(key, value);
+    try {
+      localStorage.setItem(variantsStorageKey(project.id), JSON.stringify(nextVariants));
+      // The document carries its paint and its sun: earlier local choices would override them.
+      localStorage.removeItem(paintStorageKey(project.id));
+      localStorage.removeItem(solarStorageKey(project.id));
+      writeProjects(next);
+    } catch {
+      for (const [key, value] of backups) {
+        if (value === null) localStorage.removeItem(key);
+        else localStorage.setItem(key, value);
+      }
+      throw new Error(
+        'La mémoire locale est indisponible ou pleine. Exportez vos projets avant de libérer de la place.',
+      );
     }
-    writeProjects(previous);
-    renderProjectOptions();
-    loadProject(previousProjectId, previousLevelId);
-    throw error;
-  }
-  if (replaced) purgeProjectData(replaced);
-  return true;
+    imported = next;
+    layoutSession.install(project.id, nextVariants);
+    clearProjectHistories(project.id);
+    try {
+      renderProjectOptions();
+      loadProject(project.id);
+    } catch (error) {
+      imported = previous;
+      layoutSession.restore(project.id, previousVariantEntry);
+      for (const [key, value] of backups) {
+        if (value === null) localStorage.removeItem(key);
+        else localStorage.setItem(key, value);
+      }
+      writeProjects(previous);
+      renderProjectOptions();
+      loadProject(previousProjectId, previousLevelId);
+      throw error;
+    }
+    if (replaced) purgeProjectData(replaced);
+  });
 }
 
 /** The document in an imported file; a file that holds none is the file's fault, not the storage's. */
@@ -584,7 +586,7 @@ export function openRemoveProject() {
   );
   el('#export-before-delete').addEventListener('click', downloadProject);
   el('#cancel-delete-project').addEventListener('click', closeDialog);
-  el('#confirm-delete-project').addEventListener('click', () => {
+  el('#confirm-delete-project').addEventListener('click', async () => {
     const next = imported.filter((candidate) => candidate.id !== project.id);
     const keys = [STORAGE, ...projectStorageKeys(project)];
     let backups: [string, string | null][] = [];
@@ -614,7 +616,7 @@ export function openRemoveProject() {
     closeDialog();
     renderProjectOptions();
     try {
-      loadProject(projects[0].id);
+      await openWithFeedback(() => loadProject(projects[0].id));
       toast('Projet et aménagements supprimés de cet ordinateur.');
     } catch (error) {
       toast(

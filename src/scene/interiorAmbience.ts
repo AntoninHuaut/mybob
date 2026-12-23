@@ -229,6 +229,15 @@ export function encodeHalfFloat(faces: BounceFaces): Record<BounceFace, Uint16Ar
   };
 }
 
+export function environmentData(radiance?: typeof interiorRadiance) {
+  const faces = bounceFaces(radiance ?? interiorRadiance);
+  // Only specular reflections carry the interior's window and lamp hotspots.
+  const diffuse = radiance ? faces : bounceFaces(interiorDiffuseRadiance);
+  return { half: encodeHalfFloat(faces), polynomial: bouncePolynomial(diffuse) };
+}
+
+let interior: ReturnType<typeof environmentData> | undefined;
+
 /**
  * Locally generated environment cube: no remote asset, so the public build stays
  * self-contained. Returns undefined when the engine cannot create raw textures
@@ -236,14 +245,10 @@ export function encodeHalfFloat(faces: BounceFaces): Record<BounceFace, Uint16Ar
  */
 export function createInteriorEnvironment(
   scene: Scene,
-  radiance?: (x: number, y: number, z: number) => [number, number, number],
+  sky?: ReturnType<typeof environmentData>,
 ): RawCubeTexture | undefined {
   try {
-    const faces = bounceFaces(radiance ?? interiorRadiance);
-    // Custom environments (exterior sky) integrate their own faces; the interior
-    // keeps its HDR window/lamp hotspots in specular reflections only.
-    const diffuseFaces = radiance ? faces : bounceFaces(interiorDiffuseRadiance);
-    const half = encodeHalfFloat(faces);
+    const { half, polynomial } = sky ?? (interior ??= environmentData());
     // Babylon uploads raw cube faces as +X, +Y, +Z, -X, -Y, -Z.
     const texture = new RawCubeTexture(
       scene,
@@ -258,7 +263,7 @@ export function createInteriorEnvironment(
     texture.name = 'interior-bounce';
     // The faces are authored in linear light, so no gamma conversion on sample.
     texture.gammaSpace = false;
-    texture.sphericalPolynomial = bouncePolynomial(diffuseFaces);
+    texture.sphericalPolynomial = polynomial;
     return texture;
   } catch (error) {
     console.info(

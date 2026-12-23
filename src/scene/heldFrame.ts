@@ -34,12 +34,7 @@ export class HeldFrame {
     return !!this.held;
   }
 
-  /**
-   * Call right after drawing: a WebGL canvas can only be copied in the task that drew it.
-   * Returns a function that drops or crossfades this hold, and nothing if a later one replaced it.
-   */
-  hold(done: () => void): (fadeMs?: number, onFaded?: () => void) => void {
-    this.release(0);
+  private copyCanvas() {
     const copy = this.canvas.ownerDocument.createElement('canvas');
     copy.className = 'held-frame';
     copy.setAttribute('aria-hidden', 'true');
@@ -49,15 +44,24 @@ export class HeldFrame {
       copy.getContext('2d')?.drawImage(this.canvas, 0, 0);
     }
     this.canvas.after(copy);
+    return copy;
+  }
+
+  /** A replacement inherits the visible picture, never a partially prepared WebGL frame. */
+  hold(done: () => void): (fadeMs?: number, onFaded?: () => void) => void {
+    this.clearFading();
+    const previous = this.held;
+    const copy = previous?.copy ?? this.copyCanvas();
     const hold: Hold = { copy, done, complete: 0, since: this.now() };
     this.held = hold;
+    previous?.done();
     return (fadeMs = 0, onFaded?: () => void) => {
       if (this.held === hold) this.release(fadeMs, onFaded);
       else onFaded?.();
     };
   }
 
-  /** After each image the render loop drew; `complete` when no shader was still linking. */
+  /** A complete frame has both its programs and its textures. */
   drawn(complete: boolean) {
     const held = this.held;
     if (!held) return;

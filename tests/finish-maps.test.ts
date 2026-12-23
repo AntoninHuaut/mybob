@@ -16,11 +16,23 @@ import {
   type PieceFinish,
 } from '../src/scene/finishMaps';
 import { validateProject } from '../src/model/validate';
-import { piecesMaterial } from '../src/scene/materials';
+import { furnitureFinishes, piecesMaterial } from '../src/scene/materials';
+import { createFurniture } from '../src/furniture/model';
 
 const tiles: PieceFinish = { pattern: 'tiles', color: '#aabbcc', length: 0.6, width: 0.3 };
 const other: PieceFinish = { ...tiles, color: '#112233' };
 const fake = () => ({}) as FinishMaps;
+
+test('a furnished level requests each tiled shower finish once for background generation', () => {
+  const floorFinish = { color: '#334455', length: 0.1, width: 0.1, groutColor: '#ffffff' };
+  const shower = createFurniture({
+    kind: 'shower',
+    width: 1.4,
+    depth: 0.9,
+    params: { tray: 0.005, panels: ['left'], floorFinish },
+  });
+  assert.deepEqual(furnitureFinishes([shower, shower]), [{ ...floorFinish, pattern: 'tiles' }]);
+});
 
 test('a finish is generated once, and dropped after a scene that did not use it', () => {
   let generated = 0;
@@ -88,5 +100,8 @@ test('a project lists the floors, tiles and terrace slabs its scene will ask for
   const listed = () => projectFinishes(project).map(finishKey);
   assert.deepEqual(listed(), [finishKey(TERRACE_SLABS), finishKey(houseFloor(project.finishes))]);
   for (const level of project.levels) for (const room of level.rooms) room.floorFinish = tiles;
-  assert.deepEqual(listed(), [finishKey(TERRACE_SLABS), finishKey(tiles)]);
+  const base = finishKey(houseFloor(project.finishes));
+  assert.deepEqual(listed(), [finishKey(TERRACE_SLABS), base, finishKey(tiles)]);
+  for (const level of project.levels) level.rooms = [];
+  assert.ok(listed().includes(base), 'even an empty house builds the base floor');
 });

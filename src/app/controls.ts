@@ -53,6 +53,7 @@ import {
   renameProject,
 } from './projectLibrary';
 import { loadProject } from './projectView';
+import { openWithFeedback } from './projectOpening';
 import { touchWalkActive } from './touchWalk';
 import { chooseQuality, dismissStartCard, updateNavigationPreferences } from './preferences';
 import { adoptReceived, copyShareLink } from './shareLinkSync';
@@ -278,9 +279,10 @@ export function wireProjectControls() {
     setPlanColors(!viewer.planColors);
     viewer.canvas.focus({ preventScroll: true });
   });
-  el<HTMLSelectElement>('#project-select').addEventListener('change', (event) =>
-    loadProject((event.target as HTMLSelectElement).value),
-  );
+  el<HTMLSelectElement>('#project-select').addEventListener('change', (event) => {
+    const id = (event.target as HTMLSelectElement).value;
+    void openWithFeedback(() => loadProject(id));
+  });
   wirePopover({ menu: '#header-level-menu', button: '#header-level', set: setLevelMenu });
   wirePopover({ menu: '#header-more-menu', button: '#header-more', set: setHeaderMenu });
   el('#export-project').addEventListener('click', () => {

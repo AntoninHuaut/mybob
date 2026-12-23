@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
-import { clickPlan, drawClearRoom, pagePoint } from './planDrawing';
+import { clickPlan, drawClearRoom, pagePoint, startDrawing } from './planDrawing';
 import { startupDone } from './startup';
 import { clickHeaderMenuAction } from './headerMenu';
 
@@ -302,11 +302,8 @@ test('every Plan click selects, however quick or long it is', async ({ page }) =
 test('a newcomer draws a room with the mouse, guided at each click, then undoes it', async ({
   page,
 }) => {
-  const menu = page.locator('#toggle-sidebar');
-  if ((await menu.getAttribute('aria-expanded')) !== 'true') await menu.click();
-  await page.getByRole('button', { name: 'Nouvelle maison' }).click();
+  await startDrawing(page);
   const hint = page.locator('#plan-hint');
-  await expect(hint).toContainText('premier angle');
   await expect(page.locator('#wall-tool')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('#wall-exterior')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('#wall-thickness')).toHaveValue('20');

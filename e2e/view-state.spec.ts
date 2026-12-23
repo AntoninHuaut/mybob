@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { startupDone } from './startup';
-import { importProject } from './importProject';
+import { importProject, projectReady, selectProject } from './importProject';
 
 async function importHouse(page: Page) {
   const project = JSON.parse(await readFile('public/projects/maison-atelier.json', 'utf8'));
@@ -28,6 +28,48 @@ test.beforeEach(async ({ page }) => {
   await page.goto('/');
   await startupDone(page);
   await expect(page.locator('#view-title')).toHaveText('Vue 3D');
+});
+
+test('import and project selection acknowledge the action before replacing the house', async ({
+  page,
+}) => {
+  const demo = JSON.parse(await readFile('public/projects/studio-demo.json', 'utf8'));
+  demo.id = 'opening-test';
+  await page.locator('#import-file').setInputFiles({
+    name: 'test.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(demo)),
+  });
+  const confirm = page.getByRole('button', { name: 'Importer', exact: true });
+  await confirm.waitFor();
+  const firstFrame = await confirm.evaluate(
+    (button: HTMLButtonElement) =>
+      new Promise((resolve) => {
+        button.closest('dialog')!.addEventListener('close', () =>
+          requestAnimationFrame(() => {
+            resolve({
+              busy: !!document.querySelector('dialog:modal[aria-busy=true]'),
+              project: document.querySelector<HTMLSelectElement>('#project-select')!.value,
+            });
+          }),
+        );
+        button.click();
+      }),
+  );
+  expect(firstFrame).toEqual({ busy: true, project: 'studio-demo' });
+  await projectReady(page);
+  const select = page.locator('#project-select');
+  await expect(select).toHaveValue(demo.id);
+  await select.focus();
+  const guarded = await select.evaluate((element: HTMLSelectElement) => {
+    element.value = 'studio-demo';
+    element.dispatchEvent(new Event('change', { bubbles: true }));
+    return !!document.querySelector('dialog:modal[aria-busy=true]');
+  });
+  expect(guarded).toBe(true);
+  await projectReady(page);
+  await expect(page.locator('#rename-project')).toBeDisabled();
+  await expect(page.locator('#scene')).toBeFocused();
 });
 
 test('view controls derive chrome from the accepted view', async ({ page }) => {
@@ -84,7 +126,7 @@ test('a level change keeps the view, a project change resets it', async ({ page 
   await page.locator('[data-floor-direction=down]').click();
   await expect(page.locator('#view-title')).toHaveText('Vue 3D');
   await expect(page.locator('#house-closed')).toHaveAttribute('aria-pressed', 'true');
-  await page.locator('#project-select').selectOption('studio-demo');
+  await selectProject(page, 'studio-demo');
   await expect(page.locator('#view-title')).toHaveText('Vue 3D');
   await expect(page.locator('#house-closed')).toBeVisible();
   const bare = JSON.parse(await readFile('public/projects/studio-demo.json', 'utf8'));

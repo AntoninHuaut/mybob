@@ -84,4 +84,8 @@ test('every finish of a project reaches the cache, floors first, over a few work
   assert.ok(workers.every((worker) => worker.terminated));
   await generateFinishesInWorkers(finishes, create, cache);
   assert.equal(workers.length, 3, 'known finishes are not generated again');
+  cache.startScene();
+  await generateFinishesInWorkers(finishes, create, cache);
+  cache.startScene();
+  assert.ok(cache.has(finishes[0]), 'the next scene keeps the maps the workers skipped');
 });

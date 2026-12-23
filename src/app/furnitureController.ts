@@ -3,6 +3,7 @@ import { pointInPolygon } from '../model/geometry';
 import { escapeHtml as esc } from '../ui/format';
 import { furnitureContextButtonClass } from '../ui/appTemplate';
 import { FurnitureLayer, type FurnitureOverlays } from '../furniture/layer';
+import { furnitureFinishes } from '../scene/materials';
 import type { FurnitureViewState } from '../furniture/viewState';
 import { FurniturePanel } from '../furniture/panel';
 import { furniturePicture } from '../furniture/thumbnail';
@@ -274,7 +275,7 @@ function openMoveToRoom(id: string) {
     toast('Meuble retourné contre l’autre face de la cloison. Annulez avec Ctrl Z.');
   });
   // The list container is freshly built per dialog, so its listener never piles up.
-  document.querySelector('#move-room-lists')?.addEventListener('click', (event) => {
+  document.querySelector('#move-room-lists')?.addEventListener('click', async (event) => {
     const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-move-room]');
     if (!button || button.disabled) return;
     const targetLevelId = button.dataset.moveLevel ?? level.id;
@@ -319,7 +320,7 @@ function openMoveToRoom(id: string) {
     if (!report(session.commit(result.sourceItems, undefined, transfer))) return;
     const room = destLevel.rooms.find((candidate) => candidate.id === targetRoomId);
     closeDialog();
-    loadLevel(destLevel.id);
+    if (!(await loadLevel(destLevel.id))) return;
     selectFurniture(id);
     toast(`Meuble déplacé au niveau « ${destLevel.name} » (${room?.name ?? 'pièce cible'}).`);
   });
@@ -476,6 +477,8 @@ export function mountFurniture() {
   selectedFurnitureId = undefined;
   previewFurniture = undefined;
   const buildStarted = performance.now();
+  const finishes = furnitureFinishes(items);
+  if (finishes.length) void app.prepareFinishes?.(finishes).then(() => viewer.requestRender());
   furnitureLayer = new FurnitureLayer(viewer.scene, furnitureLevel());
   furnitureLayer.setItems(items);
   furnitureBuildMs = performance.now() - buildStarted;

@@ -89,7 +89,7 @@ export async function generateFinishesInWorkers(
   timeoutMs = 10_000,
 ): Promise<void> {
   const missing = finishes
-    .filter((finish) => !cache.has(finish))
+    .filter((finish) => !cache.reserve(finish))
     // A floor costs ten tile maps: each gets its lane first.
     .sort((a, b) => Number(b.pattern === 'planks') - Number(a.pattern === 'planks'));
   const lanes: PieceFinish[][] = [];

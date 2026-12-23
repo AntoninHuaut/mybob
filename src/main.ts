@@ -276,9 +276,9 @@ async function start() {
     }
     const initialProject = findProject(initial) ?? firstProject()!;
     // Generated while the scene is built and its shaders link, then uploaded in place.
-    app.prepareFinishes = (project) =>
-      generateFinishesInWorkers(projectFinishes(project), () => new SurfaceMapsWorker());
-    const finishes = app.prepareFinishes(initialProject);
+    app.prepareFinishes = (finishes) =>
+      generateFinishesInWorkers(finishes, () => new SurfaceMapsWorker());
+    const finishes = app.prepareFinishes(projectFinishes(initialProject));
     const libraryAt = performance.now();
     await maps;
     const mapsAt = performance.now();

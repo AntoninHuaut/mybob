@@ -1,3 +1,4 @@
+import type { Scene } from '@babylonjs/core/scene';
 import type { ViewMode } from './viewer';
 
 /**
@@ -43,6 +44,25 @@ export const nextPaint = () =>
       }),
     );
   });
+
+/** Babylon expands shader sources on the main thread. Spread the first hidden draw
+ * over four frames, restoring normal culling before yielding to the browser. */
+export async function primeMaterials(scene: Scene, current: () => boolean) {
+  const candidates = scene.getActiveMeshCandidates;
+  const { data: meshes, length } = candidates.call(scene);
+  const batch = Math.ceil(length / 4);
+  for (let i = 0; i < length; i += batch) {
+    const data = meshes.slice(i, Math.min(i + batch, length));
+    scene.getActiveMeshCandidates = () => ({ data, length: data.length });
+    try {
+      scene.render();
+    } finally {
+      scene.getActiveMeshCandidates = candidates;
+    }
+    await nextFrame();
+    if (!current()) return;
+  }
+}
 
 /** The drawing surface the warm-up needs: one image, and whether the view is settled. */
 export interface WarmTarget {

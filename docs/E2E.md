@@ -25,6 +25,11 @@ the project and wires the controls, while the page already shows the template: a
 file import made earlier reaches a control with no handler, or one whose project is not
 loaded yet.
 
+After a project change, the new title and Plan hints can appear while the opening dialog still
+blocks input. Once the change has started, call `projectReady(page)` from `e2e/importProject.ts`
+before sending mouse coordinates, keyboard input or programmatic focus. The `selectProject`
+and `startDrawing` helpers already do this.
+
 ## Execution policy and CI recipes
 
 [AGENTS.md: Local browser verification policy](../AGENTS.md#local-browser-verification-policy)

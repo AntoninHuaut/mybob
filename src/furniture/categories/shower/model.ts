@@ -120,6 +120,10 @@ const showerCodec: ParamsCodec<ShowerParams> = {
 };
 
 export const showerModel: CategoryModel = {
+  floorFinish(item) {
+    const tiles = item.kind === 'shower' && item.params?.floorFinish;
+    return tiles ? { ...tiles, pattern: 'tiles' } : undefined;
+  },
   codec: anyParamsCodec(showerCodec),
   presets: {
     shower: { name: 'Douche', label: 'Douche', width: 0.9, depth: 0.9, height: 2 },
