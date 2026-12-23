@@ -1,6 +1,5 @@
 import {
   alongWall,
-  pointInOrOnPolygon,
   pointInPolygon,
   polygonInsidePolygon,
   polygonOverlapArea,
@@ -271,23 +270,32 @@ export function stairAt(level: Level, at: Point2): Stair | undefined {
   return (level.stairs ?? []).find((s) => pointInPolygon(at, stairFootprint(s)));
 }
 
-/** Whether the flight comes up inside one of `hatches`: it goes through it as it is. */
-function comesThrough(hatches: Point2[][], stair: Stair) {
+/** Whether the flight stands under one of `hatches`: it goes through it as it is. */
+const under = (hatches: Point2[][], stair: Stair) =>
+  hatches.some((hatch) => polygonOverlapArea(stairFootprint(stair), hatch) > 1e-4);
+
+/** Whether a flight of `below` standing under a hatch of `above` arrives beside it. */
+export function missesHatch(above: Level, below: Level, stair: Stair) {
+  const hatches = hatchesOver(above, below);
   const top = stairLayout(stair).treads.at(-1)!.polygon;
-  return hatches.some((hatch) => top.every((p) => pointInOrOnPolygon(p, hatch)));
+  const middle: Point2 = [
+    top.reduce((sum, p) => sum + p[0], 0) / top.length,
+    top.reduce((sum, p) => sum + p[1], 0) / top.length,
+  ];
+  return under(hatches, stair) && !hatches.some((hatch) => pointInPolygon(middle, hatch));
 }
 
 /** The stairwell a flight cuts in `above` must stay inside that level's outline. */
 export function checkStairwell(above: Level, stair: Stair, hatches: Point2[][]) {
-  if (comesThrough(hatches, stair)) return;
+  if (under(hatches, stair)) return;
   if (!polygonInsidePolygon(stairFootprint(stair), above.outline))
     throw new Error('La trémie doit rester dans le contour du niveau supérieur.');
 }
 
 /**
  * The level above each flight carries its stairwell: a flight added, moved, resized or
- * removed takes its void along, and voids drawn by hand stay as they are. A flight that comes
- * up inside one of those cuts none of its own.
+ * removed takes its void along, and voids drawn by hand stay as they are. A flight under
+ * one of those cuts none of its own.
  */
 export function withStairVoids(previous: HouseProject, next: HouseProject): HouseProject {
   const order = [...next.levels].sort((a, b) => a.elevation - b.elevation);
@@ -300,7 +308,7 @@ export function withStairVoids(previous: HouseProject, next: HouseProject): Hous
     const before = footprints(previous, below.id);
     const kept = (level.floorVoids ?? []).filter((v) => !before.some((f) => same(f, v)));
     const cutting = (next.levels.find((l) => l.id === below.id)?.stairs ?? []).filter(
-      (stair) => !comesThrough(kept, stair),
+      (stair) => !under(kept, stair),
     );
     for (const stair of cutting) checkStairwell(level, stair, kept);
     const after = cutting.map(stairFootprint);

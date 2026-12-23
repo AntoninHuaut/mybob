@@ -413,8 +413,9 @@ test('two quarter turns fold the flight into a U, which a reverse keeps', () => 
   assert.throws(() => updateStair(level, 's', { steps: 8 }), /au moins 9 marches/);
 });
 
-test('a flight coming up inside a hatch goes through it and cuts no stairwell', async () => {
-  const { placeHatch, resizeHatch, deleteHatch } = await import('../src/model/stairEdit');
+test('a flight under a hatch goes through it, cuts no stairwell, and tells when it misses it', async () => {
+  const { placeHatch, resizeHatch, deleteHatch, missesHatch } =
+    await import('../src/model/stairEdit');
   const project = twoLevels();
   const hatched = resizeHatch(placeHatch(project.levels[1], [3, 1]), 0, { width: 2, depth: 2 });
   const before = { ...project, levels: [project.levels[0], hatched] };
@@ -425,6 +426,15 @@ test('a flight coming up inside a hatch goes through it and cuts no stairwell', 
   const through = withStairVoids(before, withGround(before, flight));
   assert.deepEqual(through.levels[1].floorVoids, hatched.floorVoids);
   validateProject(through);
+  const misses = (level: Level) => missesHatch(hatched, level, level.stairs![0]);
+  assert.equal(misses(flight), false);
+  const long = updateStair(flight, 's', { steps: 17 });
+  assert.deepEqual(
+    withStairVoids(through, withGround(through, long)).levels[1].floorVoids,
+    hatched.floorVoids,
+  );
+  assert.equal(misses(long), true);
+  assert.equal(misses(updateStair(flight, 's', { by: [0, 3] })), false, 'beside every hatch');
   const filled = {
     ...through,
     levels: [through.levels[0], deleteHatch(through.levels[1], 0)],
