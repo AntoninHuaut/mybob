@@ -4,6 +4,7 @@ import {
   AdaptiveResolution,
   EFFECT_TIERS,
   FRAME_SAMPLES,
+  fingerScreen,
   RENDER_SCALES,
   BLOOM_TIER,
   OCCLUSION_TIER,
@@ -428,4 +429,32 @@ test('uneven timestamps at a steady 60 fps neither hold the scale back nor lower
   for (let image = 0; image < SERIES * 40; image++)
     resolution.update(1000 / 60 + (image % 2 ? 4 : -4), 60);
   assert.equal(resolution.scale, 2);
+});
+
+test('an iPad stays a touch tablet when a trackpad makes its main pointer fine', () => {
+  const ipad = { platform: 'MacIntel', maxTouchPoints: 5 };
+  assert.equal(fingerScreen(false, ipad), true);
+  assert.equal(fingerScreen(false, { platform: 'iPad', maxTouchPoints: 5 }), true);
+  assert.equal(fingerScreen(false, { platform: 'MacIntel', maxTouchPoints: 0 }), false, 'a Mac');
+  assert.equal(fingerScreen(false, { platform: 'Win32', maxTouchPoints: 10 }), false, 'a laptop');
+  assert.equal(fingerScreen(true, { platform: 'Linux armv8l', maxTouchPoints: 5 }), true);
+});
+
+test('a screen held at 30 Hz by its battery saver is kept up with, not slow', () => {
+  const resolution = new AdaptiveResolution(EFFECT_TIERS, {
+    start: qualitySeed('integrated'),
+    cap: 2,
+  });
+  assert.equal(feedOn(resolution, SERIES * 20, 1000 / 30, 30), 2);
+  assert.equal(resolution.effectTier, 0);
+  feedOn(resolution, SERIES, 50, 30);
+  assert.equal(resolution.scale, 1.75, '20 fps is behind 30 Hz');
+});
+
+test('steps taken before a 30 Hz screen was measured do not stop the climb', () => {
+  const resolution = new AdaptiveResolution(EFFECT_TIERS, { cap: 2 });
+  feed(resolution, SERIES * 4, 1000 / 30);
+  assert.equal(resolution.effectTier, 1);
+  assert.equal(feedOn(resolution, SERIES * 20, 1000 / 30, 30), 2);
+  assert.equal(resolution.effectTier, 0);
 });

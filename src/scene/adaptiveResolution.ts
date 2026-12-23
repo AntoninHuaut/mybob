@@ -67,6 +67,17 @@ export function upscaleCap(
   return 1;
 }
 
+/**
+ * Whether the screen is meant for fingers. An iPad with a trackpad reports a fine pointer only,
+ * and Safari and Chrome there pass for a Mac: no Mac has a touch screen.
+ */
+export function fingerScreen(
+  coarsePointer: boolean,
+  device: Pick<Navigator, 'platform' | 'maxTouchPoints'>,
+): boolean {
+  return coarsePointer || (/^(Mac|iPad)/.test(device.platform) && device.maxTouchPoints > 1);
+}
+
 /** This screen's sharpest render scale (`upscaleCap`), from the browser's screen. */
 export function screenCap(): number {
   if (typeof window === 'undefined') return 1;
@@ -74,7 +85,7 @@ export function screenCap(): number {
     window.screen?.width ?? 0,
     window.screen?.height ?? 0,
     window.devicePixelRatio || 1,
-    window.matchMedia?.('(pointer: coarse)').matches ?? false,
+    fingerScreen(window.matchMedia?.('(pointer: coarse)').matches ?? false, navigator),
   );
 }
 
@@ -217,6 +228,9 @@ export class AdaptiveResolution {
           : pace <= measured * (1 + VSYNC_TOLERANCE)
             ? measured
             : undefined;
+      // The screen itself is slower than the budget: earlier steps down were its doing.
+      if (measured !== undefined && measured > FRAME_BUDGET_MS && measured !== this.refreshMs)
+        this.steppedDown = false;
       if (measured !== undefined) this.refreshMs = measured;
       else if (vsync !== undefined) this.refreshMs = Math.min(this.refreshMs ?? Infinity, vsync);
       const scale = this.ladder[this.level];
@@ -232,7 +246,7 @@ export class AdaptiveResolution {
         this.level++;
         this.steppedDown = true;
         this.warmup = WARMUP_FRAMES;
-      } else if (pace > FRAME_BUDGET_MS) {
+      } else if (pace > FRAME_BUDGET_MS && vsync === undefined) {
         if (!this.pinned && this.level < this.ladder.length - 1) {
           this.level++;
           this.steppedDown = true;

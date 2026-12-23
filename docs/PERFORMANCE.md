@@ -51,7 +51,9 @@ read 64 Hz, so 60 fps passed for late (`screenRateHz`). After a short use the sa
 Measured 2026-12-22 on an iPad (`?diagnostic`, Chrome, « Haute », 60 Hz screen, ratio 2): 58 to 60 fps
 in every view at 1194 × 702 px (100 %, then the ceiling), CPU median 3 to 7 ms, targets 48 to
 95 MiB, no GPU timer. Touch tablets now climb to 200 % too; the scale this iPad holds there is
-not measured yet.
+not measured yet. On 2026-12-23 the owner reported a steady 30 fps and a soft image on an iPad in
+« Haute ». Two causes were found in the code, neither confirmed on the device: a trackpad
+keyboard hid the touch screen (`fingerScreen`), and a screen held at 30 Hz read as a slow machine.
 
 ## Plan editing responsiveness
 
