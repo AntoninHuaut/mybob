@@ -220,7 +220,7 @@ test('the viewer suppresses sun shadows in the plan and behind lowered walls onl
     lightOn: true,
     switched: new Set(),
     wallLamps: [],
-    house: { ceiling, fixtures: [], roomLights: [lamp], highlights: new Map() },
+    house: { ceiling, fixtures: [], doors: [], roomLights: [lamp], highlights: new Map() },
   });
   const update = () => (viewer as unknown as { updateLighting(): void }).updateLighting();
   viewer.setWallDisplay('full');
@@ -429,7 +429,8 @@ test('walk aim reuses still hits and furniture changes refresh aim and shadow ca
   Object.assign(viewer, {
     engine,
     renderScheduler: scheduler,
-    house: { doors: [] },
+    house: { doors: [], roomLights: [] },
+    wallLamps: [],
     paused: true,
     currentMode: 'walk',
     canvas: {},

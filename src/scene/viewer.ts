@@ -9,7 +9,7 @@ import {
 } from './cameraTransition';
 import { smoothstep } from './surfaceMaps';
 import { aimedPost, type AimedPost } from './plateAim';
-import { installRoomLights, type RoomLight } from './roomLights';
+import { installRoomLights, type OpeningProgressOf, type RoomLight } from './roomLights';
 import {
   plateTargets,
   postAction,
@@ -1877,7 +1877,18 @@ export class HouseViewer {
       this.mode,
       (id) => this.isLit(id),
       this.solarPosition?.altitudeDeg,
+      this.openingProgress(),
     );
+  }
+
+  private openingProgress(): OpeningProgressOf {
+    const progress = new Map(
+      [...this.house.doors, ...(this.exterior?.shutters ?? [])].map((o) => [o.id, o.progress]),
+    );
+    return (id) => ({
+      door: progress.get(id) ?? 0,
+      shutter: progress.get(`shutter:${id}`) ?? 0,
+    });
   }
 
   private updateLighting() {
@@ -2192,7 +2203,10 @@ export class HouseViewer {
       this.exterior?.gates,
       this.exterior?.shutters,
     );
-    if (doorsMoved) this.shadowRefresh?.invalidate();
+    if (doorsMoved) {
+      this.shadowRefresh?.invalidate();
+      this.updateLamps();
+    }
     this.shadowRefresh?.step();
     const immersive = this.immersive;
     // Nothing in the page is seen from the headset: no 2D overlay frame while immersive.

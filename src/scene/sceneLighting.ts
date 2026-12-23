@@ -7,8 +7,12 @@ import type { Scene } from '@babylonjs/core/scene';
 import type { Level } from '../model/types';
 import { bounds } from '../model/geometry';
 import { FIXTURE_LIGHT_INTENSITY } from './buildHouse';
-import { updateRoomLights, type RoomLight } from './roomLights';
-import { INTERIOR_FIXTURE_INTENSITY, NIGHT_FIXTURE_INTENSITY } from './interiorAmbience';
+import { updateRoomLights, type OpeningProgressOf, type RoomLight } from './roomLights';
+import {
+  INTERIOR_FIXTURE_INTENSITY,
+  NIGHT_FIXTURE_INTENSITY,
+  NIGHT_HEMISPHERIC_INTENSITY,
+} from './interiorAmbience';
 import { twilight, type SolarPosition } from './solar';
 import { SHADOW_TIER } from './adaptiveResolution';
 import { activeRenderProfile } from './architecturalMode';
@@ -88,7 +92,8 @@ export class SceneLighting {
         Color3.FromHexString('#fff5e6'),
         Math.max(0, Math.min(1, solar.altitudeDeg / 35)),
       );
-      hemispheric.intensity = 0.1 + 0.25 * twilight(solar.altitudeDeg);
+      const night = interior ? NIGHT_HEMISPHERIC_INTENSITY : 0.1;
+      hemispheric.intensity = night + (0.35 - night) * twilight(solar.altitudeDeg);
     } else {
       sun.direction = this.baseSun.direction.clone();
       sun.position = this.baseSun.position.clone();
@@ -152,6 +157,7 @@ export function applyFixtureLights(
   mode: LightingMode,
   isLit: (id: string) => boolean,
   altitudeDeg?: number,
+  progressOf?: OpeningProgressOf,
 ) {
   const night = altitudeDeg === undefined ? 0 : 1 - twilight(altitudeDeg);
   const visit =
@@ -162,5 +168,5 @@ export function applyFixtureLights(
     light.intensity = lit && mode !== 'plan' ? intensity * (light.strength ?? 1) : 0;
     light.setGlow(lit);
   }
-  updateRoomLights(scene, lights);
+  updateRoomLights(scene, lights, progressOf);
 }
