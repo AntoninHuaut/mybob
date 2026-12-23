@@ -1498,6 +1498,12 @@ test('the demo house leaves no upper wall, ceiling, paint, or flue mesh reaching
       return maxY;
     };
 
+    const windows = (demo.site?.roofs ?? []).flatMap((roof) =>
+      (roof.windows ?? []).flatMap((window) => {
+        const { frame } = resolveRoofWindow(roof.vertices, roof.faces, window);
+        return frame ? [frame.corners.map(([x, , z]): Point2 => [x, z])] : [];
+      }),
+    );
     const violations: string[] = [];
     for (const house of houses) {
       for (const mesh of house.root.getChildMeshes()) {
@@ -1512,7 +1518,10 @@ test('the demo house leaves no upper wall, ceiling, paint, or flue mesh reaching
           );
           const ry = roofHeightAt(v.x, v.z);
           if (ry === undefined) continue;
-          if (v.y > ry - 0.008) {
+          // A roof window's well meets the roof face along the window's edge.
+          const framed =
+            mesh.name === 'ceiling' && windows.some((w) => pointInOrOnPolygon([v.x, v.z], w));
+          if (v.y > ry + (framed ? 0.001 : -0.008)) {
             violations.push(
               `${mesh.name} (${v.x.toFixed(3)}, ${v.y.toFixed(3)}, ${v.z.toFixed(3)}) > roof ${ry.toFixed(3)}`,
             );
