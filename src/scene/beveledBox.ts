@@ -1,6 +1,7 @@
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import type { Scene } from '@babylonjs/core/scene';
+import type { Point2 } from '../model/types';
 
 /**
  * A box with chamfered edges.
@@ -229,6 +230,34 @@ export function beveledBoxData(
 ) {
   const faces = beveledBoxFacets(width, height, depth, bevel);
   return facetsData(bevel === 0 ? faces.slice(0, 6) : faces, uvOrigin);
+}
+
+/** The faces of a convex plan polygon raised from `bottom` to `top`. */
+export function prismFacets(polygon: Point2[], bottom: number, top: number): Facet[] {
+  const cx = polygon.reduce((sum, p) => sum + p[0], 0) / polygon.length;
+  const cz = polygon.reduce((sum, p) => sum + p[1], 0) / polygon.length;
+  const facets: Facet[] = [
+    { points: polygon.map(([x, z]) => [x, top, z]), normal: [0, 1, 0] },
+    { points: polygon.map(([x, z]) => [x, bottom, z]), normal: [0, -1, 0] },
+  ];
+  polygon.forEach((a, i) => {
+    const b = polygon[(i + 1) % polygon.length];
+    const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (length < 1e-9) return;
+    let normal: [number, number, number] = [(b[1] - a[1]) / length, 0, -(b[0] - a[0]) / length];
+    // Outwards: away from the centre of the convex polygon.
+    if (normal[0] * (a[0] - cx) + normal[2] * (a[1] - cz) < 0) normal = [-normal[0], 0, -normal[2]];
+    facets.push({
+      points: [
+        [a[0], bottom, a[1]],
+        [b[0], bottom, b[1]],
+        [b[0], top, b[1]],
+        [a[0], top, a[1]],
+      ],
+      normal,
+    });
+  });
+  return facets;
 }
 
 /**

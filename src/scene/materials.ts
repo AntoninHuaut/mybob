@@ -15,7 +15,13 @@ import {
   type FinishMaps,
   type PieceFinish,
 } from './finishMaps';
-import { createSurfaceTextures, PLANKS_DETAIL_TILE, type SurfaceMapData } from './surfaceTextures';
+import { furnitureMapData } from './surfaceMaps';
+import {
+  createSurfaceTextures,
+  PLANKS_DETAIL_TILE,
+  uploadSurfaceMap,
+  type SurfaceMapData,
+} from './surfaceTextures';
 import { MINERAL_DETAIL_TILE, type TileFinish } from './tileMaps';
 
 /**
@@ -114,6 +120,20 @@ export function createMaterials(scene: Scene, finishes: HouseProject['finishes']
   slab.albedoColor = linearHex('#ccc7bc');
   slab.roughness = 1;
   slab.metallic = 0;
+  let stairBoards: PBRMaterial | undefined;
+  /** Open flights: darker than the floors, to stand out from them seen from above. */
+  const stairWood = () => {
+    if (stairBoards) return stairBoards;
+    const { woodAlbedo, woodNormal } = furnitureMapData();
+    stairBoards = new PBRMaterial('stair-wood', scene);
+    stairBoards.albedoColor = linearHex('#a87c50').scaleInPlace(woodAlbedo.gain ?? 1);
+    stairBoards.albedoTexture = uploadSurfaceMap(scene, 'stair-wood:albedo', woodAlbedo);
+    stairBoards.bumpTexture = uploadSurfaceMap(scene, 'stair-wood:normal', woodNormal);
+    stairBoards.bumpTexture.level = 0.35;
+    stairBoards.roughness = 0.6;
+    stairBoards.metallic = 0;
+    return stairBoards;
+  };
   const glow = new StandardMaterial('lamp-diffuser', scene);
   glow.diffuseColor = Color3.FromHexString('#fff6e6');
   glow.emissiveColor = Color3.FromHexString('#f4dec0');
@@ -179,6 +199,9 @@ export function createMaterials(scene: Scene, finishes: HouseProject['finishes']
     glass,
     metal,
     slab,
+    get stairWood() {
+      return stairWood();
+    },
     glow,
     selection,
     surfaces,

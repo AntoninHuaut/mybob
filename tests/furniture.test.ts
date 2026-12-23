@@ -137,6 +137,18 @@ test('each leaf of a double door sweeps its own half', () => {
   assert.equal(blocked(), true);
 });
 
+test('a piece stands under the high part of an open flight, not of a solid one', () => {
+  const level = structuredClone(room);
+  level.stairs = [{ id: 'flight', start: [2, 1], end: [2, 4], width: 0.9, steps: 14, rise: 2.8 }];
+  const sofa = createFurniture({ width: 0.4, depth: 0.4, height: 0.74, position: [2, 3] });
+  const refused = (position: [number, number]) =>
+    checkFurniture([{ ...sofa, position }], level).length > 0;
+  assert.ok(refused([2, 3]));
+  level.stairs[0].open = true;
+  assert.ok(!refused([2, 3]));
+  assert.ok(refused([2, 1.6]), 'the boards come down to the seat');
+});
+
 test('stairs and floor openings are reported, a shelf above the steps is not', () => {
   const level = structuredClone(room);
   level.stairs = [

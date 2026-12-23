@@ -509,11 +509,13 @@ test('a quarter-turn stair keeps its shape through a share link, a straight one 
       start: [1, 1],
       end: [1, 4],
       quarterTurn: { kind: 'landing', side: 'left', at: 'both' },
+      open: true,
     },
   ];
   const [straight, turned, twice] = unpackShareDocument(packShareDocument(project as ShareDocument))
     .levels[0].stairs!;
   assert.equal('quarterTurn' in straight, false);
+  assert.deepEqual([straight.open, turned.open, twice.open], [undefined, undefined, true]);
   assert.deepEqual(turned.quarterTurn, { kind: 'landing', side: 'right', at: 'bottom' });
   assert.deepEqual(twice.quarterTurn, { kind: 'landing', side: 'left', at: 'both' });
 });

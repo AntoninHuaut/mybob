@@ -647,3 +647,55 @@ test('finished room floors and slab edges never overlap finished-floor at Y=0 in
   scene.dispose();
   engine.dispose();
 });
+
+test('a visitor climbs an open flight, and walks under its high part only', () => {
+  const engine = new NullEngine();
+  const scene = new Scene(engine);
+  scene.useRightHandedSystem = true;
+  scene.collisionsEnabled = true;
+  scene.gravity = new Vector3(0, -0.2, 0);
+  const outline: [number, number][] = [
+    [0, 0],
+    [9, 0],
+    [9, 4],
+    [0, 4],
+  ];
+  const level = {
+    ...structuredClone(project.levels[0]),
+    elevation: 0,
+    ceilingHeight: 3.3,
+    fixtures: [],
+    outline,
+    rooms: [],
+    walls: [],
+    openings: [],
+    stairs: [
+      { id: 'open', start: [2, 2], end: [6, 2], width: 0.9, rise: 3, steps: 15, open: true },
+    ],
+  } as unknown as Level;
+  const material = new StandardMaterial('m', scene);
+  const materials = new Proxy(
+    {},
+    { get: (_, key) => (key === 'outdoorJoinery' ? () => material : material) },
+  ) as Materials;
+  buildHouse(level, scene, materials);
+  scene.meshes.forEach((mesh) => mesh.computeWorldMatrix(true));
+  const camera = createWalkCamera(scene, level);
+  const collider = camera as unknown as { _collideWithWorld: (displacement: Vector3) => void };
+  const walk = (from: [number, number], step: Vector3, count: number) => {
+    camera.position.set(from[0], EYE_HEIGHT, from[1]);
+    for (let i = 0; i < count; i++) {
+      const movement = step.clone();
+      prepareWalkStep(camera, level, movement);
+      collider._collideWithWorld(movement);
+    }
+    return camera.position;
+  };
+  assert.ok(walk([1.4, 2], new Vector3(0.03, 0, 0), 160).y > EYE_HEIGHT + 2.9);
+  const under = walk([5.2, 1], new Vector3(0, 0, 0.03), 70);
+  assert.ok(under.z > 3);
+  near(under.y, EYE_HEIGHT, 0.02);
+  assert.ok(walk([3.4, 1], new Vector3(0, 0, 0.03), 70).z < 1.6, 'the boards are too low there');
+  scene.dispose();
+  engine.dispose();
+});

@@ -229,10 +229,13 @@ test('a stair edits its width in centimetres, its steps as a count, and turns', 
   assert.equal(root.querySelector('[data-value="riser"]')!.textContent, '18 cm');
   change('stairWidth', '100');
   change('steps', '7');
+  (field('open') as HTMLInputElement).checked = true;
+  change('open', 'on');
   (root.querySelector('[data-action=quarter]') as unknown as HTMLButtonElement).click();
   assert.deepEqual(calls, [
     ['stair', 's', { width: 1 }],
     ['stair', 's', { steps: 7 }],
+    ['stair', 's', { open: true }],
     ['stair', 's', { turn: 'quarter' }],
   ]);
 });

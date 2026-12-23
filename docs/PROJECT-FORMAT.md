@@ -170,13 +170,15 @@ A level may declare `stairs`, a list of flights rising to the level above. Each 
 
 An optional `quarterTurn` folds the flight a quarter turn, once or twice; without it the flight is straight. It carries `kind` (`winders`: three winders fanned around the inner corner; `landing`: one square landing tread), `side` (`left` or `right`, for someone climbing) and `at` (`bottom`, `middle` or `top`: one tread before the corner, half of the others, or one tread after it; `both`: a corner at each end of a middle part of one or two treads, whichever leaves as many before as after, for a U). The first flight climbs from `start` along the axis, the corner square is as wide as the flight, and the second flight leaves it on the turning side; every tread keeps the going (`src/model/stairGeometry.ts`). A quarter turn needs at least one tread on each side of its corner: 5 steps with winders, 3 with a landing, and 9 or 5 for `both`.
 
+With `open`, the flight is wooden boards (4 cm) between two stringers, with a post at the inner corner of each turn, and what is under it stays free: furniture may stand there as long as it clears the stringers, and a visitor walks there as far as their height allows. Without it, the flight is solid down to the floor.
+
 Validation rejects a going under 15 cm, a step over 25 cm, and a flight whose foot or top lies outside the level outline.
 
 `roomBoundaries` (optional) lists the level's room boundaries, each `{ id, start, end }` in plan metres: lines that divide rooms where no wall stands. Room derivation treats them as walls without thickness; nothing is built for them in 3D and they block nothing.
 
 `floorVoids` declares the openings in this level's floor, as simple polygons inside the outline: a flight's stairwell, kept in step with it, or a hatch drawn on its own. A flight under a hatch goes through it and has no stairwell, even where its top misses the hatch. A void pierces the floor, the slab and the ceiling of the level below: the upper level carries it, since it belongs to its floor.
 
-The schema describes straight flights and those turning a quarter once or twice. A spiral staircase is broken down into several flights: an approximation, to be declared as such. Balustrades, stringers and soffits are not modelled.
+The schema describes straight flights and those turning a quarter once or twice. A spiral staircase is broken down into several flights: an approximation, to be declared as such. Balustrades and soffits are not modelled.
 
 ## Adding and saving
 

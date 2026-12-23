@@ -16,6 +16,7 @@ import {
   SiteBoundarySchema,
   SiteRoofShapeSchema,
   SiteSurfaceSchema,
+  StairSchema,
   StairShapeSchema,
   WallShapeSchema,
   OpeningSchema,
@@ -488,6 +489,8 @@ export function validateProject(
           if (stair.steps < minStairSteps(stair.quarterTurn))
             fail(`Pas assez de marches pour ce quart tournant : ${stair.id}`);
         }
+        if (!matches(StairSchema.entries.open, stair.open))
+          fail(`Type d’escalier invalide : ${stair.id}`);
         const line = stairLayout(stair).line;
         if (!pointInPolygon(line[0], l.outline) || !pointInPolygon(line.at(-1)!, l.outline))
           fail(`L’escalier doit rester dans le contour du niveau : ${stair.id}`);
