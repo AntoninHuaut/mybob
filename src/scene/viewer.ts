@@ -301,7 +301,7 @@ export class HouseViewer {
   onViewSettled?: () => void;
   /** Any input anywhere in the page may change what the scene shows. */
   private wake = (event?: Event) => {
-    // A locked pointer turns the walk camera, which Babylon applies only while rendering:
+    // A captured or followed mouse turns the walk camera, which Babylon applies only while rendering:
     // its signature cannot change before an image is drawn, so the move itself must wake.
     const hover = this.measureMode || this.mouseCaptured;
     if (!event || wakesScene(event, this.canvas, hover)) this.quality?.requestRender();
@@ -2189,9 +2189,11 @@ export class HouseViewer {
     // No capture to leave with Escape, which also closes the iPad's full screen: Space does it.
     if (this.mode === 'walk' && !event.repeat && !canCaptureMouse(this.canvas)) {
       if (event.code === 'Escape') this.mouseLook?.stop();
-      else if (event.code === 'Space')
+      else if (event.code === 'Space') {
         if (this.mouseCaptured) this.mouseLook?.stop();
-        else this.captureMouse();
+        // Under a finger the look is three times faster: a press of the mouse ends that first.
+        else if (!this.touchWalk) this.captureMouse();
+      }
     }
     if (this.mode === 'walk' && event.code === 'KeyE' && !event.repeat) this.useAhead(true);
     if (this.mode === 'walk' && event.code === 'KeyF') {

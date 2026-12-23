@@ -318,7 +318,7 @@ false`) gate off `orbitTaa`, `orbitOcclusion` and `orbitFxaa`, relying on canvas
   a finger never asks for the pointer lock. `walkFov` widens the 80° vertical field up to 90° on
   a portrait touch screen, to keep about 50° across.
 - Without `requestPointerLock` (Safari on iPad), `captureMouse` starts `MouseLook`, and
-  `viewer.mouseCaptured` covers both. It stops when the canvas loses the focus, a dialog opens, a
+  `viewer.mouseCaptured` covers both. Space toggles it; it also stops on Escape, or when the canvas loses the focus, a dialog opens, a
   finger takes over or the visit ends; a stair keeps it. Nothing retries or reports a failure.
 - The visit reads as a daylit room: a pale floor bounces most of the light back, so a white
   ceiling stays white (`FLOOR_BOUNCE`, `walkGroundColor`), and its own sun
