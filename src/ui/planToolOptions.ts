@@ -7,12 +7,13 @@
 import { OPENING_CATALOGUE, OPENING_TYPES, type OpeningType } from '../model/openingCatalogue';
 import { BOUNDARY_TYPES, SURFACE_KINDS, type BoundaryType } from '../model/siteEdit';
 import type { StairTool } from '../model/stairEdit';
-import type { SiteSurfaceKind } from '../model/types';
+import type { RoofVent, SiteSurfaceKind } from '../model/types';
 import { setHidden } from './domWrites';
+import { VENT_LABELS } from './inspectorFields';
 import type { PlanTool, SiteTool } from './planHint';
 
 /** What a click on a roof slope places under « Toit ». */
-export type RoofPlace = 'window' | 'dormer';
+export type RoofPlace = 'window' | 'dormer' | RoofVent['kind'];
 
 export interface PlanToolOptionsState {
   bar?: 'plan';
@@ -43,6 +44,7 @@ const STAIR_SHAPES: [StairTool, string][] = [
 const ROOF_PLACES: [RoofPlace, string][] = [
   ['window', 'Fenêtre de toit'],
   ['dormer', 'Lucarne'],
+  ...VENT_LABELS,
 ];
 
 const choices = (label: string, buttons: string) =>

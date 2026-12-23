@@ -7,9 +7,9 @@ import {
   type RoofEnd,
   type RoofSettings,
 } from '../model/roofGenerate';
-import type { RoofWindow } from '../model/types';
+import type { RoofVent, RoofWindow } from '../model/types';
 import { setHidden } from './domWrites';
-import { centimetresValue, options } from './inspectorFields';
+import { centimetresValue, options, VENT_LABELS } from './inspectorFields';
 
 export interface RoofInspectorHost {
   /** Builds the roof, or rebuilds it with the changed setting. */
@@ -19,6 +19,8 @@ export interface RoofInspectorHost {
   onDeleteWindow(): void;
   onDormer(id: string, change: DormerChange): void;
   onDeleteDormer(): void;
+  onVent(id: string, kind: RoofVent['kind']): void;
+  onDeleteVent(): void;
 }
 
 /** A selected dormer as the panel shows it: sizes in metres, its roof's pitch in degrees. */
@@ -45,7 +47,8 @@ export type RoofPanel =
       ends: RoofEnd[];
     }
   | { kind: 'window'; window: RoofWindow }
-  | { kind: 'dormer'; dormer: DormerFields };
+  | { kind: 'dormer'; dormer: DormerFields }
+  | { kind: 'vent'; vent: RoofVent };
 
 const RIDGES: [string, string][] = [
   ['auto', 'Automatique'],
@@ -53,7 +56,7 @@ const RIDGES: [string, string][] = [
   ['z', 'Haut - bas du plan'],
 ];
 
-/** « Toit » panel: the generated roof's settings, or the selected roof window or dormer. */
+/** « Toit » panel: the generated roof's settings, or the selected roof window, dormer or vent. */
 export class RoofInspector {
   private key = '';
   private panel?: RoofPanel;
@@ -85,6 +88,7 @@ export class RoofInspector {
         } else if (action === 'delete-roof') host.onDeleteRoof();
         else if (action === 'delete-window') host.onDeleteWindow();
         else if (action === 'delete-dormer') host.onDeleteDormer();
+        else if (action === 'delete-vent') host.onDeleteVent();
       });
     });
   }
@@ -104,7 +108,9 @@ export class RoofInspector {
         ? `window:${panel.window.id}`
         : panel.kind === 'dormer'
           ? `dormer:${panel.dormer.id}`
-          : `roof:${panel.exists}:${panel.wings}:${panel.ends.map((e) => e.key)}`;
+          : panel.kind === 'vent'
+            ? `vent:${panel.vent.id}`
+            : `roof:${panel.exists}:${panel.wings}:${panel.ends.map((e) => e.key)}`;
     if (key !== this.key) {
       this.key = key;
       if (panel.kind === 'roof' && !panel.exists) this.draft = { ...panel.settings };
@@ -124,7 +130,8 @@ export class RoofInspector {
       set('pitch', panel.dormer.pitch === undefined ? '' : String(panel.dormer.pitch));
       const window = this.root.querySelector<HTMLInputElement>('[name="window"]');
       if (window) window.checked = panel.dormer.window;
-    } else {
+    } else if (panel.kind === 'vent') set('vent', panel.vent.kind);
+    else {
       const settings = panel.exists ? panel.settings : this.draft!;
       this.showNoSlope(panel, settings);
       set('type', settings.type);
@@ -193,6 +200,10 @@ export class RoofInspector {
         this.host.onWindow(panel.window.id, { [name]: Number(value) / 100 });
         return;
       }
+      if (panel.kind === 'vent') {
+        this.host.onVent(panel.vent.id, value as RoofVent['kind']);
+        return;
+      }
       const current = panel.exists ? panel.settings : this.draft!;
       // A new type starts every end afresh.
       const change: Partial<RoofSettings> =
@@ -248,6 +259,8 @@ function html(panel: RoofPanel) {
     return `<form class="plan-inspector-form"><h2>Fenêtre de toit</h2><label>Largeur<span class="plan-inspector-unit"><input name="width" class="input" type="number" min="10" max="500" step="1"><span>cm</span></span></label><label>Hauteur le long du rampant<span class="plan-inspector-unit"><input name="height" class="input" type="number" min="10" max="500" step="1"><span>cm</span></span></label><p role="alert" class="plan-inspector-error"></p><button type="button" class="btn text-button" data-variant="destructive-ghost" data-size="sm" data-action="delete-window">Supprimer la fenêtre de toit (Suppr)</button></form>`;
   if (panel.kind === 'dormer')
     return `<form class="plan-inspector-form"><h2>Lucarne</h2><label>Largeur<span class="plan-inspector-unit"><input name="width" class="input" type="number" min="30" max="600" step="1"><span>cm</span></span></label><label>Profondeur<span class="plan-inspector-unit"><input name="depth" class="input" type="number" min="30" step="1"><span>cm</span></span></label><label>Recul<span class="plan-inspector-unit"><input name="setback" class="input" type="number" min="0" max="300" step="1"><span>cm</span></span></label><p class="plan-inspector-value">Depuis la façade : à 0, la façade de la lucarne est le mur du dessous.</p><label>Pente de son toit<span class="plan-inspector-unit"><input name="pitch" class="input" type="number" min="0" max="80" step="1" placeholder="au fond"><span>°</span></span></label><p class="plan-inspector-value">Laissée vide, son toit rejoint le pan au fond de la lucarne.</p><label class="plan-inspector-check"><input name="window" class="input" type="checkbox"> Fenêtre dans sa façade</label><p role="alert" class="plan-inspector-error"></p><button type="button" class="btn text-button" data-variant="destructive-ghost" data-size="sm" data-action="delete-dormer">Supprimer la lucarne (Suppr)</button></form>`;
+  if (panel.kind === 'vent')
+    return `<form class="plan-inspector-form"><h2>Sortie de toit</h2><label>Type<select name="vent" class="select" data-size="sm">${options(VENT_LABELS, panel.vent.kind)}</select></label><p role="alert" class="plan-inspector-error"></p><button type="button" class="btn text-button" data-variant="destructive-ghost" data-size="sm" data-action="delete-vent">Supprimer la sortie de toit (Suppr)</button></form>`;
   const note = !panel.exists
     ? ''
     : panel.wings > 1

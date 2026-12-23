@@ -12,13 +12,17 @@ import {
   buildRoof,
   defaultEave,
   deleteRoof,
+  deleteRoofVent,
   deleteRoofWindow,
+  findRoofVent,
   findRoofWindow,
   DEFAULT_ROOF_OVERHANG,
   DEFAULT_ROOF_THICKNESS,
   inferRoofSettings,
   placeRoofWindow,
+  putRoofVent,
   roofEnds,
+  roofVentOutline,
   roofWindowOutline,
   updateRoofWindow,
   type RoofEnd,
@@ -27,6 +31,7 @@ import {
 import type { HouseProject, Point2 } from '../model/types';
 import { GRID_STEPS_PER_METRE } from '../model/wallDraft';
 import type { PlanPointerKind } from '../scene/viewer';
+import type { PlanHintState } from '../ui/planHint';
 import type { RoofPlace } from '../ui/planToolOptions';
 import { RoofInspector, type DormerFields } from '../ui/roofInspector';
 import { el } from './dom';
@@ -45,7 +50,7 @@ import { wallGridOn } from './wallDrawing';
 const CLICK_PIXELS = 10;
 
 let active = false;
-/** The selected roof window or dormer. */
+/** The selected roof window, dormer or vent. */
 let selected: string | undefined;
 let place: RoofPlace = 'window';
 let pressed: [number, number] | undefined;
@@ -76,12 +81,13 @@ export function setRoofTool(on: boolean) {
   drag = undefined;
 }
 
-export function roofHintState(): 'none' | 'roof' | 'dormer-mode' | 'window' | 'dormer' {
+export function roofHintState(): NonNullable<PlanHintState['roof']> {
   const project = editableProject();
   if (!hasRoof(project)) return 'none';
   if (selected && findRoofWindow(project, selected)) return 'window';
   if (selected && findDormer(project, selected)) return 'dormer';
-  return place === 'dormer' ? 'dormer-mode' : 'roof';
+  if (selected && findRoofVent(project, selected)) return 'vent';
+  return place === 'dormer' ? 'dormer-mode' : place === 'window' ? 'roof' : 'vent-mode';
 }
 
 function edit(change: (project: HouseProject) => HouseProject) {
@@ -123,21 +129,25 @@ export function wireRoofEditing() {
     onDeleteWindow: removeSelected,
     onDormer: (id, change) => edit((p) => updateDormer(p, id, change)),
     onDeleteDormer: removeSelected,
+    onVent: (id, kind) => edit((p) => putRoofVent(p, { ...findRoofVent(p, id)!, kind })),
+    onDeleteVent: removeSelected,
   });
 }
 
-/** Delete: the selected roof window, or the selected dormer with its back wall. */
+/** Delete: the selected roof window or vent, or the selected dormer with its back wall. */
 function removeSelected() {
   const id = selected;
   const project = editableProject();
   if (!id || !project) return;
-  const dormer = !!findDormer(project, id);
+  const [remove, notice] = findDormer(project, id)
+    ? [removeDormer, 'Lucarne supprimée, avec son mur de façade.']
+    : findRoofVent(project, id)
+      ? [deleteRoofVent, 'Sortie de toit supprimée.']
+      : [deleteRoofWindow, 'Fenêtre de toit supprimée.'];
   try {
-    edit((p) => (dormer ? removeDormer(p, id) : deleteRoofWindow(p, id)));
+    edit((p) => remove(p, id));
     selected = undefined;
-    planNotice(
-      dormer ? 'Lucarne supprimée, avec son mur de façade.' : 'Fenêtre de toit supprimée.',
-    );
+    planNotice(notice);
   } catch (error) {
     planNotice(userMessage(error, 'Suppression impossible.'), 'error');
   }
@@ -150,12 +160,16 @@ const snap = (at: Point2): Point2 => {
   return [Math.round(at[0] / step) * step, Math.round(at[1] / step) * step];
 };
 
-/** The roof window or dormer under a plan point, if any. */
+/** The roof window, vent or dormer under a plan point, if any. */
 function itemAt(project: HouseProject, at: Point2) {
   const roofs = project.site?.roofs ?? [];
   for (const window of roofs.flatMap((r) => r.windows ?? [])) {
     const outline = roofWindowOutline(roofs, window);
     if (outline && pointInPolygon(at, outline)) return window;
+  }
+  for (const vent of roofs.flatMap((r) => r.vents ?? [])) {
+    const outline = roofVentOutline(roofs, vent);
+    if (outline && pointInPolygon(at, outline)) return vent;
   }
   for (const dormer of roofs.flatMap((r) => r.dormers ?? [])) {
     const outline = dormerOutline(project, dormer);
@@ -202,14 +216,16 @@ export function roofPointer(type: PlanPointerKind, at: Point2, event: PointerEve
     releaseCamera?.();
     releaseCamera = undefined;
     const window = findRoofWindow(project, id);
+    const vent = findRoofVent(project, id);
+    const moved = ([x, z]: Point2): Point2 => [x + to![0], z + to![1]];
     if (to && Math.hypot(to[0], to[1]) > 1e-9)
       try {
         edit((p) =>
           window
-            ? updateRoofWindow(p, id, {
-                center: [window.center[0] + to[0], window.center[1] + to[1]],
-              })
-            : updateDormer(p, id, { move: to }),
+            ? updateRoofWindow(p, id, { center: moved(window.center) })
+            : vent
+              ? putRoofVent(p, { ...vent, center: moved(vent.center) })
+              : updateDormer(p, id, { move: to }),
         );
       } catch (error) {
         planNotice(userMessage(error, 'Déplacement impossible.'), 'error');
@@ -232,6 +248,10 @@ export function roofPointer(type: PlanPointerKind, at: Point2, event: PointerEve
         planNotice(
           'Lucarne placée, avec son mur de façade et sa fenêtre. Réglez-la dans le panneau, ou glissez-la.',
         );
+      } else if (place !== 'window') {
+        const kind = place;
+        edit((p) => putRoofVent(p, { id, kind, center: snap(at) }));
+        planNotice('Sortie de toit placée. Glissez-la pour la déplacer.');
       } else {
         edit((p) => placeRoofWindow(p, snap(at), id));
         planNotice('Fenêtre de toit placée. Réglez sa taille dans le panneau, ou glissez-la.');
@@ -241,7 +261,11 @@ export function roofPointer(type: PlanPointerKind, at: Point2, event: PointerEve
       planNotice(
         userMessage(
           error,
-          place === 'dormer' ? 'Lucarne impossible ici.' : 'Fenêtre de toit impossible ici.',
+          place === 'dormer'
+            ? 'Lucarne impossible ici.'
+            : place === 'window'
+              ? 'Fenêtre de toit impossible ici.'
+              : 'Sortie de toit impossible ici.',
         ),
         'error',
       );
@@ -295,7 +319,8 @@ export function syncRoofEditing() {
   }
   const window = selected ? findRoofWindow(project, selected) : undefined;
   const dormer = selected && !window ? dormerFields(project, selected) : undefined;
-  if (!window && !dormer) selected = undefined;
+  const vent = selected ? findRoofVent(project, selected) : undefined;
+  if (!window && !dormer && !vent) selected = undefined;
   const top = project.levels.reduce((a, b) => (a.elevation > b.elevation ? a : b));
   const settings = inferRoofSettings(project.site, top.outline);
   const roofs = project.site?.roofs ?? [];
@@ -318,19 +343,21 @@ export function syncRoofEditing() {
       ? { kind: 'window', window }
       : dormer
         ? { kind: 'dormer', dormer }
-        : {
-            kind: 'roof',
-            exists: !!settings,
-            ceiling: defaultEave(project),
-            settings: shown,
-            wings: roofs.length,
-            ends,
-          },
+        : vent
+          ? { kind: 'vent', vent }
+          : {
+              kind: 'roof',
+              exists: !!settings,
+              ceiling: defaultEave(project),
+              settings: shown,
+              wings: roofs.length,
+              ends,
+            },
   );
   renderRoofEditing();
 }
 
-/** The roof seen from above: each wing's faces, its windows and dormers, and the selected one. */
+/** The roof seen from above: each wing's faces, its windows, vents and dormers, and the selected one. */
 export function renderRoofEditing() {
   const svg = document.querySelector<SVGSVGElement>('#roof-draft');
   if (!svg) return;
@@ -367,6 +394,11 @@ export function renderRoofEditing() {
     const outline = roofWindowOutline(roofs, window);
     if (!outline) continue;
     html += `<polygon class="roof-window${window.id === selected ? ' selected' : ''}" points="${list(dragged(window.id, outline))}"/>`;
+  }
+  for (const vent of roofs.flatMap((r) => r.vents ?? [])) {
+    const outline = roofVentOutline(roofs, vent);
+    if (!outline) continue;
+    html += `<polygon class="roof-window${vent.id === selected ? ' selected' : ''}" points="${list(dragged(vent.id, outline))}"/>`;
   }
   if (svg.innerHTML !== html) svg.innerHTML = html;
 }

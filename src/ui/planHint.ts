@@ -27,7 +27,7 @@ export interface PlanHintState {
    * With « Toit »: no roof yet, the roof placing roof windows or dormers, or a selected roof
    * window or dormer.
    */
-  roof?: 'none' | 'roof' | 'dormer-mode' | 'window' | 'dormer';
+  roof?: 'none' | 'roof' | 'dormer-mode' | 'vent-mode' | 'window' | 'dormer' | 'vent';
 }
 
 export interface PlanHint {
@@ -168,6 +168,13 @@ export function planHint(state: PlanHintState): PlanHint {
         text: 'Cliquez un pan au-dessus d’un mur extérieur pour y placer une lucarne : son mur de façade monte à travers le toit.',
         keys: leave,
       };
+    if (state.roof === 'vent')
+      return {
+        text: 'Glissez la sortie de toit pour la déplacer sur son pan. Son type se règle dans le panneau.',
+        keys: [['Suppr', 'Supprimer'], ESCAPE_SELECTION],
+      };
+    if (state.roof === 'vent-mode')
+      return { text: 'Cliquez un pan pour y placer une sortie de toit.', keys: leave };
     return state.roof === 'roof'
       ? {
           text: 'Cliquez un pan pour y placer une fenêtre de toit. Type, pente, faîtage et égout se règlent dans le panneau.',
