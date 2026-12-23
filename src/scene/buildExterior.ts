@@ -18,7 +18,7 @@ import type {
   Wall,
 } from '../model/types';
 import { triangulateRings } from './triangulate';
-import { convexDifference, lowestCeiling } from '../model/ceiling';
+import { convexDifference } from '../model/ceiling';
 import { flueRoofSpan } from '../model/flue';
 import {
   DEFAULT_FACADE_COLOR,
@@ -56,6 +56,7 @@ import {
   TrimBuilder,
   type OpeningTrim,
 } from './exteriorDetails';
+import { porchUnderside, SKIN_OFFSET } from './overhang';
 import { roofEdges, wallSkins } from './roofEdges';
 import { poseShutter, rollerShutter, type ShutterInstance } from './rollerShutters';
 import {
@@ -86,7 +87,6 @@ const DORMER_ROOF_CLEARANCE = 0.02;
  * 21 mm out). The wall bands and the gables share that plane so upper exterior walls,
  * shown together, never z-fight with them — including inside upper window reveals.
  */
-const SKIN_OFFSET = 0.012;
 const SKIN_DEPTH = 0.018;
 const SKIN_OUTER_FACE = SKIN_OFFSET + SKIN_DEPTH / 2;
 
@@ -621,42 +621,6 @@ function cornerStretch(
     }
   }
   return { start, end };
-}
-
-/**
- * Where an upper storey stands out past the one below, as plan rectangles. Outlines that are
- * not aligned with the plan axes have no such cells: their overhang keeps the bare slab.
- */
-export function overhangCells(upper: Point2[], lower: Point2[]): Point2[][] {
-  const aligned = (outline: Point2[]) =>
-    outline.every(([x, z], i) => {
-      const [nx, nz] = outline[(i + 1) % outline.length];
-      return Math.abs(nx - x) < 1e-6 || Math.abs(nz - z) < 1e-6;
-    });
-  if (!aligned(upper) || !aligned(lower)) return [];
-  const stops = (axis: 0 | 1) =>
-    [...upper, ...lower]
-      .map((p) => p[axis])
-      .sort((a, b) => a - b)
-      .filter((v, i, all) => i === 0 || v - all[i - 1] > 1e-3);
-  const [xs, zs] = [stops(0), stops(1)];
-  const cells: Point2[][] = [];
-  for (let i = 1; i < xs.length; i++)
-    for (let j = 1; j < zs.length; j++) {
-      const [x0, x1, z0, z1] = [xs[i - 1], xs[i], zs[j - 1], zs[j]];
-      const centre: Point2 = [(x0 + x1) / 2, (z0 + z1) / 2];
-      if (x1 - x0 < 0.05 || z1 - z0 < 0.05) continue;
-      if (!pointInPolygon(centre, upper) || pointInPolygon(centre, lower)) continue;
-      // Into the façade skins' thickness: ending on the wall itself left a slit of daylight.
-      const grow = SKIN_OFFSET;
-      cells.push([
-        [x0 - grow, z0 - grow],
-        [x1 + grow, z0 - grow],
-        [x1 + grow, z1 + grow],
-        [x0 - grow, z1 + grow],
-      ]);
-    }
-  return cells;
 }
 
 /** All geometry comes from the imported project: no personal land data in the bundle. */
@@ -1300,16 +1264,7 @@ export function buildExterior(project: HouseProject, level: Level, scene: Scene)
     .filter((u) => u.elevation > level.elevation)
     .sort((a, b) => a.elevation - b.elevation);
   for (const upper of upperLevels) {
-    const below = project.levels
-      .filter((l) => l.elevation < upper.elevation)
-      .sort((a, b) => b.elevation - a.elevation)[0];
-    const porches = below ? overhangCells(upper.outline, below.outline) : [];
-    const slabY = below ? below.elevation + below.ceilingHeight : upper.elevation;
-    // Near the eave, the attic's sloping ceiling can hang below the slab: the porch covers it.
-    const baseY = Math.min(
-      slabY,
-      ...porches.map((cell) => upper.elevation + lowestCeiling(upper, cell) - 0.01),
-    );
+    const { cells: porches, height: baseY } = porchUnderside(project, upper);
     // The underside over a recessed porch is rendered like the wall above it.
     for (const [i, cell] of porches.entries())
       roofMeshes.push(

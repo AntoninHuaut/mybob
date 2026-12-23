@@ -1,3 +1,4 @@
+import { outdoorCeilingAt } from './overhang';
 import { RoomLights, type RoomLight } from './roomLights';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
@@ -1310,7 +1311,12 @@ export function buildHouse(
     );
     fixture.parent = root;
     // Under a slope the fixture hangs from the slope, not from the flat ceiling.
-    const lightCeiling = ceilingHeightAt(level, light.position);
+    const outdoor =
+      project && !level.rooms.some((room) => pointInPolygon(light.position, room.polygon))
+        ? outdoorCeilingAt(project, level, light.position)
+        : undefined;
+    const lightCeiling =
+      outdoor === undefined ? ceilingHeightAt(level, light.position) : outdoor - level.elevation;
     fixture.position.set(light.position[0], lightCeiling - 0.025, light.position[1]);
     fixture.material = materials.glow;
     fixture.isPickable = false;
