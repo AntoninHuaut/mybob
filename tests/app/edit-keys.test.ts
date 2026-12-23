@@ -162,3 +162,25 @@ test('undo takes back the last edit of the level shown, plan or furniture', asyn
   house.press('z', { ctrlKey: true });
   assert.equal(pieces().length, count + 1);
 });
+
+test('« Luminaire » places a light, Sélection picks it again and Delete removes it', async () => {
+  await house.install({ ...house.demo(), id: 'light', name: 'Luminaire' });
+  house.app.viewer.setMode('plan');
+  if (house.$('#plan-edit-bar').hidden) house.$('#tool-plan-edit').click();
+  const lights = () => house.app.viewer.level.lights;
+  const before = lights().length;
+  const room = house.app.viewer.level.rooms.find(({ kind }) => kind !== 'unused')!;
+  const at: Point2 = [room.label[0] + 0.7, room.label[1]];
+  house.press('l');
+  click(at);
+  assert.equal(lights().length, before + 1);
+  assert.ok(!house.$('#light-draft').hasAttribute('hidden'));
+  house.press('v');
+  assert.ok(house.$('#light-inspector').hidden);
+  click(at);
+  assert.ok(!house.$('#light-inspector').hidden);
+  house.press('Delete');
+  assert.equal(lights().length, before);
+  house.press('z', { ctrlKey: true });
+  assert.equal(lights().length, before + 1);
+});

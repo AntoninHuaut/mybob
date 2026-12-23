@@ -1,7 +1,7 @@
 import { escapeHtml } from './format';
 
 /** The « Modifier le plan » tool that receives Plan clicks. */
-export type PlanTool = 'select' | 'wall' | 'door' | 'window' | 'stair' | 'roof' | 'flue';
+export type PlanTool = 'select' | 'wall' | 'door' | 'window' | 'stair' | 'roof' | 'flue' | 'light';
 
 export interface PlanHintState {
   tool: PlanTool;
@@ -43,10 +43,11 @@ const TOOL_KEYS: Record<string, PlanTool> = {
   f: 'window',
   e: 'stair',
   c: 'flue',
+  l: 'light',
   r: 'roof',
 };
 
-/** The tool a plain letter key picks: V, M, P, F, E, C, R. */
+/** The tool a plain letter key picks: V, M, P, F, E, C, L, R. */
 export function planToolForKey(
   event: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'altKey'>,
 ): PlanTool | undefined {
@@ -95,6 +96,11 @@ export function planHint(state: PlanHintState): PlanHint {
   if (state.tool === 'flue')
     return {
       text: 'Cliquez pour placer un conduit ou sélectionner un conduit existant.',
+      keys: [['Échap', 'Sélection']],
+    };
+  if (state.tool === 'light')
+    return {
+      text: 'Cliquez pour poser un luminaire au plafond ou sélectionner un luminaire existant.',
       keys: [['Échap', 'Sélection']],
     };
   if (state.tool === 'stair' && state.stairFoot?.typing)

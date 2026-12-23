@@ -1,4 +1,5 @@
-import { fluePointer, flueToolActive, renderFlueEditing, syncFlueEditing } from './flueEditing';
+import { flueTool, renderFlueEditing, syncFlueEditing } from './flueEditing';
+import { lightTool, renderLightEditing, syncLightEditing } from './lightEditing';
 import {
   passagePointer,
   passageToolActive,
@@ -12,7 +13,7 @@ import { renderRoofEditing, roofPointer, roofToolActive, syncRoofEditing } from 
 import { renderSiteEdit, siteEditOpen, sitePointer, syncSiteEdit } from './siteEditing';
 import { render as renderWallDraft, wallPointer, wallToolActive } from './wallDrawing';
 
-/** Declares the six Plan tools to the registry; the order is the order they sync in. */
+/** Declares the Plan tools to the registry; the order is the order they sync in. */
 export function registerPlanTools() {
   planTools.register(
     {
@@ -56,10 +57,19 @@ export function registerPlanTools() {
     },
     {
       name: 'flue',
-      pointer: fluePointer,
+      pointer: (...args) => flueTool.pointer(...args),
       sync: syncFlueEditing,
       render: renderFlueEditing,
-      isActive: () => planEditBarOpen() && flueToolActive(),
+      isActive: () => planEditBarOpen() && flueTool.active,
+      drawing: true,
+      renderWhenIdle: true,
+    },
+    {
+      name: 'light',
+      pointer: (...args) => lightTool.pointer(...args),
+      sync: syncLightEditing,
+      render: renderLightEditing,
+      isActive: () => planEditBarOpen() && lightTool.active,
       drawing: true,
       renderWhenIdle: true,
     },

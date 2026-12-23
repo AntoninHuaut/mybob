@@ -1,0 +1,62 @@
+import { LIGHT_RADIUS, lightAt, moveLight, placeLight, removeLight } from '../model/light';
+import type { Point2 } from '../model/types';
+import { setHidden } from '../ui/domWrites';
+import { el } from './dom';
+import { editableProject, planEditBarOpen } from './planEditBar';
+import { PointTool } from './pointTool';
+import { app } from './state';
+
+export const lightTool = new PointTool({
+  tool: 'light',
+  panel: '#light-inspector',
+  hit: (_project, level, at) => lightAt(level, at),
+  place: placeLight,
+  move: moveLight,
+  remove: removeLight,
+  notices: {
+    placed: 'Luminaire posé au plafond. « Éclairages » l’allume en 3D et en Visite.',
+    moved: 'Luminaire déplacé.',
+    removed: 'Luminaire supprimé.',
+    failed: 'Modification du luminaire impossible.',
+  },
+  sync: syncLightEditing,
+  render: renderLightEditing,
+});
+
+/** Picks a light of the displayed level, usable from Sélection as well as Luminaire. */
+export const pickLightAt = (at: Point2) =>
+  editableProject() && planEditBarOpen() ? lightAt(app.viewer.level, at) : undefined;
+
+export function syncLightEditing() {
+  const panel = el('#light-inspector');
+  const light =
+    lightTool.project() && app.viewer.level.lights.find(({ id }) => id === lightTool.selected);
+  setHidden(panel, !light);
+  if (light && !panel.innerHTML) {
+    panel.innerHTML =
+      '<div class="plan-inspector-form"><h2>Luminaire</h2><p class="plan-inspector-value">Plafonnier. Glissez-le sur le plan pour le déplacer.</p><p role="alert" class="plan-inspector-error"></p><button type="button" class="btn text-button plan-inspector-danger" data-variant="destructive-ghost" data-size="sm">Supprimer le luminaire (Suppr)</button></div>';
+    panel.querySelector('button')!.onclick = () => lightTool.remove(lightTool.selected!);
+  }
+  renderLightEditing();
+}
+
+/** The lights as an electrical plan draws them, a crossed circle, while the plan is edited. */
+export function renderLightEditing() {
+  const svg = el('#light-draft');
+  const shown = app.viewer.mode === 'plan' && planEditBarOpen() && !!editableProject();
+  const lights = shown ? app.viewer.level.lights : [];
+  svg.toggleAttribute('hidden', !lights.length);
+  if (!lights.length) return;
+  const projectPoint = app.viewer.projector();
+  svg.innerHTML = lights
+    .map((light) => {
+      const at = lightTool.drawnAt(light);
+      const { x, y } = projectPoint(at, 0);
+      const edge = projectPoint([at[0] + LIGHT_RADIUS, at[1]], 0);
+      const radius = Math.max(6, Math.hypot(edge.x - x, edge.y - y));
+      const arm = radius * Math.SQRT1_2;
+      const outline = light.id === lightTool.selected ? 'plan-selection-outline' : 'plan-handle';
+      return `<circle class="${outline}" cx="${x}" cy="${y}" r="${radius}"/><path class="plan-light-cross" d="M${x - arm} ${y - arm}L${x + arm} ${y + arm}M${x + arm} ${y - arm}L${x - arm} ${y + arm}"/>`;
+    })
+    .join('');
+}

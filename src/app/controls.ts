@@ -301,6 +301,7 @@ export function wireProjectControls() {
   el('#level-panel').addEventListener('click', showLevelPanel);
   el('#place-stair').addEventListener('click', () => setPlanTool('stair'));
   el('#flue-tool').addEventListener('click', () => setPlanTool('flue'));
+  el('#light-tool').addEventListener('click', () => setPlanTool('light'));
   el('#roof-tool').addEventListener('click', () => setPlanTool('roof'));
   // The active tool's choices, in the row under the bar.
   el('#plan-tool-options').addEventListener('click', (event) => {

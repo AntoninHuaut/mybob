@@ -432,6 +432,11 @@
   stroke: #2f6b3d;
   stroke-width: 1.5;
 }
+.plan-light-cross {
+  fill: none;
+  stroke: #2f6b3d;
+  stroke-width: 1.5;
+}
 .plan-ghost {
   fill: #3a7d4a55;
   stroke: #2f6b3d;

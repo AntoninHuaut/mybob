@@ -54,10 +54,10 @@ test('the options row sits right under both edit bars, outside them', () => {
 });
 
 // « Niveau » opens its panel on Sélection: it has no tool of its own, so no row either.
-test('Sélection and Conduit have no options row', () => {
+test('Sélection, Conduit and Luminaire have no options row', () => {
   const document = render();
   const row = document.querySelector<HTMLElement>('#plan-tool-options')!;
-  for (const tool of ['select', 'flue'] as const) {
+  for (const tool of ['select', 'flue', 'light'] as const) {
     row.hidden = false;
     showToolOptions(document, { ...BASE, tool });
     assert.equal(row.hidden, true, tool);
