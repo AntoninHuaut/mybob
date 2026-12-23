@@ -44,7 +44,7 @@ interface EffectFactories {
   bloom(scene: Scene, camera: Camera): Bloom | undefined;
   orbitTaa?(scene: Scene, camera: Camera): OrbitTemporal | undefined;
   orbitBloom(scene: Scene, camera: Camera): Bloom | undefined;
-  orbitOcclusion?(scene: Scene, camera: Camera): Occlusion | undefined;
+  orbitOcclusion?(scene: Scene, camera: Camera, multisampled: boolean): Occlusion | undefined;
   orbitFxaa?(scene: Scene, camera: Camera): OrbitFxaa | undefined;
 }
 const factories: EffectFactories = {
@@ -66,6 +66,8 @@ export interface OrbitOptions {
   occlusion?: boolean;
   /** False on a software rasteriser so canvas MSAA runs with zero post-process cost. */
   hardwareRenderer?: boolean;
+  /** Discrete GPU: thin details (grilles, breakers) are multisampled in motion. */
+  multisampled?: boolean;
   effectTier?: number;
   /** A Vue 3D <-> maison fermée switch jumped the camera; drop the stale TAA history. */
   viewSwitched?: boolean;
@@ -317,7 +319,9 @@ export class ViewEffects {
       (this.orbitTaaAttempted || !this.create.orbitTaa)
     ) {
       this.detachOrbitTail(camera);
-      this.orbitOcclusion.attempt(() => this.create.orbitOcclusion!(this.scene, camera));
+      this.orbitOcclusion.attempt(() =>
+        this.create.orbitOcclusion!(this.scene, camera, Boolean(options.multisampled)),
+      );
       this.orbitOcclusion.setStrength(this.occlusionStrength);
       this.invalidate();
     }
@@ -425,6 +429,8 @@ export class ViewEffects {
     if (!this.orbitOcclusion.pipeline) return;
     this.orbitOcclusion.release(false);
     if (!this.prePassInUse()) this.scene.disablePrePassRenderer();
+    // The visit, prepared first, may keep the prepass: it must not keep Vue 3D's multisampling.
+    else if (this.scene.prePassRenderer) this.scene.prePassRenderer.samples = 1;
     this.invalidate();
   }
 

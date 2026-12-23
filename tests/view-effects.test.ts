@@ -772,6 +772,42 @@ test('Vue 3D occlusion sits between the orbit refinement and the bloom, leaves w
   }
 });
 
+test('a discrete GPU multisamples Vue 3D, and the visit that shares its prepass does not inherit it', (t) => {
+  const engine = new NullEngine();
+  const scene = new Scene(engine);
+  const orbit = new UniversalCamera('orbit', Vector3.Zero(), scene);
+  const walk = new UniversalCamera('walk', Vector3.Zero(), scene);
+  const prePass = { samples: 1 };
+  t.mock.getter(scene, 'prePassRenderer', () => prePass as unknown as typeof scene.prePassRenderer);
+  t.mock.method(scene, 'disablePrePassRenderer', () => {});
+  const effects = new ViewEffects(scene, {
+    environment: () => undefined,
+    taa: () => ({ samples: 16, dispose() {} }),
+    occlusion: () => undefined,
+    bloom: () => undefined,
+    orbitBloom: () => undefined,
+    orbitOcclusion: (_scene, _camera, multisampled) => {
+      prePass.samples = multisampled ? 4 : 1;
+      return { totalStrength: 0.6, dispose() {} };
+    },
+  });
+  try {
+    effects.updateOrbit(true, orbit, { occlusion: true });
+    assert.equal(prePass.samples, 1, 'any other GPU keeps a single sample');
+    effects.updateOrbit(false, orbit);
+    effects.updateOrbit(true, orbit, { occlusion: true, multisampled: true });
+    assert.equal(prePass.samples, 4);
+    // The mode change prepares the visit before it releases Vue 3D.
+    effects.updateWalk({ active: true, camera: walk, headset: false, effectTier: 2 });
+    effects.updateOrbit(false, orbit, { multisampled: true });
+    assert.equal(prePass.samples, 1);
+  } finally {
+    effects.dispose();
+    scene.dispose();
+    engine.dispose();
+  }
+});
+
 test('orbit FXAA sits at the tail after TAA and occlusion, survives Plan and Exterior round trips, and disposes once', (t) => {
   const engine = new NullEngine();
   const scene = new Scene(engine);
