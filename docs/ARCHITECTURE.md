@@ -92,6 +92,7 @@ One line per area: **area** — files — role.
 - **Plan commit and history** — `src/model/planCommit.ts`, `planHistory.ts`, `app/planHistory.ts` — `commitPlanEdit` (pure): unique ids, stair voids, room viewpoints, and `anchorDormers` for every wall that moved or changed thickness. `PlanHistory` is an immutable value, kept per Project id by `applyPlanEdit` (persistence and reload only)
 - **Openings in plan** — `src/scene/planOpenings.ts` — Blueprint Plan style (`openingSymbol`, dark poche wall caps, `cornerNotches` filled between them, white window breaks, dashed door swing arcs, glazing lines, bay sliding arrow, dashed garage door, `facingInside` in `model/geometry.ts`); dashed 1.80 m line under sloping ceilings (`dashPolyline`); each flight's walking line and up arrow (`stairMarker`), its « Monte » projected by `ui/viewportProjection`
 - **Walk & orbit ambience** — `src/scene/interiorAmbience.ts` — Local IBL, TAA (pre-draw jitter hook for orbit PrePass), occlusion, orbit FXAA; walk FXAA; no bloom
+- **Walk sharpness in motion** — `src/scene/sharpTemporal.ts` — Babylon's TAA shader patched to read its moving history with Catmull-Rom
 - **View effect lifecycle** — `src/scene/viewEffects.ts` — Scene-owned environment and pipelines, camera replacement, effect tiers and disposal
 - **Diagnostics** — `src/scene/diagnostics.ts` — `mybob.diag()`: engine, GPU and class, refresh, frame rate, resolution, scene
 - **Device profile** — `src/scene/deviceProfile.ts` — GPU class from the renderer string; display refresh rate from idle render-loop ticks
@@ -386,6 +387,12 @@ false`) gate off `orbitTaa`, `orbitOcclusion` and `orbitFxaa`, relying on canvas
   configuration, so turning them off would remove tone mapping from
   every material. With `hdr = false` the pipeline does not chain its own
   image-processing pass, so tone mapping still runs once, in the material shaders.
+- The visit stays sharp while it moves: Babylon re-reads the reprojected history with a bilinear
+  fetch, so each image blurred the last one again and the view snapped into focus on stopping.
+  `installSharpTemporal` (`sharpTemporal.ts`, called by the viewer) reads it with a five-tap
+  Catmull-Rom filter instead, and gives the current image a weight of 0.1 (`MOVING_FACTOR`)
+  rather than 0.05 where a pixel moves. A still view, and Vue 3D, which does not reproject,
+  keep Babylon's result.
 - Vue 3D has its own occlusion (#205), the walk's pipeline at the overview's scale
   (`ORBIT_OCCLUSION`: 0.5 m radius, 100 m depth range), built by `ViewEffects.updateOrbit` on
   the orbit camera between the orbit TAA and the tail passes (`orbitFxaa` and `orbitBloom`):
