@@ -113,6 +113,28 @@ test('a room finish tiles its boards or tiles at their real size on the floor UV
   }
 });
 
+test('a frosted pane shows its near face only, so that ambient occlusion does not blacken it', (t) => {
+  const engine = new NullEngine();
+  t.mock.method(engine, 'createCanvas', (width: number, height: number) => ({
+    width,
+    height,
+    getContext: () => ({
+      fillRect() {},
+      beginPath() {},
+      moveTo() {},
+      bezierCurveTo() {},
+      stroke() {},
+    }),
+  }));
+  const scene = new Scene(engine);
+  try {
+    assert.equal(createMaterials(scene).frosted.backFaceCulling, true);
+  } finally {
+    scene.dispose();
+    engine.dispose();
+  }
+});
+
 test('default wood and joinery contrast are richer while preserving custom finishes', (t) => {
   const engine = new NullEngine();
   t.mock.method(engine, 'createCanvas', (width: number, height: number) => ({
