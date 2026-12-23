@@ -9,7 +9,14 @@ import {
   ShareLinkError,
   type DecodedShareLink,
 } from '../model/shareLink';
-import { houseId, type HouseDocument } from '../model/subprojects';
+import {
+  entryId,
+  houseId,
+  isHouseFile,
+  plansOf,
+  subprojectId,
+  type HouseDocument,
+} from '../model/subprojects';
 import { packShareDocument } from '../model/linkPacker';
 import { confirmLinkDivergence } from '../ui/confirmLinkDivergence';
 import { modalDialog } from '../ui/modalDialog';
@@ -18,12 +25,14 @@ import { app } from './state';
 import {
   currentHouse,
   downloadProject,
+  houseProjects,
   importedProjects,
   installFurnishing,
   installHouse,
   lastShownProject,
   readHouse,
   storedHouse,
+  withFurniture,
 } from './projectLibrary';
 import { loadProject } from './projectView';
 
@@ -169,13 +178,20 @@ async function writeClipboard(url: string) {
   }
 }
 
+/** The received document, opening on the sub-project on screen. */
+function receivedDocument(): HouseDocument {
+  const { document } = app.receivedShare!;
+  return isHouseFile(document)
+    ? { ...document, activeId: entryId(document.id, app.current.id) }
+    : document;
+}
+
 export async function copyShareLink(openImage: () => void) {
   const received = app.readOnlyLink;
   const url = new URL(location.href);
   try {
-    const snapshot = received ? app.receivedShare!.document : structuredClone(currentHouse());
-    const plans = 'subprojects' in snapshot ? snapshot.subprojects : [snapshot];
-    if (plans.some((plan) => plan.solar)) {
+    const snapshot = received ? receivedDocument() : withFurniture(structuredClone(currentHouse()));
+    if (plansOf(snapshot).some((plan) => plan.solar)) {
       const action = await modalDialog({
         labelledBy: 'share-title',
         onDialogState: pauseForDialog,
@@ -185,7 +201,8 @@ export async function copyShareLink(openImage: () => void) {
       if (action === 'image') return openImage();
       if (action !== 'copy') return;
     }
-    if (!received) {
+    // A plan alone received by link keeps its address as it came.
+    if (!received || isHouseFile(snapshot)) {
       readHouse(snapshot);
       url.hash = await encodeShareLinkHash(snapshot);
       // Rounded to the millimetre, a limit case may no longer pass the checks of its reader.
@@ -299,12 +316,15 @@ async function openLink(hash: string, fallback: () => void) {
       openReceivedShare(link, fallback);
       return;
     }
-    loadProject(lastShownProject(copy)!.id);
+    loadProject(shownByLink(copy, link).id);
     toast('Ce projet reçu est déjà dans vos projets.');
     return;
   }
   const identical = holds(id, link);
-  if (app.readOnlyLink || !app.current || houseId(app.current) !== id) loadProject(existing.id);
+  const shown = identical ? shownByLink(id, link) : existing;
+  const onScreen = !app.readOnlyLink && app.current;
+  if (!onScreen || houseId(onScreen) !== id || (identical && onScreen.id !== shown.id))
+    loadProject(shown.id);
   else scheduleLinkHashUpdate();
   if (identical) return;
   const choice = await confirmLinkDivergence(existing.name, pauseForDialog);
@@ -315,6 +335,12 @@ async function openLink(hash: string, fallback: () => void) {
     await adoptReceived(link.document);
   }
   // 'ignore': the local project stays displayed; the hash will catch up with the current state.
+}
+
+/** The sub-project of the owned `house` that the link opens on. */
+function shownByLink(house: string, { document }: DecodedShareLink) {
+  const id = isHouseFile(document) ? subprojectId(house, document.activeId) : undefined;
+  return houseProjects(house).find((project) => project.id === id) ?? lastShownProject(house)!;
 }
 
 /** Whether the owned `house` is what the link holds, whichever sub-project each opens on. */

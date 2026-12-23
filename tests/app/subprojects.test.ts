@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test, { before } from 'node:test';
 import { encodeShareLinkHash } from '../../src/model/shareLink';
 import type { HouseDocument } from '../../src/model/subprojects';
+import { furnishingStorageKey } from '../../src/furniture/layouts';
 import { deleteLevel } from '../../src/model/levelEdit';
 import { bootApp } from './harness';
 
@@ -134,13 +135,99 @@ test('a received house shows every sub-project read-only, then is added whole', 
   const { house: adopted } = house.app.current.subproject!;
   assert.equal(stored(adopted).length, 2);
 
-  // The same link later opens that copy, whichever sub-project it was left on.
+  // The same link later opens that copy, on the sub-project the link shows.
   await house.view.openSubproject(stored(adopted)[0]);
   house.view.loadProject('studio-demo');
   history.replaceState(null, '', hash);
   await house.share.openSharedLink('studio-demo');
   assert.equal(house.app.readOnlyLink, false);
-  assert.equal(house.app.current.id, stored(adopted)[0]);
+  assert.equal(house.app.current.id, stored(adopted)[1]);
+});
+
+test('importing the house a link shows replaces the read-only view', async () => {
+  history.replaceState(null, '', await encodeShareLinkHash(file('both') as HouseDocument));
+  await house.share.openSharedLink('studio-demo');
+  assert.equal(house.app.readOnlyLink, true);
+  await house.install(file('both'));
+  assert.equal(house.app.readOnlyLink, false);
+  assert.equal(house.app.receivedShare, undefined);
+  assert.equal(house.app.current.id, 'both/b');
+});
+
+test('furniture another tab gives a sibling is in the next export, without a reload', async () => {
+  await house.install(file('tabs'));
+  assert.ok(exported().subprojects[0].furnishing.levels[GROUND].length > 0);
+  const key = furnishingStorageKey('tabs/a');
+  const other = JSON.parse(localStorage.getItem(key)!);
+  other.levels[GROUND] = [];
+  localStorage.setItem(key, JSON.stringify(other));
+  const event = Object.assign(new Event('storage'), { key, storageArea: localStorage });
+  window.dispatchEvent(event);
+  assert.equal(exported().subprojects[0].furnishing.levels[GROUND].length, 0);
+  assert.equal(document.querySelector('#stale-banner'), null);
+});
+
+test('a house with unreadable furniture is not copied as if it were empty', async () => {
+  await house.install(file('broken'));
+  localStorage.setItem(furnishingStorageKey('broken/a'), '{');
+  house.app.layoutSession.reread('broken/a');
+  const count = house.library.importedProjects().length;
+  await named(() => house.library.duplicateProject(), 'Copie');
+  assert.equal(house.library.importedProjects().length, count);
+  assert.match(house.$('#toast').textContent!, /lire les aménagements/);
+});
+
+test('a replacement refused by a full storage gives the old house back', async () => {
+  await house.install(file('full'));
+  const key = furnishingStorageKey('full/a');
+  const before = localStorage.getItem(key);
+  const list = localStorage.getItem('maison-atelier:projects:v1');
+  const real = localStorage;
+  const size = () => Object.keys(real).reduce((sum, k) => sum + real.getItem(k)!.length, 0);
+  const quota = size();
+  const incoming = file('full');
+  incoming.subprojects.push(
+    { ...house.demo(), id: 'c', name: 'Troisième' },
+    { ...house.demo(), id: 'd', name: 'Quatrième' },
+  );
+  const limited = new Proxy(real, {
+    get: (target, name) => {
+      if (name === 'setItem')
+        return (k: string, value: string) => {
+          if (size() - (target.getItem(k)?.length ?? 0) + value.length > quota)
+            throw new Error('QuotaExceededError');
+          target.setItem(k, value);
+        };
+      const value = Reflect.get(target, name, target);
+      return typeof value === 'function' ? value.bind(target) : value;
+    },
+  });
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: limited });
+  try {
+    await assert.rejects(house.install(incoming), /mémoire locale est indisponible ou pleine/);
+  } finally {
+    Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: real });
+  }
+  assert.equal(localStorage.getItem(key), before);
+  assert.equal(localStorage.getItem('maison-atelier:projects:v1'), list);
+  assert.equal(localStorage.getItem(furnishingStorageKey('full/c')), null);
+});
+
+test('a visit on the lawn or in a doorway stays there from one sub-project to the other', async () => {
+  await house.install(file('visit'));
+  const { viewer } = house.app;
+  assert.ok(viewer.setMode('walk'));
+  const at = () => [viewer.walk.position.x, viewer.walk.position.z];
+  const lawn = [-4, -3.5];
+  [viewer.walk.position.x, viewer.walk.position.z] = lawn;
+  await house.view.openSubproject('visit/a');
+  assert.equal(viewer.mode, 'walk');
+  assert.deepEqual(at(), lawn);
+
+  const doorway = [1.6, 2.65];
+  [viewer.walk.position.x, viewer.walk.position.z] = doorway;
+  await house.view.openSubproject('visit/b');
+  assert.ok(Math.hypot(at()[0] - doorway[0], at()[1] - doorway[1]) < 0.75, 'a step aside at most');
 });
 
 test('duplicating the whole house copies every sub-project under a new house', async () => {

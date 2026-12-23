@@ -26,7 +26,7 @@ import {
 } from './surfaceTextures';
 import { MINERAL_DETAIL_TILE, type TileFinish } from './tileMaps';
 
-/** Only the active variant on the displayed level contributes furniture materials. */
+/** Only the displayed level contributes furniture materials. */
 export function furnitureFinishes(items: readonly FurnitureItem[]): PieceFinish[] {
   const finishes = new Map<string, PieceFinish>();
   for (const item of items) {

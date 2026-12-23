@@ -254,6 +254,8 @@ test('independent sub-projects keep their own undo, survive a reload and can be 
   const pieces = page.locator('[data-furniture-edit-id]');
   await select.selectOption({ label: 'Projet initial' });
   await expect(pieces).toHaveCount(base + 1);
+  // `selectOption` reaches the list through the modal veil, which ignores the choice.
+  await expect(page.locator('.project-opening')).toHaveCount(0);
   await select.selectOption({ label: 'Option E2E' });
   await expect(pieces).toHaveCount(base);
   await page.getByRole('button', { name: 'Annuler la dernière modification', exact: true }).click();

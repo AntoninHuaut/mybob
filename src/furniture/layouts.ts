@@ -7,6 +7,7 @@ import {
 } from './model';
 import { removeFurnitureItem } from './groups';
 import { upgradeVariantBookV1 } from './upgradeV1';
+import { record } from './validation';
 
 /** The furniture of a project, on each of its levels. */
 export interface Furnishing {
@@ -35,8 +36,6 @@ export const legacyFurnishingStorageKeys = (projectId: string) =>
   ['v2', 'v1'].map(
     (version) => `maison-atelier:variants:${version}:${encodeURIComponent(projectId)}`,
   );
-const record = (value: unknown): value is Record<string, unknown> =>
-  !!value && typeof value === 'object' && !Array.isArray(value);
 /** The active arrangement of a v1 or v2 variant book, the only one kept since variants are gone. */
 function activeArrangement(input: unknown): unknown {
   const book = upgradeVariantBookV1(input);
@@ -128,6 +127,12 @@ export class LayoutSession {
     if (this.stale.has(projectId)) return;
     this.stale.add(projectId);
     this.onStale?.(projectId);
+  }
+  /** Another tab wrote an arrangement not on screen: it is read again, unless this tab has unsaved edits to it. */
+  reread(projectId: string) {
+    if (this.entries.get(projectId)?.dirty) return this.markStale(projectId);
+    this.entries.delete(projectId);
+    this.raw.delete(projectId);
   }
   private sync(projectId: string) {
     try {

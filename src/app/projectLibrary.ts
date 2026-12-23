@@ -26,7 +26,9 @@ import {
 import {
   houseId,
   joinHouse,
+  MAX_SUBPROJECT_NAME,
   MAX_SUBPROJECTS,
+  plansOf,
   splitHouse,
   subprojectId,
   subprojectName,
@@ -43,8 +45,9 @@ import { paintedProject, paintStorageKey } from './roomPaint';
 import { solarStorageKey } from '../ui/solarPanel';
 
 /*
- * The project list, one entry per sub-project of a house: bundled projects, projects imported into this browser (localStorage), and
- * the documents that move a project in or out — JSON export, import and link installation.
+ * The project list, one entry per sub-project of a house: bundled projects, projects imported
+ * into this browser (localStorage), and the documents that move a project in or out — JSON
+ * export, import and link installation.
  */
 
 /** Bundled projects, then imported ones; an import with a bundled identifier replaces it. */
@@ -177,7 +180,7 @@ function showStaleBanner() {
   setLayoutStatus('Modifié dans un autre onglet · rechargez la page', true, 'À recharger');
 }
 
-/** Watches other tabs' writes to the project list and to the displayed project's furniture. */
+/** Watches other tabs' writes to the project list and to the projects' furniture. */
 export function wireProjectStorageWatch() {
   app.layoutSession.onStale = showStaleBanner;
   window.addEventListener('storage', (event) => {
@@ -185,6 +188,11 @@ export function wireProjectStorageWatch() {
     if (event.key === null || event.key === furnishingStorageKey(app.current.id))
       app.layoutSession.markStale(app.current.id);
     else if (event.key === STORAGE) projectsStale = true;
+    else {
+      const other = projects.find(({ id }) => furnishingStorageKey(id) === event.key);
+      if (other) app.layoutSession.reread(other.id);
+      if (other && houseId(other) === houseId(app.current)) scheduleLinkHashUpdate();
+    }
     if (projectsStale) showStaleBanner();
   });
 }
@@ -312,6 +320,13 @@ export const currentHouse = (): HouseDocument =>
     app.current.id,
   );
 
+/** What leaves or is copied must be whole: an unreadable arrangement is an error, not an empty one. */
+export function withFurniture(house: HouseDocument): HouseDocument {
+  if (plansOf(house).some((plan) => !plan.furnishing))
+    throw new Error('Impossible de lire les aménagements de ce projet.');
+  return house;
+}
+
 /** The saved state of an owned house, without going through the view. */
 export const storedHouse = (house: string): HouseDocument =>
   joinHouse(houseProjects(house).map(storedDocumentFor), lastShownProject(house)!.id);
@@ -372,10 +387,7 @@ export function downloadProject() {
 
 function download(read: () => HouseDocument) {
   try {
-    const house = read();
-    const plans = 'subprojects' in house ? house.subprojects : [house];
-    if (plans.some((plan) => !plan.furnishing))
-      throw new Error('Impossible de lire les aménagements de ce projet.');
+    const house = withFurniture(read());
     downloadText(exportFileName(house.name), JSON.stringify(house, null, 2));
     toast(`Projet « ${house.name} » exporté au format JSON.`);
   } catch (error) {
@@ -431,10 +443,9 @@ function projectStorageKeys(project: HouseProject) {
 type Backup = [key: string, value: string | null][];
 const backup = (keys: string[]): Backup => keys.map((key) => [key, localStorage.getItem(key)]);
 function restoreBackup(entries: Backup) {
-  for (const [key, value] of entries) {
-    if (value === null) localStorage.removeItem(key);
-    else localStorage.setItem(key, value);
-  }
+  // Near the quota, the old values only fit once the new ones are gone.
+  for (const [key] of entries) if (key !== STORAGE) localStorage.removeItem(key);
+  for (const [key, value] of entries) if (value !== null) localStorage.setItem(key, value);
 }
 
 function purgeProjectData(project: HouseProject) {
@@ -499,6 +510,7 @@ export async function installHouse(
     const entries = touched.map(({ id }) => [id, layoutSession.capture(id)] as const);
     const keys = [...touched.flatMap(projectStorageKeys), activeSubprojectKey(house)];
     const saved = backup(keys);
+    const { readOnlyLink, receivedShare, receivedProjects } = app;
     try {
       // The document carries its paint and its sun: earlier local choices would override them.
       for (const key of keys) localStorage.removeItem(key);
@@ -518,19 +530,24 @@ export async function installHouse(
     incoming.projects.forEach(installFurnishing);
     for (const { id } of touched) clearProjectHistories(id);
     try {
+      // The same house may be on screen as received by link: the installed one takes its place.
+      app.readOnlyLink = false;
       renderProjectOptions();
       loadProject(incoming.activeId);
     } catch (error) {
       imported = previous;
+      Object.assign(app, { readOnlyLink, receivedShare, receivedProjects });
+      for (const key of keys) localStorage.removeItem(key);
+      writeProjects(previous);
       restoreBackup(saved);
       for (const [id, entry] of entries) layoutSession.restore(id, entry);
-      writeProjects(previous);
       renderProjectOptions();
       loadProject(previousProjectId, previousLevelId);
       throw error;
     }
     const gone = existing.filter(({ id }) => !added.some((project) => project.id === id));
     for (const project of [...gone, ...replaced]) purgeProjectData(project);
+    if (replaced.length) localStorage.removeItem(activeSubprojectKey(houseId(replaced[0])));
   });
 }
 
@@ -581,7 +598,7 @@ export async function duplicateProject(afterOpen?: () => void, target?: string):
   if (name === undefined) return false;
   try {
     const id = `projet-${crypto.randomUUID().slice(0, 8)}`;
-    const parsed = readHouse({ ...currentHouse(), id, name });
+    const parsed = readHouse({ ...withFurniture(currentHouse()), id, name });
     const installed = await installHouse(parsed, { confirmed: true });
     if (!installed) return false;
     afterOpen?.();
@@ -721,6 +738,7 @@ function freeSubprojectName(name: string, others: HouseProject[]) {
 }
 
 const FIRST_SUBPROJECT = 'Projet initial';
+const NAME_FIELD = { label: 'Nom du sous-projet', max: MAX_SUBPROJECT_NAME };
 
 /** « Dupliquer le sous-projet »: a complete, independent copy of the one on screen joins the house. */
 export async function duplicateSubproject(): Promise<void> {
@@ -744,7 +762,7 @@ export async function duplicateSubproject(): Promise<void> {
     source.subproject
       ? 'La copie est indépendante : murs, extérieur, meubles et finitions.'
       : `La copie est indépendante : murs, extérieur, meubles et finitions. L’original s’appellera « ${FIRST_SUBPROJECT} ».`,
-    'Nom du sous-projet',
+    NAME_FIELD,
   );
   if (name === undefined) return;
   try {
@@ -792,7 +810,7 @@ export async function renameSubproject() {
     'Renommer',
     pauseForDialog,
     undefined,
-    'Nom du sous-projet',
+    NAME_FIELD,
   );
   if (typed === undefined || typed === current) return;
   try {

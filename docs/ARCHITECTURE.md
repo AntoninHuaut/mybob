@@ -625,7 +625,7 @@ last call, and read back at start-up.
   document yields the same bytes.
 - **Integrity**: the pack ends with a CRC-32 (`crc32` in `linkPacker.ts`). A link altered by one
   character is refused (« Ce lien est tronqué ou illisible ») instead of decoding into another valid
-  project. Legacy `#p1:` links are rejected with a version warning. Inflation stops at 8 MB.
+  project. Legacy `#p1:`, `#p2:` and `#p3:` links are rejected with a version warning. Inflation stops at 8 MB.
 - **Versions**: `LINK_PACK_VERSION` goes up with every change of the bytes of a document. A new code for
   a new option (an open flight) leaves it: older readers refuse that link as unreadable. A whole pack of another
   version (its checksum holds) says it comes from an older or a newer version. `tests/share-link-format.test.ts` opens the reference links of `tests/fixtures/share-links/` (`v<version>.json`: the unpacked

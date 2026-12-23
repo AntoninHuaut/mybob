@@ -101,7 +101,7 @@ The contract is the Valibot schemas in `src/model/schema.ts` (the TypeScript typ
 
 ## A house with sub-projects
 
-A house of one plan is a file as above. With 2 to 10 sub-projects, the file gathers complete plans:
+A house of one plan is a file as above. With several, up to 10, the file gathers complete plans (one alone in this form is accepted too):
 
 ```json
 {

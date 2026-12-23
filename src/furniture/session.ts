@@ -69,7 +69,7 @@ export class MemoryLayoutStore implements LayoutStore {
 }
 
 /**
- * The furniture of one Project and Level: items, Sections, Linked Sets and history.
+ * The furniture of one Sub-project and Level: items, Sections, Linked Sets and history.
  * Pure: no DOM, no scene. Every command either changes the layout, saves it and notifies, or
  * leaves everything as it was and returns the French reason it refused.
  */
@@ -342,6 +342,6 @@ export class FurnitureSessions {
       if (JSON.parse(key)[0] === projectId) this.byKey.delete(key);
   }
 }
-/** Identifies the layout of one Level of one Project. */
+/** Identifies the layout of one Level of one Sub-project. */
 export const sessionKey = (projectId: string, levelId: string) =>
   JSON.stringify([projectId, levelId]);

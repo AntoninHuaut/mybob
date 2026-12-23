@@ -1,3 +1,4 @@
+import { record } from '../furniture/validation';
 import type { ShareDocument } from './linkPacker';
 import type { HouseProject } from './types';
 
@@ -8,6 +9,7 @@ import type { HouseProject } from './types';
  */
 
 export const MAX_SUBPROJECTS = 10;
+export const MAX_SUBPROJECT_NAME = 60;
 
 /** A house of several sub-projects in a file: each entry keeps its own identifier and name. */
 export interface HouseFile {
@@ -20,30 +22,35 @@ export interface HouseFile {
 /** What a file or a link holds: a plan alone, or a house of several sub-projects. */
 export type HouseDocument = ShareDocument | HouseFile;
 
-const record = (value: unknown): value is Record<string, unknown> =>
-  !!value && typeof value === 'object' && !Array.isArray(value);
 const text = (value: unknown, max: number): value is string =>
   typeof value === 'string' && value.trim().length > 0 && value.length <= max;
 
 export const isHouseFile = (document: HouseDocument): document is HouseFile =>
   'subprojects' in document;
+/** Every plan of the document, whether it holds one or several. */
+export const plansOf = (document: HouseDocument): ShareDocument[] =>
+  isHouseFile(document) ? document.subprojects : [document];
 
 export const houseId = (project: HouseProject) => project.subproject?.house ?? project.id;
 
 export function subprojectName(value: unknown): string {
-  if (!text(value, 60)) throw new Error('Donnez au sous-projet un nom de 1 à 60 caractères.');
+  if (!text(value, MAX_SUBPROJECT_NAME))
+    throw new Error(`Donnez au sous-projet un nom de 1 à ${MAX_SUBPROJECT_NAME} caractères.`);
   return value.trim();
 }
 
 /** The first sub-project keeps the house's identifier, the others extend it. */
 export const subprojectId = (house: string, id: string) => (id === house ? id : `${house}/${id}`);
+/** The identifier a sub-project has inside its house's file. */
+export const entryId = (house: string, id: string) =>
+  id.startsWith(`${house}/`) ? id.slice(house.length + 1) : id;
 
 /** Gathers the sub-projects of one house into what a file or a link holds. */
 export function joinHouse(documents: ShareDocument[], activeId: string): HouseDocument {
   const id = houseId(documents[0]);
   const entries = documents.map(({ subproject, ...document }) => ({
     ...document,
-    id: document.id.startsWith(`${id}/`) ? document.id.slice(id.length + 1) : document.id,
+    id: entryId(id, document.id),
     name: subproject?.name ?? document.name,
   }));
   const { name } = documents[0];

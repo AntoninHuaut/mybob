@@ -48,7 +48,7 @@ export class LinkVersionError extends LinkPackError {}
  * `tests/share-link-format.test.ts` catches.
  */
 export const LINK_PACK_VERSION = 4;
-/** Exterior colours added after version 2, in the order they are written. */
+/** Optional exterior colours, in the order they are written. */
 const SITE_DETAIL_COLORS = ['gutterColor', 'surroundColor', 'shutterColor'] as const;
 
 const quarterTurns = (positions: readonly QuarterTurn['at'][]) =>

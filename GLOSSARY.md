@@ -7,7 +7,7 @@ A browser-based architectural home planner where residents draw floor plans, wal
 ### House & Space
 
 **Project**:
-A self-contained house description made of one or more sub-projects.
+A self-contained house description made of one or more sub-projects. The code calls it a house (`houseId`), since each stored `HouseProject` is one sub-project.
 _Avoid_: Document, file, workspace, model
 
 **Sub-project**:

@@ -2254,7 +2254,7 @@ export class HouseViewer {
     };
   }
 
-  /** Back to `view` in the current mode; a visit stays at the level's start if its spot is taken. */
+  /** Back to `view` in the current mode; a visit whose spot is taken, even a step aside, stays at the level's start. */
   restoreCamera({ plan, orbit, walk }: CameraView) {
     this.transitions.cancelCameraTransition();
     if (this.mode === 'plan') {
@@ -2262,9 +2262,16 @@ export class HouseViewer {
     } else if (this.mode === 'overview') {
       this.orbit.setTarget(new Vector3(...orbit.target), false, true, true);
       Object.assign(this.orbit, { alpha: orbit.alpha, beta: orbit.beta, radius: orbit.radius });
-    } else if (isSceneVisitDestination(this.scene, this.level, walk.position)) {
-      this.placeWalk(walk.position);
-      this.walk.rotation.set(walk.pitch, walk.yaw, 0);
+    } else {
+      const [x, z] = walk.position;
+      // A visitor may stand closer to a wall, or in a doorway, than an arrival point may be.
+      const spot = isHeadsetDestination(this.scene, this.loadedProject!, this.level, walk.position)
+        ? walk.position
+        : findVisitDestination(this.scene, this.level, walk.position);
+      if (spot && Math.hypot(spot[0] - x, spot[1] - z) < 0.75) {
+        this.placeWalk(spot);
+        this.walk.rotation.set(walk.pitch, walk.yaw, 0);
+      }
     }
     this.requestRender();
   }
