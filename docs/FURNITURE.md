@@ -67,7 +67,7 @@ The shower form also describes its column, so a named product renders as itself.
 
 A **Prise ou interrupteur** is a wall plate of one to five posts, listed from left to right seen from the front: power socket, RJ45, TV socket, cable outlet, light switch or roller shutter control. Its width follows the number of posts, 71 mm apart, and can still be typed. The mechanisms are drawn on its front; Plan shows one symbol per post in front of the plate, larger than the plate is deep.
 
-Under the posts, each **Commande de volet** lists the level's roller shutters by room: tick the ones it works in the visit and in Vue 3D ([USAGE](USAGE.md)). Several posts may share a shutter. A post with nothing ticked is « Non relié ». A plate only works its own level, and a link goes with the opening it named.
+Under the posts, each **Interrupteur** lists the level's lights by room, and each **Commande de volet** its roller shutters: tick the ones it works in the visit and in Vue 3D ([USAGE](USAGE.md)). Several posts may share a light or a shutter. A post with nothing ticked is « Non relié ». A plate only works its own level, and a link goes with the light or opening it named.
 
 A level holds up to 400 pieces per variant.
 

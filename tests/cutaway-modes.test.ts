@@ -218,6 +218,7 @@ test('the viewer suppresses sun shadows in the plan and behind lowered walls onl
   Object.assign(viewer, {
     lighting: new SceneLighting(scene, sky, sun),
     lightOn: true,
+    switched: new Set(),
     house: { ceiling, fixtures: [], roomLights: [lamp], highlights: new Map() },
   });
   const update = () => (viewer as unknown as { updateLighting(): void }).updateLighting();
@@ -231,7 +232,7 @@ test('the viewer suppresses sun shadows in the plan and behind lowered walls onl
   viewer.setLights(true);
   assert.equal(lamp.intensity, 0, 'plan keeps point-light hotspots dark');
   Object.assign(viewer, { currentMode: 'overview' });
-  viewer.setLights(true);
+  update();
   assert.ok(lamp.intensity > 0);
   assert.equal(scene.shadowsEnabled, true);
   viewer.setWallDisplay('auto');

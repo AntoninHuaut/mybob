@@ -1062,7 +1062,7 @@ test('every parametric category round-trips its params through #p3:, on a full l
   );
 });
 
-test('a share link keeps what each post operates, and drops links to deleted openings', async () => {
+test('a share link keeps what each post operates, and drops links to deleted targets', async () => {
   const project = readPlan(PLANS[0]);
   const level = project.levels[0];
   const wall = level.walls.find((candidate) => candidate.openings?.length)!;
@@ -1090,5 +1090,18 @@ test('a share link keeps what each post operates, and drops links to deleted ope
     targets: [[], [opening.id]],
   });
   assert.deepEqual(packShareDocument(document), pack(plate(), plate([[], [wall.openings![0].id]])));
+  const lamp = level.lights.at(-1)!;
+  const lit = unpackShareDocument(
+    pack(
+      createFurniture({
+        kind: 'wall-plate',
+        params: { posts: ['switch'], targets: [['gone', lamp.id]] },
+      }),
+    ),
+  );
+  assert.deepEqual(lit.furnishing!.variants.variants[0].levels[lit.levels[0].id][0].params, {
+    posts: ['switch'],
+    targets: [[lit.levels[0].lights.at(-1)!.id]],
+  });
   assert.deepEqual(pack(plate([['gone'], []])), pack(plate()), 'no link left: the same bytes');
 });

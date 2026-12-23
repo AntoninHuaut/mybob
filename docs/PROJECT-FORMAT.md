@@ -198,7 +198,7 @@ A furniture item of kind `shower` carries `params: {tray, panels, panelSpans?, c
 
 A furniture item of kind `bed` may carry `params: {headboard, legShape, legHeight, legColor, baseHeight, mattressHeight, beddingColor?}`, in metres and `#rrggbb` hex colours: `headboard` (boolean), `legShape` (`"square" | "round"`), `legHeight` (0 to 60 cm), `baseHeight` (2 to 60 cm) and `mattressHeight` (5 to 60 cm), whose sum must stay within `height`, plus optional `beddingColor` for duvet and pillows. Absent `params` keeps the default generic bed.
 
-A furniture item of kind `wall-plate` carries `params: {posts, targets?}`. `posts` holds one to five of `"socket"`, `"rj45"`, `"tv"`, `"cable"`, `"switch"` and `"shutter"`, from left to right seen from the front. `targets` holds one list of identifiers per post, in the same order: for a `"shutter"`, the openings of its level whose shutter it works; empty for a post that commands nothing. An identifier absent from the level is ignored, and a share link leaves it out.
+A furniture item of kind `wall-plate` carries `params: {posts, targets?}`. `posts` holds one to five of `"socket"`, `"rj45"`, `"tv"`, `"cable"`, `"switch"` and `"shutter"`, from left to right seen from the front. `targets` holds one list of identifiers per post, in the same order: for a `"switch"`, the `lights` of its level it works; for a `"shutter"`, the openings whose shutter it works; empty for a post that commands nothing. An identifier absent from the level is ignored, and a share link leaves it out.
 
 Any furniture item may carry `surface`: `"wood"` (grain and slight relief), `"stone"` (even, nearly smooth slate tone) or `"gloss"` (lacquer or glass reflections), applied to its `color` finish. Absent means plain matte.
 

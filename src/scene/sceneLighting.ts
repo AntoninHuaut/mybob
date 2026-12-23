@@ -8,10 +8,7 @@ import type { Level } from '../model/types';
 import { bounds } from '../model/geometry';
 import { FIXTURE_LIGHT_INTENSITY } from './buildHouse';
 import { updateRoomLights, type RoomLight } from './roomLights';
-import {
-  INTERIOR_FIXTURE_INTENSITY,
-  NIGHT_FIXTURE_INTENSITY,
-} from './interiorAmbience';
+import { INTERIOR_FIXTURE_INTENSITY, NIGHT_FIXTURE_INTENSITY } from './interiorAmbience';
 import { twilight, type SolarPosition } from './solar';
 import { SHADOW_TIER } from './adaptiveResolution';
 import { activeRenderProfile } from './architecturalMode';
@@ -153,13 +150,13 @@ export function applyFixtureLights(
   scene: Scene,
   lights: RoomLight[],
   mode: LightingMode,
-  enabled: boolean,
+  isLit: (id: string) => boolean,
   altitudeDeg?: number,
 ) {
   const night = altitudeDeg === undefined ? 0 : 1 - twilight(altitudeDeg);
   const visit =
     INTERIOR_FIXTURE_INTENSITY + (NIGHT_FIXTURE_INTENSITY - INTERIOR_FIXTURE_INTENSITY) * night;
   const intensity = mode === 'walk' ? visit : FIXTURE_LIGHT_INTENSITY;
-  for (const light of lights) light.intensity = enabled && mode !== 'plan' ? intensity : 0;
+  for (const light of lights) light.intensity = isLit(light.id) && mode !== 'plan' ? intensity : 0;
   updateRoomLights(scene);
 }

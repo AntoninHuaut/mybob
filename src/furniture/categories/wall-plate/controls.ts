@@ -12,7 +12,7 @@ export interface PlateTarget {
   label: string;
 }
 
-const NO_ROOM = 'Hors des pièces';
+const NO_ROOM = 'Extérieur';
 const roomName = (level: Level, point: Point2) =>
   level.rooms.find((room) => pointInPolygon(point, room.polygon))?.name ?? NO_ROOM;
 
@@ -33,9 +33,17 @@ function shutterTargets(level: Level): PlateTarget[] {
     );
 }
 
+const lightTargets = (level: Level): PlateTarget[] =>
+  level.lights.map(({ id, position }) => ({
+    id,
+    post: 'switch',
+    room: roomName(level, position),
+    label: 'Lampe',
+  }));
+
 /** What the level's plates can operate, in the order of its rooms. */
 export function plateTargets(level: Level, site: ProjectSite | undefined): PlateTarget[] {
-  const targets = site?.shutterColor ? shutterTargets(level) : [];
+  const targets = [...lightTargets(level), ...(site?.shutterColor ? shutterTargets(level) : [])];
   const order = [...level.rooms.map((room) => room.name), NO_ROOM];
   const alike = (a: PlateTarget) => (b: PlateTarget) => a.room === b.room && a.label === b.label;
   return targets

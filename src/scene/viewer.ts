@@ -325,6 +325,8 @@ export class HouseViewer {
   private walkHorizon?: Mesh;
   private solarPosition?: SolarPosition;
   private lightOn = true;
+  /** Lights a switch has set apart from `lightOn`. */
+  private readonly switched = new Set<string>();
   private dimensionOn = false;
   private paused = false;
   private capturing = false;
@@ -1237,8 +1239,18 @@ export class HouseViewer {
     return plateTargets(this.level, this.site)
       .filter((target) => target.post === post && targets.includes(target.id))
       .flatMap((target) => {
+        if (target.post === 'switch')
+          return [
+            {
+              ...target,
+              on: this.isLit(target.id),
+              set: (on: boolean) => this.switchLight(target.id, on),
+            },
+          ];
         const shutter = this.exterior?.shutters.find((s) => s.id === `shutter:${target.id}`);
-        return shutter ? [{ ...target, shutter, on: shutter.target === 0 }] : [];
+        if (!shutter) return [];
+        const set = (on: boolean) => void (shutter.target = on ? 0 : 1);
+        return [{ ...target, on: shutter.target === 0, set }];
       });
   }
 
@@ -1246,8 +1258,18 @@ export class HouseViewer {
     const targets = this.postTargets(aimed);
     const { on } = postAction(aimed.post, targets);
     if (on === undefined) return;
-    for (const { shutter } of targets) shutter.target = on ? 0 : 1;
+    for (const target of targets) target.set(on);
+    if (aimed.post === 'switch') this.updateLamps();
     this.requestRender();
+  }
+
+  private isLit(id: string) {
+    return this.lightOn !== this.switched.has(id);
+  }
+
+  private switchLight(id: string, on: boolean) {
+    if (on === this.lightOn) this.switched.delete(id);
+    else this.switched.add(id);
   }
 
   /** In Vue 3D, a click on a linked switch or shutter control operates it. */
@@ -1288,9 +1310,12 @@ export class HouseViewer {
       });
   }
 
+  /** Sets every light; each switch is then free to change its own. */
   setLights(enabled: boolean) {
     this.lightOn = enabled;
-    this.updateLighting();
+    this.switched.clear();
+    this.updateLamps();
+    this.requestRender();
   }
 
   pickWallFace(clientX: number, clientY: number) {
@@ -1824,18 +1849,27 @@ export class HouseViewer {
     });
   }
 
+  private updateLamps() {
+    const { roomLights, fixtures } = this.house;
+    roomLights.forEach(({ id }, index) => {
+      if (this.materials)
+        fixtures[index].material = this.materials[this.isLit(id) ? 'glow' : 'plaster'];
+    });
+    applyFixtureLights(
+      this.scene,
+      roomLights,
+      this.mode,
+      (id) => this.isLit(id),
+      this.solarPosition?.altitudeDeg,
+    );
+  }
+
   private updateLighting() {
     const interior = this.mode === 'walk';
     this.updateShadowPolicy();
     this.house.ceiling.setEnabled(interior);
     this.house.fixtures.forEach((f) => f.setEnabled(interior));
-    applyFixtureLights(
-      this.scene,
-      this.house.roomLights,
-      this.mode,
-      this.lightOn,
-      this.solarPosition?.altitudeDeg,
-    );
+    this.updateLamps();
     this.lighting.apply(
       this.mode,
       this.level,

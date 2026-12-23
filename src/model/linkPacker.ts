@@ -1,5 +1,6 @@
 import type {
   HouseProject,
+  Level,
   Opening,
   ProjectSite,
   Point2,
@@ -22,7 +23,12 @@ import {
   TURN_KINDS,
   TURN_SIDES,
 } from './schema';
-import type { FurnitureItem, FurnitureKind, FurnitureSection } from '../furniture/model';
+import type {
+  FurnitureItem,
+  FurnitureKind,
+  FurnitureSection,
+  WallPlatePost,
+} from '../furniture/model';
 import { FURNITURE_SURFACES, MAX_FURNITURE, MAX_FURNITURE_SECTIONS } from '../furniture/model';
 import type { FurnitureSurface } from '../furniture/model';
 import { CATEGORY_MODELS } from '../furniture/categories/models';
@@ -317,12 +323,22 @@ function packVariant(packer: Packer, variant: LayoutVariant, levelIds: string[])
 }
 
 /** What a link of a wall plate leads to, written before its position. Append only. */
-const LINK_TARGETS = ['opening'] as const;
+const LINK_TARGETS = ['opening', 'light'] as const;
 
-/**
- * Every link of a wall plate's posts, as positions: variant, level, piece, post, then the
- * target's kind and place. A link to something gone from the level is left out.
- */
+/** Where a post's target stands: its kind, then its position; none once gone from the level. */
+function linkPlace(level: Level, post: WallPlatePost, id: string): number[] | undefined {
+  if (post === 'switch') {
+    const light = level.lights.findIndex((candidate) => candidate.id === id);
+    return light < 0 ? undefined : [LINK_TARGETS.indexOf('light'), light];
+  }
+  for (const [w, wall] of level.walls.entries()) {
+    const opening = (wall.openings ?? []).findIndex((candidate) => candidate.id === id);
+    if (opening >= 0) return [LINK_TARGETS.indexOf('opening'), w, opening];
+  }
+  return undefined;
+}
+
+/** Every link of a wall plate's posts: variant, level, piece and post, then the target's place. */
 function plateLinks({ levels, furnishing }: ShareDocument): number[][] {
   const links: number[][] = [];
   (furnishing?.variants.variants ?? []).forEach((variant, v) =>
@@ -330,11 +346,10 @@ function plateLinks({ levels, furnishing }: ShareDocument): number[][] {
       (variant.levels[level.id] ?? []).forEach((item, i) => {
         if (item.kind !== 'wall-plate') return;
         item.params.targets?.forEach((ids, p) => {
-          for (const id of ids)
-            level.walls.forEach((wall, w) => {
-              const o = (wall.openings ?? []).findIndex((opening) => opening.id === id);
-              if (o >= 0) links.push([v, l, i, p, LINK_TARGETS.indexOf('opening'), w, o]);
-            });
+          for (const id of ids) {
+            const place = linkPlace(level, item.params.posts[p], id);
+            if (place) links.push([v, l, i, p, ...place]);
+          }
         });
       }),
     ),
@@ -1232,8 +1247,10 @@ function readPack(data: Uint8Array): ShareDocument {
       const level = project.levels[reader.u()];
       const item = level && variant?.levels[level.id][reader.u()];
       const post = reader.u();
-      reader.oneOf(LINK_TARGETS);
-      const id = level?.walls[reader.u()]?.openings?.[reader.u()]?.id;
+      const id =
+        reader.oneOf(LINK_TARGETS) === 'light'
+          ? level?.lights[reader.u()]?.id
+          : level?.walls[reader.u()]?.openings?.[reader.u()]?.id;
       if (item?.kind !== 'wall-plate' || post >= item.params.posts.length || !id)
         throw new LinkPackError('Liaison de plaque illisible.');
       (item.params.targets ??= item.params.posts.map(() => []))[post].push(id);
