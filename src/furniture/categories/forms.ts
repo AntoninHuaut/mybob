@@ -3,6 +3,7 @@ import type { CategoryForm, FormMeasurements, Unchanged } from './categoryForm';
 import { bedForm } from './bed/form';
 import { cubeShelfForm } from './cube-shelf/form';
 import { kitchenForm } from './kitchen/form';
+import { baysForm } from './runs/baysForm';
 import { runsForm } from './runs/form';
 import { showerForm } from './shower/form';
 import { sofaForm } from './sofa/form';
@@ -15,7 +16,7 @@ import { wallPlateForm } from './wall-plate/form';
 export const CATEGORY_FORMS: Record<FurnitureKind, readonly CategoryForm[]> = {
   tv: [tvForm],
   sofa: [sofaForm],
-  dressing: [runsForm],
+  dressing: [runsForm, baysForm],
   kitchen: [runsForm, kitchenForm],
   shower: [showerForm],
   table: [],

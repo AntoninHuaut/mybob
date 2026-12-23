@@ -1,6 +1,7 @@
 import type { FurnitureItem, KitchenConfiguration, KitchenSlot } from '../../model';
 import { surfaceField, surfaceFromForm } from '../../surfaceField';
 import { cm, control, type CategoryForm } from '../categoryForm';
+import { freeSpan, numberField, removeRunRows, renumberRows } from '../runs/fields';
 import { readRunChain, syncRunTotals } from '../runs/form';
 import {
   advancedFields,
@@ -8,6 +9,7 @@ import {
   extrasFields,
   islandActive,
   keepExactExtras,
+  overhangs,
   readExtras,
   removeRunExtras,
   resetExtras,
@@ -15,7 +17,6 @@ import {
   toggleFields,
 } from './extrasForm';
 import { isColumn } from './model';
-import { freeSpan, numberField, removeRunRows, renumberRows } from './fields';
 
 const kitchenOf = (item: FurnitureItem): KitchenConfiguration | undefined =>
   item.kind === 'kitchen' ? item.params : undefined;
@@ -69,7 +70,7 @@ function kitchenSlotClick(target: HTMLElement, form: HTMLFormElement): boolean {
   if (extrasClick(target, form, columns)) return true;
   if (target.closest('[data-kitchen-add]')) {
     const count = container.children.length;
-    const slot: KitchenSlot = { kind: 'sink', ...freeSpan(form, slots, 0.6) };
+    const slot: KitchenSlot = { kind: 'sink', ...freeSpan(form, slots, 0.6, overhangs(form)) };
     if (count < 48) container.insertAdjacentHTML('beforeend', slotRow(slot, count));
     return true;
   }

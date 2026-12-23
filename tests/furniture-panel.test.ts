@@ -15,6 +15,7 @@ import {
 import {
   createFurniture,
   FURNITURE_PRESETS,
+  type DressingConfiguration,
   type FurnitureItem,
   type FurnitureSection,
 } from '../src/furniture/model';
@@ -464,29 +465,93 @@ test('editing a dressing keeps untouched run lengths exact', () => {
   }
 });
 
-test('editing a dressing keeps its bays while they fit the runs', () => {
-  const bays = [{ run: 0, offset: 1, width: 0.8, shelves: [1], rails: [], drawers: [] }];
-  const dressing = createFurniture({
-    kind: 'dressing',
-    id: 'sofa',
-    position: [3, 3],
-    params: { runDepth: 0.6, runs: [{ length: 1.8 }], bays },
-  });
-  for (const [length, kept] of [
-    ['190', bays],
-    ['150', undefined],
-  ] as const) {
-    const { window, editor, getItems, cleanup } = setup(true, dressing);
-    try {
-      const form = editor.querySelector<DOMForm>('form')!;
-      (form.elements.namedItem('dressingRunLength0') as unknown as DOMInput).value = length;
-      form.reportValidity = () => true;
+/** Opens a dressing in the edit dialog; `save` reads it back, or the refusal shown. */
+function editDressing(params: DressingConfiguration) {
+  const item = createFurniture({ kind: 'dressing', id: 'sofa', position: [3, 3], params });
+  const { window, editor, getItems, cleanup } = setup(true, item);
+  const form = editor.querySelector<DOMForm>('form')!;
+  form.reportValidity = () => true;
+  return {
+    form,
+    cleanup,
+    field: (name: string) => form.elements.namedItem(name) as unknown as DOMInput,
+    press: (selector: string) =>
+      form
+        .querySelector(selector)!
+        .dispatchEvent(new window.MouseEvent('click', { bubbles: true })),
+    save: () => {
       form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
-      const params = paramsFor(getItems()[0], 'dressing')!;
-      assert.equal(params.runs[0].length, Number(length) / 100);
-      assert.deepEqual(params.bays, kept);
+      return paramsFor(getItems()[0], 'dressing')!;
+    },
+    text: () => editor.textContent!,
+  };
+}
+
+test('the frames of a dressing are added, changed and removed', () => {
+  const dressing = editDressing({ runDepth: 0.6, runs: [{ length: 2.4 }] });
+  try {
+    dressing.press('[data-bay-add]');
+    dressing.field('bayWidth0').value = '100';
+    dressing.press('[data-bay-add]');
+    assert.equal(dressing.field('bayOffset1').value, '100');
+    dressing.field('bayShelves0').value = '40 ; 80,5';
+    dressing.field('bayRails0').value = '';
+    dressing.field('bayDrawers0').value = '10-27 ; 28-45';
+    dressing.field('bayShelfDepth0').value = '35';
+    dressing.field('bayOpen1').checked = true;
+    const [first, second] = dressing.save().bays!;
+    assert.deepEqual(first, {
+      run: 0,
+      offset: 0,
+      width: 1,
+      shelfDepth: 0.35,
+      shelves: [0.4, 0.805],
+      rails: [],
+      drawers: [
+        { bottom: 0.1, height: 0.17 },
+        { bottom: 0.28, height: 0.17 },
+      ],
+    });
+    assert.deepEqual([second.offset, second.width, second.open], [1, 0.6, true]);
+  } finally {
+    dressing.cleanup();
+  }
+  const last = editDressing({
+    runDepth: 0.6,
+    runs: [{ length: 1.8 }],
+    bays: [{ run: 0, offset: 0, width: 1, shelves: [], rails: [], drawers: [] }],
+  });
+  try {
+    last.press('[data-bay-remove]');
+    assert.equal(last.save().bays, undefined);
+  } finally {
+    last.cleanup();
+  }
+});
+
+test('untouched frames keep their exact metres; frames that no longer fit are refused', () => {
+  const bay = {
+    run: 0,
+    offset: 1.00012,
+    width: 0.79988,
+    shelves: [1.00004, 1.50004],
+    rails: [1.90003],
+    drawers: [{ bottom: 0.10004, height: 0.17003 }],
+  };
+  const params = { runDepth: 0.6, runs: [{ length: 1.8 }], bays: [bay] };
+  for (const length of ['190', '150']) {
+    const dressing = editDressing(params);
+    try {
+      dressing.field('dressingRunLength0').value = length;
+      dressing.field('bayShelves0').value = '100 ; 160';
+      const saved = dressing.save();
+      if (length === '190') assert.deepEqual(saved.bays, [{ ...bay, shelves: [1.00004, 1.6] }]);
+      else {
+        assert.deepEqual(saved, params);
+        assert.match(dressing.text(), /caissons du dressing/);
+      }
     } finally {
-      cleanup();
+      dressing.cleanup();
     }
   }
 });

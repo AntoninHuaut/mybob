@@ -19,6 +19,7 @@ import {
   type SolidVolume,
 } from '../categoryModel';
 import {
+  cornerDepth,
   dressingBounds,
   dressingPlacements,
   fitToRuns,
@@ -44,12 +45,6 @@ export const MAX_DRAWERS = 6;
 /** Height of the base fronts, from the plinth to the worktop. */
 export const frontBand = (k: KitchenConfiguration) =>
   k.worktopHeight - (k.worktopThickness ?? WORKTOP_THICKNESS) - KITCHEN_PLINTH;
-
-/** Start of a run lost in the corner of an inside turn, which belongs to the previous run. */
-export const cornerDepth = (
-  { runs, runDepth }: Pick<KitchenConfiguration, 'runs' | 'runDepth'>,
-  run: number,
-) => (runs[run - 1]?.turn === 'right' ? runDepth : 0);
 
 /** Where an island's units stand along its run. */
 export const islandUnits = (length: number, { overhang }: KitchenIsland) => ({

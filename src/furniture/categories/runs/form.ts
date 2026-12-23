@@ -2,7 +2,7 @@ import { icon } from '../../../ui/icons';
 import type { DressingRun, FurnitureItem, KitchenSlot } from '../../model';
 import { cm, control, type CategoryForm } from '../categoryForm';
 import { dressingDiagram } from './diagram';
-import { baysFit, dressingBounds, runChainOf } from './model';
+import { dressingBounds, runChainOf } from './model';
 
 /** Reads the run rows of a dressing form, whatever the field source. */
 export function readDressingRuns(read: (name: string) => string | null): DressingRun[] {
@@ -136,14 +136,6 @@ export const runsForm: CategoryForm = {
     const bounds = dressingBounds(chain.runDepth, chain.runs);
     next.width = bounds.width;
     next.depth = bounds.depth;
-    if (next.kind === 'dressing' && next.params && item.kind === 'dressing' && item.params?.bays) {
-      const { runs, bays } = item.params;
-      const kept = { ...next.params, bays };
-      const sameChain =
-        runs.length === kept.runs.length && runs.every((run, i) => run.turn === kept.runs[i].turn);
-      // The popup does not show the bays: a chain they no longer fit gives the plain frames back.
-      if (sameChain && baysFit(next, kept)) next.params = kept;
-    }
     return true;
   },
 };
