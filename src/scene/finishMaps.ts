@@ -73,10 +73,11 @@ export function projectFinishes(project: HouseProject): PieceFinish[] {
   const finishes = new Map<string, PieceFinish>();
   const add = (finish: PieceFinish) => finishes.set(finishKey(finish), finish);
   if (project.site?.surfaces?.some(({ kind }) => kind === 'terrace')) add(TERRACE_SLABS);
+  // The slab spans the level outline even before the first room is drawn.
+  add(houseFloor(project.finishes));
   for (const level of project.levels)
     for (const room of level.rooms) {
       if (room.floorFinish) add(room.floorFinish);
-      else if (room.kind !== 'garage') add(houseFloor(project.finishes));
       for (const { color, length, width, surface, groutColor } of room.wallTiles ?? [])
         add({ pattern: 'tiles', color, length, width, surface, groutColor });
     }
@@ -130,6 +131,14 @@ export class FinishMapCache {
 
   has(finish: PieceFinish): boolean {
     return this.entries.has(finishKey(finish));
+  }
+
+  /** Workers skip existing maps. Keep those maps through the upcoming startScene sweep. */
+  reserve(finish: PieceFinish): boolean {
+    const entry = this.entries.get(finishKey(finish));
+    if (!entry) return false;
+    entry.used = true;
+    return true;
   }
 }
 

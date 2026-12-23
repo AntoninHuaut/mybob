@@ -32,6 +32,52 @@ dialog::backdrop {
   background: var(--backdrop);
   backdrop-filter: blur(4px);
 }
+.project-opening::backdrop {
+  background: transparent;
+  backdrop-filter: none;
+  cursor: progress;
+}
+.project-opening[open] {
+  display: grid;
+  place-items: center;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  border: none;
+  outline: none;
+  border-radius: 0;
+  box-shadow: none;
+  background: rgb(247 246 241 / 36%);
+  cursor: progress;
+}
+.project-opening[open],
+#view-preparation:not(:empty) {
+  animation: reveal-opening 100ms ease-out 100ms backwards;
+}
+@keyframes reveal-opening {
+  from {
+    opacity: 0;
+  }
+}
+.opening-card {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  box-shadow: var(--shadow-md);
+  padding: 18px 24px;
+  border-radius: var(--radius-lg);
+  font-size: 14px;
+}
+.opening-card .loading-mark {
+  color: var(--green);
+  animation: breathe 1.4s ease-in-out infinite;
+}
 dialog h2 {
   margin: 0 0 15px;
   color: var(--ink);
@@ -194,6 +240,10 @@ dialog p {
   *:after {
     animation: none !important;
     transition: none !important;
+  }
+  .project-opening[open],
+  #view-preparation:not(:empty) {
+    animation: reveal-opening 0s 100ms backwards !important;
   }
 }
 

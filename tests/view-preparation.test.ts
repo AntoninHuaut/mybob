@@ -138,6 +138,24 @@ test('the frames drawn to build the effects show no mesh and leave no trace in t
   assert.equal(resetAt, masks.length, 'the history starts after the last preparation frame');
 });
 
+test('a cold overview gives input a turn between visible warm-up renders', async (t) => {
+  let draws = 0;
+  let peak = 0;
+  const batches: number[] = [];
+  await setup(t, {
+    afterLoad: (scene) => {
+      scene.onBeforeRenderObservable.add(() => {
+        if (!scene.activeCamera?.layerMask) return;
+        batches.push(scene.getActiveMeshCandidates().length);
+        peak = Math.max(peak, ++draws);
+        requestAnimationFrame(() => (draws = 0));
+      });
+    },
+  });
+  assert.equal(peak, 1);
+  assert.ok(batches[0] < batches.at(-1)!, 'the first render only starts part of the materials');
+});
+
 test('late compilation cannot lower quality and restarts the measurement warm-up', async (t) => {
   const { viewer, engine, loop } = await setup(t);
   const { WARMUP_FRAMES, FRAME_SAMPLES } = await import('../src/scene/adaptiveResolution');
@@ -271,6 +289,12 @@ test('a held picture survives a rebuild: no overlay, dropped once the new scene 
   await viewer.whenReady();
   assert.deepEqual([copies(), dropped], [1, 0], 'warm-up images do not count');
   assert.ok(!overlay.includes(true), 'the opaque overlay would hide the held picture');
+  const pending = {};
+  rebuilt.addPendingData(pending);
+  loop();
+  loop();
+  assert.equal(dropped, 0, 'pending texture uploads keep the old picture on screen');
+  rebuilt.removePendingData(pending);
   const warmUp = drawn;
   loop();
   assert.deepEqual([copies(), dropped], [1, 0]);

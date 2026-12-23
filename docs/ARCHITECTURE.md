@@ -29,6 +29,7 @@ One line per area: **area** — files — role.
 - **Start-up** — `src/main.ts` — Template, bundled projects, viewer creation and callbacks, `?diagnostic`
 - **Screen state** — `src/app/state.ts`, `dom.ts` — Shared `app` state (one writer per field), `el`, `toast`, dialogs
 - **Displayed project** — `src/app/projectView.ts` — `loadProject`, level change, room list, card, labels and mini-map
+- **Project and level transitions** — `src/app/projectOpening.ts` — Modal input guard, first paint and release with the held frame
 - **Project list** — `src/app/projectLibrary.ts` — Bundled and imported projects, export, import, link installation, removal, other tabs
 - **Furniture editing** — `src/app/furnitureController.ts` — Selection, preview and snap settings, panels, floating bar, furniture shortcuts; wires a `FurnitureSession` and toasts its refusals
 - **Edit order** — `src/app/editOrder.ts` — Whether the last edit was to the plan or to the furniture of the level shown, so Ctrl Z takes back that one while an edit bar is open
@@ -204,7 +205,7 @@ dropped with a level, room or wall, and gives it back when undo or redo returns 
   the preparation overlay when the view is cold), so a house opened in Plan or Visite builds
   only its displayed level.
 - Changing level keeps the view (`loadLevel` in `app/projectView.ts`): maison fermée, Plan, or a
-  visit restarted from the new level's start; changing project starts in Vue 3D.
+  visit restarted from the new level's start; changing project starts in Vue 3D. A manual switch or a confirmed installation shows a modal guard before the rebuild. The previous picture stays until two complete frames have drawn with textures and programs ready, subject to the held-frame timeout.
 - Taking a stair in the visit changes level **inside the same scene** (`viewer.takeStair`), so
   that a headset session, which belongs to the scene, survives it: `releaseLevels` disposes
   every level house and the level overlays (plan openings, cutaway, dimensions), keeping the
@@ -357,9 +358,9 @@ false`) gate off `orbitTaa`, `orbitOcclusion` and `orbitFxaa`, relying on canvas
   `blob:` workers so no request can stall them; the start-up awaits them once the library is
   read (`attente des textures` in the `démarrage` line, given up after 2 s) and adopts their
   buffers as that cache. Without an answer, the maps are generated on first use. The floor and
-  tile finishes of each loaded project (`projectFinishes`, `app.prepareFinishes`, ~0.8 s for a
-  plank floor) go to up to
-  three more workers while the scene is built and its shaders link: their textures are allocated
+  tile finishes of each loaded project (`projectFinishes`, including the base floor of an empty
+  level) and the displayed variant's shower tiles (`furnitureFinishes`) go through
+  `app.prepareFinishes`. Each batch uses up to three workers while the scene is built and its shaders link. Textures are allocated
   empty, held as pending scene data so the view stays behind its overlay, and filled in place.
   Planks keep their relief at half the albedo's resolution (`PLANKS_RELIEF_SIZE`), a quarter of
   the memory. The cache keeps the finishes of the current and previous scene, so a plan edit does not
@@ -485,7 +486,7 @@ walk too. Sky intensity is 0.25 and overview
 hemispheric intensity is 0.45. Solar direction changes debounce regeneration by 150 ms;
 the previous texture is disposed after replacement. Scene disposal cancels pending work. Each request snapshots its direction; completed sky
 rebuilds explicitly request a render, and diagnostics report either active owned environment.
-No location is inferred. The walk environment remains unchanged.
+No location is inferred. The interior bounce and the most recent sky reuse their CPU pixels and irradiance across scene rebuilds. Each scene still owns and disposes its own GPU textures.
 
 Four comparisons were closed on the development bench, on the reference PC, and it no longer
 offers them: Vue 3D occlusion was adopted (#205, described above), and three were dropped:
@@ -741,10 +742,10 @@ last call, and read back at start-up.
   with a given set of defines, and a view change alters them (sky, lights, prepass, temporal
   pass); on ANGLE/D3D11 each program blocks the frame ~90 ms, so an unprepared first switch froze
   the page for seconds. The render loop spots a view not yet in `ViewWarmth`, skips drawing,
-  tells the host (`onPreparing`: `#loading` over the viewport; at start-up `.loading-startup` covers the whole page, header and sidebar included, which would otherwise look alive while the links stall the page; with a bar fed by `onPreparingProgress`: each cutaway state an equal share, inside it the share of its new programs linked, only growing and held under 95 % until ready) and draws until the engine reports every effect ready and the sun shadow map has settled, three frames in a row (receivers relink once their shadow is ready). Automatic Vue 3D cutaways prepare full walls, lowered walls and the restored camera-facing cut in turn, with the actual view's lighting and shadow policy; two frames without any mesh first build the view's effects and turn its prepass on, and the reflection lookup is awaited, otherwise a first set of programs is linked for nothing (58 programs against 36 on a private house); one frame of each later state is then drawn, so the driver links every state's programs side by side (on the RTX 3060 laptop the lowered walls' programs otherwise waited ~1 s for the first state, #383). Each state refreshes and settles the shadow map too; the camera stays in place. All states share the same 20 s budget. `tests/view-preparation.test.ts` drives the real viewer through preparation, rotation and zoom on a NullEngine and checks its shader-cache keys. Software renderers (SwiftShader, llvmpipe, WARP) skip it: they link slowly and
+  tells the host (`onPreparing`: `#loading` over the viewport; at start-up `.loading-startup` covers the whole page, header and sidebar included, which would otherwise look alive while the links stall the page; with a bar fed by `onPreparingProgress`: each cutaway state an equal share, inside it the share of its new programs linked, only growing and held under 95 % until ready) and draws until the engine reports every effect ready and the sun shadow map has settled, three frames in a row (receivers relink once their shadow is ready). Automatic Vue 3D cutaways prepare full walls, lowered walls and the restored camera-facing cut in turn, with the actual view's lighting and shadow policy; two frames without any mesh first build the view's effects and turn its prepass on, and the reflection lookup is awaited, otherwise a first set of programs is linked for nothing (58 programs against 36 on a private house); the first covered 3D draw starts materials in up to four batches across browser frames, with normal mesh selection restored between batches. The other cutaway states start before waiting for readiness, so the driver links the states side by side (on the RTX 3060 laptop the lowered walls' programs otherwise waited ~1 s for the first state, #383). Each state refreshes and settles the shadow map too; the camera stays in place. All states share the same 20 s budget. `tests/view-preparation.test.ts` drives the real viewer through preparation, rotation and zoom on a NullEngine and checks its shader-cache keys. Software renderers (SwiftShader, llvmpipe, WARP) skip it: they link slowly and
   front-loading would only multiply their work, so CI e2e keeps the on-demand behaviour.
   When a mode switch holds the previous frame, shader preparation marks the destination
-  busy and names it after 250 ms. At 1200 ms the loading overlay replaces that cue.
+  busy immediately. CSS reveals the destination after 100 ms. At 1200 ms the loading overlay replaces that cue.
   Completion, cancellation and scene disposal clear pending feedback.
   The start-up is the same path with the landing view, so nothing else needs to call it. A new
   scene (project or level change) releases the cached effects and makes every view cold again.

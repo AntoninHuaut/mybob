@@ -534,7 +534,10 @@ export class HouseViewer {
         this.hasRenderedFrame = true;
         this.updateOrbitBloom();
         // Same task as the image: the held picture goes in the paint that shows this one.
-        this.transitions.drawnHeldFrame(this.engine.areAllEffectsReady());
+        if (this.transitions.hasHeldFrame)
+          this.transitions.drawnHeldFrame(
+            this.engine.areAllEffectsReady() && this.scene.getWaitingItemsCount() === 0,
+          );
       }
       this.quality.recordFrame(now, render);
     });

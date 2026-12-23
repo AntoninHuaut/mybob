@@ -38,6 +38,7 @@ import {
   ViewWarmth,
   nextFrame,
   nextPaint,
+  primeMaterials,
   viewKey,
   warmFrames,
 } from './shaderWarmup';
@@ -111,7 +112,7 @@ export class ModeTransitionCoordinator {
   private pendingModeTransition?: () => number;
   private modeDissolveActive = false;
   private modeSwitchToken = 0;
-  private cueTimer?: ReturnType<typeof setTimeout>;
+  private cueActive = false;
   private prepareOverlayTimer?: ReturnType<typeof setTimeout>;
 
   constructor(private readonly host: ModeTransitionHost) {}
@@ -156,9 +157,8 @@ export class ModeTransitionCoordinator {
   private clearPreparationFeedback() {
     clearTimeout(this.prepareOverlayTimer);
     this.prepareOverlayTimer = undefined;
-    if (this.cueTimer !== undefined) {
-      clearTimeout(this.cueTimer);
-      this.cueTimer = undefined;
+    if (this.cueActive) {
+      this.cueActive = false;
       this.host.onPreparationCue();
     }
   }
@@ -211,7 +211,12 @@ export class ModeTransitionCoordinator {
     crossfadeMs: number,
   ) {
     const scene = this.host.getScene();
-    if (scene && this.host.engine.getRenderWidth() > 0 && this.host.engine.getRenderHeight() > 0) {
+    if (
+      !this.hasHeldFrame &&
+      scene &&
+      this.host.engine.getRenderWidth() > 0 &&
+      this.host.engine.getRenderHeight() > 0
+    ) {
       scene.render();
     }
     if (crossfadeMs > 0 && !this.cameraTransition.active) {
@@ -630,14 +635,8 @@ export class ModeTransitionCoordinator {
       if (!this.heldFrame?.active) this.host.onPreparing(true, true);
     } else if (!this.heldFrame?.active || this.modeSwitchHold) {
       if (this.modeSwitchHold) {
-        this.cueTimer = setTimeout(() => {
-          if (
-            preparedToken === this.modeSwitchToken &&
-            scene === this.host.getScene() &&
-            !scene.isDisposed
-          )
-            this.host.onPreparationCue(this.host.getMode());
-        }, 250);
+        this.cueActive = true;
+        this.host.onPreparationCue(this.host.getMode());
       }
       this.prepareOverlayTimer = setTimeout(() => {
         this.clearPreparationFeedback();
@@ -651,15 +650,11 @@ export class ModeTransitionCoordinator {
       (this.host.engine as unknown as { _compiledEffects?: Record<string, { isReady(): boolean }> })
         ._compiledEffects ?? {};
     const before = new Set(Object.keys(effects()));
+    const current = () =>
+      scene === this.host.getScene() && !scene.isDisposed && key === this.host.currentViewKey();
     try {
       await nextPaint();
-      if (
-        scene !== this.host.getScene() ||
-        scene.isDisposed ||
-        key !== this.host.currentViewKey()
-      ) {
-        return;
-      }
+      if (!current()) return;
       let image = 0;
       // Keep the view's lighting while drawing both wall material variants and restoring its cut.
       const variants: Array<WallDisplay | undefined> =
@@ -697,13 +692,22 @@ export class ModeTransitionCoordinator {
         wait++
       ) {
         await nextFrame();
-        if (scene !== this.host.getScene() || scene.isDisposed) return;
+        if (!current()) return;
       }
-      // Ask for every state's programs at once: the driver links them side by side rather
-      // than one state after the other (#383).
+      // Start links for each state before waiting for readiness. Only split a covered image.
+      const covered = first || this.heldFrame?.active;
+      if (covered && variants.length === 1 && key !== 'plan') {
+        await primeMaterials(scene, current);
+        if (!current()) return;
+      }
       for (variant = 1; variant < variants.length; variant++) {
         selectVariant();
-        scene.render();
+        if (covered && variant === 1) await primeMaterials(scene, current);
+        else {
+          scene.render();
+          await nextFrame();
+        }
+        if (!current()) return;
       }
       variant = 0;
       selectVariant();

@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { createFurniture } from '../src/furniture/model';
 import { drawClearRoom } from './planDrawing';
 import { startupDone } from './startup';
-import { importProject } from './importProject';
+import { importProject, selectProject } from './importProject';
 import { clickHeaderMenuAction } from './headerMenu';
 
 // Only exercise the compiled public demo through its UI; each test gets fresh storage.
@@ -148,7 +148,7 @@ test('export an inactive project after a failed arrangement save', async ({ page
   await page.getByLabel('Nom du projet', { exact: true }).press('Enter');
   await expect(select).not.toHaveValue(id);
   const other = await select.inputValue();
-  await select.selectOption(id);
+  await selectProject(page, id);
   await page.evaluate((id) => {
     const write = Storage.prototype.setItem;
     Storage.prototype.setItem = function (key, value) {
@@ -157,7 +157,7 @@ test('export an inactive project after a failed arrangement save', async ({ page
     };
   }, id);
   await addSofa(page);
-  await select.selectOption(other);
+  await selectProject(page, other);
   const warning = page.getByRole('button', { name: /À sauvegarder/ });
   for (const width of [1051, 1050]) {
     await page.setViewportSize({ width, height: 768 });

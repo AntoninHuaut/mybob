@@ -1,7 +1,7 @@
 import { twilight } from './solar';
 import type { Scene } from '@babylonjs/core/scene';
 import type { Vector3 } from '@babylonjs/core/Maths/math.vector';
-import { createInteriorEnvironment } from './interiorAmbience';
+import { createInteriorEnvironment, environmentData } from './interiorAmbience';
 
 /** Incoming sky direction; the directional light points in the opposite direction. */
 export function exteriorRadiance(
@@ -24,9 +24,19 @@ export function exteriorRadiance(
     daylight * (0.69 - 0.27 * zenith - 0.49 * ground) + lobe * 0.86,
   ];
 }
-export function createExteriorEnvironment(scene: Scene, lightDirection: Vector3) {
+
+// Keep only the last sky's CPU data. The GPU texture still belongs to each scene.
+let sky: { sun: Vector3; data: ReturnType<typeof environmentData> } | undefined;
+
+export function skyData(lightDirection: Vector3) {
   const sun = lightDirection.normalizeToNew().negate();
-  const texture = createInteriorEnvironment(scene, (x, y, z) => exteriorRadiance(x, y, z, sun));
+  if (!sky?.sun.equals(sun))
+    sky = { sun, data: environmentData((x, y, z) => exteriorRadiance(x, y, z, sun)) };
+  return sky.data;
+}
+
+export function createExteriorEnvironment(scene: Scene, lightDirection: Vector3) {
+  const texture = createInteriorEnvironment(scene, skyData(lightDirection));
   if (texture) texture.name = 'exterior-sky';
   return texture;
 }

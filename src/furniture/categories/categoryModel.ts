@@ -1,4 +1,4 @@
-import type { Point2 } from '../../model/types';
+import type { Point2, RoomFloorFinish } from '../../model/types';
 import type { FurnitureInput, FurnitureItem, FurnitureKind, FurnitureParams } from '../model';
 
 /** Seat chairs around a table, or stand a TV on a TV unit. */
@@ -69,6 +69,8 @@ export const anyParamsCodec = <P>(codec: ParamsCodec<P>) =>
 /** Pure data rules of one family of categories; no DOM or Babylon here. */
 export interface CategoryModel {
   presets: Partial<Record<FurnitureKind, FurniturePreset>>;
+  /** Surface maps to prepare alongside the room floors. */
+  floorFinish?(item: FurnitureItem): RoomFloorFinish | undefined;
   /** Share-link wire of the parameters, for a family whose items carry any. */
   codec?: ParamsCodec<FurnitureParams | undefined>;
   /** Checks the parameters of an item of this family. */

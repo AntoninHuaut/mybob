@@ -1,6 +1,7 @@
 import type { HouseProject, Room } from '../model/types';
 import type { DecodedShareLink } from '../model/shareLink';
 import type { HouseViewer } from '../scene/viewer';
+import type { PieceFinish } from '../scene/finishMaps';
 import type { SolarPanel } from '../ui/solarPanel';
 import { MeasureBar } from '../ui/measureBar';
 import { VariantSession } from '../furniture/variants';
@@ -21,8 +22,8 @@ export const READ_ONLY_TOAST = READ_ONLY_MESSAGE;
 export const app = {
   /** Created once by `start` (main.ts). */
   viewer: undefined as unknown as HouseViewer,
-  /** Generates a project's floors off the main thread; set once by `start` (main.ts). */
-  prepareFinishes: undefined as ((project: HouseProject) => Promise<void>) | undefined,
+  /** Prepares floor and tile textures off the main thread. Set once by `start` (main.ts). */
+  prepareFinishes: undefined as ((finishes: PieceFinish[]) => Promise<void>) | undefined,
   /** Created once by `start` (main.ts). */
   solarPanel: undefined as unknown as SolarPanel,
   /** The displayed project; written by `loadProject` (projectView.ts). Unset until the first load. */

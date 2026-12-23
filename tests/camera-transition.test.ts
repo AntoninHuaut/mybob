@@ -371,11 +371,8 @@ test('HouseViewer animates overview, plan and walk switches without flashing the
   viewer.onPreparationCue = (mode) => cues.push(mode);
   t.mock.timers.enable({ apis: ['setTimeout'] });
   loop();
-  t.mock.timers.tick(249);
-  assert.deepEqual(cues, []);
-  t.mock.timers.tick(1);
-  assert.deepEqual(cues, ['plan']);
-  t.mock.timers.tick(550);
+  assert.deepEqual(cues, ['plan'], 'queue the delayed CSS cue before shader work starts');
+  t.mock.timers.tick(800);
   assert.deepEqual(cues, ['plan']);
   t.mock.timers.reset();
   await viewer.whenReady();

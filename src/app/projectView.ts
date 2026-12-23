@@ -1,5 +1,6 @@
 import type { HouseProject } from '../model/types';
 import type { ViewMode } from '../scene/viewer';
+import { projectFinishes } from '../scene/finishMaps';
 import { setHidden } from '../ui/domWrites';
 import { shortLevelName } from '../ui/format';
 import { icon } from '../ui/icons';
@@ -15,6 +16,7 @@ import {
 } from '../ui/roomPanels';
 import { el, toast } from './dom';
 import { app } from './state';
+import { openWithFeedback } from './projectOpening';
 import { mountFurniture, unmountFurniture } from './furnitureController';
 import {
   bundledFurnishing,
@@ -59,7 +61,7 @@ export function loadProject(
     p.levels.map((level) => level.id),
     bundledFurnishing(p),
   );
-  const finishes = app.prepareFinishes?.(p);
+  const finishes = app.prepareFinishes?.(projectFinishes(p));
   viewer.load(p, levelId);
   // Without a view preparation (software rendering), the floors arrive after the first frame.
   void finishes?.then(() => viewer.requestRender());
@@ -121,10 +123,14 @@ export function loadProject(
 
 /** Changes the displayed level of the current project, keeping the view. */
 export function loadLevel(levelId: string) {
-  loadProject(app.current.id, levelId, undefined, {
-    mode: app.viewer.mode,
-    exterior: app.viewer.exteriorView,
-  });
+  return openWithFeedback(
+    () =>
+      loadProject(app.current.id, levelId, undefined, {
+        mode: app.viewer.mode,
+        exterior: app.viewer.exteriorView,
+      }),
+    'Changement de niveau…',
+  );
 }
 
 /** A stair taken in the visit changed the displayed level inside the same scene. */
@@ -176,7 +182,7 @@ function renderLevelChrome() {
       }
       item.addEventListener('click', () => {
         setLevelMenu(false);
-        if (candidate.id !== level.id) loadLevel(candidate.id);
+        if (candidate.id !== level.id) void loadLevel(candidate.id);
       });
       menu.append(item);
     }

@@ -5,6 +5,8 @@ import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import type { Scene } from '@babylonjs/core/scene';
 import type { HouseProject, RoomFloorFinish } from '../model/types';
+import type { FurnitureItem } from '../furniture/model';
+import { CATEGORY_MODELS } from '../furniture/categories/models';
 import { DEFAULT_PLASTER_COLOR } from '../model/paint';
 import {
   FINISH_DETAIL_SIZE,
@@ -23,6 +25,16 @@ import {
   type SurfaceMapData,
 } from './surfaceTextures';
 import { MINERAL_DETAIL_TILE, type TileFinish } from './tileMaps';
+
+/** Only the active variant on the displayed level contributes furniture materials. */
+export function furnitureFinishes(items: readonly FurnitureItem[]): PieceFinish[] {
+  const finishes = new Map<string, PieceFinish>();
+  for (const item of items) {
+    const finish = CATEGORY_MODELS[item.kind].floorFinish?.(item);
+    if (finish) finishes.set(finishKey(finish), finish);
+  }
+  return [...finishes.values()];
+}
 
 /**
  * Relief and roughness maps, tiled in metres. The UVs of the walls are rewritten

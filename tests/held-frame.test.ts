@@ -11,7 +11,13 @@ function setup() {
   const held = new HeldFrame(canvas, () => now);
   const copies = () => window.document.querySelectorAll('.held-frame').length;
   const next = () => window.document.querySelector('#scene')!.nextElementSibling!.className;
-  return { held, copies, next, wait: (ms: number) => (now += ms) };
+  return {
+    held,
+    copies,
+    next,
+    picture: () => canvas.nextElementSibling,
+    wait: (ms: number) => (now += ms),
+  };
 }
 
 test('the copy covers the canvas until two complete images in a row', () => {
@@ -31,6 +37,22 @@ test('the copy covers the canvas until two complete images in a row', () => {
   assert.equal(done, 1);
 });
 
+test('a project change during view preparation keeps the last complete picture', () => {
+  const { held, copies, picture } = setup();
+  const release = held.hold(() => {});
+  const original = picture();
+  held.drawn(true);
+  let done = false;
+  held.hold(() => (done = true));
+  assert.ok(picture() === original);
+  release();
+  held.drawn(true);
+  assert.equal(copies(), 1);
+  assert.equal(done, false);
+  held.drawn(true);
+  assert.equal(done, true);
+});
+
 test('a refused edit drops it at once, and a later hold is left alone', () => {
   const { held, copies } = setup();
   const done: string[] = [];
@@ -40,7 +62,7 @@ test('a refused edit drops it at once, and a later hold is left alone', () => {
   held.hold(() => done.push('second'));
   release();
   assert.deepEqual([held.active, copies()], [true, 1]);
-  // Holding again replaces the earlier copy.
+  // The new hold takes over the picture and finishes the previous callback.
   held.hold(() => done.push('third'));
   assert.deepEqual([copies(), done], [1, ['first', 'second']]);
 });
