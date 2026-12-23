@@ -53,8 +53,8 @@ in every view at 1194 × 702 px (100 %, then the ceiling), CPU median 3 to 7 ms,
 95 MiB, no GPU timer. Touch tablets now climb to 200 % too; the scale this iPad holds there is
 not measured yet. On 2026-12-23 the owner reported a steady
 60 fps and a soft image on an iPad in « Haute ». Likely cause, from the code and not confirmed on
-the device: a trackpad keyboard hid the touch screen, which kept the ceiling at 100 %
-(`fingerScreen`).
+the device: a trackpad keyboard makes the main pointer fine, which kept the ceiling at 100 %;
+`upscaleCap` now reads the touch points instead.
 
 ## Plan editing responsiveness
 
