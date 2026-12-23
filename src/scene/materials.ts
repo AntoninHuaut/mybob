@@ -115,11 +115,12 @@ export function createMaterials(scene: Scene, finishes: HouseProject['finishes']
   // Sandblasted glass: light passes, shapes do not.
   const frosted = new PBRMaterial('frosted-glass', scene);
   frosted.albedoColor = linearHex('#e9eeeb');
-  frosted.alpha = 0.82;
+  frosted.alpha = 0.96;
   frosted.roughness = 0.9;
   frosted.metallic = 0;
   frosted.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
-  frosted.backFaceCulling = false;
+  // Opaque enough to write normals for SSAO: its far face would turn them outward, and the pane black.
+  frosted.backFaceCulling = true;
   const glass = createClearGlass(scene);
   const metal = new PBRMaterial('brushed-steel', scene);
   metal.albedoColor = linearHex('#838b8a');
