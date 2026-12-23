@@ -283,7 +283,7 @@
   min-width: 36px;
   min-height: 36px;
   justify-content: center;
-  padding: 6px 10px;
+  padding: 6px 9px;
   border-radius: var(--radius-sm);
   color: var(--ink);
   font-size: 13px;
@@ -715,6 +715,8 @@ polyline.site-selection {
   min-width: 36px;
   padding: 6px 4px;
 }
+/* Two icons everyone knows: their words would push the tools' own out at 1440 px. */
+.plan-edit-bar > :is(#undo-plan, #redo-plan, #undo-site, #redo-site) > .plan-edit-label,
 .plan-edit-bar.compact > button > .plan-edit-label {
   display: none;
 }
