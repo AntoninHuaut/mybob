@@ -32,6 +32,7 @@ export class MouseLook {
   ) {
     canvas.addEventListener('pointermove', this.move);
     canvas.addEventListener('pointerleave', this.leave);
+    canvas.addEventListener('blur', this.stop);
   }
 
   get active() {
@@ -40,13 +41,15 @@ export class MouseLook {
   start() {
     this.on = true;
   }
-  stop() {
+  /** Also when a panel takes the keyboard: the visitor is no longer looking around. */
+  stop = () => {
     this.on = false;
     this.leave();
-  }
+  };
   dispose() {
     this.canvas.removeEventListener('pointermove', this.move);
     this.canvas.removeEventListener('pointerleave', this.leave);
+    this.canvas.removeEventListener('blur', this.stop);
   }
 
   /** One frame against an edge; true while the look turns by itself. */

@@ -395,7 +395,7 @@ export class HouseViewer {
       setModeState: (mode, exteriorView) => {
         this.currentMode = mode;
         this.currentExteriorView = exteriorView;
-        if (mode !== 'walk') this.stopMouseLook();
+        if (mode !== 'walk') this.mouseLook?.stop();
       },
       getExteriorView: () => this.exteriorView,
       getPlanColors: () => this.currentPlanColors,
@@ -500,7 +500,6 @@ export class HouseViewer {
     document.addEventListener('pointerlockchange', this.clearKeys);
     document.addEventListener('pointerlockerror', this.pointerLockError);
     canvas.addEventListener('blur', this.clearKeys);
-    canvas.addEventListener('blur', this.stopMouseLook);
     canvas.addEventListener('wheel', this.planWheel, { passive: false });
     canvas.addEventListener('pointerdown', this.orbitPointerDown, true);
     for (const type of WAKE_EVENTS)
@@ -903,8 +902,6 @@ export class HouseViewer {
   get mouseCaptured(): boolean {
     return document.pointerLockElement === this.canvas || this.mouseLook?.active === true;
   }
-
-  private stopMouseLook = () => this.mouseLook?.stop();
 
   captureMouse() {
     this.dismissModeDissolve(false);
@@ -1313,7 +1310,7 @@ export class HouseViewer {
   setPaused(paused: boolean) {
     this.paused = paused;
     this.clearKeys();
-    if (paused) this.stopMouseLook();
+    if (paused) this.mouseLook?.stop();
   }
 
   /** The display settings the viewer keeps across `load()` and a stair; the app sets them on a user change. */
@@ -1350,7 +1347,7 @@ export class HouseViewer {
   /** The visit is driven by a finger or, again, by the mouse. */
   setTouchWalk(active: boolean) {
     this.touchWalk = active;
-    if (active) this.stopMouseLook();
+    if (active) this.mouseLook?.stop();
     if (!this.walk) return;
     applyLookSensitivity(this.walk, this.lookSensitivity, active);
     this.syncWalkFov();
@@ -1892,7 +1889,7 @@ export class HouseViewer {
     this.clearKeys();
     this.cancelCaptureRetry();
     if (document.pointerLockElement === this.canvas) document.exitPointerLock();
-    this.stopMouseLook();
+    this.mouseLook?.stop();
     const scene = this.scene;
     const viewer = this;
     const opened = await this.headset.open({
@@ -2191,9 +2188,9 @@ export class HouseViewer {
       event.preventDefault();
     // No capture to leave with Escape, which also closes the iPad's full screen: Space does it.
     if (this.mode === 'walk' && !event.repeat && !canCaptureMouse(this.canvas)) {
-      if (event.code === 'Escape') this.stopMouseLook();
+      if (event.code === 'Escape') this.mouseLook?.stop();
       else if (event.code === 'Space')
-        if (this.mouseCaptured) this.stopMouseLook();
+        if (this.mouseCaptured) this.mouseLook?.stop();
         else this.captureMouse();
     }
     if (this.mode === 'walk' && event.code === 'KeyE' && !event.repeat) this.useAhead(true);
@@ -2286,7 +2283,6 @@ export class HouseViewer {
     document.removeEventListener('pointerlockchange', this.clearKeys);
     document.removeEventListener('pointerlockerror', this.pointerLockError);
     this.canvas.removeEventListener('blur', this.clearKeys);
-    this.canvas.removeEventListener('blur', this.stopMouseLook);
     this.mouseLook.dispose();
     this.resizeObserver.disconnect();
     this.transitions?.releaseHeldFrame(0);
