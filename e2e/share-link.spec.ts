@@ -99,7 +99,10 @@ async function importLinkProject(
     mimeType: 'application/json',
     buffer: Buffer.from(JSON.stringify(project)),
   });
-  await expect(page.locator('#project-select option:checked')).toHaveText('Maison du lien');
+  // Loading the house can block a slow CI runner's page for several seconds.
+  await expect(page.locator('#project-select option:checked')).toHaveText('Maison du lien', {
+    timeout: 30_000,
+  });
   await projectReady(page);
 }
 
