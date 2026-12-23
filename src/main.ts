@@ -298,7 +298,7 @@ async function start() {
         viewer.setSolar(settings ? solarPosition(settings, instant) : undefined);
         syncDarkSky();
         activeButton('#tool-solar', Boolean(settings));
-        el('.orientation span').textContent = settings ? 'NORD' : 'HAUT DU PLAN';
+        el('.orientation span').textContent = settings ? 'Nord' : 'Haut du plan';
         // The link carries the sun: the address follows it, as it does any other change.
         if (app.current) scheduleLinkHashUpdate();
         el('.orientation').title = settings
@@ -307,7 +307,7 @@ async function start() {
       },
       onDialogState: pauseForDialog,
     });
-    app.solarPanel.mountTimeline(el('#viewport'));
+    app.solarPanel.mountTimeline(el('#scene-corner'));
     wireViewer(viewer);
     viewer.setPlanColors(readPlanColorsPreference());
     setShowFps(readShowFpsPreference(), false);

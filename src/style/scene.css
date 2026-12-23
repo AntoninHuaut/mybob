@@ -133,7 +133,7 @@
 }
 /* The rail of the collapsed panel reaches the bottom corner of a short window. */
 @media (min-width: 761px) and (max-height: 600px) {
-  .workspace.sidebar-collapsed :is(.orientation, .plan-scale-bar) {
+  .workspace.sidebar-collapsed .scene-corner {
     transform: translate3d(56px, 0, 0);
   }
 }
@@ -185,7 +185,7 @@
   font-weight: 600;
 }
 /* Laid straight on the sky, without a panel behind them. */
-.viewport.dark-sky :is(#view-title, #view-subtitle, .orientation) {
+.viewport.dark-sky :is(#view-title, #view-subtitle) {
   color: #e8ece6 !important;
 }
 .stair-navigation {
@@ -815,6 +815,43 @@ polyline.site-selection {
   background: var(--surface-floating);
   box-shadow: var(--shadow-sm);
   backdrop-filter: blur(10px);
+}
+/* Compass, sun bar and plan scale share one row, level with the bottom of the sidebar. */
+.scene-corner {
+  position: absolute;
+  left: 14px;
+  bottom: 62px;
+  z-index: 5;
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  pointer-events: none;
+}
+/* The walking stick holds the corner. */
+.viewport.walking.touch-walk .scene-corner {
+  bottom: 172px;
+}
+@media (max-width: 760px) {
+  .scene-corner {
+    left: 12px;
+    bottom: 130px;
+  }
+}
+@media (max-width: 760px) and (max-height: 600px) {
+  .scene-corner {
+    bottom: 70px;
+  }
+}
+/* The piece's actions stand above the sun bar where their centred row would meet it. */
+@media ((min-width: 761px) and (max-width: 2000px)) or (max-height: 600px) {
+  .viewport:not(.walking.touch-walk):has(.solar-timeline:not([hidden])) {
+    .furniture-context-toolbar {
+      bottom: 110px !important;
+    }
+    &:has([data-solar-timeline-more][aria-expanded='true']) .furniture-context-toolbar {
+      bottom: 172px !important;
+    }
+  }
 }
 /* The compass: its dressing lives as utilities in appTemplate.ts; only its display is
    toggled here, from the JS state of the visit. */

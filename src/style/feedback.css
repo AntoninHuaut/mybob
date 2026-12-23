@@ -200,10 +200,6 @@ dialog p {
   .plan-edit-stack {
     top: 122px;
   }
-  .viewport:has(.solar-timeline:not([hidden])) .orientation,
-  .viewport:has(.solar-timeline:not([hidden])) #plan-scale-bar {
-    display: none;
-  }
 }
 @media (max-width: 760px) and (max-height: 600px) {
   .plan-edit-stack {
