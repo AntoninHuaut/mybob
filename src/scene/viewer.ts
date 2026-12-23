@@ -1786,7 +1786,13 @@ export class HouseViewer {
     this.updateShadowPolicy();
     this.house.ceiling.setEnabled(interior);
     this.house.fixtures.forEach((f) => f.setEnabled(interior));
-    applyFixtureLights(this.scene, this.house.pointLights, this.mode, this.lightOn);
+    applyFixtureLights(
+      this.scene,
+      this.house.pointLights,
+      this.mode,
+      this.lightOn,
+      this.solarPosition?.altitudeDeg,
+    );
     this.lighting.apply(
       this.mode,
       this.level,

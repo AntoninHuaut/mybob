@@ -9,7 +9,11 @@ import type { Level } from '../model/types';
 import { bounds } from '../model/geometry';
 import { FIXTURE_LIGHT_INTENSITY, FIXTURE_LIGHT_RANGE } from './buildHouse';
 import { refreshFixtureLights, syncFixturePads } from './fixtureLights';
-import { INTERIOR_FIXTURE_INTENSITY, INTERIOR_FIXTURE_RANGE } from './interiorAmbience';
+import {
+  INTERIOR_FIXTURE_INTENSITY,
+  INTERIOR_FIXTURE_RANGE,
+  NIGHT_FIXTURE_INTENSITY,
+} from './interiorAmbience';
 import { twilight, type SolarPosition } from './solar';
 import { SHADOW_TIER } from './adaptiveResolution';
 import { activeRenderProfile } from './architecturalMode';
@@ -156,14 +160,17 @@ export function applyFixtureLights(
   lights: PointLight[],
   mode: LightingMode,
   enabled: boolean,
+  altitudeDeg?: number,
 ) {
   const interior = mode === 'walk';
+  const night = altitudeDeg === undefined ? 0 : 1 - twilight(altitudeDeg);
+  const visit =
+    INTERIOR_FIXTURE_INTENSITY + (NIGHT_FIXTURE_INTENSITY - INTERIOR_FIXTURE_INTENSITY) * night;
   let rangesChanged = false;
   for (const light of lights) {
     light.setEnabled(enabled);
     // Written on every call: a per-fixture intensity from project data would be lost here.
-    light.intensity =
-      mode === 'plan' ? 0 : interior ? INTERIOR_FIXTURE_INTENSITY : FIXTURE_LIGHT_INTENSITY;
+    light.intensity = mode === 'plan' ? 0 : interior ? visit : FIXTURE_LIGHT_INTENSITY;
     const range = interior ? INTERIOR_FIXTURE_RANGE : FIXTURE_LIGHT_RANGE;
     rangesChanged ||= light.range !== range;
     light.range = range;

@@ -55,6 +55,8 @@ export const INTERIOR_ENVIRONMENT_INTENSITY = 0.84;
 
 /** The ceiling blocks the sun in visit, so the fixtures have to carry the room. */
 export const INTERIOR_FIXTURE_INTENSITY = 0.58;
+/** Same fixtures once the solar preview is dark: the eye adapts, and the lamps light the room alone. */
+export const NIGHT_FIXTURE_INTENSITY = 2.4;
 export const INTERIOR_FIXTURE_RANGE = 8.5;
 
 /** Share of the orbit bloom added over the image. */

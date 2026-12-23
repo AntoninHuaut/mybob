@@ -12,7 +12,7 @@ import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import type { Level } from '../src/model/types';
 import { buildHouse, FIXTURE_LIGHT_INTENSITY } from '../src/scene/buildHouse';
 import type { Materials } from '../src/scene/materials';
-import { INTERIOR_FIXTURE_INTENSITY } from '../src/scene/interiorAmbience';
+import { INTERIOR_FIXTURE_INTENSITY, NIGHT_FIXTURE_INTENSITY } from '../src/scene/interiorAmbience';
 import {
   applyFixtureLights,
   applyShadowTier,
@@ -155,6 +155,10 @@ test('ceiling fixtures are dark in the plan, off when switched off, brighter in 
   assert.equal(point.intensity, FIXTURE_LIGHT_INTENSITY);
   applyFixtureLights(scene, [point], 'walk', true);
   assert.equal(point.intensity, INTERIOR_FIXTURE_INTENSITY);
+  applyFixtureLights(scene, [point], 'walk', true, 30);
+  assert.equal(point.intensity, INTERIOR_FIXTURE_INTENSITY, 'daylight leaves the fixtures alone');
+  applyFixtureLights(scene, [point], 'walk', true, -12);
+  assert.equal(point.intensity, NIGHT_FIXTURE_INTENSITY, 'at night they light the room');
   applyFixtureLights(scene, [point], 'walk', false);
   assert.equal(point.isEnabled(), false);
   done();
