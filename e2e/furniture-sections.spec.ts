@@ -76,7 +76,7 @@ test('collapsible furniture sections work end-to-end on studio-demo', async ({ p
   }
   const diningId = await diningSection.getAttribute('data-section-id');
   await expect(addDialog.locator('select[name="sectionId"]')).toHaveValue(diningId!);
-  await addDialog.locator('select[name="kind"]').selectOption('sofa');
+  await addDialog.locator('[name=kind][value=sofa]').check();
   const outline = addDialog.locator('[data-footprint] svg');
   await expect(outline).toBeVisible();
   await addDialog.locator('[name=sofaShape]').selectOption('corner');
@@ -90,7 +90,7 @@ test('collapsible furniture sections work end-to-end on studio-demo', async ({ p
   await widthInput.fill('');
   await expect(widthInput).toBeFocused();
   expect(await outline.innerHTML()).toBe(right);
-  await addDialog.locator('select[name="kind"]').selectOption('ottoman');
+  await addDialog.locator('[name=kind][value=ottoman]').check();
   const material = addDialog.locator('[name=surface]');
   const sample = addDialog.locator('[data-sample=surface]');
   const colors = new Set<string>();
@@ -107,7 +107,7 @@ test('collapsible furniture sections work end-to-end on studio-demo', async ({ p
   }
   expect(colors.size).toBe(4);
   await addDialog.locator('input[name="name"]').fill('Pouf section');
-  await addDialog.locator('button[type="submit"]').click();
+  await addDialog.getByRole('button', { name: 'Ajouter dans la maison' }).click();
   await expect(addDialog).toBeHidden();
   await expect(diningSection.locator('.furniture-section-count')).toHaveText('1');
 
