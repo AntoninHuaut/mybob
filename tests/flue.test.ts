@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { unpackPlan } from './planLinks';
 import test from 'node:test';
 import {
   placeFlue,
@@ -7,7 +8,7 @@ import {
   flueRoofMinHeight,
   flueRoofSpan,
 } from '../src/model/flue';
-import { packShareDocument, unpackShareDocument } from '../src/model/linkPacker';
+import { packShareDocument } from '../src/model/linkPacker';
 import { addWallChain, emptyHouse } from '../src/model/wallDraft';
 import { buildRoof } from '../src/model/roofGenerate';
 import { validateProject } from '../src/model/validate';
@@ -39,7 +40,7 @@ test('a flue opens only the floors above its start and removal closes them', () 
   assert.equal(flueFloorVoids(placed, ground).length, 0);
   assert.equal(flueFloorVoids(placed, upper).length, 1);
   assert.equal(flueFloorVoids(removeFlue(placed, 'flue'), upper).length, 0);
-  const unpacked = validateProject(unpackShareDocument(packShareDocument(placed)));
+  const unpacked = validateProject(unpackPlan(packShareDocument(placed)));
   assert.deepEqual(unpacked.flues, [{ ...placed.flues![0], id: 'conduit-0', levelId: 'niveau-0' }]);
   assert.deepEqual(validateProject(placed).flues, placed.flues);
   const flue = placed.flues![0];
@@ -135,7 +136,7 @@ test('optional flue stackColor validates, round-trips in share links, and tints 
     flues: [{ ...placed.flues![0], stackColor: '#363c42' }],
   };
   assert.doesNotThrow(() => validateProject(colored));
-  const unpacked = unpackShareDocument(packShareDocument(colored));
+  const unpacked = unpackPlan(packShareDocument(colored));
   assert.equal(unpacked.flues?.[0].stackColor, '#363c42');
 
   const engine = new NullEngine();

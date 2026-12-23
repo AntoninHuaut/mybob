@@ -5,9 +5,11 @@
  * whatever the build cannot read back (stricter validator, older version, truncated JSON)
  * is quarantined in a separate key that no write touches any more.
  */
+import { houseId } from './model/subprojects';
 import type { HouseProject } from './model/types';
 
 export const QUARANTINE_SUFFIX = ':quarantine';
+/** Counted in houses: a house's sub-projects are stored as one entry each. */
 export const MAX_IMPORTED_PROJECTS = 50;
 
 export interface RestoredProjects {
@@ -68,13 +70,15 @@ export function restoreProjects(
     }
     if (Array.isArray(saved)) {
       saved.forEach((entry) => {
-        if (projects.length < MAX_IMPORTED_PROJECTS) {
-          try {
-            projects.push(validate(entry));
+        try {
+          const project = validate(entry);
+          const houses = new Set(projects.map(houseId)).add(houseId(project));
+          if (houses.size <= MAX_IMPORTED_PROJECTS) {
+            projects.push(project);
             return;
-          } catch {
-            /* quarantined below */
           }
+        } catch {
+          /* quarantined below */
         }
         rejected.push(JSON.stringify(entry));
       });

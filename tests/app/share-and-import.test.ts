@@ -36,7 +36,7 @@ test('a link pasted into an open tab opens, and the project on screen is left al
 
   // A broken link after it leaves the received project and its address.
   const address = location.hash;
-  paste('#p3:AAAA');
+  paste('#p4:AAAA');
   await until(() => /tronqué/.test(toastText()), 'the refusal says why');
   assert.equal(house.app.current.id, 'theirs');
   assert.equal(location.hash, address);
@@ -62,7 +62,7 @@ test('a broken file is refused as such, without blaming the storage', async () =
 
 test('renaming a project refreshes the address', async () => {
   await house.install(document_('renamed'));
-  await until(() => location.hash.startsWith('#p3:'), 'the first address is written');
+  await until(() => location.hash.startsWith('#p4:'), 'the first address is written');
   await new Promise((resolve) => setTimeout(resolve, 600));
   const address = location.hash;
   const renaming = house.library.renameProject();

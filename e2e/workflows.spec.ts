@@ -57,14 +57,7 @@ test('enlarging a sofa against a wall keeps the blocked edge and stays undoable'
     site: undefined,
     flues: undefined,
     levels: [level],
-    furnishing: {
-      version: 1,
-      variants: {
-        version: 1,
-        activeId: 'initial',
-        variants: [{ id: 'initial', name: 'Aménagement initial', levels: { [level.id]: [sofa] } }],
-      },
-    },
+    furnishing: { version: 3, levels: { [level.id]: [sofa] } },
   };
   const menu = page.locator('#toggle-sidebar');
   if ((await menu.getAttribute('aria-expanded')) !== 'true') await menu.click();
@@ -152,7 +145,8 @@ test('export an inactive project after a failed arrangement save', async ({ page
   await page.evaluate((id) => {
     const write = Storage.prototype.setItem;
     Storage.prototype.setItem = function (key, value) {
-      if (key === 'maison-atelier:variants:v2:' + id) throw new DOMException('QuotaExceededError');
+      if (key === 'maison-atelier:furnishing:v3:' + id)
+        throw new DOMException('QuotaExceededError');
       write.call(this, key, value);
     };
   }, id);
@@ -173,7 +167,7 @@ test('export an inactive project after a failed arrangement save', async ({ page
     .press('Enter');
   const snapshot = JSON.parse(await readFile(await (await download).path(), 'utf8'));
   expect(snapshot.id).toBe(id);
-  expect(JSON.stringify(snapshot.furnishing.variants)).toContain('Canapé E2E');
+  expect(JSON.stringify(snapshot.furnishing)).toContain('Canapé E2E');
   await expect(select).toHaveValue(other);
   await expect(warning).toBeVisible();
 });
@@ -230,82 +224,69 @@ test('add, cancelled draft and reload keep the saved values', async ({ page }) =
   await expect(dialog.getByLabel(/Largeur/).first()).toHaveValue('210');
 });
 
-async function emptyVariant(page: Page) {
+/** A sofa in the first sub-project, then a copy without it. */
+async function twoSubprojects(page: Page) {
   await furnishings(page);
   const base = await page.locator('[data-furniture-edit-id]').count();
   await addSofa(page);
-  const variants = page.getByRole('region', { name: 'Variantes d’aménagement', exact: true });
-  await variants.getByRole('button', { name: 'Dupliquer', exact: true }).click();
-  await variants.getByLabel('Nom de la copie').fill('Option E2E');
-  await variants.getByRole('button', { name: 'Créer la copie' }).click();
+  await clickHeaderMenuAction(page, '#duplicate-subproject');
+  // The example is read-only: a local copy comes first.
+  await page.getByRole('button', { name: 'Dupliquer pour modifier', exact: true }).click();
+  await page.getByLabel('Nom du sous-projet', { exact: true }).fill('Option E2E');
+  await page.getByRole('dialog').getByRole('button', { name: 'Dupliquer', exact: true }).click();
+  const select = page.getByLabel('Choisir un sous-projet', { exact: true });
+  await expect(select.locator('option:checked')).toHaveText('Option E2E');
+  await furnishings(page);
   await page.getByRole('button', { name: 'Modifier Canapé E2E', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Modifier Canapé E2E', exact: true });
   await dialog.getByRole('button', { name: 'Retirer le meuble' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Enregistrer', exact: true }).click();
   await furnishings(page);
   await expect(page.locator('[data-furniture-edit-id]')).toHaveCount(base);
-  return base;
+  return { base, select };
 }
 
-test('independent variants, undo/redo and confirming an unchanged name', async ({ page }) => {
+test('independent sub-projects keep their own undo, survive a reload and can be removed', async ({
+  page,
+}) => {
   test.slow();
-  const base = await emptyVariant(page);
-  await page.getByRole('button', { name: 'Annuler la dernière modification', exact: true }).click();
-  await expect(page.locator('[data-furniture-edit-id]')).toHaveCount(base + 1);
-  const select = page.getByLabel('Variante d’aménagement', { exact: true });
-  await select.selectOption({ label: 'Aménagement initial' });
-  await expect(page.locator('[data-furniture-edit-id]')).toHaveCount(base + 1);
+  const { base, select } = await twoSubprojects(page);
+  const pieces = page.locator('[data-furniture-edit-id]');
+  await select.selectOption({ label: 'Projet initial' });
+  await expect(pieces).toHaveCount(base + 1);
   await select.selectOption({ label: 'Option E2E' });
+  await expect(pieces).toHaveCount(base);
+  await page.getByRole('button', { name: 'Annuler la dernière modification', exact: true }).click();
+  await expect(pieces).toHaveCount(base + 1);
   await page.getByRole('button', { name: 'Rétablir la modification', exact: true }).click();
-  await expect(page.locator('[data-furniture-edit-id]')).toHaveCount(base);
-  const variants = page.getByRole('region', { name: 'Variantes d’aménagement', exact: true });
-  await variants.getByRole('button', { name: 'Renommer' }).click();
-  await variants.getByRole('button', { name: 'Enregistrer', exact: true }).click();
-  await expect(variants.getByLabel('Nom de la variante')).toHaveCount(0);
+  await expect(pieces).toHaveCount(base);
   await page.reload();
   await startupDone(page);
   await furnishings(page);
   await expect(select.locator('option:checked')).toHaveText('Option E2E');
-  await expect(page.locator('[data-furniture-edit-id]')).toHaveCount(base);
-  await variants.getByRole('button', { name: 'Supprimer', exact: true }).click();
-  await variants.getByRole('button', { name: 'Annuler', exact: true }).click();
-  await expect(select.locator('option')).toHaveCount(2);
-  await variants.getByRole('button', { name: 'Supprimer', exact: true }).click();
-  await variants.getByRole('button', { name: 'Confirmer la suppression' }).click();
-  await expect(select.locator('option:checked')).toHaveText('Aménagement initial');
-  await expect(page.locator('[data-furniture-edit-id]')).toHaveCount(base + 1);
-  await expect(variants.getByRole('button', { name: 'Supprimer', exact: true })).toBeDisabled();
-  await page.reload();
-  await startupDone(page);
-  await furnishings(page);
-  await expect(select.locator('option')).toHaveCount(1);
+  await expect(pieces).toHaveCount(base);
+  await clickHeaderMenuAction(page, '#remove-subproject');
+  await page.getByRole('button', { name: 'Supprimer le sous-projet', exact: true }).click();
+  await expect(select).toBeHidden();
+  await expect(pieces).toHaveCount(base + 1);
 });
 
-test('JSON export then import into a blank browser restore every variant', async ({
+test('JSON export then import into a blank browser restore every sub-project', async ({
   page,
   browser,
 }, testInfo) => {
   // This journey loads two separate WebGL sessions; software rendering on CI is slower.
   test.slow();
-  const base = await emptyVariant(page);
-  const demo = JSON.parse(await readFile('public/projects/studio-demo.json', 'utf8'));
-  const baseTotal = Object.values(
-    demo.furnishing?.variants?.variants.find(
-      (v: { id: string }) => v.id === demo.furnishing.variants.activeId,
-    )?.levels ?? {},
-  ).flat().length;
+  const { base } = await twoSubprojects(page);
   const downloadEvent = page.waitForEvent('download');
   await clickHeaderMenuAction(page, '#export-project');
-  const download = await downloadEvent;
   const file = testInfo.outputPath('demo-export.json');
-  await download.saveAs(file);
+  await (await downloadEvent).saveAs(file);
   const exported = JSON.parse(await readFile(file, 'utf8'));
-  const variants = exported.furnishing.variants.variants;
-  expect(variants).toHaveLength(2);
-  const count = (name: string) =>
-    Object.values(variants.find((v: { name: string }) => v.name === name).levels).flat().length;
-  expect(count('Aménagement initial')).toBe(baseTotal + 1);
-  expect(count('Option E2E')).toBe(baseTotal);
+  expect(exported.subprojects.map((entry: { name: string }) => entry.name)).toEqual([
+    'Projet initial',
+    'Option E2E',
+  ]);
   await page.close();
 
   // A second isolated context proves import restores the file, rather than old localStorage.
@@ -315,27 +296,21 @@ test('JSON export then import into a blank browser restore every variant', async
     await imported.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, (route) => route.abort());
     await imported.goto('/');
     await startupDone(imported);
-    await furnishings(imported);
-    await imported.getByRole('tab', { name: 'Maison', exact: true }).click();
     await importProject(imported, file);
-    await imported.getByRole('button', { name: /Remplacer/, exact: false }).click();
-    await furnishings(imported);
-    const select = imported.getByLabel('Variante d’aménagement', { exact: true });
+    const select = imported.getByLabel('Choisir un sous-projet', { exact: true });
     await expect(select.locator('option:checked')).toHaveText('Option E2E');
+    await furnishings(imported);
     await expect(imported.locator('[data-furniture-edit-id]')).toHaveCount(base);
-    await select.selectOption({ label: 'Aménagement initial' });
-    await expect(
-      imported.getByRole('button', { name: 'Modifier Canapé E2E', exact: true }),
-    ).toBeVisible();
+    await select.selectOption({ label: 'Projet initial' });
+    const sofa = imported.getByRole('button', { name: 'Modifier Canapé E2E', exact: true });
+    await expect(sofa).toBeVisible();
     await imported.reload();
     await startupDone(imported);
     // The tab's hash describes its own state: the reload must not take it
     // for a received link and reopen the divergence dialog (which would block the rest).
     await expect(imported.getByRole('dialog')).toHaveCount(0);
     await furnishings(imported);
-    await expect(
-      imported.getByRole('button', { name: 'Modifier Canapé E2E', exact: true }),
-    ).toBeVisible();
+    await expect(sofa).toBeVisible();
   } finally {
     await context.close();
   }

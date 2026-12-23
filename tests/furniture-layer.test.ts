@@ -1229,7 +1229,7 @@ test('furniture pieces avoid overlapping coplanar faces across the demo house an
     const raw = JSON.parse(
       await readFile(new URL('../public/projects/studio-demo.json', import.meta.url), 'utf8'),
     );
-    const variant = raw.furnishing.variants.variants[0];
+    const variant = raw.furnishing;
     const strictDemoIds = new Set(['demo-meuble-tv', 'demo-lit', 'demo-douche', 'demo-cuisine']);
     for (const list of Object.values(variant.levels) as unknown[][]) {
       for (const piece of validateFurnitureList(list)) {

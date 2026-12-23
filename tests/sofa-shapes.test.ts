@@ -4,12 +4,13 @@ import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import { Scene } from '@babylonjs/core/scene';
 import { FurnitureLayer } from '../src/furniture/layer';
 import { measurementsFromForm } from '../src/furniture/measurements';
-import { validateVariantBook } from '../src/furniture/variants';
-import { decodeShareLinkHash, encodeShareLinkHash } from '../src/model/shareLink';
+import { validateFurnishing } from '../src/furniture/layouts';
+import { encodeShareLinkHash } from '../src/model/shareLink';
 import { validateProject } from '../src/model/validate';
 import type { FurnitureItem, SofaConfiguration, SofaUpholstery } from '../src/furniture/model';
 import type { HouseProject } from '../src/model/types';
 import { paramsFor } from '../src/furniture/model';
+import { decodePlanLink } from './planLinks';
 import test from 'node:test';
 import {
   createFurniture,
@@ -279,20 +280,12 @@ test('sofa upholstery survives the share link, and a plain shape stays plain', a
     returnWidth: 1,
   };
   const items = [chaise(), chaise(plain)];
-  const book = validateVariantBook(
-    {
-      version: 2,
-      activeId: 'initial',
-      variants: [{ id: 'initial', name: 'Initial', levels: { [levelId]: items } }],
-    },
+  const furnishing = validateFurnishing(
+    { version: 3, levels: { [levelId]: items } },
     project.levels.map((level) => level.id),
   );
-  const decoded = await decodeShareLinkHash(
-    await encodeShareLinkHash({ ...project, furnishing: { version: 2, variants: book } }),
-  );
-  const unpacked = Object.values(
-    decoded.document.furnishing!.variants.variants[0].levels,
-  )[0] as FurnitureItem[];
+  const decoded = await decodePlanLink(await encodeShareLinkHash({ ...project, furnishing }));
+  const unpacked = Object.values(decoded.document.furnishing!.levels)[0] as FurnitureItem[];
   assert.deepEqual(paramsFor(unpacked[0], 'sofa'), upholsteredChaise);
   assert.deepEqual(paramsFor(unpacked[1], 'sofa'), plain);
 });

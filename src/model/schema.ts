@@ -376,6 +376,8 @@ export const HouseProjectSchema = v.object({
   schemaVersion: v.literal(1),
   id: text,
   name: text,
+  /** The house this plan is a sub-project of, whose name is `name`; files write it differently. */
+  subproject: v.optional(v.object({ house: text, name: text })),
   description: v.string(),
   units: v.literal('m'),
   site: v.optional(ProjectSiteSchema),

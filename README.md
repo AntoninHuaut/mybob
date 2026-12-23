@@ -46,13 +46,13 @@ a tap opens doors. A VR headset works too, with no artificial camera motion.
 
 **Furnish it.** Choose sofas, beds, tables, kitchens and wardrobes by their picture, give their
 dimensions and click where they go. Pieces
-cannot go through walls. Preview furniture proportions and finishes in the form. Organize pieces into collapsible sections and save several layouts
-as variants to compare them.
+cannot go through walls. Preview furniture proportions and finishes in the form. Organize pieces into collapsible sections and duplicate
+the plan as a sub-project of the same house to compare versions.
 
 **Check the light.** Soleil shows the approximate sunlight for a place, a date and a time.
 
-**Share it.** [Project links](docs/PROJECT-FORMAT.md#sharing-by-link) include all levels,
-variants and any solar location. Choose an image to share only the current view.
+**Share it.** [Project links](docs/PROJECT-FORMAT.md#sharing-by-link) include all sub-projects,
+levels and any solar location. Choose an image to share only the current view.
 
 **Keep it.** Export the project as JSON to back it up or move it to another computer.
 See [opening a project](docs/USAGE.md#getting-started-in-the-app) for import and loading feedback.

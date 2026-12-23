@@ -45,14 +45,19 @@ import {
   wallToolKey,
 } from './wallDrawing';
 import {
+  displayedSubprojects,
   downloadProject,
   duplicateProject,
+  duplicateSubproject,
   importProject,
+  lastShownProject,
   openProjectBackups,
   openRemoveProject,
+  openRemoveSubproject,
   renameProject,
+  renameSubproject,
 } from './projectLibrary';
-import { loadProject } from './projectView';
+import { loadProject, openSubproject } from './projectView';
 import { openWithFeedback } from './projectOpening';
 import { touchWalkActive } from './touchWalk';
 import { chooseQuality, dismissStartCard, updateNavigationPreferences } from './preferences';
@@ -142,7 +147,8 @@ function openImageExport() {
         header: el<HTMLInputElement>('#image-header').checked,
         projectName: app.current.name,
         levelName: viewer.level.name,
-        variantName: app.layoutSession.active(app.current.id).name,
+        subprojectName:
+          displayedSubprojects().length > 1 ? app.current.subproject?.name : undefined,
       });
       closeDialog();
       toast('Image PNG exportée.');
@@ -285,8 +291,20 @@ export function wireProjectControls() {
   });
   el<HTMLSelectElement>('#project-select').addEventListener('change', (event) => {
     const id = (event.target as HTMLSelectElement).value;
-    void openWithFeedback(() => loadProject(id));
+    void openWithFeedback(() => loadProject(lastShownProject(id)?.id ?? id));
   });
+  el<HTMLSelectElement>('#subproject-select').addEventListener('change', (event) => {
+    void openSubproject((event.target as HTMLSelectElement).value);
+  });
+  for (const [id, action] of [
+    ['#duplicate-subproject', () => void duplicateSubproject()],
+    ['#rename-subproject', () => void renameSubproject()],
+    ['#remove-subproject', openRemoveSubproject],
+  ] as const)
+    el(id).addEventListener('click', () => {
+      setHeaderMenu(false);
+      action();
+    });
   wirePopover({ menu: '#header-level-menu', button: '#header-level', set: setLevelMenu });
   wirePopover({ menu: '#header-more-menu', button: '#header-more', set: setHeaderMenu });
   el('#export-project').addEventListener('click', () => {

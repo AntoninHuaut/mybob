@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { decodePlanLink } from './planLinks';
 import test from 'node:test';
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import { Scene } from '@babylonjs/core/scene';
@@ -14,8 +15,8 @@ import {
   type BedParams,
   type FurnitureItem,
 } from '../src/furniture/model';
-import { validateVariantBook } from '../src/furniture/variants';
-import { decodeShareLinkHash, encodeShareLinkHash } from '../src/model/shareLink';
+import { validateFurnishing } from '../src/furniture/layouts';
+import { encodeShareLinkHash } from '../src/model/shareLink';
 import type { HouseProject } from '../src/model/types';
 import { validateProject } from '../src/model/validate';
 
@@ -111,22 +112,16 @@ test('a parametric bed survives the share link with and without bedding', async 
     }),
     createFurniture({ kind: 'bed', width: 1.6, depth: 2, height: 0.55 }),
   ];
-  const book = validateVariantBook(
-    {
-      version: 2,
-      activeId: 'initial',
-      variants: [{ id: 'initial', name: 'Initial', levels: { [levelId]: items } }],
-    },
+  const furnishing = validateFurnishing(
+    { version: 3, levels: { [levelId]: items } },
     project.levels.map((level) => level.id),
   );
   const hash = await encodeShareLinkHash({
     ...project,
-    furnishing: { version: 2, variants: book },
+    furnishing,
   });
-  const decoded = await decodeShareLinkHash(hash);
-  const unpacked = Object.values(
-    decoded.document.furnishing!.variants.variants[0].levels,
-  )[0] as FurnitureItem[];
+  const decoded = await decodePlanLink(hash);
+  const unpacked = Object.values(decoded.document.furnishing!.levels)[0] as FurnitureItem[];
   assert.deepEqual(paramsFor(unpacked[0], 'bed'), tediber);
   assert.deepEqual(paramsFor(unpacked[1], 'bed'), bare);
   assert.equal(paramsFor(unpacked[2], 'bed'), undefined);

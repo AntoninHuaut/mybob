@@ -2,9 +2,9 @@
 
 Interface labels are quoted in French, as the user sees them.
 
-## Variants and precise placement
+## Precise placement
 
-In Meubles, Dupliquer creates a variant independent of all levels; Renommer gives it a name. The selector compares up to ten layouts with the camera kept in place. Each variant/level keeps its Annuler/Rétablir (undo/redo) history during the session. JSON exports contain every variant.
+To compare arrangements, duplicate the [sub-project](USAGE.md#sub-projects): each keeps its own furniture, and an Annuler/Rétablir (undo/redo) history per level during the session.
 
 The Placement précis pane has a multiple selection distinct from the edited piece. Tick pieces, choose X (horizontal) or Z (vertical) and align their edges or centres on the first ticked one. Espacements égaux distributes at least three pieces/sets between the two extremes, which stay in place. Every member of a linked set must be ticked; a lock or a collision with the building refuses the whole operation. One operation is a single Annuler action. The same pane also offers a bulk Section selector (including "+ Nouvelle section…") to assign or create a section for all ticked pieces in one Annuler step, including locked pieces.
 
@@ -24,7 +24,7 @@ Linking is shown in an Ensemble block with the members' names. No piece is prese
 
 ## Furniture sections
 
-Each `(variant, level)` may define up to 30 ordered, named sections (`{ id, name }`, 1 to 60 characters, unique case-insensitively on the level). Sections organize the furniture list visually and do not affect 3D geometry, collisions, or `Ensemble` links (linked members may belong to the same section, different sections, or remain ungrouped). Locked pieces can still be assigned or moved between sections.
+Each level may define up to 30 ordered, named sections (`{ id, name }`, 1 to 60 characters, unique case-insensitively on the level). Sections organize the furniture list visually and do not affect 3D geometry, collisions, or `Ensemble` links (linked members may belong to the same section, different sections, or remain ungrouped). Locked pieces can still be assigned or moved between sections.
 
 Deleting a section ungroups its pieces (`sectionId` cleared) without deleting any furniture, and every section create, rename, reorder, delete, or assignment is undoable as one Annuler action. `Dupliquer`, `Ctrl+C`/`Ctrl+V`, `Chaises`, and `Ajouter une TV dessus` inherit the source piece's section when it exists on the target level. `Déplacer vers…` keeps the section on same-level moves; across levels it matches an existing section on the destination level by case-insensitive name, or leaves the piece ungrouped if none matches.
 
@@ -67,7 +67,7 @@ The shower form also describes its column, so a named product renders as itself.
 
 A **Prise ou interrupteur** is a wall plate of one to five posts, listed from left to right seen from the front: power socket, RJ45, TV socket, cable outlet, light switch or roller shutter control. Its width follows the number of posts, 71 mm apart, and can still be typed. The mechanisms are drawn on its front; Plan shows one symbol per post in front of the plate, larger than the plate is deep. It switches nothing in the visit.
 
-A level holds up to 400 pieces per variant.
+A level holds up to 400 pieces.
 
 Mounting height is relative to the finished floor. The Ajouter une TV dessus button of a TV unit places a television at its top height. Proposed dimensions are to be replaced with those of the real model.
 

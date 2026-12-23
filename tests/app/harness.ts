@@ -152,7 +152,7 @@ export async function bootApp() {
     share,
     /** Installs a document as an imported, editable project and shows it. */
     install: (document: unknown) =>
-      library.installProjectDocument(library.readProjectDocument(document), { confirmed: true }),
+      library.installHouse(library.readHouse(document), { confirmed: true }),
     stored: (id: string) =>
       (
         JSON.parse(localStorage.getItem('maison-atelier:projects:v1') ?? '[]') as HouseProject[]

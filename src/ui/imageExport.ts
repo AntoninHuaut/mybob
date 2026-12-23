@@ -11,7 +11,7 @@ export interface SceneImageOptions {
   dimensions: boolean;
   projectName: string;
   levelName: string;
-  variantName?: string;
+  subprojectName?: string;
   transparent?: boolean;
   header?: boolean;
   levelPhoto?: boolean;
@@ -29,9 +29,9 @@ export function exportImageSize(width: number, height: number) {
 }
 
 export function imageExportFilename(
-  options: Pick<SceneImageOptions, 'projectName' | 'levelName' | 'variantName'>,
+  options: Pick<SceneImageOptions, 'projectName' | 'levelName' | 'subprojectName'>,
 ) {
-  const name = [options.projectName, options.levelName, options.variantName]
+  const name = [options.projectName, options.levelName, options.subprojectName]
     .filter(Boolean)
     .join('-')
     .normalize('NFKD')
@@ -121,7 +121,7 @@ export async function exportSceneImage(
     context.font = '13px sans-serif';
     const mode = viewer.mode === 'plan' ? 'Plan' : viewer.mode === 'walk' ? 'Visite' : 'Vue 3D';
     context.fillText(
-      fit([options.levelName, options.variantName, mode].filter(Boolean).join(' · ')),
+      fit([options.levelName, options.subprojectName, mode].filter(Boolean).join(' · ')),
       18,
       48,
     );

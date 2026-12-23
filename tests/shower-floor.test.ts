@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { decodePlanLink } from './planLinks';
 import test from 'node:test';
 import {
   createFurniture,
@@ -10,8 +11,8 @@ import {
 } from '../src/furniture/model';
 import { measurementsFromForm } from '../src/furniture/measurements';
 import { showerForm } from '../src/furniture/categories/shower/form';
-import { validateVariantBook } from '../src/furniture/variants';
-import { decodeShareLinkHash, encodeShareLinkHash } from '../src/model/shareLink';
+import { validateFurnishing } from '../src/furniture/layouts';
+import { encodeShareLinkHash } from '../src/model/shareLink';
 import { validateProject } from '../src/model/validate';
 
 const mosaic = {
@@ -51,22 +52,16 @@ test('a tiled shower floor survives the share link', async () => {
     JSON.parse(readFileSync('public/projects/maison-atelier.json', 'utf8')),
   );
   const levelId = project.levels[0].id;
-  const book = validateVariantBook(
-    {
-      version: 2,
-      activeId: 'initial',
-      variants: [{ id: 'initial', name: 'Initial', levels: { [levelId]: [walkIn(mosaic)] } }],
-    },
+  const furnishing = validateFurnishing(
+    { version: 3, levels: { [levelId]: [walkIn(mosaic)] } },
     project.levels.map((level) => level.id),
   );
   const hash = await encodeShareLinkHash({
     ...project,
-    furnishing: { version: 2, variants: book },
+    furnishing,
   });
-  const decoded = await decodeShareLinkHash(hash);
-  const [packed] = Object.values(
-    decoded.document.furnishing!.variants.variants[0].levels,
-  )[0] as FurnitureItem[];
+  const decoded = await decodePlanLink(hash);
+  const [packed] = Object.values(decoded.document.furnishing!.levels)[0] as FurnitureItem[];
   assert.deepEqual(paramsFor(packed, 'shower')?.floorFinish, mosaic);
   assert.doesNotThrow(() => validateFurnitureList([packed]));
 });

@@ -9,7 +9,7 @@ import {
   visualSignature,
 } from '../src/furniture/model';
 import { upgradeVariantBookV1 } from '../src/furniture/upgradeV1';
-import { validateVariantBook } from '../src/furniture/variants';
+import { readFurnishing } from '../src/furniture/layouts';
 
 const base = {
   id: 'a',
@@ -28,7 +28,7 @@ const v1Book = (items: Record<string, unknown>[]) => ({
   variants: [{ id: 'v', name: 'V', levels: { ground: items } }],
 });
 const load = (items: Record<string, unknown>[]) =>
-  validateVariantBook(v1Book(items), ['ground']).variants[0].levels.ground;
+  readFurnishing({ version: 1, variants: v1Book(items) }, ['ground']).levels.ground;
 
 test('a v1 book upgrades every parametric category into params', () => {
   const [sofa, dressing, kitchen, shower, tv] = load([

@@ -53,6 +53,7 @@ export function askProjectName(
   confirmLabel: string,
   onDialogState: (open: boolean) => void,
   explanation?: string,
+  label = 'Nom du projet',
 ): Promise<string | undefined> {
   return modalDialog<string | undefined>({
     labelledBy: 'project-name-title',
@@ -68,6 +69,6 @@ export function askProjectName(
       const name = dialog.querySelector<HTMLInputElement>('input')!.value.trim();
       return dialog.returnValue === 'confirm' && name !== '' ? name : undefined;
     },
-    html: `<h2 id="project-name-title">${escapeHtml(title)}</h2>${explanation ? `<p>${escapeHtml(explanation)}</p>` : ''}<form method="dialog"><label class="${dialogFieldLabelClass}">Nom du projet <input name="name" class="input ${dialogControlClass}" type="text" maxlength="120" required value="${escapeHtml(current)}" autofocus></label><div class="${dialogActionsClass}"><button type="button" value="cancel" class="btn text-button" data-variant="outline" formnovalidate>Annuler</button><button type="submit" value="confirm" class="btn primary-button">${escapeHtml(confirmLabel)}</button></div></form>`,
+    html: `<h2 id="project-name-title">${escapeHtml(title)}</h2>${explanation ? `<p>${escapeHtml(explanation)}</p>` : ''}<form method="dialog"><label class="${dialogFieldLabelClass}">${escapeHtml(label)} <input name="name" class="input ${dialogControlClass}" type="text" maxlength="120" required value="${escapeHtml(current)}" autofocus></label><div class="${dialogActionsClass}"><button type="button" value="cancel" class="btn text-button" data-variant="outline" formnovalidate>Annuler</button><button type="submit" value="confirm" class="btn primary-button">${escapeHtml(confirmLabel)}</button></div></form>`,
   });
 }

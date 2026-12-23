@@ -3,7 +3,7 @@ import test from 'node:test';
 import { checkFurniture } from '../src/furniture/checks';
 import { createFurniture, FurnitureHistory } from '../src/furniture/model';
 import { FurnitureSession, MemoryLayoutStore } from '../src/furniture/session';
-import { STALE_MESSAGE } from '../src/furniture/variants';
+import { STALE_MESSAGE } from '../src/furniture/layouts';
 import type { Level } from '../src/model/types';
 
 const level: Level = {

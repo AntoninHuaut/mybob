@@ -6,7 +6,7 @@ import {
   type PlanHistory,
 } from '../model/planHistory';
 import { userMessage } from '../errorMessage';
-import type { RemovedLevels } from '../furniture/variants';
+import type { RemovedLevels } from '../furniture/layouts';
 import type { PaintOverrides } from '../model/paint';
 import type { HouseProject } from '../model/types';
 import { toast } from './dom';
@@ -73,8 +73,10 @@ export function restorePlanEdit(current: HouseProject, direction: keyof PlanHist
   const back = kept.get(step.target);
   // Before the view loads the target: it is drawn painted.
   if (back) restorePaintForProject(current, back.paint);
-  // Renaming is not a plan edit: the plan goes back, not the name.
-  const target = { ...step.target, name: current.name };
+  // Renaming is not a plan edit: the plan goes back, not the names.
+  const { name, subproject } = current;
+  const { subproject: _, ...plan } = step.target;
+  const target: HouseProject = { ...plan, name, ...(subproject ? { subproject } : {}) };
   savePlanProject(current, target);
   leave(current, target);
   try {

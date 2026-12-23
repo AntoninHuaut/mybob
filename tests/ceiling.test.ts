@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { unpackPlan } from './planLinks';
 import test from 'node:test';
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import { Scene } from '@babylonjs/core/scene';
@@ -18,11 +19,7 @@ import {
 import { pointInPolygon } from '../src/model/geometry';
 import { validateProject } from '../src/model/validate';
 import { polygonArea } from '../src/model/geometry';
-import {
-  packShareDocument,
-  unpackShareDocument,
-  type ShareDocument,
-} from '../src/model/linkPacker';
+import { packShareDocument, type ShareDocument } from '../src/model/linkPacker';
 import { buildHouse } from '../src/scene/buildHouse';
 import { addDormer } from '../src/model/roofDormer';
 import { buildRoof } from '../src/model/roofGenerate';
@@ -295,7 +292,7 @@ test('validation: a gapped slope can rise into one wing of a concave attic', () 
   near(area, polygonArea(level.outline));
   const project = studio();
   project.levels = [level];
-  const decoded = unpackShareDocument(packShareDocument(project as ShareDocument));
+  const decoded = unpackPlan(packShareDocument(project as ShareDocument));
   validateProject(decoded);
   assert.deepEqual(decoded.levels[0].ceilingSlopes![0].gaps, [[0, 4.1]]);
   // Without the gap, this plane would cut the other wing below the floor.
@@ -377,7 +374,7 @@ test('validation: a visit point under a low slope is refused', () => {
 test('the share link carries the slopes and their gaps', () => {
   const project = studio();
   project.levels[0].ceilingSlopes = [{ ...NORTH, height: 2.4, gaps: [[1.6, 4.3]] }];
-  const decoded = unpackShareDocument(packShareDocument(project as ShareDocument));
+  const decoded = unpackPlan(packShareDocument(project as ShareDocument));
   assert.deepEqual(decoded.levels[0].ceilingSlopes, [
     {
       id: 'rampant-0-0',
@@ -401,7 +398,7 @@ test('the share link carries a slope’s extent', () => {
   const withExtent = studio();
   withExtent.levels[0].ceilingSlopes = [{ ...NORTH, height: 2.4, extent }];
   const packed = packShareDocument(withExtent as ShareDocument);
-  assert.deepEqual(unpackShareDocument(packed).levels[0].ceilingSlopes![0].extent, extent);
+  assert.deepEqual(unpackPlan(packed).levels[0].ceilingSlopes![0].extent, extent);
 });
 
 function scene(level: Level, project?: HouseProject) {

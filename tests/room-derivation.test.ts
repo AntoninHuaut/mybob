@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { unpackPlan } from './planLinks';
 import test from 'node:test';
 import { ceilingHeightAt, headroom } from '../src/model/ceiling';
 import { pointInPolygon, polygonArea } from '../src/model/geometry';
-import { packShareDocument, unpackShareDocument } from '../src/model/linkPacker';
+import { packShareDocument } from '../src/model/linkPacker';
 import { deriveRooms, exteriorOutline } from '../src/model/roomDerivation';
 import { withRoomViewpoints } from '../src/model/roomViewpoint';
 import { simplePolygon, validateProject } from '../src/model/validate';
@@ -276,7 +277,7 @@ test('the strip survives export and import, as JSON and in a share link', () => 
   const project = validateProject(knee(attic(), 1.7));
   const exported = validateProject(JSON.parse(JSON.stringify(project)));
   assert.equal('viewpoint' in exported.levels[0].rooms[1], false);
-  const linked = validateProject(unpackShareDocument(packShareDocument(project)));
+  const linked = validateProject(unpackPlan(packShareDocument(project)));
   assert.equal(linked.levels[0].rooms[1].viewpoint, undefined);
   assert.deepEqual(linked.levels[0].rooms[0].viewpoint, [4, 3.5]);
 });
@@ -299,7 +300,7 @@ test('a strip marked as unused space keeps it through a new partition, export an
   assert.equal(parted.rooms.find((r) => r.id === level.rooms[1].id)?.kind, 'unused');
   const exported = validateProject(JSON.parse(JSON.stringify(project)));
   assert.equal(exported.levels[0].rooms[1].kind, 'unused');
-  const linked = validateProject(unpackShareDocument(packShareDocument(project)));
+  const linked = validateProject(unpackPlan(packShareDocument(project)));
   assert.equal(linked.levels[0].rooms[1].kind, 'unused');
 });
 

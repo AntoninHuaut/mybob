@@ -99,6 +99,25 @@ The contract is the Valibot schemas in `src/model/schema.ts` (the TypeScript typ
 }
 ```
 
+## A house with sub-projects
+
+A house of one plan is a file as above. With 2 to 10 sub-projects, the file gathers complete plans:
+
+```json
+{
+  "schemaVersion": 1,
+  "id": "maison-exemple",
+  "name": "Maison exemple",
+  "activeId": "sans-escalier",
+  "subprojects": [
+    { "id": "sans-escalier", "name": "Sans escalier", "schemaVersion": 1, "units": "m", "…": "…" },
+    { "id": "avec-escalier", "name": "Avec escalier", "schemaVersion": 1, "units": "m", "…": "…" }
+  ]
+}
+```
+
+Each entry is a whole project, validated on its own; its `id` is unique in the house and its `name` (1 to 60 characters) is the sub-project's. `activeId` is the one shown on opening.
+
 ## Walls and openings
 
 Walls may be oriented freely. Corners are not joined by a boolean operation: their ends must be extended or adjusted to close the junctions. The generator distributes the solid parts of the wall including the room-facing half of opening reveals and exposed wall ends, including the sill wall and the lintel. Collisions match these solids. A wall's height does not exceed its level's ceiling height, except for a dormer back wall, which crosses the roof covering: its declaration is described with [the roof](EXTERIOR.md).
@@ -186,7 +205,7 @@ Import the file with the **Importer ma maison** button. An import with the same 
 
 Saving is local to the browser: no synchronisation between devices. Exporting the project keeps the dimensions and assumptions, not the current camera. Multiple levels are selectable; flights declared in `stairs` are rendered and block the way, but the walk camera does not climb them.
 
-The export may include `furnishing: {version: 2, variants: {version: 2, activeId, variants: [{id, name, levels: {...}, sections?: {...}}]}}`. It accepts one to ten variants, unique identifiers, names of 1 to 60 characters and only the project's levels. Each level may declare up to 30 ordered `sections` (`{id, name}`, 1 to 60 trimmed characters, unique case-insensitively per level), and each furniture item's optional `sectionId` must reference an existing section on that same level. Each furniture list is validated. A variant's name is not an identifier. When `furnishing` is present without `variants`, import rejects the file as an unsupported legacy export.
+The export may include `furnishing: {version: 3, levels: {...}, sections?: {...}}`, with only the project's levels. Each level may declare up to 30 ordered `sections` (`{id, name}`, 1 to 60 trimmed characters, unique case-insensitively per level), and each furniture item's optional `sectionId` must reference an existing section on that same level. Each furniture list is validated. Versions 1 and 2 held up to ten variants: only the active one is read ([ADR-0007](adr/0007-subprojects-replace-variants.md)).
 
 Every category-specific setting lives in the item's `params`, typed by its `kind`: `sofa`, `dressing` and `kitchen` take their shape object (a sofa's may add `upholstery: {seats, seatHeight, backHeight, armHeight, armWidth, headrests}`), `shower` takes `{tray, panels, panelSpans?, column?, floorFinish?}`, `tv` takes `{diagonalInches}` and `bed` takes `{headboard, legShape, legHeight, legColor, baseHeight, mattressHeight, beddingColor?}`. `kitchen`, `shower` and `wall-plate` require `params`; the others may omit it. Giving `params` to another kind, or keeping a flat v1 field (`sofa`, `dressing`, `kitchen`, `showerTray`, `showerPanels`, `showerPanelSpans`, `tvDiagonalInches`) on an item, is rejected. A version 1 export or browser book is upgraded on read ([ADR-0006](adr/0006-furnishing-v2-params-by-kind.md)).
 
@@ -217,19 +236,19 @@ and may capture a previous state. If clipboard access fails, the current link is
 for manual copying. If encoding fails, an owned project can still be exported as JSON.
 
 The URL fragment has the form
-`#p3:<base64url(deflate-raw(semantic pack))>`. The `p3` prefix isolates the format version (earlier `#p1:` and `#p2:` links are rejected as an unsupported older version); the pack holds its own version, raised with every change of its bytes ([versions](ARCHITECTURE.md#the-share-link)). Each category writes its own `params` through a codec declared in its `model.ts`. The fragment never leaves the browser:
+`#p4:<base64url(deflate-raw(semantic pack))>`. The `p4` prefix isolates the format version (earlier `#p1:`, `#p2:` and `#p3:` links are rejected as an unsupported older version); the pack holds its own version, raised with every change of its bytes ([versions](ARCHITECTURE.md#the-share-link)). Each category writes its own `params` through a codec declared in its `model.ts`. The fragment never leaves the browser:
 it is neither sent to the hosting server nor recorded in the history
 (`history.replaceState`).
 
-The link carries a **complete export document**: the project, the arrangement of every level
-and all the variants — never the current camera nor the navigation preferences. Two deliberate
+The link carries a **complete export document**: every sub-project of the house, with
+its furniture on every level — never the current camera nor the navigation preferences. Two deliberate
 differences from the exported JSON:
 
 - **Renumbered identifiers.** Real identifiers (furniture, sections, levels, walls, openings, rooms,
   stairs, lights, surfaces, roofs, flues) are incompressible entropy; in the pack they become
   positional — `niveau-0`, `mur-0-1`, `conduit-0`, `section-0`, `meuble-0`, `groupe-0` — and are regenerated on
   unpacking. Kept: the project identifier, names (levels, rooms, sections), notes, description, source
-  and variant identifiers. Unpacking then repacking a link yields the same bytes.
+  and sub-project identifiers. Unpacking then repacking a link yields the same bytes.
 - **Quantisation.** Distances are rounded to the millimetre, angles to a ten-thousandth of a
   radian, colours are interned as lowercase 24-bit values; absent fields are not written. The
   error is below input precision. A vertex lying exactly on an edge may therefore move back by

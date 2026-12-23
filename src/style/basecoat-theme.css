@@ -389,7 +389,6 @@
   }
 
   /* Full-width selects inside forms and panels (header #quality stays content-sized). */
-  .variants-panel select.select,
   .arrangement-panel select.select,
   .furniture-field select.select,
   .dialog-form select.select,

@@ -9,26 +9,26 @@ import {
   ShareLinkError,
   type DecodedShareLink,
 } from '../model/shareLink';
-import type { HouseProject } from '../model/types';
-import { emptyVariantBook } from '../furniture/variants';
-import { packShareDocument, type ShareDocument } from '../model/linkPacker';
+import { houseId, type HouseDocument } from '../model/subprojects';
+import { packShareDocument } from '../model/linkPacker';
 import { confirmLinkDivergence } from '../ui/confirmLinkDivergence';
 import { modalDialog } from '../ui/modalDialog';
 import { el, openDialog, pauseForDialog, toast } from './dom';
 import { app } from './state';
 import {
-  currentDocument,
+  currentHouse,
   downloadProject,
-  findProject,
   importedProjects,
-  installProjectDocument,
-  readProjectDocument,
-  storedDocumentFor,
+  installFurnishing,
+  installHouse,
+  lastShownProject,
+  readHouse,
+  storedHouse,
 } from './projectLibrary';
 import { loadProject } from './projectView';
 
 /*
- * The #p3: hash. For an owned project it is rewritten (debounced) after every change, so the
+ * The #p4: hash. For an owned project it is rewritten (debounced) after every change, so the
  * URL is always a snapshot of the state; a received project's link stays the one that was
  * shared.
  */
@@ -78,7 +78,7 @@ async function writeLinkHash() {
   if (app.readOnlyLink || !app.current) return;
   let hash: string;
   try {
-    hash = await encodeShareLinkHash(currentDocument());
+    hash = await encodeShareLinkHash(currentHouse());
   } catch {
     return; // Incorruptible state: the JSON export stays the way out.
   }
@@ -173,22 +173,23 @@ export async function copyShareLink(openImage: () => void) {
   const received = app.readOnlyLink;
   const url = new URL(location.href);
   try {
-    const snapshot = received ? app.receivedShare!.document : structuredClone(currentDocument());
-    if (snapshot.solar) {
+    const snapshot = received ? app.receivedShare!.document : structuredClone(currentHouse());
+    const plans = 'subprojects' in snapshot ? snapshot.subprojects : [snapshot];
+    if (plans.some((plan) => plan.solar)) {
       const action = await modalDialog({
         labelledBy: 'share-title',
         onDialogState: pauseForDialog,
-        html: '<h2 id="share-title">Copier le projet</h2><p>Le lien inclut tous les niveaux, toutes les variantes et la localisation solaire.</p><form method="dialog" class="flex flex-wrap justify-end gap-2"><button class="btn" data-variant="outline" value="cancel" autofocus>Annuler</button><button class="btn" data-variant="outline" value="image">Image</button><button class="btn primary-button" value="copy">Copier le lien</button></form>',
+        html: '<h2 id="share-title">Copier le projet</h2><p>Le lien inclut tous les sous-projets, tous leurs niveaux et la localisation solaire.</p><form method="dialog" class="flex flex-wrap justify-end gap-2"><button class="btn" data-variant="outline" value="cancel" autofocus>Annuler</button><button class="btn" data-variant="outline" value="image">Image</button><button class="btn primary-button" value="copy">Copier le lien</button></form>',
         onClose: (dialog) => dialog.returnValue,
       });
       if (action === 'image') return openImage();
       if (action !== 'copy') return;
     }
     if (!received) {
-      readProjectDocument(snapshot);
+      readHouse(snapshot);
       url.hash = await encodeShareLinkHash(snapshot);
       // Rounded to the millimetre, a limit case may no longer pass the checks of its reader.
-      readProjectDocument((await decodeShareLinkHash(url.hash)).document);
+      readHouse((await decodeShareLinkHash(url.hash)).document);
     }
   } catch {
     if (received) return toast('Lien reçu indisponible.');
@@ -218,7 +219,7 @@ export async function copyShareLink(openImage: () => void) {
 /* ---------------------------------------------------------------------------------------------- */
 
 /**
- * A #p3: link opened at start-up. For the project's owner: identical = silence,
+ * A #p4: link opened at start-up. For the project's owner: identical = silence,
  * different = three outcomes (replace, keep both, ignore) — never a silent
  * loss. For a visitor: the project lives in memory only, read-only,
  * until « Ajouter à mes projets ».
@@ -290,23 +291,25 @@ async function openLink(hash: string, fallback: () => void) {
     );
     return;
   }
-  const existing = findProject(link.document.id) ?? adoptedCopy(link);
+  const { id } = link.document;
+  const existing = lastShownProject(id);
   if (!existing) {
-    openReceivedShare(link, fallback);
-    return;
-  }
-  if (existing.id !== link.document.id) {
-    loadProject(existing.id);
+    const copy = adoptedCopy(link);
+    if (!copy) {
+      openReceivedShare(link, fallback);
+      return;
+    }
+    loadProject(lastShownProject(copy)!.id);
     toast('Ce projet reçu est déjà dans vos projets.');
     return;
   }
-  const identical = samePackedState(packShareDocument(storedDocumentFor(existing)), link.packed);
-  if (app.readOnlyLink || app.current?.id !== existing.id) loadProject(existing.id);
+  const identical = holds(id, link);
+  if (app.readOnlyLink || houseId(app.current) !== id) loadProject(existing.id);
   else scheduleLinkHashUpdate();
   if (identical) return;
   const choice = await confirmLinkDivergence(existing.name, pauseForDialog);
   if (choice === 'replace') {
-    if (await installProjectDocument(readProjectDocument(link.document), { confirmed: true }))
+    if (await installHouse(readHouse(link.document), { confirmed: true }))
       toast('Projet remplacé par la version du lien.');
   } else if (choice === 'copy') {
     await adoptReceived(link.document);
@@ -314,29 +317,40 @@ async function openLink(hash: string, fallback: () => void) {
   // 'ignore': the local project stays displayed; the hash will catch up with the current state.
 }
 
-/** The copy « Ajouter à mes projets » made of this very link, unchanged since. */
-function adoptedCopy(link: DecodedShareLink): HouseProject | undefined {
+/** Whether the owned `house` is what the link holds, whichever sub-project each opens on. */
+function holds(house: string, link: DecodedShareLink) {
+  const stored = { ...storedHouse(house), id: link.document.id };
+  if ('activeId' in stored && 'activeId' in link.document) stored.activeId = link.document.activeId;
+  try {
+    return samePackedState(packShareDocument(stored), link.packed);
+  } catch {
+    return false; // The link opens on a sub-project this house does not have.
+  }
+}
+
+/** The house « Ajouter à mes projets » made of this very link, unchanged since. */
+function adoptedCopy(link: DecodedShareLink): string | undefined {
   const { id } = link.document;
-  return importedProjects().find(
-    (project) =>
-      project.id.startsWith(`${id}-`) &&
-      /^[0-9a-f]{8}$/.test(project.id.slice(id.length + 1)) &&
-      samePackedState(packShareDocument({ ...storedDocumentFor(project), id }), link.packed),
+  return [...new Set(importedProjects().map(houseId))].find(
+    (house) =>
+      house.startsWith(`${id}-`) &&
+      /^[0-9a-f]{8}$/.test(house.slice(id.length + 1)) &&
+      holds(house, link),
   );
 }
 
 /** The link's project does not exist here: opened in memory only, without touching localStorage. */
 function openReceivedShare(link: DecodedShareLink, fallback: () => void) {
   try {
-    const { project, variants } = readProjectDocument(link.document);
-    const levelIds = project.levels.map((level) => level.id);
-    app.layoutSession.register(project.id, levelIds);
-    const nextVariants = variants
-      ? app.layoutSession.prepareImport(project.id, levelIds, variants)
-      : emptyVariantBook(levelIds);
-    app.layoutSession.install(project.id, nextVariants);
+    const { activeId, projects } = readHouse(link.document);
+    projects.forEach(installFurnishing);
     app.receivedShare = link;
-    loadProject(project.id, undefined, project);
+    app.receivedProjects = projects.map(({ project }) => project);
+    loadProject(
+      activeId,
+      undefined,
+      app.receivedProjects.find((project) => project.id === activeId),
+    );
   } catch (error) {
     fallback();
     toast(
@@ -348,12 +362,12 @@ function openReceivedShare(link: DecodedShareLink, fallback: () => void) {
 }
 
 /** « Ajouter à mes projets »: copy of the received project under a new identifier, then normal installation. */
-export async function adoptReceived(source: ShareDocument) {
-  const fork: ShareDocument = {
+export async function adoptReceived(source: HouseDocument) {
+  const fork: HouseDocument = {
     ...source,
     id: `${source.id}-${crypto.randomUUID().slice(0, 8)}`,
   };
-  if (await installProjectDocument(readProjectDocument(fork))) {
+  if (await installHouse(readHouse(fork))) {
     // The shared link must no longer survive a reload: it is removed right
     // away, the deferred write will re-record the owned project's state.
     history.replaceState(null, '', location.pathname + location.search);

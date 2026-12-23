@@ -1,0 +1,1851 @@
+{
+  "document": {
+    "schemaVersion": 1,
+    "id": "studio-demo",
+    "name": "Démonstration",
+    "activeId": "variante",
+    "subprojects": [
+      {
+        "schemaVersion": 1,
+        "id": "studio-demo",
+        "name": "Sans escalier",
+        "description": "Maison de démonstration avec étage, jardin et meubles · modèle fictif",
+        "units": "m",
+        "source": {
+          "title": "Exemple complet de maison paramétrique",
+          "status": "Démonstration",
+          "notes": [
+            "Cette maison fictive à deux niveaux illustre les fonctionnalités principales : vue 3D, extérieur, plan, visite avec escalier, combles sous rampants, peinture et aménagement.",
+            "Les projets sont importables et exportables au format JSON. Un PDF doit d’abord être transcrit dans ce format."
+          ]
+        },
+        "levels": [
+          {
+            "id": "niveau-0",
+            "name": "Rez-de-chaussée",
+            "elevation": 0,
+            "ceilingHeight": 2.7,
+            "outline": [
+              [
+                0,
+                0
+              ],
+              [
+                8,
+                0
+              ],
+              [
+                8,
+                6
+              ],
+              [
+                0,
+                6
+              ]
+            ],
+            "walls": [
+              {
+                "id": "mur-0-0",
+                "start": [
+                  0,
+                  0.15
+                ],
+                "end": [
+                  8,
+                  0.15
+                ],
+                "thickness": 0.3,
+                "exterior": true,
+                "openings": [
+                  {
+                    "id": "ouverture-0-0-0",
+                    "kind": "window",
+                    "offset": 4.9,
+                    "width": 2,
+                    "height": 1.3,
+                    "sill": 0.9,
+                    "hinge": "end",
+                    "color": "#224466",
+                    "frosted": true,
+                    "noShutter": true
+                  }
+                ]
+              },
+              {
+                "id": "mur-0-1",
+                "start": [
+                  7.85,
+                  0.15
+                ],
+                "end": [
+                  7.85,
+                  5.85
+                ],
+                "thickness": 0.3,
+                "exterior": true,
+                "openings": [
+                  {
+                    "id": "ouverture-0-1-0",
+                    "kind": "window",
+                    "offset": 0.75,
+                    "width": 1.1,
+                    "height": 1.3,
+                    "sill": 0.9
+                  }
+                ]
+              },
+              {
+                "id": "mur-0-2",
+                "start": [
+                  0,
+                  5.85
+                ],
+                "end": [
+                  8,
+                  5.85
+                ],
+                "thickness": 0.3,
+                "exterior": true,
+                "openings": [
+                  {
+                    "id": "ouverture-0-2-0",
+                    "kind": "sliding",
+                    "offset": 3.8,
+                    "width": 2.4,
+                    "height": 2.2,
+                    "exterior": true
+                  }
+                ]
+              },
+              {
+                "id": "mur-0-3",
+                "start": [
+                  0.15,
+                  0.15
+                ],
+                "end": [
+                  0.15,
+                  5.85
+                ],
+                "thickness": 0.3,
+                "exterior": true,
+                "openings": [
+                  {
+                    "id": "ouverture-0-3-0",
+                    "kind": "door",
+                    "offset": 3.1,
+                    "width": 0.9,
+                    "height": 2.1,
+                    "swing": -1,
+                    "exterior": true,
+                    "leaves": 2
+                  }
+                ]
+              },
+              {
+                "id": "mur-0-4",
+                "start": [
+                  2.35,
+                  0.3
+                ],
+                "end": [
+                  2.35,
+                  2.65
+                ],
+                "thickness": 0.1
+              },
+              {
+                "id": "mur-0-5",
+                "start": [
+                  0.3,
+                  2.65
+                ],
+                "end": [
+                  2.35,
+                  2.65
+                ],
+                "thickness": 0.1,
+                "openings": [
+                  {
+                    "id": "ouverture-0-5-0",
+                    "kind": "door",
+                    "offset": 0.9,
+                    "width": 0.8,
+                    "height": 2.04,
+                    "leafDesign": "grooves"
+                  }
+                ]
+              }
+            ],
+            "rooms": [
+              {
+                "id": "piece-0-0",
+                "name": "Espace de vie",
+                "kind": "living",
+                "polygon": [
+                  [
+                    2.4,
+                    0.3
+                  ],
+                  [
+                    7.7,
+                    0.3
+                  ],
+                  [
+                    7.7,
+                    5.7
+                  ],
+                  [
+                    0.3,
+                    5.7
+                  ],
+                  [
+                    0.3,
+                    2.7
+                  ],
+                  [
+                    2.4,
+                    2.7
+                  ]
+                ],
+                "label": [
+                  4.6,
+                  3.8
+                ],
+                "viewpoint": [
+                  4.6,
+                  3.8
+                ],
+                "floorOffset": -0.1,
+                "planArea": 20,
+                "note": "Note",
+                "wallColor": "#aabbcc",
+                "wallFaces": [
+                  {
+                    "wallId": "mur-0-4",
+                    "side": 1,
+                    "color": "#112233"
+                  }
+                ],
+                "floorFinish": {
+                  "pattern": "tiles",
+                  "color": "#998877",
+                  "length": 0.6,
+                  "width": 0.3,
+                  "surface": "mineral",
+                  "groutColor": "#444444"
+                },
+                "wallTiles": [
+                  {
+                    "wallId": "mur-0-4",
+                    "side": 1,
+                    "from": 0.2,
+                    "to": 0.9,
+                    "bottom": 0.9,
+                    "top": 1.5,
+                    "color": "#ffffff",
+                    "length": 0.2,
+                    "width": 0.1,
+                    "surface": "mineral",
+                    "groutColor": "#555555"
+                  }
+                ]
+              },
+              {
+                "id": "piece-0-1",
+                "name": "Salle d’eau",
+                "kind": "bathroom",
+                "polygon": [
+                  [
+                    0.3,
+                    0.3
+                  ],
+                  [
+                    2.3,
+                    0.3
+                  ],
+                  [
+                    2.3,
+                    2.6
+                  ],
+                  [
+                    0.3,
+                    2.6
+                  ]
+                ],
+                "label": [
+                  1.3,
+                  1.5
+                ],
+                "viewpoint": [
+                  1.3,
+                  1.5
+                ],
+                "wallColor": "#e4dfd4"
+              }
+            ],
+            "lights": [
+              {
+                "id": "luminaire-0-0",
+                "position": [
+                  4.6,
+                  3.8
+                ],
+                "provisional": true
+              },
+              {
+                "id": "luminaire-0-1",
+                "position": [
+                  1.3,
+                  1.5
+                ],
+                "provisional": true
+              }
+            ],
+            "spawn": {
+              "position": [
+                4.6,
+                4.2
+              ],
+              "yaw": 3.14
+            },
+            "stairs": [
+              {
+                "id": "escalier-0-0",
+                "start": [
+                  7.2,
+                  5.1
+                ],
+                "end": [
+                  7.2,
+                  2.35
+                ],
+                "width": 0.9,
+                "steps": 14,
+                "rise": 2.95
+              }
+            ]
+          },
+          {
+            "id": "niveau-1",
+            "name": "Combles aménagés",
+            "elevation": 2.95,
+            "ceilingHeight": 2.5,
+            "outline": [
+              [
+                0,
+                0
+              ],
+              [
+                8,
+                0
+              ],
+              [
+                8,
+                6
+              ],
+              [
+                0,
+                6
+              ]
+            ],
+            "walls": [
+              {
+                "id": "mur-1-0",
+                "start": [
+                  0,
+                  0.15
+                ],
+                "end": [
+                  8,
+                  0.15
+                ],
+                "thickness": 0.3,
+                "exterior": true
+              },
+              {
+                "id": "mur-1-1",
+                "start": [
+                  7.85,
+                  0.15
+                ],
+                "end": [
+                  7.85,
+                  5.85
+                ],
+                "thickness": 0.3,
+                "exterior": true,
+                "openings": [
+                  {
+                    "id": "ouverture-1-1-0",
+                    "kind": "window",
+                    "offset": 1,
+                    "width": 1,
+                    "height": 1.15,
+                    "sill": 0.95
+                  }
+                ]
+              },
+              {
+                "id": "mur-1-2",
+                "start": [
+                  0,
+                  5.85
+                ],
+                "end": [
+                  8,
+                  5.85
+                ],
+                "thickness": 0.3,
+                "exterior": true
+              },
+              {
+                "id": "mur-1-3",
+                "start": [
+                  0.15,
+                  0.15
+                ],
+                "end": [
+                  0.15,
+                  5.85
+                ],
+                "thickness": 0.3,
+                "exterior": true,
+                "openings": [
+                  {
+                    "id": "ouverture-1-3-0",
+                    "kind": "window",
+                    "offset": 1,
+                    "width": 1.1,
+                    "height": 1.15,
+                    "sill": 0.95
+                  }
+                ]
+              },
+              {
+                "id": "mur-1-4",
+                "start": [
+                  4.45,
+                  0.3
+                ],
+                "end": [
+                  4.45,
+                  5.7
+                ],
+                "thickness": 0.1,
+                "openings": [
+                  {
+                    "id": "ouverture-1-4-0",
+                    "kind": "door",
+                    "offset": 1.7,
+                    "width": 0.8,
+                    "height": 2.04
+                  }
+                ]
+              }
+            ],
+            "rooms": [
+              {
+                "id": "piece-1-0",
+                "name": "Chambre",
+                "kind": "bedroom",
+                "polygon": [
+                  [
+                    0.3,
+                    0.3
+                  ],
+                  [
+                    4.4,
+                    0.3
+                  ],
+                  [
+                    4.4,
+                    5.7
+                  ],
+                  [
+                    0.3,
+                    5.7
+                  ]
+                ],
+                "label": [
+                  2.3,
+                  2.6
+                ],
+                "viewpoint": [
+                  2.3,
+                  2.6
+                ],
+                "wallFaces": [
+                  {
+                    "wallId": "mur-1-3",
+                    "side": -1,
+                    "color": "#b7c7d3"
+                  }
+                ]
+              },
+              {
+                "id": "piece-1-1",
+                "name": "Palier et bureau",
+                "kind": "circulation",
+                "polygon": [
+                  [
+                    4.5,
+                    0.3
+                  ],
+                  [
+                    7.7,
+                    0.3
+                  ],
+                  [
+                    7.7,
+                    5.7
+                  ],
+                  [
+                    4.5,
+                    5.7
+                  ]
+                ],
+                "label": [
+                  5.6,
+                  2.8
+                ],
+                "viewpoint": [
+                  5.6,
+                  2.8
+                ]
+              }
+            ],
+            "lights": [
+              {
+                "id": "luminaire-1-0",
+                "position": [
+                  2.3,
+                  2.6
+                ],
+                "provisional": true
+              },
+              {
+                "id": "luminaire-1-1",
+                "position": [
+                  5.6,
+                  2.8
+                ],
+                "provisional": true
+              }
+            ],
+            "spawn": {
+              "position": [
+                5.8,
+                2.6
+              ],
+              "yaw": -1.57
+            },
+            "floorVoids": [
+              [
+                [
+                  7.65,
+                  5.1
+                ],
+                [
+                  7.65,
+                  2.35
+                ],
+                [
+                  6.75,
+                  2.35
+                ],
+                [
+                  6.75,
+                  5.1
+                ]
+              ]
+            ],
+            "ceilingSlopes": [
+              {
+                "id": "rampant-1-0",
+                "start": [
+                  8,
+                  0
+                ],
+                "end": [
+                  0,
+                  0
+                ],
+                "height": 1.45,
+                "rise": 0.781
+              },
+              {
+                "id": "rampant-1-1",
+                "start": [
+                  0,
+                  6
+                ],
+                "end": [
+                  8,
+                  6
+                ],
+                "height": 1.45,
+                "rise": 0.781
+              }
+            ]
+          }
+        ],
+        "solar": {
+          "latitude": 48.85,
+          "longitude": 2.35,
+          "northAngleDeg": 30,
+          "timeZone": "Europe/Paris",
+          "label": "Exemple",
+          "instant": "2026-06-21T10:00:00.000Z"
+        },
+        "finishes": {
+          "wallColor": "#f0eee9",
+          "floorTint": "#f0f5ef",
+          "joineryColor": "#f7f6f1",
+          "floorFinish": "blond-parquet"
+        },
+        "site": {
+          "boundary": [
+            [
+              -4,
+              -3.5
+            ],
+            [
+              12,
+              -3.5
+            ],
+            [
+              12,
+              11
+            ],
+            [
+              -4,
+              11
+            ]
+          ],
+          "elevation": 0,
+          "declaredArea": 232,
+          "facadeColor": "#e8e2d6",
+          "roofColor": "#4c545e",
+          "notes": [
+            "Parcelle fictive de 16 × 14,5 m avec terrasse sud, allée d’entrée, haies et portillon."
+          ],
+          "surfaces": [
+            {
+              "id": "surface-0",
+              "kind": "terrace",
+              "polygon": [
+                [
+                  1.6,
+                  6
+                ],
+                [
+                  6.8,
+                  6
+                ],
+                [
+                  6.8,
+                  9
+                ],
+                [
+                  1.6,
+                  9
+                ]
+              ],
+              "height": 0.12
+            },
+            {
+              "id": "surface-1",
+              "kind": "path",
+              "polygon": [
+                [
+                  -4,
+                  3.1
+                ],
+                [
+                  0,
+                  3.1
+                ],
+                [
+                  0,
+                  4.3
+                ],
+                [
+                  -4,
+                  4.3
+                ]
+              ]
+            },
+            {
+              "id": "surface-2",
+              "kind": "gravel",
+              "polygon": [
+                [
+                  -3.4,
+                  -2.9
+                ],
+                [
+                  -0.6,
+                  -2.9
+                ],
+                [
+                  -0.6,
+                  2.4
+                ],
+                [
+                  -3.4,
+                  2.4
+                ]
+              ]
+            }
+          ],
+          "boundaries": [
+            {
+              "id": "cloture-0",
+              "kind": "hedge",
+              "points": [
+                [
+                  -3.7,
+                  -3.2
+                ],
+                [
+                  11.7,
+                  -3.2
+                ],
+                [
+                  11.7,
+                  10.7
+                ],
+                [
+                  -3.7,
+                  10.7
+                ]
+              ],
+              "height": 1.5,
+              "thickness": 0.6
+            },
+            {
+              "id": "cloture-1",
+              "kind": "fence",
+              "points": [
+                [
+                  -3.95,
+                  -2.9
+                ],
+                [
+                  -3.95,
+                  3.1
+                ]
+              ],
+              "height": 1.3,
+              "thickness": 0.05,
+              "infill": "chain-link",
+              "color": "#2f4a34"
+            },
+            {
+              "id": "cloture-2",
+              "kind": "gate",
+              "points": [
+                [
+                  -3.95,
+                  3.1
+                ],
+                [
+                  -3.95,
+                  4.3
+                ]
+              ],
+              "height": 1.3,
+              "infill": "slats"
+            },
+            {
+              "id": "cloture-3",
+              "kind": "fence",
+              "points": [
+                [
+                  -3.95,
+                  4.3
+                ],
+                [
+                  -3.95,
+                  10.4
+                ]
+              ],
+              "height": 1.3,
+              "infill": "slats"
+            }
+          ],
+          "roofs": [
+            {
+              "id": "toit-0",
+              "vertices": [
+                [
+                  0,
+                  4.781,
+                  0
+                ],
+                [
+                  8,
+                  4.781,
+                  0
+                ],
+                [
+                  8,
+                  4.781,
+                  6
+                ],
+                [
+                  0,
+                  4.781,
+                  6
+                ],
+                [
+                  0,
+                  7.125,
+                  3
+                ],
+                [
+                  8,
+                  7.125,
+                  3
+                ],
+                [
+                  -0.35,
+                  4.507,
+                  -0.35
+                ],
+                [
+                  8.35,
+                  4.507,
+                  -0.35
+                ],
+                [
+                  8.35,
+                  4.507,
+                  6.35
+                ],
+                [
+                  -0.35,
+                  4.507,
+                  6.35
+                ],
+                [
+                  -0.35,
+                  7.125,
+                  3
+                ],
+                [
+                  8.35,
+                  7.125,
+                  3
+                ]
+              ],
+              "faces": [
+                [
+                  6,
+                  7,
+                  11,
+                  10
+                ],
+                [
+                  8,
+                  9,
+                  10,
+                  11
+                ]
+              ],
+              "gables": [
+                [
+                  3,
+                  0,
+                  4
+                ],
+                [
+                  1,
+                  2,
+                  5
+                ]
+              ],
+              "windows": [
+                {
+                  "id": "fenetre-toit-0-0",
+                  "center": [
+                    2.3,
+                    4.6
+                  ],
+                  "width": 0.78,
+                  "height": 0.98
+                },
+                {
+                  "id": "fenetre-toit-0-1",
+                  "center": [
+                    5.6,
+                    1.4
+                  ],
+                  "width": 0.78,
+                  "height": 0.98
+                }
+              ],
+              "thickness": 0.3,
+              "vents": [
+                {
+                  "id": "sortie-toit-0-0",
+                  "kind": "outlet",
+                  "center": [
+                    4,
+                    1.325
+                  ]
+                }
+              ]
+            }
+          ],
+          "gutterColor": "#d2c4a4",
+          "surroundColor": "#eae2d0",
+          "shutterColor": "#ffffff"
+        },
+        "furnishing": {
+          "version": 3,
+          "levels": {
+            "niveau-0": [],
+            "niveau-1": []
+          }
+        },
+        "flues": [
+          {
+            "id": "conduit-0",
+            "levelId": "niveau-0",
+            "position": [
+              7.35,
+              0.7
+            ],
+            "diameter": 0.2,
+            "casing": 0.4,
+            "stack": 0.5,
+            "aboveRidge": 0.4
+          }
+        ]
+      },
+      {
+        "schemaVersion": 1,
+        "id": "variante",
+        "name": "Avec escalier",
+        "description": "Maison de démonstration avec étage, jardin et meubles · modèle fictif",
+        "units": "m",
+        "source": {
+          "title": "Exemple complet de maison paramétrique",
+          "status": "Démonstration",
+          "notes": [
+            "Cette maison fictive à deux niveaux illustre les fonctionnalités principales : vue 3D, extérieur, plan, visite avec escalier, combles sous rampants, peinture et aménagement.",
+            "Les projets sont importables et exportables au format JSON. Un PDF doit d’abord être transcrit dans ce format."
+          ]
+        },
+        "levels": [
+          {
+            "id": "niveau-0",
+            "name": "Rez-de-chaussée",
+            "elevation": 0,
+            "ceilingHeight": 2.7,
+            "outline": [
+              [
+                0,
+                0
+              ],
+              [
+                8,
+                0
+              ],
+              [
+                8,
+                6
+              ],
+              [
+                0,
+                6
+              ]
+            ],
+            "walls": [
+              {
+                "id": "mur-0-0",
+                "start": [
+                  0,
+                  0.15
+                ],
+                "end": [
+                  8,
+                  0.15
+                ],
+                "thickness": 0.3,
+                "exterior": true,
+                "openings": [
+                  {
+                    "id": "ouverture-0-0-0",
+                    "kind": "window",
+                    "offset": 4.9,
+                    "width": 2,
+                    "height": 1.3,
+                    "sill": 0.9,
+                    "hinge": "end",
+                    "color": "#224466",
+                    "frosted": true,
+                    "noShutter": true
+                  }
+                ]
+              },
+              {
+                "id": "mur-0-1",
+                "start": [
+                  7.85,
+                  0.15
+                ],
+                "end": [
+                  7.85,
+                  5.85
+                ],
+                "thickness": 0.3,
+                "exterior": true,
+                "openings": [
+                  {
+                    "id": "ouverture-0-1-0",
+                    "kind": "window",
+                    "offset": 0.75,
+                    "width": 1.1,
+                    "height": 1.3,
+                    "sill": 0.9
+                  }
+                ]
+              },
+              {
+                "id": "mur-0-2",
+                "start": [
+                  0,
+                  5.85
+                ],
+                "end": [
+                  8,
+                  5.85
+                ],
+                "thickness": 0.3,
+                "exterior": true,
+                "openings": [
+                  {
+                    "id": "ouverture-0-2-0",
+                    "kind": "sliding",
+                    "offset": 3.8,
+                    "width": 2.4,
+                    "height": 2.2,
+                    "exterior": true
+                  }
+                ]
+              },
+              {
+                "id": "mur-0-3",
+                "start": [
+                  0.15,
+                  0.15
+                ],
+                "end": [
+                  0.15,
+                  5.85
+                ],
+                "thickness": 0.3,
+                "exterior": true,
+                "openings": [
+                  {
+                    "id": "ouverture-0-3-0",
+                    "kind": "door",
+                    "offset": 3.1,
+                    "width": 0.9,
+                    "height": 2.1,
+                    "swing": -1,
+                    "exterior": true,
+                    "leaves": 2
+                  }
+                ]
+              },
+              {
+                "id": "mur-0-4",
+                "start": [
+                  2.35,
+                  0.3
+                ],
+                "end": [
+                  2.35,
+                  2.65
+                ],
+                "thickness": 0.1
+              },
+              {
+                "id": "mur-0-5",
+                "start": [
+                  0.3,
+                  2.65
+                ],
+                "end": [
+                  2.35,
+                  2.65
+                ],
+                "thickness": 0.1,
+                "openings": [
+                  {
+                    "id": "ouverture-0-5-0",
+                    "kind": "door",
+                    "offset": 0.9,
+                    "width": 0.8,
+                    "height": 2.04,
+                    "leafDesign": "grooves"
+                  }
+                ]
+              }
+            ],
+            "rooms": [
+              {
+                "id": "piece-0-0",
+                "name": "Espace de vie",
+                "kind": "living",
+                "polygon": [
+                  [
+                    2.4,
+                    0.3
+                  ],
+                  [
+                    7.7,
+                    0.3
+                  ],
+                  [
+                    7.7,
+                    5.7
+                  ],
+                  [
+                    0.3,
+                    5.7
+                  ],
+                  [
+                    0.3,
+                    2.7
+                  ],
+                  [
+                    2.4,
+                    2.7
+                  ]
+                ],
+                "label": [
+                  4.6,
+                  3.8
+                ],
+                "viewpoint": [
+                  4.6,
+                  3.8
+                ],
+                "floorOffset": -0.1,
+                "planArea": 20,
+                "note": "Note",
+                "wallColor": "#aabbcc",
+                "wallFaces": [
+                  {
+                    "wallId": "mur-0-4",
+                    "side": 1,
+                    "color": "#112233"
+                  }
+                ],
+                "floorFinish": {
+                  "pattern": "tiles",
+                  "color": "#998877",
+                  "length": 0.6,
+                  "width": 0.3,
+                  "surface": "mineral",
+                  "groutColor": "#444444"
+                },
+                "wallTiles": [
+                  {
+                    "wallId": "mur-0-4",
+                    "side": 1,
+                    "from": 0.2,
+                    "to": 0.9,
+                    "bottom": 0.9,
+                    "top": 1.5,
+                    "color": "#ffffff",
+                    "length": 0.2,
+                    "width": 0.1,
+                    "surface": "mineral",
+                    "groutColor": "#555555"
+                  }
+                ]
+              },
+              {
+                "id": "piece-0-1",
+                "name": "Salle d’eau",
+                "kind": "bathroom",
+                "polygon": [
+                  [
+                    0.3,
+                    0.3
+                  ],
+                  [
+                    2.3,
+                    0.3
+                  ],
+                  [
+                    2.3,
+                    2.6
+                  ],
+                  [
+                    0.3,
+                    2.6
+                  ]
+                ],
+                "label": [
+                  1.3,
+                  1.5
+                ],
+                "viewpoint": [
+                  1.3,
+                  1.5
+                ],
+                "wallColor": "#e4dfd4"
+              }
+            ],
+            "lights": [
+              {
+                "id": "luminaire-0-0",
+                "position": [
+                  4.6,
+                  3.8
+                ],
+                "provisional": true
+              },
+              {
+                "id": "luminaire-0-1",
+                "position": [
+                  1.3,
+                  1.5
+                ],
+                "provisional": true
+              }
+            ],
+            "spawn": {
+              "position": [
+                4.6,
+                4.2
+              ],
+              "yaw": 3.14
+            },
+            "stairs": [
+              {
+                "id": "escalier-0-0",
+                "start": [
+                  7.2,
+                  5.1
+                ],
+                "end": [
+                  7.2,
+                  2.35
+                ],
+                "width": 0.9,
+                "steps": 14,
+                "rise": 2.95
+              }
+            ]
+          },
+          {
+            "id": "niveau-1",
+            "name": "Combles aménagés",
+            "elevation": 2.95,
+            "ceilingHeight": 2.5,
+            "outline": [
+              [
+                0,
+                0
+              ],
+              [
+                8,
+                0
+              ],
+              [
+                8,
+                6
+              ],
+              [
+                0,
+                6
+              ]
+            ],
+            "walls": [
+              {
+                "id": "mur-1-0",
+                "start": [
+                  0,
+                  0.15
+                ],
+                "end": [
+                  8,
+                  0.15
+                ],
+                "thickness": 0.3,
+                "exterior": true
+              },
+              {
+                "id": "mur-1-1",
+                "start": [
+                  7.85,
+                  0.15
+                ],
+                "end": [
+                  7.85,
+                  5.85
+                ],
+                "thickness": 0.3,
+                "exterior": true,
+                "openings": [
+                  {
+                    "id": "ouverture-1-1-0",
+                    "kind": "window",
+                    "offset": 1,
+                    "width": 1,
+                    "height": 1.15,
+                    "sill": 0.95
+                  }
+                ]
+              },
+              {
+                "id": "mur-1-2",
+                "start": [
+                  0,
+                  5.85
+                ],
+                "end": [
+                  8,
+                  5.85
+                ],
+                "thickness": 0.3,
+                "exterior": true
+              },
+              {
+                "id": "mur-1-3",
+                "start": [
+                  0.15,
+                  0.15
+                ],
+                "end": [
+                  0.15,
+                  5.85
+                ],
+                "thickness": 0.3,
+                "exterior": true,
+                "openings": [
+                  {
+                    "id": "ouverture-1-3-0",
+                    "kind": "window",
+                    "offset": 1,
+                    "width": 1.1,
+                    "height": 1.15,
+                    "sill": 0.95
+                  }
+                ]
+              },
+              {
+                "id": "mur-1-4",
+                "start": [
+                  4.45,
+                  0.3
+                ],
+                "end": [
+                  4.45,
+                  5.7
+                ],
+                "thickness": 0.1,
+                "openings": [
+                  {
+                    "id": "ouverture-1-4-0",
+                    "kind": "door",
+                    "offset": 1.7,
+                    "width": 0.8,
+                    "height": 2.04
+                  }
+                ]
+              }
+            ],
+            "rooms": [
+              {
+                "id": "piece-1-0",
+                "name": "Chambre",
+                "kind": "bedroom",
+                "polygon": [
+                  [
+                    0.3,
+                    0.3
+                  ],
+                  [
+                    4.4,
+                    0.3
+                  ],
+                  [
+                    4.4,
+                    5.7
+                  ],
+                  [
+                    0.3,
+                    5.7
+                  ]
+                ],
+                "label": [
+                  2.3,
+                  2.6
+                ],
+                "viewpoint": [
+                  2.3,
+                  2.6
+                ],
+                "wallFaces": [
+                  {
+                    "wallId": "mur-1-3",
+                    "side": -1,
+                    "color": "#b7c7d3"
+                  }
+                ]
+              },
+              {
+                "id": "piece-1-1",
+                "name": "Palier et bureau",
+                "kind": "circulation",
+                "polygon": [
+                  [
+                    4.5,
+                    0.3
+                  ],
+                  [
+                    7.7,
+                    0.3
+                  ],
+                  [
+                    7.7,
+                    5.7
+                  ],
+                  [
+                    4.5,
+                    5.7
+                  ]
+                ],
+                "label": [
+                  5.6,
+                  2.8
+                ],
+                "viewpoint": [
+                  5.6,
+                  2.8
+                ]
+              }
+            ],
+            "lights": [
+              {
+                "id": "luminaire-1-0",
+                "position": [
+                  2.3,
+                  2.6
+                ],
+                "provisional": true
+              },
+              {
+                "id": "luminaire-1-1",
+                "position": [
+                  5.6,
+                  2.8
+                ],
+                "provisional": true
+              }
+            ],
+            "spawn": {
+              "position": [
+                5.8,
+                2.6
+              ],
+              "yaw": -1.57
+            },
+            "floorVoids": [
+              [
+                [
+                  7.65,
+                  5.1
+                ],
+                [
+                  7.65,
+                  2.35
+                ],
+                [
+                  6.75,
+                  2.35
+                ],
+                [
+                  6.75,
+                  5.1
+                ]
+              ]
+            ],
+            "ceilingSlopes": [
+              {
+                "id": "rampant-1-0",
+                "start": [
+                  8,
+                  0
+                ],
+                "end": [
+                  0,
+                  0
+                ],
+                "height": 1.45,
+                "rise": 0.781
+              },
+              {
+                "id": "rampant-1-1",
+                "start": [
+                  0,
+                  6
+                ],
+                "end": [
+                  8,
+                  6
+                ],
+                "height": 1.45,
+                "rise": 0.781
+              }
+            ]
+          }
+        ],
+        "solar": {
+          "latitude": 48.85,
+          "longitude": 2.35,
+          "northAngleDeg": 30,
+          "timeZone": "Europe/Paris",
+          "label": "Exemple",
+          "instant": "2026-06-21T10:00:00.000Z"
+        },
+        "finishes": {
+          "wallColor": "#f0eee9",
+          "floorTint": "#f0f5ef",
+          "joineryColor": "#f7f6f1",
+          "floorFinish": "blond-parquet"
+        },
+        "site": {
+          "boundary": [
+            [
+              -4,
+              -3.5
+            ],
+            [
+              12,
+              -3.5
+            ],
+            [
+              12,
+              11
+            ],
+            [
+              -4,
+              11
+            ]
+          ],
+          "elevation": 0,
+          "declaredArea": 232,
+          "facadeColor": "#e8e2d6",
+          "roofColor": "#4c545e",
+          "notes": [
+            "Parcelle fictive de 16 × 14,5 m avec terrasse sud, allée d’entrée, haies et portillon."
+          ],
+          "surfaces": [
+            {
+              "id": "surface-0",
+              "kind": "terrace",
+              "polygon": [
+                [
+                  1.6,
+                  6
+                ],
+                [
+                  6.8,
+                  6
+                ],
+                [
+                  6.8,
+                  9
+                ],
+                [
+                  1.6,
+                  9
+                ]
+              ],
+              "height": 0.12
+            },
+            {
+              "id": "surface-1",
+              "kind": "path",
+              "polygon": [
+                [
+                  -4,
+                  3.1
+                ],
+                [
+                  0,
+                  3.1
+                ],
+                [
+                  0,
+                  4.3
+                ],
+                [
+                  -4,
+                  4.3
+                ]
+              ]
+            },
+            {
+              "id": "surface-2",
+              "kind": "gravel",
+              "polygon": [
+                [
+                  -3.4,
+                  -2.9
+                ],
+                [
+                  -0.6,
+                  -2.9
+                ],
+                [
+                  -0.6,
+                  2.4
+                ],
+                [
+                  -3.4,
+                  2.4
+                ]
+              ]
+            }
+          ],
+          "boundaries": [
+            {
+              "id": "cloture-0",
+              "kind": "hedge",
+              "points": [
+                [
+                  -3.7,
+                  -3.2
+                ],
+                [
+                  11.7,
+                  -3.2
+                ],
+                [
+                  11.7,
+                  10.7
+                ],
+                [
+                  -3.7,
+                  10.7
+                ]
+              ],
+              "height": 1.5,
+              "thickness": 0.6
+            },
+            {
+              "id": "cloture-1",
+              "kind": "fence",
+              "points": [
+                [
+                  -3.95,
+                  -2.9
+                ],
+                [
+                  -3.95,
+                  3.1
+                ]
+              ],
+              "height": 1.3,
+              "thickness": 0.05,
+              "infill": "chain-link",
+              "color": "#2f4a34"
+            },
+            {
+              "id": "cloture-2",
+              "kind": "gate",
+              "points": [
+                [
+                  -3.95,
+                  3.1
+                ],
+                [
+                  -3.95,
+                  4.3
+                ]
+              ],
+              "height": 1.3,
+              "infill": "slats"
+            },
+            {
+              "id": "cloture-3",
+              "kind": "fence",
+              "points": [
+                [
+                  -3.95,
+                  4.3
+                ],
+                [
+                  -3.95,
+                  10.4
+                ]
+              ],
+              "height": 1.3,
+              "infill": "slats"
+            }
+          ],
+          "roofs": [
+            {
+              "id": "toit-0",
+              "vertices": [
+                [
+                  0,
+                  4.781,
+                  0
+                ],
+                [
+                  8,
+                  4.781,
+                  0
+                ],
+                [
+                  8,
+                  4.781,
+                  6
+                ],
+                [
+                  0,
+                  4.781,
+                  6
+                ],
+                [
+                  0,
+                  7.125,
+                  3
+                ],
+                [
+                  8,
+                  7.125,
+                  3
+                ],
+                [
+                  -0.35,
+                  4.507,
+                  -0.35
+                ],
+                [
+                  8.35,
+                  4.507,
+                  -0.35
+                ],
+                [
+                  8.35,
+                  4.507,
+                  6.35
+                ],
+                [
+                  -0.35,
+                  4.507,
+                  6.35
+                ],
+                [
+                  -0.35,
+                  7.125,
+                  3
+                ],
+                [
+                  8.35,
+                  7.125,
+                  3
+                ]
+              ],
+              "faces": [
+                [
+                  6,
+                  7,
+                  11,
+                  10
+                ],
+                [
+                  8,
+                  9,
+                  10,
+                  11
+                ]
+              ],
+              "gables": [
+                [
+                  3,
+                  0,
+                  4
+                ],
+                [
+                  1,
+                  2,
+                  5
+                ]
+              ],
+              "windows": [
+                {
+                  "id": "fenetre-toit-0-0",
+                  "center": [
+                    2.3,
+                    4.6
+                  ],
+                  "width": 0.78,
+                  "height": 0.98
+                },
+                {
+                  "id": "fenetre-toit-0-1",
+                  "center": [
+                    5.6,
+                    1.4
+                  ],
+                  "width": 0.78,
+                  "height": 0.98
+                }
+              ],
+              "thickness": 0.3,
+              "vents": [
+                {
+                  "id": "sortie-toit-0-0",
+                  "kind": "outlet",
+                  "center": [
+                    4,
+                    1.325
+                  ]
+                }
+              ]
+            }
+          ],
+          "gutterColor": "#d2c4a4",
+          "surroundColor": "#eae2d0",
+          "shutterColor": "#ffffff"
+        },
+        "furnishing": {
+          "version": 3,
+          "levels": {
+            "niveau-0": [],
+            "niveau-1": []
+          }
+        },
+        "flues": [
+          {
+            "id": "conduit-0",
+            "levelId": "niveau-0",
+            "position": [
+              7.35,
+              0.7
+            ],
+            "diameter": 0.2,
+            "casing": 0.4,
+            "stack": 0.5,
+            "aboveRidge": 0.4
+          }
+        ]
+      }
+    ]
+  },
+  "hash": "#p4:7VRvbFNVFL_n9q2lW9cxHIzhn11hk4Ft7VCWANkI2R8iQbaIhgDZh7v2Dh6-vlfen7KQLGn4VJIZRjSxEmMWNVk7ljjigk3A7MU34hI0NnFow6Y0fgBU1PrBwAeT6X3tgEU_QGKiJrY957zbc9655-9PwLhC042wqPjDLKII3g4rHVFkTVepLioybAdn5V4qa4RpISqJTF32_AtU1BSZhBkJL7ElNMZCxErr9BDzkSNUDYsyYTqJMKNPYhr5-EMSUcJWSmKkXwzpYn_5-s4BFolKjIQULnTuM1L0HqUqjVhpXRWPGgw5sOcctDNdv6u3PcQYsUZImBkDRBZjjBoDRJQkQ9NVRviN_Yoc4pHJVBJ1K62RqCrKITFKuXIriRmMPNvhI2xAt9KqyAzVR6ISlX0kJmqizooJLSbu41HaiWiKoRGVRqJU1jUfiTJR1g2V8Vx5zDI9xCJM1gPeo7sZv1M5wnT-lqwTMRJVVJ3abphO2MC9IzVIv6JGqE527e3eEyAvy6Sno4uEFVEn4W_jb9I-RQ0Ta4wnp6tU1kIq1_DehFjp1cDI6cuB_E9v40ztck-noSpR9kwPVUVthatU6prVm4KbWvzBFv-m5peag1uD_BcIBoMH4LuvLRf8_IPlQvDLj9dceNXyF9lxf5j5Q4epoWlWmqHkRgGh-CCKD-Z7Ub7XicZxfHAc5wSEAWZ2j9SnaiDhxQghBNcTJwE5Zo-P49njkweLJvMVyWrbBC1-Jg_GB0taPLHNbJxYixCyHaBxzL8lJcoEE96bBCGMbfV8Q06Yb5jcMAMIoZwwuWHxACjhNT2F-pJ_QHh1ZacWpSHGpysmMuQ0G3NCaoBTYn9O4JTcaDYmNxZ2TmwDm30CYJ7xrBH2KDqDT2-PlYEbPpjuwLeHrwsT7pyAYTpxGoN72JHwJryZ2oWFBdewYwYwXBm7gh-r3EslidldY9TAQk7ICXfWcco25YRsU6omUwuc8QBnp15zcWlGc91mdL4h4fUOBXjo2A7Fti3szO7Ifu9AT6xoL81gadCstDYUSKxf0pWy-7qCltY_W5Wt-q0abv1V_ZfWG7JVyeolptOdOWG6M7G_WOSZNfcVGSFMXO2HaaRPZWBnm-_gVCwvzxo4s_vhhC9OXStDaO3yHnut-Br0GSqjhkNIdd1rTKorsd_cl38aOFu8BoTpY7nu6WPzDRdFTrluhG33tmX2QLZp9FfAf5QCodlVZzwIoXwvr0rxIEy1fdViXgCbFc7CVFvhLCCIf_YqwJeX3nXBN6lz2IGFeF2-d-QIp-wQxOuyQwAFAGGqLRNEmSBKtk-1JdsREk5tHvW_7-ZkNp7abDYiAQs3tiw03zwPNkuOwo0tyVHI1MKEGwGeax31z7VmgqkaCDscmD_OtSbbUzV8-PnTXKv5DthHD7q6C8UHSyzfi2w2phQC8UHOL5Sd77pQdvEE3BVvhfh_nHP9xRPABRacropyYZm7vAI7HEhwAC7jFSvsTHpSVea-wkoucwI0HOyhaohJi9gcs7eluYVYb5Dm53ybSaQIhjpTVappjGhG2EeoJFnp0pzLumqlmY8cpmIR2ziyiZKkyIHiHt5S75QPO0acN10jTnjv5GUnZC-ddQFfHQSTr3_ExwrMtqs1259aFqOqSGWdNVXuuB-CXW7kwBWV90CuqvqRP8HWyv8mStU-OC7VPTwkPfo3gtDj_w7EqX9QpHnyf2D554Bl3UMu_-d1r6z_HQ"
+}

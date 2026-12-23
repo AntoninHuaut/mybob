@@ -90,14 +90,7 @@ async function importItems(page: Page, items: FurnitureItem[], twoRooms = false)
     site: undefined,
     flues: undefined,
     levels: [level],
-    furnishing: {
-      version: 1,
-      variants: {
-        version: 1,
-        activeId: 'initial',
-        variants: [{ id: 'initial', name: 'Aménagement initial', levels: { [level.id]: items } }],
-      },
-    },
+    furnishing: { version: 3, levels: { [level.id]: items } },
   };
   const menu = page.locator('#toggle-sidebar');
   if ((await menu.getAttribute('aria-expanded')) !== 'true') await menu.click();
@@ -116,10 +109,7 @@ async function exportedItems(page: Page) {
   const download = await event;
   const path = await download.path();
   const project = JSON.parse(await readFile(path!, 'utf8'));
-  const activeVariant = project.furnishing.variants.variants.find(
-    (v: { id: string }) => v.id === project.furnishing.variants.activeId,
-  );
-  return activeVariant.levels['actions-level'] as FurnitureItem[];
+  return project.furnishing.levels['actions-level'] as FurnitureItem[];
 }
 test.beforeEach(async ({ page }) => {
   if (process.env.MYBOB_E2E_SLOW_CPU === '1') {

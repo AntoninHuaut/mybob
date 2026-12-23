@@ -1,5 +1,6 @@
 import type { HouseProject } from '../model/types';
-import type { ViewMode } from '../scene/viewer';
+import type { CameraView, ViewMode } from '../scene/viewer';
+import { houseId } from '../model/subprojects';
 import { projectFinishes } from '../scene/finishMaps';
 import { setHidden } from '../ui/domWrites';
 import { shortLevelName } from '../ui/format';
@@ -20,9 +21,11 @@ import { openWithFeedback } from './projectOpening';
 import { mountFurniture, unmountFurniture } from './furnitureController';
 import {
   bundledFurnishing,
+  displayedSubprojects,
   findProject,
   firstProject,
   isImported,
+  rememberSubproject,
   renderProjectOptions,
 } from './projectLibrary';
 import { applyNavigationPreferences, applyQuality } from './preferences';
@@ -40,20 +43,24 @@ export function loadProject(
   levelId?: string,
   override?: HouseProject,
   /** The view to keep across a level change; a project change starts in Vue 3D. */
-  keep?: { mode: ViewMode; exterior: boolean },
+  keep?: { mode: ViewMode; exterior: boolean; camera?: CameraView },
 ) {
   const { viewer } = app;
   // A project received by link is not in the project list: reloading it by its identifier
-  // (level change) must keep its document and its read-only state, instead of falling back
+  // (level or sub-project change) must keep its document and its read-only state, instead of falling back
   // to the demonstration.
   const received =
-    override ?? (app.readOnlyLink && app.current?.id === id ? app.current : undefined);
+    override ??
+    (app.readOnlyLink ? app.receivedProjects.find((project) => project.id === id) : undefined);
   const stored = received ? undefined : (findProject(id) ?? firstProject());
   // A received project is shown as it was shared; an owned one as painted here.
   const p = received ?? (stored && paintedProject(stored));
   if (!p) return;
   app.readOnlyLink = Boolean(received);
-  if (!received) app.receivedShare = undefined;
+  if (!received) {
+    app.receivedShare = undefined;
+    app.receivedProjects = [];
+  }
   unmountFurniture();
   app.current = p;
   app.layoutSession.register(
@@ -75,16 +82,17 @@ export function loadProject(
   if (received) {
     // The received project is not in the list: a dedicated entry, removed on the next
     // normal load by renderProjectOptions.
-    if (!projectSelect.querySelector(`option[value="${CSS.escape(p.id)}"]`)) {
+    if (!projectSelect.querySelector(`option[value="${CSS.escape(houseId(p))}"]`)) {
       const option = document.createElement('option');
-      option.value = p.id;
+      option.value = houseId(p);
       option.textContent = `${p.name} - reçu`;
       projectSelect.append(option);
     }
   } else {
     renderProjectOptions();
   }
-  projectSelect.value = p.id;
+  projectSelect.value = houseId(p);
+  renderSubprojectOptions();
   el('#header-project').textContent = p.name;
   el('#project-description').textContent = p.description;
   setHidden(el('#demo-notice'), p.id !== 'studio-demo');
@@ -110,15 +118,52 @@ export function loadProject(
   // start (Vue 3D if no free point is found there).
   if (keep?.exterior) viewer.setExteriorView(true);
   else if (keep && keep.mode !== 'overview') setMode(keep.mode);
+  if (keep?.camera) viewer.restoreCamera(keep.camera);
   syncSelection();
   if (!received) {
     try {
       localStorage.setItem('maison-atelier:last-project', p.id);
+      rememberSubproject(p);
     } catch {
       /* browser storage may be unavailable */
     }
     scheduleLinkHashUpdate();
   }
+}
+
+/** The header's sub-project choice, shown from two on, and its actions in the « ⋯ » menu. */
+export function renderSubprojectOptions() {
+  const all = displayedSubprojects();
+  const several = all.length > 1;
+  setHidden(el('#subproject-wrap'), !several);
+  const select = el<HTMLSelectElement>('#subproject-select');
+  select.replaceChildren(
+    ...all.map(({ id, subproject, name }) => {
+      const option = document.createElement('option');
+      option.value = id;
+      option.textContent = subproject?.name ?? name;
+      return option;
+    }),
+  );
+  select.value = app.current.id;
+  setHidden(el('#rename-subproject'), !several);
+  setHidden(el('#remove-subproject'), !several);
+  for (const action of ['duplicate', 'rename', 'remove'])
+    el<HTMLButtonElement>(`#${action}-subproject`).disabled = app.readOnlyLink;
+}
+
+/** Shows another sub-project of the house from the same place: view, level and camera stay. */
+export function openSubproject(id: string) {
+  const { viewer } = app;
+  return openWithFeedback(
+    () =>
+      loadProject(id, viewer.level.id, undefined, {
+        mode: viewer.mode,
+        exterior: viewer.exteriorView,
+        camera: viewer.cameraView(),
+      }),
+    'Ouverture du sous-projet…',
+  );
 }
 
 /** Changes the displayed level of the current project, keeping the view. */
