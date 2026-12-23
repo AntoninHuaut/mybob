@@ -116,7 +116,7 @@ One line per area: **area** — files — role.
 - **Furniture materials** — `src/furniture/surfaceField.ts`, `formPreview.ts` — « Matière » select of the popup and add form; values in `model.ts`
 - **Furniture — rendering** — `src/furniture/layer.ts`, `planSymbols.ts` — Meshes, selection, dragging, layers, plan clipping, 2D architectural Plan silhouettes
 - **Furniture catalogue** — `src/furniture/thumbnail.ts`, `pieceParts.ts`, `panel.ts`, `app/furniturePlacing.ts` — The add dialog's pictures: `furniturePicture` builds a new piece in a virtual scene (`buildPieceParts`, the same parts as `FurnitureLayer`) and rasterizes it on the processor, a picture per frame, kept for the visit. « Poser d’un clic »: the `placing` Plan tool, whose ghost is what `findFurniturePlacement` returns
-- **Furniture — categories** — `src/furniture/categories/` — One folder per family (`tables`, `seating`, `sofa`, `storage`, `runs` for dressing chains, `kitchen`, `shower`, `tv`, `bathroom`, `stoves`, `equipment`, `wall-plate`, `custom`), each split into pure `model.ts` (presets, validation, creation defaults, footprint, solid volumes, actions), DOM `form.ts` (dialog fields, reading, exact values) and Babylon `geometry.ts`; the shower adds `column.ts`, the column layout its model and geometry share. `models.ts`, `forms.ts` and `geometry.ts` are the `Record<FurnitureKind, …>` registries; see [ADR 0004](adr/0004-furniture-categories-as-layered-folders.md)
+- **Furniture — categories** — `src/furniture/categories/` — One folder per family (`tables`, `seating`, `sofa`, `storage`, `runs` for dressing chains, `kitchen`, `shower`, `tv`, `bathroom`, `stoves`, `equipment`, `wall-plate`, `wall-light`, `custom`), each split into pure `model.ts` (presets, validation, creation defaults, footprint, solid volumes, actions), DOM `form.ts` (dialog fields, reading, exact values) and Babylon `geometry.ts`; the shower adds `column.ts`, the column layout its model and geometry share. `models.ts`, `forms.ts` and `geometry.ts` are the `Record<FurnitureKind, …>` registries; see [ADR 0004](adr/0004-furniture-categories-as-layered-folders.md)
 - **Furniture — shapes** — `src/furniture/categories/shapes.ts` — Pure vertex data of the curved solids every category draws with: lofts, tubes, turned parts, cushions
 - **Furniture — drawn details** — `src/furniture/categories/drawing.ts` — Flat faces whose thin details (fan guard, fins, breakers) are a texture instead of geometry: `drawingMap` paints it, `drawingData` carries it. `FurnitureLayer` shares one per identical drawing and frees it with its last owner; the catalogue pictures sample it on the processor
 - **Furniture contact** — `src/furniture/contactShadow.ts` — Procedural rounded-rect alpha tile, deeper without ambient occlusion, skipped above 5 cm elevation
@@ -480,6 +480,9 @@ A pixel takes its zone a few centimetres in front of its surface, then adds the 
 zone through Babylon's own point-light code. A square inside a wall takes every lamp. Lamps
 are therefore not counted against `maxSimultaneousLights`, and switching one only rewrites
 the table: no material is recompiled. Lamps cast no shadow.
+
+Wall lights are furniture: `FurnitureLayer.onLamps` hands them to `HouseViewer.setWallLamps`,
+which lights them with the ceiling lamps.
 
 The lamps are inserted at Babylon's `CUSTOM_LIGHT0_COLOR` marker; `tests/room-lights.test.ts`
 fails if an update renames it.

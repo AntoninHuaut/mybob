@@ -652,6 +652,23 @@ export function planSymbolLines(item: FurnitureItem): Point2[][] {
         ],
       ];
 
+    case 'wall-light': {
+      const r = Math.min(hw, hd);
+      const diagonal = r * Math.SQRT1_2;
+      return [
+        rectLines(-hw, -hd, hw, hd),
+        ovalLines(0, 0, r, r),
+        [
+          [-diagonal, -diagonal],
+          [diagonal, diagonal],
+        ],
+        [
+          [-diagonal, diagonal],
+          [diagonal, -diagonal],
+        ],
+      ];
+    }
+
     case 'wall-plate': {
       const r = 0.033;
       return [

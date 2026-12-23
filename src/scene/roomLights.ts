@@ -20,13 +20,17 @@ export interface RoomLight {
   id: string;
   position: Vector3;
   intensity: number;
+  /** Next to a ceiling light's: a wall light is weaker. */
+  strength?: number;
+  /** Lights or puts out what is seen of the lamp itself. */
+  setGlow(lit: boolean): void;
 }
 
 const installed = new WeakMap<Scene, RoomLights>();
 
-/** Sends the lamps' present intensities to the GPU; nothing is compiled again. */
-export function updateRoomLights(scene: Scene): void {
-  installed.get(scene)?.update();
+/** Sends the lamps and their intensities to the GPU; nothing is compiled again. */
+export function updateRoomLights(scene: Scene, lights: readonly RoomLight[]): void {
+  installed.get(scene)?.update(lights);
 }
 
 /** The displayed level's lamps and the plan of the rooms each one fills. */
@@ -34,15 +38,14 @@ export class RoomLights {
   readonly zones: RoomZones;
   readonly plan: RawTexture;
   /** One column per lamp: its place and zone, then its colour. */
-  readonly table: RawTexture;
+  table: RawTexture;
   /** Lamps written to the table: those switched off are left out. */
   count = 0;
-  private readonly data: Float32Array;
+  private data = new Float32Array(0);
 
   constructor(
-    scene: Scene,
+    private readonly scene: Scene,
     level: Level,
-    private readonly lights: readonly RoomLight[],
   ) {
     installed.get(scene)?.dispose();
     installed.set(scene, this);
@@ -60,23 +63,29 @@ export class RoomLights {
       Constants.TEXTURETYPE_UNSIGNED_BYTE,
     );
     this.plan.wrapU = this.plan.wrapV = Constants.TEXTURE_CLAMP_ADDRESSMODE;
-    const columns = Math.max(1, lights.length);
+    this.table = this.createTable(1);
+  }
+
+  private createTable(columns: number) {
     this.data = new Float32Array(columns * 2 * 4);
-    this.table = RawTexture.CreateRGBATexture(
+    return RawTexture.CreateRGBATexture(
       this.data,
       columns,
       2,
-      scene,
+      this.scene,
       false,
       false,
-      nearest,
+      Constants.TEXTURE_NEAREST_SAMPLINGMODE,
       Constants.TEXTURETYPE_FLOAT,
     );
-    this.update();
   }
 
-  update(): void {
-    const lit = this.lights.filter((light) => light.intensity > 0);
+  update(lights: readonly RoomLight[]): void {
+    if (lights.length * 8 > this.data.length) {
+      this.table.dispose();
+      this.table = this.createTable(lights.length);
+    }
+    const lit = lights.filter((light) => light.intensity > 0);
     const second = this.data.length / 2;
     lit.forEach(({ position: { x, y, z }, intensity }, index) => {
       // A lamp drawn inside a wall would otherwise light every room.

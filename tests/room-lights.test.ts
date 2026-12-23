@@ -38,18 +38,20 @@ test('the lamps lit are written with the zone of their room, those off are left 
       id,
       position: new Vector3(x, 2.1, 2),
       intensity: 0.5,
+      setGlow() {},
     });
     const lamps = [lamp('west', 1), lamp('wall', 3), lamp('east', 5)];
-    const lights = new RoomLights(scene, level, lamps);
+    const lights = new RoomLights(scene, level);
     let written: Float32Array = new Float32Array();
+    updateRoomLights(scene, lamps);
     lights.table.update = (data) => void (written = data as Float32Array);
-    updateRoomLights(scene);
+    updateRoomLights(scene, lamps);
     assert.equal(lights.count, 3);
     const zone = (index: number) => written[index * 4 + 3];
     assert.notEqual(zone(0), zone(2), 'each lamp fills its own room');
     assert.equal(zone(1), OUTSIDE_ZONE, 'a lamp inside a wall lights no room');
     lamps[0].intensity = 0;
-    updateRoomLights(scene);
+    updateRoomLights(scene, lamps);
     assert.equal(lights.count, 2);
     assert.equal(written[4], 5, 'the lamps still lit move up');
   } finally {

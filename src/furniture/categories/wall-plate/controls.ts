@@ -1,6 +1,7 @@
 import { alongWall, insideSwing, pointInPolygon } from '../../../model/geometry';
 import { hasShutter, OPENING_CATALOGUE, openingType } from '../../../model/openingCatalogue';
 import type { Level, Point2, ProjectSite } from '../../../model/types';
+import type { WallLamp } from '../wall-light/model';
 import type { WallPlatePost } from '../../model';
 import { postOffsets, type ControlPost } from './model';
 
@@ -33,17 +34,25 @@ function shutterTargets(level: Level): PlateTarget[] {
     );
 }
 
-const lightTargets = (level: Level): PlateTarget[] =>
-  level.lights.map(({ id, position }) => ({
+const lightTargets = (level: Level, lamps: readonly WallLamp[], label: string): PlateTarget[] =>
+  lamps.map(({ id, position }) => ({
     id,
     post: 'switch',
     room: roomName(level, position),
-    label: 'Lampe',
+    label,
   }));
 
 /** What the level's plates can operate, in the order of its rooms. */
-export function plateTargets(level: Level, site: ProjectSite | undefined): PlateTarget[] {
-  const targets = [...lightTargets(level), ...(site?.shutterColor ? shutterTargets(level) : [])];
+export function plateTargets(
+  level: Level,
+  site: ProjectSite | undefined,
+  lamps: readonly WallLamp[],
+): PlateTarget[] {
+  const targets = [
+    ...lightTargets(level, level.lights, 'Lampe'),
+    ...lightTargets(level, lamps, 'Applique'),
+    ...(site?.shutterColor ? shutterTargets(level) : []),
+  ];
   const order = [...level.rooms.map((room) => room.name), NO_ROOM];
   const alike = (a: PlateTarget) => (b: PlateTarget) => a.room === b.room && a.label === b.label;
   return targets

@@ -1325,6 +1325,7 @@ export function buildHouse(
         light.position[1],
       ),
       intensity: FIXTURE_LIGHT_INTENSITY,
+      setGlow: (lit) => void (fixture.material = lit ? materials.glow : materials.plaster),
     });
   }
   // Never bake a moving leaf or its handles into its wall.
@@ -1372,7 +1373,7 @@ export function buildHouse(
   // After the merge: a room's paint stays its own mesh, so a new colour rebuilds only it.
   const paint = buildWallPaint(level, scene, materials, wallNodes, wallPieces);
   // A stacked level must not replace the displayed level's lamps.
-  if (fixtureLights) new RoomLights(scene, level, roomLights);
+  if (fixtureLights) new RoomLights(scene, level);
   const planFloorMaterials = new Map<string, StandardMaterial>();
   const setPlanStyle = (enabled: boolean) => {
     for (const part of woodenStairs) part.material = enabled ? materials.slab : materials.stairWood;

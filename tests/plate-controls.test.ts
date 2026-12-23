@@ -1,8 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
-import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
-import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
 import { UniversalCamera } from '@babylonjs/core/Cameras/universalCamera';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { PointerEventTypes, PointerInfo } from '@babylonjs/core/Events/pointerEvents';
@@ -79,13 +77,14 @@ function setup(params: WallPlateParams) {
   const walk = new UniversalCamera('walk', new Vector3(1.1, 1.65, 2), scene);
   scene.activeCamera = walk;
   const shutters = ['w1', 'w2'].map((id) => ({ id: `shutter:${id}`, target: 0 }));
-  const roomLights: RoomLight[] = level.lights.map(({ id }) => ({
+  const glowing = new Set<string>();
+  const lamp = (id: string): RoomLight => ({
     id,
     position: Vector3.Zero(),
     intensity: 1,
-  }));
-  const fixtures = level.lights.map(({ id }) => CreateBox(`fixture:${id}`, {}, scene));
-  const glow = new StandardMaterial('glow', scene);
+    setGlow: (lit) => void (lit ? glowing.add(id) : glowing.delete(id)),
+  });
+  const roomLights = level.lights.map(({ id }) => lamp(id));
   const viewer = Object.assign(Object.create(HouseViewer.prototype), {
     currentMode: 'walk',
     scene,
@@ -95,8 +94,8 @@ function setup(params: WallPlateParams) {
     exterior: { shutters },
     lightOn: true,
     switched: new Set(),
-    materials: { glow, plaster: new StandardMaterial('plaster', scene) },
-    house: { roomLights, fixtures },
+    wallLamps: [],
+    house: { roomLights },
     requestRender() {},
   }) as HouseViewer;
   /** Looks `offset` metres to the right of the plate's centre. */
@@ -112,7 +111,7 @@ function setup(params: WallPlateParams) {
     viewer,
     look,
     lit: () => roomLights.filter(({ intensity }) => intensity > 0).map(({ id }) => id),
-    glowing: () => fixtures.filter(({ material }) => material === glow).map(({ name }) => name),
+    glowing: () => [...glowing],
     lowered: () => shutters.map(({ target }) => target === 1),
     done() {
       layer.dispose();
@@ -159,7 +158,7 @@ test('each switch puts its own lights on or off, two switches share one', () => 
   look(-0.071);
   viewer.useAhead();
   assert.deepEqual(lit(), ['east', 'middle']);
-  assert.deepEqual(glowing(), ['fixture:east', 'fixture:middle'], 'an off lamp does not glow');
+  assert.deepEqual(glowing(), ['east', 'middle'], 'an off lamp does not glow');
   look(0);
   viewer.useAhead();
   assert.deepEqual(lit(), ['middle'], 'one was still on: both go off');
@@ -190,7 +189,11 @@ test('« Éclairages » sets every light, then each switch stays free', () => {
 test('the lights of a room are named in their order, those outside come last', () => {
   const lights = [{ id: 'porch', position: [9, 9] as [number, number] }, ...level.lights];
   assert.deepEqual(
-    plateTargets({ ...level, lights }, undefined).map(({ id, room, label }) => [id, room, label]),
+    plateTargets({ ...level, lights }, undefined, []).map(({ id, room, label }) => [
+      id,
+      room,
+      label,
+    ]),
     [
       ['west', 'Séjour', 'Lampe 1'],
       ['east', 'Séjour', 'Lampe 2'],

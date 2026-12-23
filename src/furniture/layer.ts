@@ -40,6 +40,8 @@ import {
   type FurnitureSurface,
   type ShowerFloorFinish,
 } from './model';
+import { wallLamps } from './categories/wall-light/model';
+import type { RoomLight } from '../scene/roomLights';
 import { furnitureDistances, type SnapGuide, type SnapResult } from './checks';
 import { planSymbolLines, planSymbolRects } from './planSymbols';
 import { circulationBands, CIRCULATION_TIGHT } from './circulation';
@@ -128,6 +130,8 @@ function billboardLabelMesh(scene: Scene, name: string, material: StandardMateri
   return mesh;
 }
 
+const LAMP_GLOW = Color3.FromHexString('#f4dec0').toLinearSpace(true);
+
 /** Metres throughout. Furniture front is local +Z; yaw follows Babylon rotation.y. */
 export class FurnitureLayer {
   onSelect?: (id: string | undefined) => void;
@@ -142,6 +146,8 @@ export class FurnitureLayer {
   snapPlacement?: (item: FurnitureItem, items: FurnitureItem[]) => SnapResult;
   /** The house answers this press itself (a linked switch in Vue 3D): nothing is selected. */
   claims?: (hit: PickingInfo | null) => boolean;
+  /** The wall lights now standing, each time a piece changes or moves. */
+  onLamps?: (lamps: readonly RoomLight[]) => void;
   private items: FurnitureItem[] = [];
   private visuals = new Map<string, Visual>();
   private planMaterials = new Map<PBRMaterial, StandardMaterial>();
@@ -237,6 +243,26 @@ export class FurnitureLayer {
     if (this.selected && !ids.has(this.selected)) this.selected = undefined;
     this.drawOverlays();
     this.drawCirculation();
+    this.tellLamps();
+  }
+
+  private tellLamps() {
+    if (!this.onLamps) return;
+    const items = new Map(this.items.map((item) => [item.id, item]));
+    this.onLamps(
+      wallLamps(this.items).map(({ id, position: [x, z] }) => {
+        const { position, elevation = 0, height } = items.get(id)!;
+        const y = floorElevationAt(this.level, position) + elevation + height / 2;
+        const glass = this.visuals.get(id)!.materials.find(({ name }) => name.includes(':lamp:'))!;
+        return {
+          id,
+          position: new Vector3(x, y, z),
+          intensity: 0,
+          strength: 0.5,
+          setGlow: (lit) => void (glass.emissiveColor = lit ? LAMP_GLOW : Color3.Black()),
+        };
+      }),
+    );
   }
 
   select(id: string | undefined): void {
@@ -735,6 +761,7 @@ export class FurnitureLayer {
       const visual = this.visuals.get(member.id);
       if (visual) this.placeVisual(visual, member);
     }
+    this.tellLamps();
     this.drawOverlays();
     this.onChange?.(structuredClone(this.items), false);
   }
@@ -1162,6 +1189,7 @@ export class FurnitureLayer {
     if (this.disposed) return;
     this.finishDrag(false);
     this.disposed = true;
+    this.onLamps?.([]);
     this.scene.onPointerObservable.remove(this.observer);
     this.scene.onBeforeRenderObservable.remove(this.labelObserver);
     if (typeof window !== 'undefined') {

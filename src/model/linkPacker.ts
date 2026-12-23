@@ -125,6 +125,7 @@ const FURNITURE_KIND_ORDER: FurnitureKind[] = [
   'water-softener',
   'electrical-panel',
   'wall-plate',
+  'wall-light',
 ];
 
 const enumInt = <T extends string>(list: readonly T[], value: T): number => {
@@ -323,13 +324,20 @@ function packVariant(packer: Packer, variant: LayoutVariant, levelIds: string[])
 }
 
 /** What a link of a wall plate leads to, written before its position. Append only. */
-const LINK_TARGETS = ['opening', 'light'] as const;
+const LINK_TARGETS = ['opening', 'light', 'furniture'] as const;
 
 /** Where a post's target stands: its kind, then its position; none once gone from the level. */
-function linkPlace(level: Level, post: WallPlatePost, id: string): number[] | undefined {
+function linkPlace(
+  level: Level,
+  items: readonly FurnitureItem[],
+  post: WallPlatePost,
+  id: string,
+): number[] | undefined {
   if (post === 'switch') {
     const light = level.lights.findIndex((candidate) => candidate.id === id);
-    return light < 0 ? undefined : [LINK_TARGETS.indexOf('light'), light];
+    if (light >= 0) return [LINK_TARGETS.indexOf('light'), light];
+    const lamp = items.findIndex((item) => item.kind === 'wall-light' && item.id === id);
+    return lamp < 0 ? undefined : [LINK_TARGETS.indexOf('furniture'), lamp];
   }
   for (const [w, wall] of level.walls.entries()) {
     const opening = (wall.openings ?? []).findIndex((candidate) => candidate.id === id);
@@ -343,11 +351,11 @@ function plateLinks({ levels, furnishing }: ShareDocument): number[][] {
   const links: number[][] = [];
   (furnishing?.variants.variants ?? []).forEach((variant, v) =>
     levels.forEach((level, l) =>
-      (variant.levels[level.id] ?? []).forEach((item, i) => {
+      (variant.levels[level.id] ?? []).forEach((item, i, items) => {
         if (item.kind !== 'wall-plate') return;
         item.params.targets?.forEach((ids, p) => {
           for (const id of ids) {
-            const place = linkPlace(level, item.params.posts[p], id);
+            const place = linkPlace(level, items, item.params.posts[p], id);
             if (place) links.push([v, l, i, p, ...place]);
           }
         });
@@ -1247,10 +1255,14 @@ function readPack(data: Uint8Array): ShareDocument {
       const level = project.levels[reader.u()];
       const item = level && variant?.levels[level.id][reader.u()];
       const post = reader.u();
+      const target = reader.oneOf(LINK_TARGETS);
+      const place = reader.u();
       const id =
-        reader.oneOf(LINK_TARGETS) === 'light'
-          ? level?.lights[reader.u()]?.id
-          : level?.walls[reader.u()]?.openings?.[reader.u()]?.id;
+        target === 'light'
+          ? level?.lights[place]?.id
+          : target === 'furniture'
+            ? level && variant?.levels[level.id][place]?.id
+            : level?.walls[place]?.openings?.[reader.u()]?.id;
       if (item?.kind !== 'wall-plate' || post >= item.params.posts.length || !id)
         throw new LinkPackError('Liaison de plaque illisible.');
       (item.params.targets ??= item.params.posts.map(() => []))[post].push(id);

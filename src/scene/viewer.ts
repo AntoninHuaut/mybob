@@ -9,7 +9,7 @@ import {
 } from './cameraTransition';
 import { smoothstep } from './surfaceMaps';
 import { aimedPost, type AimedPost } from './plateAim';
-import { installRoomLights } from './roomLights';
+import { installRoomLights, type RoomLight } from './roomLights';
 import {
   plateTargets,
   postAction,
@@ -327,6 +327,8 @@ export class HouseViewer {
   private lightOn = true;
   /** Lights a switch has set apart from `lightOn`. */
   private readonly switched = new Set<string>();
+  /** The displayed level's wall lights, held by the furniture. */
+  private wallLamps: readonly RoomLight[] = [];
   private dimensionOn = false;
   private paused = false;
   private capturing = false;
@@ -1236,7 +1238,11 @@ export class HouseViewer {
 
   /** What the post's links still lead to on the displayed level, with their present state. */
   private postTargets({ post, targets }: AimedPost) {
-    return plateTargets(this.level, this.site)
+    const lamps = this.wallLamps.map(({ id, position: { x, z } }) => ({
+      id,
+      position: [x, z] as Point2,
+    }));
+    return plateTargets(this.level, this.site, lamps)
       .filter((target) => target.post === post && targets.includes(target.id))
       .flatMap((target) => {
         if (target.post === 'switch')
@@ -1308,6 +1314,12 @@ export class HouseViewer {
         d.open = open;
         d.target = open ? 1 : 0;
       });
+  }
+
+  setWallLamps(lamps: readonly RoomLight[]) {
+    this.wallLamps = lamps;
+    this.updateLamps();
+    this.requestRender();
   }
 
   /** Sets every light; each switch is then free to change its own. */
@@ -1850,14 +1862,9 @@ export class HouseViewer {
   }
 
   private updateLamps() {
-    const { roomLights, fixtures } = this.house;
-    roomLights.forEach(({ id }, index) => {
-      if (this.materials)
-        fixtures[index].material = this.materials[this.isLit(id) ? 'glow' : 'plaster'];
-    });
     applyFixtureLights(
       this.scene,
-      roomLights,
+      [...this.house.roomLights, ...this.wallLamps],
       this.mode,
       (id) => this.isLit(id),
       this.solarPosition?.altitudeDeg,

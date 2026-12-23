@@ -1095,13 +1095,15 @@ test('a share link keeps what each post operates, and drops links to deleted tar
     pack(
       createFurniture({
         kind: 'wall-plate',
-        params: { posts: ['switch'], targets: [['gone', lamp.id]] },
+        params: { posts: ['switch'], targets: [['gone', lamp.id, 'applique']] },
       }),
+      createFurniture({ kind: 'wall-light', id: 'applique' }),
     ),
   );
-  assert.deepEqual(lit.furnishing!.variants.variants[0].levels[lit.levels[0].id][0].params, {
+  const pieces = lit.furnishing!.variants.variants[0].levels[lit.levels[0].id];
+  assert.deepEqual(pieces[0].params, {
     posts: ['switch'],
-    targets: [[lit.levels[0].lights.at(-1)!.id]],
+    targets: [[lit.levels[0].lights.at(-1)!.id, pieces[1].id]],
   });
   assert.deepEqual(pack(plate([['gone'], []])), pack(plate()), 'no link left: the same bytes');
 });

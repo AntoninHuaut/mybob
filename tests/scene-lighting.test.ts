@@ -145,7 +145,7 @@ test('suppressed shadows come back exactly as they were, even when already off',
 
 test('ceiling fixtures are dark in the plan, off when switched off, brighter in the visit', () => {
   const { scene, done } = fixture();
-  const lamp = { id: 'lamp', position: new Vector3(2, 2.5, 2), intensity: 1 };
+  const lamp = { id: 'lamp', position: new Vector3(2, 2.5, 2), intensity: 1, setGlow() {} };
   applyFixtureLights(scene, [lamp], 'plan', () => true);
   assert.equal(lamp.intensity, 0, 'plan keeps point-light hotspots dark');
   applyFixtureLights(scene, [lamp], 'overview', () => true);

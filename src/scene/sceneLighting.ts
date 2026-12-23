@@ -148,7 +148,7 @@ export function createSceneLighting(scene: Scene, level: Level) {
 /** Ceiling lights: dark in the plan and when switched off, brighter in the visit. */
 export function applyFixtureLights(
   scene: Scene,
-  lights: RoomLight[],
+  lights: readonly RoomLight[],
   mode: LightingMode,
   isLit: (id: string) => boolean,
   altitudeDeg?: number,
@@ -157,6 +157,10 @@ export function applyFixtureLights(
   const visit =
     INTERIOR_FIXTURE_INTENSITY + (NIGHT_FIXTURE_INTENSITY - INTERIOR_FIXTURE_INTENSITY) * night;
   const intensity = mode === 'walk' ? visit : FIXTURE_LIGHT_INTENSITY;
-  for (const light of lights) light.intensity = isLit(light.id) && mode !== 'plan' ? intensity : 0;
-  updateRoomLights(scene);
+  for (const light of lights) {
+    const lit = isLit(light.id);
+    light.intensity = lit && mode !== 'plan' ? intensity * (light.strength ?? 1) : 0;
+    light.setGlow(lit);
+  }
+  updateRoomLights(scene, lights);
 }

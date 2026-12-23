@@ -213,12 +213,13 @@ test('the viewer suppresses sun shadows in the plan and behind lowered walls onl
   const { engine, scene, viewer, cutaway, markers } = fixture();
   const sky = new HemisphericLight('sky', Vector3.Up(), scene);
   const sun = new DirectionalLight('sun', new Vector3(0.5, -1, -0.45), scene);
-  const lamp = { id: 'lamp', position: new Vector3(2, 2.5, 2), intensity: 1 };
+  const lamp = { id: 'lamp', position: new Vector3(2, 2.5, 2), intensity: 1, setGlow() {} };
   const ceiling = MeshBuilder.CreateBox('ceiling', {}, scene);
   Object.assign(viewer, {
     lighting: new SceneLighting(scene, sky, sun),
     lightOn: true,
     switched: new Set(),
+    wallLamps: [],
     house: { ceiling, fixtures: [], roomLights: [lamp], highlights: new Map() },
   });
   const update = () => (viewer as unknown as { updateLighting(): void }).updateLighting();
