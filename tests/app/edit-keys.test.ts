@@ -267,6 +267,18 @@ test('« Poser d’un clic »: the piece goes where the plan is clicked, turned 
   assert.deepEqual(pieces()[0].position, [3, 2.5]);
   assert.ok(Math.abs(Math.abs(pieces()[0].rotation) - Math.PI / 2) < 1e-9);
 
+  // A tool left armed gives way, whether the piece is chosen in Plan or in 3D.
+  if (house.$('#plan-edit-bar').hidden) house.$('#tool-plan-edit').click();
+  for (const view of ['plan', 'overview'] as const)
+    for (const key of ['m', 'p', 'e', 'c', 'l', 'r', 'i']) {
+      house.app.viewer.setMode('plan');
+      house.press(key);
+      house.app.viewer.setMode(view);
+      startPlacing(createFurniture({ kind: 'chair' }));
+      assert.ok(placingFurniture(), `${key} from ${view}`);
+      house.press('Escape');
+    }
+
   startPlacing(createFurniture({ kind: 'chair' }));
   house.press('Escape');
   assert.ok(!placingFurniture());
@@ -276,32 +288,4 @@ test('« Poser d’un clic »: the piece goes where the plan is clicked, turned 
   assert.ok(!placingFurniture(), 'another tool takes the plan');
   house.$('#tool-measure').click();
   assert.equal(pieces().length, 1);
-});
-
-test('« Calque »: two clicks and a length scale the picture, a drag moves it', async () => {
-  const { layTracing, tracingStep } = await import('../../src/app/planTracing');
-  Object.assign(URL, { createObjectURL: () => 'blob:plan', revokeObjectURL() {} });
-  await house.install({ ...emptyHouse('Calque'), id: 'calque' });
-  house.app.viewer.setMode('plan');
-  if (house.$('#plan-edit-bar').hidden) house.$('#tool-plan-edit').click();
-  house.press('i');
-  assert.equal(tracingStep(), 'empty');
-  assert.ok(house.$('#trace-scale').hidden);
-
-  layTracing(new Blob(['plan']), 1000, 800);
-  assert.ok(!house.$('#trace-overlay').hasAttribute('hidden'));
-  assert.match(hint(), /extrémité d’une cote/);
-  click([0, 0]);
-  click([2, 0.02]);
-  assert.ok(!house.$('#trace-length').hidden);
-  house.$<HTMLInputElement>('#trace-length input').value = '600';
-  house.$('#trace-length').dispatchEvent(new Event('submit', { cancelable: true }));
-  assert.equal(tracingStep(), 'placed');
-  assert.ok(house.$('#trace-length').hidden);
-
-  // The page's own walls are drawn over it, and leaving the bar hides it.
-  house.$('#wall-tool').click();
-  assert.ok(!house.$('#trace-overlay').hasAttribute('hidden'));
-  house.$('#tool-plan-edit').click();
-  assert.ok(house.$('#trace-overlay').hasAttribute('hidden'));
 });

@@ -2,6 +2,7 @@ import { userMessage } from '../errorMessage';
 import { centimetresValue } from '../ui/inspectorFields';
 import { el } from './dom';
 import { planNotice } from './planEditBar';
+import { app } from './state';
 
 /** A dimension of the selection's chain: the wall's length, or an opening's gaps and width. */
 export type DimensionPart = 'length' | 'before' | 'width' | 'after';
@@ -23,6 +24,11 @@ export function wireTypedDimension(apply: (part: DimensionPart, metres: number) 
     field().value = shown;
     placeTypedDimension();
     field().select();
+  });
+  // The label lies over the canvas, which zooms the plan.
+  el('#plan-selection').addEventListener('wheel', (event) => {
+    event.preventDefault();
+    app.viewer.canvas.dispatchEvent(new WheelEvent('wheel', event));
   });
   form().addEventListener('submit', (event) => {
     event.preventDefault();
