@@ -156,18 +156,18 @@ test('an open flight hangs its boards between stringers, over a free floor', () 
       return mesh.getBoundingInfo().boundingBox;
     };
     const frame = parts.find((mesh) => mesh.name.endsWith(':frame'))!;
-    const boards = parts.filter((mesh) => mesh !== frame);
+    const boards = parts.filter((mesh) => /:\d+$/.test(mesh.name));
     assert.equal(boards.length, stair.steps);
     boards.forEach((board, i) => {
       const { minimumWorld, maximumWorld } = box(board);
       const top = ((i + 1) * stair.rise) / stair.steps;
       assert.ok(Math.abs(maximumWorld.y - top) < 1e-6 && Math.abs(minimumWorld.y - top) < 0.05);
     });
-    // The frame stops at both floors, and beside the flight.
+    // The frame stands on the floor, beside the flight, and its handrail passes the floor above.
     const { minimumWorld: low, maximumWorld: high } = box(frame);
-    assert.ok(Math.abs(low.y) < 1e-6 && Math.abs(high.y - stair.rise) < 1e-6);
+    assert.ok(Math.abs(low.y) < 1e-6 && high.y > stair.rise + 0.9 && high.y < stair.rise + 1.3);
     const xs = stairFootprint(stair).map((p) => p[0]);
-    assert.ok(low.x > Math.min(...xs) - 0.002 && high.x < Math.max(...xs) + 0.002);
+    assert.ok(low.x > Math.min(...xs) - 0.03 && high.x < Math.max(...xs) + 0.03);
     assert.equal(frame.checkCollisions, false);
     // The technical plan tones it like any flight.
     setPlanStyle(true);

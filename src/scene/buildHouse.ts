@@ -44,8 +44,9 @@ import { recessedDormerEaveWalls } from '../model/roofDormer';
 import type { Materials } from './materials';
 import { buildWallPaint, type WallPiece } from './wallPaint';
 import { beveledBox, facetsData, prismFacets, slopedPrismFacets } from './beveledBox';
-import { OPEN_TREAD, stairLayout } from '../model/stairGeometry';
-import { stairFrame } from './stairFrame';
+import { stairLayout } from '../model/stairGeometry';
+import { squareFootprint, stairRailing, stairwellGuard } from '../model/stairRailing';
+import { guardMesh, stairBoard, stairFrame } from './stairFrame';
 import { levelBelow } from '../model/stairs';
 import {
   ceilingHeightAt,
@@ -633,7 +634,7 @@ export function buildHouse(
 
   const woodenStairs: Mesh[] = [];
   // A tread names its stair and the way it leads: the visit takes it (`stairPassage`).
-  const flight = (stair: Stair, base: number, direction: 'up' | 'down', collision: boolean) => {
+  const flight = (stair: Stair, base: number, direction: 'up' | 'down', walls: Wall[]) => {
     const name = `stair${direction === 'down' ? '-down' : ''}:${stair.id}`;
     const part = (mesh: Mesh, collides: boolean, top: number) => {
       mesh.parent = root;
@@ -648,19 +649,48 @@ export function buildHouse(
       return mesh;
     };
     const steps = stairLayout(stair).treads.map(({ polygon, top }, i) => {
-      const bottom = stair.open ? top - OPEN_TREAD : 0;
-      return part(prism(`${name}:${i}`, polygon, base + bottom, base + top, scene), collision, top);
+      const step = `${name}:${i}`;
+      const mesh = stair.open
+        ? stairBoard(step, polygon, base + top, scene)
+        : prism(step, polygon, base, base + top, scene);
+      return part(mesh, true, top);
     });
-    // The stringers would snag a visitor climbing between them.
-    if (stair.open)
-      steps.push(part(stairFrame(`${name}:frame`, stair, base, scene), false, stair.rise));
+    if (stair.open) {
+      const railing = stairRailing(stair, walls);
+      // Stringers and railing would snag a visitor climbing between them.
+      steps.push(part(stairFrame(`${name}:frame`, stair, railing, base, scene), false, stair.rise));
+      // Unseen, below the treads only: a visitor under the flight goes round its newels.
+      for (const newel of railing.newels) {
+        if (!newel.stop) continue;
+        const [low, high] = [base, base + newel.stop];
+        const stop = prism(`${name}:newel`, squareFootprint(newel), low, high, scene);
+        stop.isVisible = false;
+        steps.push(part(stop, true, 0));
+      }
+    }
     return steps;
   };
-  for (const stair of level.stairs ?? []) flight(stair, 0, 'up', true);
+  for (const stair of level.stairs ?? []) flight(stair, 0, 'up', level.walls);
   // Built below this floor, inside its void, and walked down in the visit (shown there only).
   const stairsDown = flightsBelow.flatMap(({ stair, base }) =>
-    flight(stair, base.elevation - level.elevation, 'down', true),
+    flight(stair, base.elevation - level.elevation, 'down', base.walls),
   );
+  if (flightsBelow.some(({ stair }) => stair.open)) {
+    const railing = stairwellGuard(
+      level,
+      flightsBelow.map(({ stair }) => stair),
+      flightsBelow[0].base.walls,
+    );
+    if (railing.rails.length) {
+      const guard = guardMesh('stair-guard', railing, scene);
+      guard.parent = root;
+      guard.material = materials.stairWood;
+      guard.receiveShadows = true;
+      shadow?.addShadowCaster(guard);
+      guard.metadata = { kind: 'stair-guard' };
+      woodenStairs.push(guard);
+    }
+  }
 
   const doors: DoorInstance[] = [];
   const wallNodes = new Map<string, TransformNode>();

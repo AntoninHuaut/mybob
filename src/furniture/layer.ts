@@ -45,6 +45,7 @@ import { planSymbolLines, planSymbolRects } from './planSymbols';
 import { circulationBands, CIRCULATION_TIGHT } from './circulation';
 import { constrainGroupDrag, groupMembers } from './groups';
 import { buildPieceParts } from './pieceParts';
+import { drawingMap, type Drawing } from './categories/drawing';
 import { dropFurnitureInRoom } from './roomMove';
 import { layoutLabels, type LabelRect } from '../ui/labelLayout';
 import type { FurnitureViewState } from './viewState';
@@ -89,6 +90,9 @@ interface Drag {
   /** The pointer is over a room the sweep cannot reach: where the release would land. */
   drop?: { room: Room; target: Point2; items?: FurnitureItem[] };
 }
+
+/** Texels on a side of a drawn face: about a millimetre each on the outdoor unit's fan. */
+const DRAWING_SIZE = 512;
 
 /** How far the pointer moves before a pending drop searches its landing again. */
 const DROP_RESEARCH = 0.05;
@@ -457,6 +461,31 @@ export class FurnitureLayer {
     return mat;
   }
 
+  /** Shared material of a drawn face, released with its own map. */
+  private drawnMaterial(owned: PBRMaterial[], drawing: Drawing): PBRMaterial {
+    const key = JSON.stringify(['drawing', drawing]);
+    const cached = this.materialCache.get(key);
+    if (cached) {
+      if (!owned.includes(cached.material)) {
+        cached.owners++;
+        owned.push(cached.material);
+      }
+      return cached.material;
+    }
+    const mat = new PBRMaterial('furniture:drawing', this.scene);
+    mat.albedoTexture = uploadSurfaceMap(
+      this.scene,
+      'furniture:drawing',
+      drawingMap(drawing, DRAWING_SIZE),
+    );
+    mat.metallic = 0;
+    mat.roughness = 0.6;
+    mat.metadata = { ownsTextures: true, drawing: true };
+    owned.push(mat);
+    this.materialCache.set(key, { material: mat, owners: 1 });
+    return mat;
+  }
+
   /** Shared PBR material for this piece; `owned` collects the ones the piece must release. */
   private pieceMaterial(
     item: FurnitureItem,
@@ -539,7 +568,9 @@ export class FurnitureLayer {
     const material = (name: string, color: Color3, surface?: FurnitureSurface) =>
       this.pieceMaterial(item, materials, name, color, surface);
     const tiles = (finish: ShowerFloorFinish) => this.tileMaterial(materials, finish);
-    const root = buildPieceParts(item, this.scene, material, tiles);
+    const root = buildPieceParts(item, this.scene, material, tiles, (drawing) =>
+      this.drawnMaterial(materials, drawing),
+    );
     // Bake child transforms (including dressing runs) while the piece root is
     // still identity, then retain one collidable triangle mesh per finish.
     // A part that moves on its own (a swing flap) keeps its mesh and pivot, thawed to move.

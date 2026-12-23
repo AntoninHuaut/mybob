@@ -38,7 +38,7 @@ When the selected piece's back stands against an interior partition (parallel to
 
 A drag sweeps the piece along its path, so a fast pointer never jumps a wall. When the pointer goes over another room that the sweep cannot reach, the piece waits at the wall and a translucent ghost shows where it would land: the valid spot of that room nearest to the pointer (`dropFurnitureInRoom`), searched again every 5 cm of pointer travel. Releasing lands it there, one Annuler action; bringing the pointer back into a reachable room removes the ghost. The building, the stairs and the floor openings are mandatory there; overlapping another piece stays a diagnostic. An interrupted drag (window blur, cancelled pointer, mode change) never lands. Invalid positions imported from older files are not silently moved. They stay flagged and can be dragged out of the wall. The Position field moves a piece directly into another room; dragging respects the obstacles on its path.
 
-Distances start from the centres of the four faces. Clearance and opening envelopes are adjustable; intersection and swing warnings are conservative geometric aids, with no regulatory certification. A door swing warning names the door by the rooms on each side of its wall, the furniture's side first, or as the exterior door of its room. The theoretical delivery module accounts for neither tilting, nor packaging, nor turns along the path; it is no longer exposed as a placement warning. Clearances are optional, with no value imposed when adding. Each leaf of a double door sweeps its own half. A piece standing in a flight of stairs (solid down to the floor, or, when open, below its stringers), or over a stairwell or a hatch, gets a warning.
+Distances start from the centres of the four faces. Clearance and opening envelopes are adjustable; intersection and swing warnings are conservative geometric aids, with no regulatory certification. A door swing warning names the door by the rooms on each side of its wall, the furniture's side first, or as the exterior door of its room. The theoretical delivery module accounts for neither tilting, nor packaging, nor turns along the path; it is no longer exposed as a placement warning. Clearances are optional, with no value imposed when adding. Each leaf of a double door sweeps its own half. A piece standing in a flight of stairs (solid down to the floor, or, when open, below its stringers or against a newel), or over a stairwell or a hatch, gets a warning.
 
 During placement, only the distances to obstacles are shown (« Écart »); the piece's dimensions stay available in its card. Besides the four axes towards the walls, the selected piece gets a real dimension (closest points of the footprints) to each neighbour outside its linked set within 1 m — at most three. Members of the same linked set (table + chairs) are never dimensioned against each other: the set moves as one block. Gaps ≤ 2 cm stay hidden.
 
@@ -116,6 +116,9 @@ The 3D finishes use PBR: finish roughness 0.6, fabric 0.95 with a shared 512² p
 counterpart with the previous diffuse/specular palette, alpha and face-culling policy. Counterparts are released on return
 to 3D. Box parts have a 4 mm chamfer, reduced to one fifth of the thinnest dimension for
 small parts; curved parts come from `categories/shapes.ts`; L-shaped upholstery keeps its closed continuous polygonal solids.
+Details a few millimetres wide on a flat front (the outdoor unit's guard and fins, the electrical panel's breakers)
+are drawn with `c.drawing` rather than modelled: seen from the garden they are thinner than a pixel, and
+geometry that thin shimmers when the view turns while a mipmapped texture averages out.
 
 One non-pickable contact mesh per piece follows its occupied convex footprints, including
 L-shaped voids. It shares a generated alpha tile, sits 2 mm above its room's finished floor,
@@ -138,4 +141,6 @@ the final counts plus 10%. NullEngine resource counts do not measure GPU frame t
 
 Curved shapes and the Équipements family then brought one piece of every kind to 81 meshes and
 19 materials, and the furnished scenes to 40,511 (large benchmark) and 33,495 (studio-demo)
-vertices; the budgets in `tests/scene-budget.test.ts` follow with the same headroom.
+vertices. Drawing the thin details of two fronts added three materials, one per drawn face (22), and
+brought the vertices down to 38,740 and 31,208, for the same 81 meshes. The budgets in
+`tests/scene-budget.test.ts` follow with the same headroom.

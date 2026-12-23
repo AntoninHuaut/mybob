@@ -1,9 +1,12 @@
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import type { PieceBuilder, PieceContext } from '../geometryContext';
-import { latheData, softBoxData, tubeData } from '../shapes';
+import { latheData, softBoxData } from '../shapes';
 
-const dark = (c: PieceContext) => c.material('screen', new Color3(0.05, 0.055, 0.06));
-const grey = (c: PieceContext) => c.material('casing', new Color3(0.3, 0.32, 0.33));
+const DARK = new Color3(0.05, 0.055, 0.06);
+const GREY = new Color3(0.3, 0.32, 0.33);
+const BREAKER = '#e8e6d9';
+const dark = (c: PieceContext) => c.material('screen', DARK);
+const grey = (c: PieceContext) => c.material('casing', GREY);
 
 /** Washing machine and dryer: a round door and a control strip on an enamelled box. */
 export const laundry: PieceBuilder = (c) => {
@@ -92,7 +95,7 @@ export const heatPump: PieceBuilder = (c) => {
 
 /** Outdoor unit: a fan behind its guard, and the finned coil beside it. */
 export const outdoorUnit: PieceBuilder = (c) => {
-  const { w, d, h, roles, box, shape } = c;
+  const { w, d, h, roles, box, shape, drawing, color } = c;
   const foot = Math.min(0.07, h * 0.1);
   const proud = Math.min(0.02, d * 0.08);
   const face = d / 2 - proud;
@@ -101,54 +104,60 @@ export const outdoorUnit: PieceBuilder = (c) => {
   box(w, h - foot, d - proud, 0, middle, -proud / 2, roles.main, undefined, 0.012);
   const radius = Math.min((h - foot) * 0.42, w * 0.32);
   const x = -w / 2 + radius + Math.min((h - foot) / 2 - radius, w * 0.06);
-  const well = [
-    [radius, 0.001],
-    [radius * 0.2, 0.001],
-    [0, 0.001],
-  ] as const;
-  shape(latheData(well, 40), dark(c), x, middle, face);
-  // Four blades and a hub, then the guard: concentric hoops on radial bars.
+  // The guard: concentric hoops and bars across, over the dark of the fan.
+  const wire = Math.min(0.008, proud * 0.4);
+  drawing(
+    {
+      width: radius * 2,
+      height: radius * 2,
+      round: true,
+      ground: DARK.toHexString(),
+      shapes: [
+        ...[0, 1, 2, 3].map((bar) => {
+          const [bx, by] = [Math.cos((bar / 4) * Math.PI), Math.sin((bar / 4) * Math.PI)];
+          const end = (side: number): [number, number] => [side * bx * radius, side * by * radius];
+          return { kind: 'bar' as const, from: end(-1), to: end(1), width: wire, color };
+        }),
+        ...[0.4, 0.6, 0.8, 1].map((t) => {
+          const outer = Math.min(radius, radius * t + wire / 2);
+          return { kind: 'ring' as const, x: 0, y: 0, outer, inner: outer - wire, color };
+        }),
+      ],
+    },
+    x,
+    middle,
+    face + 0.002,
+  );
   const hub = [
     [radius * 0.2, 0.001],
-    [radius * 0.16, proud * 0.5],
-    [0, proud * 0.55],
+    [radius * 0.16, proud * 0.95],
+    [0, proud],
   ] as const;
   shape(latheData(hub, 20), grey(c), x, middle, face);
-  const wire = Math.min(0.004, proud * 0.2);
-  for (const t of [0.4, 0.6, 0.8, 1]) {
-    const hoop = [
-      [radius * t + wire, proud * 0.7],
-      [radius * t, proud],
-      [radius * t - wire, proud * 0.7],
-    ] as const;
-    shape(latheData(hoop, 40), roles.main, x, middle, face);
-  }
-  for (let bar = 0; bar < 8; bar++) {
-    const angle = (bar / 8) * Math.PI * 2;
-    const reach = (r: number): [number, number, number] => [
-      x + Math.cos(angle) * r,
-      middle + Math.sin(angle) * r,
-      face + proud * 0.6,
-    ];
-    shape(tubeData([reach(radius * 0.18), reach(radius)], wire, 6), roles.main);
-  }
   const left = x + radius + w * 0.05;
   const right = w / 2 - w * 0.04;
   if (right - left < 0.05) return;
   const slats = Math.max(4, Math.round((h - foot) / 0.06));
-  const pitch = ((h - foot) * 0.84) / slats;
-  for (let i = 0; i < slats; i++)
-    box(
-      right - left,
-      pitch * 0.35,
-      proud * 0.4,
-      (left + right) / 2,
-      foot + (h - foot) * 0.08 + pitch * (i + 0.5),
-      face + proud * 0.2,
-      grey(c),
-      undefined,
-      0,
-    );
+  const height = (h - foot) * 0.84;
+  const pitch = height / slats;
+  drawing(
+    {
+      width: right - left,
+      height,
+      ground: color,
+      shapes: Array.from({ length: slats }, (_, i) => ({
+        kind: 'rect',
+        x: 0,
+        y: pitch * (i + 0.5) - height / 2,
+        width: right - left,
+        height: pitch * 0.35,
+        color: GREY.toHexString(),
+      })),
+    },
+    (left + right) / 2,
+    middle,
+    face + 0.002,
+  );
 };
 
 /** Salt cabinet with its lid, the control head at the back. */
@@ -174,7 +183,7 @@ export const softener: PieceBuilder = (c) => {
 
 /** Consumer unit: rows of breakers in a white frame. */
 export const electricalPanel: PieceBuilder = (c) => {
-  const { w, d, h, roles, box } = c;
+  const { w, d, h, roles, box, drawing, color } = c;
   const rim = Math.min(0.035, w * 0.08);
   const recess = Math.min(0.02, d * 0.2);
   box(w, h, d - recess, 0, h / 2, -recess / 2, roles.main);
@@ -183,38 +192,34 @@ export const electricalPanel: PieceBuilder = (c) => {
     box(rim, h, recess, side * (w / 2 - rim / 2), h / 2, front);
     box(w - 2 * rim, rim, recess, 0, h / 2 + side * (h / 2 - rim / 2), front);
   }
-  const rows = Math.max(1, Math.round((h - 2 * rim) / 0.16));
-  const pitch = (h - 2 * rim) / rows;
+  const [width, height] = [w - 2 * rim, h - 2 * rim];
+  const rows = Math.max(1, Math.round(height / 0.16));
+  const pitch = height / rows;
   const modules = 9;
-  const module = (w - 2 * rim) / (modules + 1);
-  const back = d / 2 - recess;
-  for (let row = 0; row < rows; row++) {
-    const y = rim + pitch * (row + 0.5);
-    box(module * modules + 0.008, pitch * 0.5, 0.002, 0, y, back + 0.001, dark(c), undefined, 0);
-    for (let i = 0; i < modules; i++) {
-      const x = module * (i - (modules - 1) / 2);
-      box(
-        module * 0.9,
-        pitch * 0.42,
-        recess * 0.5,
-        x,
-        y,
-        back + 0.002 + recess * 0.25,
-        roles.pale,
-        undefined,
-        0,
-      );
-      box(
-        module * 0.4,
-        pitch * 0.14,
-        recess * 0.25,
-        x,
-        y,
-        back + 0.002 + recess * 0.62,
-        grey(c),
-        undefined,
-        0,
-      );
-    }
-  }
+  const module = width / (modules + 1);
+  const rect = (x: number, y: number, rw: number, rh: number, tint: string) =>
+    ({ kind: 'rect', x, y, width: rw, height: rh, color: tint }) as const;
+  drawing(
+    {
+      width,
+      height,
+      ground: color,
+      shapes: Array.from({ length: rows }, (_, row) => {
+        const y = pitch * (row + 0.5) - height / 2;
+        return [
+          rect(0, y, module * modules + 0.008, pitch * 0.5, DARK.toHexString()),
+          ...Array.from({ length: modules }, (_, i) => {
+            const x = module * (i - (modules - 1) / 2);
+            return [
+              rect(x, y, module * 0.9, pitch * 0.42, BREAKER),
+              rect(x, y, module * 0.4, pitch * 0.14, GREY.toHexString()),
+            ];
+          }).flat(),
+        ];
+      }).flat(),
+    },
+    0,
+    h / 2,
+    d / 2 - recess + 0.002,
+  );
 };
