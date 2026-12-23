@@ -110,7 +110,7 @@ One line per area: **area** — files — role.
 - **Room viewpoints** — `src/model/roomViewpoint.ts` — None for a room entirely under 1.80 m, else an upright one; applied by room derivation and `applyPlanEdit` (`withRoomViewpoints`); roof building picks among the same candidates, also clear of walls and door swings
 - **Pure geometry** — `src/model/geometry.ts` — Areas, containment, wall segments, floor elevation
 - **Sloping ceilings** — `src/model/ceiling.ts` — Ceiling height under roof slopes (limited by `gaps` and `extent`), wall top profiles, ceiling triangles; `headroom`: a room's habitable area (ceiling ≥ 1.80 m) and its 1.80 m line; `isWalkableRoom`
-- **Share link — pack** — `src/model/linkPacker.ts` — Semantic binary pack of the `#p4:` hash (furniture params through each category's `model.ts` codec) (varints, quantisation)
+- **Share link — pack** — `src/model/linkPacker.ts` — Semantic binary pack of the `#p4:` hash (furniture params through each category's `model.ts` codec, and its `extras` for those added since) (varints, quantisation)
 - **Sub-projects** — `src/model/subprojects.ts` — `splitHouse` and `joinHouse` turn a file or link into the plans stored here and back; `houseId` tells which house a plan belongs to. Duplicating, renaming and deleting them is in `app/subprojectActions.ts`, `openSubproject` in `app/projectView.ts`
 - **Share link — URL** — `src/model/shareLink.ts` — Hash encoding/decoding, canonical state comparison
 - **Project storage** — `src/projectStorage.ts` — Reading imported projects, quarantine, 50-project limit
@@ -118,7 +118,7 @@ One line per area: **area** — files — role.
 - **Furniture materials** — `src/furniture/surfaceField.ts`, `formPreview.ts` — « Matière » select of the popup and add form; values in `model.ts`
 - **Furniture — rendering** — `src/furniture/layer.ts`, `planSymbols.ts` — Meshes, selection, dragging, layers, plan clipping, 2D architectural Plan silhouettes
 - **Furniture catalogue** — `src/furniture/thumbnail.ts`, `pieceParts.ts`, `panel.ts`, `app/furniturePlacing.ts` — The add dialog's pictures: `furniturePicture` builds a new piece in a virtual scene (`buildPieceParts`, the same parts as `FurnitureLayer`) and rasterizes it on the processor, a picture per frame, kept for the visit. « Poser d’un clic »: the `placing` Plan tool, whose ghost is what `findFurniturePlacement` returns
-- **Furniture — categories** — `src/furniture/categories/` — One folder per family (`tables`, `seating`, `sofa`, `storage`, `runs` for dressing chains, `kitchen`, `shower`, `tv`, `bathroom`, `stoves`, `equipment`, `wall-plate`, `wall-light`, `custom`), each split into pure `model.ts` (presets, validation, creation defaults, footprint, solid volumes, actions), DOM `form.ts` (dialog fields, reading, exact values) and Babylon `geometry.ts`; the shower adds `column.ts`, the column layout its model and geometry share. `models.ts`, `forms.ts` and `geometry.ts` are the `Record<FurnitureKind, …>` registries; see [ADR 0004](adr/0004-furniture-categories-as-layered-folders.md)
+- **Furniture — categories** — `src/furniture/categories/` — One folder per family (`tables`, `seating`, `sofa`, `storage`, `runs` for dressing chains, `kitchen`, `shower`, `tv`, `bathroom`, `stoves`, `equipment`, `wall-plate`, `wall-light`, `cube-shelf`, `turntable`, `hood`, `custom`), each split into pure `model.ts` (presets, validation, creation defaults, footprint, solid volumes, actions), DOM `form.ts` (dialog fields, reading, exact values) and Babylon `geometry.ts`; the shower adds `column.ts`, the column layout its model and geometry share; the kitchen adds `extrasForm.ts` (splashback, island, « Avancé ») and `fields.ts`, the row helpers of its two forms. `models.ts`, `forms.ts` and `geometry.ts` are the `Record<FurnitureKind, …>` registries; see [ADR 0004](adr/0004-furniture-categories-as-layered-folders.md)
 - **Furniture — shapes** — `src/furniture/categories/shapes.ts` — Pure vertex data of the curved solids every category draws with: lofts, tubes, turned parts, cushions
 - **Furniture — drawn details** — `src/furniture/categories/drawing.ts` — Flat faces whose thin details (fan guard, fins, breakers) are a texture instead of geometry: `drawingMap` paints it, `drawingData` carries it. `FurnitureLayer` shares one per identical drawing and frees it with its last owner; the catalogue pictures sample it on the processor
 - **Furniture contact** — `src/furniture/contactShadow.ts` — Procedural rounded-rect alpha tile, deeper without ambient occlusion, skipped above 5 cm elevation
@@ -637,6 +637,9 @@ last call, and read back at start-up.
   entropy does not fit under 3 KB. Only fields carrying a stable meaning are kept:
   `project.id`, names, notes, description, source, sub-project identifiers. Repacking an unpacked
   document yields the same bytes.
+- **Newer params**: a category's codec never changes. Settings added later go through its `extras`,
+  written at the end of the pack behind their own flag, only for the pieces that use them: a house
+  without them keeps its bytes, and links made before still open.
 - **Integrity**: the pack ends with a CRC-32 (`crc32` in `linkPacker.ts`). A link altered by one
   character is refused (« Ce lien est tronqué ou illisible ») instead of decoding into another valid
   project. Legacy `#p1:`, `#p2:` and `#p3:` links are rejected with a version warning. Inflation stops at 8 MB.
@@ -829,7 +832,7 @@ scattered through `src/app/`.
 **Add a furniture type** — the kind in `FurnitureKind` (`furniture/model.ts`) and the menu
 group in `FURNITURE_CATEGORIES`, then a family folder under `furniture/categories/`: its preset
 and rules in `model.ts`, its geometry in `geometry.ts`, its dialog fields in `form.ts` when it has
-any. Register it in `categories/models.ts`, `geometry.ts` and `forms.ts`; the compiler flags any
+any (every setting in the JSON needs its field, see `AGENTS.md`). Register it in `categories/models.ts`, `geometry.ts` and `forms.ts`; the compiler flags any
 registry left out.
 
 **Add a field to the project format** — `model/schema.ts` (the type follows), `model/validate.ts`
