@@ -257,15 +257,17 @@ camera moves. Neither fires during a headset session: nothing in the page is see
 
 - Orbit temporal refinement is initialized only after a rendered scene frame establishes
   texture-fetch support. Its 16-sample TAA retains 4x MSAA on its first target for motion
-  (used in Extérieur when PrePass is off; Vue 3D's PrePass keeps `textureSamples = 1` to
-  avoid 4x MRT bandwidth) and uses Babylon's default bypass while the camera moves. Because
+  (used in Extérieur when PrePass is off; Vue 3D's PrePass takes `textureSamples = 4` on a
+  discrete GPU only (`gpuClass`), so that thin grilles do not shimmer in motion, and 1 elsewhere
+  to avoid 4x MRT bandwidth; the PrePass is shared, so releasing Vue 3D's occlusion sets it
+  back to 1 for the visit) and uses Babylon's default bypass while the camera moves. Because
   `PrePassRenderer` defers `postProcessManager._prepareFrame()` until after mesh draw,
   `createOrbitTaa` applies projection jitter before the draw phase (deduplicated per render id)
   and restores the clean projection matrix after the camera finishes and on move/exit/disposal;
   `ViewEffects.updateOrbit` also calls `camera.resetViewHistory()` when switching between
   Vue 3D and the maison fermée state so stale TAA history never ghosts across the jump. Full-resolution
   `FxaaPostProcess` (`createOrbitFxaa`) runs at the tail of the orbit chain (`orbitTaa` ->
-  `orbitOcclusion` -> `orbitFxaa`) so PrePass 1x silhouette edges and half-resolution SSAO2
+  `orbitOcclusion` -> `orbitFxaa`) so silhouette edges and half-resolution SSAO2
   seams are smoothed both at rest and in motion. Software renderers (`hardwareRenderer ===
 false`) gate off `orbitTaa`, `orbitOcclusion` and `orbitFxaa`, relying on canvas AA with
   zero post-process cost. Vue 3D and Extérieur carry no bloom since 2026-11-13 (owner's trial:

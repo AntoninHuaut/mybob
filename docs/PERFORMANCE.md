@@ -11,9 +11,15 @@ Measured 2026-11-12 on an RX 9060 XT, private house, 2.8 MP:
   sun shadow sampling ~1.1, fittings 0.26, bloom 0.2. Vue 3D occlusion ~0.8 ms.
 - Vue 3D antialiasing (measured 2026-12-06 on the RX 9060 XT, `studio-demo`, 976 × 664 px,
   `?diagnostic=passes`): Vue 3D GPU median ≈ 1.0 ms with `orbitTaa` (`0.0 ms` · 3 %), `orbitOcclusion`
-  (`0.2 ms` · 22 %, keeping `PrePassRenderTarget` at 1× MSAA — never 4× MRT MSAA) and full-res
+  (`0.2 ms` · 22 %, with `PrePassRenderTarget` at 1× MSAA) and full-res
   `orbitFxaa` (`halo, tons et FXAA`: `0.0 ms` · 2 %); software renderers gate all three off and
   rely on canvas MSAA with zero post-process cost.
+- Vue 3D multisampling (measured 2026-12-23 on the RX 9060 XT, `studio-demo`, median time of a
+  moving image, GPU included): 4× MSAA on the prepass costs 1.7 → 2.1 ms at 1364 × 783,
+  2.6 → 3.9 ms at 2304 × 1296 and 3.1 → 5.7 ms at 3200 × 1800. Kept on a discrete GPU only
+  (owner's choice): without it, details thinner than a pixel shimmer while the view turns, and
+  2× leaves part of that for about half the cost. No other discrete GPU has been measured; integrated
+  ones stay at 1×.
 - CPU is not the bottleneck: at CPU ×4 throttling, Vue 3D and Visite still reach ~130 frames/s.
 - Startup: 36 shader programs, ~10 PBR variants, ready in 2.2 s.
 

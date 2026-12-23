@@ -390,7 +390,7 @@ function installOrbitPrePassJitter(
 
 /**
  * Full-resolution spatial antialiasing at the tail of the Vue 3D / Extérieur chain.
- * PrePassRenderer forces the scene target to 1× MSAA and SSAO2 runs at half resolution,
+ * The prepass is multisampled on a discrete GPU only and SSAO2 runs at half resolution,
  * so without FXAA silhouette edges and depth-edge AO seams alias in motion and at rest.
  */
 export function createOrbitFxaa(scene: Scene, camera: Camera): FxaaPostProcess | undefined {
@@ -450,6 +450,7 @@ export function createInteriorOcclusion(
   scene: Scene,
   camera: Camera,
   settings: OcclusionSettings = WALK_OCCLUSION,
+  multisampled = false,
 ): SSAO2RenderingPipeline | undefined {
   try {
     // SSAO2 reads depth and normals from either the legacy geometry buffer or the
@@ -476,7 +477,8 @@ export function createInteriorOcclusion(
     // Multisampling that texture as well (`textureSamples = 4`, from before the TAA)
     // doubled the antialiasing for the price of more than half the visit's frame time
     // on a software or integrated GPU, with no visible difference at rest or in motion.
-    pipeline.textureSamples = 1;
+    // Vue 3D has no temporal antialiasing in motion, so a discrete GPU pays for it there.
+    pipeline.textureSamples = multisampled ? 4 : 1;
     // The bilateral blur is what keeps half-resolution AO from looking grainy on plaster.
     pipeline.expensiveBlur = true;
     pipeline.bilateralSamples = OCCLUSION_BLUR_SAMPLES;
@@ -494,8 +496,9 @@ export function createInteriorOcclusion(
 export function createOrbitOcclusion(
   scene: Scene,
   camera: Camera,
+  multisampled = false,
 ): SSAO2RenderingPipeline | undefined {
-  return createInteriorOcclusion(scene, camera, ORBIT_OCCLUSION);
+  return createInteriorOcclusion(scene, camera, ORBIT_OCCLUSION, multisampled);
 }
 
 /**

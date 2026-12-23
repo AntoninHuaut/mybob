@@ -81,6 +81,7 @@ import { QualityController } from './qualityController';
 import { ShadowRefresh } from './shadowRefresh';
 import { furnitureRevision, furnitureObstaclesRevision } from '../furniture/layer';
 import { WAKE_EVENTS, wakesScene } from './renderScheduler';
+import { gpuClass } from './deviceProfile';
 import { isSoftwareRenderer, viewKey } from './shaderWarmup';
 import { shaderLog } from './shaderLog';
 import type { Quality, QualityStart } from './adaptiveResolution';
@@ -281,6 +282,7 @@ export class HouseViewer {
    * gets neither, which keeps its e2e scenarios within their timeouts.
    */
   private readonly hardwareRenderer: boolean;
+  private readonly discreteGpu: boolean;
   /** The browser draws with a CPU rasteriser: graphics acceleration is off or unavailable. */
   get softwareRendering(): boolean {
     return !this.hardwareRenderer;
@@ -478,9 +480,9 @@ export class HouseViewer {
     installSunShadowSkip();
     this.engine = engine;
     shaderLog.attach(engine);
-    this.hardwareRenderer = !isSoftwareRenderer(
-      (engine as { getGlInfo?(): { renderer?: string } }).getGlInfo?.().renderer,
-    );
+    const renderer = (engine as { getGlInfo?(): { renderer?: string } }).getGlInfo?.().renderer;
+    this.hardwareRenderer = !isSoftwareRenderer(renderer);
+    this.discreteGpu = gpuClass(renderer, navigator.userAgent) === 'discrete';
     void this.quality;
     void this.planViewCtrl;
     void this.transitions;
@@ -1940,6 +1942,7 @@ export class HouseViewer {
     this.viewEffects?.updateOrbit(this.mode === 'overview', this.orbit, {
       occlusion: this.hardwareRenderer,
       hardwareRenderer: this.hardwareRenderer,
+      multisampled: this.discreteGpu,
       viewSwitched: switched,
       effectTier: this.currentEffectTier,
     });
