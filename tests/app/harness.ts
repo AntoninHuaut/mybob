@@ -77,6 +77,10 @@ export async function bootApp() {
   define('cancelAnimationFrame', (id: number) => clearTimeout(id));
 
   Effect.PersistentMode = true;
+  // Happy DOM announces `replaceState` as a hash change, which no browser does: tests send their own.
+  window.addEventListener('hashchange', (event) => {
+    if (event instanceof window.HashChangeEvent) event.stopImmediatePropagation();
+  });
   const engine = new NullEngine();
   const createRawTexture = engine.createRawTexture.bind(engine);
   engine.createRawTexture = (...args: Parameters<typeof createRawTexture>) => {
