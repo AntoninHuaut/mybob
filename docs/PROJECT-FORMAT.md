@@ -168,15 +168,15 @@ A roof generated in the app derives these slopes, with a gap under each dormer i
 
 A level may declare `stairs`, a list of flights rising to the level above. Each flight carries `start` and `end` (the axis as if the flight were straight, from the first to the last nosing), `width` (clear width, centred on the axis), `steps` (number of steps) and `rise` (total height climbed, from this level's floor to the floor of the level above). The going is the axis length divided by `steps`.
 
-An optional `quarterTurn` folds the flight a quarter turn; without it the flight is straight. It carries `kind` (`winders`: three winders fanned around the inner corner; `landing`: one square landing tread), `side` (`left` or `right`, for someone climbing) and `at` (`bottom`, `middle` or `top`: one tread before the corner, half of the others, or one tread after it). The first flight climbs from `start` along the axis, the corner square is as wide as the flight, and the second flight leaves it on the turning side; every tread keeps the going (`src/model/stairGeometry.ts`). A quarter turn needs at least one tread on each side of its corner: 5 steps with winders, 3 with a landing.
+An optional `quarterTurn` folds the flight a quarter turn, once or twice; without it the flight is straight. It carries `kind` (`winders`: three winders fanned around the inner corner; `landing`: one square landing tread), `side` (`left` or `right`, for someone climbing) and `at` (`bottom`, `middle` or `top`: one tread before the corner, half of the others, or one tread after it; `both`: a corner at each end of a middle part of one or two treads, whichever leaves as many before as after, for a U). The first flight climbs from `start` along the axis, the corner square is as wide as the flight, and the second flight leaves it on the turning side; every tread keeps the going (`src/model/stairGeometry.ts`). A quarter turn needs at least one tread on each side of its corner: 5 steps with winders, 3 with a landing, and 9 or 5 for `both`.
 
 Validation rejects a going under 15 cm, a step over 25 cm, and a flight whose foot or top lies outside the level outline.
 
 `roomBoundaries` (optional) lists the level's room boundaries, each `{ id, start, end }` in plan metres: lines that divide rooms where no wall stands. Room derivation treats them as walls without thickness; nothing is built for them in 3D and they block nothing.
 
-`floorVoids` declares the openings in this level's floor, as simple polygons inside the outline: a flight's stairwell, kept in step with it, or a hatch drawn on its own. A void pierces the floor, the slab and the ceiling of the level below: the upper level carries it, since it belongs to its floor.
+`floorVoids` declares the openings in this level's floor, as simple polygons inside the outline: a flight's stairwell, kept in step with it, or a hatch drawn on its own. A flight under a hatch goes through it and has no stairwell, even where its top misses the hatch. A void pierces the floor, the slab and the ceiling of the level below: the upper level carries it, since it belongs to its floor.
 
-The schema describes straight and quarter-turn flights. A half-turn or spiral staircase is broken down into several flights: an approximation, to be declared as such. Balustrades, stringers and soffits are not modelled, and the walk camera does not climb the steps.
+The schema describes straight flights and those turning a quarter once or twice. A spiral staircase is broken down into several flights: an approximation, to be declared as such. Balustrades, stringers and soffits are not modelled.
 
 ## Adding and saving
 

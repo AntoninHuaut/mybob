@@ -11,7 +11,12 @@ import {
 import type { Finishes, LevelChange } from '../model/levelEdit';
 import { DEFAULT_PLASTER_COLOR } from '../model/paint';
 import type { OpeningMeasurements } from '../model/openingEdit';
-import { DEFAULT_QUARTER_TURN, isAxisAlignedRectangle, type StairChange } from '../model/stairEdit';
+import {
+  DEFAULT_QUARTER_TURN,
+  isAxisAlignedRectangle,
+  missesHatch,
+  type StairChange,
+} from '../model/stairEdit';
 import type { OpeningFinish, PlanSelection, RoomChange } from '../model/planEdit';
 import { stairWalkLength } from '../model/stairGeometry';
 import type {
@@ -76,6 +81,7 @@ const STAIR_TURN_AT: [QuarterTurn['at'], string][] = [
   ['bottom', 'En bas'],
   ['middle', 'Au milieu'],
   ['top', 'En haut'],
+  ['both', 'En bas et en haut'],
 ];
 const TYPE_OPTIONS = OPENING_TYPES.map((type): [string, string] => [
   type,
@@ -229,7 +235,8 @@ export class PlanInspector {
     set('garageColor', finishes.garageColor ?? '#bcbdb6');
   }
 
-  show(level: Level | undefined, selection: PlanSelection | undefined) {
+  /** `above`: the level a selected flight climbs to. */
+  show(level: Level | undefined, selection: PlanSelection | undefined, above?: Level) {
     this.levelMode = false;
     this.level = level;
     this.selection = selection;
@@ -259,6 +266,9 @@ export class PlanInspector {
       this.root.innerHTML = this.html(target);
     }
     this.refresh(target);
+    const status = this.root.querySelector<HTMLElement>('[data-stair-status]');
+    if (status && target.kind === 'stair')
+      setHidden(status, !above || !missesHatch(above, level, target.stair));
   }
 
   private find(level: Level, selection: PlanSelection) {
@@ -338,6 +348,7 @@ export class PlanInspector {
         (turn
           ? `<p class="plan-inspector-value">Longueur <strong data-value="run"></strong></p>`
           : cmField('stairLength', 'Longueur', stairWalkLength(stair))) +
+        '<p class="plan-inspector-value" data-stair-status hidden>Arrive sous le plancher : agrandissez la trémie ou déplacez l’escalier.</p>' +
         `<div class="plan-inspector-actions"><button type="button" class="btn text-button" data-variant="ghost" data-size="sm" data-action="quarter">Tourner d’un quart de tour</button><button type="button" class="btn text-button" data-variant="ghost" data-size="sm" data-action="reverse">Monter dans l’autre sens</button></div>`;
       remove = 'Supprimer l’escalier (Suppr)';
     } else if (target.kind === 'room') {

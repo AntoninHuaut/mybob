@@ -19,7 +19,6 @@ import {
   ROOF_VENT_KINDS,
   ROOM_KINDS,
   SURFACE_KINDS,
-  TURN_AT,
   TURN_KINDS,
   TURN_SIDES,
 } from './schema';
@@ -59,20 +58,17 @@ const LAST_AMBIGUOUS_VERSION = 2;
 /** Exterior colours added after version 2, in the order they are written. */
 const SITE_DETAIL_COLORS = ['gutterColor', 'surroundColor', 'shutterColor'] as const;
 
-const QUARTER_TURN_CODES = TURN_KINDS.length * TURN_SIDES.length * TURN_AT.length;
-/** 0 for a straight flight, then one code per kind, side and corner position. */
+const quarterTurns = (positions: readonly QuarterTurn['at'][]) =>
+  TURN_KINDS.flatMap((kind) =>
+    TURN_SIDES.flatMap((side) => positions.map((at): QuarterTurn => ({ kind, side, at }))),
+  );
+/** Each turn's code is its place here, from 1; 0 for a straight flight. Append only. */
+const QUARTER_TURNS = [...quarterTurns(['bottom', 'middle', 'top']), ...quarterTurns(['both'])];
 const quarterTurnCode = (turn: QuarterTurn | undefined) =>
-  turn
-    ? 1 +
-      (TURN_KINDS.indexOf(turn.kind) * TURN_SIDES.length + TURN_SIDES.indexOf(turn.side)) *
-        TURN_AT.length +
-      TURN_AT.indexOf(turn.at)
-    : 0;
-const quarterTurnFromCode = (code: number): QuarterTurn => ({
-  kind: TURN_KINDS[Math.floor((code - 1) / (TURN_SIDES.length * TURN_AT.length))],
-  side: TURN_SIDES[Math.floor((code - 1) / TURN_AT.length) % TURN_SIDES.length],
-  at: TURN_AT[(code - 1) % TURN_AT.length],
-});
+  1 +
+  QUARTER_TURNS.findIndex(
+    ({ kind, side, at }) => kind === turn?.kind && side === turn.side && at === turn.at,
+  );
 
 const CRC_TABLE = Array.from({ length: 256 }, (_, n) => {
   let c = n;
@@ -920,8 +916,8 @@ function readPack(data: Uint8Array): ShareDocument {
           note: reader.optStr(),
         };
         const code = reader.u();
-        if (code > QUARTER_TURN_CODES) throw new LinkPackError('Escalier illisible.');
-        if (code) stair.quarterTurn = quarterTurnFromCode(code);
+        if (code > QUARTER_TURNS.length) throw new LinkPackError('Escalier illisible.');
+        if (code) stair.quarterTurn = { ...QUARTER_TURNS[code - 1] };
         level.stairs.push(stair);
       }
     }

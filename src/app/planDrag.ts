@@ -3,7 +3,7 @@ import { footprint } from '../furniture/model';
 import { userMessage } from '../errorMessage';
 import { alongWall, polygonArea, wallLength } from '../model/geometry';
 import { moveCorner, moveOpening, moveWall, pickPlan, type PlanSelection } from '../model/planEdit';
-import { checkStairwell, updateStair } from '../model/stairEdit';
+import { checkStairwell, hatchesOver, updateStair } from '../model/stairEdit';
 import { stairFootprint } from '../model/stairGeometry';
 import { levelAbove } from '../model/stairs';
 import type { Level, Point2, Stair, Wall } from '../model/types';
@@ -155,7 +155,7 @@ export function moveDrag(at: Point2, event: PointerEvent, tolerance: number) {
   try {
     const next = apply(level);
     const upper = stair && levelAbove(app.current, level);
-    if (stair && upper) checkStairwell(upper, stair);
+    if (stair && upper) checkStairwell(upper, stair, hatchesOver(upper, level));
     const furniture = opening ? none() : blockedFurniture(next);
     preview = { level: next, apply, walls, opening, stair, furniture };
   } catch (error) {

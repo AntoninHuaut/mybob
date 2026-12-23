@@ -642,7 +642,12 @@ export function syncPlanSelection() {
   const live = planSelectionLive();
   if (live && levelPanel && !selection)
     inspector.showLevel(app.viewer.level, editableProject()?.finishes);
-  else inspector.show(live ? app.viewer.level : undefined, live ? selection : undefined);
+  else
+    inspector.show(
+      live ? app.viewer.level : undefined,
+      live ? selection : undefined,
+      levelAbove(app.current, app.viewer.level),
+    );
   // The selected element may have gone with an undo.
   if (live && selection && el('#plan-inspector').hidden) selection = undefined;
   renderPlanSelection();
