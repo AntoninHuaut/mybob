@@ -14,6 +14,7 @@ import {
   syncExtras,
   toggleFields,
 } from './extrasForm';
+import { isColumn } from './model';
 import { freeSpan, numberField, removeRunRows, renumberRows } from './fields';
 
 const kitchenOf = (item: FurnitureItem): KitchenConfiguration | undefined =>
@@ -64,7 +65,7 @@ function kitchenSlotClick(target: HTMLElement, form: HTMLFormElement): boolean {
     return true;
   }
   const slots = kitchenSlotsFromForm(new FormData(form));
-  const columns = slots.filter(({ kind }) => kind === 'oven' || kind === 'fridge');
+  const columns = slots.filter(isColumn);
   if (extrasClick(target, form, columns)) return true;
   if (target.closest('[data-kitchen-add]')) {
     const count = container.children.length;

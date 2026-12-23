@@ -900,24 +900,24 @@ const detailedKitchen = () =>
       runs: [{ length: 3, turn: 'right' }, { length: 2.4 }],
       worktopThickness: 0.03124,
       slots: [
-        { kind: 'fridge', run: 0, offset: 0, width: 0.6, lowerDoor: 0.54756 },
+        { kind: 'fridge', run: 0, offset: 0, width: 0.6, lowerDoor: 0.62756 },
         { kind: 'hob', run: 1, offset: 1, width: 0.6 },
       ],
       splashback: {
-        heights: [0.20123, 0.18123],
-        hob: { height: 0.70012, width: 0.90012 },
-        thickness: 0.05012,
-        color: '#998178',
+        heights: [0.15123, 0.12123],
+        hob: { height: 0.55012, width: 0.80012 },
+        thickness: 0.03012,
+        color: '#a07050',
         surface: 'wood',
       },
       fronts: [
         {
           run: 0,
           offset: 1.23456,
-          width: 0.90012,
+          width: 0.80012,
           kind: 'drawers',
           drawers: 2,
-          heights: [0.46412, 0.27412],
+          heights: [0.42312, 0.30012],
         },
         { run: 1, offset: 0.7, width: 0.60012, kind: 'door' },
       ],
@@ -949,8 +949,34 @@ test('removing a kitchen run takes its modules and splashback height along', () 
       .dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
     form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
     const saved = paramsFor(getItems()[0], 'kitchen')!;
-    assert.deepEqual(saved.splashback?.heights, [0.18123]);
+    assert.deepEqual(saved.splashback?.heights, [0.12123]);
     assert.deepEqual(saved.fronts, [{ run: 0, offset: 0.7, width: 0.60012, kind: 'door' }]);
+  } finally {
+    cleanup();
+  }
+});
+
+test('modules on the back of an island stay out of a kitchen that is no longer one', () => {
+  const door = { run: 0, offset: 0.1, width: 0.60012, kind: 'door' as const };
+  const kitchen = createFurniture({
+    kind: 'kitchen',
+    id: 'sofa',
+    position: [3, 3],
+    params: {
+      runs: [{ length: 2 }],
+      island: { overhang: { start: 0, end: 0 }, panels: {}, legs: false },
+      fronts: [{ ...door, back: true }, door],
+    },
+  });
+  const { window, editor, getItems, cleanup } = setup(true, kitchen);
+  try {
+    const form = editor.querySelector<DOMForm>('form')!;
+    const box = form.elements.namedItem('kitchenIsland') as unknown as DOMInput;
+    box.checked = false;
+    box.dispatchEvent(new window.Event('change', { bubbles: true }));
+    form.reportValidity = () => true;
+    form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
+    assert.deepEqual(paramsFor(getItems()[0], 'kitchen')!.fronts, [door]);
   } finally {
     cleanup();
   }

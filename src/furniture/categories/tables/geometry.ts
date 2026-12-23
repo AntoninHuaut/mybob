@@ -1,7 +1,7 @@
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import type { PieceBuilder, PieceContext } from '../geometryContext';
 import { boardData, legData, type Point3 } from '../shapes';
-import { DESK_DRAWERS, deskParams, legRadius, LIFT, tableTop } from './model';
+import { deskDrawerUnit, deskParams, legRadius, LIFT, tableTop } from './model';
 
 /** Four round legs, tapering and leaning out to the corners of the footprint. */
 function taperedLegs(c: PieceContext, top: number) {
@@ -43,7 +43,7 @@ export const table: PieceBuilder = (c) => {
 
 /** Two telescopic columns on long feet, joined under the top, and the height control. */
 function liftBase(c: PieceContext, top: number) {
-  const { w, d, h, material, shape, box } = c;
+  const { w, d, material, shape, box } = c;
   const frame = material('frame', new Color3(0.05, 0.05, 0.05));
   const x = w / 2 - LIFT.inset(w);
   const { foot, column } = LIFT;
@@ -77,7 +77,7 @@ function liftBase(c: PieceContext, top: number) {
   }
   for (const side of [-1, 1]) box(2 * x, 0.025, 0.03, 0, top - 0.0125, side * 0.06, frame);
   const control = material('screen', new Color3(0.1, 0.11, 0.12));
-  box(Math.min(0.12, w * 0.1), 0.016, 0.03, w * 0.36, h - (h - top) - 0.008, d / 2 - 0.03, control);
+  box(Math.min(0.12, w * 0.1), 0.016, 0.03, w * 0.36, top - 0.008, d / 2 - 0.03, control);
 }
 
 export const desk: PieceBuilder = (c) => {
@@ -88,7 +88,7 @@ export const desk: PieceBuilder = (c) => {
   else taperedLegs(c, h - top);
   board(c, top, Math.min(0.02, Math.min(w, d) * 0.1));
   if (!drawers) return;
-  const unit = DESK_DRAWERS(item);
+  const unit = deskDrawerUnit(item);
   const front = 0.014;
   const height = unit.top - unit.bottom;
   const x = (unit.left + unit.right) / 2;

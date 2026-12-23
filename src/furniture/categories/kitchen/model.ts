@@ -36,12 +36,20 @@ export const WORKTOP_THICKNESS = 0.04;
 export const ISLAND_SETBACK = 0.005;
 export const ISLAND_PANEL = 0.025;
 export const ISLAND_LEG = { side: 0.06, inset: 0.1, overhang: 0.2 } as const;
+/** Oven and fridge columns take the full height of their run. */
+export const isColumn = ({ kind }: KitchenSlot) => kind === 'oven' || kind === 'fridge';
 export const MAX_FRONTS = 48;
 export const MAX_DRAWERS = 6;
 
 /** Height of the base fronts, from the plinth to the worktop. */
 export const frontBand = (k: KitchenConfiguration) =>
   k.worktopHeight - (k.worktopThickness ?? WORKTOP_THICKNESS) - KITCHEN_PLINTH;
+
+/** Start of a run lost in the corner of an inside turn, which belongs to the previous run. */
+export const cornerDepth = (
+  { runs, runDepth }: Pick<KitchenConfiguration, 'runs' | 'runDepth'>,
+  run: number,
+) => (runs[run - 1]?.turn === 'right' ? runDepth : 0);
 
 /** Where an island's units stand along its run. */
 export const islandUnits = (length: number, { overhang }: KitchenIsland) => ({
@@ -86,8 +94,7 @@ export function splashbackSpans(
   // The previous run's strip already fills the corner of an inside turn.
   const cornered = k.runs[run - 1]?.turn === 'right' && splashback.heights[run - 1] > 0;
   let start = cornered ? splashback.thickness : 0;
-  for (const { kind, offset, width } of onRun) {
-    if (kind !== 'oven' && kind !== 'fridge') continue;
+  for (const { offset, width } of onRun.filter(isColumn)) {
     base(start, offset);
     start = offset + width;
   }
@@ -275,7 +282,8 @@ function validateExtras(item: FurnitureItem, k: KitchenConfiguration) {
       fail('La porte basse du réfrigérateur doit tenir dans sa colonne.');
   const { splashback: s, island, fronts } = k;
   if (s !== undefined) {
-    const room = item.height - k.worktopHeight;
+    // A share link rounds each length to the millimetre.
+    const room = item.height - k.worktopHeight + EPS;
     if (
       !record(s) ||
       !Array.isArray(s.heights) ||
@@ -293,8 +301,7 @@ function validateExtras(item: FurnitureItem, k: KitchenConfiguration) {
   if (island !== undefined) {
     if (k.runs.length !== 1 || k.wallUnits || s)
       fail('Un îlot est un seul tronçon droit, sans meubles hauts ni crédence.');
-    if (k.slots.some(({ kind }) => kind === 'oven' || kind === 'fridge'))
-      fail('Un îlot ne porte pas de colonne.');
+    if (k.slots.some(isColumn)) fail('Un îlot ne porte pas de colonne.');
     const finish = (value: unknown) =>
       value === undefined || (PANEL_FINISHES as readonly unknown[]).includes(value);
     if (
@@ -309,7 +316,7 @@ function validateExtras(item: FurnitureItem, k: KitchenConfiguration) {
     )
       fail('Vérifiez les débords, les joues et les pieds de l’îlot.');
     const { from, to } = islandUnits(k.runs[0].length, island);
-    if (to - from < 0.3) fail('Les débords laissent moins de 30 cm de meubles à l’îlot.');
+    if (to - from < 0.3 - EPS) fail('Les débords laissent moins de 30 cm de meubles à l’îlot.');
     if (k.slots.some((slot) => slot.offset < from - EPS || slot.offset + slot.width > to + EPS))
       fail('Les équipements d’un îlot doivent rester au-dessus de ses meubles.');
   }
@@ -322,10 +329,16 @@ function validateExtras(item: FurnitureItem, k: KitchenConfiguration) {
       !run ||
       !within(front.width, 0.1, 5) ||
       !within(front.offset, 0, run.length - front.width + EPS) ||
+      front.offset < cornerDepth(k, front.run) - EPS ||
       !(FRONT_KINDS as readonly string[]).includes(front.kind) ||
       (front.back !== undefined && (front.back !== true || !island))
     )
-      fail('Un module de façade doit rester dans son tronçon de cuisine.');
+      fail('Un module de façade doit rester dans son tronçon de cuisine, hors de l’angle.');
+    if (island) {
+      const { from, to } = islandUnits(run!.length, island);
+      if (front.offset < from - EPS || front.offset + front.width > to + EPS)
+        fail('Un module de façade ne tient pas sous un débord de l’îlot.');
+    }
     const stacked = front.kind === 'drawers';
     const count = front.drawers;
     if (
@@ -347,7 +360,7 @@ function validateExtras(item: FurnitureItem, k: KitchenConfiguration) {
   }
   const taken = (front: KitchenFront) => [
     ...fronts.filter((other) => other !== front && other.back === front.back),
-    ...k.slots.filter(({ kind }) => kind === 'oven' || kind === 'fridge'),
+    ...k.slots.filter(isColumn),
   ];
   for (const front of fronts)
     if (
@@ -378,7 +391,7 @@ export const kitchenModel: CategoryModel = {
       k.worktopHeight < 0.3 ||
       k.worktopHeight > item.height ||
       typeof k.worktopColor !== 'string' ||
-      !/^#[\da-f]{6}$/i.test(k.worktopColor) ||
+      !HEX.test(k.worktopColor) ||
       !Array.isArray(k.slots) ||
       k.slots.length > 48
     )
@@ -488,7 +501,7 @@ export const kitchenModel: CategoryModel = {
           top: k.worktopHeight + height,
         });
       const columns = k.slots
-        .filter((slot) => slot.run === index && (slot.kind === 'oven' || slot.kind === 'fridge'))
+        .filter((slot) => slot.run === index && isColumn(slot))
         .sort((a, b) => a.offset - b.offset);
       let cursor = 0;
       for (const column of [...columns, { offset: placement.length, width: 0 }]) {

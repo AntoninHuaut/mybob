@@ -19,4 +19,6 @@ Everything specific to a furniture category (presets, validation, creation defau
 
 A family that carries `params` declares their share-link wire next to its schema, in its `model.ts`, as a `ParamsCodec` exposed through `CategoryModel.codec` (no fourth registry). `linkPacker.ts` calls `CATEGORY_MODELS[kind].codec` and never branches on a kind. A codec sees only the `ParamsWriter` / `ParamsReader` interfaces from `categoryModel.ts`, which the link's packer implements.
 
+Parameters added once links were shared go through `CategoryModel.extras` instead, at the end of the pack, so the codec and earlier links keep their bytes.
+
 One exception: the links of a wall plate (`targets`) name lights, openings and pieces, whose identifiers a share link renumbers. A codec sees one item only, so `linkPacker.ts` writes them itself, as positions, in a block after every level (`plateLinks`).

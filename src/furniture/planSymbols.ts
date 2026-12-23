@@ -2,6 +2,7 @@ import type { Point2 } from '../model/types';
 import type { FurnitureItem, WallPlatePost } from './model';
 import { islandUnits } from './categories/kitchen/model';
 import { dressingBounds, dressingPlacements } from './categories/runs/model';
+import { deskParams } from './categories/tables/model';
 import { showerPanelRects } from './categories/shower/panels';
 import { postOffsets } from './categories/wall-plate/model';
 
@@ -310,7 +311,7 @@ export function planSymbolLines(item: FurnitureItem): Point2[][] {
           [hw - 0.04, hd - 0.05],
         ],
       ];
-      if (w >= 0.9 && (item.params?.drawers ?? true)) {
+      if (w >= 0.9 && deskParams(item).drawers) {
         lines.push([
           [w * 0.17, -hd + 0.04],
           [w * 0.17, hd - 0.05],

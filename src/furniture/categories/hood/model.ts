@@ -9,8 +9,8 @@ export function hoodParts({
   height,
 }: Pick<FurnitureItem, 'width' | 'depth' | 'height'>) {
   return {
-    canopy: Math.min(0.062, height * 0.4),
-    duct: { width: Math.min(0.235, width * 0.5), depth: Math.min(0.22, depth * 0.6) },
+    canopy: Math.min(0.06, height * 0.4),
+    duct: { width: Math.min(0.25, width * 0.5), depth: Math.min(0.25, depth * 0.6) },
   };
 }
 

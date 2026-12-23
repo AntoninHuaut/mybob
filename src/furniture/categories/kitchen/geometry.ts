@@ -5,6 +5,7 @@ import type { KitchenFront } from '../../model';
 import type { PieceBuilder } from '../geometryContext';
 import {
   frontHeights,
+  isColumn,
   ISLAND_LEG,
   ISLAND_PANEL,
   ISLAND_SETBACK,
@@ -61,7 +62,6 @@ export function baseFronts(
   };
   let cursor = start;
   for (const module of [...modules].sort((a, b) => a.offset - b.offset)) {
-    // A module that starts in the corner of an inside turn keeps what the corner leaves of it.
     const [from, to] = [
       Math.max(cursor, module.offset),
       Math.min(end, module.offset + module.width),
@@ -113,7 +113,7 @@ export const kitchen: PieceBuilder = (c) => {
     ) =>
       box(length, height, depth, start + length / 2, bottom + height / 2, depth / 2, mat, parent);
     const slots = k.slots.filter((slot) => slot.run === index).sort((a, b) => a.offset - b.offset);
-    const columns = slots.filter((slot) => slot.kind === 'oven' || slot.kind === 'fridge');
+    const columns = slots.filter(isColumn);
     // Keep hob/sink surfaces 5 mm proud of the worktop so they never Z-fight from afar.
     const surfaceLift = 0.005;
     const hasSurfaceSlot = slots.some((slot) => slot.kind === 'sink' || slot.kind === 'hob');
@@ -151,7 +151,7 @@ export const kitchen: PieceBuilder = (c) => {
       k.slots.some(
         (slot) =>
           slot.run === index - 1 &&
-          (slot.kind === 'oven' || slot.kind === 'fridge') &&
+          isColumn(slot) &&
           slot.offset + slot.width > k.runs[index - 1].length - k.wallUnits!.depth + 1e-6,
       );
     // Wall units are shallower than base cabinets, so after an inside turn they meet at wall-unit depth.

@@ -37,7 +37,7 @@ const island: Partial<KitchenConfiguration> = {
   runs: [{ length: 2.4 }],
   island: { overhang: { start: 0.6, end: 0 }, panels: { end: 'worktop' }, legs: true },
 };
-const splashback = { heights: [0.2, 0.1], thickness: 0.05, color: '#998178' };
+const splashback = { heights: [0.2, 0.1], thickness: 0.03, color: '#a07050' };
 
 test('a stool slides under an island overhang, not into its units', () => {
   const clash = (x: number) =>
@@ -80,7 +80,7 @@ test('a splashback follows each run, rises behind the hob and stops at the colum
     [1.35, 2.25, 0.7],
     [2.25, 3, 0.2],
   ]);
-  assert.deepEqual(rounded(1), [[0.05, 2, 0.1]]);
+  assert.deepEqual(rounded(1), [[0.03, 2, 0.1]]);
 });
 
 test('stated drawer heights hold, and the top front takes what they leave', () => {
@@ -101,6 +101,11 @@ test('impossible kitchens are refused with their reason', () => {
     [{ ...island, splashback: { ...splashback, heights: [0.1] } }, /ni crédence/],
     [{ ...island, slots: [{ kind: 'sink', run: 0, offset: 0, width: 0.6 }] }, /au-dessus/],
     [{ splashback: { ...splashback, heights: [2] } }, /crédence/],
+    [{ ...island, fronts: [front] }, /débord/],
+    [
+      { runs: [{ length: 3, turn: 'right' }, { length: 2 }], fronts: [{ ...front, run: 1 }] },
+      /angle/,
+    ],
     [{ worktopThickness: 0.5 }, /épaisseur/i],
     [{ fronts: [{ ...front, offset: 3 }] }, /tronçon/],
     [{ fronts: [{ ...front, back: true }] }, /tronçon/],
@@ -145,5 +150,12 @@ test('every kitchen setting survives a share link', () => {
   assert.deepEqual(
     read.map(({ params }) => params),
     pieces.map(({ params }) => params),
+  );
+});
+
+test('a share link rounding a splashback up to the ceiling of its kitchen still opens', () => {
+  // Height 2.2004, worktop 0.8996: rounded to the millimetre, they leave 1.3 m for 1.301 m.
+  assert.doesNotThrow(() =>
+    kitchen({ worktopHeight: 0.9, splashback: { ...splashback, heights: [1.301] } }),
   );
 });

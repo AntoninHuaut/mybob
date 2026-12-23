@@ -24,7 +24,7 @@ export const LIFT = {
   column: { width: 0.08, depth: 0.05 },
 } as const;
 /** The drawer unit under the right of the top, its front at `reach` from the middle of the depth. */
-export const DESK_DRAWERS = ({ width, depth, height }: FurnitureItem) => ({
+export const deskDrawerUnit = ({ width, depth, height }: FurnitureItem) => ({
   left: width * 0.17,
   right: width * 0.47,
   bottom: height * 0.645,
@@ -51,12 +51,13 @@ function topAndLegs(item: FurnitureItem): SolidVolume[] {
   ];
 }
 
+const BASES = ['legs', 'lift'] as const;
 const deskExtras: ParamsCodec<DeskParams> = {
   pack(writer, params) {
-    writer.oneOf(['legs', 'lift'], params.base);
+    writer.oneOf(BASES, params.base);
     writer.b(params.drawers);
   },
-  unpack: (reader) => ({ base: reader.oneOf(['legs', 'lift']), drawers: reader.b() }),
+  unpack: (reader) => ({ base: reader.oneOf(BASES), drawers: reader.b() }),
 };
 
 export const tablesModel: CategoryModel = {
@@ -100,11 +101,7 @@ export const deskModel: CategoryModel = {
   validate(item) {
     if (item.kind !== 'desk' || item.params === undefined) return;
     const { params } = item;
-    if (
-      !record(params) ||
-      !['legs', 'lift'].includes(params.base) ||
-      typeof params.drawers !== 'boolean'
-    )
+    if (!record(params) || !BASES.includes(params.base) || typeof params.drawers !== 'boolean')
       fail('Le piètement ou le caisson du bureau est invalide.');
   },
   complete(item, input) {
@@ -131,7 +128,7 @@ export const deskModel: CategoryModel = {
       }
     }
     if (drawers) {
-      const { left, right, reach, bottom, top } = DESK_DRAWERS(item);
+      const { left, right, reach, bottom, top } = deskDrawerUnit(item);
       volumes.push({ polygon: localRectangle(item, left, -reach, right, reach), bottom, top });
     }
     return volumes;

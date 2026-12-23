@@ -2,7 +2,8 @@ import type { KitchenConfiguration, KitchenFront } from '../../model';
 import { surfaceField, surfaceFromForm } from '../../surfaceField';
 import { cm, control, type Unchanged } from '../categoryForm';
 import { freeSpan, numberField, removeRunRows, renumberRows } from './fields';
-import { ISLAND_LEG, MAX_DRAWERS, MAX_FRONTS, WORKTOP_THICKNESS } from './model';
+import { readRunChain } from '../runs/form';
+import { cornerDepth, ISLAND_LEG, MAX_DRAWERS, MAX_FRONTS, WORKTOP_THICKNESS } from './model';
 
 const CARD =
   'kitchen-slot-card mt-2.5 rounded-[var(--radius-sm)] border border-[var(--line)] bg-[var(--surface-subtle)] p-2.5';
@@ -50,7 +51,7 @@ export function advancedFields(k?: KitchenConfiguration): string {
     <div data-kitchen-island-advanced><div class="furniture-field-grid two">${select('kitchenPanelStart', 'Joue côté 0 cm', PANELS, island?.panels.start ?? '')}
     ${select('kitchenPanelEnd', 'Joue à l’autre bout', PANELS, island?.panels.end ?? '')}</div>
     ${checkbox('kitchenLegs', `Pieds sous les débords de ${cm(ISLAND_LEG.overhang)} cm et plus`, island?.legs ?? true)}</div>
-    <p class="furniture-form-note">Sans module, les façades se répartissent seules. Un module fixe la place et la largeur d’une porte ou d’une pile de tiroirs.</p>
+    <p class="furniture-form-note">Sans module, les façades se répartissent seules. Un module fixe la place et la largeur d’une porte ou d’une pile de tiroirs ; le tiroir du haut prend la hauteur que les autres laissent.</p>
     <div data-kitchen-fronts>${(k?.fronts ?? []).map((front, i) => frontRow(front, i, true)).join('')}</div>
     <button type="button" class="dressing-add-run" data-kitchen-front-add>Ajouter un module de façade</button></details>`;
 }
@@ -122,7 +123,10 @@ export function syncExtras(form: HTMLFormElement) {
   for (const row of form.querySelectorAll<HTMLElement>('[data-kitchen-front]')) {
     const kind = row.querySelector<HTMLSelectElement>('select')!.value;
     toggleFields(row.querySelector('[data-kitchen-drawers]'), kind === 'drawers');
-    toggleFields(row.querySelector('[data-kitchen-back]'), island);
+    // A module on the back waits, out of sight, for the island to come back.
+    row.querySelector<HTMLElement>('[data-kitchen-back]')!.hidden = !island;
+    row.hidden =
+      !island && row.querySelector<HTMLInputElement>('[name^="kitchenFrontBack"]')!.checked;
   }
 }
 
@@ -154,7 +158,14 @@ export function extrasClick(
   if (target.closest('[data-kitchen-front-add]')) {
     const i = container.children.length;
     if (i >= MAX_FRONTS) return true;
-    const taken = [...readFronts(new FormData(form)).filter(({ back }) => !back), ...columns];
+    const { runDepth, runs } = readRunChain(new FormData(form));
+    const corners = runs.map((_, run) => ({
+      run,
+      offset: 0,
+      width: cornerDepth({ runDepth, runs }, run),
+    }));
+    const placed = readFronts(new FormData(form)).filter(({ back }) => !back);
+    const taken = [...corners, ...placed, ...columns];
     const span = freeSpan(form, taken, 0.6);
     container.insertAdjacentHTML('beforeend', frontRow({ kind: 'drawers', ...span }, i));
     return true;
@@ -222,7 +233,7 @@ export function readExtras(data: FormData): Partial<KitchenConfiguration> {
       legs: data.has('kitchenLegs'),
     };
   }
-  const fronts = readFronts(data);
+  const fronts = readFronts(data).filter(({ back }) => !back || extras.island);
   if (fronts.length) extras.fronts = fronts;
   return extras;
 }
@@ -254,8 +265,10 @@ export function keepExactExtras(
     if (unchanged('kitchenOverhangStart')) k.island.overhang.start = before.island.overhang.start;
     if (unchanged('kitchenOverhangEnd')) k.island.overhang.end = before.island.overhang.end;
   }
-  form.querySelectorAll<HTMLElement>('[data-kitchen-front]').forEach((row, i) => {
-    const front = k.fronts?.[i];
+  const rows = [...form.querySelectorAll<HTMLElement>('[data-kitchen-front]')];
+  const saved = rows.filter((row) => !row.hidden);
+  rows.forEach((row, i) => {
+    const front = k.fronts?.[saved.indexOf(row)];
     const stored = row.dataset.original ? before.fronts?.[Number(row.dataset.original)] : undefined;
     if (!front || !stored) return;
     if (unchanged(`kitchenFrontOffset${i}`)) front.offset = stored.offset;
