@@ -689,18 +689,15 @@ export function roofWindowWells(project: HouseProject, level: Level): CeilingWel
       if (upper.length !== 2 || lower.length !== 2) continue;
       // How far the ceiling stays under the top edge, from the middle of that edge.
       const middle: Point2 = [(upper[0][0] + upper[1][0]) / 2, (upper[0][2] + upper[1][2]) / 2];
+      const far: Point2 = [middle[0] + inward[0] * 6, middle[1] + inward[1] * 6];
       let reachIn = 0;
-      if (ceilingHeightAt(level, middle) < top) {
-        let low = 0;
-        let high = 6;
-        for (let k = 0; k < 40; k++) {
-          const mid = (low + high) / 2;
-          const at: Point2 = [middle[0] + inward[0] * mid, middle[1] + inward[1] * mid];
-          if (ceilingHeightAt(level, at) < top) low = mid;
-          else high = mid;
+      if (ceilingHeightAt(level, middle) < top)
+        for (const run of ceilingProfile(level, middle, far)) {
+          // Past the ridge, the ceiling comes down again: the well stops there at the latest.
+          if (run.from >= top - EPS || run.to < run.from) break;
+          const share = run.to > top ? (top - run.from) / (run.to - run.from) : 1;
+          reachIn = run.start + share * (run.end - run.start);
         }
-        reachIn = high;
-      }
       const [l0, l1] = lower.map((c): Point2 => [c[0], c[2]]);
       const [u0, u1] = upper.map((c): Point2 => [c[0], c[2]]);
       // Pair each upper corner with the lower corner on its side.

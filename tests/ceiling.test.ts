@@ -706,3 +706,44 @@ test('roof windows one above the other share their wells, and nothing hides the 
     assert.ok(jumps >= 8, `${jumps}`);
   }
 });
+
+test('the well of a roof window stops on its own side of the ridge', () => {
+  const project = studio();
+  for (const eave of [2.5, 3, 4.5]) {
+    // The opposite slope comes back down within a few metres of the window.
+    const level = attic([
+      NORTH,
+      { id: 'r-s', start: [0.3, eave], end: [7.7, eave], height: NORTH.height, rise: NORTH.rise },
+    ]);
+    project.levels[0] = level;
+    project.site = {
+      boundary: [
+        [-2, -2],
+        [10, -2],
+        [10, 8],
+        [-2, 8],
+      ],
+      elevation: 0,
+      notes: [],
+      roofs: [
+        {
+          id: 'toit',
+          vertices: [
+            [-1, 1, -0.5],
+            [9, 1, -0.5],
+            [9, 4.5, 3],
+            [-1, 4.5, 3],
+          ],
+          faces: [[0, 1, 2, 3]],
+          windows: [{ id: 'low', center: [4, 0.5], width: 0.6, height: 0.6 }],
+        },
+      ],
+    };
+    const { cutouts, reveals } = roofWindowWells(project, level);
+    const ridge = (NORTH.start[1] + eave) / 2;
+    const depths = [...cutouts.flat().map((p) => p[1])];
+    depths.push(...reveals.flatMap(({ points }) => points.map((p) => p[2])));
+    assert.equal(cutouts.length, 1);
+    assert.ok(Math.max(...depths) <= ridge + 1e-6, `eave ${eave}: ${Math.max(...depths)}`);
+  }
+});
