@@ -658,9 +658,9 @@ interface Well {
 /**
  * The wells of the roof windows above a level with sloping ceilings, as an attic plan
  * draws them: the ceiling opens under the window and on, towards the ridge, until it
- * reaches the height of the window's top edge. The sides rise vertically from the
- * ceiling to the roof face, or to that height where the well runs on under the slope,
- * and a flat top closes it there. From inside, the window shows at the end of its
+ * reaches the height of the window's top edge, or its flat part. The sides rise
+ * vertically from the ceiling to the roof face, or to that height where the well runs on
+ * under the slope, and a flat top closes it there. From inside, the window shows at the end of its
  * well instead of being hidden behind the slope. Only the part over the floor opens.
  * Where wells meet, as under windows one above the other, they are one volume: the highest
  * surface counts, and nothing closes a well inside another.
@@ -680,24 +680,24 @@ export function roofWindowWells(project: HouseProject, level: Level): CeilingWel
       const roofHeight = (x: number, z: number) =>
         roofFaceHeightAt(roof.vertices, face, x, z) - level.elevation;
       const corners = frame.corners;
-      const windowTop = Math.max(...corners.map((c) => c[1])) - level.elevation;
-      // The well's flat top never rises above the flat ceiling.
-      const top = Math.min(windowTop, level.ceilingHeight);
+      const top = Math.max(...corners.map((c) => c[1])) - level.elevation;
+      // Under a top edge above the flat ceiling, the well stops where that ceiling starts.
+      const target = Math.min(top, level.ceilingHeight);
       // Up the slope, in plan: the well runs on that way under the ceiling.
       const flat = Math.hypot(frame.up[0], frame.up[2]) || 1;
       const inward: Point2 = [frame.up[0] / flat, frame.up[2] / flat];
-      const upper = corners.filter((c) => c[1] - level.elevation > windowTop - 1e-6);
-      const lower = corners.filter((c) => c[1] - level.elevation <= windowTop - 1e-6);
+      const upper = corners.filter((c) => c[1] - level.elevation > top - 1e-6);
+      const lower = corners.filter((c) => c[1] - level.elevation <= top - 1e-6);
       if (upper.length !== 2 || lower.length !== 2) continue;
       // How far the ceiling stays under the top edge, from the middle of that edge.
       const middle: Point2 = [(upper[0][0] + upper[1][0]) / 2, (upper[0][2] + upper[1][2]) / 2];
       const far: Point2 = [middle[0] + inward[0] * 6, middle[1] + inward[1] * 6];
       let reachIn = 0;
-      if (ceilingHeightAt(level, middle) < top)
+      if (ceilingHeightAt(level, middle) < target)
         for (const run of ceilingProfile(level, middle, far)) {
           // Past the ridge, the ceiling comes down again: the well stops there at the latest.
-          if (run.from >= top - EPS || run.to < run.from) break;
-          const share = run.to > top ? (top - run.from) / (run.to - run.from) : 1;
+          if (run.from >= target - EPS || run.to < run.from) break;
+          const share = run.to > target ? (target - run.from) / (run.to - run.from) : 1;
           reachIn = run.start + share * (run.end - run.start);
         }
       const [l0, l1] = lower.map((c): Point2 => [c[0], c[2]]);

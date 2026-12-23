@@ -544,6 +544,49 @@ test('a roof window opens a well through the sloping ceiling, on to the height o
   });
 });
 
+test('the well of a roof window rising above the flat ceiling reaches the whole window', () => {
+  const project = studio();
+  const level = attic();
+  project.levels[0] = level;
+  project.site = {
+    boundary: [
+      [-2, -2],
+      [10, -2],
+      [10, 8],
+      [-2, 8],
+    ],
+    elevation: 0,
+    notes: [],
+    roofs: [
+      {
+        id: 'toit',
+        vertices: [
+          [-1, 1, -0.5],
+          [9, 1, -0.5],
+          [9, 4.5, 3],
+          [-1, 4.5, 3],
+        ],
+        faces: [[0, 1, 2, 3]],
+        windows: [{ id: 'velux', center: [4, 1.1], width: 0.8, height: 0.8 }],
+      },
+    ],
+  };
+  const { reveals, surfaces } = roofWindowWells(project, level);
+  // The top edge stands 2.883 m high, above the 2.70 m flat ceiling that starts at z 1.8.
+  const topEdge = 1.1 + 0.4 * Math.SQRT1_2;
+  const top = 1.5 + topEdge;
+  near(surfaces[0](4, topEdge), top, 1e-6);
+  const lid = reveals.filter(({ normal }) => normal[1] === -1);
+  assert.equal(lid.length, 1);
+  for (const [, y] of lid[0].points) near(y, top, 1e-6);
+  near(Math.min(...lid[0].points.map((p) => p[2])), topEdge, 1e-6);
+  near(Math.max(...lid[0].points.map((p) => p[2])), 1.8, 1e-6);
+  const end = reveals.find(({ normal }) => normal[2] === -1);
+  assert.ok(end, 'an upright side closes the well above the flat ceiling');
+  near(Math.min(...end.points.map((p) => p[1])), 2.7, 1e-6);
+  near(Math.max(...end.points.map((p) => p[1])), top, 1e-6);
+});
+
 test('a roof window whose lower edge sits behind an interior knee wall closes its sill at the knee wall', () => {
   const project = studio();
   const level = attic();
