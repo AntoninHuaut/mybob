@@ -54,7 +54,9 @@ export type FurnitureKind =
   | 'electrical-panel'
   | 'wall-plate'
   | 'wall-light'
-  | 'office-chair';
+  | 'office-chair'
+  | 'cube-shelf'
+  | 'turntable';
 export interface SofaConfiguration {
   shape: 'corner' | 'chaise';
   /** Side viewed from the front: left is local negative X. */
@@ -223,6 +225,12 @@ export interface DeskParams {
   /** A drawer unit hangs under the right of the top. */
   drawers: boolean;
 }
+/** Grid of open compartments. */
+export interface CubeShelfParams {
+  columns: number;
+  rows: number;
+  filling: 'empty' | 'records';
+}
 
 /** The parameters a category carries, by kind; every other kind carries none. */
 export interface FurnitureParamsByKind {
@@ -238,6 +246,7 @@ export interface FurnitureParamsByKind {
   'wall-plate': WallPlateParams;
   /** Absent: four legs and a drawer unit. */
   desk?: DeskParams;
+  'cube-shelf': CubeShelfParams;
 }
 export type ParametricKind = keyof FurnitureParamsByKind;
 export type FurnitureParams = NonNullable<FurnitureParamsByKind[ParametricKind]>;
@@ -287,6 +296,7 @@ const PARAMETRIC: Record<ParametricKind, true> = {
   bed: true,
   'wall-plate': true,
   desk: true,
+  'cube-shelf': true,
 };
 /** The kinds that carry parameters; the record above makes the compiler flag a missing kind. */
 export const PARAMETRIC_KINDS = Object.keys(PARAMETRIC) as ParametricKind[];
@@ -342,7 +352,17 @@ export const FURNITURE_PRESETS = Object.fromEntries(
 export const FURNITURE_CATEGORIES: { title: string; kinds: FurnitureKind[] }[] = [
   {
     title: 'Salon',
-    kinds: ['sofa', 'coffee-table', 'side-table', 'ottoman', 'tv-stand', 'tv', 'bookcase'],
+    kinds: [
+      'sofa',
+      'coffee-table',
+      'side-table',
+      'ottoman',
+      'tv-stand',
+      'tv',
+      'bookcase',
+      'cube-shelf',
+      'turntable',
+    ],
   },
   { title: 'Salle à manger', kinds: ['table', 'chair'] },
   { title: 'Chambre', kinds: ['bed', 'wardrobe', 'cabinet'] },
@@ -537,7 +557,8 @@ export type FurnitureInput = Partial<FurnitureBase> & {
     Partial<TvParams> &
     Partial<BedParams> &
     Partial<WallPlateParams> &
-    Partial<DeskParams>;
+    Partial<DeskParams> &
+    Partial<CubeShelfParams>;
 };
 
 export function createFurniture(input: FurnitureInput = {}): FurnitureItem {

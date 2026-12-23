@@ -4,6 +4,7 @@ import { bathtub, toilet, vanity } from './bathroom/geometry';
 import { bed } from './bed/geometry';
 import { plainBlock } from './custom/geometry';
 import { electricalPanel, heatPump, laundry, outdoorUnit, softener } from './equipment/geometry';
+import { cubeShelf } from './cube-shelf/geometry';
 import { dressing } from './runs/geometry';
 import { kitchen } from './kitchen/geometry';
 import { chair, officeChair, ottoman, stool } from './seating/geometry';
@@ -12,6 +13,7 @@ import { sofa } from './sofa/geometry';
 import { stove } from './stoves/geometry';
 import { bookcase, drawerChest, tvStand, wardrobe } from './storage/geometry';
 import { desk, table } from './tables/geometry';
+import { turntable } from './turntable/geometry';
 import { tv } from './tv/geometry';
 import { wallLight } from './wall-light/geometry';
 import { wallPlate } from './wall-plate/geometry';
@@ -51,4 +53,6 @@ export const PIECE_BUILDERS: Record<FurnitureKind, PieceBuilder> = {
   'wall-plate': wallPlate,
   'wall-light': wallLight,
   'office-chair': officeChair,
+  'cube-shelf': cubeShelf,
+  turntable,
 };

@@ -7,11 +7,13 @@ import { kitchenModel } from './kitchen/model';
 import { equipmentModel } from './equipment/model';
 import { dressingModel } from './runs/model';
 import { chairModel, officeChairModel, ottomanModel, stoolModel } from './seating/model';
+import { cubeShelfModel } from './cube-shelf/model';
 import { showerModel } from './shower/model';
 import { sofaModel } from './sofa/model';
 import { stovesModel } from './stoves/model';
 import { storageModel } from './storage/model';
 import { deskModel, tablesModel } from './tables/model';
+import { turntableModel } from './turntable/model';
 import { tvModel } from './tv/model';
 import { wallLightModel } from './wall-light/model';
 import { wallPlateModel } from './wall-plate/model';
@@ -51,6 +53,8 @@ export const CATEGORY_MODELS: Record<FurnitureKind, CategoryModel> = {
   'wall-plate': wallPlateModel,
   'wall-light': wallLightModel,
   'office-chair': officeChairModel,
+  'cube-shelf': cubeShelfModel,
+  turntable: turntableModel,
   custom: customModel,
 };
 

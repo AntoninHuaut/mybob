@@ -691,6 +691,29 @@ export function planSymbolLines(item: FurnitureItem): Point2[][] {
       ];
     }
 
+    case 'cube-shelf': {
+      const { columns } = item.params;
+      return [
+        rectLines(-hw, -hd, hw, hd),
+        ...Array.from({ length: columns - 1 }, (_, i): Point2[] => {
+          const x = -hw + (w * (i + 1)) / columns;
+          return [
+            [x, -hd],
+            [x, hd],
+          ];
+        }),
+      ];
+    }
+
+    case 'turntable': {
+      const r = Math.min(hw * 0.7, hd * 0.85);
+      return [
+        rectLines(-hw, -hd, hw, hd),
+        ovalLines(-hw * 0.2, 0, r, r, 20),
+        ovalLines(-hw * 0.2, 0, r * 0.1, r * 0.1, 8),
+      ];
+    }
+
     case 'custom': {
       const inset = Math.min(0.04, Math.min(w, d) * 0.1);
       return [

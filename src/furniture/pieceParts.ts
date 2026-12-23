@@ -153,6 +153,7 @@ export function buildPieceParts(
     shape,
     cylinder,
     tiles,
+    drawn,
     drawing: (drawing, x, y, z) => shape(drawingData(drawing), drawn(drawing), x, y, z),
     legs,
   });

@@ -890,16 +890,26 @@ test('removing a kitchen run takes its equipment along and renumbers the rest', 
   }
 });
 
-test('desk settings are saved from the dialog', () => {
-  const { window, editor, getItems, cleanup } = setup(true, 'desk');
-  try {
-    const form = editor.querySelector<DOMForm>('form')!;
-    (form.elements.namedItem('deskBase') as unknown as DOMInput).value = 'lift';
-    form.reportValidity = () => true;
-    form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
-    assert.deepEqual(getItems()[0].params, { base: 'lift', drawers: true });
-  } finally {
-    cleanup();
+test('desk and shelf settings are saved from the dialog', () => {
+  for (const [kind, values, expected] of [
+    ['desk', { deskBase: 'lift' }, { base: 'lift', drawers: true }],
+    [
+      'cube-shelf',
+      { shelfColumns: '3', shelfRows: '4', shelfFilling: 'records' },
+      { columns: 3, rows: 4, filling: 'records' },
+    ],
+  ] as const) {
+    const { window, editor, getItems, cleanup } = setup(true, kind);
+    try {
+      const form = editor.querySelector<DOMForm>('form')!;
+      for (const [name, value] of Object.entries(values))
+        (form.elements.namedItem(name) as unknown as DOMInput).value = value;
+      form.reportValidity = () => true;
+      form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
+      assert.deepEqual(getItems()[0].params, expected);
+    } finally {
+      cleanup();
+    }
   }
 });
 
