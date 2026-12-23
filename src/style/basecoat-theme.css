@@ -417,6 +417,10 @@
     font-weight: 500;
     box-shadow: none;
   }
+  /* No icon before the sub-project. */
+  .header-select-wrap #subproject-select {
+    padding-left: 12px;
+  }
   #quality.select {
     --select-bg: transparent;
   }

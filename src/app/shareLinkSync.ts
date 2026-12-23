@@ -304,7 +304,7 @@ async function openLink(hash: string, fallback: () => void) {
     return;
   }
   const identical = holds(id, link);
-  if (app.readOnlyLink || houseId(app.current) !== id) loadProject(existing.id);
+  if (app.readOnlyLink || !app.current || houseId(app.current) !== id) loadProject(existing.id);
   else scheduleLinkHashUpdate();
   if (identical) return;
   const choice = await confirmLinkDivergence(existing.name, pauseForDialog);
