@@ -63,7 +63,8 @@ import {
 } from './planEditBar';
 import { applyPlanEdit } from './planHistory';
 import { clearSelectedFurniture } from './furnitureController';
-import { flueKey, pickFlueAt, selectFlueFromPlan } from './flueEditing';
+import { flueTool, pickFlueAt } from './flueEditing';
+import { lightTool, pickLightAt } from './lightEditing';
 import { planTools } from './planTools';
 import { droppedNote, roofKey } from './roofEditing';
 import { siteEditKey, siteEditOpen } from './siteEditing';
@@ -160,8 +161,8 @@ export const placingOpening = () => (placing ? OPENING_CATALOGUE[placing].family
 export const placingType = () => placing;
 /** A piece of furniture was selected: keys act on one selection at a time. */
 export function clearPlanSelection() {
-  // « Conduit » and « Toit » hold their own selection, and take the keys while they are on.
-  if (planTools.isActive('flue') || planTools.isActive('roof')) setPlanTool('select');
+  // These tools hold their own selection, and take the keys while they are on.
+  if (['flue', 'light', 'roof'].some((tool) => planTools.isActive(tool))) setPlanTool('select');
   if (!selection && !levelPanel) return;
   selection = undefined;
   levelPanel = false;
@@ -543,10 +544,13 @@ export function selectionPointer(type: PlanPointerKind, at: Point2, event: Point
   selection = pickPlan(app.viewer.level, at, tolerance, hatches());
   if (selection) clearSelectedFurniture();
   if (!selection || selection.kind === 'room') {
-    const flue = pickFlueAt(at);
-    if (flue) {
+    for (const [tool, picked] of [
+      [flueTool, pickFlueAt(at)],
+      [lightTool, pickLightAt(at)],
+    ] as const) {
+      if (!picked) continue;
       selection = undefined;
-      selectFlueFromPlan(flue.id);
+      tool.select(picked.id);
       return true;
     }
   }
@@ -568,6 +572,7 @@ const TOOL_BUTTONS: Partial<Record<PlanTool, string>> = {
   window: '#place-window',
   stair: '#place-stair',
   flue: '#flue-tool',
+  light: '#light-tool',
   roof: '#roof-tool',
 };
 
@@ -600,7 +605,7 @@ export function planSelectionKey(event: KeyboardEvent): boolean {
     if (!event.repeat) setPlanTool(tool);
     return true;
   }
-  if (roofKey(event) || flueKey(event)) return true;
+  if (roofKey(event) || flueTool.key(event) || lightTool.key(event)) return true;
   if (placingStair && stairFootKey(event)) return true;
   if ((placing || placingStair) && event.key === 'Escape') {
     setPlanTool('select');

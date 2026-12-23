@@ -5,7 +5,8 @@ import { EDIT_CLEARANCE, editReserve, fitEditBar } from '../ui/editBarFit';
 import { alignToolOptions, showToolOptions, tallestToolOptions } from '../ui/planToolOptions';
 import { planHint, planHintHtml, siteHint, type PlanNotice, type PlanTool } from '../ui/planHint';
 import { activeButton, el } from './dom';
-import { flueToolActive, setFlueTool } from './flueEditing';
+import { flueTool } from './flueEditing';
+import { lightTool } from './lightEditing';
 import { startEditSession, syncHistoryButtons } from './editSession';
 import { planHistory, restorePlanEdit } from './planHistory';
 import { findProject, isImported } from './projectLibrary';
@@ -75,15 +76,17 @@ export function togglePlanEditBar() {
 }
 
 export const planTool = (): PlanTool =>
-  flueToolActive()
+  flueTool.active
     ? 'flue'
-    : wallToolActive()
-      ? 'wall'
-      : roofToolActive()
-        ? 'roof'
-        : placingStairOn()
-          ? 'stair'
-          : (placingOpening() ?? 'select');
+    : lightTool.active
+      ? 'light'
+      : wallToolActive()
+        ? 'wall'
+        : roofToolActive()
+          ? 'roof'
+          : placingStairOn()
+            ? 'stair'
+            : (placingOpening() ?? 'select');
 
 /** A Plan or exterior tool other than Sélection is on: the keys are its own. */
 export const drawingToolArmed = () =>
@@ -96,7 +99,8 @@ export function setPlanTool(tool: PlanTool) {
   if (!editableProject()) return;
   notice = undefined;
   setStairTool(false);
-  setFlueTool(tool === 'flue');
+  flueTool.setActive(tool === 'flue');
+  lightTool.setActive(tool === 'light');
   setRoofTool(tool === 'roof');
   if (tool === 'wall') {
     setPlacing(undefined);
@@ -293,6 +297,7 @@ export function syncPlanEditBar() {
   activeButton('#level-panel', levelPanelOpen());
   activeButton('#place-stair', tool === 'stair');
   activeButton('#flue-tool', tool === 'flue');
+  activeButton('#light-tool', tool === 'light');
   activeButton('#roof-tool', tool === 'roof');
   if (!project || (!open && !siteEditOpen())) {
     setHidden(el('#plan-tool-options'), true);
@@ -318,5 +323,6 @@ export function syncPlanEditBar() {
     el<HTMLButtonElement>(`#place-${kind}`).disabled = !walls.length;
   el<HTMLButtonElement>('#roof-tool').disabled = !walls.length;
   el<HTMLButtonElement>('#flue-tool').disabled = !walls.length;
+  el<HTMLButtonElement>('#light-tool').disabled = !walls.length;
   syncHistoryButtons(project, 'plan');
 }
