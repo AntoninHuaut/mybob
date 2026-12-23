@@ -64,7 +64,7 @@ import {
   withLevelPhoto,
 } from './walkCamera';
 import { builtOutline, fitOverview, siteOverviewLevel, type PlanReserve } from './framing';
-import { panOrbitWithKeys } from './orbitNavigation';
+import { fitOrbitNearPlane, panOrbitWithKeys } from './orbitNavigation';
 import {
   editableFurnitureId,
   HeldKeys,
@@ -603,7 +603,7 @@ export class HouseViewer {
     this.orbit.upperBetaLimit = Math.PI * 0.48;
     this.orbit.wheelPrecision = 12;
     configureOrbitInteractions(this.orbit, (factor) => this.zoomPlan(factor));
-    this.orbit.minZ = 0.03;
+    fitOrbitNearPlane(this.orbit);
     this.orbit.maxZ = 1000;
     this.orbit.fov = 0.66;
     this.orbit.inertia = 0.7;
