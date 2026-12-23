@@ -533,6 +533,34 @@ polyline.site-selection {
   font-weight: 600;
   dominant-baseline: middle;
 }
+.plan-dimension-hit {
+  fill: transparent;
+}
+.plan-dimension-typed {
+  cursor: text;
+  pointer-events: auto;
+}
+.plan-dimension-typed:hover .plan-dimension-hit {
+  fill: #fcfef7;
+  stroke: #2f6b3d;
+}
+.plan-dimension-form {
+  position: absolute;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 7px 3px 3px;
+  transform: translate(-50%, -50%);
+  border: 1px solid #2f6b3d;
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 12px;
+}
+.plan-dimension-form[hidden] {
+  display: none;
+}
 .plan-selection-cut {
   stroke: #875335;
   stroke-width: 2;

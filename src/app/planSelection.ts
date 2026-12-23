@@ -69,6 +69,7 @@ import { planTools } from './planTools';
 import { droppedNote, roofKey } from './roofEditing';
 import { siteEditKey, siteEditOpen } from './siteEditing';
 import { app } from './state';
+import { placeTypedDimension, wireTypedDimension, type DimensionPart } from './typedDimension';
 import { ARROWS, screenDirection, wallGridOn } from './wallDrawing';
 
 /** Pointer distance, in CSS pixels, within which a click still lands on a wall. */
@@ -431,6 +432,16 @@ export function wirePlanSelection() {
       planNotice('Murs réunis.');
     },
   });
+  wireTypedDimension((part, metres) => {
+    const target = selection;
+    if (target?.kind === 'wall') edit((level) => setWallLength(level, target.id, metres));
+    if (target?.kind !== 'opening') return;
+    const change =
+      part === 'width'
+        ? { width: metres }
+        : ({ reference: part === 'after' ? 'end' : 'start', distance: metres } as const);
+    edit((level) => updateOpening(level, target.wallId, target.id, change));
+  });
 }
 
 /** One undoable plan edit of the displayed level; a refusal throws with its French message. */
@@ -673,6 +684,7 @@ export function renderPlanSelection() {
   svg.toggleAttribute('hidden', !live);
   if (!live) {
     if (svg.innerHTML) svg.innerHTML = '';
+    placeTypedDimension();
     return;
   }
   const level = app.viewer.level;
@@ -702,7 +714,7 @@ export function renderPlanSelection() {
       target.kind === 'wall' ? target.id : target.kind === 'opening' ? target.wallId : '';
     const wall = level.walls.find((w) => w.id === wallId);
     if (wall && target.kind === 'wall') {
-      html += dimensions(level, wall, [], xy);
+      html += dimensions(level, wall, undefined, xy, true);
       if (cutOffset !== undefined) {
         const half = wall.thickness / 2 + 0.05;
         const [a, b] = [alongWall(wall, cutOffset, -half), alongWall(wall, cutOffset, half)].map(
@@ -716,7 +728,7 @@ export function renderPlanSelection() {
         ? wall.openings?.find((o) => o.id === target.id)
         : undefined;
     if (wall && opening) {
-      html += dimensions(level, wall, [opening], xy);
+      html += dimensions(level, wall, opening, xy, true);
       const [sx, sy] = xy(wall.start);
       const [ex, ey] = xy(wall.end);
       html += `<text class="plan-wall-end-label" x="${sx}" y="${(Number(sy) - 8).toFixed(1)}">Début</text><text class="plan-wall-end-label" x="${ex}" y="${(Number(ey) - 8).toFixed(1)}">Fin</text>`;
@@ -734,7 +746,7 @@ export function renderPlanSelection() {
         alongWall(wall, offset, half),
       ];
       html += `<polygon class="plan-ghost" points="${points(ghost)}"/>`;
-      html += dimensions(level, wall, [hover.opening], xy);
+      html += dimensions(level, wall, hover.opening, xy);
     } else if (hover.wallId) {
       html += ghostMessage(xy(hoverPoint), hover.error);
     }
@@ -758,28 +770,33 @@ export function renderPlanSelection() {
       html += `<text id="plan-stair-typed" class="wall-draft-length typed" x="${(Number(x) + 14).toFixed(1)}" y="${(Number(y) - 12).toFixed(1)}">${escapeHtml(stairTyped.replace('.', ','))} cm</text>`;
   }
   if (svg.innerHTML !== html) svg.innerHTML = html;
+  placeTypedDimension();
 }
 
 /**
  * Chain of dimensions along a wall, on its side away from the rooms when it has one: the
- * whole length, or the gaps around an opening and its width.
+ * whole length, or the gaps around an opening and its width. `typed`: a click edits them.
  */
 function dimensions(
   level: Level,
   wall: Wall,
-  openings: Opening[],
+  opening: Opening | undefined,
   xy: (p: Point2) => readonly [string, string],
+  typed = false,
 ) {
   const length = wallLength(wall);
   const gap = wall.thickness / 2 + 0.3;
   const middle = alongWall(wall, length / 2, gap);
   const side = level.rooms.some((r) => pointInPolygon(middle, r.polygon)) ? -gap : gap;
-  const stops = [0];
-  for (const o of openings) stops.push(o.offset, o.offset + o.width);
-  stops.push(length);
+  const parts: [DimensionPart, number, number][] = opening
+    ? [
+        ['before', 0, opening.offset],
+        ['width', opening.offset, opening.offset + opening.width],
+        ['after', opening.offset + opening.width, length],
+      ]
+    : [['length', 0, length]];
   let html = '';
-  for (let i = 1; i < stops.length; i++) {
-    const [from, to] = [stops[i - 1], stops[i]];
+  for (const [part, from, to] of parts) {
     if (to - from < 0.01) continue;
     const [a, b] = [alongWall(wall, from, side), alongWall(wall, to, side)].map(xy);
     const [ta, tb] = [alongWall(wall, from, side * 0.6), alongWall(wall, to, side * 0.6)].map(xy);
@@ -789,9 +806,15 @@ function dimensions(
     const [dx, dy] = [Number(label[0]) - Number(mid[0]), Number(label[1]) - Number(mid[1])];
     const anchor = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'start' : 'end') : 'middle';
     const at = anchor === 'middle' ? label : [Number(mid[0]) + Math.sign(dx) * 6, Number(mid[1])];
+    const text = centimetresLabel(to - from);
+    const width = text.length * 7 + 12;
+    const left =
+      Number(at[0]) - (anchor === 'middle' ? width / 2 : anchor === 'end' ? width - 6 : 6);
     html +=
       `<path class="plan-dimension" d="M${a.join(',')}L${b.join(',')}M${ta.join(',')}L${a.join(',')}M${tb.join(',')}L${b.join(',')}"/>` +
-      `<text class="plan-dimension-label" text-anchor="${anchor}" x="${at[0]}" y="${at[1]}">${centimetresLabel(to - from)}</text>`;
+      `<g${typed ? ` class="plan-dimension-typed" data-dimension="${part}" data-metres="${to - from}"` : ''}>` +
+      `<rect class="plan-dimension-hit" x="${left.toFixed(1)}" y="${(Number(at[1]) - 12).toFixed(1)}" width="${width}" height="24" rx="4"/>` +
+      `<text class="plan-dimension-label" text-anchor="${anchor}" x="${at[0]}" y="${at[1]}">${text}</text></g>`;
   }
   return html;
 }
