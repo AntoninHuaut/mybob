@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { createFurniture } from '../src/furniture/model';
-import { decodePlanLink } from '../tests/planLinks';
+import { decodeShareLinkHash } from '../src/model/shareLink';
 import { startupDone } from './startup';
 import { importProject, projectReady } from './importProject';
 
@@ -129,7 +129,7 @@ test('copy uses current content when the address bar cannot be updated', async (
   });
   await importLinkProject(page);
   const copied = await sharedHash(page);
-  expect((await decodePlanLink(new URL(copied).hash)).document.name).toBe('Maison du lien');
+  expect((await decodeShareLinkHash(new URL(copied).hash)).document.name).toBe('Maison du lien');
 });
 
 test('encoding failure offers the owned JSON without copying an older link', async ({ page }) => {
@@ -151,7 +151,7 @@ test('a refused fallback offers a selectable current link', async ({ page }) => 
   await page.locator('#copy-link').click();
   const field = page.getByLabel('Lien à copier');
   await expect(field).toBeFocused();
-  expect((await decodePlanLink(new URL(await field.inputValue()).hash)).document.name).toBe(
+  expect((await decodeShareLinkHash(new URL(await field.inputValue()).hash)).document.name).toBe(
     'Maison du lien',
   );
   await expect(page.locator('#toast')).not.toHaveText(/Lien copié/);
@@ -177,7 +177,9 @@ test('solar sharing can be cancelled or replaced with a local image', async ({ p
   await page.getByRole('button', { name: 'Copier le lien', exact: true }).click();
   await expect(page.locator('#toast')).toContainText('Lien copié');
   const shared = await writes.evaluate((values) => values[0]);
-  expect((await decodePlanLink(new URL(shared).hash)).document.solar?.latitude).toBe(48);
+  expect((await decodeShareLinkHash(new URL(shared).hash)).document).toMatchObject({
+    solar: { latitude: 48 },
+  });
 });
 
 test('a shared link opens read-only, then editable after adding it', async ({
@@ -419,8 +421,8 @@ test('a refused URL publication does not turn the reload into a received link', 
     )
     .toBeGreaterThan(0);
   const latest = await sharedHash(page);
-  const decoded = await decodePlanLink(new URL(latest).hash);
-  expect(JSON.stringify(decoded.document.furnishing).includes('Fauteuil refusé')).toBe(true);
+  const decoded = await decodeShareLinkHash(new URL(latest).hash);
+  expect(JSON.stringify(decoded.document).includes('Fauteuil refusé')).toBe(true);
 
   await page.reload();
   await startupDone(page);
