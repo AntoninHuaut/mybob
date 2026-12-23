@@ -641,6 +641,18 @@ export interface CeilingWells {
   reveals: { points: [number, number, number][]; normal: [number, number, number] }[];
 }
 
+interface Well {
+  footprint: Polygon;
+  /** Its upper surface: the roof face under the window, `top` beyond. */
+  surface: (x: number, z: number) => number;
+  roofHeight: (x: number, z: number) => number;
+  top: number;
+  /** The flat part, from the window's top edge to where the ceiling reaches it. */
+  lid?: Polygon;
+  /** Over a knee wall: its sill's two ends, and the window's lower corners behind them. */
+  sill?: { ends: [Point2, Point2]; corners: [Point2, Point2] };
+}
+
 /**
  * The wells of the roof windows above a level with sloping ceilings, as an attic plan
  * draws them: the ceiling opens under the window and on, towards the ridge, until it
@@ -648,12 +660,15 @@ export interface CeilingWells {
  * ceiling to the roof face, or to that height where the well runs on under the slope,
  * and a flat top closes it there. From inside, the window shows at the end of its
  * well instead of being hidden behind the slope. Only the part over the floor opens.
+ * Where wells meet, as under windows one above the other, they are one volume: the highest
+ * surface counts, and nothing closes a well inside another.
  */
 export function roofWindowWells(project: HouseProject, level: Level): CeilingWells {
   const wells: CeilingWells = { cutouts: [], reveals: [] };
   if (!level.ceilingSlopes?.length) return wells;
   const reach =
     4 * level.outline.reduce((r, [x, z]) => Math.max(r, Math.abs(x), Math.abs(z)), 0) + 10;
+  const opened: Well[] = [];
   for (const roof of project.site?.roofs ?? [])
     for (const window of roof.windows ?? []) {
       const resolved = resolveRoofWindow(roof.vertices, roof.faces, window);
@@ -750,96 +765,143 @@ export function roofWindowWells(project: HouseProject, level: Level): CeilingWel
       for (const plane of halfPlanes(footprint)) over = clip(over, plane);
       if (over.length < 3 || Math.abs(area(over)) < 1e-4) continue;
       wells.cutouts.push(footprint);
-      // The well's upper surface: the roof face under the window, the top height beyond.
-      const ceilingOfWell = (x: number, z: number) => Math.min(roofHeight(x, z), top);
-      const cx = footprint.reduce((sum, p) => sum + p[0], 0) / footprint.length;
-      const cz = footprint.reduce((sum, p) => sum + p[1], 0) / footprint.length;
-      footprint.forEach((p, i) => {
-        if (i === 0 && c0 && c1) return;
-        const q = footprint[(i + 1) % footprint.length];
-        const length = Math.hypot(q[0] - p[0], q[1] - p[1]);
-        if (length < 1e-6) return;
-        const u: Point2 = [(q[0] - p[0]) / length, (q[1] - p[1]) / length];
-        let normal: [number, number, number] = [-u[1], 0, u[0]];
-        if (normal[0] * (cx - p[0]) + normal[2] * (cz - p[1]) < 0) normal = [u[1], 0, -u[0]];
-        const at = (t: number): Point2 => [p[0] + u[0] * t, p[1] + u[1] * t];
-        // Where the roof face crosses the top height along this edge.
-        const r0 = roofHeight(p[0], p[1]);
-        const r1 = roofHeight(q[0], q[1]);
-        const kink = Math.abs(r1 - r0) > 1e-9 ? ((top - r0) / (r1 - r0)) * length : -1;
-        for (const [t0, t1] of insideIntervals(level.outline, p, u, reach)) {
-          const s0 = Math.max(0, t0);
-          const s1 = Math.min(length, t1);
-          if (s1 - s0 < 1e-6) continue;
-          for (const run of ceilingProfile(level, at(s0), at(s1))) {
-            const cuts = [s0 + run.start, s0 + run.end];
-            if (kink > cuts[0] + 1e-6 && kink < cuts[1] - 1e-6) cuts.splice(1, 0, kink);
-            for (let k = 0; k + 1 < cuts.length; k++) {
-              const a = at(cuts[k]);
-              const b = at(cuts[k + 1]);
-              const span = run.end - run.start;
-              const bottomA = run.from + ((run.to - run.from) * (cuts[k] - s0 - run.start)) / span;
-              const bottomB =
-                run.from + ((run.to - run.from) * (cuts[k + 1] - s0 - run.start)) / span;
-              const topA = ceilingOfWell(a[0], a[1]);
-              const topB = ceilingOfWell(b[0], b[1]);
-              if (topA - bottomA < 1e-6 && topB - bottomB < 1e-6) continue;
-              wells.reveals.push({
-                points: [
-                  [a[0], bottomA, a[1]],
-                  [b[0], bottomB, b[1]],
-                  [b[0], Math.max(topB, bottomB), b[1]],
-                  [a[0], Math.max(topA, bottomA), a[1]],
-                ],
-                normal,
-              });
-            }
+      opened.push({
+        footprint,
+        surface: (x, z) => Math.min(roofHeight(x, z), top),
+        roofHeight,
+        top,
+        lid: reachIn > 1e-6 ? [u0, u1, shift(u1), shift(u0)] : undefined,
+        sill: c0 && c1 ? { ends: [c0, c1], corners: [a0, a1] } : undefined,
+      });
+    }
+
+  for (const well of opened) {
+    const { footprint, surface, roofHeight, top, lid, sill } = well;
+    const others = opened.filter((other) => other !== well);
+    const cx = footprint.reduce((sum, p) => sum + p[0], 0) / footprint.length;
+    const cz = footprint.reduce((sum, p) => sum + p[1], 0) / footprint.length;
+    footprint.forEach((p, i) => {
+      if (i === 0 && sill) return;
+      const q = footprint[(i + 1) % footprint.length];
+      const length = Math.hypot(q[0] - p[0], q[1] - p[1]);
+      if (length < 1e-6) return;
+      const u: Point2 = [(q[0] - p[0]) / length, (q[1] - p[1]) / length];
+      let normal: [number, number, number] = [-u[1], 0, u[0]];
+      if (normal[0] * (cx - p[0]) + normal[2] * (cz - p[1]) < 0) normal = [u[1], 0, -u[0]];
+      const at = (t: number, inwards = 0): Point2 => [
+        p[0] + u[0] * t + normal[0] * inwards,
+        p[1] + u[1] * t + normal[2] * inwards,
+      ];
+      // Where the roof face crosses the top height along this edge.
+      const r0 = roofHeight(p[0], p[1]);
+      const r1 = roofHeight(q[0], q[1]);
+      const breaks = Math.abs(r1 - r0) > 1e-9 ? [((top - r0) / (r1 - r0)) * length] : [];
+      // Where it enters or leaves another well, on either side of the edge.
+      for (const other of others)
+        for (const side of [1e-5, -1e-5])
+          breaks.push(...insideIntervals(other.footprint, at(0, side), u, reach).flat());
+      for (const [t0, t1] of insideIntervals(level.outline, p, u, reach)) {
+        const s0 = Math.max(0, t0);
+        const s1 = Math.min(length, t1);
+        if (s1 - s0 < 1e-6) continue;
+        for (const run of ceilingProfile(level, at(s0), at(s1))) {
+          const [first, last] = [s0 + run.start, s0 + run.end];
+          const inner = breaks.filter((t) => t > first + 1e-6 && t < last - 1e-6);
+          const cuts = [first, ...inner.sort((a, b) => a - b), last];
+          const ceiling = (t: number) =>
+            run.from + ((run.to - run.from) * (t - first)) / (last - first);
+          for (let k = 0; k + 1 < cuts.length; k++) {
+            if (cuts[k + 1] - cuts[k] < 1e-6) continue;
+            const a = at(cuts[k]);
+            const b = at(cuts[k + 1]);
+            const middle = (cuts[k] + cuts[k + 1]) / 2;
+            const here = surface(...at(middle));
+            const covering = (inwards: number) =>
+              others.filter((other) => pointInside(at(middle, inwards), other.footprint));
+            // Another well goes on above this one; at equal heights the first draws the side.
+            const hidden = covering(1e-5).some((other) => {
+              const above = other.surface(...at(middle)) - here;
+              return Math.abs(above) < 1e-6
+                ? opened.indexOf(other) < opened.indexOf(well)
+                : above > 0;
+            });
+            if (hidden) continue;
+            const beyond = covering(-1e-5);
+            const bottom = (t: number, point: Point2) =>
+              Math.max(ceiling(t), ...beyond.map((other) => other.surface(...point)));
+            const [bottomA, bottomB] = [bottom(cuts[k], a), bottom(cuts[k + 1], b)];
+            const [topA, topB] = [surface(...a), surface(...b)];
+            if (topA - bottomA < 1e-6 && topB - bottomB < 1e-6) continue;
+            wells.reveals.push({
+              points: [
+                [a[0], bottomA, a[1]],
+                [b[0], bottomB, b[1]],
+                [b[0], Math.max(topB, bottomB), b[1]],
+                [a[0], Math.max(topA, bottomA), a[1]],
+              ],
+              normal,
+            });
           }
         }
-      });
-      if (c0 && c1) {
-        const at = (p: Point2, y: number): [number, number, number] => [p[0], y, p[1]];
-        const sill = [at(c0, ceilingHeightAt(level, c0)), at(c1, ceilingHeightAt(level, c1))];
-        const lowEdge = [at(a1, roofHeight(a1[0], a1[1])), at(a0, roofHeight(a0[0], a0[1]))];
-        const e1 = [sill[1][0] - sill[0][0], sill[1][1] - sill[0][1], sill[1][2] - sill[0][2]];
-        const e2 = [
-          lowEdge[1][0] - sill[0][0],
-          lowEdge[1][1] - sill[0][1],
-          lowEdge[1][2] - sill[0][2],
-        ];
-        let n: [number, number, number] = [
-          e1[1] * e2[2] - e1[2] * e2[1],
-          e1[2] * e2[0] - e1[0] * e2[2],
-          e1[0] * e2[1] - e1[1] * e2[0],
-        ];
-        const length = Math.hypot(...n) || 1;
-        n = n.map((v) => v / length) as [number, number, number];
-        if (n[1] < 0) n = [-n[0], -n[1], -n[2]];
-        wells.reveals.push({ points: [sill[0], sill[1], lowEdge[0], lowEdge[1]], normal: n });
-        for (const [c, a] of [
-          [c0, a0],
-          [c1, a1],
-        ] as const) {
-          const upperY = ceilingOfWell(c[0], c[1]);
-          const bottom = ceilingHeightAt(level, c);
-          if (upperY - bottom < 1e-6) continue;
-          const u: Point2 = [a[0] - c[0], a[1] - c[1]];
-          const length = Math.hypot(u[0], u[1]) || 1;
-          let side: [number, number, number] = [-u[1] / length, 0, u[0] / length];
-          if (side[0] * (cx - c[0]) + side[2] * (cz - c[1]) < 0) side = [-side[0], 0, -side[2]];
-          wells.reveals.push({
-            points: [at(c, bottom), at(a, roofHeight(a[0], a[1])), at(c, upperY)],
-            normal: side,
-          });
-        }
       }
-      // The flat top of the well, from the window's top edge to where the ceiling
-      // reaches it.
-      if (reachIn > 1e-6)
+    });
+    if (sill) {
+      const at = (p: Point2, y: number): [number, number, number] => [p[0], y, p[1]];
+      const [c0, c1] = sill.ends;
+      const [a0, a1] = sill.corners;
+      const front = [at(c0, ceilingHeightAt(level, c0)), at(c1, ceilingHeightAt(level, c1))];
+      const lowEdge = [at(a1, roofHeight(a1[0], a1[1])), at(a0, roofHeight(a0[0], a0[1]))];
+      const e1 = [front[1][0] - front[0][0], front[1][1] - front[0][1], front[1][2] - front[0][2]];
+      const e2 = [
+        lowEdge[1][0] - front[0][0],
+        lowEdge[1][1] - front[0][1],
+        lowEdge[1][2] - front[0][2],
+      ];
+      let n: [number, number, number] = [
+        e1[1] * e2[2] - e1[2] * e2[1],
+        e1[2] * e2[0] - e1[0] * e2[2],
+        e1[0] * e2[1] - e1[1] * e2[0],
+      ];
+      const length = Math.hypot(...n) || 1;
+      n = n.map((v) => v / length) as [number, number, number];
+      if (n[1] < 0) n = [-n[0], -n[1], -n[2]];
+      wells.reveals.push({ points: [front[0], front[1], lowEdge[0], lowEdge[1]], normal: n });
+      for (const [c, a] of [
+        [c0, a0],
+        [c1, a1],
+      ] as const) {
+        const upperY = surface(c[0], c[1]);
+        const bottom = ceilingHeightAt(level, c);
+        if (upperY - bottom < 1e-6) continue;
+        const u: Point2 = [a[0] - c[0], a[1] - c[1]];
+        const length = Math.hypot(u[0], u[1]) || 1;
+        let side: [number, number, number] = [-u[1] / length, 0, u[0] / length];
+        if (side[0] * (cx - c[0]) + side[2] * (cz - c[1]) < 0) side = [-side[0], 0, -side[2]];
         wells.reveals.push({
-          points: [u0, u1, shift(u1), shift(u0)].map(([x, z]) => [x, top, z]),
-          normal: [0, -1, 0],
+          points: [at(c, bottom), at(a, roofHeight(a[0], a[1])), at(c, upperY)],
+          normal: side,
         });
+      }
     }
+    if (lid) {
+      const open = others.filter((other) => {
+        const over = halfPlanes(other.footprint).reduce<Polygon>(
+          (rest, plane) => clip(rest, plane),
+          lid,
+        );
+        if (over.length < 3) return false;
+        const x = over.reduce((sum, p) => sum + p[0], 0) / over.length;
+        const z = over.reduce((sum, p) => sum + p[1], 0) / over.length;
+        const above = other.surface(x, z) - top;
+        return Math.abs(above) < 1e-6 ? opened.indexOf(other) < opened.indexOf(well) : above > 0;
+      });
+      const left = open.reduce<Polygon[]>(
+        (pieces, other) => pieces.flatMap((piece) => convexDifference(piece, other.footprint)),
+        [lid],
+      );
+      for (const piece of left)
+        wells.reveals.push({ points: piece.map(([x, z]) => [x, top, z]), normal: [0, -1, 0] });
+    }
+  }
   return wells;
 }
