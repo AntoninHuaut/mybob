@@ -86,8 +86,8 @@ reused across redraws. What remains when a dialog opens is building and laying o
 Measured 2026-11-25 at CPU ×4, larger private house: a repeat Vue 3D switch paints in
 64–88 ms (was 96–120 ms) and Plan in 56–80 ms (was 80–88 ms); the first Plan warm-up dropped
 from 586 to 341 ms (#371). Two causes of every material rebuilding its defines were removed: cut
-walls keep their cutaway clone under a section plane, and ceiling lamps stopped changing the
-light count in Plan (they no longer count as lights at all, see below). Plan captures are bit-identical; Vue 3D differs only by temporal noise.
+walls keep their cutaway clone under a section plane, and ceiling lamps are not Babylon lights,
+so Plan has the same light count. Plan captures are bit-identical; Vue 3D differs only by temporal noise.
 Measured again on 2026-11-27 (CPU ×4, headed Chromium, dedicated GPU): a repeat Vue 3D switch
 paints in 32–40 ms on the studio demo and 56–72 ms on the larger private house, within the
 targets of 50 and 100 ms.

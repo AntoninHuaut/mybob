@@ -80,8 +80,10 @@ export function outdoorCeilingAt(
     const length = Math.hypot(to[0] - from[0], to[2] - from[2]);
     const along = ((x - from[0]) * (to[0] - from[0]) + (z - from[2]) * (to[2] - from[2])) / length;
     const inward = (from[0] - x) * normal[0] + (from[2] - z) * normal[1];
+    const soffit = ground.elevation + from[1] - EAVE_BOX;
+    if (soffit <= level.elevation) continue;
     if (spans.some((s) => along >= s.start && along <= s.end && inward >= 0 && inward <= s.depth))
-      return ground.elevation + from[1] - EAVE_BOX;
+      return soffit;
   }
   // No boxed eave: the light hangs from the covering itself.
   const over = roofs.flatMap(({ vertices, faces }) =>

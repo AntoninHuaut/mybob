@@ -1310,11 +1310,11 @@ export function buildHouse(
       scene,
     );
     fixture.parent = root;
-    // Under a slope the fixture hangs from the slope, not from the flat ceiling.
     const outdoor =
-      project && !level.rooms.some((room) => pointInPolygon(light.position, room.polygon))
+      project && !pointInPolygon(light.position, level.outline)
         ? outdoorCeilingAt(project, level, light.position)
         : undefined;
+    // Under a slope the fixture hangs from the slope, not from the flat ceiling.
     const lightCeiling =
       outdoor === undefined ? ceilingHeightAt(level, light.position) : outdoor - level.elevation;
     fixture.position.set(light.position[0], lightCeiling - 0.025, light.position[1]);

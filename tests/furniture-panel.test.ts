@@ -1718,3 +1718,22 @@ test('a shutter control lists the level shutters by room and keeps the ticked on
     cleanup();
   }
 });
+
+test('a post the level has nothing for keeps the links it had', () => {
+  const params = { posts: ['switch' as const], targets: [['lamp']] };
+  const plate = createFurniture({ kind: 'wall-plate', id: 'sofa', position: [3, 3], params });
+  const { window, editor, getItems, cleanup } = setup(true, plate);
+  try {
+    // Happy DOM misreads the `selected` option of a parsed list: choose it as a user would.
+    const post = editor.querySelector<DOMInput>('select[name=platePost1]')!;
+    delete editor.querySelector<DOMInput>('[data-plate-links]')!.dataset.post;
+    post.value = 'switch';
+    post.dispatchEvent(new window.Event('input', { bubbles: true }));
+    const form = editor.querySelector<DOMForm>('form')!;
+    form.reportValidity = () => true;
+    form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
+    assert.deepEqual(getItems()[0].params, params);
+  } finally {
+    cleanup();
+  }
+});

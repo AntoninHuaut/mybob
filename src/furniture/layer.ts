@@ -598,9 +598,6 @@ export class FurnitureLayer {
     const root = buildPieceParts(item, this.scene, material, tiles, (drawing) =>
       this.drawnMaterial(materials, drawing),
     );
-    if (item.kind === 'wall-plate')
-      for (const mesh of root.getChildMeshes())
-        mesh.metadata.plate = { ...item.params, width: item.width };
     // Bake child transforms (including dressing runs) while the piece root is
     // still identity, then retain one collidable triangle mesh per finish.
     // A part that moves on its own (a swing flap) keeps its mesh and pivot, thawed to move.

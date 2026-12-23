@@ -42,13 +42,22 @@ test('a light under an eave hangs from its soffit', () => {
   ];
   for (const point of points) near(outdoorCeilingAt(project, level, point)!, soffit, 0.02);
   assert.equal(outdoorCeilingAt(project, level, [3, 5.5]), undefined);
+  const upstairs = { ...level, id: 'étage', elevation: 2.8 };
+  assert.equal(outdoorCeilingAt(project, upstairs, points[0]), undefined, 'an eave under it');
 
   const engine = new NullEngine();
   const scene = new Scene(engine);
   try {
     const material = new StandardMaterial('any', scene);
     const materials = new Proxy({}, { get: () => material }) as Materials;
-    const lit = { ...level, lights: [{ id: 'porch', position: points[0] }] };
+    const lit = {
+      ...level,
+      lights: [
+        { id: 'porch', position: points[0] },
+        { id: 'between rooms', position: [3, 2] as Point2 },
+      ],
+      rooms: [],
+    };
     const { fixtures, roomLights } = buildHouse(
       lit,
       scene,
@@ -62,6 +71,7 @@ test('a light under an eave hangs from its soffit', () => {
     );
     near(fixtures[0].position.y, soffit, 0.05);
     assert.ok(roomLights[0].position.y < soffit);
+    near(fixtures[1].position.y, level.ceilingHeight, 0.05);
   } finally {
     scene.dispose();
     engine.dispose();

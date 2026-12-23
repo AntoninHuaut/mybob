@@ -30,8 +30,17 @@ const LINKS: Record<ControlPost, { legend: string; none: string }> = {
   shutter: { legend: 'volets', none: 'Aucun volet roulant à ce niveau.' },
 };
 
-/** One box per target of the post, under the name of its room. */
-function linkBoxes(index: number, post: ControlPost, all: PlateTarget[], linked: string[]) {
+/**
+ * One box per target of the post, under the name of its room. Without any target, an untouched
+ * post keeps its links: a house may lose its shutters and get them back.
+ */
+function linkBoxes(
+  index: number,
+  post: ControlPost,
+  all: PlateTarget[],
+  linked: string[],
+  untouched: boolean,
+) {
   const targets = all.filter((target) => target.post === post);
   const rooms = [...new Set(targets.map((target) => target.room))];
   const box = ({ id, label }: PlateTarget) =>
@@ -46,7 +55,7 @@ function linkBoxes(index: number, post: ControlPost, all: PlateTarget[], linked:
   return `<fieldset class="furniture-shape-fields"><legend>Poste ${index + 1} : ${LINKS[post].legend}</legend>${
     targets.length
       ? `<p class="furniture-form-note" data-plate-unlinked>Non relié : cochez ce que ce poste commande.</p><div class="furniture-field-grid two">${groups.join('')}</div>`
-      : `<p class="furniture-form-note">${LINKS[post].none}</p>`
+      : `<p class="furniture-form-note">${LINKS[post].none}</p>${untouched ? linked.map((id) => `<input type="hidden" name="plateTarget${index + 1}" value="${esc(id)}">`).join('') : ''}`
   }</fieldset>`;
 }
 
@@ -56,10 +65,11 @@ function syncLinks(form: HTMLFormElement, fields: HTMLElement) {
   fields.querySelectorAll<HTMLElement>('[data-plate-links]').forEach((links, index) => {
     const post = control<HTMLSelectElement>(form, NAMES[index])!.value as WallPlatePost | '';
     if (links.dataset.post !== post) {
+      const untouched = links.dataset.post === undefined;
       links.dataset.post = post;
       links.innerHTML =
         post && isControlPost(post)
-          ? linkBoxes(index, post, targets, JSON.parse(links.dataset.plateLinks!))
+          ? linkBoxes(index, post, targets, JSON.parse(links.dataset.plateLinks!), untouched)
           : '';
     }
     const unlinked = links.querySelector<HTMLElement>('[data-plate-unlinked]');

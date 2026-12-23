@@ -8,7 +8,7 @@ import {
 } from '../src/furniture/model';
 import { planSymbolLines } from '../src/furniture/planSymbols';
 import { plateDrawing } from '../src/furniture/categories/wall-plate/geometry';
-import { plateTargets, postAction, postAt } from '../src/furniture/categories/wall-plate/controls';
+import { plateTargets, postAction } from '../src/furniture/categories/wall-plate/controls';
 import type { Level, ProjectSite } from '../src/model/types';
 
 const plate = (posts: WallPlatePost[]) =>
@@ -124,13 +124,6 @@ test('a plate links its control posts only, each target once', () => {
   });
   for (const targets of [[['bay'], []], [['bay']], [[], ['bay', 'bay']], [[], [3]], 'bay'])
     assert.throws(() => linked(targets), /poste/);
-});
-
-test('the post under the aim is the one that answers', () => {
-  const posts: WallPlatePost[] = ['shutter', 'socket', 'switch'];
-  assert.equal(postAt(posts, 0.222, -0.08), 0);
-  assert.equal(postAt(posts, 0.222, 0.01), 1);
-  assert.equal(postAt(posts, 0.222, 0.11), 2);
 });
 
 test('a post says what it does next: all off as soon as one is on', () => {
