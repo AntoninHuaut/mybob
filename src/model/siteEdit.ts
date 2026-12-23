@@ -185,6 +185,8 @@ export interface SurfaceChange {
   kind?: SiteSurfaceKind;
   /** Terrace only; `null` lays it flush with the ground. */
   height?: number | null;
+  /** Terrace only; `null` lays slabs. */
+  finish?: SiteSurface['finish'] | null;
   width?: number;
   depth?: number;
   polygon?: Point2[];
@@ -207,8 +209,12 @@ export function updateSurface(project: HouseProject, id: string, change: Surface
     if (change.height === null) delete next.height;
     else next.height = change.height;
   }
-  if (next.kind !== 'terrace') delete next.height;
-  else if (change.kind === 'terrace' && source.kind !== 'terrace') next.height = TERRACE_HEIGHT;
+  if (change.finish === null) delete next.finish;
+  else if (change.finish) next.finish = change.finish;
+  if (next.kind !== 'terrace') {
+    delete next.height;
+    delete next.finish;
+  } else if (change.kind === 'terrace' && source.kind !== 'terrace') next.height = TERRACE_HEIGHT;
   return withSurfaces(
     project,
     surfaces.map((s) => (s.id === id ? next : s)),

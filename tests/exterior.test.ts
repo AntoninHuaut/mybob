@@ -1246,6 +1246,24 @@ test('#259: terrace, gravel drive, boundary wall and fence render at their posit
   engine.dispose();
 });
 
+test('a wooden terrace wears boards on its top and sides, beside one in slabs', () => {
+  const project = gardenProject();
+  const [terrace] = project.site!.surfaces!;
+  project.site!.surfaces!.push({
+    ...terrace,
+    id: 'bois',
+    finish: 'wood',
+    polygon: terrace.polygon.map(([x, z]) => [x + 6, z]),
+  });
+  const { scene, engine } = exterior(validateProject(project));
+  const material = (name: string) => scene.getMeshByName(name)!.material!.name;
+  assert.equal(material('site-surface:bois'), 'terrace-boards');
+  assert.equal(material('site-surface-edge:bois'), 'terrace-boards');
+  assert.equal(material('site-surface:terrasse'), 'terrace-slab');
+  scene.dispose();
+  engine.dispose();
+});
+
 test('#259: the visit stands on a raised terrace, not under it', () => {
   const project = gardenProject();
   const level = project.levels[0];
@@ -1262,6 +1280,9 @@ test('#259: garden surfaces and boundaries reject what the engine cannot draw', 
   };
   bad((p) => {
     p.site!.surfaces![1].height = 0.2; // only a terrace has a slab
+  });
+  bad((p) => {
+    p.site!.surfaces![1].finish = 'wood'; // nor is gravel decked
   });
   bad((p) => {
     p.site!.surfaces![0].height = 2;

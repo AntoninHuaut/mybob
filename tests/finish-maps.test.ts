@@ -11,6 +11,7 @@ import {
   finishMaps,
   houseFloor,
   projectFinishes,
+  TERRACE_BOARDS,
   TERRACE_SLABS,
   type FinishMaps,
   type PieceFinish,
@@ -104,4 +105,7 @@ test('a project lists the floors, tiles and terrace slabs its scene will ask for
   assert.deepEqual(listed(), [finishKey(TERRACE_SLABS), base, finishKey(tiles)]);
   for (const level of project.levels) level.rooms = [];
   assert.ok(listed().includes(base), 'even an empty house builds the base floor');
+  for (const surface of project.site!.surfaces!)
+    if (surface.kind === 'terrace') surface.finish = 'wood';
+  assert.deepEqual(listed(), [finishKey(TERRACE_BOARDS), base]);
 });

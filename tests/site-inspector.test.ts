@@ -119,6 +119,8 @@ test('a terrace shows its height; a limit its type, length and default thickness
   assert.equal(root.querySelector('h2')!.textContent, 'Terrasse');
   assert.equal(field('surfaceHeight').value, '30');
   change('surfaceHeight', '45');
+  assert.equal(field('finish').value, 'slabs');
+  change('finish', 'wood');
   inspector.show(site, { kind: 'boundary', id: 'haie' });
   assert.equal(root.querySelector('h2')!.textContent, 'Haie');
   assert.equal(field('thickness').value, '');
@@ -129,6 +131,7 @@ test('a terrace shows its height; a limit its type, length and default thickness
   (root.querySelector('[data-action=delete]') as unknown as HTMLButtonElement).click();
   assert.deepEqual(calls, [
     ['surface', 'terrasse', { height: 0.45 }],
+    ['surface', 'terrasse', { finish: 'wood' }],
     ['boundary', 'haie', { type: 'fence-slats' }],
     ['boundary', 'haie', { thickness: null }],
     ['delete'],

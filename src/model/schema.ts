@@ -287,6 +287,8 @@ export const SiteSurfaceSchema = v.object({
   polygon: v.pipe(v.array(PointSchema), v.minLength(3), v.maxLength(500)),
   /** Terrace only: slab top above the terrain, in metres. Absent means flush with the ground. */
   height: v.optional(v.pipe(finite, v.minValue(0), v.maxValue(1.5))),
+  /** Terrace only: decking boards instead of slabs. */
+  finish: v.optional(v.literal('wood')),
 });
 export const SiteBoundarySchema = v.object({
   id: text,

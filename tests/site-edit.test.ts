@@ -89,9 +89,16 @@ test('surfaces are typed, a terrace gets a height, and each edit stays valid', (
   project = updateSurface(project, 'terrasse', { height: 0.4, width: 4 });
   assert.equal(project.site!.surfaces![0].height, 0.4);
   assert.deepEqual(project.site!.surfaces![0].polygon, square(8, 1, 12, 4));
+  project = updateSurface(project, 'terrasse', { finish: 'wood' });
+  assert.equal(project.site!.surfaces![0].finish, 'wood');
   validateProject(project);
+  assert.equal(
+    updateSurface(project, 'terrasse', { finish: null }).site!.surfaces![0].finish,
+    undefined,
+  );
   project = updateSurface(project, 'terrasse', { kind: 'gravel' });
   assert.equal(project.site!.surfaces![0].height, undefined);
+  assert.equal(project.site!.surfaces![0].finish, undefined);
   assert.throws(() => updateSurface(project, 'terrasse', { kind: 'terrace', height: 2 }), /150 cm/);
   project = deleteSurface(project, 'terrasse');
   assert.equal(project.site!.surfaces, undefined);
