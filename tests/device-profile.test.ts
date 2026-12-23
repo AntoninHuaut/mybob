@@ -80,7 +80,6 @@ test("a phone's uneven clock does not raise the rate: 61 to 65 Hz read is a 60 H
     [93, 90],
     [125, 120],
     [72, 72],
-    [32, 30],
   ])
     assert.equal(screenRateHz(read), rate, `${read} Hz`);
 });

@@ -228,9 +228,6 @@ export class AdaptiveResolution {
           : pace <= measured * (1 + VSYNC_TOLERANCE)
             ? measured
             : undefined;
-      // The screen itself is slower than the budget: earlier steps down were its doing.
-      if (measured !== undefined && measured > FRAME_BUDGET_MS && measured !== this.refreshMs)
-        this.steppedDown = false;
       if (measured !== undefined) this.refreshMs = measured;
       else if (vsync !== undefined) this.refreshMs = Math.min(this.refreshMs ?? Infinity, vsync);
       const scale = this.ladder[this.level];
@@ -246,7 +243,7 @@ export class AdaptiveResolution {
         this.level++;
         this.steppedDown = true;
         this.warmup = WARMUP_FRAMES;
-      } else if (pace > FRAME_BUDGET_MS && vsync === undefined) {
+      } else if (pace > FRAME_BUDGET_MS) {
         if (!this.pinned && this.level < this.ladder.length - 1) {
           this.level++;
           this.steppedDown = true;

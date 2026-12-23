@@ -693,8 +693,7 @@ last call, and read back at start-up.
   is measured (`RefreshRateEstimator`), only that rate counts, or faster (snapped to a
   standard rate, `screenRateHz`: a phone's uneven clock read 64 Hz on a 60 Hz screen, and the pace
   of a series is the lower of its median and its mean for the same reason): 60 fps on a 120 Hz screen is half
-  the rate, not keeping up, and does not sharpen. A screen measured at 30 Hz (battery saver) is
-  kept up with at 30 fps: no step down, and the view sharpens. The cap follows the
+  the rate, not keeping up, and does not sharpen. The cap follows the
   screen's device pixels (`upscaleCap`): 150 % on 4K (also a 4K screen scaled to 150 %),
   125 % on 2K, none below; steps are 10 % apart, the cap last. A phone (short side under
   600 CSS pixels, ratio 2 or more) or a touch tablet (main pointer coarse, ratio 2 or more; an iPad

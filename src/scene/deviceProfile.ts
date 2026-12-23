@@ -38,15 +38,12 @@ export function gpuClass(renderer: string | undefined, userAgent: string): GpuCl
 /** Refresh rates a display runs at. */
 export const REFRESH_RATES_HZ = [60, 75, 90, 100, 120, 144, 165, 240] as const;
 
-/** A battery saver's cap: believed only when measured, since a slow 60 Hz machine draws 30 fps too. */
-const SAVER_RATE_HZ = 30;
-
 /**
  * The display rate behind a measured one. An uneven clock shortens the lower-quartile
  * interval, so the reading errs upwards: a phone's 60 Hz screen read 61 then 64 Hz.
  */
 export function screenRateHz(read: number): number {
-  const rate = [SAVER_RATE_HZ, ...REFRESH_RATES_HZ].reverse().find((hz) => hz <= read * 1.03);
+  const rate = [...REFRESH_RATES_HZ].reverse().find((hz) => hz <= read * 1.03);
   return rate !== undefined && read <= rate * 1.1 ? rate : read;
 }
 

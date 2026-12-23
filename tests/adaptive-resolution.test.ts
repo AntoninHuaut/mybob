@@ -439,22 +439,3 @@ test('an iPad stays a touch tablet when a trackpad makes its main pointer fine',
   assert.equal(fingerScreen(false, { platform: 'Win32', maxTouchPoints: 10 }), false, 'a laptop');
   assert.equal(fingerScreen(true, { platform: 'Linux armv8l', maxTouchPoints: 5 }), true);
 });
-
-test('a screen held at 30 Hz by its battery saver is kept up with, not slow', () => {
-  const resolution = new AdaptiveResolution(EFFECT_TIERS, {
-    start: qualitySeed('integrated'),
-    cap: 2,
-  });
-  assert.equal(feedOn(resolution, SERIES * 20, 1000 / 30, 30), 2);
-  assert.equal(resolution.effectTier, 0);
-  feedOn(resolution, SERIES, 50, 30);
-  assert.equal(resolution.scale, 1.75, '20 fps is behind 30 Hz');
-});
-
-test('steps taken before a 30 Hz screen was measured do not stop the climb', () => {
-  const resolution = new AdaptiveResolution(EFFECT_TIERS, { cap: 2 });
-  feed(resolution, SERIES * 4, 1000 / 30);
-  assert.equal(resolution.effectTier, 1);
-  assert.equal(feedOn(resolution, SERIES * 20, 1000 / 30, 30), 2);
-  assert.equal(resolution.effectTier, 0);
-});
