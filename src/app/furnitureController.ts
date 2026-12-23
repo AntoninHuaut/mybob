@@ -449,10 +449,10 @@ export function unmountFurniture() {
   furnitureLayer = undefined;
 }
 
-/** Loads the furniture of the displayed level into a new scene layer and the panels. */
 /** How long the last `mountFurniture` spent building the pieces, for the start-up report. */
 export let furnitureBuildMs = 0;
 
+/** Loads the furniture of the displayed level into a new scene layer and the panels. */
 export function mountFurniture() {
   const { current, viewer, layoutSession } = app;
   let items: FurnitureItem[] = [];

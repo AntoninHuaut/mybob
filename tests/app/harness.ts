@@ -108,6 +108,7 @@ export async function bootApp() {
   const { validateProject } = await import('../../src/model/validate');
   const library = await import('../../src/app/projectLibrary');
   const view = await import('../../src/app/projectView');
+  const subprojects = await import('../../src/app/subprojectActions');
   const furniture = await import('../../src/app/furnitureController');
   const planHistory = await import('../../src/app/planHistory');
   const chrome = await import('../../src/app/viewChrome');
@@ -146,6 +147,7 @@ export async function bootApp() {
     $,
     demo,
     library,
+    subprojects,
     view,
     furniture,
     planHistory,

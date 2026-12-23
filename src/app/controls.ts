@@ -48,16 +48,14 @@ import {
   displayedSubprojects,
   downloadProject,
   duplicateProject,
-  duplicateSubproject,
   importProject,
   lastShownProject,
   openProjectBackups,
   openRemoveProject,
-  openRemoveSubproject,
   renameProject,
-  renameSubproject,
 } from './projectLibrary';
 import { loadProject, openSubproject } from './projectView';
+import { duplicateSubproject, openRemoveSubproject, renameSubproject } from './subprojectActions';
 import { openWithFeedback } from './projectOpening';
 import { touchWalkActive } from './touchWalk';
 import { chooseQuality, dismissStartCard, updateNavigationPreferences } from './preferences';

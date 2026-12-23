@@ -87,16 +87,17 @@ test('changing sub-project keeps the level and the camera, and each keeps its ow
 
 test('duplicating a plan alone makes a house of two, renamed and removed one by one', async () => {
   await house.install({ ...house.demo(), id: 'grown', name: 'Maison' });
-  await named(house.library.duplicateSubproject, 'Combles');
+  await named(house.subprojects.duplicateSubproject, 'Combles');
   assert.equal(shown(), 'Combles');
   assert.deepEqual(names(), ['Projet initial', 'Combles']);
   const [first, second] = stored('grown');
   assert.equal(first, 'grown');
   assert.equal(pieces(second), pieces(first));
 
-  await named(house.library.renameSubproject, 'projet INITIAL');
+  await named(house.subprojects.renameSubproject, 'projet INITIAL');
   assert.equal(shown(), 'Combles', 'a name already taken is refused');
-  await named(house.library.renameSubproject, 'Avec combles');
+  await named(house.subprojects.renameSubproject, 'Avec combles');
+  assert.equal(house.$<HTMLSelectElement>('#project-select').value, 'grown');
   await named(house.library.renameProject, 'Maison neuve');
   assert.deepEqual(names(), ['Projet initial', 'Avec combles']);
   assert.deepEqual(
@@ -105,7 +106,7 @@ test('duplicating a plan alone makes a house of two, renamed and removed one by 
   );
 
   await house.view.openSubproject('grown');
-  house.library.openRemoveSubproject();
+  house.subprojects.openRemoveSubproject();
   house.$('#confirm-delete-project').click();
   await until(() => shown() === 'Avec combles', 'the other sub-project is shown');
   assert.deepEqual(stored('grown'), [second]);

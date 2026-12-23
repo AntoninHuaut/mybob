@@ -25,7 +25,7 @@ Requests arrive with the interface's (French) words. The code name is the one to
 | Casque (VR headset visit)        | `walk` + `viewer.enterImmersive()`, `scene/xrWalk.ts`        |
 | Coupe des murs (wall cutaway)    | `cutaway` (`auto` / `full` / `low`), `scene/wallCutaway.ts`  |
 | Meubles, edit popup              | `src/furniture/`, draft in `editorDraft.ts`                  |
-| Sous-projets                     | `model/subprojects.ts`, `app/projectLibrary.ts`              |
+| Sous-projets                     | `model/subprojects.ts`, `app/subprojectActions.ts`           |
 | Soleil                           | `solar`, `scene/solar.ts`, `ui/solarPanel.ts`                |
 | Mesurer                          | `measure`, `scene/measurement.ts`, `ui/measureBar.ts`        |
 | Cotes (dimensions)               | `tool-dimensions`                                            |

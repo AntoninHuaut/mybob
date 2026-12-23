@@ -23,22 +23,12 @@ import {
   legacyFurnishingStorageKeys,
   type Furnishing,
 } from '../furniture/layouts';
-import {
-  houseId,
-  joinHouse,
-  MAX_SUBPROJECT_NAME,
-  MAX_SUBPROJECTS,
-  plansOf,
-  splitHouse,
-  subprojectId,
-  subprojectName,
-  type HouseDocument,
-} from '../model/subprojects';
+import { houseId, joinHouse, plansOf, splitHouse, type HouseDocument } from '../model/subprojects';
 import { closeDialog, downloadText, el, openDialog, pauseForDialog, toast } from './dom';
-import { app, MAX_IMPORTED, READ_ONLY_TOAST, STORAGE } from './state';
+import { app, MAX_IMPORTED, STORAGE } from './state';
 import { deleteProjectTracings } from './tracingStore';
 import { clearProjectHistories, setLayoutStatus } from './furnitureController';
-import { loadProject, openSubproject, renderSubprojectOptions } from './projectView';
+import { loadProject } from './projectView';
 import { openWithFeedback } from './projectOpening';
 import { scheduleLinkHashUpdate } from './shareLinkSync';
 import { paintedProject, paintStorageKey } from './roomPaint';
@@ -294,12 +284,21 @@ function writeProjects(list: HouseProject[]) {
   projectsRaw = text;
 }
 
+/** Saves a changed project list, the displayed house staying selected. */
+export function saveProjects(next: HouseProject[]) {
+  assertProjectsUnchanged();
+  writeProjects(next);
+  imported = next;
+  renderProjectOptions();
+  el<HTMLSelectElement>('#project-select').value = houseId(app.current);
+}
+
 /* ---------------------------------------------------------------------------------------------- */
 /* Documents: export, import, installation                                                        */
 /* ---------------------------------------------------------------------------------------------- */
 
 /** The displayed sub-project's current state, in the shape of an export. */
-function currentDocument(): ShareDocument {
+export function currentDocument(): ShareDocument {
   const { current, layoutSession } = app;
   return {
     ...current,
@@ -395,8 +394,8 @@ function download(read: () => HouseDocument) {
   }
 }
 
-/** A validated house: its sub-projects, each apart from its furniture. */
-export interface House {
+/** A validated house awaiting installation: its sub-projects, each apart from its furniture. */
+export interface IncomingHouse {
   activeId: string;
   projects: { project: HouseProject; furnishing?: Furnishing }[];
 }
@@ -406,7 +405,7 @@ export interface House {
  * installation. Does not modify the received object: a link's document stays intact for
  * a later adoption.
  */
-export function readHouse(input: unknown): House {
+export function readHouse(input: unknown): IncomingHouse {
   const { activeId, plans } = splitHouse(input);
   return {
     activeId,
@@ -424,7 +423,7 @@ export function readHouse(input: unknown): House {
 }
 
 /** Registers a house's furniture in the session; `loadProject` can then show it. */
-export function installFurnishing({ project, furnishing }: House['projects'][number]) {
+export function installFurnishing({ project, furnishing }: IncomingHouse['projects'][number]) {
   const levelIds = project.levels.map((level) => level.id);
   app.layoutSession.register(project.id, levelIds);
   app.layoutSession.install(project.id, furnishing ?? emptyFurnishing(levelIds));
@@ -468,7 +467,7 @@ function purgeProjectData(project: HouseProject) {
  * Falls back to the previous state if display fails.
  */
 export async function installHouse(
-  incoming: House,
+  incoming: IncomingHouse,
   options: { confirmed?: boolean } = {},
 ): Promise<boolean> {
   const { layoutSession } = app;
@@ -552,7 +551,7 @@ export async function installHouse(
 }
 
 /** The document in an imported file; a file that holds none is the file's fault, not the storage's. */
-function readProjectFile(text: string): House {
+function readProjectFile(text: string): IncomingHouse {
   let input: unknown;
   try {
     input = JSON.parse(text);
@@ -622,15 +621,12 @@ export async function renameProject() {
   const name = await askProjectName('Renommer le projet', before.name, 'Renommer', pauseForDialog);
   if (name === undefined || name === before.name) return;
   try {
-    assertProjectsUnchanged();
-    const next = imported.map((project) =>
-      houseId(project) === houseId(before) ? { ...project, name } : project,
+    saveProjects(
+      imported.map((project) =>
+        houseId(project) === houseId(before) ? { ...project, name } : project,
+      ),
     );
-    writeProjects(next);
-    imported = next;
     app.current = { ...app.current, name };
-    renderProjectOptions();
-    el<HTMLSelectElement>('#project-select').value = houseId(before);
     el('#header-project').textContent = name;
     scheduleLinkHashUpdate();
     toast('Projet renommé.');
@@ -640,7 +636,7 @@ export async function renameProject() {
 }
 
 /** Takes projects and all they own out of this browser; false, with nothing changed, if it fails. */
-function forgetProjects(gone: HouseProject[]) {
+export function forgetProjects(gone: HouseProject[]) {
   const keys = [STORAGE, ...gone.flatMap(projectStorageKeys)];
   let saved: Backup = [];
   const next = imported.filter((project) => !gone.includes(project));
@@ -689,7 +685,7 @@ export function openRemoveProject() {
   );
 }
 
-function confirmRemoval(
+export function confirmRemoval(
   eyebrow: string,
   title: string,
   text: string,
@@ -705,7 +701,7 @@ function confirmRemoval(
   el('#confirm-delete-project').addEventListener('click', () => void remove());
 }
 
-async function showAfterRemoval(id: string, message: string) {
+export async function showAfterRemoval(id: string, message: string) {
   try {
     await openWithFeedback(() => loadProject(id));
     toast(message);
@@ -716,139 +712,4 @@ async function showAfterRemoval(id: string, message: string) {
         : 'Le projet a été supprimé, mais la vue suivante n’a pas pu être chargée.',
     );
   }
-}
-
-/* ---------------------------------------------------------------------------------------------- */
-/* Sub-projects of the displayed house                                                            */
-/* ---------------------------------------------------------------------------------------------- */
-
-/** The displayed sub-project if it can be changed; says why otherwise. */
-function editableSubproject(): HouseProject | undefined {
-  if (app.readOnlyLink) toast(READ_ONLY_TOAST);
-  return app.readOnlyLink ? undefined : imported.find(({ id }) => id === app.current.id);
-}
-
-/** A name no other sub-project of the house has. */
-function freeSubprojectName(name: string, others: HouseProject[]) {
-  const title = subprojectName(name);
-  const same = (other: string) => other.toLocaleLowerCase() === title.toLocaleLowerCase();
-  if (others.some(({ subproject }) => subproject && same(subproject.name)))
-    throw new Error('Ce nom de sous-projet est déjà utilisé.');
-  return title;
-}
-
-const FIRST_SUBPROJECT = 'Projet initial';
-const NAME_FIELD = { label: 'Nom du sous-projet', max: MAX_SUBPROJECT_NAME };
-
-/** « Dupliquer le sous-projet »: a complete, independent copy of the one on screen joins the house. */
-export async function duplicateSubproject(): Promise<void> {
-  if (!app.readOnlyLink && !isImported(app.current.id)) {
-    await duplicateProject(() => void duplicateSubproject(), 'les sous-projets');
-    return;
-  }
-  const source = editableSubproject();
-  if (!source) return;
-  const house = houseId(source);
-  const siblings = houseProjects(house);
-  if (siblings.length >= MAX_SUBPROJECTS) {
-    toast(`Une maison contient jusqu’à ${MAX_SUBPROJECTS} sous-projets.`);
-    return;
-  }
-  const name = await askProjectName(
-    'Dupliquer le sous-projet',
-    `Sous-projet ${siblings.length + 1}`,
-    'Dupliquer',
-    pauseForDialog,
-    source.subproject
-      ? 'La copie est indépendante : murs, extérieur, meubles et finitions.'
-      : `La copie est indépendante : murs, extérieur, meubles et finitions. L’original s’appellera « ${FIRST_SUBPROJECT} ».`,
-    NAME_FIELD,
-  );
-  if (name === undefined) return;
-  try {
-    const named = siblings.map((project) => ({
-      ...project,
-      subproject: project.subproject ?? { house, name: FIRST_SUBPROJECT },
-    }));
-    const title = freeSubprojectName(name, named);
-    const { furnishing, ...plan } = currentDocument();
-    const project: HouseProject = {
-      ...plan,
-      id: subprojectId(house, crypto.randomUUID().slice(0, 8)),
-      subproject: { house, name: title },
-    };
-    assertProjectsUnchanged();
-    const next = imported.flatMap((other) => {
-      const kept = named.find(({ id }) => id === other.id) ?? other;
-      return other === source ? [kept, project] : [kept];
-    });
-    const key = furnishingStorageKey(project.id);
-    try {
-      localStorage.setItem(key, JSON.stringify(furnishing));
-      writeProjects(next);
-    } catch (error) {
-      localStorage.removeItem(key);
-      throw error;
-    }
-    imported = next;
-    renderProjectOptions();
-    await openSubproject(project.id);
-    toast(`Sous-projet « ${title} » créé et ouvert.`);
-  } catch (error) {
-    toast(userMessage(error, 'Duplication impossible : la mémoire locale est indisponible.'));
-  }
-}
-
-/** « Renommer le sous-projet ». */
-export async function renameSubproject() {
-  const before = editableSubproject();
-  if (!before?.subproject) return;
-  const { house, name: current } = before.subproject;
-  const typed = await askProjectName(
-    'Renommer le sous-projet',
-    current,
-    'Renommer',
-    pauseForDialog,
-    undefined,
-    NAME_FIELD,
-  );
-  if (typed === undefined || typed === current) return;
-  try {
-    const others = houseProjects(house).filter((project) => project !== before);
-    const subproject = { house, name: freeSubprojectName(typed, others) };
-    assertProjectsUnchanged();
-    const next = imported.map((project) =>
-      project === before ? { ...project, subproject } : project,
-    );
-    writeProjects(next);
-    imported = next;
-    app.current = { ...app.current, subproject };
-    renderProjectOptions();
-    renderSubprojectOptions();
-    scheduleLinkHashUpdate();
-    toast('Sous-projet renommé.');
-  } catch (error) {
-    toast(userMessage(error, 'Renommage impossible : la mémoire locale est indisponible.'));
-  }
-}
-
-/** « Supprimer le sous-projet »: the others stay; a house always keeps one. */
-export function openRemoveSubproject() {
-  const project = editableSubproject();
-  if (!project?.subproject) return;
-  const all = houseProjects(project.subproject.house);
-  if (all.length < 2) return;
-  const index = all.indexOf(project);
-  const neighbour = all[index + 1] ?? all[index - 1];
-  confirmRemoval(
-    'SUPPRIMER CE SOUS-PROJET',
-    `Supprimer « ${project.subproject.name} » ?`,
-    'Son plan, son extérieur et ses meubles seront supprimés de cet ordinateur. Les autres sous-projets de la maison restent.',
-    'Supprimer le sous-projet',
-    async () => {
-      if (!forgetProjects([project])) return;
-      closeDialog();
-      await showAfterRemoval(neighbour.id, 'Sous-projet supprimé.');
-    },
-  );
 }

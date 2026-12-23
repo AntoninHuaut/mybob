@@ -111,7 +111,7 @@ One line per area: **area** — files — role.
 - **Pure geometry** — `src/model/geometry.ts` — Areas, containment, wall segments, floor elevation
 - **Sloping ceilings** — `src/model/ceiling.ts` — Ceiling height under roof slopes (limited by `gaps` and `extent`), wall top profiles, ceiling triangles; `headroom`: a room's habitable area (ceiling ≥ 1.80 m) and its 1.80 m line; `isWalkableRoom`
 - **Share link — pack** — `src/model/linkPacker.ts` — Semantic binary pack of the `#p4:` hash (furniture params through each category's `model.ts` codec) (varints, quantisation)
-- **Sub-projects** — `src/model/subprojects.ts` — `splitHouse` and `joinHouse` turn a file or link into the plans stored here and back; `houseId` tells which house a plan belongs to. The actions on them are in `app/projectLibrary.ts`, `openSubproject` in `app/projectView.ts`
+- **Sub-projects** — `src/model/subprojects.ts` — `splitHouse` and `joinHouse` turn a file or link into the plans stored here and back; `houseId` tells which house a plan belongs to. Duplicating, renaming and deleting them is in `app/subprojectActions.ts`, `openSubproject` in `app/projectView.ts`
 - **Share link — URL** — `src/model/shareLink.ts` — Hash encoding/decoding, canonical state comparison
 - **Project storage** — `src/projectStorage.ts` — Reading imported projects, quarantine, 50-project limit
 - **Furniture — model** — `src/furniture/model.ts` — Types (items, sections), identifiers, storage key, unified `{ items, sections }` history
