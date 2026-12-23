@@ -637,6 +637,8 @@ export const ceilingOverOpening = (
 export interface CeilingWells {
   /** Plan footprints of the wells, convex, cut out of the ceiling. */
   cutouts: Point2[][];
+  /** Height of each well's top over a point of its footprint, from the level's floor. */
+  surfaces: ((x: number, z: number) => number)[];
   /** Sides and top of the wells, between the ceiling and the window. */
   reveals: { points: [number, number, number][]; normal: [number, number, number] }[];
 }
@@ -664,7 +666,7 @@ interface Well {
  * surface counts, and nothing closes a well inside another.
  */
 export function roofWindowWells(project: HouseProject, level: Level): CeilingWells {
-  const wells: CeilingWells = { cutouts: [], reveals: [] };
+  const wells: CeilingWells = { cutouts: [], surfaces: [], reveals: [] };
   if (!level.ceilingSlopes?.length) return wells;
   const reach =
     4 * level.outline.reduce((r, [x, z]) => Math.max(r, Math.abs(x), Math.abs(z)), 0) + 10;
@@ -761,10 +763,12 @@ export function roofWindowWells(project: HouseProject, level: Level): CeilingWel
       let over: Polygon = level.outline;
       for (const plane of halfPlanes(footprint)) over = clip(over, plane);
       if (over.length < 3 || Math.abs(area(over)) < 1e-4) continue;
+      const surface = (x: number, z: number) => Math.min(roofHeight(x, z), top);
       wells.cutouts.push(footprint);
+      wells.surfaces.push(surface);
       opened.push({
         footprint,
-        surface: (x, z) => Math.min(roofHeight(x, z), top),
+        surface,
         roofHeight,
         top,
         lid: reachIn > 1e-6 ? [u0, u1, shift(u1), shift(u0)] : undefined,

@@ -336,6 +336,8 @@ export class QualityController {
       put(orbit.inertialPanningY);
     } else if (camera === walk && walk) {
       put(2);
+      // Bending under a slope lowers the view alone, not `position`.
+      put(walk.globalPosition.y);
       put(walk.rotation.x);
       put(walk.rotation.y);
       put(walk.rotation.z);

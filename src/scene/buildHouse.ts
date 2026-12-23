@@ -207,7 +207,7 @@ export function slopedCeilingMesh(
   level: Level,
   scene: Scene,
   holes: Point2[][] = [],
-  wells: CeilingWells = { cutouts: [], reveals: [] },
+  wells: Pick<CeilingWells, 'cutouts' | 'reveals'> = { cutouts: [], reveals: [] },
 ): Mesh {
   const facets = ceilingTriangles(level, level.outline, holes, wells.cutouts).map((points) => {
     const [a, b, c] = points;

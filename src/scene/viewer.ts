@@ -60,6 +60,7 @@ import {
   createWalkCamera,
   DEFAULT_WALK_SPEED,
   EYE_HEIGHT,
+  stoopWalk,
   walkEyeHeight,
   withLevelPhoto,
 } from './walkCamera';
@@ -119,6 +120,7 @@ import type { OcclusionState } from './diagnostics';
 import type { ImmersiveWalk } from './xrWalk';
 import { HeadsetSession } from './headsetSession';
 import { roofWindowWells } from '../model/ceiling';
+import { visitStoop } from '../model/stoop';
 
 export type ViewMode = 'overview' | 'plan' | 'walk';
 /** Plan pointer events offered to an edit tool before the camera and the default click. */
@@ -250,6 +252,8 @@ export class HouseViewer {
   private stairPending = false;
   /** Flights of the level below climbing into the displayed one: walked down in the visit. */
   private flightsBelow: Stair[] = [];
+  /** How far the visitor bends under the ceilings of the displayed level and of its stairwells. */
+  private stoopAt: ReturnType<typeof visitStoop> = () => 0;
   private materials?: Materials;
   private shadow?: ShadowGenerator;
   /** The headset session started (true) or ended (false, with its frame report). */
@@ -695,6 +699,7 @@ export class HouseViewer {
     this.otherLevels = [];
     this.levelsPending = false;
     this.flightsBelow = stairsDown(project, level).map(({ stair }) => stair);
+    this.stoopAt = visitStoop(project, level);
     // The level above owns the stairwell opening: it also pierces this ceiling.
     this.house = buildHouse(
       level,
@@ -2100,6 +2105,7 @@ export class HouseViewer {
         this.keys?.stick !== undefined;
       const axes = !this.paused && active ? this.keys.axes() : undefined;
       stepWalk(this.walk, this.level, this.site, axes, this.walkSpeed, dt, this.flightsBelow);
+      stoopWalk(this.walk, this.stoopAt([p.x, p.z], p.y), dt);
       if (!this.paused) this.walkedOntoStair();
       const room = this.level.rooms.find((r) => pointInPolygon([p.x, p.z], r.polygon));
       const aim = this.aim.update(this.scene, this.walk, cameraMoved || doorsMoved);

@@ -1,5 +1,6 @@
 import { UniversalCamera } from '@babylonjs/core/Cameras/universalCamera';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { FreeCameraMouseInput } from '@babylonjs/core/Cameras/Inputs/freeCameraMouseInput';
 import type { Scene } from '@babylonjs/core/scene';
 import type { Level, ProjectSite, Stair } from '../model/types';
@@ -56,6 +57,31 @@ export function walkFov(aspect: number, touch: boolean): number {
 /** Eye height the walk camera carries, or the default one. */
 export function walkEyeHeight(camera: UniversalCamera): number {
   return typeof camera.metadata?.eyeHeight === 'number' ? camera.metadata.eyeHeight : EYE_HEIGHT;
+}
+
+/** Straightening up, in m/s. */
+const RISE_SPEED = 2;
+/** Eyes of a visitor bent as low as they go. */
+const LOWEST_EYE = 0.6;
+
+/**
+ * Bends the visitor by `needed` metres at once, and lets them rise smoothly. Only the view goes down:
+ * `camera.position` stays the standing visitor's, which steps, falls and headroom read.
+ */
+export function stoopWalk(camera: UniversalCamera, needed: number, dt: number) {
+  const eye = walkEyeHeight(camera);
+  const node =
+    (camera.parent as TransformNode | null) ?? new TransformNode('walk-stoop', camera.getScene());
+  camera.parent = node;
+  const now = -node.position.y;
+  const target = Math.max(0, Math.min(needed, eye - LOWEST_EYE));
+  const stoop = Math.max(target, now - RISE_SPEED * dt);
+  if (stoop !== now) {
+    node.position.y = -stoop;
+    node.computeWorldMatrix(true);
+  }
+  // The body stays on the ground while the view hangs lower.
+  camera.ellipsoidOffset.y = 2 * ELLIPSOID_HALF_HEIGHT - eye + stoop;
 }
 
 /** Highest stair tread surface under `point` (world Y), or undefined when off any flight. */
