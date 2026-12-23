@@ -696,7 +696,8 @@ last call, and read back at start-up.
   the rate, not keeping up, and does not sharpen. The cap follows the
   screen's device pixels (`upscaleCap`): 150 % on 4K (also a 4K screen scaled to 150 %),
   125 % on 2K, none below; steps are 10 % apart, the cap last. A phone (short side under
-  600 CSS pixels, ratio 2 or more) or a touch tablet (main pointer coarse, ratio 2 or more) goes
+  600 CSS pixels, ratio 2 or more) or any touch screen (`maxTouchPoints` over 1, ratio 2 or more: tablets
+  of any brand, with or without a trackpad, and dense touch laptops) goes
   to 200 % by steps of 25 %: one pixel per CSS pixel is visibly blurry there. In automatic it starts at 67 % like
   any integrated GPU, so only a device that holds its refresh rate gets sharper. With several screens the cap
   is read again when the window changes screen (`screen` `change`, resize, focus, and a 2 s
