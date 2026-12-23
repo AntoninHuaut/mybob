@@ -72,11 +72,28 @@
   }
 }
 
+/* The map sits in the corner, unless something already holds the place. */
+@media (min-width: 761px) and (min-height: 601px) {
+  .viewport:has(#frame-rate.pinned) .mini-card {
+    bottom: 44px !important;
+  }
+  /* The tool column comes down to it. */
+  @media (max-height: 680px) {
+    .mini-card {
+      right: 72px !important;
+    }
+  }
+  /* The mouse hint, about 800 px wide, reaches it. */
+  @media (max-width: 1240px) and (pointer: fine) {
+    .viewport:has(#frame-rate) .mini-card {
+      bottom: 58px !important;
+    }
+  }
+}
 /* Small screens: only the visit needs the map, a bare tile whose tap opens the Plan. */
 @media (max-width: 760px), (max-height: 600px) {
   .viewport:not(.walking) .mini-card,
-  .mini-caption,
-  .mini-heading > span {
+  .mini-caption {
     display: none !important;
   }
   .mini-card {
