@@ -428,7 +428,9 @@ export function packShareDocument(document: ShareDocument): Uint8Array {
         packer.optColor(opening.color);
         packer.optOneOf(LEAF_DESIGNS, opening.leafDesign);
         // Older links wrote `frosted` alone here, as 0 or 1.
-        packer.u((opening.frosted ? 1 : 0) | (opening.noShutter ? 2 : 0));
+        packer.u(
+          (opening.frosted ? 1 : 0) | (opening.noShutter ? 2 : 0) | (opening.shutter ? 4 : 0),
+        );
       }
     }
     packer.u(level.rooms.length);
@@ -881,9 +883,10 @@ function readPack(data: Uint8Array): ShareDocument {
         const leafDesign = reader.optOneOf(LEAF_DESIGNS);
         if (leafDesign !== undefined) read.leafDesign = leafDesign;
         const extras = reader.u();
-        if (extras > 3) throw new LinkPackError('Lien illisible.');
+        if (extras > 7) throw new LinkPackError('Lien illisible.');
         if (extras & 1) read.frosted = true;
         if (extras & 2) read.noShutter = true;
+        if (extras & 4) read.shutter = true;
         openings.push(read);
       }
       if (openings.length) wall.openings = openings;

@@ -443,7 +443,7 @@ function pipePositions(
 }
 
 export interface OpeningTrim {
-  opening: Pick<Opening, 'id' | 'kind' | 'exterior' | 'noShutter'>;
+  opening: Pick<Opening, 'id' | 'kind' | 'glazed' | 'exterior' | 'noShutter' | 'shutter'>;
   start: number;
   end: number;
   bottom: number;
