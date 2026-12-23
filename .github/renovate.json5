@@ -13,7 +13,7 @@
   // maintenance and config migration PRs.
   extends: ['config:best-practices'],
   // Updates show as pull requests only: no permanently open issue.
-  dependencyDashboard: false,
+  dependencyDashboard: { enabled: false },
   timezone: 'Europe/Paris',
   schedule: ['* 7-12 * * 6'],
   labels: ['dependencies'],
