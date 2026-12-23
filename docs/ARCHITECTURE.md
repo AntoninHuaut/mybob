@@ -57,7 +57,8 @@ One line per area: **area** — files — role.
 - **Framing** — `src/scene/framing.ts` — `fitOverview`; `planFraming` / `fitPlan`: Plan centred in the area a `PlanReserve` leaves free; UI margins
 - **Navigation** — `src/scene/navigation.ts` — Walk destination, section plane, wall facing the camera
 - **Stairs** — `src/model/stairs.ts` — Where a stair leads from a level, where the visit lands; the flights going down from a floor void
-- **Stair geometry** — `src/model/stairGeometry.ts` — `stairUnderside`: what clears an open flight (furniture, visitor); `stairLayout`: a straight or quarter-turn flight's treads, footprint, walking line, sides and inner corners, read by the treads (`buildHouse`), an open flight's stringers and posts (`scene/stairFrame.ts`), the stairwell, the visit's landing, the plan selection and validation
+- **Stair geometry** — `src/model/stairGeometry.ts` — `stairUnderside`: what clears an open flight (furniture, visitor); `stairLayout`: a straight or quarter-turn flight's treads, footprint, walking line, sides and inner corners, read by the treads (`buildHouse`), an open flight's stringers (`scene/stairFrame.ts`), the stairwell, the visit's landing, the plan selection and validation
+- **Stair railing** — `src/model/stairRailing.ts` — `stairRailing`: newels, handrails of an open flight on its sides away from the walls (`scene/stairFrame.ts`, furniture checks); `stairwellGuard`: the guard on the floor it reaches
 - **Walk camera** — `src/scene/walkCamera.ts` — Eye height, visitor radius, speed, step; headroom stop under slopes and open flights, and stair guard (`model/visitor.ts`)
 - **Headset session** — `src/scene/headsetSession.ts` — Support check, lazy import, one session at a time, readiness before the veil lifts
 - **Headset visit** — `src/scene/xrWalk.ts` — WebXR session of the walk: sticks, smooth turn, comfort vignette, teleport, doors; on demand

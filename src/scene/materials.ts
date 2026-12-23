@@ -191,7 +191,7 @@ export function createMaterials(scene: Scene, finishes: HouseProject['finishes']
       if (stairBoards) return stairBoards;
       const { woodAlbedo, woodNormal } = furnitureMapData();
       stairBoards = new PBRMaterial('stair-wood', scene);
-      stairBoards.albedoColor = linearHex('#a87c50').scaleInPlace(woodAlbedo.gain ?? 1);
+      stairBoards.albedoColor = linearHex('#c39a68').scaleInPlace(woodAlbedo.gain ?? 1);
       stairBoards.albedoTexture = uploadSurfaceMap(scene, 'stair-wood:albedo', woodAlbedo);
       stairBoards.bumpTexture = uploadSurfaceMap(scene, 'stair-wood:normal', woodNormal);
       stairBoards.bumpTexture.level = 0.35;
