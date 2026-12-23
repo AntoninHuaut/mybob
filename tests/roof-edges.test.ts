@@ -7,6 +7,7 @@ import { buildExterior } from '../src/scene/buildExterior';
 import { mergeStillExterior } from '../src/scene/exteriorDetails';
 import { EAVE_BOX, FLUSH_COVER, roofEdges, wallSkins } from '../src/scene/roofEdges';
 import type { HouseProject, Point2, SiteRoof } from '../src/model/types';
+import { deleteRoofVent, putRoofVent } from '../src/model/roofGenerate';
 import { validateProject } from '../src/model/validate';
 import { addWallChain, emptyHouse } from '../src/model/wallDraft';
 
@@ -258,6 +259,22 @@ test('a vent stands on its slope and is refused across a ridge', () => {
   assert.ok(count() > bare);
   roof.vents[0].center = [x, roof.vertices[4][2]];
   assert.throws(() => validateProject(project), /un seul pan/);
+});
+
+test('a vent is placed, moved, retyped and removed on its slope', () => {
+  const project = house(GABLED);
+  const { outline } = project.levels[0];
+  const x = (outline[0][0] + outline[2][0]) / 2;
+  const vents = (p: typeof project) => p.site!.roofs!.flatMap((roof) => roof.vents ?? []);
+  const placed = putRoofVent(project, { id: 'vmc', kind: 'slate', center: [x, 1.2] });
+  const changed = putRoofVent(placed, { id: 'vmc', kind: 'outlet', center: [x, 1.5] });
+  assert.deepEqual(vents(validateProject(changed)), [
+    { id: 'vmc', kind: 'outlet', center: [x, 1.5] },
+  ]);
+  const ridge: [number, number] = [x, project.site!.roofs![0].vertices[4][2]];
+  assert.throws(() => putRoofVent(placed, { ...vents(placed)[0], center: ridge }), /un seul pan/);
+  assert.throws(() => putRoofVent(placed, { ...vents(placed)[0], center: [99, 99] }), /sur un pan/);
+  assert.deepEqual(deleteRoofVent(changed, 'vmc'), project);
 });
 
 test('downpipes reach the ground, and merging keeps the silhouette with fewer meshes', () => {

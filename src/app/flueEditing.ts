@@ -1,4 +1,5 @@
 import {
+  DEFAULT_STACK_COLOR,
   FLUE_FIELDS,
   flueSquare,
   flueWidthOn,
@@ -6,12 +7,14 @@ import {
   moveFlue,
   placeFlue,
   removeFlue,
+  setStackColor,
   updateFlue,
   type FlueField,
 } from '../model/flue';
 import { pointInOrOnPolygon } from '../model/geometry';
 import type { HouseProject, Level, Point2 } from '../model/types';
 import { setHidden } from '../ui/domWrites';
+import { optionalColor, syncOptionalColor } from '../ui/inspectorFields';
 import { el } from './dom';
 import { editableProject } from './planEditBar';
 import { PointTool } from './pointTool';
@@ -67,12 +70,15 @@ export function syncFlueEditing() {
             ([field, { label, min, max }]) =>
               `<label>${label}<span class="plan-inspector-unit"><input class="input" type="number" name="${field}" min="${min * 100}" max="${max * 100}" step="0.1" value="${cm(flue[field as FlueField])}"><span>cm</span></span></label>`,
           )
-          .join(
-            '',
-          )}<p role="alert" class="plan-inspector-error"></p><button type="button" class="btn text-button plan-inspector-danger" data-variant="destructive-ghost" data-size="sm">Supprimer le conduit (Suppr)</button></div>`
+          .join('')}${optionalColor(
+          'stackColor',
+          'Souche d’une autre couleur',
+          flue.stackColor,
+          DEFAULT_STACK_COLOR,
+        )}<p role="alert" class="plan-inspector-error"></p><button type="button" class="btn text-button plan-inspector-danger" data-variant="destructive-ghost" data-size="sm">Supprimer le conduit (Suppr)</button></div>`
       : '';
     if (flue) {
-      for (const input of panel.querySelectorAll('input'))
+      for (const input of panel.querySelectorAll<HTMLInputElement>('input[type=number]'))
         input.onchange = () => {
           const field = input.name as FlueField;
           flueTool.edit((current) =>
@@ -81,12 +87,20 @@ export function syncFlueEditing() {
           const saved = flueTool.project()?.flues?.find((item) => item.id === flue.id);
           if (saved && input.isConnected) input.value = cm(saved[field]);
         };
+      const own = panel.querySelector<HTMLInputElement>('[name="stackColor:own"]')!;
+      const color = panel.querySelector<HTMLInputElement>('[name="stackColor"]')!;
+      own.onchange = color.onchange = () =>
+        flueTool.edit((current) =>
+          setStackColor(current, flue.id, own.checked ? color.value : undefined),
+        );
       panel.querySelector('button')!.onclick = () => flueTool.remove(flue.id);
     }
   }
-  if (flue)
-    for (const input of panel.querySelectorAll('input'))
+  if (flue) {
+    for (const input of panel.querySelectorAll<HTMLInputElement>('input[type=number]'))
       if (input !== document.activeElement) input.value = cm(flue[input.name as FlueField]);
+    syncOptionalColor(panel, 'stackColor', flue.stackColor, DEFAULT_STACK_COLOR);
+  }
   renderFlueEditing();
 }
 

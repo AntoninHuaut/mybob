@@ -3,6 +3,7 @@ import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { dressingBounds, dressingPlacements, type DressingBay } from '../../model';
+import { PLAIN_FRAME } from './model';
 import type { PieceBuilder } from '../geometryContext';
 
 const PANEL = 0.018;
@@ -119,7 +120,7 @@ export const dressing: PieceBuilder = (c) => {
     part(innerLen, h, panel, 0, h / 2, -depth / 2 + panel / 2);
     part(innerLen, panel, depth - panel, 0, h - panel / 2, panel / 2);
     part(innerLen, panel, depth - panel, 0, panel / 2, panel / 2);
-    part(innerLen, 0.025, 0.025, 0, h * 0.88, 0, roles.metal);
-    part(innerLen, panel, depth - panel, 0, h * 0.55, panel / 2);
+    part(innerLen, 0.025, 0.025, 0, h * PLAIN_FRAME.rail, 0, roles.metal);
+    part(innerLen, panel, depth - panel, 0, h * PLAIN_FRAME.shelf, panel / 2);
   });
 };

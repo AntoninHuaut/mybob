@@ -102,10 +102,15 @@ test('Escalier offers Droit, Quart tournant and Trémie seule, the chosen shape 
   assert.equal(pressed('straight'), 'false');
 });
 
-test('Toit offers Fenêtre de toit and Lucarne, disabled until a roof exists', () => {
+test('Toit offers windows, dormers and vents, disabled until a roof exists', () => {
   const document = render();
   showToolOptions(document, { ...BASE, tool: 'roof', roofPlace: 'dormer' });
-  assert.deepEqual(visibleOptions(document), ['Fenêtre de toit', 'Lucarne']);
+  assert.deepEqual(visibleOptions(document), [
+    'Fenêtre de toit',
+    'Lucarne',
+    'Chatière',
+    'Sortie de ventilation',
+  ]);
   const button = (place: string) =>
     document.querySelector<HTMLButtonElement>(`[data-roof-place="${place}"]`)!;
   assert.equal(button('dormer').getAttribute('aria-pressed'), 'true');

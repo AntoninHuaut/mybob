@@ -12,6 +12,7 @@ import { packShareDocument } from '../src/model/linkPacker';
 import { validateProject } from '../src/model/validate';
 import type { Level, WallTiles } from '../src/model/types';
 import { emptyHouse } from '../src/model/wallDraft';
+import { addWallTiles, removeWallTiles, updateWallTiles } from '../src/model/wallTiles';
 
 const faience: Omit<WallTiles, 'wallId' | 'side'> = {
   from: 0.5,
@@ -136,4 +137,78 @@ test('a tiled zone covers its own side of the wall, around the window, at the ti
   const uvs = mesh.getVerticesData('uv')!;
   assert.ok(Math.max(...uvs.filter((_, i) => i % 2 === 0)) > 2);
   engine.dispose();
+});
+
+test('zones are added above one another, changed, moved to another room and removed', () => {
+  const bare = room();
+  delete bare.rooms[0].wallTiles;
+  const zones = (level: Level, i = 0) => level.rooms[i].wallTiles ?? [];
+  const once = addWallTiles(bare, 'bas');
+  const [first] = zones(once);
+  assert.deepEqual([first.wallId, first.side, first.bottom, first.top], ['bas', 1, 0, 2.5]);
+  assert.ok(Math.abs(first.from - 0.1) < 1e-6 && Math.abs(first.to - 3.9) < 1e-6);
+  const at = { roomId: 'sdb', index: 0 };
+  const low = updateWallTiles(once, at, { ...first, top: 1 });
+  assert.equal(zones(addWallTiles(low, 'bas'))[1].bottom, 1);
+  assert.throws(() => updateWallTiles(low, at, { ...first, top: 0 }), /2 à 300 cm/);
+  assert.throws(() => updateWallTiles(low, at, { ...first, from: 5 }), /dépasser/);
+  assert.throws(() => updateWallTiles(low, at, { ...first, width: 0.01 }), /2 à 300 cm/);
+  assert.throws(() => addWallTiles(once, 'bas'), /déjà carrelé/);
+  assert.equal(
+    zones(addWallTiles(updateWallTiles(once, at, { ...first, to: 2 }), 'bas'))[1].from,
+    2,
+  );
+  const sunk = { ...bare, rooms: [{ ...bare.rooms[0], floorOffset: -0.3 }] };
+  assert.equal(zones(addWallTiles(sunk, 'bas'))[0].top, 2.8);
+  assert.deepEqual(removeWallTiles(once, at), bare);
+});
+
+test('two zones of one tile but different joints keep their own', () => {
+  const engine = new NullEngine();
+  const scene = new Scene(engine);
+  const plain = new StandardMaterial('plain', scene);
+  const joints: unknown[] = [];
+  const materials = new Proxy({} as Record<string, unknown>, {
+    get: (_, name) =>
+      name === 'wallTiles'
+        ? ({ groutColor }: { groutColor?: string }) => {
+            joints.push(groutColor);
+            return plain;
+          }
+        : plain,
+  }) as unknown as Materials;
+  const level = room();
+  const zone: WallTiles = { wallId: 'bas', side: 1, ...faience };
+  level.rooms[0].wallTiles = [
+    { ...zone, top: 1 },
+    { ...zone, bottom: 1, groutColor: '#202122' },
+  ];
+  buildHouse(level, scene, materials);
+  assert.deepEqual(joints, [undefined, '#202122']);
+  engine.dispose();
+});
+
+test('a zone moved to the next room along the wall covers that room, not the first one', () => {
+  const level = room();
+  const [bath] = level.rooms;
+  const part = (id: string, x0: number, x1: number): Level['rooms'][number] => ({
+    ...bath,
+    id,
+    polygon: [
+      [x0, 0.1],
+      [x1, 0.1],
+      [x1, 2.9],
+      [x0, 2.9],
+    ],
+  });
+  const { wallTiles: _, ...left } = part('gauche', 0.1, 2);
+  const { wallTiles: __, ...right } = part('droite', 2, 3.9);
+  const tiled = addWallTiles({ ...level, rooms: [left, right] }, 'bas');
+  const [zone] = tiled.rooms[0].wallTiles!;
+  const moved = updateWallTiles(tiled, { roomId: 'gauche', index: 0 }, zone, 'droite');
+  assert.equal(moved.rooms[0].wallTiles, undefined);
+  const [{ from, to }] = moved.rooms[1].wallTiles!;
+  assert.ok(Math.abs(from - 2) < 1e-6 && Math.abs(to - 3.9) < 1e-6, `${from}–${to}`);
+  // The first face is full: the next zone goes to the free one.
+  assert.equal(addWallTiles(tiled, 'bas').rooms[1].wallTiles!.length, 1);
 });

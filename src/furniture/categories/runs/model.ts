@@ -61,6 +61,10 @@ export function dressingStrips(runDepth: number, runs: DressingRun[]): Point2[][
   });
 }
 
+/** Start of a run lost in the corner of an inside turn, which belongs to the previous run. */
+export const cornerDepth = ({ runs, runDepth }: RunChain, run: number) =>
+  runs[run - 1]?.turn === 'right' ? runDepth : 0;
+
 /** Overall size of the chain, plus the offset that centres it on the item position. */
 export function dressingBounds(runDepth: number, runs: DressingRun[]) {
   const points = dressingStrips(runDepth, runs).flat();
@@ -147,9 +151,12 @@ export function unpackRuns(reader: ParamsReader): { runDepth: number; runs: Dres
   return { runDepth, runs };
 }
 
+/** The shelf and the rail of a run without frames, as shares of the height. */
+export const PLAIN_FRAME = { shelf: 0.55, rail: 0.88 };
+
 /** Share links round each length to the millimetre on its own: a sum may then pass by two. */
 const BAY_SLACK = 0.002;
-const MAX_BAYS = 24;
+export const MAX_BAYS = 24;
 const MAX_FITTINGS = 24;
 
 const baysCodec = optionalCodec<DressingBay[]>({

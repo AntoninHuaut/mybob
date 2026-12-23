@@ -44,6 +44,7 @@ import { stairLayout } from '../model/stairGeometry';
 import { levelAbove, levelBelow } from '../model/stairs';
 import type { HouseProject, Level, Opening, Point2, Wall } from '../model/types';
 import { GRID_STEPS_PER_METRE, removeRoomBoundary, snapDraftPoint } from '../model/wallDraft';
+import { addWallTiles, removeWallTiles, updateWallTiles } from '../model/wallTiles';
 import type { PlanPointerKind } from '../scene/viewer';
 import { centimetresLabel, escapeHtml } from '../ui/format';
 import { planToolForKey, type PlanTool } from '../ui/planHint';
@@ -332,6 +333,9 @@ export function wirePlanSelection() {
               : setWallThickness(level, id, change.thickness!),
       ),
     onRoom: (id, change) => edit((level) => updateRoom(level, id, change)),
+    onAddTiles: (wallId) => edit((level) => addWallTiles(level, wallId)),
+    onTiles: (at, zone, roomId) => edit((level) => updateWallTiles(level, at, zone, roomId)),
+    onDeleteTiles: (at) => edit((level) => removeWallTiles(level, at)),
     onOpening: (wallId, id, change) => edit((level) => updateOpening(level, wallId, id, change)),
     onOpeningFinish: (wallId, id, change) =>
       edit((level) => setOpeningFinish(level, wallId, id, change)),

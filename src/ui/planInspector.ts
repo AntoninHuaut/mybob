@@ -28,10 +28,20 @@ import type {
   Room,
   RoomFloorFinish,
   Wall,
+  WallTiles,
 } from '../model/types';
+import { tilesOnWall, wallFacesOf, type TilesPlace, type WallFace } from '../model/wallTiles';
 import { setHidden } from './domWrites';
+import { captureFocus, restoreFocus } from './focusKeeper';
 import { area, centimetresLabel, escapeHtml } from './format';
-import { centimetresValue, cmField as cmFieldBase, options } from './inspectorFields';
+import {
+  centimetresValue,
+  cmField as cmFieldBase,
+  options,
+  syncTileLook,
+  tileLookFields,
+  withTileLook,
+} from './inspectorFields';
 import { UNUSED_SPACE, surfaceRows } from './roomPanels';
 
 export interface PlanInspectorHost {
@@ -41,6 +51,11 @@ export interface PlanInspectorHost {
     change: { length?: number; thickness?: number; exterior?: boolean; height?: number | null },
   ): void;
   onRoom(id: string, change: RoomChange): void;
+  /** Tiles one more zone of a wall, on the first room it faces. */
+  onAddTiles(wallId: string): void;
+  /** Replaces a zone, moved to the side of `roomId`. */
+  onTiles(at: TilesPlace, zone: WallTiles, roomId: string): void;
+  onDeleteTiles(at: TilesPlace): void;
   onFinishes(change: Partial<Finishes>): void;
   onOpening(wallId: string, id: string, change: Partial<OpeningMeasurements>): void;
   onOpeningFinish(wallId: string, id: string, change: OpeningFinish): void;
@@ -144,6 +159,56 @@ const DEFAULT_FLOOR_FINISHES: Record<RoomFloorFinish['pattern'], RoomFloorFinish
   tiles: { pattern: 'tiles', color: '#d9d6cf', length: 0.6, width: 0.6 },
 };
 const FLOOR_FIELDS = new Set(['floorPattern', 'floorColor', 'floorLength', 'floorWidth']);
+const FLOOR_LOOK = 'floorLook:';
+
+const TILE_SIZES = ['from', 'to', 'bottom', 'top', 'length', 'width'] as const;
+const faceValue = ({ roomId, side }: Pick<WallFace, 'roomId' | 'side'>) => `${side}:${roomId}`;
+
+/** A room's name, numbered when the wall stands in the middle of that room. */
+function faceOptions(faces: WallFace[]): [string, string][] {
+  return faces.map((face) => {
+    const same = faces.filter((other) => other.roomId === face.roomId);
+    return [
+      faceValue(face),
+      same.length > 1 ? `${face.name}, face ${same.indexOf(face) + 1}` : face.name,
+    ];
+  });
+}
+
+/** « Avancé » of a wall: its tiled zones, folded until it has one. */
+function wallTilesHtml(level: Level, wall: Wall): string {
+  const faces = faceOptions(wallFacesOf(level, wall.id));
+  const placed = tilesOnWall(level, wall.id);
+  const zones = placed.map(({ roomId, zone }, i) => {
+    const name = (field: string) => `tiles${i}:${field}`;
+    const current = faceValue({ roomId, side: zone.side });
+    // A project file may tile a side the room no longer faces.
+    const room = level.rooms.find((r) => r.id === roomId)!;
+    const sides = faces.some(([value]) => value === current)
+      ? faces
+      : [...faces, [current, room.name] as [string, string]];
+    return (
+      `<fieldset class="plan-inspector-zone"><legend>Faïence ${i + 1}</legend>` +
+      `<label>Côté<select name="${name('face')}" class="select" data-size="sm">${options(sides, current)}</select></label>` +
+      `<div class="plan-inspector-pair">${cmField(name('from'), 'Début', zone.from)}${cmField(name('to'), 'Fin', zone.to)}` +
+      `${cmField(name('bottom'), 'Bas', zone.bottom)}${cmField(name('top'), 'Haut', zone.top)}` +
+      `${cmField(name('length'), 'Longueur du carreau', zone.length, 2)}${cmField(name('width'), 'Hauteur du carreau', zone.width, 2)}</div>` +
+      colorField(name('color'), 'Couleur', zone.color) +
+      tileLookFields(name(''), zone) +
+      `<button type="button" class="btn text-button" data-variant="destructive-ghost" data-size="sm" data-action="delete-tiles" data-zone="${i}">Retirer cette faïence</button></fieldset>`
+    );
+  });
+  return (
+    `<details data-advanced${placed.length ? ' open' : ''}><summary>Avancé</summary>${zones.join('')}` +
+    (placed.length
+      ? '<p class="plan-inspector-value">Début et fin se mesurent depuis le début du mur, bas et haut depuis le sol de la pièce.</p>'
+      : '') +
+    (faces.length
+      ? '<button type="button" class="btn plan-inspector-action" data-variant="outline" data-size="sm" data-action="add-tiles">Ajouter une faïence</button>'
+      : '<p class="plan-inspector-value">Aucune pièce ne touche ce mur : il ne peut pas porter de faïence.</p>') +
+    '</details>'
+  );
+}
 
 /** The one-button side changes an opening offers: where it swings, hangs or slides from. */
 function sideButtons(opening: Opening) {
@@ -193,7 +258,12 @@ export class PlanInspector {
         } else if (action.dataset.action === 'add-level') host.onAddLevel();
         else if (action.dataset.action === 'add-basement') host.onAddBasement?.();
         else if (action.dataset.action === 'delete-level') host.onDeleteLevel();
-        else if (action.dataset.action === 'opening-color-reset') {
+        else if (action.dataset.action === 'add-tiles') {
+          if (this.selection?.kind === 'wall') host.onAddTiles(this.selection.id);
+        } else if (action.dataset.action === 'delete-tiles') {
+          const placed = this.placedTiles(Number(action.dataset.zone));
+          if (placed) host.onDeleteTiles({ roomId: placed.roomId, index: placed.index });
+        } else if (action.dataset.action === 'opening-color-reset') {
           if (this.selection?.kind === 'opening')
             host.onOpeningFinish(this.selection.wallId, this.selection.id, { color: null });
         } else this.flip(action.dataset.action);
@@ -255,18 +325,26 @@ export class PlanInspector {
       (target.kind === 'opening'
         ? `:${openingType(target.opening)}:${target.opening.leaves ?? 1}:${!!target.opening.color}:${!!target.wall.exterior}`
         : target.kind === 'wall'
-          ? `:${!!target.wall.exterior}`
+          ? `:${!!target.wall.exterior}:${tilesOnWall(level, target.wall.id).map(({ roomId, zone }) => faceValue({ roomId, side: zone.side }))}`
           : target.kind === 'stair'
             ? `:${!!target.stair.quarterTurn}`
             : target.kind === 'room'
               ? `:${target.room.floorFinish?.pattern ?? ''}`
               : '');
-    if (key !== this.key) {
+    const rebuilt = key !== this.key;
+    // The same element with other fields keeps the keyboard where it was.
+    const same = rebuilt && this.key.startsWith(JSON.stringify(selection));
+    const focused = same ? captureFocus(this.root) : undefined;
+    if (rebuilt) {
+      const unfolded = same && this.root.querySelector('details')?.open;
       this.key = key;
       this.reference = 'start';
       this.root.innerHTML = this.html(target);
+      const details = this.root.querySelector('details');
+      if (details && unfolded) details.open = true;
     }
     this.refresh(target);
+    if (focused) restoreFocus(this.root, focused, '[data-action="add-tiles"]');
     const status = this.root.querySelector<HTMLElement>('[data-stair-status]');
     if (status && target.kind === 'stair')
       setHidden(status, !above || !missesHatch(above, level, target.stair));
@@ -313,7 +391,8 @@ export class PlanInspector {
         `<button type="button" class="btn text-button" data-variant="ghost" data-size="sm" data-action="split" title="Coupe le mur en deux au trait marqué sur le plan, pour en déplacer une partie.">Couper le mur au trait marqué</button>` +
         (neighbor && this.host.onJoin
           ? `<button type="button" class="btn text-button" data-variant="ghost" data-size="sm" data-action="join" data-neighbor="${escapeHtml(neighbor.id)}" title="Réunit ce mur avec son prolongement aligné.">Réunir avec le mur voisin</button>`
-          : '');
+          : '') +
+        wallTilesHtml(this.level!, target.wall);
       remove = 'Supprimer le mur (Suppr)';
     } else if (target.kind === 'hatch') {
       const [width, depth] = hatchSize(target.polygon);
@@ -374,7 +453,10 @@ export class PlanInspector {
               'floorWidth',
               room.floorFinish.pattern === 'planks' ? 'Largeur des lames' : 'Largeur des carreaux',
               room.floorFinish.width,
-            )
+            ) +
+            (room.floorFinish.pattern === 'tiles'
+              ? tileLookFields(FLOOR_LOOK, room.floorFinish)
+              : '')
           : '') +
         // Filled by `refresh`: the lines change with the room's type and its ceiling.
         '<div class="plan-inspector-areas" data-areas></div>' +
@@ -454,6 +536,12 @@ export class PlanInspector {
         'wallHeight',
         target.wall.height === undefined ? '' : centimetresValue(target.wall.height),
       );
+      tilesOnWall(this.level!, target.wall.id).forEach(({ roomId, zone }, i) => {
+        set(`tiles${i}:face`, faceValue({ roomId, side: zone.side }));
+        for (const size of TILE_SIZES) set(`tiles${i}:${size}`, centimetresValue(zone[size]));
+        set(`tiles${i}:color`, zone.color);
+        syncTileLook(this.root, `tiles${i}:`, zone);
+      });
     } else if (target.kind === 'hatch') {
       const [width, depth] = hatchSize(target.polygon);
       set('hatchWidth', centimetresValue(width));
@@ -485,6 +573,7 @@ export class PlanInspector {
         set('floorColor', finish.color);
         set('floorLength', centimetresValue(finish.length));
         set('floorWidth', centimetresValue(finish.width));
+        syncTileLook(this.root, FLOOR_LOOK, finish);
       }
       const write = (name: string, text: string) => {
         const node = this.root.querySelector(`[data-value="${name}"]`);
@@ -528,6 +617,29 @@ export class PlanInspector {
       this.host.onOpening(selection.wallId, selection.id, {
         hinge: (opening.hinge ?? 'start') === 'start' ? 'end' : 'start',
       });
+  }
+
+  /** The selected wall's zone of that rank in the panel. */
+  private placedTiles(rank: number) {
+    const { level, selection } = this;
+    return level && selection?.kind === 'wall' ? tilesOnWall(level, selection.id)[rank] : undefined;
+  }
+
+  private onTilesChange(field: HTMLInputElement | HTMLSelectElement, rank: number, name: string) {
+    const placed = this.placedTiles(rank);
+    if (!placed || (field.type === 'number' && field.value === '')) return;
+    const { index, zone } = placed;
+    let { roomId } = placed;
+    let next: WallTiles = { ...zone };
+    if (name === 'face') {
+      const cut = field.value.indexOf(':');
+      next.side = field.value.slice(0, cut) === '1' ? 1 : -1;
+      roomId = field.value.slice(cut + 1);
+    } else if (name === 'color') next.color = field.value;
+    else if (field.type === 'number')
+      next[name as (typeof TILE_SIZES)[number]] = Number(field.value) / 100;
+    else next = withTileLook(next, name, field);
+    this.host.onTiles({ roomId: placed.roomId, index }, next, roomId);
   }
 
   private distance(wall: Wall, opening: Opening) {
@@ -625,7 +737,17 @@ export class PlanInspector {
       }
       return;
     }
-    if (target.kind === 'room' && FLOOR_FIELDS.has(name)) {
+    const tiles = /^tiles(\d+):(.+)$/.exec(name);
+    if (tiles) {
+      try {
+        this.onTilesChange(field, Number(tiles[1]), tiles[2]);
+      } catch (failure) {
+        this.refresh(target, true);
+        error.textContent = userMessage(failure, 'Modification impossible.');
+      }
+      return;
+    }
+    if (target.kind === 'room' && (FLOOR_FIELDS.has(name) || name.startsWith(FLOOR_LOOK))) {
       const current = target.room.floorFinish;
       let floorFinish: RoomFloorFinish | null;
       if (name === 'floorPattern')
@@ -634,6 +756,8 @@ export class PlanInspector {
             ? null
             : { ...DEFAULT_FLOOR_FINISHES[field.value as RoomFloorFinish['pattern']] };
       else if (!current || field.value === '') return;
+      else if (name.startsWith(FLOOR_LOOK))
+        floorFinish = withTileLook(current, name.slice(FLOOR_LOOK.length), field);
       else if (name === 'floorColor') floorFinish = { ...current, color: field.value };
       else
         floorFinish = {

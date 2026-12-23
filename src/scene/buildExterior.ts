@@ -19,7 +19,7 @@ import type {
 } from '../model/types';
 import { triangulateRings } from './triangulate';
 import { convexDifference } from '../model/ceiling';
-import { flueRoofSpan } from '../model/flue';
+import { DEFAULT_STACK_COLOR, flueRoofSpan } from '../model/flue';
 import {
   DEFAULT_FACADE_COLOR,
   DEFAULT_FENCE_COLOR,
@@ -90,8 +90,6 @@ const DORMER_ROOF_CLEARANCE = 0.02;
  */
 const SKIN_DEPTH = 0.018;
 const SKIN_OUTER_FACE = SKIN_OFFSET + SKIN_DEPTH / 2;
-
-const DEFAULT_STACK_COLOR = '#966957';
 
 export interface ExteriorScene {
   root: TransformNode;

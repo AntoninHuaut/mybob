@@ -1,6 +1,7 @@
 import type { FurnitureItem, KitchenConfiguration, KitchenSlot } from '../../model';
 import { surfaceField, surfaceFromForm } from '../../surfaceField';
 import { cm, control, type CategoryForm } from '../categoryForm';
+import { CARD, numberField, removeRunRows, renumberRows } from '../runs/fields';
 import { readRunChain, syncRunTotals } from '../runs/form';
 import {
   advancedFields,
@@ -14,8 +15,8 @@ import {
   syncExtras,
   toggleFields,
 } from './extrasForm';
+import { freeSpan } from './fields';
 import { isColumn } from './model';
-import { freeSpan, numberField, removeRunRows, renumberRows } from './fields';
 
 const kitchenOf = (item: FurnitureItem): KitchenConfiguration | undefined =>
   item.kind === 'kitchen' ? item.params : undefined;
@@ -46,7 +47,7 @@ function syncKitchenWallUnits(form: HTMLFormElement): void {
   toggleFields(form.querySelector('[data-kitchen-wall-fields]'), !island && box.checked);
 }
 function slotRow(slot: KitchenSlot, i: number, original = false): string {
-  return `<div data-kitchen-slot data-original-slot="${original ? i : ''}" class="kitchen-slot-card mt-2.5 rounded-[var(--radius-sm)] border border-[var(--line)] bg-[var(--surface-subtle)] p-2.5"><div class="furniture-field-grid two"><label class="furniture-field">Équipement<select name="kitchenKind${i}" class="select">${(['sink', 'hob', 'oven', 'fridge'] as const).map((kind, n) => `<option value="${kind}"${slot.kind === kind ? ' selected' : ''}>${['Évier', 'Plaque', 'Colonne four', 'Colonne réfrigérateur'][n]}</option>`).join('')}</select></label>
+  return `<div data-kitchen-slot data-original-slot="${original ? i : ''}" class="${CARD}"><div class="furniture-field-grid two"><label class="furniture-field">Équipement<select name="kitchenKind${i}" class="select">${(['sink', 'hob', 'oven', 'fridge'] as const).map((kind, n) => `<option value="${kind}"${slot.kind === kind ? ' selected' : ''}>${['Évier', 'Plaque', 'Colonne four', 'Colonne réfrigérateur'][n]}</option>`).join('')}</select></label>
     ${numberField(`kitchenRun${i}`, 'Tronçon', slot.run + 1, 1, 12, '')}
     ${numberField(`kitchenOffset${i}`, 'Position', cm(slot.offset))}
     ${numberField(`kitchenWidth${i}`, 'Largeur', cm(slot.width), 20)}

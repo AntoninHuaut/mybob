@@ -1,12 +1,12 @@
 import type { KitchenConfiguration, KitchenFront } from '../../model';
 import { surfaceField, surfaceFromForm } from '../../surfaceField';
 import { cm, control, type Unchanged } from '../categoryForm';
-import { freeSpan, numberField, removeRunRows, renumberRows } from './fields';
+import { CARD, numberField, removeRunRows, renumberRows } from '../runs/fields';
 import { readRunChain } from '../runs/form';
-import { cornerDepth, ISLAND_LEG, MAX_DRAWERS, MAX_FRONTS, WORKTOP_THICKNESS } from './model';
+import { cornerDepth } from '../runs/model';
+import { freeSpan } from './fields';
+import { ISLAND_LEG, MAX_DRAWERS, MAX_FRONTS, WORKTOP_THICKNESS } from './model';
 
-const CARD =
-  'kitchen-slot-card mt-2.5 rounded-[var(--radius-sm)] border border-[var(--line)] bg-[var(--surface-subtle)] p-2.5';
 const DEFAULT_SPLASHBACK = 0.1;
 
 const checkbox = (name: string, label: string, checked: boolean) =>

@@ -26,6 +26,7 @@ import {
   removeDormer,
   restoreRooms,
 } from './roofDormer';
+import { MAX_ROOF_VENTS } from './schema';
 import { validateProject } from './validate';
 import { VISITOR_CLEARANCE } from './visitor';
 import type {
@@ -34,6 +35,7 @@ import type {
   Level,
   Point2,
   ProjectSite,
+  RoofVent,
   RoofWindow,
   Room,
   SiteRoof,
@@ -48,6 +50,11 @@ export const ROOF_TYPES: Record<RoofType, string> = {
   shed: '1 pan',
   flat: 'Toit plat',
 };
+
+export const VENT_LABELS: [RoofVent['kind'], string][] = [
+  ['slate', 'Chatière'],
+  ['outlet', 'Sortie de ventilation'],
+];
 
 export interface RoofSettings {
   type: RoofType;
@@ -1144,6 +1151,62 @@ export function deleteRoofWindow(project: HouseProject, id: string): HouseProjec
     return windows.length ? { ...rest, windows } : rest;
   });
   return { ...project, site: { ...project.site!, roofs } };
+}
+
+const withVents = (
+  project: HouseProject,
+  change: (roof: SiteRoof) => RoofVent[],
+): HouseProject => ({
+  ...project,
+  site: {
+    ...project.site!,
+    roofs: project.site!.roofs!.map((roof) => {
+      const { vents: _, ...rest } = roof;
+      const vents = change(roof);
+      return vents.length ? { ...rest, vents } : rest;
+    }),
+  },
+});
+
+export const findRoofVent = (project: HouseProject, id: string) =>
+  project.site?.roofs?.flatMap((r) => r.vents ?? []).find((vent) => vent.id === id);
+
+/** Places a vent on the slope under its centre, or places it again after a change. */
+export function putRoofVent(project: HouseProject, vent: RoofVent): HouseProject {
+  if (!project.site?.roofs?.length) throw new Error('Ajoutez d’abord un toit.');
+  const host = roofUnder(project.site.roofs, vent.center);
+  if (!host) throw new Error('Placez la sortie de toit sur un pan du toit.');
+  const { frame, error } = resolveRoofVent(host.vertices, host.faces, vent);
+  if (error?.includes('horizontal'))
+    throw new Error('Une sortie de toit se pose sur un pan en pente.');
+  if (!frame)
+    throw new Error('La sortie de toit doit rester sur un seul pan, à distance de ses arêtes.');
+  const outline = frame.corners.map((c) => [c[0], c[2]] as Point2);
+  for (const dormer of project.site.roofs.flatMap((r) => r.dormers ?? [])) {
+    const taken = dormerOutline(project, dormer);
+    if (taken && boxesOverlap(outline, taken))
+      throw new Error('La sortie de toit chevauche une lucarne.');
+  }
+  return withVents(project, (roof) => {
+    const others = (roof.vents ?? []).filter(({ id }) => id !== vent.id);
+    if (roof !== host) return others;
+    if (others.length >= MAX_ROOF_VENTS)
+      throw new Error(`Un toit porte au plus ${MAX_ROOF_VENTS} sorties.`);
+    return [...others, vent];
+  });
+}
+
+export function deleteRoofVent(project: HouseProject, id: string): HouseProject {
+  if (!findRoofVent(project, id)) throw new Error('Cette sortie de toit n’existe plus.');
+  return withVents(project, (roof) => (roof.vents ?? []).filter((vent) => vent.id !== id));
+}
+
+/** The four plan corners of a vent, for drawing and picking. */
+export function roofVentOutline(roofs: SiteRoof[], vent: RoofVent): Point2[] | undefined {
+  const roof = roofs.find((r) => r.vents?.some(({ id }) => id === vent.id));
+  if (!roof) return undefined;
+  const { frame } = resolveRoofVent(roof.vertices, roof.faces, vent);
+  return frame?.corners.map((c) => [c[0], c[2]] as Point2);
 }
 
 /** The four plan corners of a roof window, for drawing and picking. */

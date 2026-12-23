@@ -8,7 +8,7 @@ import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Scene } from '@babylonjs/core/scene';
 import type { Level, Point2, Room, Wall } from '../model/types';
 import { alongWall, pointInPolygon, wallLength } from '../model/geometry';
-import { wallFacePaint, wallSideSpans } from '../model/paint';
+import { SIDE_SAMPLE, wallFacePaint, wallSideSpans } from '../model/paint';
 import type { Materials } from './materials';
 
 /**
@@ -26,8 +26,6 @@ export interface WallPiece {
 
 /** Paint stands this far off the plaster: enough with the material's depth offset not to flicker. */
 export const PAINT_OFFSET = 0.002;
-/** Where a side's room is looked for: just off the face, as the skirting does. */
-const SIDE_SAMPLE = 0.01;
 
 function pickUnclippedHit(scene: Scene, x: number, y: number) {
   const hits = scene.multiPick(
@@ -390,7 +388,7 @@ function buildWallTiles(
       // One material per tile finish, so a wall's zones of one finish share a mesh.
       const byFinish = new Map<string, { zones: typeof zones; finish: (typeof zones)[number] }>();
       for (const zone of zones) {
-        const key = `${zone.color}:${zone.length}:${zone.width}`;
+        const key = `${zone.color}:${zone.length}:${zone.width}:${zone.surface ?? ''}:${zone.groutColor ?? ''}`;
         const entry = byFinish.get(key) ?? { zones: [], finish: zone };
         entry.zones.push(zone);
         byFinish.set(key, entry);

@@ -29,6 +29,8 @@ function setup(t: TestContext) {
     onDeleteWindow: record('delete-window'),
     onDormer: record('dormer'),
     onDeleteDormer: record('delete-dormer'),
+    onVent: record('vent'),
+    onDeleteVent: record('delete-vent'),
   });
   const field = (name: string) =>
     root.querySelector(`[name="${name}"]`) as unknown as HTMLInputElement;
@@ -186,4 +188,13 @@ test('an eave at the top ceiling says why there is no interior slope', (t) => {
   assert.equal(line(), none);
   show(true, 1.8);
   assert.equal(line(), '');
+});
+
+test('a vent shows its type, changes it and is deleted', (t) => {
+  const { inspector, calls, field, change, click } = setup(t);
+  inspector.show({ kind: 'vent', vent: { id: 'vmc', kind: 'outlet', center: [1, 1] } });
+  assert.equal(field('vent').value, 'outlet');
+  change('vent', 'slate');
+  click('delete-vent');
+  assert.deepEqual(calls, [['vent', 'vmc', 'slate'], ['delete-vent']]);
 });
