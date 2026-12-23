@@ -890,6 +890,109 @@ test('removing a kitchen run takes its equipment along and renumbers the rest', 
   }
 });
 
+/** Everything a kitchen can carry, in metres no rounded control can show. */
+const detailedKitchen = () =>
+  createFurniture({
+    kind: 'kitchen',
+    id: 'sofa',
+    position: [3, 3],
+    params: {
+      runs: [{ length: 3, turn: 'right' }, { length: 2.4 }],
+      worktopThickness: 0.03124,
+      slots: [
+        { kind: 'fridge', run: 0, offset: 0, width: 0.6, lowerDoor: 0.54756 },
+        { kind: 'hob', run: 1, offset: 1, width: 0.6 },
+      ],
+      splashback: {
+        heights: [0.20123, 0.18123],
+        hob: { height: 0.70012, width: 0.90012 },
+        thickness: 0.05012,
+        color: '#998178',
+        surface: 'wood',
+      },
+      fronts: [
+        {
+          run: 0,
+          offset: 1.23456,
+          width: 0.90012,
+          kind: 'drawers',
+          drawers: 2,
+          heights: [0.46412, 0.27412],
+        },
+        { run: 1, offset: 0.7, width: 0.60012, kind: 'door' },
+      ],
+    },
+  });
+
+test('a detailed kitchen opens its advanced settings and saves them untouched', () => {
+  const kitchen = detailedKitchen();
+  const { window, editor, getItems, cleanup } = setup(true, kitchen);
+  try {
+    const form = editor.querySelector<DOMForm>('form')!;
+    assert.ok(form.querySelector('[data-kitchen-advanced]')!.hasAttribute('open'));
+    form.reportValidity = () => true;
+    form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
+    assert.deepEqual(paramsFor(getItems()[0], 'kitchen'), paramsFor(kitchen, 'kitchen'));
+  } finally {
+    cleanup();
+  }
+});
+
+test('removing a kitchen run takes its modules and splashback height along', () => {
+  const kitchen = detailedKitchen();
+  const { window, editor, getItems, cleanup } = setup(true, kitchen);
+  try {
+    const form = editor.querySelector<DOMForm>('form')!;
+    form.reportValidity = () => true;
+    form
+      .querySelector('[data-dressing-remove="0"]')!
+      .dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+    form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
+    const saved = paramsFor(getItems()[0], 'kitchen')!;
+    assert.deepEqual(saved.splashback?.heights, [0.18123]);
+    assert.deepEqual(saved.fronts, [{ run: 0, offset: 0.7, width: 0.60012, kind: 'door' }]);
+  } finally {
+    cleanup();
+  }
+});
+
+test('a plain kitchen becomes an island with drawers from the dialog alone', () => {
+  const { window, editor, getItems, cleanup } = setup(true, 'kitchen');
+  try {
+    const form = editor.querySelector<DOMForm>('form')!;
+    const field = (name: string) => form.elements.namedItem(name) as unknown as DOMInput;
+    const change = (name: string, apply: (input: DOMInput) => void) => {
+      apply(field(name));
+      field(name).dispatchEvent(new window.Event('change', { bubbles: true }));
+    };
+    assert.equal(form.querySelector('[data-kitchen-advanced]')!.hasAttribute('open'), false);
+    change('kitchenSplashback', (input) => (input.checked = true));
+    change('kitchenIsland', (input) => (input.checked = true));
+    change('kitchenOverhangStart', (input) => (input.value = '80.5'));
+    change('kitchenOverhangEnd', (input) => (input.value = '0'));
+    change('kitchenPanelEnd', (input) => (input.value = 'worktop'));
+    form
+      .querySelector('[data-kitchen-front-add]')!
+      .dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+    change('kitchenFrontDrawers0', (input) => (input.value = '2'));
+    change('kitchenFrontHeights0', (input) => (input.value = '40,5 ; 30'));
+    form.reportValidity = () => true;
+    form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
+    const saved = paramsFor(getItems()[0], 'kitchen')!;
+    assert.equal(saved.splashback, undefined, 'an island has no wall to protect');
+    assert.deepEqual(saved.island, {
+      overhang: { start: 0.805, end: 0 },
+      panels: { end: 'worktop' },
+      legs: true,
+    });
+    assert.deepEqual(saved.fronts, [
+      { run: 0, offset: 0.805, width: 0.6, kind: 'drawers', drawers: 2, heights: [0.405, 0.3] },
+    ]);
+  } finally {
+    cleanup();
+  }
+});
+
 test('desk and shelf settings are saved from the dialog', () => {
   for (const [kind, values, expected] of [
     ['desk', { deskBase: 'lift' }, { base: 'lift', drawers: true }],

@@ -1,5 +1,6 @@
 import type { Point2 } from '../model/types';
 import type { FurnitureItem, WallPlatePost } from './model';
+import { islandUnits } from './categories/kitchen/model';
 import { dressingBounds, dressingPlacements } from './categories/runs/model';
 import { showerPanelRects } from './categories/shower/panels';
 import { postOffsets } from './categories/wall-plate/model';
@@ -446,6 +447,14 @@ export function planSymbolLines(item: FurnitureItem): Point2[][] {
           pt(0, pl.depth),
           pt(0, 0),
         ]);
+        if (item.params?.island) {
+          // Where the units stop under the worktop.
+          const { from, to } = islandUnits(pl.length, item.params.island);
+          for (const along of [from, to])
+            if (along > 0.01 && along < pl.length - 0.01)
+              lines.push([pt(along, 0), pt(along, pl.depth)]);
+          continue;
+        }
         lines.push([pt(0, pl.depth - 0.03), pt(pl.length, pl.depth - 0.03)]);
       }
       for (const slot of cfg.slots) {

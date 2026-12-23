@@ -119,6 +119,39 @@ export interface KitchenSlot {
   kind: 'sink' | 'hob' | 'oven' | 'fridge';
   /** Oven column only: a microwave above the oven. */
   microwave?: boolean;
+  /** Fridge column only: height of its lower door; absent follows the column's height. */
+  lowerDoor?: number;
+}
+/** A chosen base front; where a run has none, fronts divide it by themselves. */
+export interface KitchenFront {
+  run: number;
+  offset: number;
+  width: number;
+  kind: 'door' | 'drawers';
+  /** Drawers or pull-outs stacked in the module. */
+  drawers?: number;
+  /** Exact height of each drawer front, from the bottom; absent, they share the height. */
+  heights?: number[];
+  /** On the back of an island. */
+  back?: true;
+}
+/** A strip of the worktop's kind up the wall, one height per run (0: none). */
+export interface KitchenSplashback {
+  heights: number[];
+  /** Taller panel behind the hob. */
+  hob?: { height: number; width: number };
+  thickness: number;
+  color: string;
+  surface?: FurnitureSurface;
+}
+/** A straight run standing free: fronts on both sides, its worktop reaching past the units. */
+export interface KitchenIsland {
+  /** Worktop past the units at the start and at the end of the run, for stools. */
+  overhang: { start: number; end: number };
+  /** Finish of the panel closing each end of the units; absent, no panel. */
+  panels: { start?: 'front' | 'worktop'; end?: 'front' | 'worktop' };
+  /** Legs under each overhang of 20 cm or more. */
+  legs: boolean;
 }
 /** Material effect on a finish colour; absent is plain matte. */
 export type FurnitureSurface = 'wood' | 'stone' | 'gloss';
@@ -128,6 +161,11 @@ export interface KitchenConfiguration extends RunChain {
   worktopSurface?: FurnitureSurface;
   wallUnits?: { bottom: number; height: number; depth: number };
   slots: KitchenSlot[];
+  /** Absent: 4 cm. */
+  worktopThickness?: number;
+  splashback?: KitchenSplashback;
+  fronts?: KitchenFront[];
+  island?: KitchenIsland;
 }
 /** Shower only: a side of the volume that can carry a glass panel. */
 export type ShowerPanelSide = 'left' | 'right' | 'front' | 'back';
