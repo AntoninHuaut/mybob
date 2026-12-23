@@ -1,51 +1,21 @@
 import './panel.css';
-import type { Point2, Room } from '../model/types';
-import { escapeHtml as esc, number } from '../ui/format';
-import { icon } from '../ui/icons';
-import { captureFocus, quote, restoreFocus } from '../ui/focusKeeper';
-import { updateFootprint, updateSamples } from './formPreview';
-import { measurementsFromForm } from './measurements';
-import { surfaceField, surfaceFromForm } from './surfaceField';
-import {
-  checked,
-  dimensionsFields,
-  disabled,
-  sectionField,
-  sectionFromForm,
-  syncNewSectionField,
-} from './formFields';
-import { FurnitureInspector, type FurnitureInspectorAdapter } from './inspector';
+import { FurnitureCatalogue, type CatalogueAdapter } from './catalogue';
 import { cm } from './categories/categoryForm';
+import { checked, disabled } from './formFields';
+import { FurnitureInspector, type FurnitureInspectorAdapter } from './inspector';
 import {
-  categoryChange,
-  categoryClick,
-  categoryFields,
-  categoryInput,
-  categorySizeFields,
-  resetCategoryFields,
-  syncCategoryFields,
-} from './categories/forms';
-import { categoryPreset } from './categories/models';
-import type { Picture } from './thumbnail';
-import {
-  createFurniture,
   createFurnitureSection,
   deleteFurnitureSection,
-  FURNITURE_CATEGORIES,
   MAX_FURNITURE_SECTIONS,
   validateSectionList,
   type FurnitureItem,
   type FurnitureSection,
 } from './model';
+import { captureFocus, quote, restoreFocus } from '../ui/focusKeeper';
+import { escapeHtml as esc, number } from '../ui/format';
+import { icon } from '../ui/icons';
 
-export interface FurniturePanelAdapter extends FurnitureInspectorAdapter {
-  getAddPosition?(): Point2;
-  getAddRoomName?(): string | undefined;
-  onAdd(item: FurnitureItem, linkedTo?: string, newSection?: FurnitureSection): void;
-  /** Lets the visitor click where the piece goes. */
-  onPlace(item: FurnitureItem, newSection?: FurnitureSection): void;
-  /** A kind as it stands in the house; none without a 3D engine. */
-  drawPicture?(kind: FurnitureItem['kind'], width: number, height: number): Picture;
+export interface FurniturePanelAdapter extends FurnitureInspectorAdapter, CatalogueAdapter {
   onUpdate(item: FurnitureItem): boolean | undefined;
   onCommitLayout(items: FurnitureItem[], sections: FurnitureSection[]): boolean;
   onDelete(id: string): void;
@@ -56,31 +26,7 @@ export interface FurniturePanelAdapter extends FurnitureInspectorAdapter {
   onEdit(id: string): void;
   onOverlays(options: { distances: boolean; clearances: boolean; openings: boolean }): void;
   getChecks(): { itemId: string; severity: 'warning' | 'error'; message: string }[];
-  onDialogState?(open: boolean): void;
 }
-
-/** Category offered first when adding a piece to a room of this usage. */
-const ROOM_DEFAULT_CATEGORY: Partial<Record<Room['kind'], FurnitureItem['kind']>> = {
-  bedroom: 'bed',
-  bathroom: 'shower',
-};
-
-/** Every kind by its picture, grouped by room. */
-function catalogue(selected: FurnitureItem['kind']) {
-  const groups = FURNITURE_CATEGORIES.map(
-    ({ title, kinds }) =>
-      `<div role="group" aria-label="${esc(title)}"><h3>${esc(title)}</h3><div class="furniture-catalogue-cards">${kinds
-        .map(
-          (kind) =>
-            `<label class="furniture-card"><input type="radio" name="kind" value="${kind}"${checked(kind === selected)}><canvas data-picture="${kind}" width="${PICTURE.width}" height="${PICTURE.height}" aria-hidden="true"></canvas><span>${categoryPreset(kind).label}</span></label>`,
-        )
-        .join('')}</div></div>`,
-  );
-  return `<fieldset class="furniture-catalogue"><legend>Type de meuble</legend><div class="furniture-catalogue-list">${groups.join('')}</div></fieldset>`;
-}
-
-/** In canvas pixels: twice the size on screen, for sharp edges. */
-const PICTURE = { width: 176, height: 128 };
 
 export interface PanelCheckRow {
   itemId: string;
@@ -155,13 +101,9 @@ export function summarizePanelChecks(
 }
 
 export class FurniturePanel {
-  private dialog: HTMLDialogElement;
   private overlays = { distances: true, clearances: false, openings: false };
   private inspector: FurnitureInspector;
-  /** Control that opened the add dialog, so closing it hands focus back. */
-  private opener?: string;
-  /** The catalogue's pictures, drawn once per visit. */
-  private pictures = new Map<FurnitureItem['kind'], Picture>();
+  private catalogue: FurnitureCatalogue;
   private sectionOpen = new Map<string, boolean>();
   private creatingSection = false;
   private renamingSectionId?: string;
@@ -178,23 +120,18 @@ export class FurniturePanel {
       'max-[760px]:px-4',
       'max-[760px]:py-[18px]',
     );
-    this.dialog = document.createElement('dialog');
-    this.dialog.className = 'furniture-dialog w-[600px] bg-[var(--surface)] text-[var(--ink)]';
-    this.dialog.setAttribute('aria-labelledby', 'furniture-add-title');
-    document.body.append(this.dialog);
     container.addEventListener('click', this.preventSectionToggle, true);
     container.addEventListener('click', this.click);
     container.addEventListener('dblclick', this.doubleClick);
     container.addEventListener('change', this.change);
     container.addEventListener('submit', this.panelSubmit);
     container.addEventListener('toggle', this.sectionToggled, true);
-    this.dialog.addEventListener('click', this.dialogClick);
-    this.dialog.addEventListener('change', this.dialogChange);
-    this.dialog.addEventListener('input', this.measurementInput);
-    this.dialog.addEventListener('submit', this.submitAdd);
-    this.dialog.addEventListener('invalid', this.revealInvalid, true);
-    this.dialog.addEventListener('close', this.dialogClosed);
-    this.inspector = new FurnitureInspector(container, adapter);
+    const onInspect = (open: boolean) => {
+      adapter.onInspect?.(this.inspector.isOpen || this.catalogue.isOpen);
+      if (!open && this.catalogue.isOpen) this.catalogue.focus();
+    };
+    this.inspector = new FurnitureInspector(container, { ...adapter, onInspect });
+    this.catalogue = new FurnitureCatalogue(container, { ...adapter, onInspect });
     this.render();
   }
 
@@ -284,20 +221,22 @@ export class FurniturePanel {
     // A disabled Annuler/Rétablir cannot keep focus: Ajouter is the nearest stable control.
     if (focused) restoreFocus(this.container, focused, '[data-furniture-action="add"]');
     this.inspector.sync();
+    this.catalogue.keepSection(sections);
   }
 
   get overlayOptions() {
     return { ...this.overlays };
   }
 
-  /** Opens the settings of a piece in place of the list. */
+  /** Opens the settings of a piece over the list or the catalogue. */
   openEdit(id: string) {
-    if (this.dialog.open) this.dialog.close();
     this.inspector.open(id);
   }
 
-  closeEdit() {
+  /** Brings the list back. */
+  closeAll() {
     this.inspector.close();
+    this.catalogue.close();
   }
 
   private doubleClick = (event: Event) => {
@@ -305,15 +244,6 @@ export class FurniturePanel {
       ?.dataset.furnitureSelect;
     if (id) this.adapter.onEdit(id);
   };
-
-  private categoryClick(target: HTMLElement): boolean {
-    const form = target.closest<HTMLFormElement>('form');
-    return !!form && categoryClick(target, form, this.formKind(form));
-  }
-
-  private formKind(form: HTMLFormElement) {
-    return (form.elements.namedItem('kind') as HTMLSelectElement).value as FurnitureItem['kind'];
-  }
 
   private click = (event: Event) => {
     const target = event.target as HTMLElement;
@@ -460,16 +390,6 @@ export class FurniturePanel {
     }
   };
 
-  private measurementInput = (event: Event) => {
-    const form = (event.target as HTMLElement).closest<HTMLFormElement>('form');
-    if (!form) return;
-    const kind = this.formKind(form);
-    categoryInput(form, kind, (event.target as HTMLInputElement).name);
-    syncCategoryFields(form, kind);
-    if ((event.target as HTMLInputElement).type === 'color') updateSamples(form);
-    if ((event.target as HTMLInputElement).type === 'number') updateFootprint(form, kind);
-  };
-
   private change = (event: Event) => {
     const input = event.target as HTMLInputElement;
     const key = input.dataset.furnitureOverlay as keyof typeof this.overlays | undefined;
@@ -478,161 +398,15 @@ export class FurniturePanel {
     this.adapter.onOverlays({ ...this.overlays });
   };
 
-  // Native validation must never point at a field hidden in a collapsed
-  // section: adding would otherwise do nothing visible.
-  private revealInvalid = (event: Event) => {
-    const field = event.target as HTMLInputElement;
-    for (let node = field.parentElement; node; node = node.parentElement)
-      if (node.tagName === 'DETAILS') (node as HTMLDetailsElement).open = true;
-    const first = [...(field.form?.elements ?? [])].find(
-      (control) =>
-        (control as HTMLInputElement).willValidate && !(control as HTMLInputElement).validity.valid,
-    );
-    if (first === field) {
-      field.focus();
-      field.scrollIntoView?.({ block: 'center' });
-    }
-  };
-
-  openAdd(defaultSectionId?: string) {
+  /** Opens the catalogue in place of the list; what it adds goes in `sectionId`. */
+  openAdd(sectionId?: string) {
     this.inspector.close();
-    this.opener ??= captureFocus(this.container);
-    const level = this.adapter.getLevel();
-    const sections = this.adapter.getSections();
-    const rooms = level.rooms.filter((room) => room.kind !== 'unused');
-    const preferredName = this.adapter.getAddRoomName?.();
-    const defaultRoom = rooms.find((room) => room.name === preferredName) ?? rooms[0];
-    const defaultKind = (defaultRoom && ROOM_DEFAULT_CATEGORY[defaultRoom.kind]) ?? 'sofa';
-    const initial = createFurniture({ kind: defaultKind });
-    const roomPicker =
-      rooms.length > 0
-        ? `<label class="furniture-field">Pièce de placement<select name="targetRoom" class="select">${rooms.map((room) => `<option value="${esc(room.id)}"${room.id === defaultRoom?.id ? ' selected' : ''}>${esc(room.name)}</option>`).join('')}</select></label>`
-        : '';
-    this.dialog.innerHTML = `<div class="furniture-dialog-heading"><h2 id="furniture-add-title">Ajouter un meuble</h2><button type="button" class="btn icon-button" data-variant="ghost" data-size="icon-sm" data-add-close aria-label="Fermer">${icon('close', 20)}</button></div><p>Renseignez ses dimensions réelles.${!rooms.length && preferredName ? ` Placement dans : <strong>${esc(preferredName)}</strong>.` : ''} Posez-le d’un clic sur le plan, ou ajoutez-le dans la pièce choisie.</p>
-      <form id="furniture-add-form">${catalogue(initial.kind)}<div class="furniture-field-grid two"><label class="furniture-field">Nom<input name="name" class="input" value="${esc(initial.name)}" data-preset-name="${esc(initial.name)}" maxlength="100" required></label>${roomPicker}</div>${sectionField(sections, defaultSectionId)}${categorySizeFields(initial)}${dimensionsFields(initial)}<label class="furniture-field">Hauteur de pose au-dessus du sol <span>cm</span><input name="elevation" class="input" type="number" min="0" max="2000" step="0.1" value="${cm(initial.elevation ?? 0)}"></label>${categoryFields(initial, this.adapter.getPlateTargets())}<p class="furniture-form-note">Les valeurs proposées sont des exemples. Remplacez-les par les mesures du meuble, poignées et accoudoirs compris.</p><label class="furniture-field furniture-tone-field">Teinte du volume<input name="color" type="color" value="${initial.color}"><span>Une teinte de repérage pour le volume simplifié.</span></label>${surfaceField('surface', 'Matière')}
-      <div class="furniture-add-status mt-3 text-sm text-[var(--danger)] empty:hidden" role="status"></div><div class="furniture-dialog-footer sticky bottom-0 z-[4] mt-4 flex flex-wrap items-center justify-end gap-2 border-t border-[var(--line)] bg-[var(--surface)] pt-3 pb-2 [box-shadow:0_-8px_10px_var(--surface),0_24px_0_var(--surface)]"><button type="button" class="btn furniture-cancel" data-variant="outline" data-add-close>Annuler</button><button type="submit" class="btn" data-variant="outline">Ajouter dans la maison</button><button type="submit" name="place" class="btn primary-button">Poser d’un clic ${icon('arrow', 17)}</button></div></form>`;
-    const form = this.dialog.querySelector<HTMLFormElement>('form')!;
-    syncCategoryFields(form, initial.kind, true);
-    updateFootprint(form, initial.kind);
-    updateSamples(form);
-    this.dialog.showModal();
-    this.adapter.onDialogState?.(true);
-    form.querySelector('.furniture-card:has(:checked)')?.scrollIntoView?.({ block: 'nearest' });
-    this.drawCatalogue([...form.querySelectorAll<HTMLCanvasElement>('canvas[data-picture]')]);
+    this.catalogue.open(this.adapter.getSections().find((section) => section.id === sectionId));
   }
 
-  /** One picture per frame, so the dialog opens at once. */
-  private drawCatalogue(canvases: HTMLCanvasElement[]) {
-    const draw = this.adapter.drawPicture;
-    const [canvas] = canvases;
-    if (!draw || !canvas?.isConnected || typeof ImageData === 'undefined') return;
-    const kind = canvas.dataset.picture as FurnitureItem['kind'];
-    let picture = this.pictures.get(kind);
-    if (!picture) this.pictures.set(kind, (picture = draw(kind, canvas.width, canvas.height)));
-    canvas
-      .getContext('2d')
-      ?.putImageData(new ImageData(picture.data, picture.width, picture.height), 0, 0);
-    requestAnimationFrame(() => this.drawCatalogue(canvases.slice(1)));
-  }
-
-  private dialogClick = (event: Event) => {
-    const target = event.target as HTMLElement;
-    if (target.closest('[data-add-close]')) {
-      this.dialog.close();
-      return;
-    }
-    this.categoryClick(target);
-  };
-
-  private dialogChange = (event: Event) => {
-    const input = event.target as HTMLInputElement;
-    const form = this.dialog.querySelector<HTMLFormElement>('form')!;
-    categoryChange(form, input);
-    if (input.name === 'kind') {
-      const preset = createFurniture({ kind: input.value as FurnitureItem['kind'] });
-      (form.elements.namedItem('elevation') as HTMLInputElement).value = String(
-        cm(preset.elevation ?? 0),
-      );
-      for (const key of ['width', 'depth', 'height'] as const)
-        (form.elements.namedItem(key) as HTMLInputElement).value = String(cm(preset[key]));
-      const nameInput = form.elements.namedItem('name') as HTMLInputElement;
-      if (!nameInput.value.trim() || nameInput.value === nameInput.dataset.presetName)
-        nameInput.value = preset.name;
-      nameInput.dataset.presetName = preset.name;
-      (form.elements.namedItem('color') as HTMLInputElement).value = preset.color;
-      const surfaceInput = form.elements.namedItem('surface') as HTMLSelectElement | null;
-      if (surfaceInput) surfaceInput.value = preset.surface ?? '';
-      resetCategoryFields(form, preset);
-      syncCategoryFields(form, preset.kind, true);
-    }
-    if (input.name === 'sectionId') syncNewSectionField(form);
-    updateFootprint(form, this.formKind(form));
-    updateSamples(form);
-  };
-
-  private submitAdd = (event: Event) => {
-    event.preventDefault();
-    const form = event.target as HTMLFormElement;
-    if (!form.reportValidity()) return;
-    const data = new FormData(form);
-    const status = this.dialog.querySelector<HTMLElement>('.furniture-add-status')!;
-    try {
-      const targetRoomId = data.get('targetRoom');
-      const targetRoom =
-        typeof targetRoomId === 'string'
-          ? this.adapter.getLevel().rooms.find((room) => room.id === targetRoomId)
-          : undefined;
-      const addPosition =
-        targetRoom?.viewpoint ??
-        targetRoom?.label ??
-        this.adapter.getAddPosition?.() ??
-        this.adapter.getLevel().spawn.position;
-      const { sectionId, created } = sectionFromForm(data, this.adapter.getSections());
-      const item = createFurniture({
-        kind: String(data.get('kind')) as FurnitureItem['kind'],
-        name: String(data.get('name')).trim(),
-        ...(sectionId ? { sectionId } : {}),
-        ...measurementsFromForm(data, String(data.get('kind')) as FurnitureItem['kind']),
-        position: [...addPosition] as Point2,
-        color: String(data.get('color')),
-        surface: surfaceFromForm(data.get('surface')),
-      });
-      if (((event as SubmitEvent).submitter as HTMLButtonElement | null)?.name === 'place') {
-        this.opener = undefined;
-        this.dialog.close();
-        this.adapter.onPlace(item, created);
-        return;
-      }
-      this.adapter.onAdd(item, undefined, created);
-      this.dialog.close();
-      this.adapter.onToast('Meuble ajouté. Glissez-le dans la vue pour le placer.');
-    } catch (error) {
-      status.textContent =
-        error instanceof Error ? error.message : 'Impossible d’ajouter ce meuble.';
-      status.scrollIntoView?.({ block: 'nearest' });
-    }
-  };
-
-  private dialogClosed = () => {
-    this.adapter.onDialogState?.(this.dialog.open);
-    this.restoreAfterDialog();
-  };
-
-  /**
-   * The panel is often rebuilt while the dialog is open, so the control
-   * that opened it may be gone: fall back to the selected piece's row, then to Ajouter.
-   */
-  private restoreAfterDialog() {
-    if (this.dialog.open) return;
-    const opener = this.opener;
-    this.opener = undefined;
-    const selected = this.adapter.getSelectedId();
-    restoreFocus(
-      this.container,
-      opener,
-      selected ? `[data-furniture-select=${quote(selected)}]` : undefined,
-      '[data-furniture-action="add"]',
-    );
+  /** Marks the kind waiting for its place. */
+  syncCatalogue() {
+    this.catalogue.sync();
   }
 
   dispose() {
@@ -642,9 +416,8 @@ export class FurniturePanel {
     this.container.removeEventListener('change', this.change);
     this.container.removeEventListener('submit', this.panelSubmit);
     this.container.removeEventListener('toggle', this.sectionToggled, true);
-    if (this.dialog.open) this.dialog.close();
     this.inspector.dispose();
-    this.dialog.remove();
+    this.catalogue.dispose();
     this.container.replaceChildren();
   }
 }

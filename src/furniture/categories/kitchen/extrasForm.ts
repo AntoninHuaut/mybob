@@ -140,13 +140,6 @@ export function matchDrawers(form: HTMLFormElement, name: string) {
   else heights.value = '';
 }
 
-export function resetExtras(form: HTMLFormElement) {
-  for (const name of ['kitchenSplashback', 'kitchenSplashHob', 'kitchenIsland'])
-    control(form, name)!.checked = false;
-  control(form, 'kitchenThickness')!.value = String(cm(WORKTOP_THICKNESS));
-  form.querySelector('[data-kitchen-fronts]')?.replaceChildren();
-}
-
 /** A removed run takes its modules and its splashback height along. */
 export function removeRunExtras(form: HTMLFormElement, removed: number) {
   const splash = form.querySelector('[data-kitchen-splash-runs]')!;

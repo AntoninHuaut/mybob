@@ -5,26 +5,17 @@ import { cm, control, type CategoryForm } from '../categoryForm';
 export const tvForm: CategoryForm = {
   sizeFields: (item) =>
     `<fieldset class="furniture-tv-fields my-3.5 rounded-[6px] border border-[var(--line)] p-3" data-tv-fields${item.locked ? ' disabled' : ''}><legend class="text-sm font-[550]">Taille de l’écran</legend><label class="furniture-field">Diagonale <span>pouces</span><input name="tvDiagonal" class="input" type="number" min="5" max="300" step="0.1" placeholder="Ex. 55" value="${item.kind === 'tv' ? (item.params?.diagonalInches ?? '') : ''}"></label><p class="furniture-form-note" data-tv-size-note>Écran 16:9. Le pied et les bordures sont estimés ; les dimensions exactes restent ajustables ci-dessous.</p></fieldset>`,
-  sync(form, kind, reset) {
+  sync(form, _kind, opened) {
     const fields = form.querySelector<HTMLFieldSetElement>('[data-tv-fields]');
     if (!fields) return;
-    const active = kind !== undefined;
-    fields.hidden = !active;
-    fields.disabled = !active || form.dataset.geometryLocked === 'true';
+    fields.disabled = form.dataset.geometryLocked === 'true';
     const dimensions = form.querySelector<HTMLDetailsElement>('[data-dimensions]')!;
-    dimensions.querySelector('summary')!.hidden = !active;
-    if (reset) dimensions.open = !active;
-    if (active) {
-      const note = form.querySelector<HTMLElement>('[data-tv-size-note]')!;
-      const w = control(form, 'width')!.value;
-      const h = control(form, 'height')!.value;
-      note.textContent = `Encombrement estimé : ${w} cm de large, ${h} cm de haut. Écran 16:9 ; pied et bordures estimés. Ajustez les dimensions exactes si nécessaire.`;
-    }
-  },
-  reset(form, preset) {
-    control(form, 'tvDiagonal')!.value = String(
-      preset.kind === 'tv' ? (preset.params?.diagonalInches ?? '') : '',
-    );
+    dimensions.querySelector('summary')!.hidden = false;
+    if (opened) dimensions.open = false;
+    const note = form.querySelector<HTMLElement>('[data-tv-size-note]')!;
+    const w = control(form, 'width')!.value;
+    const h = control(form, 'height')!.value;
+    note.textContent = `Encombrement estimé : ${w} cm de large, ${h} cm de haut. Écran 16:9 ; pied et bordures estimés. Ajustez les dimensions exactes si nécessaire.`;
   },
   input(form, name) {
     if (name === 'tvDiagonal') {

@@ -65,36 +65,19 @@ test('collapsible furniture sections work end-to-end on studio-demo', async ({ p
   const diningSection = panel.locator('.furniture-section').first();
   await diningSection.locator('.furniture-section-summary').hover();
   await diningSection.locator('[data-section-action="add"]').click();
-  const addDialog = page.locator('dialog.furniture-dialog[open]');
-  await expect(addDialog).toBeVisible();
-  for (const [width, height] of [
-    [1024, 640],
-    [1366, 768],
-  ]) {
-    await page.setViewportSize({ width, height });
-    await expect(addDialog.locator('.furniture-dialog-footer')).toBeInViewport({ ratio: 1 });
-  }
-  const diningId = await diningSection.getAttribute('data-section-id');
-  await expect(addDialog.locator('select[name="sectionId"]')).toHaveValue(diningId!);
-  await addDialog.locator('[name=kind][value=sofa]').check();
-  const outline = addDialog.locator('[data-footprint] svg');
-  await expect(outline).toBeVisible();
-  await addDialog.locator('[name=sofaShape]').selectOption('corner');
-  const side = addDialog.locator('[name=sofaSide]');
-  await side.selectOption('left');
-  const left = await outline.innerHTML();
-  await side.selectOption('right');
-  expect(await outline.innerHTML()).not.toBe(left);
-  const right = await outline.innerHTML();
-  const widthInput = addDialog.locator('[name=width]');
-  await widthInput.fill('');
-  await expect(widthInput).toBeFocused();
-  expect(await outline.innerHTML()).toBe(right);
-  await addDialog.locator('[name=kind][value=ottoman]').check();
-  const material = addDialog.locator('[name=surface]');
-  const sample = addDialog.locator('[data-sample=surface]');
+  const catalogue = page.getByRole('region', { name: 'Ajouter dans « Espace repas »' });
+  await catalogue.getByRole('button', { name: 'Pouf', exact: true }).click();
+  await page.locator('#placing-here').click();
+  await catalogue.getByRole('button', { name: 'Retour à la liste' }).click();
+  await expect(diningSection.locator('.furniture-section-count')).toHaveText('1');
+
+  await diningSection.locator('[data-furniture-edit-id]').first().click();
+  const settings = page.locator('.furniture-inspector');
+  await expect(settings.locator('[data-footprint] svg')).toBeVisible();
+  const material = settings.locator('[name=surface]');
+  const sample = settings.locator('[data-sample=surface]');
   const colors = new Set<string>();
-  for (const value of ['', 'wood', 'stone', 'gloss']) {
+  for (const value of ['wood', 'stone', 'gloss', '']) {
     await material.focus();
     await material.selectOption(value);
     await expect(material).toBeFocused();
@@ -106,14 +89,8 @@ test('collapsible furniture sections work end-to-end on studio-demo', async ({ p
     );
   }
   expect(colors.size).toBe(4);
-  await addDialog.locator('input[name="name"]').fill('Pouf section');
-  await addDialog.getByRole('button', { name: 'Ajouter dans la maison' }).click();
-  await expect(addDialog).toBeHidden();
-  await expect(diningSection.locator('.furniture-section-count')).toHaveText('1');
 
   // « + Nouvelle section… » waits for a name, then creates the section and moves the piece.
-  await diningSection.locator('[data-furniture-edit-id]').first().click();
-  const settings = page.locator('.furniture-inspector');
   await settings.getByRole('button', { name: 'Avancé', exact: true }).click();
   await settings.locator('select[name="sectionId"]').selectOption('__new__');
   await expect(settings.locator('input[name="newSectionName"]')).toBeFocused();

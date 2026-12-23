@@ -5,6 +5,7 @@ import { drawClearRoom } from './planDrawing';
 import { startupDone } from './startup';
 import { importProject, selectProject } from './importProject';
 import { clickHeaderMenuAction } from './headerMenu';
+import { addFurniture, openFurnishings } from './furniture';
 
 // Only exercise the compiled public demo through its UI; each test gets fresh storage.
 test('enlarging a sofa against a wall keeps the blocked edge and stays undoable', async ({
@@ -67,7 +68,7 @@ test('enlarging a sofa against a wall keeps the blocked edge and stays undoable'
     buffer: Buffer.from(JSON.stringify(project)),
   });
   await expect(page.locator('#project-select option:checked')).toHaveText('Test redimensionnement');
-  await furnishings(page);
+  await openFurnishings(page);
   const edit = page.getByRole('button', { name: 'Modifier Canapé au mur', exact: true });
   await edit.click();
   const dialog = page.getByRole('region', { name: 'Modifier Canapé au mur', exact: true });
@@ -90,26 +91,8 @@ test('enlarging a sofa against a wall keeps the blocked edge and stays undoable'
   await expect(width).toHaveValue('200');
 });
 
-async function furnishings(page: Page) {
-  const menu = page.locator('#toggle-sidebar');
-  if (await menu.isVisible()) {
-    if ((await menu.getAttribute('aria-expanded')) !== 'true') await menu.click();
-  }
-  await page.getByRole('tab', { name: /Meubles/ }).click();
-}
-
 async function addSofa(page: Page) {
-  await furnishings(page);
-  await page.getByRole('button', { name: 'Ajouter un meuble', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: 'Ajouter un meuble', exact: true });
-  await dialog.getByLabel('Nom', { exact: true }).fill('Canapé E2E');
-  await dialog
-    .getByLabel(/Largeur/)
-    .first()
-    .fill('210');
-  await dialog.getByRole('button', { name: 'Ajouter dans la maison' }).click();
-  await expect(dialog).not.toBeVisible();
-  await furnishings(page);
+  await addFurniture(page, 'Canapé', 'Canapé E2E');
   await expect(
     page.getByRole('button', { name: 'Modifier Canapé E2E', exact: true }),
   ).toBeVisible();
@@ -165,7 +148,7 @@ test('export an inactive project after a failed arrangement save', async ({ page
 });
 
 test('add, cancelled draft and reload keep the saved values', async ({ page }) => {
-  await furnishings(page);
+  await openFurnishings(page);
   const base = await page.locator('[data-furniture-edit-id]').count();
   // Keep the notification alive while software WebGL resizes both viewports.
   const now = new Date();
@@ -208,7 +191,7 @@ test('add, cancelled draft and reload keep the saved values', async ({ page }) =
   await dialog.getByRole('button', { name: 'Revenir au départ', exact: true }).click();
   await page.reload();
   await startupDone(page);
-  await furnishings(page);
+  await openFurnishings(page);
   await expect(page.locator('[data-furniture-edit-id]')).toHaveCount(base + 1);
   await page.getByRole('button', { name: 'Modifier Canapé E2E', exact: true }).click();
   await expect(dialog.getByLabel(/Largeur/).first()).toHaveValue('210');
@@ -216,7 +199,7 @@ test('add, cancelled draft and reload keep the saved values', async ({ page }) =
 
 /** A sofa in the first sub-project, then a copy without it. */
 async function twoSubprojects(page: Page) {
-  await furnishings(page);
+  await openFurnishings(page);
   const base = await page.locator('[data-furniture-edit-id]').count();
   await addSofa(page);
   await clickHeaderMenuAction(page, '#duplicate-subproject');
@@ -226,12 +209,12 @@ async function twoSubprojects(page: Page) {
   await page.getByRole('dialog').getByRole('button', { name: 'Dupliquer', exact: true }).click();
   const select = page.getByLabel('Choisir un sous-projet', { exact: true });
   await expect(select.locator('option:checked')).toHaveText('Option E2E');
-  await furnishings(page);
+  await openFurnishings(page);
   await page.getByRole('button', { name: 'Modifier Canapé E2E', exact: true }).click();
   const dialog = page.getByRole('region', { name: 'Modifier Canapé E2E', exact: true });
   await dialog.getByRole('button', { name: 'Retirer', exact: true }).click();
   await expect(dialog).toBeHidden();
-  await furnishings(page);
+  await openFurnishings(page);
   await expect(page.locator('[data-furniture-edit-id]')).toHaveCount(base);
   return { base, select };
 }
@@ -254,7 +237,7 @@ test('independent sub-projects keep their own undo, survive a reload and can be 
   await expect(pieces).toHaveCount(base);
   await page.reload();
   await startupDone(page);
-  await furnishings(page);
+  await openFurnishings(page);
   await expect(select.locator('option:checked')).toHaveText('Option E2E');
   await expect(pieces).toHaveCount(base);
   await clickHeaderMenuAction(page, '#remove-subproject');
@@ -291,7 +274,7 @@ test('JSON export then import into a blank browser restore every sub-project', a
     await importProject(imported, file);
     const select = imported.getByLabel('Choisir un sous-projet', { exact: true });
     await expect(select.locator('option:checked')).toHaveText('Option E2E');
-    await furnishings(imported);
+    await openFurnishings(imported);
     await expect(imported.locator('[data-furniture-edit-id]')).toHaveCount(base);
     await select.selectOption({ label: 'Projet initial' });
     const sofa = imported.getByRole('button', { name: 'Modifier Canapé E2E', exact: true });
@@ -301,7 +284,7 @@ test('JSON export then import into a blank browser restore every sub-project', a
     // The tab's hash describes its own state: the reload must not take it
     // for a received link and reopen the divergence dialog (which would block the rest).
     await expect(imported.getByRole('dialog')).toHaveCount(0);
-    await furnishings(imported);
+    await openFurnishings(imported);
     await expect(sofa).toBeVisible();
   } finally {
     await context.close();
@@ -368,7 +351,7 @@ test('quick actions and Ctrl Z work without popup and without an active selectio
   page,
 }, testInfo) => {
   test.slow();
-  await furnishings(page);
+  await openFurnishings(page);
   const base = await page.locator('[data-furniture-edit-id]').count();
   await addSofa(page);
   const selectSofa = () =>
@@ -402,11 +385,12 @@ test('quick actions and Ctrl Z work without popup and without an active selectio
     .dispatchEvent('keydown', { key: 'z', code: 'KeyW', ctrlKey: true, bubbles: true });
   await expect(page.locator('[data-furniture-edit-id]')).toHaveCount(base + 1);
   await expect(toolbar).not.toBeVisible();
-  await page.keyboard.press('ControlOrMeta+z');
+  // The sofa was placed, then named: two steps.
+  for (let i = 0; i < 2; i++) await page.keyboard.press('ControlOrMeta+z');
   await expect(page.locator('[data-furniture-edit-id]')).toHaveCount(base);
-  await page.keyboard.press('ControlOrMeta+Shift+z');
+  for (let i = 0; i < 2; i++) await page.keyboard.press('ControlOrMeta+Shift+z');
   await expect(page.locator('[data-furniture-edit-id]')).toHaveCount(base + 1);
-  await furnishings(page);
+  await openFurnishings(page);
   await selectSofa().click();
   await closePanel();
   await expect(toolbar).toBeVisible();
@@ -414,12 +398,12 @@ test('quick actions and Ctrl Z work without popup and without an active selectio
   await expect(page.locator('[data-furniture-edit-id]')).toHaveCount(base);
   await page.keyboard.press('ControlOrMeta+z');
   await expect(page.locator('[data-furniture-edit-id]')).toHaveCount(base + 1);
-  await furnishings(page);
+  await openFurnishings(page);
   await selectSofa().click();
   await closePanel();
   await page.keyboard.press('Escape');
   await expect(toolbar).not.toBeVisible();
-  await furnishings(page);
+  await openFurnishings(page);
   await selectSofa().click();
   await closePanel();
   await expect(toolbar).toBeVisible();

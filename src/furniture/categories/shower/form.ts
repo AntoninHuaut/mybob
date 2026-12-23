@@ -179,32 +179,12 @@ function showerTilesFromForm(data: FormData): ShowerFloorFinish {
 
 export const showerForm: CategoryForm = {
   fields: showerFields,
-  sync(form, kind) {
+  sync(form) {
     const fields = form.querySelector<HTMLFieldSetElement>('[data-shower-fields]');
     if (!fields) return;
-    fields.hidden = kind === undefined;
-    fields.disabled = kind === undefined || form.dataset.geometryLocked === 'true';
+    fields.disabled = form.dataset.geometryLocked === 'true';
     syncShowerSpans(form);
     syncShowerTiles(form);
-  },
-  reset(form, preset) {
-    const params = showerOf(preset);
-    control(form, 'showerTray')!.value = String(cm(params?.tray ?? DEFAULT_SHOWER_TRAY));
-    for (const side of SHOWER_PANEL_SIDES) {
-      control(form, showerPanelField(side))!.checked = (
-        params?.panels ?? DEFAULT_SHOWER_PANELS
-      ).includes(side);
-      control(form, showerPanelLengthField(side))!.value = '';
-      control(form, showerPanelSwingField(side))!.value = '';
-    }
-    control(form, 'showerFloorTiles')!.checked = params?.floorFinish !== undefined;
-    syncShowerTiles(form);
-    const column = params?.column ?? defaultShowerColumn(preset.width, preset.height);
-    control(form, 'showerHeadShape')!.value = column.headShape;
-    control(form, 'showerHeadSize')!.value = String(cm(column.headSize));
-    control(form, 'showerColumnHeight')!.value = String(cm(column.height));
-    control(form, 'showerHandShower')!.checked = column.handShower;
-    control(form, 'showerColumnSide')!.value = column.side;
   },
   change(form, input) {
     if (input.name?.startsWith('showerPanel')) syncShowerSpans(form);

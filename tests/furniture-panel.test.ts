@@ -65,13 +65,6 @@ const press = (window: Window, root: DOMElement, selector: string) =>
   root.querySelector(selector)!.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
 const refusal = (editor: DOMElement) => editor.querySelector('.furniture-edit-status')?.textContent;
 
-/** Checks a kind in the catalogue, without telling the panel yet. */
-function pickKind(form: DOMForm, kind: FurnitureItem['kind']) {
-  const card = form.querySelector(`input[name=kind][value=${kind}]`) as DOMInput;
-  card.checked = true;
-  return card;
-}
-
 function setup(initialEditing = true, initial: FurnitureItem['kind'] | FurnitureItem = 'sofa') {
   const window = new Window({ url: 'http://localhost' });
   const names = [
@@ -101,8 +94,8 @@ function setup(initialEditing = true, initial: FurnitureItem['kind'] | Furniture
   ];
   let sections: FurnitureSection[] = [];
   let selected: string | undefined = 'sofa';
-  const added: FurnitureItem[] = [];
   const placing: FurnitureItem[] = [];
+  let waiting: FurnitureItem['kind'] | undefined;
   let rejectUpdates = false;
   const applied: FurnitureItem[][] = [];
   const appliedSections: FurnitureSection[][] = [];
@@ -134,12 +127,15 @@ function setup(initialEditing = true, initial: FurnitureItem['kind'] | Furniture
       { id: 'bay', post: 'shutter', room: 'Séjour', label: 'Baie vitrée' },
       { id: 'window', post: 'shutter', room: 'Chambre', label: 'Fenêtre' },
     ],
-    getAddPosition: () => [3, 3],
-    onPlace: (item) => placing.push(item),
-    onAdd: (item, _linkedTo, newSection) => {
-      if (newSection) sections = [...sections, structuredClone(newSection)];
-      added.push(item);
-      items = [...items, structuredClone(item)];
+    getPlacing: () => waiting,
+    onPlace: (item) => {
+      placing.push(item);
+      waiting = item.kind;
+      panel.syncCatalogue();
+    },
+    onStopPlacing: () => {
+      waiting = undefined;
+      panel.syncCatalogue();
     },
     onUpdate: (item) => {
       if (rejectUpdates) return false;
@@ -194,7 +190,6 @@ function setup(initialEditing = true, initial: FurnitureItem['kind'] | Furniture
       rejectUpdates = reject;
     },
     panel,
-    added,
     placing,
     applied,
     appliedSections,
@@ -251,56 +246,76 @@ test('a change made elsewhere shows in the open settings, without leaving the pa
   }
 });
 
-test('the addition dialog accepts body depth and extended total depth as displayed', () => {
-  const { window, panel, added, cleanup } = setup();
+test('a corner sofa keeps the depths of its body and of its return apart', () => {
+  const { window, editor, getItems, cleanup } = setup();
   try {
-    panel.openAdd();
-    const form = window.document.querySelector<DOMForm>('#furniture-add-form')!;
-    const input = (name: string, value: string) => {
-      (form.elements.namedItem(name) as unknown as DOMInput).value = value;
-    };
-    input('sofaShape', 'corner');
-    (form.elements.namedItem('sofaShape') as unknown as DOMInput).dispatchEvent(
-      new window.Event('change', { bubbles: true }),
-    );
     for (const [name, value] of Object.entries({
+      sofaShape: 'corner',
       width: '300',
       depth: '115',
-      height: '100',
       returnDepth: '236',
       returnWidth: '116',
       sofaSide: 'right',
     }))
-      input(name, value);
-    // Range and geometry validation are covered separately; bypass emulated floating-step checks.
-    form.reportValidity = () => true;
-    form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
-    assert.equal(
-      added.length,
-      1,
-      window.document.querySelector('.furniture-add-status')?.textContent ?? '',
-    );
-    assert.equal(added[0].depth, 2.36);
-    assert.equal(paramsFor(added[0], 'sofa')?.seatDepth, 1.15);
-    assert.equal(paramsFor(added[0], 'sofa')?.returnWidth, 1.16);
-    assert.equal(window.document.querySelector('[data-source-mode]'), null);
+      choose(window, editor, name, value);
+    const [sofa] = getItems();
+    assert.equal(sofa.depth, 2.36);
+    assert.equal(paramsFor(sofa, 'sofa')?.seatDepth, 1.15);
+    assert.equal(paramsFor(sofa, 'sofa')?.returnWidth, 1.16);
   } finally {
     cleanup();
   }
 });
 
-test('« Poser d’un clic » hands the piece over instead of adding it', () => {
-  const { window, panel, added, placing, cleanup } = setup();
+const card = (window: Window, kind: string) =>
+  window.document.querySelector<DOMButton>(`[data-catalogue-kind=${kind}]`)!;
+const shownCards = (window: Window) =>
+  [...window.document.querySelectorAll<DOMElement>('[data-catalogue-kind]')]
+    .filter((one) => !one.hidden && !one.closest('[data-catalogue-group]')!.hasAttribute('hidden'))
+    .map((one) => one.dataset.catalogueKind);
+
+test('a click in the catalogue puts the piece on the pointer, a second one takes it back', () => {
+  const { window, panel, placing, inspecting, cleanup } = setup(false);
   try {
     panel.openAdd();
-    const form = window.document.querySelector<DOMForm>('#furniture-add-form')!;
-    form.reportValidity = () => true;
-    pickKind(form, 'chair').dispatchEvent(new window.Event('change', { bubbles: true }));
-    const submit = new window.Event('submit', { bubbles: true, cancelable: true });
-    Object.assign(submit, { submitter: form.querySelector('button[name=place]') });
-    form.dispatchEvent(submit);
-    assert.deepEqual([added.length, placing.map((item) => item.kind)], [0, ['chair']]);
-    assert.ok(!window.document.querySelector('.furniture-dialog')!.hasAttribute('open'));
+    assert.deepEqual(inspecting, [true]);
+    card(window, 'chair').click();
+    assert.equal(placing.length, 1);
+    assert.equal(placing[0].kind, 'chair');
+    assert.equal(placing[0].clearances, undefined, 'no imposed passage');
+    assert.equal(card(window, 'chair').getAttribute('aria-pressed'), 'true');
+    card(window, 'chair').click();
+    assert.equal(card(window, 'chair').getAttribute('aria-pressed'), 'false');
+    assert.equal(inspecting.length, 1, 'the catalogue stays open');
+  } finally {
+    cleanup();
+  }
+});
+
+test('the catalogue is searched without accents, in every family', () => {
+  const { window, panel, cleanup } = setup(false);
+  try {
+    panel.openAdd();
+    const search = window.document.querySelector<DOMInput>('.furniture-catalogue input')!;
+    const type = (text: string) => {
+      search.value = text;
+      search.dispatchEvent(new window.Event('input', { bubbles: true }));
+    };
+    press(window, window.document.body, '[data-catalogue-family="Salle de bain"]');
+    assert.ok(shownCards(window).includes('shower') && !shownCards(window).includes('sofa'));
+    type('canape');
+    assert.deepEqual(shownCards(window), ['sofa']);
+    type('zzz');
+    assert.match(
+      window.document.querySelector('[data-catalogue-empty]')!.textContent!,
+      /Rien à ce nom/,
+    );
+    const escape = () =>
+      search.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    escape();
+    assert.equal(shownCards(window).length, Object.keys(FURNITURE_PRESETS).length);
+    escape();
+    assert.ok(window.document.querySelector<DOMElement>('.furniture-catalogue')!.hidden);
   } finally {
     cleanup();
   }
@@ -326,22 +341,14 @@ test('single selection stays compact and a double-click opens the dimensional ed
   }
 });
 
-test('the add menu groups every furniture kind under a room category', () => {
+test('the catalogue shows every kind once, under a family', () => {
   const { window, panel, cleanup } = setup();
   try {
     panel.openAdd();
-    const groups = Array.from(
-      window.document.querySelectorAll('#furniture-add-form .furniture-catalogue [role=group]'),
-    );
-    assert.ok(groups.length > 1, 'the flat list is replaced by categories');
+    const groups = [...window.document.querySelectorAll('[data-catalogue-group]')];
+    assert.ok(groups.length > 1);
     for (const group of groups) assert.ok(group.getAttribute('aria-label'));
-    const kinds = groups.flatMap((group) =>
-      Array.from(group.querySelectorAll('input[name=kind]')).map(
-        (card) => (card as DOMInput).value,
-      ),
-    );
-    assert.deepEqual([...kinds].sort(), Object.keys(FURNITURE_PRESETS).sort());
-    assert.equal(new Set(kinds).size, kinds.length, 'no kind is listed twice');
+    assert.deepEqual(shownCards(window).sort(), Object.keys(FURNITURE_PRESETS).sort());
   } finally {
     cleanup();
   }
@@ -564,37 +571,10 @@ test('frames that no longer fit are refused after earlier changes, never dropped
   }
 });
 
-test('choosing a kitchen fires input before change without reading runs not drawn yet', () => {
-  const { window, panel, cleanup } = setup();
+test('a dressing is a chain of runs with derived overall dimensions', () => {
+  const { window, editor, getItems, cleanup } = setup(true, 'dressing');
   try {
-    panel.openAdd();
-    const form = window.document.querySelector<DOMForm>('#furniture-add-form')!;
-    const kind = pickKind(form, 'kitchen');
-    // A browser select sends input first: the runs only appear on change. A listener's error
-    // does not reach dispatchEvent: it is caught from the window.
-    const errors: unknown[] = [];
-    window.addEventListener('error', (event) =>
-      errors.push((event as unknown as { error: unknown }).error),
-    );
-    const original = window.console.error;
-    window.console.error = (...args: unknown[]) => errors.push(args[0]);
-    kind.dispatchEvent(new window.Event('input', { bubbles: true }));
-    window.console.error = original;
-    assert.deepEqual(errors, []);
-    kind.dispatchEvent(new window.Event('change', { bubbles: true }));
-    assert.ok(form.elements.namedItem('dressingRunLength0'));
-  } finally {
-    cleanup();
-  }
-});
-
-test('a dressing is added as a chain of runs with derived overall dimensions', () => {
-  const { window, panel, added, cleanup } = setup();
-  try {
-    panel.openAdd();
-    const form = window.document.querySelector<DOMForm>('#furniture-add-form')!;
-    const kind = pickKind(form, 'dressing');
-    kind.dispatchEvent(new window.Event('change', { bubbles: true }));
+    const form = editor.querySelector<DOMForm>('form')!;
     const field = (name: string) => form.elements.namedItem(name) as unknown as DOMInput;
     assert.equal(field('dressingRunLength0').value, '180');
     assert.equal(field('dressingRunDepth').value, '60');
@@ -614,27 +594,22 @@ test('a dressing is added as a chain of runs with derived overall dimensions', (
     assert.ok((form.elements.namedItem('dressingRunTurn1') as unknown as DOMSelect).disabled);
     assert.equal(field('depth').value, '120');
 
-    form.reportValidity = () => true;
-    form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
-    assert.equal(added.length, 1);
-    assert.deepEqual(paramsFor(added[0], 'dressing'), {
+    const [saved] = getItems();
+    assert.deepEqual(paramsFor(saved, 'dressing'), {
       runDepth: 0.6,
       runs: [{ length: 1.8, turn: 'right' }, { length: 1.2 }],
     });
-    assert.equal(added[0].width, 1.8);
-    assert.equal(added[0].depth, 1.2);
+    assert.equal(saved.width, 1.8);
+    assert.equal(saved.depth, 1.2);
   } finally {
     cleanup();
   }
 });
 
 test('removing a run keeps the chain valid and the last run without a corner', () => {
-  const { window, panel, cleanup } = setup();
+  const { window, editor, cleanup } = setup(true, 'dressing');
   try {
-    panel.openAdd();
-    const form = window.document.querySelector<DOMForm>('#furniture-add-form')!;
-    const kind = pickKind(form, 'dressing');
-    kind.dispatchEvent(new window.Event('change', { bubbles: true }));
+    const form = editor.querySelector<DOMForm>('form')!;
     const add = form.querySelector('[data-dressing-add]')!;
     add.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
     add.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
@@ -785,69 +760,17 @@ test('untouched frames keep their exact metres; frames that no longer fit are re
 });
 
 test('a shower asks for a tray height and the glass sides', () => {
-  const { window, panel, added, cleanup } = setup();
+  const { window, editor, getItems, cleanup } = setup(true, 'shower');
   try {
-    panel.openAdd();
-    const form = window.document.querySelector<DOMForm>('#furniture-add-form')!;
-    const kind = pickKind(form, 'shower');
-    kind.dispatchEvent(new window.Event('change', { bubbles: true }));
-    assert.ok(!form.querySelector('[data-shower-fields]')!.hasAttribute('hidden'));
-    const tray = form.elements.namedItem('showerTray') as unknown as DOMInput;
-    const left = form.elements.namedItem('showerPanelLeft') as unknown as DOMInput;
-    const front = form.elements.namedItem('showerPanelFront') as unknown as DOMInput;
-    assert.equal(tray.value, '6');
-    assert.equal(left.checked, true);
-    assert.equal(front.checked, false);
-    tray.value = '0';
-    front.checked = true;
-    form.reportValidity = () => true;
-    form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
-    assert.equal(paramsFor(added[0], 'shower')?.tray, 0);
-    assert.deepEqual(paramsFor(added[0], 'shower')?.panels, ['left', 'front']);
-  } finally {
-    cleanup();
-  }
-});
-
-test('changing the kind keeps the preset footprint', () => {
-  const { window, panel, cleanup } = setup();
-  try {
-    panel.openAdd();
-    const form = window.document.querySelector<DOMForm>('#furniture-add-form')!;
-    const value = (name: string) => (form.elements.namedItem(name) as unknown as DOMInput).value;
-    for (const [type, width, depth] of [
-      ['shower', '90', '90'],
-      ['bathtub', '170', '75'],
-      ['dressing', '180', '60'],
-    ] as const) {
-      pickKind(form, type).dispatchEvent(new window.Event('change', { bubbles: true }));
-      assert.equal(value('width'), width, `${type} width`);
-      assert.equal(value('depth'), depth, `${type} depth`);
-    }
-  } finally {
-    cleanup();
-  }
-});
-
-test('TV creation asks for inches and keeps raw dimensions collapsed', () => {
-  const { window, panel, added, cleanup } = setup();
-  try {
-    panel.openAdd();
-    const form = window.document.querySelector<DOMForm>('#furniture-add-form')!;
-    const kind = pickKind(form, 'tv');
-    kind.dispatchEvent(new window.Event('change', { bubbles: true }));
-    const inches = form.elements.namedItem('tvDiagonal') as unknown as DOMInput;
-    assert.equal(inches.value, '55');
-    assert.ok(!form.querySelector('[data-tv-fields]')!.hasAttribute('hidden'));
-    assert.ok(!form.querySelector('[data-dimensions]')!.hasAttribute('open'));
-    inches.value = '65';
-    inches.dispatchEvent(new window.Event('input', { bubbles: true }));
-    form.reportValidity = () => true;
-    form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
-    assert.equal(added.length, 1);
-    assert.equal(paramsFor(added[0], 'tv')?.diagonalInches, 65);
-    assert.ok(added[0].width > 1.45 && added[0].width < 1.47);
-    assert.equal(added[0].depth, 0.18);
+    const field = (name: string) => editor.querySelector<DOMInput>(`[name=${name}]`)!;
+    assert.equal(field('showerTray').value, '6');
+    assert.equal(field('showerPanelLeft').checked, true);
+    assert.equal(field('showerPanelFront').checked, false);
+    choose(window, editor, 'showerTray', '0');
+    choose(window, editor, 'showerPanelFront', true);
+    const shower = paramsFor(getItems()[0], 'shower');
+    assert.equal(shower?.tray, 0);
+    assert.deepEqual(shower?.panels, ['left', 'front']);
   } finally {
     cleanup();
   }
@@ -1018,22 +941,10 @@ test('renaming an older bed or shower of any height keeps its look', () => {
 });
 
 test('a shower made lower than its column brings the column down', () => {
-  const { window, panel, added, cleanup } = setup();
+  const { window, editor, getItems, cleanup } = setup(true, 'shower');
   try {
-    panel.openAdd();
-    const form = window.document.querySelector<DOMForm>('#furniture-add-form')!;
-    form.reportValidity = () => true;
-    const set = (name: string, value: string) => {
-      const field = form.elements.namedItem(name) as unknown as DOMInput;
-      field.value = value;
-      field.dispatchEvent(new window.Event('change', { bubbles: true }));
-    };
-    pickKind(form, 'shower').dispatchEvent(new window.Event('change', { bubbles: true }));
-    assert.equal((form.elements.namedItem('surface') as unknown as DOMSelect).value, '');
-    set('height', '180');
-    form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
-    assert.equal(added.length, 1);
-    assert.equal(paramsFor(added[0], 'shower')?.column?.height, 1.8);
+    choose(window, editor, 'height', '180');
+    assert.equal(paramsFor(getItems()[0], 'shower')?.column?.height, 1.8);
   } finally {
     cleanup();
   }
@@ -1359,20 +1270,6 @@ test('all diagnostics are available in one collapsed section and only errors mar
   }
 });
 
-test('adding furniture does not impose suggested passage clearances', () => {
-  const { window, panel, added, cleanup } = setup(false);
-  try {
-    panel.openAdd();
-    const form = window.document.querySelector<DOMForm>('#furniture-add-form')!;
-    form.reportValidity = () => true;
-    form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
-    assert.equal(added.length, 1);
-    assert.equal(added[0].clearances, undefined);
-  } finally {
-    cleanup();
-  }
-});
-
 // Keyboard focus: the panel rebuilds its HTML, which used to drop focus on <body> (WCAG 2.4.3).
 const focusedKey = (window: Window) =>
   window.document.activeElement?.getAttribute('data-furniture-overlay') ??
@@ -1423,16 +1320,13 @@ test('Annuler and Rétablir hand focus to Ajouter when they become disabled', ()
   }
 });
 
-test('closing the add popup returns focus to Ajouter, even though the panel was rebuilt', async () => {
+test('closing the catalogue returns focus to Ajouter, even though the panel was rebuilt', () => {
   const { window, container, panel, cleanup } = setup(false);
   try {
     container.querySelector<DOMElement>('[data-furniture-action=add]')!.focus();
     panel.openAdd();
-    const form = window.document.querySelector<DOMForm>('#furniture-add-form')!;
-    form.reportValidity = () => true;
-    form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
     panel.render();
-    await Promise.resolve();
+    press(window, window.document.body, '[data-catalogue-close]');
     assert.equal(focusedKey(window), 'add');
   } finally {
     cleanup();
@@ -1678,8 +1572,17 @@ test('mutual overlaps collapse into one prioritized conflict row while keeping b
 });
 
 test('panel renders flat list when no sections exist and supports inline + Section create, reorder, rename, quick-add, collapse persistence and delete', () => {
-  const { window, container, panel, getItems, getSections, setItems, setSections, added, cleanup } =
-    setup(false);
+  const {
+    window,
+    container,
+    panel,
+    getItems,
+    getSections,
+    setItems,
+    setSections,
+    placing,
+    cleanup,
+  } = setup(false);
   try {
     // Flat list when 0 sections exist.
     assert.equal(container.querySelectorAll('.furniture-section').length, 0);
@@ -1756,15 +1659,21 @@ test('panel renders flat list when no sections exist and supports inline + Secti
       false,
     );
 
-    // Quick-add (+) opens Add popup with that section preselected.
+    // Quick-add (+) opens the catalogue for that section.
     container
       .querySelector('[data-section-id="s2"] [data-section-action="add"]')!
       .dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
-    const addForm = window.document.querySelector<DOMForm>('#furniture-add-form')!;
-    assert.equal((addForm.elements.namedItem('sectionId') as unknown as DOMSelect).value, 's2');
-    addForm.reportValidity = () => true;
-    addForm.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
-    assert.equal(added.at(-1)!.sectionId, 's2');
+    card(window, 'chair').click();
+    assert.equal(placing.at(-1)!.sectionId, 's2');
+    setSections(getSections().filter((section) => section.id !== 's2'));
+    panel.render();
+    card(window, 'table').click();
+    assert.equal(placing.at(-1)!.sectionId, undefined, 'the section is gone');
+    setSections([
+      { id: 's2', name: 'Salle à manger' },
+      { id: 's1', name: 'Salon' },
+    ]);
+    press(window, window.document.body, '[data-catalogue-close]');
 
     // Rename s1 via inline pencil form.
     container
@@ -1820,7 +1729,7 @@ test('a new section is created once it has a name, on a locked piece too', () =>
   }
 });
 test('dimension inputs lower their minimum to 0.5 cm for custom pieces and keep 5 cm for other kinds', () => {
-  const { window, editor, panel, setItems, cleanup } = setup(false);
+  const { editor, panel, setItems, cleanup } = setup(false);
   try {
     const thin = createFurniture({
       id: 'thin',
@@ -1837,20 +1746,10 @@ test('dimension inputs lower their minimum to 0.5 cm for custom pieces and keep 
     for (const name of ['width', 'depth', 'height']) {
       assert.equal((editForm.elements.namedItem(name) as unknown as DOMInput).min, '0.5');
     }
-    editor
-      .querySelector('[data-inspect-action=back]')!
-      .dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
-
-    panel.openAdd();
-    const addForm = window.document.querySelector<DOMForm>('#furniture-add-form')!;
-    pickKind(addForm, 'table').dispatchEvent(new window.Event('change', { bubbles: true }));
-    for (const name of ['width', 'depth', 'height']) {
-      assert.equal((addForm.elements.namedItem(name) as unknown as DOMInput).min, '5');
-    }
-    pickKind(addForm, 'custom').dispatchEvent(new window.Event('change', { bubbles: true }));
-    for (const name of ['width', 'depth', 'height']) {
-      assert.equal((addForm.elements.namedItem(name) as unknown as DOMInput).min, '0.5');
-    }
+    setItems([createFurniture({ id: 'table', kind: 'table', position: [3, 3] })]);
+    panel.openEdit('table');
+    for (const name of ['width', 'depth', 'height'])
+      assert.equal(editor.querySelector<DOMInput>(`[name=${name}]`)!.min, '5');
   } finally {
     cleanup();
   }

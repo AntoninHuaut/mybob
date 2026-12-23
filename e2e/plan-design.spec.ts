@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { clickPlan, drawClearRoom, pagePoint, startDrawing } from './planDrawing';
 import { startupDone } from './startup';
 import { clickHeaderMenuAction } from './headerMenu';
+import { addFurniture } from './furniture';
 
 type Point = [number, number];
 interface ExportedLevel {
@@ -67,14 +68,7 @@ test('place a flue and add a wood stove from the furniture catalogue', async ({ 
   await page.locator('#select-tool').click();
   await expect(inspector).toBeHidden();
   await expect(page.locator('#flue-draft circle')).toBeVisible();
-  const menu = page.locator('#toggle-sidebar');
-  if ((await menu.getAttribute('aria-expanded')) !== 'true') await menu.click();
-  await page.getByRole('tab', { name: /Meubles/ }).click();
-  await page.getByRole('button', { name: 'Ajouter un meuble', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: 'Ajouter un meuble', exact: true });
-  await dialog.getByRole('radio', { name: 'Poêle à bois' }).check();
-  await dialog.getByRole('button', { name: 'Ajouter dans la maison' }).click();
-  await expect(dialog).not.toBeVisible();
+  await addFurniture(page, 'Poêle à bois');
   const event = page.waitForEvent('download');
   await clickHeaderMenuAction(page, '#export-project');
   const exported = JSON.parse(await readFile((await (await event).path())!, 'utf8'));

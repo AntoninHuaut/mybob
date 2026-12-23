@@ -295,10 +295,12 @@
     font-size: 12px;
     font-weight: 600;
   }
-  /* The settings of a piece take the place of the list. */
+  /* The catalogue takes the place of the list, the settings of a piece that of both. */
+  [data-catalogue] > :not(.furniture-catalogue, .furniture-inspector),
   [data-inspecting] > :not(.furniture-inspector) {
     display: none;
   }
+  .furniture-catalogue,
   .furniture-inspector {
     padding: 0 14px 16px;
     scroll-margin-top: 53px;
@@ -636,72 +638,46 @@
     flex-shrink: 0;
     margin-top: 3px;
   }
-  .furniture-dialog {
-    scroll-padding-bottom: 96px;
-    width: 600px;
-    background: var(--surface);
-    color: var(--ink);
-  }
-  .furniture-dialog-heading {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    margin-bottom: 16px;
-  }
-  .furniture-dialog-heading h2 {
-    margin: 0;
-    font-size: 20px;
-  }
-
-  .furniture-dialog h2 {
-    margin-bottom: 0;
-  }
-  .furniture-dialog .furniture-field {
-    font-size: 13px;
-  }
-  .furniture-dialog .furniture-field:has(> input[type='number']) > span:not([data-depth-label]) {
-    bottom: 19px;
-  }
-  .furniture-dialog .furniture-field input:not([type='color']),
-  .furniture-dialog .furniture-field select {
+  .furniture-catalogue > [type='search'] {
+    width: 100%;
     min-height: var(--control-height);
+    padding: 7px 10px;
     font-size: 13.5px;
   }
-  .furniture-dialog .furniture-form-note {
-    margin: 11px 0 14px;
+  .furniture-catalogue-families {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-top: 8px;
+  }
+  .furniture-catalogue-families > button {
+    padding: 4px 10px;
+    border-radius: var(--radius-pill);
+    background: var(--surface-soft);
     color: var(--muted-foreground);
-    font-size: 12px;
-    line-height: 1.7;
+    font-size: 12.5px;
+    line-height: 1.5;
   }
-  .furniture-catalogue {
-    min-width: 0;
-    margin: 0 0 12px;
-    padding: 0;
-    border: 0;
+  .furniture-catalogue-families > button:hover {
+    background: var(--surface-hover);
+    color: var(--ink);
   }
-  .furniture-catalogue legend {
-    margin-bottom: 6px;
-    padding: 0;
-    font-size: 13px;
-  }
-  .furniture-catalogue-list {
-    max-height: min(330px, 42vh);
-    overflow-y: auto;
-    padding: 0 10px 10px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-sm);
-    background: var(--surface-subtle);
+  .furniture-catalogue-families > button[aria-pressed='true'] {
+    background: var(--green);
+    color: var(--primary-foreground);
   }
   .furniture-catalogue h3 {
-    margin: 10px 0 6px;
+    margin: 14px 0 6px;
     color: var(--muted-foreground);
-    font-size: 12px;
+    font-size: 12.5px;
     font-weight: 600;
+  }
+  [data-catalogue-empty]:empty {
+    display: none;
   }
   .furniture-catalogue-cards {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(98px, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 6px;
   }
   .furniture-card {
@@ -722,27 +698,23 @@
   .furniture-card:hover {
     border-color: var(--field-border-hover);
   }
-  .furniture-card:has(:checked) {
+  .furniture-card[aria-pressed='true'] {
     border-color: var(--green);
     box-shadow: inset 0 0 0 1px var(--green);
     font-weight: 600;
   }
-  .furniture-card:has(:focus-visible) {
+  .furniture-card:focus-visible,
+  .furniture-catalogue-families > button:focus-visible {
     outline: 2px solid var(--ring);
     outline-offset: 1px;
   }
-  .furniture-card > input {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    margin: 0;
-    opacity: 0;
-    cursor: pointer;
+  .furniture-card[hidden] {
+    display: none;
   }
   .furniture-card > canvas {
-    width: 88px;
-    height: 64px;
+    width: 100%;
+    max-width: 88px;
+    aspect-ratio: 11 / 8;
   }
   .furniture-tone-field {
     display: flex;
@@ -783,6 +755,7 @@
     line-height: 1.7;
   }
   @media (max-width: 760px) {
+    .furniture-catalogue,
     .furniture-inspector {
       scroll-margin-top: 0;
     }

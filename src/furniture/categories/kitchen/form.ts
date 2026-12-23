@@ -12,7 +12,6 @@ import {
   matchDrawers,
   readExtras,
   removeRunExtras,
-  resetExtras,
   syncExtras,
   toggleFields,
 } from './extrasForm';
@@ -54,7 +53,6 @@ function kitchenPages(item: FurnitureItem): FormPage[] {
     {
       title: 'Façades et joues',
       marker,
-      advanced: true,
       body: advancedFields(k),
     },
   ];
@@ -144,26 +142,15 @@ const drawSlots = (form: HTMLFormElement) =>
 /** Worktop, wall units and equipment; the run chain itself comes from the runs form. */
 export const kitchenForm: CategoryForm = {
   pages: kitchenPages,
-  sync(form, kind) {
+  sync(form) {
     const pages = form.querySelectorAll<HTMLFieldSetElement>('[data-kitchen-fields]');
     if (!pages.length) return;
-    const active = kind !== undefined;
-    for (const fields of pages) {
-      fields.hidden = !active;
-      fields.disabled = !active || form.dataset.geometryLocked === 'true';
-    }
-    if (!active) return;
+    for (const fields of pages) fields.disabled = form.dataset.geometryLocked === 'true';
     syncExtras(form);
     syncKitchenWallUnits(form);
     drawSlots(form);
   },
   initialize: (form, item) => initializeKitchenSlots(form, kitchenOf(item)?.slots ?? []),
-  reset(form) {
-    const wallBox = control(form, 'kitchenWallUnits');
-    if (wallBox) wallBox.checked = false;
-    form.querySelector<HTMLElement>('[data-kitchen-slots]')?.replaceChildren();
-    resetExtras(form);
-  },
   change(form, input) {
     kitchenSlotChange(input);
     matchDrawers(form, input.name);

@@ -387,7 +387,7 @@ export const FURNITURE_PRESETS = Object.fromEntries(
   }),
 ) as Record<FurnitureKind, Omit<FurniturePreset, 'label' | 'minDimension' | 'actions'>>;
 
-/** Menu order. Every kind must appear exactly once; the panel renders these groups. */
+/** Catalogue order. Every kind must appear exactly once. */
 export const FURNITURE_CATEGORIES: { title: string; kinds: FurnitureKind[] }[] = [
   {
     title: 'Salon',
@@ -403,24 +403,27 @@ export const FURNITURE_CATEGORIES: { title: string; kinds: FurnitureKind[] }[] =
       'turntable',
     ],
   },
-  { title: 'Salle à manger', kinds: ['table', 'chair'] },
-  { title: 'Chambre', kinds: ['bed', 'wardrobe', 'cabinet'] },
-  { title: 'Cuisine', kinds: ['kitchen', 'hood', 'stool'] },
-  { title: 'Dressing', kinds: ['dressing'] },
-  { title: 'Bureau', kinds: ['desk', 'office-chair'] },
-  { title: 'Salle de bain', kinds: ['toilet', 'shower', 'bathtub', 'vanity'] },
-  { title: 'Chauffage', kinds: ['wood-stove', 'pellet-stove', 'fireplace'] },
+  { title: 'Repas et cuisine', kinds: ['table', 'chair', 'stool', 'kitchen', 'hood'] },
   {
-    title: 'Équipements',
+    title: 'Chambre et bureau',
+    kinds: ['bed', 'wardrobe', 'cabinet', 'dressing', 'desk', 'office-chair'],
+  },
+  { title: 'Salle de bain', kinds: ['shower', 'bathtub', 'vanity', 'toilet'] },
+  {
+    title: 'Électricité et lumières',
+    kinds: ['wall-plate', 'wall-light', 'electrical-panel'],
+  },
+  {
+    title: 'Chauffage et équipements',
     kinds: [
-      'washing-machine',
-      'dryer',
+      'wood-stove',
+      'pellet-stove',
+      'fireplace',
       'heat-pump',
       'heat-pump-outdoor',
       'water-softener',
-      'electrical-panel',
-      'wall-plate',
-      'wall-light',
+      'washing-machine',
+      'dryer',
     ],
   },
   { title: 'Autre', kinds: ['custom'] },

@@ -84,21 +84,11 @@ export const wallPlateForm: CategoryForm = {
     const linked = (item.kind === 'wall-plate' && item.params.targets) || [];
     return `<fieldset class="furniture-shape-fields" data-plate-fields data-plate-targets="${esc(JSON.stringify(targets))}"${item.locked ? ' disabled' : ''}><legend>Postes</legend><div class="furniture-field-grid two">${NAMES.map((name, index) => select(name, index, posts[index])).join('')}</div><p class="furniture-form-note">De gauche à droite, vus de face. La largeur suit le nombre de postes.</p>${NAMES.map((_, index) => `<div data-plate-links="${esc(JSON.stringify(linked[index] ?? []))}"></div>`).join('')}</fieldset>`;
   },
-  sync(form, kind) {
+  sync(form) {
     const fields = form.querySelector<HTMLFieldSetElement>('[data-plate-fields]');
     if (!fields) return;
-    fields.hidden = kind === undefined;
-    fields.disabled = kind === undefined || form.dataset.geometryLocked === 'true';
+    fields.disabled = form.dataset.geometryLocked === 'true';
     syncLinks(form, fields);
-  },
-  reset(form, preset) {
-    const posts = postsOf(preset);
-    form.querySelectorAll<HTMLElement>('[data-plate-links]').forEach((links) => {
-      delete links.dataset.post;
-    });
-    NAMES.forEach((name, index) => {
-      control<HTMLSelectElement>(form, name)!.value = posts[index] ?? '';
-    });
   },
   input(form, name) {
     if (!NAMES.includes(name)) return;

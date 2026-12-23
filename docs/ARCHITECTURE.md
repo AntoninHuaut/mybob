@@ -115,10 +115,10 @@ One line per area: **area** — files — role.
 - **Share link — URL** — `src/model/shareLink.ts` — Hash encoding/decoding, canonical state comparison
 - **Project storage** — `src/projectStorage.ts` — Reading imported projects, quarantine, 50-project limit
 - **Furniture — model** — `src/furniture/model.ts` — Types (items, sections), identifiers, storage key, unified `{ items, sections }` history
-- **Furniture materials** — `src/furniture/surfaceField.ts`, `formPreview.ts` — « Matière » select of the settings and the add form; values in `model.ts`
+- **Furniture materials** — `src/furniture/surfaceField.ts`, `formPreview.ts` — « Matière » select of the settings; values in `model.ts`
 - **Furniture — rendering** — `src/furniture/layer.ts`, `planSymbols.ts` — Meshes, selection, dragging, layers, plan clipping, 2D architectural Plan silhouettes
-- **Furniture catalogue** — `src/furniture/thumbnail.ts`, `pieceParts.ts`, `panel.ts`, `app/furniturePlacing.ts` — The add dialog's pictures: `furniturePicture` builds a new piece in a virtual scene (`buildPieceParts`, the same parts as `FurnitureLayer`) and rasterizes it on the processor, a picture per frame, kept for the visit. « Poser d’un clic »: the `placing` Plan tool, whose ghost is what `findFurniturePlacement` returns
-- **Furniture — categories** — `src/furniture/categories/` — One folder per family (`tables`, `seating`, `sofa`, `storage`, `runs` for dressing chains, `kitchen`, `shower`, `tv`, `bathroom`, `stoves`, `equipment`, `wall-plate`, `wall-light`, `cube-shelf`, `turntable`, `hood`, `custom`), each split into pure `model.ts` (presets, validation, creation defaults, footprint, solid volumes, actions), DOM `form.ts` (dialog fields, reading, exact values) and Babylon `geometry.ts`; the shower adds `column.ts`, the column layout its model and geometry share; the kitchen adds `extrasForm.ts` (splashback, island, « Avancé »); `runs` adds `baysForm.ts` (a dressing's frames) and `fields.ts`, the row helpers it shares with the kitchen. `models.ts`, `forms.ts` and `geometry.ts` are the `Record<FurnitureKind, …>` registries; see [ADR 0004](adr/0004-furniture-categories-as-layered-folders.md)
+- **Furniture catalogue** — `src/furniture/catalogue.ts`, `thumbnail.ts`, `pieceParts.ts`, `app/furniturePlacing.ts` — `FurnitureCatalogue` takes the place of the list. Its pictures: `furniturePicture` builds a new piece in a virtual scene (`buildPieceParts`, the same parts as `FurnitureLayer`) and rasterizes it on the processor, a picture per frame, kept for the visit. Placing: the `placing` Plan tool, which `viewer.pointerIn3d` also lets answer in Vue 3D; it shows what `findFurniturePlacement` returns, as a see-through piece in Vue 3D (`FurnitureLayer.setWaiting`) and an outline in Plan
+- **Furniture — categories** — `src/furniture/categories/` — One folder per family (`tables`, `seating`, `sofa`, `storage`, `runs` for dressing chains, `kitchen`, `shower`, `tv`, `bathroom`, `stoves`, `equipment`, `wall-plate`, `wall-light`, `cube-shelf`, `turntable`, `hood`, `custom`), each split into pure `model.ts` (presets, validation, creation defaults, footprint, solid volumes, actions), DOM `form.ts` (settings, reading, exact values) and Babylon `geometry.ts`; the shower adds `column.ts`, the column layout its model and geometry share; the kitchen adds `extrasForm.ts` (splashback, island, « Avancé »); `runs` adds `baysForm.ts` (a dressing's frames) and `fields.ts`, the row helpers it shares with the kitchen. `models.ts`, `forms.ts` and `geometry.ts` are the `Record<FurnitureKind, …>` registries; see [ADR 0004](adr/0004-furniture-categories-as-layered-folders.md)
 - **Furniture — shapes** — `src/furniture/categories/shapes.ts` — Pure vertex data of the curved solids every category draws with: lofts, tubes, turned parts, cushions
 - **Furniture — drawn details** — `src/furniture/categories/drawing.ts` — Flat faces whose thin details (fan guard, fins, breakers) are a texture instead of geometry: `drawingMap` paints it, `drawingData` carries it. `FurnitureLayer` shares one per identical drawing and frees it with its last owner; the catalogue pictures sample it on the processor
 - **Furniture contact** — `src/furniture/contactShadow.ts` — Procedural rounded-rect alpha tile, deeper without ambient occlusion, skipped above 5 cm elevation
@@ -126,7 +126,7 @@ One line per area: **area** — files — role.
 - **Furniture — placement** — `src/furniture/placement.ts` — Building constraints, free-spot search
 - **Furniture — groups** — `src/furniture/groups.ts` — Linking, transforms, constrained dragging
 - **Furniture — editing** — `src/furniture/editorDraft.ts` — One candidate layout (items and sections), validated before a change reaches the session
-- **Furniture — panel** — `src/furniture/panel.ts` — List (flat or collapsible sections), add dialog
+- **Furniture — panel** — `src/furniture/panel.ts` — List (flat or collapsible sections); owns the catalogue and the settings that cover it
 - **Furniture — settings** — `src/furniture/inspector.ts`, `formFields.ts`, `ui/morph.ts` — `FurnitureInspector`: the selected piece's pages in place of the list. Each change is staged in a fresh draft, then `onApplyDraft`; the form is rebuilt off screen and `morph` brings the live one to it, so controls and focus survive. A family's long fields go through `CategoryForm.pages`
 - **Furniture — layouts** — `src/furniture/layouts.ts` — The furnishing of one sub-project; `LayoutSession` loads and writes items and sections per sub-project and level, and reads older variant books (active variant only)
 - **Furniture — v1 upgrade** — `src/furniture/upgradeV1.ts` — Flat v1 category fields to `params` on read; delete with its calls in `layouts.ts` and `validateFurnitureList` when no v1 data is left
@@ -831,9 +831,9 @@ section, cutaways), a title and help in `ui/modeChrome.ts`, a `[data-view]` butt
 `ui/appTemplate.ts`, then check `syncDisplayControls` and the `mode === 'walk'` guards
 scattered through `src/app/`.
 
-**Add a furniture type** — the kind in `FurnitureKind` (`furniture/model.ts`) and the menu
-group in `FURNITURE_CATEGORIES`, then a family folder under `furniture/categories/`: its preset
-and rules in `model.ts`, its geometry in `geometry.ts`, its dialog fields in `form.ts` when it has
+**Add a furniture type** — the kind in `FurnitureKind` (`furniture/model.ts`) and its
+family in `FURNITURE_CATEGORIES`, then a family folder under `furniture/categories/`: its preset
+and rules in `model.ts`, its geometry in `geometry.ts`, its settings in `form.ts` when it has
 any (every setting in the JSON needs its field, see `AGENTS.md`). Register it in `categories/models.ts`, `geometry.ts` and `forms.ts`; the compiler flags any
 registry left out.
 

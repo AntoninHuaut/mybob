@@ -116,22 +116,6 @@ test('a failing storage medium keeps the change and returns a warning', () => {
   assert.equal(session.items.length, 1);
 });
 
-test('creating a Section and assigning a piece to it is one undo step', () => {
-  const { session } = setup();
-  const sofa = createFurniture({
-    id: 'sofa',
-    kind: 'ottoman',
-    position: [3, 3],
-    sectionId: 'salon',
-  });
-  assert.ok(session.add(sofa, { newSection: { id: 'salon', name: 'Salon' } }).ok);
-  assert.equal(session.sections.length, 1);
-  assert.equal(session.items[0].sectionId, 'salon');
-  assert.ok(session.undo().ok);
-  assert.deepEqual(session.items, []);
-  assert.deepEqual(session.sections, []);
-});
-
 test('linking two pieces is one step that undo takes back', () => {
   const { session } = setup();
   session.commit([table('a', [3, 3]), table('b', [6, 3])]);

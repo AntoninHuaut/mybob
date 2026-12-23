@@ -1,4 +1,4 @@
-/** Frame of one row of the dialog: an appliance, a front module, a dressing's frame. */
+/** Frame of one row of the settings: an appliance, a front module, a dressing's frame. */
 export const CARD =
   'kitchen-slot-card mt-2.5 rounded-[var(--radius-sm)] border border-[var(--line)] bg-[var(--surface-subtle)] p-2.5';
 
