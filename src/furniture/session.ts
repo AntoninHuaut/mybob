@@ -182,41 +182,20 @@ export class FurnitureSession {
     }
   }
 
-  /**
-   * Adds a piece at the nearest free spot of its room, optionally with a new Section and a
-   * link to another piece; all of it is one history step.
-   */
-  add(
-    item: FurnitureItem,
-    options: { fallbackRoom?: Room; linkedTo?: string; newSection?: FurnitureSection } = {},
-  ): Result {
+  /** Adds a piece at the nearest free spot of its room, or of `fallbackRoom` outside any. */
+  add(item: FurnitureItem, fallbackRoom?: Room): Result {
     const level = this.level();
     const room =
       level.rooms.find((candidate) => pointInPolygon(item.position, candidate.polygon)) ??
-      options.fallbackRoom;
+      fallbackRoom;
     const placed = findFurniturePlacement(item, level, this.history.items, room);
     if (!placed)
       return refuse(
         'invalid',
         'Aucune place disponible pour ces dimensions dans cette pièce. Choisissez une autre pièce ou ajustez les dimensions.',
       );
-    const { linkedTo, newSection } = options;
-    if (
-      linkedTo &&
-      Math.hypot(placed.position[0] - item.position[0], placed.position[1] - item.position[1]) >
-        0.001
-    )
-      return refuse(
-        'invalid',
-        'Pas de place sur ce meuble : retirez ou déplacez l’objet déjà présent.',
-      );
-    const items = [...this.history.items, placed];
-    const sections = newSection ? [...this.history.sections, newSection] : this.history.sections;
     try {
-      const result = this.commit(
-        linkedTo ? linkFurniture(items, placed.id, linkedTo) : items,
-        sections,
-      );
+      const result = this.commit([...this.history.items, placed]);
       return result.ok ? { ...result, ids: [placed.id] } : result;
     } catch (error) {
       return refuse('invalid', userMessage(error, 'Ajout impossible.'));

@@ -1,5 +1,6 @@
 import { userMessage } from '../errorMessage';
 import { pointInPolygon } from '../model/geometry';
+import type { Room } from '../model/types';
 import { escapeHtml as esc } from '../ui/format';
 import { furnitureContextButtonClass } from '../ui/appTemplate';
 import { FurnitureLayer, type FurnitureOverlays } from '../furniture/layer';
@@ -227,8 +228,8 @@ function rotateSelectedFurniture(degrees: number) {
 const herePosition = () =>
   app.selectedRoom?.viewpoint ?? app.selectedRoom?.label ?? app.viewer.level.spawn.position;
 
-function addPiece(item: FurnitureItem, options: Parameters<FurnitureSession['add']>[1] = {}) {
-  const result = session.add(item, options);
+function addPiece(item: FurnitureItem, fallbackRoom?: Room) {
+  const result = session.add(item, fallbackRoom);
   if (!report(result) || !result.ok) return false;
   selectFurniture(result.ids![0]);
   toast(`« ${item.name} » posé. Glissez-le pour ajuster, Ctrl Z l’enlève.`);
@@ -651,8 +652,7 @@ export function wireFurnitureToolbar() {
         !magnetSuspended,
       ).item,
     add: addPiece,
-    addHere: (item) =>
-      addPiece({ ...item, position: [...herePosition()] }, { fallbackRoom: app.selectedRoom }),
+    addHere: (item) => addPiece({ ...item, position: [...herePosition()] }, app.selectedRoom),
     hereName: () =>
       (
         app.selectedRoom ??
@@ -800,7 +800,8 @@ function handleFurnitureKey(event: KeyboardEvent) {
     stepFurniture(direction);
     return;
   }
-  if (viewer.mode === 'walk' || viewer.exteriorView || drawingToolArmed()) return;
+  if (viewer.mode === 'walk' || viewer.exteriorView || drawingToolArmed() || placingFurniture())
+    return;
   const item = currentFurniture().find((candidate) => candidate.id === selectedFurnitureId);
   if (!item) return;
   if (

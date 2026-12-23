@@ -385,9 +385,10 @@ test('quick actions and Ctrl Z work without popup and without an active selectio
     .dispatchEvent('keydown', { key: 'z', code: 'KeyW', ctrlKey: true, bubbles: true });
   await expect(page.locator('[data-furniture-edit-id]')).toHaveCount(base + 1);
   await expect(toolbar).not.toBeVisible();
-  await page.keyboard.press('ControlOrMeta+z');
+  // The sofa was placed, then named: two steps.
+  for (let i = 0; i < 2; i++) await page.keyboard.press('ControlOrMeta+z');
   await expect(page.locator('[data-furniture-edit-id]')).toHaveCount(base);
-  await page.keyboard.press('ControlOrMeta+Shift+z');
+  for (let i = 0; i < 2; i++) await page.keyboard.press('ControlOrMeta+Shift+z');
   await expect(page.locator('[data-furniture-edit-id]')).toHaveCount(base + 1);
   await openFurnishings(page);
   await selectSofa().click();

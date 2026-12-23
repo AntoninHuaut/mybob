@@ -287,6 +287,7 @@ test('a new piece goes where the house is clicked, in Vue 3D or Plan, turned by 
   startPlacing(createFurniture({ kind: 'chair' }));
   house.$('#tool-measure').click();
   assert.ok(!placingFurniture(), 'another tool takes the plan');
+  assert.ok(!house.app.viewer.planPointer?.('tap', [1, 1], { button: 0 } as PointerEvent));
   house.$('#tool-measure').click();
   assert.equal(pieces().length, 1);
   assert.ok(!house.app.viewer.pointerIn3d);
@@ -297,6 +298,9 @@ test('a new piece goes where the house is clicked, in Vue 3D or Plan, turned by 
   assert.ok(placingFurniture());
   house.$('#placing-here').click();
   assert.equal(pieces().length, 2, 'placed without a pointer');
+  startPlacing(createFurniture({ kind: 'chair' }));
+  house.press('Delete');
+  assert.equal(pieces().length, 2, 'the piece placed before is left alone');
   house.app.viewer.setMode('walk');
   startPlacing(createFurniture({ kind: 'chair' }));
   assert.equal(house.app.viewer.mode, 'plan');

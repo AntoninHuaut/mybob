@@ -74,10 +74,7 @@ export class FurnitureCatalogue {
   open(section?: FurnitureSection) {
     if (!this.shown) this.opener = captureFocus(this.list);
     this.shown = true;
-    this.section = section;
-    this.root.querySelector('h2')!.textContent = section
-      ? `Ajouter dans « ${section.name} »`
-      : 'Ajouter un meuble';
+    this.setSection(section);
     this.search.value = '';
     this.family = '';
     this.filter();
@@ -86,13 +83,29 @@ export class FurnitureCatalogue {
     this.root.parentElement?.setAttribute('data-catalogue', '');
     this.adapter.onInspect?.(true);
     this.root.scrollIntoView?.({ block: 'start' });
+    this.focus();
+    this.draw(this.cards);
+  }
+
+  focus() {
     // On a phone, the keyboard would hide the pictures.
     const touch = globalThis.matchMedia?.('(pointer: coarse)').matches;
     const first = touch
       ? this.root.querySelector<HTMLElement>('[data-catalogue-close]')!
       : this.search;
     first.focus({ preventScroll: true });
-    this.draw(this.cards);
+  }
+
+  /** Another level, or an undo, may have taken the section away. */
+  keepSection(sections: FurnitureSection[]) {
+    if (this.section) this.setSection(sections.find(({ id }) => id === this.section!.id));
+  }
+
+  private setSection(section?: FurnitureSection) {
+    this.section = section;
+    this.root.querySelector('h2')!.textContent = section
+      ? `Ajouter dans « ${section.name} »`
+      : 'Ajouter un meuble';
   }
 
   close() {

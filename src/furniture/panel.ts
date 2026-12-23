@@ -126,7 +126,10 @@ export class FurniturePanel {
     container.addEventListener('change', this.change);
     container.addEventListener('submit', this.panelSubmit);
     container.addEventListener('toggle', this.sectionToggled, true);
-    const onInspect = () => adapter.onInspect?.(this.inspector.isOpen || this.catalogue.isOpen);
+    const onInspect = (open: boolean) => {
+      adapter.onInspect?.(this.inspector.isOpen || this.catalogue.isOpen);
+      if (!open && this.catalogue.isOpen) this.catalogue.focus();
+    };
     this.inspector = new FurnitureInspector(container, { ...adapter, onInspect });
     this.catalogue = new FurnitureCatalogue(container, { ...adapter, onInspect });
     this.render();
@@ -218,6 +221,7 @@ export class FurniturePanel {
     // A disabled Annuler/Rétablir cannot keep focus: Ajouter is the nearest stable control.
     if (focused) restoreFocus(this.container, focused, '[data-furniture-action="add"]');
     this.inspector.sync();
+    this.catalogue.keepSection(sections);
   }
 
   get overlayOptions() {

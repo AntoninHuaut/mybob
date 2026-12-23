@@ -1665,6 +1665,14 @@ test('panel renders flat list when no sections exist and supports inline + Secti
       .dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
     card(window, 'chair').click();
     assert.equal(placing.at(-1)!.sectionId, 's2');
+    setSections(getSections().filter((section) => section.id !== 's2'));
+    panel.render();
+    card(window, 'table').click();
+    assert.equal(placing.at(-1)!.sectionId, undefined, 'the section is gone');
+    setSections([
+      { id: 's2', name: 'Salle à manger' },
+      { id: 's1', name: 'Salon' },
+    ]);
     press(window, window.document.body, '[data-catalogue-close]');
 
     // Rename s1 via inline pencil form.

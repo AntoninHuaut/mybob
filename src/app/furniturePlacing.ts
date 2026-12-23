@@ -31,7 +31,7 @@ export interface PlacingHost {
 }
 
 let host: PlacingHost;
-let waiting: { item: FurnitureItem; projectId: string } | undefined;
+let waiting: { item: FurnitureItem; shownIn: string } | undefined;
 let at: Point2 | undefined;
 /** Where a click would leave the piece; none when it does not fit in the room under the pointer. */
 let landing: FurnitureItem | undefined;
@@ -61,7 +61,7 @@ export function startPlacing(item: FurnitureItem) {
   if (app.viewer.measureMode) app.viewer.setMeasureMode(false);
   if (app.viewer.goToMode) app.viewer.setGoToMode(false);
   setPassageTool(false);
-  waiting = { item, projectId: app.current.id };
+  waiting = { item, shownIn: shownLevel() };
   at = landing = undefined;
   viewSeen = planSeen = false;
   if (!floorShown()) setMode('plan');
@@ -123,14 +123,22 @@ export function placingPointer(type: PlanPointerKind, point: Point2, event: Poin
   return true;
 }
 
-/** The visitor turned to something else since: a visit, another house or tool. */
+const shownLevel = () => `${app.current.id}/${app.viewer.level.id}`;
+
+/** The visitor turned to something else since: a visit, another level or tool. */
 const abandoned = () =>
-  waiting?.projectId !== app.current.id ||
+  waiting?.shownIn !== shownLevel() ||
   (viewSeen && !floorShown()) ||
   app.viewer.measureMode ||
   app.viewer.goToMode ||
   passageToolActive() ||
   (planSeen && drawingToolArmed());
+
+/** Before the pointer is handed out: a tool chosen since takes it. */
+export function dropAbandonedPiece() {
+  viewSeen ||= floorShown();
+  if (waiting && abandoned()) forget();
+}
 
 export function syncPlacing() {
   if (waiting && !planSeen && app.viewer.mode === 'plan') {
@@ -139,8 +147,7 @@ export function syncPlacing() {
     if (siteEditOpen()) setSiteTool('select');
     else setPlanTool('select');
   }
-  viewSeen ||= floorShown();
-  if (waiting && abandoned()) forget();
+  dropAbandonedPiece();
   setHidden(el('#placing-bar'), !waiting);
   if (waiting) {
     const refused = !!at && !landing;

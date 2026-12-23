@@ -195,7 +195,8 @@ export function syncDisplayControls() {
       viewer.exteriorView ||
       !display.labels ||
       measuring ||
-      viewer.goToMode,
+      viewer.goToMode ||
+      placingFurniture(),
   );
   const overviewInterior = viewer.mode === 'overview' && !viewer.exteriorView;
   const walkOrExterior = viewer.mode === 'walk' || viewer.exteriorView;

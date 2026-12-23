@@ -23,7 +23,7 @@ import {
 } from './planSelection';
 import { roofHintState, hasRoof, roofPlace, roofToolActive, setRoofTool } from './roofEditing';
 import { closeSiteEdit, siteEditOpen, siteHintState, siteTool } from './siteEditing';
-import { placingFurniture } from './furniturePlacing';
+import { dropAbandonedPiece, placingFurniture } from './furniturePlacing';
 import { planTools } from './planTools';
 import { setTracingTool, tracingStep, tracingToolActive } from './planTracing';
 import { app } from './state';
@@ -318,6 +318,7 @@ export function syncPlanEditBar() {
     });
   }
   activeButton('#wall-grid', wallGridOn());
+  dropAbandonedPiece();
   app.viewer.planPointer = project || placingFurniture() ? planTools.pointer() : undefined;
   app.viewer.pointerIn3d = placingFurniture();
   if (!project || (!open && !siteEditOpen())) setPlanCursor('');
