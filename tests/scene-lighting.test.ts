@@ -7,7 +7,6 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
 import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight';
-import { PointLight } from '@babylonjs/core/Lights/pointLight';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import type { Level } from '../src/model/types';
 import { buildHouse, FIXTURE_LIGHT_INTENSITY } from '../src/scene/buildHouse';
@@ -146,21 +145,19 @@ test('suppressed shadows come back exactly as they were, even when already off',
 
 test('ceiling fixtures are dark in the plan, off when switched off, brighter in the visit', () => {
   const { scene, done } = fixture();
-  const point = new PointLight('fixture', new Vector3(2, 2.5, 2), scene);
-  applyFixtureLights(scene, [point], 'plan', true);
-  assert.equal(point.isEnabled(), true, 'the same lights in every view keep material defines');
-  assert.equal(point.intensity, 0, 'plan keeps point-light hotspots dark');
-  applyFixtureLights(scene, [point], 'overview', true);
-  assert.equal(point.isEnabled(), true);
-  assert.equal(point.intensity, FIXTURE_LIGHT_INTENSITY);
-  applyFixtureLights(scene, [point], 'walk', true);
-  assert.equal(point.intensity, INTERIOR_FIXTURE_INTENSITY);
-  applyFixtureLights(scene, [point], 'walk', true, 30);
-  assert.equal(point.intensity, INTERIOR_FIXTURE_INTENSITY, 'daylight leaves the fixtures alone');
-  applyFixtureLights(scene, [point], 'walk', true, -12);
-  assert.equal(point.intensity, NIGHT_FIXTURE_INTENSITY, 'at night they light the room');
-  applyFixtureLights(scene, [point], 'walk', false);
-  assert.equal(point.isEnabled(), false);
+  const lamp = { id: 'lamp', position: new Vector3(2, 2.5, 2), intensity: 1, setGlow() {} };
+  applyFixtureLights(scene, [lamp], 'plan', () => true);
+  assert.equal(lamp.intensity, 0, 'plan keeps point-light hotspots dark');
+  applyFixtureLights(scene, [lamp], 'overview', () => true);
+  assert.equal(lamp.intensity, FIXTURE_LIGHT_INTENSITY);
+  applyFixtureLights(scene, [lamp], 'walk', () => true);
+  assert.equal(lamp.intensity, INTERIOR_FIXTURE_INTENSITY);
+  applyFixtureLights(scene, [lamp], 'walk', () => true, 30);
+  assert.equal(lamp.intensity, INTERIOR_FIXTURE_INTENSITY, 'daylight leaves the fixtures alone');
+  applyFixtureLights(scene, [lamp], 'walk', () => true, -12);
+  assert.equal(lamp.intensity, NIGHT_FIXTURE_INTENSITY, 'at night they light the room');
+  applyFixtureLights(scene, [lamp], 'walk', () => false);
+  assert.equal(lamp.intensity, 0);
   done();
 });
 
@@ -211,9 +208,9 @@ test('ceiling point lights sit well below the ceiling plane to prevent hotspots'
       lights: [{ id: 'ceiling-1', position: [2, 2] }],
     };
     const house = buildHouse(roomLevel, scene, materials);
-    assert.equal(house.pointLights.length, 1);
+    assert.equal(house.roomLights.length, 1);
     const clearance =
-      roomLevel.elevation + roomLevel.ceilingHeight - house.pointLights[0].position.y;
+      roomLevel.elevation + roomLevel.ceilingHeight - house.roomLights[0].position.y;
     assert.ok(clearance >= 0.35, `expected >= 0.35 m ceiling clearance, got ${clearance}`);
   } finally {
     scene.dispose();

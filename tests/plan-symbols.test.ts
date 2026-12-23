@@ -37,6 +37,7 @@ const ALL_KINDS: FurnitureKind[] = [
   'water-softener',
   'electrical-panel',
   'wall-plate',
+  'wall-light',
 ];
 
 test('every furniture kind generates a non-empty architectural 2D plan symbol and fill rects', () => {

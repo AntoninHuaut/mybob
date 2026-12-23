@@ -10,6 +10,7 @@ import { onFlight } from '../model/visitor';
 import { poseDoor, type DoorInstance } from './buildHouse';
 import { poseGate, type GateInstance } from './buildExterior';
 import { poseShutter, type ShutterInstance } from './rollerShutters';
+import { aimedPost } from './plateAim';
 import { isVisitArea } from './navigation';
 import { prepareWalkStep, walkDisplacement } from './walkCamera';
 
@@ -171,6 +172,7 @@ export class WalkAim {
       nearStair: within('stair')
         ? (hit!.pickedMesh!.metadata.direction as StairDirection)
         : undefined,
+      post: hit && hit.distance <= WALK_REACH ? aimedPost(hit) : undefined,
       furnitureId: editableFurnitureId(hit),
     };
   }

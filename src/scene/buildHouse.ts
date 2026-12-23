@@ -1,4 +1,5 @@
-import { FixtureLights } from './fixtureLights';
+import { outdoorCeilingAt } from './overhang';
+import { RoomLights, type RoomLight } from './roomLights';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
@@ -8,7 +9,6 @@ import { CreateLathe } from '@babylonjs/core/Meshes/Builders/latheBuilder';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
-import { PointLight } from '@babylonjs/core/Lights/pointLight';
 import type { Material } from '@babylonjs/core/Materials/material';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import type { Scene } from '@babylonjs/core/scene';
@@ -72,7 +72,6 @@ export const THRESHOLD_SINK = 0.006;
 /** Fixture light defaults; the visit mode boosts them without touching the geometry. */
 const FLUE_PIPE_COLOR = '#2b2d2f';
 export const FIXTURE_LIGHT_INTENSITY = 0.32;
-export const FIXTURE_LIGHT_RANGE = 5.5;
 
 /** Panel count of a garage curtain; the roll animation uses one leaf per panel. */
 export const GARAGE_PANELS = 4;
@@ -113,7 +112,7 @@ export interface HouseScene {
   ceiling: Mesh;
   fixtures: Mesh[];
   doors: DoorInstance[];
-  pointLights: PointLight[];
+  roomLights: RoomLight[];
   highlights: Map<string, Mesh>;
   /**
    * The flight of the level below, seen and taken from this level's floor void. Only the
@@ -1302,7 +1301,7 @@ export function buildHouse(
     }
   }
 
-  const pointLights: PointLight[] = [];
+  const roomLights: RoomLight[] = [];
   const fixtures: Mesh[] = [];
   for (const light of fixtureLights ? level.lights : []) {
     const fixture = CreateCylinder(
@@ -1311,28 +1310,29 @@ export function buildHouse(
       scene,
     );
     fixture.parent = root;
+    const outdoor =
+      project && !pointInPolygon(light.position, level.outline)
+        ? outdoorCeilingAt(project, level, light.position)
+        : undefined;
     // Under a slope the fixture hangs from the slope, not from the flat ceiling.
-    const lightCeiling = ceilingHeightAt(level, light.position);
+    const lightCeiling =
+      outdoor === undefined ? ceilingHeightAt(level, light.position) : outdoor - level.elevation;
     fixture.position.set(light.position[0], lightCeiling - 0.025, light.position[1]);
     fixture.material = materials.glow;
     fixture.isPickable = false;
     fixtures.push(fixture);
     fixture.setEnabled(false);
-    // Place the point light well below the ceiling plane to avoid an inverse-square ceiling hotspot.
-    const point = new PointLight(
-      light.id,
-      new Vector3(
+    // Place the lamp well below the ceiling plane to avoid an inverse-square ceiling hotspot.
+    roomLights.push({
+      id: light.id,
+      position: new Vector3(
         light.position[0],
         level.elevation + Math.max(lightCeiling - 0.45, lightCeiling * 0.72),
         light.position[1],
       ),
-      scene,
-    );
-    point.diffuse = Color3.FromHexString('#ffefd6');
-    point.intensity = FIXTURE_LIGHT_INTENSITY;
-    point.range = FIXTURE_LIGHT_RANGE;
-    point.setEnabled(false);
-    pointLights.push(point);
+      intensity: FIXTURE_LIGHT_INTENSITY,
+      setGlow: (lit) => void (fixture.material = lit ? materials.glow : materials.plaster),
+    });
   }
   // Never bake a moving leaf or its handles into its wall.
   const movingNodes = new Set(doors.flatMap((door) => [door.pivot, door.pivotB, ...door.leaves]));
@@ -1378,8 +1378,8 @@ export function buildHouse(
   }
   // After the merge: a room's paint stays its own mesh, so a new colour rebuilds only it.
   const paint = buildWallPaint(level, scene, materials, wallNodes, wallPieces);
-  // A stacked level must not replace the displayed level's light assignment.
-  if (fixtureLights) new FixtureLights(scene, pointLights, doors).refresh();
+  // A stacked level must not replace the displayed level's lamps.
+  if (fixtureLights) new RoomLights(scene, level);
   const planFloorMaterials = new Map<string, StandardMaterial>();
   const setPlanStyle = (enabled: boolean) => {
     for (const part of woodenStairs) part.material = enabled ? materials.slab : materials.stairWood;
@@ -1411,7 +1411,7 @@ export function buildHouse(
     ceiling,
     fixtures,
     doors,
-    pointLights,
+    roomLights,
     highlights,
     stairsDown,
     paint,

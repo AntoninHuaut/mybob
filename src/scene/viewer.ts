@@ -8,7 +8,13 @@ import {
   prefersReducedMotion,
 } from './cameraTransition';
 import { smoothstep } from './surfaceMaps';
-import { refreshFixtureLights } from './fixtureLights';
+import { aimedPost, type AimedPost } from './plateAim';
+import { installRoomLights, type RoomLight } from './roomLights';
+import {
+  plateTargets,
+  postAction,
+  type PostAction,
+} from '../furniture/categories/wall-plate/controls';
 import { createSkyLayer, createWalkHorizon, WALK_SKY_GAIN } from './sky';
 import type { Layer } from '@babylonjs/core/Layers/layer';
 import { installCanonicalDefineOrder } from './canonicalDefines';
@@ -142,6 +148,8 @@ export interface FrameInfo {
   nearDoor: boolean;
   /** A stair tread within reach ahead, and the way it leads. */
   nearStair?: StairDirection;
+  /** The control post aimed at within reach, and what it would do. */
+  nearPost?: PostAction;
   nearFurnitureId?: string;
   locked: boolean;
 }
@@ -318,6 +326,10 @@ export class HouseViewer {
   private walkHorizon?: Mesh;
   private solarPosition?: SolarPosition;
   private lightOn = true;
+  /** Lights a switch has set apart from `lightOn`. */
+  private readonly switched = new Set<string>();
+  /** The displayed level's wall lights, held by the furniture. */
+  private wallLamps: readonly RoomLight[] = [];
   private dimensionOn = false;
   private paused = false;
   private capturing = false;
@@ -481,6 +493,7 @@ export class HouseViewer {
   ) {
     installCanonicalDefineOrder();
     installSunShadowSkip();
+    installRoomLights();
     installSharpTemporal();
     this.engine = engine;
     this.mouseLook = new MouseLook(canvas, () => this.walk);
@@ -657,7 +670,6 @@ export class HouseViewer {
       horizonY,
       ground.outline,
     );
-    refreshFixtureLights(scene);
     const exteriorScene = this.exterior;
     if (project.site && exteriorScene) {
       const site = project.site;
@@ -680,7 +692,6 @@ export class HouseViewer {
       for (const { curtain } of exteriorScene.shutters) shadow.addShadowCaster(curtain);
     }
     this.buildLevelOverlays();
-    refreshFixtureLights(scene);
     this.setMode('overview');
     this.attachSceneInput(scene);
     this.resize(false);
@@ -731,7 +742,6 @@ export class HouseViewer {
   private releaseLevels() {
     for (const { house } of this.otherLevels) house.root.dispose(false, false);
     this.otherLevels = [];
-    this.house.pointLights.forEach((light) => light.dispose());
     this.house.root.dispose(false, false);
     this.wallCutaway?.dispose();
     this.wallCutaway = undefined;
@@ -813,7 +823,10 @@ export class HouseViewer {
         return;
       }
       const hit = event.pickInfo;
-      if (hit?.pickedMesh?.metadata?.kind === 'furniture') return;
+      if (hit?.pickedMesh?.metadata?.kind === 'furniture') {
+        if (this.answersPost(hit)) this.operatePost(aimedPost(hit)!);
+        return;
+      }
       if (hit?.pickedMesh?.metadata?.kind === 'door') {
         const { id } = hit.pickedMesh.metadata;
         // A shutter does not answer where its wall is not drawn: in the plan, or above a section.
@@ -1115,7 +1128,8 @@ export class HouseViewer {
   }
 
   /**
-   * E or a click in the visit: the door or shower flap ahead opens or closes, the stair ahead is taken.
+   * E or a click in the visit: the door, shower flap, switch or shutter control ahead answers,
+   * the stair ahead is taken.
    * A click that is not made with a captured mouse never changes floor.
    */
   useAhead(stairs = true) {
@@ -1130,7 +1144,9 @@ export class HouseViewer {
 
   private use(hit: PickingInfo | null, stairs: boolean) {
     const metadata = hit?.pickedMesh?.metadata;
-    if (metadata?.kind === 'door') this.toggleDoor(metadata.id);
+    const post = aimedPost(hit);
+    if (post) this.operatePost(post);
+    else if (metadata?.kind === 'door') this.toggleDoor(metadata.id);
     else if (typeof metadata?.toggle === 'function') {
       metadata.toggle();
       this.requestRender();
@@ -1159,7 +1175,6 @@ export class HouseViewer {
     this.level = next;
     this.buildLevels(project, next);
     this.buildLevelOverlays();
-    refreshFixtureLights(this.scene);
     this.cutawaySelection = '';
     this.aim.forget();
     // The host mounts the new level's furniture before the landing is checked against it.
@@ -1223,6 +1238,54 @@ export class HouseViewer {
     this.updateCutaway();
   }
 
+  /** What the post's links still lead to on the displayed level, with their present state. */
+  private postTargets({ post, targets }: AimedPost) {
+    const lamps = this.wallLamps.map(({ id, position: { x, z } }) => ({
+      id,
+      position: [x, z] as Point2,
+    }));
+    return plateTargets(this.level, this.site, lamps)
+      .filter((target) => target.post === post && targets.includes(target.id))
+      .flatMap((target) => {
+        if (target.post === 'switch')
+          return [
+            {
+              ...target,
+              on: this.isLit(target.id),
+              set: (on: boolean) => this.switchLight(target.id, on),
+            },
+          ];
+        const shutter = this.exterior?.shutters.find((s) => s.id === `shutter:${target.id}`);
+        if (!shutter) return [];
+        const set = (on: boolean) => void (shutter.target = on ? 0 : 1);
+        return [{ ...target, on: shutter.target === 0, set }];
+      });
+  }
+
+  private operatePost(aimed: AimedPost) {
+    const targets = this.postTargets(aimed);
+    const { on } = postAction(aimed.post, targets);
+    if (on === undefined) return;
+    for (const target of targets) target.set(on);
+    if (aimed.post === 'switch') this.updateLamps();
+    this.requestRender();
+  }
+
+  private isLit(id: string) {
+    return this.lightOn !== this.switched.has(id);
+  }
+
+  private switchLight(id: string, on: boolean) {
+    if (on === this.lightOn) this.switched.delete(id);
+    else this.switched.add(id);
+  }
+
+  /** In Vue 3D, a click on a linked switch or shutter control operates it. */
+  answersPost(hit: PickingInfo | null): boolean {
+    const post = this.mode === 'overview' ? aimedPost(hit) : undefined;
+    return !!post && this.postTargets(post).length > 0;
+  }
+
   /** A door, a window, a garden gate or a roller shutter. */
   toggleDoor(id: string) {
     const shutter = this.exterior?.shutters.find((s) => s.id === id);
@@ -1255,9 +1318,18 @@ export class HouseViewer {
       });
   }
 
+  setWallLamps(lamps: readonly RoomLight[]) {
+    this.wallLamps = lamps;
+    this.updateLamps();
+    this.requestRender();
+  }
+
+  /** Sets every light; each switch is then free to change its own. */
   setLights(enabled: boolean) {
     this.lightOn = enabled;
-    this.updateLighting();
+    this.switched.clear();
+    this.updateLamps();
+    this.requestRender();
   }
 
   pickWallFace(clientX: number, clientY: number) {
@@ -1503,8 +1575,6 @@ export class HouseViewer {
       }
       this.otherLevels.push({ level: other, house });
     }
-    // The fixture assignment lists every mesh it lights or excludes: the new ones included.
-    refreshFixtureLights(this.scene);
     this.updateOtherLevels();
   }
 
@@ -1793,18 +1863,22 @@ export class HouseViewer {
     });
   }
 
+  private updateLamps() {
+    applyFixtureLights(
+      this.scene,
+      [...this.house.roomLights, ...this.wallLamps],
+      this.mode,
+      (id) => this.isLit(id),
+      this.solarPosition?.altitudeDeg,
+    );
+  }
+
   private updateLighting() {
     const interior = this.mode === 'walk';
     this.updateShadowPolicy();
     this.house.ceiling.setEnabled(interior);
     this.house.fixtures.forEach((f) => f.setEnabled(interior));
-    applyFixtureLights(
-      this.scene,
-      this.house.pointLights,
-      this.mode,
-      this.lightOn,
-      this.solarPosition?.altitudeDeg,
-    );
+    this.updateLamps();
     this.lighting.apply(
       this.mode,
       this.level,
@@ -1906,6 +1980,7 @@ export class HouseViewer {
       isDestination: (point) =>
         !!this.loadedProject && isHeadsetDestination(scene, this.loadedProject, this.level, point),
       toggleDoor: (id) => this.toggleDoor(id),
+      operatePost: (post) => this.operatePost(post),
       takeStair: (id, direction) => this.takeStair(id, direction),
       stairAt: (point) => {
         const passage = this.loadedProject && stairTrigger(this.loadedProject, this.level, point);
@@ -2143,6 +2218,7 @@ export class HouseViewer {
         roomId: room?.id,
         nearDoor: aim.nearDoor,
         nearStair: aim.nearStair,
+        nearPost: aim.post && postAction(aim.post.post, this.postTargets(aim.post)),
         nearFurnitureId: this.paused ? undefined : aim.furnitureId,
         locked: this.mouseCaptured,
       }));

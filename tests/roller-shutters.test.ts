@@ -131,6 +131,23 @@ test('a window without a shutter keeps its sill, with no rail nor zone', () => {
   assert.equal(one.vertices - none, (both - none) / 2, 'only one window has its rails');
 });
 
+test('a french window has a shutter only once it asks for one', () => {
+  const project = house();
+  project.site!.shutterColor = '#ffffff';
+  const door = { kind: 'door', width: 0.9, height: 2.15, exterior: true, glazed: true } as const;
+  project.levels[0].walls[0].openings = [
+    { ...door, id: 'plain', offset: 2 },
+    { ...door, id: 'rolled', offset: 5, shutter: true },
+  ];
+  const { engine, scene, built } = build(project);
+  assert.deepEqual(
+    built.shutters.map(({ id }) => id),
+    ['shutter:rolled'],
+  );
+  scene.dispose();
+  engine.dispose();
+});
+
 test('the windows of the upper levels have their shutters too, shown with the roof', async () => {
   const project: HouseProject = JSON.parse(
     await readFile(new URL('../public/projects/studio-demo.json', import.meta.url), 'utf8'),

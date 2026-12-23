@@ -98,6 +98,7 @@ test('the walk aim reaches furniture at three metres but doors only within reach
   assert.deepEqual(aim.update(scene, camera, true), {
     nearDoor: false,
     nearStair: undefined,
+    post: undefined,
     furnitureId: 'wardrobe',
   });
   furniture.setEnabled(false);
@@ -108,6 +109,7 @@ test('the walk aim reaches furniture at three metres but doors only within reach
   assert.deepEqual(aim.update(scene, camera, true), {
     nearDoor: false,
     nearStair: undefined,
+    post: undefined,
     furnitureId: undefined,
   });
   door.position.z = -2.2;
@@ -118,6 +120,7 @@ test('the walk aim reaches furniture at three metres but doors only within reach
   assert.deepEqual(aim.update(scene, camera, true), {
     nearDoor: true,
     nearStair: undefined,
+    post: undefined,
     furnitureId: 'shower',
   });
   done();

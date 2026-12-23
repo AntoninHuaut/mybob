@@ -12,7 +12,7 @@ const JOINT = 0.005;
 /** How far the clickable zone stands out of the wall, past its paint, render and surround. */
 const ZONE_CLEARANCE = 0.05;
 
-/** The roller shutter of one window or bay, toggled like a door from the wall above it. */
+/** The roller shutter of one window, bay or French window, toggled like a door from the wall above it. */
 export interface ShutterInstance {
   id: string;
   curtain: Mesh;

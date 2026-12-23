@@ -79,11 +79,12 @@ export const plateDrawing = (
   shapes: postOffsets(posts, width).flatMap((x, index) => FRONTS[posts[index]](x, color)),
 });
 
-/** A thin plate and its mechanisms, drawn on its front. */
+/** A thin plate and its mechanisms, drawn on its front; `plateAim.ts` reads its metadata. */
 export const wallPlate: PieceBuilder = ({ item, w, h, d, box, drawing, color }) => {
   if (item.kind !== 'wall-plate') return;
   const gap = Math.min(0.001, d * 0.1);
   const margin = Math.min(w, h) * 0.04;
-  box(w, h, d - gap, 0, h / 2, -gap / 2);
-  drawing(plateDrawing(item.params.posts, w - 2 * margin, h - 2 * margin, color), 0, h / 2, d / 2);
+  const front = plateDrawing(item.params.posts, w - 2 * margin, h - 2 * margin, color);
+  for (const mesh of [box(w, h, d - gap, 0, h / 2, -gap / 2), drawing(front, 0, h / 2, d / 2)])
+    mesh.metadata.plate = { ...item.params, width: w };
 };

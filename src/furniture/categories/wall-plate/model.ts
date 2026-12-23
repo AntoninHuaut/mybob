@@ -4,6 +4,10 @@ import { anyParamsCodec, type CategoryModel, type ParamsCodec } from '../categor
 
 /** Append only: a share link stores the index. */
 export const WALL_PLATE_POSTS = ['socket', 'rj45', 'tv', 'cable', 'switch', 'shutter'] as const;
+/** The posts that operate something of the house. */
+export type ControlPost = 'switch' | 'shutter';
+export const isControlPost = (post: WallPlatePost): post is ControlPost =>
+  post === 'switch' || post === 'shutter';
 export const MAX_PLATE_POSTS = 5;
 const PLATE = 0.08;
 /** Standard distance between the centres of two posts. */
@@ -29,6 +33,22 @@ const wallPlateCodec: ParamsCodec<WallPlateParams> = {
     ),
   }),
 };
+
+function checkTargets({ posts, targets }: WallPlateParams) {
+  if (targets === undefined) return;
+  if (
+    !Array.isArray(targets) ||
+    targets.length !== posts.length ||
+    !targets.every(
+      (ids, index) =>
+        Array.isArray(ids) &&
+        (!ids.length || isControlPost(posts[index])) &&
+        ids.every((id) => typeof id === 'string' && id) &&
+        new Set(ids).size === ids.length,
+    )
+  )
+    fail('Seul un poste interrupteur ou commande de volet se relie, une fois à chaque élément.');
+}
 
 export const wallPlateModel: CategoryModel = {
   codec: anyParamsCodec(wallPlateCodec),
@@ -58,6 +78,7 @@ export const wallPlateModel: CategoryModel = {
       !posts.every((post) => WALL_PLATE_POSTS.includes(post))
     )
       fail('Une plaque murale porte de un à cinq postes connus.');
+    checkTargets(item.params);
   },
   complete(item, input) {
     if (item.kind === 'wall-plate' && input.width === undefined && item.params.posts)

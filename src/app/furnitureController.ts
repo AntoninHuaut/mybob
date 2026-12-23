@@ -21,6 +21,8 @@ import { ArrangementPanel } from '../ui/arrangementPanel';
 import { FurnitureClipboard } from '../furniture/clipboard';
 import { chairsAroundTable } from '../furniture/categories/tables/chairs';
 import { offersAction } from '../furniture/categories/models';
+import { wallLamps } from '../furniture/categories/wall-light/model';
+import { plateTargets } from '../furniture/categories/wall-plate/controls';
 import { snapDraggedFurniture, defaultSnapSettings } from '../furniture/arrangement';
 import { FurnitureHistory, type FurnitureItem, type FurnitureSection } from '../furniture/model';
 import { checkFurniture } from '../furniture/checks';
@@ -480,12 +482,14 @@ export function mountFurniture() {
   const finishes = furnitureFinishes(items);
   if (finishes.length) void app.prepareFinishes?.(finishes).then(() => viewer.requestRender());
   furnitureLayer = new FurnitureLayer(viewer.scene, furnitureLevel());
+  furnitureLayer.onLamps = (lamps) => viewer.setWallLamps(lamps);
   furnitureLayer.setItems(items);
   furnitureBuildMs = performance.now() - buildStarted;
   furnitureLayer.setOverlays(overlays);
   furnitureLayer.setCirculation(app.display.circulation);
   furnitureLayer.onSelect = selectFurniture;
   furnitureLayer.onEdit = openFurnitureEditor;
+  furnitureLayer.claims = (hit) => viewer.answersPost(hit);
   furnitureLayer.onDragBlocked = toast;
   furnitureLayer.onDropPreview = (room) =>
     toast(`Relâchez pour déposer le meuble dans « ${room.name} ».`);
@@ -541,6 +545,8 @@ function createFurniturePanel() {
     getSections: () => session.sections,
     getSelectedId: () => selectedFurnitureId,
     getLevel: furnitureLevel,
+    getPlateTargets: () =>
+      plateTargets(app.viewer.level, app.current.site, wallLamps(currentFurniture())),
     getAddPosition: () =>
       app.selectedRoom?.viewpoint ?? app.selectedRoom?.label ?? app.viewer.level.spawn.position,
     getAddRoomName: () =>
