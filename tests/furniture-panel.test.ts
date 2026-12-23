@@ -512,7 +512,7 @@ test('the frames of a dressing are added, changed and removed', () => {
         { bottom: 0.28, height: 0.17 },
       ],
     });
-    assert.deepEqual([second.offset, second.width, second.open], [1, 0.6, true]);
+    assert.deepEqual([second.offset, second.width, second.open], [1, 1.4, true]);
   } finally {
     dressing.cleanup();
   }
@@ -526,6 +526,23 @@ test('the frames of a dressing are added, changed and removed', () => {
     assert.equal(last.save().bays, undefined);
   } finally {
     last.cleanup();
+  }
+});
+
+test('a frame added to full runs halves the widest, and an added run brings its own', () => {
+  const dressing = editDressing({ runDepth: 0.6, runs: [{ length: 1.8 }] });
+  try {
+    for (const add of ['bay', 'bay', 'dressing']) dressing.press(`[data-${add}-add]`);
+    assert.deepEqual(
+      dressing.save().bays!.map(({ run, offset, width }) => [run, offset, width]),
+      [
+        [0, 0, 0.9],
+        [0, 0.9, 0.9],
+        [1, 0.6, 0.6],
+      ],
+    );
+  } finally {
+    dressing.cleanup();
   }
 });
 

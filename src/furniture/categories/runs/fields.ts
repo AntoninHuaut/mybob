@@ -1,4 +1,6 @@
-import { control } from '../categoryForm';
+/** Frame of one row of the dialog: an appliance, a front module, a dressing's frame. */
+export const CARD =
+  'kitchen-slot-card mt-2.5 rounded-[var(--radius-sm)] border border-[var(--line)] bg-[var(--surface-subtle)] p-2.5';
 
 export const numberField = (
   name: string,
@@ -29,29 +31,4 @@ export function removeRunRows(container: Element, runField: string, removed: num
     else if (run > removed) field.value = String(run);
   }
   renumberRows(container);
-}
-
-/** First stretch of `width` left free by `taken`, run after run, inside the margins of each. */
-export function freeSpan(
-  form: HTMLFormElement,
-  taken: readonly { run: number; offset: number; width: number }[],
-  width: number,
-  { start, end } = { start: 0, end: 0 },
-): { run: number; offset: number; width: number } {
-  const lengths: number[] = [];
-  for (let i = 0; ; i++) {
-    const input = control(form, `dressingRunLength${i}`);
-    if (!input) break;
-    lengths.push(Math.max(0.6, Number(input.value) / 100 || 0.6));
-  }
-  for (let run = 0; run < Math.max(1, lengths.length); run++) {
-    const onRun = taken.filter((s) => s.run === run).sort((a, b) => a.offset - b.offset);
-    let cursor = start;
-    for (const s of onRun) {
-      if (s.offset - cursor >= width - 1e-4) return { run, offset: cursor, width };
-      cursor = Math.max(cursor, s.offset + s.width);
-    }
-    if (cursor + width <= (lengths[run] ?? 3.2) - end + 1e-4) return { run, offset: cursor, width };
-  }
-  return { run: 0, offset: start, width };
 }

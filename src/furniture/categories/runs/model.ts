@@ -151,6 +151,9 @@ export function unpackRuns(reader: ParamsReader): { runDepth: number; runs: Dres
   return { runDepth, runs };
 }
 
+/** The shelf and the rail of a run without frames, as shares of the height. */
+export const PLAIN_FRAME = { shelf: 0.55, rail: 0.88 };
+
 /** Share links round each length to the millimetre on its own: a sum may then pass by two. */
 const BAY_SLACK = 0.002;
 export const MAX_BAYS = 24;

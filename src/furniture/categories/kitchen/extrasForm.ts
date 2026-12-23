@@ -1,13 +1,12 @@
 import type { KitchenConfiguration, KitchenFront } from '../../model';
 import { surfaceField, surfaceFromForm } from '../../surfaceField';
 import { cm, control, type Unchanged } from '../categoryForm';
-import { freeSpan, numberField, removeRunRows, renumberRows } from '../runs/fields';
+import { CARD, numberField, removeRunRows, renumberRows } from '../runs/fields';
 import { readRunChain } from '../runs/form';
 import { cornerDepth } from '../runs/model';
+import { freeSpan } from './fields';
 import { ISLAND_LEG, MAX_DRAWERS, MAX_FRONTS, WORKTOP_THICKNESS } from './model';
 
-const CARD =
-  'kitchen-slot-card mt-2.5 rounded-[var(--radius-sm)] border border-[var(--line)] bg-[var(--surface-subtle)] p-2.5';
 const DEFAULT_SPLASHBACK = 0.1;
 
 const checkbox = (name: string, label: string, checked: boolean) =>
@@ -98,15 +97,6 @@ const runCount = (form: HTMLFormElement) =>
 export const islandActive = (form: HTMLFormElement) =>
   runCount(form) === 1 && Boolean(control(form, 'kitchenIsland')?.checked);
 
-/** The worktop past an island's units, where nothing stands. */
-export function overhangs(form: HTMLFormElement) {
-  const overhang = (name: string) => {
-    const field = control(form, name);
-    return field && !field.disabled ? Number(field.value) / 100 || 0 : 0;
-  };
-  return { start: overhang('kitchenOverhangStart'), end: overhang('kitchenOverhangEnd') };
-}
-
 export function syncExtras(form: HTMLFormElement) {
   const find = (name: string) => form.querySelector<HTMLElement>(`[data-kitchen-${name}]`);
   const rows = find('splash-runs');
@@ -176,7 +166,7 @@ export function extrasClick(
     }));
     const placed = readFronts(new FormData(form)).filter(({ back }) => !back);
     const taken = [...corners, ...placed, ...columns];
-    const span = freeSpan(form, taken, 0.6, overhangs(form));
+    const span = freeSpan(form, taken, 0.6);
     container.insertAdjacentHTML('beforeend', frontRow({ kind: 'drawers', ...span }, i));
     return true;
   }
