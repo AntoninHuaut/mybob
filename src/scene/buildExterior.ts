@@ -8,7 +8,15 @@ import { CreateLines } from '@babylonjs/core/Meshes/Builders/linesBuilder';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Scene } from '@babylonjs/core/scene';
-import type { HouseProject, Level, Point2, SiteBoundary, SiteRoof, Wall } from '../model/types';
+import type {
+  HouseProject,
+  Level,
+  Point2,
+  SiteBoundary,
+  SiteRoof,
+  SiteSurface,
+  Wall,
+} from '../model/types';
 import { triangulateRings } from './triangulate';
 import { convexDifference, lowestCeiling } from '../model/ceiling';
 import { flueRoofSpan } from '../model/flue';
@@ -35,7 +43,7 @@ import {
   wallLength,
   wallSections,
 } from '../model/geometry';
-import { TERRACE_SLABS } from './finishMaps';
+import { TERRACE_BOARDS, TERRACE_SLABS, type PieceFinish } from './finishMaps';
 import { piecesMaterial } from './materials';
 import { polygonMesh, wallFloorSpan, worldScaleUvs } from './buildHouse';
 import {
@@ -728,12 +736,15 @@ export function buildExterior(project: HouseProject, level: Level, scene: Scene)
     m.bumpTexture!.level = 0.35;
     return m;
   });
-  const terrace = once(() => {
-    const m = piecesMaterial(scene, TERRACE_SLABS, 'terrace-slab', [1, 1]);
-    m.maxSimultaneousLights = 4;
-    materials.push(m);
-    return m;
-  });
+  const decked = (finish: PieceFinish, key: string) =>
+    once(() => {
+      const m = piecesMaterial(scene, finish, key, [1, 1]);
+      m.maxSimultaneousLights = 4;
+      materials.push(m);
+      return m;
+    });
+  const slabs = decked(TERRACE_SLABS, 'terrace-slab');
+  const boards = decked(TERRACE_BOARDS, 'terrace-boards');
   // One material per fence colour: opaque posts, and a panel cut out by its texture's alpha.
   const fences = new Map<string, PBRMaterial>();
   const fenceMaterial = (name: string, color: string, cutOut?: () => Texture) => {
@@ -818,21 +829,25 @@ export function buildExterior(project: HouseProject, level: Level, scene: Scene)
   // Each kind floats a few millimetres over the one it is laid on, so an overlap
   // shows the higher kind instead of flickering: lawn < gravel and path < terrace.
   const surfaceLift = { lawn: 0.004, gravel: 0.008, path: 0.008, terrace: 0.012 } as const;
-  const surfaceMaterial = (kind: keyof typeof surfaceLift) =>
-    kind === 'lawn' ? grass : kind === 'gravel' ? gravel() : kind === 'path' ? path() : terrace();
+  const surfaceMaterial = ({ kind, finish }: SiteSurface) => {
+    if (kind === 'lawn') return grass;
+    if (kind === 'gravel') return gravel();
+    if (kind === 'path') return path();
+    return finish === 'wood' ? boards() : slabs();
+  };
   for (const surface of site.surfaces ?? []) {
     const slab = surface.kind === 'terrace' ? (surface.height ?? 0) : 0;
     const top = site.elevation + Math.max(slab, surfaceLift[surface.kind]);
     const mesh = add(
       polygonMesh(`site-surface:${surface.id}`, surface.polygon, top, scene, [], 1, [1, 1]),
-      surfaceMaterial(surface.kind),
+      surfaceMaterial(surface),
       'ground',
     );
     mesh.checkCollisions = true;
     if (slab > surfaceLift.terrace)
       add(
         prismSides(`site-surface-edge:${surface.id}`, surface.polygon, site.elevation, top, scene),
-        terrace(),
+        surfaceMaterial(surface),
         'ground',
       );
   }

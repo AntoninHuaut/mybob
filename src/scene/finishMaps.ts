@@ -1,4 +1,4 @@
-import type { HouseProject, RoomFloorFinish } from '../model/types';
+import type { HouseProject, SiteSurface, RoomFloorFinish } from '../model/types';
 import {
   PLANKS_RELIEF_SIZE,
   PLANKS_SIZE,
@@ -59,7 +59,7 @@ export function houseFloor(finishes: HouseProject['finishes'] = {}): PieceFinish
     : { pattern: 'planks', color: '#ccb596', length: 1.2, width: 0.2 };
 }
 
-/** The slabs of every terrace, 60 × 60 cm. */
+/** The slabs of a terrace, 60 × 60 cm. */
 export const TERRACE_SLABS: PieceFinish = {
   pattern: 'tiles',
   color: '#b8b0a2',
@@ -68,11 +68,23 @@ export const TERRACE_SLABS: PieceFinish = {
   surface: 'mineral',
 };
 
+/** The decking of a wooden terrace: 14 cm boards along the plan's x. */
+export const TERRACE_BOARDS: PieceFinish = {
+  pattern: 'planks',
+  color: '#a9825a',
+  length: 2.4,
+  width: 0.14,
+};
+
+export const terraceFinish = ({ finish }: Pick<SiteSurface, 'finish'>) =>
+  finish === 'wood' ? TERRACE_BOARDS : TERRACE_SLABS;
+
 /** Every distinct floor, wall-tile and terrace finish of a project, on all its levels. */
 export function projectFinishes(project: HouseProject): PieceFinish[] {
   const finishes = new Map<string, PieceFinish>();
   const add = (finish: PieceFinish) => finishes.set(finishKey(finish), finish);
-  if (project.site?.surfaces?.some(({ kind }) => kind === 'terrace')) add(TERRACE_SLABS);
+  for (const surface of project.site?.surfaces ?? [])
+    if (surface.kind === 'terrace') add(terraceFinish(surface));
   // The slab spans the level outline even before the first room is drawn.
   add(houseFloor(project.finishes));
   for (const level of project.levels)

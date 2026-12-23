@@ -30,6 +30,10 @@ export interface SiteInspectorHost {
 
 import { centimetresValue, cmField, options } from './inspectorFields';
 const SURFACE_OPTIONS = Object.entries(SURFACE_KINDS);
+const TERRACE_FINISHES: [string, string][] = [
+  ['slabs', 'Dalles'],
+  ['wood', 'Bois'],
+];
 const BOUNDARY_OPTIONS = Object.entries(BOUNDARY_TYPES).map(
   ([type, { label }]): [string, string] => [type, label],
 );
@@ -126,6 +130,7 @@ export class SiteInspector {
     } else if (target.kind === 'surface') {
       set('kind', target.surface.kind);
       set('surfaceHeight', centimetresValue(target.surface.height ?? 0));
+      set('finish', target.surface.finish ?? 'slabs');
       write('area', area(polygonArea(polygon)));
     } else {
       set('type', boundaryType(target.line));
@@ -171,6 +176,8 @@ export class SiteInspector {
         if (name === 'kind') this.host.onSurface(target.surface.id, { kind: value as never });
         else if (name === 'surfaceHeight')
           this.host.onSurface(target.surface.id, { height: metres });
+        else if (name === 'finish')
+          this.host.onSurface(target.surface.id, { finish: value === 'wood' ? 'wood' : null });
         else this.host.onSurface(target.surface.id, { [name]: metres });
       } else if (name === 'type') this.host.onBoundary(target.line.id, { type: value as never });
       else if (name === 'color') this.host.onBoundary(target.line.id, { color: value });
@@ -219,7 +226,8 @@ function html(target: Target) {
     body =
       `<label>Type<select name="kind" class="select" data-size="sm">${options(SURFACE_OPTIONS, target.surface.kind)}</select></label>` +
       (target.surface.kind === 'terrace'
-        ? cmField('surfaceHeight', 'Hauteur', undefined, ' min="0" max="150"')
+        ? `<label>Revêtement<select name="finish" class="select" data-size="sm">${options(TERRACE_FINISHES, target.surface.finish ?? 'slabs')}</select></label>` +
+          cmField('surfaceHeight', 'Hauteur', undefined, ' min="0" max="150"')
         : '') +
       size +
       `<p class="plan-inspector-value">Surface <strong data-value="area"></strong></p>`;

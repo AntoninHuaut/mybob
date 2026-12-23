@@ -767,6 +767,7 @@ test('#259: terraces, lawn, garden walls, fences and hedges survive a share link
     {
       id: 'terrasse',
       kind: 'terrace',
+      finish: 'wood',
       height: 0.15,
       polygon: [
         [0.5, 12],

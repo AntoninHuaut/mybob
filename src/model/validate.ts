@@ -566,6 +566,11 @@ export function validateProject(
           (surface.kind !== 'terrace' || !matches(SiteSurfaceSchema.entries.height, surface.height))
         )
           fail(`Seule une terrasse porte une hauteur, entre 0 et 1,5 m : ${surface.id}`);
+        if (
+          surface.finish !== undefined &&
+          (surface.kind !== 'terrace' || !matches(SiteSurfaceSchema.entries.finish, surface.finish))
+        )
+          fail(`Seule une terrasse peut être en bois : ${surface.id}`);
       }
     }
     if (site.boundaries !== undefined) {

@@ -66,6 +66,8 @@ const quarterTurns = (positions: readonly QuarterTurn['at'][]) =>
 const QUARTER_TURNS = [...quarterTurns(['bottom', 'middle', 'top']), ...quarterTurns(['both'])];
 /** Added to the code of an open flight: turns may still be appended below it. */
 const OPEN_STAIR = 64;
+/** Added to the code of a wooden terrace's kind: kinds may still be appended below it. */
+const WOOD_SURFACE = 64;
 const quarterTurnCode = (turn: QuarterTurn | undefined) =>
   1 +
   QUARTER_TURNS.findIndex(
@@ -493,7 +495,9 @@ export function packShareDocument(document: ShareDocument): Uint8Array {
     const surfaces = site.surfaces ?? [];
     packer.u(surfaces.length);
     for (const surface of surfaces) {
-      packer.u(enumInt(SURFACE_KINDS, surface.kind));
+      packer.u(
+        enumInt(SURFACE_KINDS, surface.kind) + (surface.finish === 'wood' ? WOOD_SURFACE : 0),
+      );
       packer.polygon(surface.polygon);
       packer.optMM(surface.height);
     }
@@ -986,13 +990,15 @@ function readPack(data: Uint8Array): ShareDocument {
     if (surfaceCount) {
       site.surfaces = [];
       for (let s = 0; s < surfaceCount; s++) {
+        const code = reader.u();
         const surface: NonNullable<ProjectSite['surfaces']>[number] = {
           id: `surface-${s}`,
-          kind: enumValue(SURFACE_KINDS, reader.u()),
+          kind: enumValue(SURFACE_KINDS, code % WOOD_SURFACE),
           polygon: reader.polygon(),
         };
         const height = reader.optMM();
         if (height !== undefined) surface.height = height;
+        if (code >= WOOD_SURFACE) surface.finish = 'wood';
         site.surfaces.push(surface);
       }
     }
