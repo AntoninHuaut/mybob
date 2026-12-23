@@ -488,6 +488,41 @@ test('day animation button toggles and any manual slider input stops it', () => 
   }
 });
 
+test('playing a day that is over starts it again from midnight', () => {
+  const ctx = setup();
+  const frames: (() => void)[] = [];
+  const request = globalThis.requestAnimationFrame;
+  const now = performance.now;
+  try {
+    globalThis.requestAnimationFrame = ((step: () => void) =>
+      frames.push(step)) as unknown as typeof requestAnimationFrame;
+    let clock = 0;
+    performance.now = () => clock;
+    const host = document.createElement('div');
+    document.body.append(host);
+    ctx.panel.mountTimeline(host);
+    ctx.panel.load({
+      ...structuredClone(fixture),
+      id: 'timeline-replay',
+      solar: { ...location, instant: '2026-07-01T21:59:00.000Z' },
+    });
+    const slider = host.querySelector<HTMLInputElement>('[data-solar-timeline-slider]')!;
+    assert.equal(slider.value, slider.max);
+    host.querySelector<HTMLButtonElement>('[data-solar-timeline-play]')!.click();
+    clock = 6000;
+    frames.shift()!();
+    assert.equal(
+      host.querySelector('[data-solar-timeline-time]')!.textContent,
+      '11:59',
+      'half-way through the 12 seconds, half the day has passed',
+    );
+  } finally {
+    globalThis.requestAnimationFrame = request;
+    performance.now = now;
+    ctx.cleanup();
+  }
+});
+
 test('the timeline is a bar that unfolds its date on demand, and tells a changing day’s offset', () => {
   const ctx = setup();
   try {
