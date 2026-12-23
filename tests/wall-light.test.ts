@@ -5,7 +5,7 @@ import { Scene } from '@babylonjs/core/scene';
 import { plateTargets } from '../src/furniture/categories/wall-plate/controls';
 import { wallLamps } from '../src/furniture/categories/wall-light/model';
 import { FurnitureLayer } from '../src/furniture/layer';
-import { createFurniture } from '../src/furniture/model';
+import { createFurniture, validateFurnitureList } from '../src/furniture/model';
 import type { Level, Point2 } from '../src/model/types';
 import type { RoomLight } from '../src/scene/roomLights';
 
@@ -47,6 +47,11 @@ test('a wall light belongs to the room it faces', () => {
       ['out', 'Extérieur', 'Applique'],
     ],
   );
+});
+
+test('a wall light may be a thin LED bar', () => {
+  const bar = createFurniture({ kind: 'wall-light', width: 0.4, depth: 0.05, height: 0.04 });
+  assert.equal(validateFurnitureList([bar])[0].height, 0.04);
 });
 
 test('the layer tells where its wall lights shine, and their glass glows only when lit', () => {

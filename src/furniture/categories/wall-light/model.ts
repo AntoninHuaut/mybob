@@ -12,6 +12,10 @@ export const wallLightModel: CategoryModel = {
       height: 0.2,
       elevation: 1.8,
       color: '#f1f1ee',
+      minDimension: {
+        size: 0.005,
+        message: 'Les dimensions de l’applique doivent être comprises entre 0,5 cm et 20 m.',
+      },
     },
   },
 };
