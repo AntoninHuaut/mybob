@@ -377,3 +377,59 @@ test('resizeHatch refuses L-shaped or rotated hatches without mutating vertices,
     [1, 2],
   ]);
 });
+
+test('two quarter turns fold the flight into a U, which a reverse keeps', () => {
+  const project = twoLevels();
+  const placed = updateStair(placeStair(ground(project), [1, 1], 3, 's'), 's', {
+    steps: 15,
+    width: 0.8,
+  });
+  const level = updateStair(placed, 's', {
+    quarterTurn: { kind: 'winders', side: 'right', at: 'both' },
+  });
+  const stair = level.stairs![0];
+  // Four treads of 25 cm, three winders, one tread, three winders, four treads back.
+  closeTo(stairFootprint(stair), [
+    [1, 0.6],
+    [2.8, 0.6],
+    [2.8, 2.45],
+    [1, 2.45],
+    [1, 1.65],
+    [2, 1.65],
+    [2, 1.4],
+    [1, 1.4],
+  ]);
+  const { treads, line } = stairLayout(stair);
+  assert.equal(treads.length, 15);
+  closeTo(line, [
+    [1, 1],
+    [2.4, 1],
+    [2.4, 2.05],
+    [1, 2.05],
+  ]);
+  const reversed = updateStair(level, 's', { turn: 'reverse' }).stairs![0];
+  assert.deepEqual(reversed.quarterTurn, { kind: 'winders', side: 'left', at: 'both' });
+  closeTo(stairLayout(reversed).line, [...line].reverse());
+  assert.throws(() => updateStair(level, 's', { steps: 8 }), /au moins 9 marches/);
+});
+
+test('a flight coming up inside a hatch goes through it and cuts no stairwell', async () => {
+  const { placeHatch, resizeHatch, deleteHatch } = await import('../src/model/stairEdit');
+  const project = twoLevels();
+  const hatched = resizeHatch(placeHatch(project.levels[1], [3, 1]), 0, { width: 2, depth: 2 });
+  const before = { ...project, levels: [project.levels[0], hatched] };
+  // The foot stands under the floor beside the hatch, the top inside it.
+  const flight = updateStair(placeStair(ground(project), [1.5, 1.5], 3, 's'), 's', {
+    steps: 13,
+  });
+  const through = withStairVoids(before, withGround(before, flight));
+  assert.deepEqual(through.levels[1].floorVoids, hatched.floorVoids);
+  validateProject(through);
+  const filled = {
+    ...through,
+    levels: [through.levels[0], deleteHatch(through.levels[1], 0)],
+  };
+  assert.deepEqual(withStairVoids(through, filled).levels[1].floorVoids, [
+    stairFootprint(flight.stairs![0]),
+  ]);
+});

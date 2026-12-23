@@ -31,7 +31,7 @@ export const ROOM_KINDS = [
 ] as const;
 export const TURN_KINDS = ['winders', 'landing'] as const;
 export const TURN_SIDES = ['left', 'right'] as const;
-export const TURN_AT = ['bottom', 'middle', 'top'] as const;
+export const TURN_AT = ['bottom', 'middle', 'top', 'both'] as const;
 export const SURFACE_KINDS = ['gravel', 'path', 'terrace', 'lawn'] as const;
 export const BOUNDARY_KINDS = ['wall', 'fence', 'hedge', 'gate'] as const;
 export const FENCE_INFILLS = ['mesh', 'slats', 'chain-link'] as const;
@@ -133,12 +133,12 @@ export const RoomSchema = v.object({
   wallFaces: v.optional(v.array(WallFacePaintSchema)),
   wallTiles: v.optional(v.pipe(v.array(WallTilesSchema), v.maxLength(50))),
 });
-/** A flight that turns a quarter, its corner square filled with winders or a landing. */
+/** A flight that turns a quarter, once or twice, its corner square filled with winders or a landing. */
 export const QuarterTurnSchema = v.object({
   kind: v.picklist(TURN_KINDS),
   /** The way it turns for someone climbing it. */
   side: v.picklist(TURN_SIDES),
-  /** Where the corner sits along the flight. */
+  /** Where the corner sits along the flight; `both`: one at the bottom and one at the top. */
   at: v.picklist(TURN_AT),
 });
 export const StairShapeSchema = v.object({

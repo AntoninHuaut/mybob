@@ -76,6 +76,7 @@ const STAIR_TURN_AT: [QuarterTurn['at'], string][] = [
   ['bottom', 'En bas'],
   ['middle', 'Au milieu'],
   ['top', 'En haut'],
+  ['both', 'En bas et en haut'],
 ];
 const TYPE_OPTIONS = OPENING_TYPES.map((type): [string, string] => [
   type,

@@ -1,5 +1,6 @@
 import {
   alongWall,
+  pointInOrOnPolygon,
   pointInPolygon,
   polygonInsidePolygon,
   polygonOverlapArea,
@@ -119,7 +120,7 @@ export function proposeStair(
   const proposals = ways.map((way) => {
     const stair = newStair(at, rise, 'preview', shape, way);
     try {
-      checkStairwell(above, fits(level, stair));
+      checkStairwell(above, fits(level, stair), hatchesOver(above, level));
       return { stair, heading: way };
     } catch (error) {
       return { stair, heading: way, error };
@@ -146,6 +147,7 @@ const FLIPPED_AT: Record<QuarterTurn['at'], QuarterTurn['at']> = {
   bottom: 'top',
   middle: 'middle',
   top: 'bottom',
+  both: 'both',
 };
 
 /**
@@ -179,6 +181,7 @@ function nudged(level: Level, id: string, change: StairChange, above?: Level) {
         checkStairwell(
           above,
           next.stairs!.find((s) => s.id === id)!,
+          hatchesOver(above, level),
         );
       return next;
     } catch {
@@ -268,15 +271,23 @@ export function stairAt(level: Level, at: Point2): Stair | undefined {
   return (level.stairs ?? []).find((s) => pointInPolygon(at, stairFootprint(s)));
 }
 
+/** Whether the flight comes up inside one of `hatches`: it goes through it as it is. */
+function comesThrough(hatches: Point2[][], stair: Stair) {
+  const top = stairLayout(stair).treads.at(-1)!.polygon;
+  return hatches.some((hatch) => top.every((p) => pointInOrOnPolygon(p, hatch)));
+}
+
 /** The stairwell a flight cuts in `above` must stay inside that level's outline. */
-export function checkStairwell(above: Level, stair: Stair) {
+export function checkStairwell(above: Level, stair: Stair, hatches: Point2[][]) {
+  if (comesThrough(hatches, stair)) return;
   if (!polygonInsidePolygon(stairFootprint(stair), above.outline))
     throw new Error('La trémie doit rester dans le contour du niveau supérieur.');
 }
 
 /**
  * The level above each flight carries its stairwell: a flight added, moved, resized or
- * removed takes its void along, and voids drawn by hand stay as they are.
+ * removed takes its void along, and voids drawn by hand stay as they are. A flight that comes
+ * up inside one of those cuts none of its own.
  */
 export function withStairVoids(previous: HouseProject, next: HouseProject): HouseProject {
   const order = [...next.levels].sort((a, b) => a.elevation - b.elevation);
@@ -287,10 +298,12 @@ export function withStairVoids(previous: HouseProject, next: HouseProject): Hous
     const below = order[order.indexOf(level) - 1];
     if (!below) return level;
     const before = footprints(previous, below.id);
-    for (const stair of next.levels.find((l) => l.id === below.id)?.stairs ?? [])
-      checkStairwell(level, stair);
-    const after = footprints(next, below.id);
     const kept = (level.floorVoids ?? []).filter((v) => !before.some((f) => same(f, v)));
+    const cutting = (next.levels.find((l) => l.id === below.id)?.stairs ?? []).filter(
+      (stair) => !comesThrough(kept, stair),
+    );
+    for (const stair of cutting) checkStairwell(level, stair, kept);
+    const after = cutting.map(stairFootprint);
     const voids = [...kept, ...after.filter((f) => !kept.some((v) => same(f, v)))];
     const current = level.floorVoids ?? [];
     if (voids.length === current.length && voids.every((v, i) => same(v, current[i]))) return level;
@@ -390,6 +403,10 @@ export function resizeHatch(
 export function deleteHatch(level: Level, index: number): Level {
   return withHatch(level, index, undefined);
 }
+
+/** The hatches of `level`, which a flight of `below` may come through. */
+export const hatchesOver = (level: Level, below: Level): Point2[][] =>
+  hatchIndices(level, below).map((i) => level.floorVoids![i]);
 
 /** Which of `level`'s floor voids are hatches: those no flight of `below` cuts. */
 export function hatchIndices(level: Level, below?: Level): number[] {

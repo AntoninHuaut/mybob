@@ -7,7 +7,7 @@ export interface StairTread {
 }
 
 export interface StairLayout {
-  /** The walking line: the foot, the centre of the corner square for a quarter turn, the top. */
+  /** The walking line: the foot, the centre of each corner square, the top. */
   line: Point2[];
   footprint: Point2[];
   /** From the foot up; the last one stands at the floor of the level above. */
@@ -17,9 +17,9 @@ export interface StairLayout {
 /** Treads taken by the corner square: three fanned winders, or one landing. */
 const CORNER_TREADS: Record<QuarterTurn['kind'], number> = { winders: 3, landing: 1 };
 
-/** A quarter turn keeps at least one tread before and after its corner. */
+/** A flight keeps at least one tread before, between and after its corners. */
 export const minStairSteps = (turn: QuarterTurn | undefined) =>
-  turn ? CORNER_TREADS[turn.kind] + 2 : 2;
+  !turn ? 2 : turn.at === 'both' ? 2 * CORNER_TREADS[turn.kind] + 3 : CORNER_TREADS[turn.kind] + 2;
 
 const add = (p: Point2, v: Point2, k: number): Point2 => [p[0] + v[0] * k, p[1] + v[1] * k];
 
@@ -35,58 +35,66 @@ function band(from: Point2, along: Point2, length: number, width: number): Point
   ];
 }
 
+/** Treads of each straight part of a flight: before, between and after its corners. */
+function flightLegs(steps: number, turn: QuarterTurn | undefined): number[] {
+  if (!turn) return [steps];
+  if (turn.at === 'both') {
+    const others = steps - 2 * CORNER_TREADS[turn.kind];
+    const between = others % 2 ? 1 : 2;
+    return [(others - between) / 2, between, (others - between) / 2];
+  }
+  const others = steps - CORNER_TREADS[turn.kind];
+  const before = turn.at === 'bottom' ? 1 : turn.at === 'top' ? others - 1 : Math.floor(others / 2);
+  return [before, others - before];
+}
+
 /**
- * Where the treads of a flight lie. A quarter turn folds the straight axis: the first
- * flight climbs along it, the corner square is as wide as the flight, and the second
- * flight leaves the square on the turning side, each tread keeping the going.
+ * Where the treads of a flight lie. A quarter turn folds the straight axis: a flight climbs
+ * along it, the corner square is as wide as the flight, and the next flight leaves the square
+ * on the turning side, each tread keeping the going. Turning twice makes a U.
  */
 export function stairLayout(stair: Stair): StairLayout {
   const { start, end, width, steps, quarterTurn: turn } = stair;
   const run = Math.hypot(end[0] - start[0], end[1] - start[1]);
-  const d: Point2 = [(end[0] - start[0]) / run, (end[1] - start[1]) / run];
   const going = run / steps;
   const riser = stair.rise / steps;
   const treads: StairTread[] = [];
   const push = (polygon: Point2[]) => treads.push({ polygon, top: riser * (treads.length + 1) });
-  if (!turn) {
-    for (let i = 0; i < steps; i++) push(band(add(start, d, going * i), d, going, width));
-    return { line: [start, end], footprint: stairFootprint(stair), treads };
-  }
-  const others = steps - CORNER_TREADS[turn.kind];
-  const before = turn.at === 'bottom' ? 1 : turn.at === 'top' ? others - 1 : Math.floor(others / 2);
-  const after = others - before;
+  let d: Point2 = [(end[0] - start[0]) / run, (end[1] - start[1]) / run];
   // Plan x to the right, z downwards: the climber's left of d is (dz, −dx).
-  const t: Point2 = turn.side === 'left' ? [d[1], -d[0]] : [-d[1], d[0]];
-  const o: Point2 = [-t[0], -t[1]];
-  const centre = add(start, d, before * going + width / 2);
-  const exit = add(centre, t, width / 2 + after * going);
-  // The corner square: Q is the inner corner the winders fan around, B the outer one.
-  const q = add(add(start, d, before * going), t, width / 2);
-  const a = add(q, o, width);
-  const b = add(a, d, width);
-  const e = add(q, d, width);
-  for (let i = 0; i < before; i++) push(band(add(start, d, going * i), d, going, width));
-  if (turn.kind === 'landing') push([q, a, b, e]);
-  else {
-    const k = Math.tan(Math.PI / 6) * width;
-    push([q, a, add(a, d, k)]);
-    push([q, add(a, d, k), b, add(e, o, k)]);
-    push([q, add(e, o, k), e]);
-  }
-  const leave = add(centre, t, width / 2);
-  for (let i = 0; i < after; i++) push(band(add(leave, t, going * i), t, going, width));
-  return {
-    line: [start, centre, exit],
-    footprint: [
-      add(start, o, width / 2),
-      b,
-      add(exit, d, width / 2),
-      add(exit, d, -width / 2),
-      q,
-      add(start, t, width / 2),
-    ],
-    treads,
-  };
+  const turned = (v: Point2): Point2 => (turn?.side === 'left' ? [v[1], -v[0]] : [-v[1], v[0]]);
+  let at = start;
+  const line = [start];
+  const inner = [add(start, turned(d), width / 2)];
+  const outer = [add(start, turned(d), -width / 2)];
+  flightLegs(steps, turn).forEach((count, leg) => {
+    if (leg) {
+      const t = turned(d);
+      // The corner square: Q is the inner corner the winders fan around, B the outer one.
+      const q = add(at, t, width / 2);
+      const a = add(q, t, -width);
+      const b = add(a, d, width);
+      const e = add(q, d, width);
+      if (turn!.kind === 'landing') push([q, a, b, e]);
+      else {
+        const k = Math.tan(Math.PI / 6) * width;
+        push([q, a, add(a, d, k)]);
+        push([q, add(a, d, k), b, add(e, t, -k)]);
+        push([q, add(e, t, -k), e]);
+      }
+      const centre = add(at, d, width / 2);
+      line.push(centre);
+      inner.push(q);
+      outer.push(b);
+      at = add(centre, t, width / 2);
+      d = t;
+    }
+    for (let i = 0; i < count; i++) push(band(add(at, d, going * i), d, going, width));
+    at = add(at, d, going * count);
+  });
+  inner.push(add(at, turned(d), width / 2));
+  outer.push(add(at, turned(d), -width / 2));
+  return { line: [...line, at], footprint: [...outer, ...inner.reverse()], treads };
 }
 
 /** The flight's outline on the plan: what it covers, and the stairwell above it. */

@@ -503,11 +503,19 @@ test('a quarter-turn stair keeps its shape through a share link, a straight one 
       end: [1, 4],
       quarterTurn: { kind: 'landing', side: 'right', at: 'bottom' },
     },
+    {
+      id: 'double',
+      ...flight,
+      start: [1, 1],
+      end: [1, 4],
+      quarterTurn: { kind: 'landing', side: 'left', at: 'both' },
+    },
   ];
-  const [straight, turned] = unpackShareDocument(packShareDocument(project as ShareDocument))
+  const [straight, turned, twice] = unpackShareDocument(packShareDocument(project as ShareDocument))
     .levels[0].stairs!;
   assert.equal('quarterTurn' in straight, false);
   assert.deepEqual(turned.quarterTurn, { kind: 'landing', side: 'right', at: 'bottom' });
+  assert.deepEqual(twice.quarterTurn, { kind: 'landing', side: 'left', at: 'both' });
 });
 
 test('shower panel lengths survive the link', async () => {

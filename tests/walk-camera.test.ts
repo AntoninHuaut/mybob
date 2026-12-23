@@ -338,7 +338,7 @@ test('a flight standing over the stairwell of the one below is climbed like any 
 });
 
 for (const kind of ['winders', 'landing'] as const)
-  for (const at of ['bottom', 'middle', 'top'] as const)
+  for (const at of ['bottom', 'middle', 'top', 'both'] as const)
     test(`a quarter turn with ${kind} at the ${at} is climbed along its line to the upper floor`, async (t) => {
       const base = house();
       const [ground, upper] = base.levels;
@@ -352,10 +352,8 @@ for (const kind of ['winders', 'landing'] as const)
       const turned = { ...base, levels: [{ ...ground, stairs: [stair] }, upper] };
       const project = validateProject(withStairVoids(base, turned));
       const { viewer, resets, stand, walkTo, settle } = await visit(t, 0, project);
-      const [, corner, exit] = stairLayout(stair).line;
       stand([0.8, 1]);
-      walkTo(corner, 6);
-      walkTo(exit, 6);
+      for (const corner of stairLayout(stair).line.slice(1)) walkTo(corner, 6);
       await settle();
       assert.equal(viewer.level.id, upper.id);
       assert.deepEqual(resets, []);
