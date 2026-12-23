@@ -184,8 +184,8 @@
   color: var(--green);
   font-weight: 600;
 }
-/* Laid straight on the sky, without a panel behind them. */
-.viewport.dark-sky :is(#view-title, #view-subtitle) {
+/* Laid straight on the sky; in a walk, a light panel sits behind them. */
+.viewport.dark-sky:not(.walking) :is(#view-title, #view-subtitle) {
   color: #e8ece6 !important;
 }
 .stair-navigation {
