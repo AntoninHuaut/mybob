@@ -66,6 +66,20 @@ export const optionalCodec = <P>(codec: ParamsCodec<P>): ParamsCodec<P | undefin
 export const anyParamsCodec = <P>(codec: ParamsCodec<P>) =>
   codec as unknown as ParamsCodec<FurnitureParams | undefined>;
 
+/**
+ * Parameters added to a category once links of it were shared: written at the end of a link, and
+ * only for the pieces that use them, so every earlier link keeps its bytes.
+ */
+export interface ParamsExtras<P> {
+  used(params: P | undefined): boolean;
+  pack(writer: ParamsWriter, params: P): void;
+  /** The parameters completed with the extras; `params` is what the codec read. */
+  unpack(reader: ParamsReader, params: P | undefined): P;
+}
+/** Erases a category's parameter type, like `anyParamsCodec`. */
+export const anyParamsExtras = <P>(extras: ParamsExtras<P>) =>
+  extras as unknown as ParamsExtras<FurnitureParams>;
+
 /** Pure data rules of one family of categories; no DOM or Babylon here. */
 export interface CategoryModel {
   presets: Partial<Record<FurnitureKind, FurniturePreset>>;
@@ -73,6 +87,7 @@ export interface CategoryModel {
   floorFinish?(item: FurnitureItem): RoomFloorFinish | undefined;
   /** Share-link wire of the parameters, for a family whose items carry any. */
   codec?: ParamsCodec<FurnitureParams | undefined>;
+  extras?: ParamsExtras<FurnitureParams>;
   /** Checks the parameters of an item of this family. */
   validate?(item: FurnitureItem): void;
   /** Fills this family's defaults on a new item of one of its categories. */

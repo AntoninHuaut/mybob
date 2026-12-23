@@ -354,6 +354,14 @@ function plateLinks({ levels, furnishing }: ShareDocument): number[][] {
   return links;
 }
 
+/** Every piece with parameters newer than its category's codec: level, then piece. */
+const extraParams = ({ levels, furnishing }: ShareDocument) =>
+  levels.flatMap(({ id }, l) =>
+    (furnishing?.levels[id] ?? []).flatMap((item, i) =>
+      CATEGORY_MODELS[item.kind].extras?.used(item.params) ? [{ place: [l, i], item }] : [],
+    ),
+  );
+
 /**
  * Packs a complete export document. The binary description is deterministic: two identical
  * states always produce the same bytes, whatever the platform.
@@ -395,6 +403,7 @@ function packProject(packer: Packer, project: ShareDocument): void {
       !!project.site.roofs?.some((roof) => roof.vents?.length));
   const flueColors = !!project.flues?.some((flue) => flue.stackColor !== undefined);
   const links = plateLinks(project);
+  const extras = extraParams(project);
   packer.u(
     (project.site ? 1 : 0) |
       (project.solar ? 2 : 0) |
@@ -403,7 +412,8 @@ function packProject(packer: Packer, project: ShareDocument): void {
       (project.finishes?.floorFinish === 'blond-parquet' ? 16 : 0) |
       (detailed ? 32 : 0) |
       (flueColors ? 64 : 0) |
-      (links.length ? 128 : 0),
+      (links.length ? 128 : 0) |
+      (extras.length ? 256 : 0),
   );
   packer.str(project.id);
   packer.str(project.name);
@@ -649,6 +659,13 @@ function packProject(packer: Packer, project: ShareDocument): void {
   if (links.length) {
     packer.u(links.length);
     for (const link of links) for (const index of link) packer.u(index);
+  }
+  if (extras.length) {
+    packer.u(extras.length);
+    for (const { place, item } of extras) {
+      for (const index of place) packer.u(index);
+      CATEGORY_MODELS[item.kind].extras!.pack(packer, item.params!);
+    }
   }
 }
 
@@ -1233,6 +1250,16 @@ function readProject(reader: Unpacker): ShareDocument {
       if (item?.kind !== 'wall-plate' || post >= item.params.posts.length || !id)
         throw new LinkPackError('Liaison de plaque illisible.');
       (item.params.targets ??= item.params.posts.map(() => []))[post].push(id);
+    }
+  }
+  if (flags & 256) {
+    const count = reader.count(100_000);
+    for (let i = 0; i < count; i++) {
+      const level = project.levels[reader.u()];
+      const item = level && project.furnishing?.levels[level.id][reader.u()];
+      const extras = item && CATEGORY_MODELS[item.kind].extras;
+      if (!extras) throw new LinkPackError('Réglages de meuble illisibles.');
+      item.params = extras.unpack(reader, item.params);
     }
   }
   return project;

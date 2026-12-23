@@ -5,6 +5,7 @@ import { kitchenForm } from './kitchen/form';
 import { runsForm } from './runs/form';
 import { showerForm } from './shower/form';
 import { sofaForm } from './sofa/form';
+import { deskForm } from './tables/form';
 import { tvForm } from './tv/form';
 import type { PlateTarget } from './wall-plate/controls';
 import { wallPlateForm } from './wall-plate/form';
@@ -17,7 +18,7 @@ export const CATEGORY_FORMS: Record<FurnitureKind, readonly CategoryForm[]> = {
   kitchen: [runsForm, kitchenForm],
   shower: [showerForm],
   table: [],
-  desk: [],
+  desk: [deskForm],
   'coffee-table': [],
   'side-table': [],
   chair: [],

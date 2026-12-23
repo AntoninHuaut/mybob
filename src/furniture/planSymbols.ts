@@ -309,7 +309,7 @@ export function planSymbolLines(item: FurnitureItem): Point2[][] {
           [hw - 0.04, hd - 0.05],
         ],
       ];
-      if (w >= 0.9) {
+      if (w >= 0.9 && (item.params?.drawers ?? true)) {
         lines.push([
           [w * 0.17, -hd + 0.04],
           [w * 0.17, hd - 0.05],

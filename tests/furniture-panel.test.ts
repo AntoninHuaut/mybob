@@ -890,6 +890,19 @@ test('removing a kitchen run takes its equipment along and renumbers the rest', 
   }
 });
 
+test('desk settings are saved from the dialog', () => {
+  const { window, editor, getItems, cleanup } = setup(true, 'desk');
+  try {
+    const form = editor.querySelector<DOMForm>('form')!;
+    (form.elements.namedItem('deskBase') as unknown as DOMInput).value = 'lift';
+    form.reportValidity = () => true;
+    form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
+    assert.deepEqual(getItems()[0].params, { base: 'lift', drawers: true });
+  } finally {
+    cleanup();
+  }
+});
+
 test('renaming preserves precise geometry and absent optional spaces', () => {
   const { window, panel, editor, getItems, setItems, cleanup } = setup(true, 'tv');
   try {

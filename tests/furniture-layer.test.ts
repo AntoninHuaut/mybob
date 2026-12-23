@@ -1282,10 +1282,12 @@ test('tv-stand handles sit proud of the doors and stay within the item depth', (
       }),
     ]);
     scene.meshes.forEach((mesh) => mesh.computeWorldMatrix(true));
-    const parts = scene.meshes.filter((mesh) => mesh.metadata?.id === 'tvs');
-    const handleMesh = parts.find(
-      (mesh) => mesh.getBoundingInfo().boundingBox.minimumWorld.y > level.elevation + 0.5 * 0.5,
-    )!;
+    const parts = scene.meshes.filter((m) => m.metadata?.id === 'tvs' && m.isPickable);
+    // The handles hang above the feet and below the top, whose boards belong to the body.
+    const handleMesh = parts.find((mesh) => {
+      const { minimumWorld, maximumWorld } = mesh.getBoundingInfo().boundingBox;
+      return minimumWorld.y > level.elevation + 0.15 && maximumWorld.y < level.elevation + 0.47;
+    })!;
     assert.ok(handleMesh, 'expected dedicated metal handle mesh');
     const handleBox = handleMesh.getBoundingInfo().boundingBox;
     assert.ok(
@@ -1296,10 +1298,11 @@ test('tv-stand handles sit proud of the doors and stay within the item depth', (
       Math.abs(handleBox.maximumWorld.z - (6 + 0.42 / 2)) < 1e-4,
       `handle front does not reach front face: ${handleBox.maximumWorld.z}`,
     );
-    const panel = Math.min(1.5, 0.42, 0.5) * 0.08;
-    const probeX = 6 + (1.5 / 3 - panel / 4);
-    const probeY = level.elevation + 0.5 * 0.7;
-    const ray = new Ray(new Vector3(probeX, probeY, 6 + 0.5), new Vector3(0, 0, -1), 1);
+    // The upper drawer of the right column, whose bar handle is a centimetre high.
+    const ray = [...Array(60).keys()]
+      .map((i) => level.elevation + 0.3 + i * 0.003)
+      .map((y) => new Ray(new Vector3(6.49, y, 6.5), new Vector3(0, 0, -1), 1))
+      .find((probe) => probe.intersectsMesh(handleMesh).hit)!;
     const handleHit = scene.pickWithRay(ray, (mesh) => mesh.metadata?.id === 'tvs');
     assert.equal(handleHit?.pickedMesh?.name, handleMesh.name);
     const doorHit = scene.pickWithRay(

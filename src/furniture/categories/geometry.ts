@@ -10,8 +10,8 @@ import { chair, ottoman, stool } from './seating/geometry';
 import { shower } from './shower/geometry';
 import { sofa } from './sofa/geometry';
 import { stove } from './stoves/geometry';
-import { bookcase, tvStand, wardrobe } from './storage/geometry';
-import { table } from './tables/geometry';
+import { bookcase, drawerChest, tvStand, wardrobe } from './storage/geometry';
+import { desk, table } from './tables/geometry';
 import { tv } from './tv/geometry';
 import { wallLight } from './wall-light/geometry';
 import { wallPlate } from './wall-plate/geometry';
@@ -26,8 +26,8 @@ export const PIECE_BUILDERS: Record<FurnitureKind, PieceBuilder> = {
   wardrobe,
   dressing,
   kitchen,
-  desk: table,
-  cabinet: wardrobe,
+  desk,
+  cabinet: drawerChest,
   custom: plainBlock,
   'tv-stand': tvStand,
   tv,

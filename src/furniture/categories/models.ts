@@ -11,7 +11,7 @@ import { showerModel } from './shower/model';
 import { sofaModel } from './sofa/model';
 import { stovesModel } from './stoves/model';
 import { storageModel } from './storage/model';
-import { tablesModel } from './tables/model';
+import { deskModel, tablesModel } from './tables/model';
 import { tvModel } from './tv/model';
 import { wallLightModel } from './wall-light/model';
 import { wallPlateModel } from './wall-plate/model';
@@ -26,7 +26,7 @@ export const CATEGORY_MODELS: Record<FurnitureKind, CategoryModel> = {
   shower: showerModel,
   bed: bedModel,
   table: tablesModel,
-  desk: tablesModel,
+  desk: deskModel,
   'coffee-table': tablesModel,
   'side-table': tablesModel,
   chair: chairModel,

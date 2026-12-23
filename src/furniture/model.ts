@@ -215,6 +215,14 @@ export interface WallPlateParams {
   targets?: string[][];
 }
 
+/** Desk parameters; absent is four legs and a drawer unit. */
+export interface DeskParams {
+  /** `lift` is the pair of telescopic columns of an electric desk. */
+  base: 'legs' | 'lift';
+  /** A drawer unit hangs under the right of the top. */
+  drawers: boolean;
+}
+
 /** The parameters a category carries, by kind; every other kind carries none. */
 export interface FurnitureParamsByKind {
   /** Absent: a straight sofa. */
@@ -227,6 +235,8 @@ export interface FurnitureParamsByKind {
   /** Absent: the default generic bed. */
   bed?: BedParams;
   'wall-plate': WallPlateParams;
+  /** Absent: four legs and a drawer unit. */
+  desk?: DeskParams;
 }
 export type ParametricKind = keyof FurnitureParamsByKind;
 export type FurnitureParams = NonNullable<FurnitureParamsByKind[ParametricKind]>;
@@ -275,6 +285,7 @@ const PARAMETRIC: Record<ParametricKind, true> = {
   tv: true,
   bed: true,
   'wall-plate': true,
+  desk: true,
 };
 /** The kinds that carry parameters; the record above makes the compiler flag a missing kind. */
 export const PARAMETRIC_KINDS = Object.keys(PARAMETRIC) as ParametricKind[];
@@ -524,7 +535,8 @@ export type FurnitureInput = Partial<FurnitureBase> & {
     Partial<ShowerParams> &
     Partial<TvParams> &
     Partial<BedParams> &
-    Partial<WallPlateParams>;
+    Partial<WallPlateParams> &
+    Partial<DeskParams>;
 };
 
 export function createFurniture(input: FurnitureInput = {}): FurnitureItem {
