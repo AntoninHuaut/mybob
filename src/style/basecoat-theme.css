@@ -566,15 +566,7 @@
   }
 
   /* Unified disclosure chevron replacing native browser triangles across panels and dialogs. */
-  :is(
-      .furniture-checks,
-      .arrangement-panel,
-      .furniture-placement,
-      .furniture-advanced,
-      .furniture-linker,
-      .furniture-dimensions
-    )
-    > summary,
+  :is(.furniture-checks, .arrangement-panel, .furniture-dimensions) > summary,
   .solar-form summary {
     display: flex;
     align-items: center;
@@ -582,39 +574,16 @@
     gap: 8px;
     list-style: none;
   }
-  :is(
-      .furniture-checks,
-      .arrangement-panel,
-      .furniture-placement,
-      .furniture-advanced,
-      .furniture-linker,
-      .furniture-dimensions
-    )
+  :is(.furniture-checks, .arrangement-panel, .furniture-dimensions)
     > summary::-webkit-details-marker,
   .solar-form summary::-webkit-details-marker {
     display: none;
   }
-  :is(
-      .furniture-checks,
-      .arrangement-panel,
-      .furniture-placement,
-      .furniture-advanced,
-      .furniture-linker,
-      .furniture-dimensions
-    )
-    > summary[hidden],
+  :is(.furniture-checks, .arrangement-panel, .furniture-dimensions) > summary[hidden],
   .solar-form summary[hidden] {
     display: none;
   }
-  :is(
-      .furniture-checks,
-      .arrangement-panel,
-      .furniture-placement,
-      .furniture-advanced,
-      .furniture-linker,
-      .furniture-dimensions
-    )
-    > summary::after,
+  :is(.furniture-checks, .arrangement-panel, .furniture-dimensions) > summary::after,
   .solar-form summary::after {
     content: '';
     width: 15px;

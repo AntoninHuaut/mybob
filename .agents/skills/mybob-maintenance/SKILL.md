@@ -19,7 +19,7 @@ Use this repository-local skill when changing the house viewer, furniture UI, pr
 `docs/ARCHITECTURE.md` carries the module map, the data flow, the three view modes and the
 invariants. Read it instead of scanning `src/`. Two details it does not spell out:
 
-- Every furniture edit action goes through `editorDraft.ts` and is committed only by
+- Every furniture setting is staged in `editorDraft.ts` and committed only by
   `onApplyDraft`.
 - Solar mathematics live in `src/scene/solar.ts`, settings validation in
   `src/model/solarSettings.ts`, controls and local preferences in `src/ui/solarPanel.ts`.

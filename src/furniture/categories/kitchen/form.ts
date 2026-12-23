@@ -1,6 +1,6 @@
 import type { FurnitureItem, KitchenConfiguration, KitchenSlot } from '../../model';
 import { surfaceField, surfaceFromForm } from '../../surfaceField';
-import { cm, control, type CategoryForm } from '../categoryForm';
+import { cm, control, type CategoryForm, type FormPage } from '../categoryForm';
 import { CARD, numberField, removeRunRows, renumberRows } from '../runs/fields';
 import { readRunChain, syncRunTotals } from '../runs/form';
 import {
@@ -9,6 +9,7 @@ import {
   extrasFields,
   islandActive,
   keepExactExtras,
+  matchDrawers,
   readExtras,
   removeRunExtras,
   resetExtras,
@@ -21,22 +22,42 @@ import { isColumn } from './model';
 const kitchenOf = (item: FurnitureItem): KitchenConfiguration | undefined =>
   item.kind === 'kitchen' ? item.params : undefined;
 
-function kitchenFields(item: FurnitureItem): string {
+function kitchenPages(item: FurnitureItem): FormPage[] {
   const k = kitchenOf(item);
   const wallOn = Boolean(k?.wallUnits);
-  return `<fieldset data-kitchen-fields class="furniture-shape-fields"><legend>Plan de travail et équipements</legend>
-    ${numberField('worktopHeight', 'Hauteur du plan', cm(k?.worktopHeight ?? 0.9), 30)}
+  const marker = 'data-kitchen-fields';
+  return [
+    {
+      title: 'Plan de travail',
+      marker,
+      body: `${numberField('worktopHeight', 'Hauteur du plan', cm(k?.worktopHeight ?? 0.9), 30)}
     <label class="furniture-field furniture-tone-field">Teinte du plan<input type="color" name="worktopColor" value="${k?.worktopColor ?? '#b58d62'}"></label>
-    ${surfaceField('worktopSurface', 'Matière du plan', k?.worktopSurface)}
-    <label class="furniture-lock"><input type="checkbox" class="input" name="kitchenWallUnits"${wallOn ? ' checked' : ''}> Meubles hauts</label>
+    ${surfaceField('worktopSurface', 'Matière du plan', k?.worktopSurface)}`,
+    },
+    {
+      title: 'Équipements',
+      marker,
+      body: `<p class="furniture-form-note">Les positions partent du repère 0 cm du tronçon.</p>
+    <div data-kitchen-slots>${(k?.slots ?? []).map((slot, i) => slotRow(slot, i, true)).join('')}</div>
+    <button type="button" class="btn dressing-add-run" data-variant="outline" data-size="sm" data-kitchen-add>Ajouter un équipement</button>`,
+    },
+    {
+      title: 'Hauts, crédence, îlot',
+      marker,
+      body: `<label class="furniture-lock"><input type="checkbox" class="input" name="kitchenWallUnits"${wallOn ? ' checked' : ''}> Meubles hauts</label>
     <div data-kitchen-wall-fields class="furniture-field-grid"${wallOn ? '' : ' hidden'}>${numberField('kitchenWallBottom', 'Bas des meubles hauts', cm(k?.wallUnits?.bottom ?? 1.4))}
     ${numberField('kitchenWallHeight', 'Hauteur meubles hauts', cm(k?.wallUnits?.height ?? 0.7), 10)}
     ${numberField('kitchenWallDepth', 'Profondeur meubles hauts', cm(k?.wallUnits?.depth ?? 0.35), 10)}</div>
     ${extrasFields(k)}
-    <p class="furniture-form-note">La hauteur hors tout inclut les colonnes et les meubles hauts. Les positions des équipements partent du repère 0 cm du tronçon.</p>
-    <div data-kitchen-slots>${(k?.slots ?? []).map((slot, i) => slotRow(slot, i, true)).join('')}</div>
-    <button type="button" class="dressing-add-run" data-kitchen-add>Ajouter un équipement</button>
-    ${advancedFields(k)}</fieldset>`;
+    <p class="furniture-form-note">La hauteur hors tout inclut les colonnes et les meubles hauts.</p>`,
+    },
+    {
+      title: 'Façades et joues',
+      marker,
+      advanced: true,
+      body: advancedFields(k),
+    },
+  ];
 }
 function syncKitchenWallUnits(form: HTMLFormElement): void {
   const box = control(form, 'kitchenWallUnits');
@@ -122,13 +143,15 @@ const drawSlots = (form: HTMLFormElement) =>
 
 /** Worktop, wall units and equipment; the run chain itself comes from the runs form. */
 export const kitchenForm: CategoryForm = {
-  fields: kitchenFields,
+  pages: kitchenPages,
   sync(form, kind) {
-    const fields = form.querySelector<HTMLFieldSetElement>('[data-kitchen-fields]');
-    if (!fields) return;
+    const pages = form.querySelectorAll<HTMLFieldSetElement>('[data-kitchen-fields]');
+    if (!pages.length) return;
     const active = kind !== undefined;
-    fields.hidden = !active;
-    fields.disabled = !active || form.dataset.geometryLocked === 'true';
+    for (const fields of pages) {
+      fields.hidden = !active;
+      fields.disabled = !active || form.dataset.geometryLocked === 'true';
+    }
     if (!active) return;
     syncExtras(form);
     syncKitchenWallUnits(form);
@@ -143,6 +166,7 @@ export const kitchenForm: CategoryForm = {
   },
   change(form, input) {
     kitchenSlotChange(input);
+    matchDrawers(form, input.name);
     if (!input.name?.startsWith('kitchen')) return;
     syncExtras(form);
     syncKitchenWallUnits(form);
@@ -192,7 +216,7 @@ export const kitchenForm: CategoryForm = {
         originalIndex !== undefined && originalIndex !== ''
           ? before.slots[Number(originalIndex)]
           : undefined;
-      if (!old || old.kind !== slot.kind) return;
+      if (!old) return;
       if (unchanged(`kitchenOffset${i}`)) slot.offset = old.offset;
       if (unchanged(`kitchenWidth${i}`)) slot.width = old.width;
       if (slot.lowerDoor !== undefined && unchanged(`kitchenLowerDoor${i}`))

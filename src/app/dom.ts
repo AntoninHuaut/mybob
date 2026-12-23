@@ -45,9 +45,17 @@ export function activeButton(selector: string, active: boolean) {
 }
 
 /** A modal opens or closes: release the pointer lock and pause the scene while it is open. */
+let walkHeld = false;
+
 export function pauseForDialog(open: boolean) {
   if (open && document.pointerLockElement) document.exitPointerLock();
-  app.viewer.setPaused(open);
+  app.viewer.setPaused(open || walkHeld);
+}
+
+/** Keeps the visit still while a piece is being set, even once a dialog over it closes. */
+export function holdWalk(held: boolean) {
+  walkHeld = held;
+  pauseForDialog(held);
 }
 
 export function openDialog(title: string, content: string, wide = false) {

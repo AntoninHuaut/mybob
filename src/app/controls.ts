@@ -7,7 +7,7 @@ import { sourceDialogHtml } from '../ui/sourcePanel';
 import { exportSceneImage } from '../ui/imageExport';
 import { setHidden } from '../ui/domWrites';
 import { number } from '../ui/format';
-import { activeButton, closeDialog, el, openDialog, toast } from './dom';
+import { activeButton, closeDialog, el, openDialog, pauseForDialog, toast } from './dom';
 import { passageToolActive, setPassageTool, wirePassageTool } from './passageTool';
 import { wirePopover } from './popover';
 import { app } from './state';
@@ -185,7 +185,11 @@ export function wireNavigationControls() {
   }
   const responsiveSidebar = matchMedia('(min-width: 761px)');
   responsiveSidebar.addEventListener('change', () =>
-    setSidebar(responsiveSidebar.matches ? readSidebarPreferences().open : false, false),
+    setSidebar(
+      el('.workspace').classList.contains('inspecting') ||
+        (responsiveSidebar.matches && readSidebarPreferences().open),
+      false,
+    ),
   );
   el('#walk-speed').addEventListener('input', () => updateNavigationPreferences());
   el('#look-sensitivity').addEventListener('input', () => updateNavigationPreferences());
@@ -457,7 +461,7 @@ export function wireViewportControls() {
   el('#rail-source-info').addEventListener('click', openSourceInfo);
   const dialog = el<HTMLDialogElement>('#info-dialog');
   el('#close-dialog').addEventListener('click', () => dialog.close());
-  dialog.addEventListener('close', () => viewer.setPaused(false));
+  dialog.addEventListener('close', () => pauseForDialog(false));
   dialog.addEventListener('click', (event) => {
     if (event.target === dialog) {
       const r = dialog.getBoundingClientRect();

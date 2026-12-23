@@ -1,5 +1,5 @@
 import type { DressingBay, FurnitureItem } from '../../model';
-import { cm, control, type CategoryForm } from '../categoryForm';
+import { cm, control, type CategoryForm, type FormPage } from '../categoryForm';
 import { CARD, numberField, removeRunRows, renumberRows } from './fields';
 import { readRunChain } from './form';
 import { cornerDepth, MAX_BAYS, PLAIN_FRAME } from './model';
@@ -28,12 +28,16 @@ function bayRow(bay: DressingBay, i: number, original = false): string {
     <button type="button" class="btn text-button" data-variant="destructive-ghost" data-size="sm" data-bay-remove>Retirer ce caisson</button></div></div>`;
 }
 
-function baysFields(item: FurnitureItem): string {
+function baysPage(item: FurnitureItem): FormPage {
   const bays = baysOf(item);
-  return `<fieldset data-bays-fields class="furniture-shape-fields"><details${bays.length ? ' open' : ''}><summary class="min-h-9 cursor-pointer px-0 py-2 text-[13px] font-[550]">Avancé</summary>
-    <p class="furniture-form-note">Sans caisson, chaque tronçon porte une étagère et une tringle. Les caissons fixent la largeur et les aménagements de chaque partie ; les hauteurs partent du bas du meuble.</p>
+  return {
+    title: 'Aménagement intérieur',
+    marker: 'data-bays-fields',
+    advanced: true,
+    body: `<p class="furniture-form-note">Sans caisson, chaque tronçon porte une étagère et une tringle. Les caissons fixent la largeur et les aménagements de chaque partie ; les hauteurs partent du bas du meuble.</p>
     <div data-bays>${bays.map((bay, i) => bayRow(bay, i, true)).join('')}</div>
-    <button type="button" class="dressing-add-run" data-bay-add>Ajouter un caisson</button></details></fieldset>`;
+    <button type="button" class="btn dressing-add-run" data-variant="outline" data-size="sm" data-bay-add>Ajouter un caisson</button>`,
+  };
 }
 
 const parts = (text: string) => text.split(';').filter((part) => part.trim());
@@ -81,6 +85,7 @@ function withStoredMetres(bay: DressingBay, old: DressingBay): DressingBay {
         drawer.bottom,
         old.drawers.map((other) => other.bottom),
       );
+      if (bottom === drawer.bottom) return drawer;
       return { bottom, height: drawer.bottom + drawer.height - bottom };
     }),
   };
@@ -127,9 +132,9 @@ function halveWidest(form: HTMLFormElement) {
   return { run, offset: offset + half, width: half };
 }
 
-/** « Avancé » of a dressing: its frames and their fittings. */
+/** The frames of a dressing and their fittings. */
 export const baysForm: CategoryForm = {
-  fields: baysFields,
+  pages: (item) => [baysPage(item)],
   sync(form, kind) {
     const fields = form.querySelector<HTMLFieldSetElement>('[data-bays-fields]');
     if (!fields) return;

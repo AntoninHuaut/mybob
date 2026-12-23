@@ -1,6 +1,6 @@
 import { escapeHtml as esc } from '../../../ui/format';
 import type { FurnitureItem, WallPlatePost } from '../../model';
-import { cm, control, type CategoryForm } from '../categoryForm';
+import { cm, control, untouched, type CategoryForm } from '../categoryForm';
 import type { PlateTarget } from './controls';
 import {
   isControlPost,
@@ -115,5 +115,14 @@ export const wallPlateForm: CategoryForm = {
       posts: rows.map(({ post }) => post as WallPlatePost),
       ...(targets.some((ids) => ids.length) ? { targets } : {}),
     };
+  },
+  keepExact(next, item, _unchanged, form) {
+    const controls = form.querySelectorAll<HTMLInputElement | HTMLSelectElement>(
+      '[data-plate-fields] :is(select, input)',
+    );
+    // Another setting must not drop the links to what the level lacks for now.
+    if (next.kind === 'wall-plate' && item.kind === 'wall-plate' && [...controls].every(untouched))
+      next.params = item.params;
+    return false;
   },
 };

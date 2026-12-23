@@ -115,7 +115,7 @@ One line per area: **area** — files — role.
 - **Share link — URL** — `src/model/shareLink.ts` — Hash encoding/decoding, canonical state comparison
 - **Project storage** — `src/projectStorage.ts` — Reading imported projects, quarantine, 50-project limit
 - **Furniture — model** — `src/furniture/model.ts` — Types (items, sections), identifiers, storage key, unified `{ items, sections }` history
-- **Furniture materials** — `src/furniture/surfaceField.ts`, `formPreview.ts` — « Matière » select of the popup and add form; values in `model.ts`
+- **Furniture materials** — `src/furniture/surfaceField.ts`, `formPreview.ts` — « Matière » select of the settings and the add form; values in `model.ts`
 - **Furniture — rendering** — `src/furniture/layer.ts`, `planSymbols.ts` — Meshes, selection, dragging, layers, plan clipping, 2D architectural Plan silhouettes
 - **Furniture catalogue** — `src/furniture/thumbnail.ts`, `pieceParts.ts`, `panel.ts`, `app/furniturePlacing.ts` — The add dialog's pictures: `furniturePicture` builds a new piece in a virtual scene (`buildPieceParts`, the same parts as `FurnitureLayer`) and rasterizes it on the processor, a picture per frame, kept for the visit. « Poser d’un clic »: the `placing` Plan tool, whose ghost is what `findFurniturePlacement` returns
 - **Furniture — categories** — `src/furniture/categories/` — One folder per family (`tables`, `seating`, `sofa`, `storage`, `runs` for dressing chains, `kitchen`, `shower`, `tv`, `bathroom`, `stoves`, `equipment`, `wall-plate`, `wall-light`, `cube-shelf`, `turntable`, `hood`, `custom`), each split into pure `model.ts` (presets, validation, creation defaults, footprint, solid volumes, actions), DOM `form.ts` (dialog fields, reading, exact values) and Babylon `geometry.ts`; the shower adds `column.ts`, the column layout its model and geometry share; the kitchen adds `extrasForm.ts` (splashback, island, « Avancé »); `runs` adds `baysForm.ts` (a dressing's frames) and `fields.ts`, the row helpers it shares with the kitchen. `models.ts`, `forms.ts` and `geometry.ts` are the `Record<FurnitureKind, …>` registries; see [ADR 0004](adr/0004-furniture-categories-as-layered-folders.md)
@@ -125,8 +125,9 @@ One line per area: **area** — files — role.
 - **Furniture — view policy** — `src/furniture/viewState.ts` — Real camera mode and independent permission for scene interaction
 - **Furniture — placement** — `src/furniture/placement.ts` — Building constraints, free-spot search
 - **Furniture — groups** — `src/furniture/groups.ts` — Linking, transforms, constrained dragging
-- **Furniture — editing** — `src/furniture/editorDraft.ts` — Transactional draft of the popup (items and sections)
-- **Furniture — panel** — `src/furniture/panel.ts` — List (flat or collapsible sections), add, edit popup
+- **Furniture — editing** — `src/furniture/editorDraft.ts` — One candidate layout (items and sections), validated before a change reaches the session
+- **Furniture — panel** — `src/furniture/panel.ts` — List (flat or collapsible sections), add dialog
+- **Furniture — settings** — `src/furniture/inspector.ts`, `formFields.ts`, `ui/morph.ts` — `FurnitureInspector`: the selected piece's pages in place of the list. Each change is staged in a fresh draft, then `onApplyDraft`; the form is rebuilt off screen and `morph` brings the live one to it, so controls and focus survive. A family's long fields go through `CategoryForm.pages`
 - **Furniture — layouts** — `src/furniture/layouts.ts` — The furnishing of one sub-project; `LayoutSession` loads and writes items and sections per sub-project and level, and reads older variant books (active variant only)
 - **Furniture — v1 upgrade** — `src/furniture/upgradeV1.ts` — Flat v1 category fields to `params` on read; delete with its calls in `layouts.ts` and `validateFurnitureList` when no v1 data is left
 - **Furniture — arrangement** — `src/furniture/arrangement.ts` — Align, distribute, magnet (wall contact, neighbour alignment)
@@ -187,7 +188,7 @@ dropped with a level, room or wall, and gives it back when undo or redo returns 
   link opens `ui/chooseProjectToReplace.ts`; the chosen project is deleted only after the new
   one is installed.
 - Two tabs on the same storage: when another tab writes (`storage` event), this tab shows a
-  banner and stops saving until it is reloaded, popup drafts included.
+  banner and stops saving until it is reloaded.
 
 ## The three modes and their state — the most fragile point
 
@@ -661,7 +662,7 @@ last call, and read back at start-up.
     that copy as long as it has not changed (`adoptedCopy`).
 - **Pasting a link into an open tab** (`hashchange`, `wireLinkNavigation`) opens it the same way; a
   link that cannot be read leaves the project and its address as they were. It is refused while a
-  window is open, whose draft belongs to the project on screen.
+  window is open.
 - **Tab reload**: `sessionStorage` remembers the last 8 hashes published by this tab (only
   after `replaceState` succeeded) and the hash shown at `pagehide`; no hash is published once
   the page is being left. A reload starts with the URL of the moment it was requested, so a
@@ -683,8 +684,8 @@ last call, and read back at start-up.
 - Stable identifiers, `schemaVersion: 1`, validation on import.
 - Identifiers only live in memory and in `localStorage`; the link pack is a transport
   projection that renumbers them — never reuse the pack as state.
-- Furniture dialogs are transactional: everything stays a draft until Enregistrer (Save),
-  Annuler (Cancel) discards it all.
+- A furniture setting applies at once as one history step, or is refused and changes nothing;
+  « Revenir au départ » restores the layout found when its settings opened.
 - Reactivity does not replace a native control while typing.
 - Walk and exterior keep full volumes; an explicit cutaway keeps priority.
 - Shader effects persist for the current scene: automatic cutaways switch wall materials as

@@ -24,7 +24,7 @@ import {
 import { activeButton, el } from './dom';
 import { popoverMenu } from './popover';
 import { app } from './state';
-import { setFurnitureView } from './furnitureController';
+import { closeFurnitureEditor, setFurnitureView } from './furnitureController';
 import { saveOnboarding } from './preferences';
 import { releaseWalkStick } from './touchWalk';
 
@@ -35,6 +35,7 @@ import { releaseWalkStick } from './touchWalk';
  */
 
 export function setSidebarTab(tab: 'house' | 'furniture', focus = false) {
+  if (tab === 'house') closeFurnitureEditor();
   for (const name of ['house', 'furniture'] as const) {
     const button = el<HTMLButtonElement>(`#sidebar-${name}-tab`);
     const selected = name === tab;
@@ -75,6 +76,7 @@ export function setSidebarCollapsedStyle(
 }
 
 export function setSidebar(open: boolean, persist = true) {
+  if (!open) closeFurnitureEditor();
   const desktop = matchMedia('(min-width: 761px)').matches;
   const label = open ? 'Masquer le panneau du projet' : 'Afficher le panneau du projet';
   el('.workspace').classList.toggle('sidebar-open', !desktop && open);
