@@ -130,9 +130,6 @@ dialog p {
   }
 }
 @media (max-width: 760px) {
-  .viewport:has(.solar-timeline:not([hidden])) .mini-card {
-    display: none;
-  }
   :root {
     --sidebar-panel-width: 320px;
   }

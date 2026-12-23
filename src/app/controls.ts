@@ -487,7 +487,9 @@ export function wireViewportControls() {
       setPassageTool(false);
       syncDisplayControls();
     } else if (document.querySelector(unfoldedSolarBar)) {
-      document.querySelector<HTMLButtonElement>(unfoldedSolarBar)!.click();
+      const chevron = document.querySelector<HTMLButtonElement>(unfoldedSolarBar)!;
+      chevron.click();
+      chevron.focus();
     } else if (clearSelectedFurniture()) {
       return;
     } else if (el('.workspace').classList.contains('sidebar-open')) {

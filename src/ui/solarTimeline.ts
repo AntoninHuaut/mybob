@@ -128,7 +128,9 @@ export class SolarTimeline {
     if (!this.day || !this.settings) return;
     const slider = this.control<HTMLInputElement>('[data-solar-timeline-slider]');
     const endMinutes = Number(slider.max);
-    const startMinutes = Math.min(Number(slider.value), endMinutes);
+    const current = Number(slider.value);
+    // A day already played to its end starts again.
+    const startMinutes = current < endMinutes ? current : 0;
     const animation = {
       startMinutes,
       endMinutes,
