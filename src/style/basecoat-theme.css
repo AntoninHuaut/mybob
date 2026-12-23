@@ -203,22 +203,33 @@
     font-size: 12px;
   }
   .solar-timeline .btn {
-    height: 30px;
-    min-height: 30px;
+    flex: none;
+    height: var(--solar-control);
+    min-width: var(--solar-control);
+    min-height: var(--solar-control);
     padding: 0 8px;
     font-size: 12px;
   }
-  .solar-timeline-play-row .btn {
+  .solar-timeline .btn:has(svg) {
+    padding: 0;
+  }
+  .solar-timeline .input {
     flex: 1;
+    min-width: 0;
+    height: var(--solar-control);
+    min-height: var(--solar-control);
+    margin: 0;
   }
-  .solar-timeline-play-row .btn[aria-pressed='true'] {
-    border-color: transparent;
-    background-color: var(--primary);
-    color: var(--primary-foreground);
+  .solar-timeline input[type='date'].input {
+    appearance: none;
+    padding: 4px 7px;
+    font-size: 12px;
   }
-  .solar-timeline-play-row .btn[aria-pressed='true']:hover {
-    background-color: var(--green-dark);
-    color: var(--primary-foreground);
+  /* Safari zooms the page into a focused field under 16 px. */
+  @media (pointer: coarse) {
+    .solar-timeline input[type='date'].input {
+      font-size: 16px;
+    }
   }
   .furniture-history .btn {
     width: 30px;
@@ -326,12 +337,6 @@
     font-size: 12px;
     appearance: textfield;
     -moz-appearance: textfield;
-  }
-  .solar-timeline input[type='date'].input {
-    height: 30px;
-    min-height: 30px;
-    padding: 4px 7px;
-    font-size: 12px;
   }
   .plan-inspector-form .input:not([type='checkbox']):not([type='color']),
   .plan-inspector-form select.select {
@@ -567,8 +572,7 @@
       .furniture-placement,
       .furniture-advanced,
       .furniture-linker,
-      .furniture-dimensions,
-      .solar-timeline
+      .furniture-dimensions
     )
     > summary,
   .solar-form summary {
@@ -584,8 +588,7 @@
       .furniture-placement,
       .furniture-advanced,
       .furniture-linker,
-      .furniture-dimensions,
-      .solar-timeline
+      .furniture-dimensions
     )
     > summary::-webkit-details-marker,
   .solar-form summary::-webkit-details-marker {
@@ -597,8 +600,7 @@
       .furniture-placement,
       .furniture-advanced,
       .furniture-linker,
-      .furniture-dimensions,
-      .solar-timeline
+      .furniture-dimensions
     )
     > summary[hidden],
   .solar-form summary[hidden] {
@@ -610,8 +612,7 @@
       .furniture-placement,
       .furniture-advanced,
       .furniture-linker,
-      .furniture-dimensions,
-      .solar-timeline
+      .furniture-dimensions
     )
     > summary::after,
   .solar-form summary::after {

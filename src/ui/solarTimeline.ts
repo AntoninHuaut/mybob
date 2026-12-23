@@ -1,12 +1,13 @@
 import type { SolarSettings } from '../model/types';
 import { localDateTimeToInstant } from '../scene/solar';
 import { setHidden } from './domWrites';
+import { icon } from './icons';
 import { syncRangeProgress } from './rangeSync';
 import { solarDay, solarLocalDate, solarLocalTime, type SolarDay } from './solarDay';
 
 /** Compact scene controls; native inputs stay mounted while the slider moves. */
 export class SolarTimeline {
-  readonly element = document.createElement('details');
+  readonly element = document.createElement('div');
   private settings?: SolarSettings;
   private instant = new Date();
   private day?: SolarDay;
@@ -24,16 +25,14 @@ export class SolarTimeline {
     onSettings: () => void,
   ) {
     this.element.className = 'solar-timeline';
-    this.element.open = true;
     setHidden(this.element, true);
-    this.element.innerHTML = `<summary class="cursor-pointer px-3 py-[9px] font-semibold">Soleil <span data-solar-timeline-time class="ml-auto font-medium tabular-nums"></span></summary>
-      <div class="solar-timeline-body px-3 pb-2.5 pt-0">
-        <div class="solar-timeline-date-row flex items-end gap-[5px] max-[760px]:flex-wrap"><label class="grid min-w-0 flex-1 gap-1 max-[760px]:basis-full">Date sur place<input type="date" class="input" min="0001-01-01" max="9999-12-30" data-solar-timeline-date></label><button type="button" class="btn" data-variant="outline" data-size="sm" data-solar-season="summer">Été</button><button type="button" class="btn" data-variant="outline" data-size="sm" data-solar-season="winter">Hiver</button><button type="button" class="btn" data-variant="outline" data-size="sm" data-solar-timeline-settings aria-label="Localisation et orientation du soleil" title="Localisation et orientation">Réglages</button></div>
-        <label class="solar-timeline-slider mt-[9px] grid gap-[3px]">Heure sur place<input type="range" class="input m-0 w-full" min="0" step="1" data-solar-timeline-slider></label>
-        <div class="solar-timeline-play-row mt-1.5 flex"><button type="button" class="btn" data-variant="outline" data-size="sm" data-solar-timeline-play aria-pressed="false" title="Dérouler la journée en 12 secondes">Animer la journée</button></div>
-        <p data-solar-timeline-day class="mb-0 mt-[5px] leading-[1.4]"></p><p class="solar-timeline-note mb-0 mt-[5px] text-[11px] leading-[1.4] text-[var(--muted-foreground)]">Lever / coucher approximatifs · Plan : éclairage neutre</p>
-        <p class="solar-timeline-status empty:hidden text-[var(--warning)]" data-solar-timeline-status role="status"></p>
-      </div>`;
+    this.element.innerHTML = `<div id="solar-timeline-options" class="solar-timeline-options" data-solar-timeline-options hidden>
+        <div class="solar-timeline-row"><input type="date" class="input" min="0001-01-01" max="9999-12-30" aria-label="Date sur place" data-solar-timeline-date><button type="button" class="btn" data-variant="outline" data-size="sm" data-solar-season="summer">Été</button><button type="button" class="btn" data-variant="outline" data-size="sm" data-solar-season="winter">Hiver</button><button type="button" class="btn" data-variant="ghost" data-size="sm" data-solar-timeline-settings aria-label="Localisation et orientation du soleil" title="Localisation et orientation">${icon('sliders', 16)}</button></div>
+        <p data-solar-timeline-day class="m-0 text-[var(--muted-foreground)]"></p>
+      </div>
+      <p class="m-0 px-1 pt-1 empty:hidden text-[var(--warning)]" data-solar-timeline-status role="status"></p>
+      <div class="solar-timeline-row"><button type="button" class="btn" data-variant="ghost" data-size="sm" data-solar-timeline-play></button><input type="range" class="input" min="0" step="1" aria-label="Heure sur place" data-solar-timeline-slider><span data-solar-timeline-time class="font-semibold tabular-nums"></span><button type="button" class="btn" data-variant="ghost" data-size="sm" data-solar-timeline-more aria-controls="solar-timeline-options" aria-expanded="false" aria-label="Date et saison" title="Date et saison">${icon('chevron-up', 16)}</button></div>`;
+    this.showPlaying(false);
     host.append(this.element);
     this.control<HTMLInputElement>('[data-solar-timeline-slider]').addEventListener('input', () => {
       this.stopAnimation();
@@ -51,6 +50,11 @@ export class SolarTimeline {
     this.element.addEventListener('click', (event) => {
       const button = (event.target as HTMLElement).closest<HTMLButtonElement>('button');
       if (!button) return;
+      if (button.hasAttribute('data-solar-timeline-more')) {
+        const options = this.control('[data-solar-timeline-options]');
+        options.hidden = !options.hidden;
+        button.setAttribute('aria-expanded', String(!options.hidden));
+      }
       if (button.hasAttribute('data-solar-timeline-settings')) {
         this.stopAnimation();
         onSettings();
@@ -94,7 +98,11 @@ export class SolarTimeline {
       hourCycle: 'h23',
       timeZoneName: 'shortOffset',
     }).format(instant);
-    this.control('[data-solar-timeline-time]').textContent = clock;
+    // Only a day that changes its clocks repeats hours: elsewhere the offset is noise.
+    const changesClock = day.end.getTime() - day.start.getTime() !== 24 * 3600000;
+    this.control('[data-solar-timeline-time]').textContent = changesClock
+      ? clock
+      : solarLocalTime(instant, zone);
     this.control<HTMLInputElement>('[data-solar-timeline-date]').value = date;
     const slider = this.control<HTMLInputElement>('[data-solar-timeline-slider]');
     slider.max = String(Math.ceil((day.end.getTime() - day.start.getTime()) / 60000) - 1);
@@ -106,7 +114,7 @@ export class SolarTimeline {
         ? 'Soleil au-dessus de l’horizon toute la journée'
         : day.state === 'polar-night'
           ? 'Soleil sous l’horizon toute la journée'
-          : `Lever ${day.sunrise ? solarLocalTime(day.sunrise, zone) : 'absent ce jour'} · Coucher ${day.sunset ? solarLocalTime(day.sunset, zone) : 'absent ce jour'}`;
+          : `Lever ${day.sunrise ? `vers ${solarLocalTime(day.sunrise, zone)}` : 'absent ce jour'} · Coucher ${day.sunset ? `vers ${solarLocalTime(day.sunset, zone)}` : 'absent ce jour'}`;
     for (const season of ['summer', 'winter']) {
       const june = (season === 'summer') === settings.latitude >= 0;
       this.control<HTMLButtonElement>(`[data-solar-season=${season}]`).title =
@@ -126,12 +134,10 @@ export class SolarTimeline {
       frame: 0,
     };
     this.animation = animation;
-    const button = this.control<HTMLButtonElement>('[data-solar-timeline-play]');
-    button.setAttribute('aria-pressed', 'true');
-    button.textContent = 'Arrêter';
+    this.showPlaying(true);
     const step = () => {
       if (this.animation !== animation) return;
-      if (!this.element.open || this.element.hidden) {
+      if (this.element.hidden) {
         this.stopAnimation();
         return;
       }
@@ -157,9 +163,14 @@ export class SolarTimeline {
     if (this.animation.frame && typeof cancelAnimationFrame === 'function')
       cancelAnimationFrame(this.animation.frame);
     this.animation = undefined;
+    this.showPlaying(false);
+  }
+  private showPlaying(playing: boolean) {
     const button = this.control<HTMLButtonElement>('[data-solar-timeline-play]');
-    button.setAttribute('aria-pressed', 'false');
-    button.textContent = 'Animer la journée';
+    button.setAttribute('aria-pressed', String(playing));
+    button.setAttribute('aria-label', playing ? 'Arrêter' : 'Animer la journée');
+    button.title = playing ? 'Arrêter' : 'Dérouler la journée en 12 secondes';
+    button.innerHTML = icon(playing ? 'pause' : 'play', 16);
   }
   private changeDate(date: string) {
     try {

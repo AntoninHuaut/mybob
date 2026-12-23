@@ -413,7 +413,7 @@ test('scene timeline stays hidden without an explicit location and tracks real D
     document.body.append(host);
     ctx.panel.mountTimeline(host);
     ctx.panel.load({ ...structuredClone(fixture), id: 'no-timeline-location' });
-    assert.equal(host.querySelector<HTMLDetailsElement>('.solar-timeline')!.hidden, true);
+    assert.equal(host.querySelector<HTMLElement>('.solar-timeline')!.hidden, true);
     assert.equal(ctx.requests.length, 0);
     const project = {
       ...structuredClone(fixture),
@@ -422,7 +422,7 @@ test('scene timeline stays hidden without an explicit location and tracks real D
     };
     ctx.panel.load(project);
     const slider = host.querySelector<HTMLInputElement>('[data-solar-timeline-slider]')!;
-    assert.equal(host.querySelector<HTMLDetailsElement>('.solar-timeline')!.hidden, false);
+    assert.equal(host.querySelector<HTMLElement>('.solar-timeline')!.hidden, false);
     assert.equal(slider.max, '1379');
     slider.value = '150';
     slider.dispatchEvent(new ctx.window.Event('input', { bubbles: true }) as unknown as Event);
@@ -468,21 +468,54 @@ test('day animation button toggles and any manual slider input stops it', () => 
       solar: { ...location, instant: '2026-07-01T10:30:00.000Z' },
     });
     const play = host.querySelector<HTMLButtonElement>('[data-solar-timeline-play]')!;
-    assert.equal(play.textContent, 'Animer la journée');
+    assert.equal(play.getAttribute('aria-label'), 'Animer la journée');
     assert.equal(play.getAttribute('aria-pressed'), 'false');
     play.click();
-    assert.equal(play.textContent, 'Arrêter');
+    assert.equal(play.getAttribute('aria-label'), 'Arrêter');
     assert.equal(play.getAttribute('aria-pressed'), 'true');
     const slider = host.querySelector<HTMLInputElement>('[data-solar-timeline-slider]')!;
     slider.value = '100';
     slider.dispatchEvent(new ctx.window.Event('input', { bubbles: true }) as unknown as Event);
-    assert.equal(play.textContent, 'Animer la journée');
+    assert.equal(play.getAttribute('aria-label'), 'Animer la journée');
     assert.equal(play.getAttribute('aria-pressed'), 'false');
     play.click();
-    assert.equal(play.textContent, 'Arrêter');
+    assert.equal(play.getAttribute('aria-label'), 'Arrêter');
     ctx.panel.load({ ...structuredClone(fixture), id: 'timeline-no-solar', solar: undefined });
-    assert.equal(play.textContent, 'Animer la journée');
+    assert.equal(play.getAttribute('aria-label'), 'Animer la journée');
     assert.equal(play.getAttribute('aria-pressed'), 'false');
+  } finally {
+    ctx.cleanup();
+  }
+});
+
+test('the timeline is a bar that unfolds its date on demand, and tells a changing day’s offset', () => {
+  const ctx = setup();
+  try {
+    const host = document.createElement('div');
+    document.body.append(host);
+    ctx.panel.mountTimeline(host);
+    ctx.panel.load({
+      ...structuredClone(fixture),
+      id: 'timeline-bar',
+      solar: { ...location, instant: '2026-07-01T10:30:00.000Z' },
+    });
+    const more = host.querySelector<HTMLButtonElement>('[data-solar-timeline-more]')!;
+    const options = host.querySelector<HTMLElement>('[data-solar-timeline-options]')!;
+    const time = host.querySelector('[data-solar-timeline-time]')!;
+    assert.equal(options.hidden, true);
+    assert.equal(more.getAttribute('aria-expanded'), 'false');
+    assert.equal(time.textContent, '12:30');
+    more.click();
+    assert.equal(options.hidden, false);
+    assert.equal(more.getAttribute('aria-expanded'), 'true');
+    more.click();
+    assert.equal(options.hidden, true);
+    ctx.panel.load({
+      ...structuredClone(fixture),
+      id: 'timeline-bar-dst',
+      solar: { ...location, instant: '2026-10-25T00:30:00.000Z' },
+    });
+    assert.equal(time.textContent, '02:30 UTC+2');
   } finally {
     ctx.cleanup();
   }

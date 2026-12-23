@@ -2,13 +2,15 @@
   /* The Soleil timeline is a scene overlay card: its position depends on
      `.viewport:has(...)` states of toolbars owned by the chrome/scene styles, which
      utilities on the element cannot express, so this positioning block stays here.
-     Its inner styling lives as utilities in ui/solarTimeline.ts. */
+     The controls, sized in basecoat-theme.css, grow under a finger through the variable. */
   .solar-timeline {
+    --solar-control: 32px;
     position: absolute;
     left: 16px;
     bottom: 132px;
     z-index: 5;
-    width: min(340px, calc(100% - 90px));
+    width: min(290px, calc(100% - 90px));
+    padding: 4px;
     border: 1px solid var(--line);
     border-radius: var(--radius-md);
     background: var(--surface-floating);
@@ -17,11 +19,42 @@
     box-shadow: var(--shadow-md);
     font-size: 12px;
   }
+  .solar-timeline-options:not([hidden]) {
+    display: grid;
+    gap: 6px;
+    padding: 4px 4px 6px;
+    margin-bottom: 4px;
+    border-bottom: 1px solid var(--line);
+  }
+  .solar-timeline-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .solar-timeline [data-solar-timeline-play] {
+    color: var(--primary);
+  }
+  .solar-timeline [data-solar-timeline-more] svg {
+    transition: transform 0.16s ease;
+  }
+  .solar-timeline [aria-expanded='true'] svg {
+    transform: rotate(180deg);
+  }
+  @media (pointer: coarse) {
+    .solar-timeline {
+      --solar-control: 44px;
+      width: min(340px, calc(100% - 90px));
+      font-size: 13px;
+    }
+  }
+  /* The walking stick holds the corner. */
+  .viewport.walking.touch-walk .solar-timeline {
+    bottom: 172px;
+  }
   @media (max-width: 760px) {
     .solar-timeline {
       left: 12px;
       bottom: 130px;
-      width: min(340px, calc(100% - 80px));
     }
   }
   @media (max-height: 600px) {
