@@ -532,6 +532,76 @@
     font-size: 12px;
     line-height: 1.7;
   }
+  .furniture-catalogue {
+    min-width: 0;
+    margin: 0 0 12px;
+    padding: 0;
+    border: 0;
+  }
+  .furniture-catalogue legend {
+    margin-bottom: 6px;
+    padding: 0;
+    font-size: 13px;
+  }
+  .furniture-catalogue-list {
+    max-height: min(330px, 42vh);
+    overflow-y: auto;
+    padding: 0 10px 10px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    background: var(--surface-subtle);
+  }
+  .furniture-catalogue h3 {
+    margin: 10px 0 6px;
+    color: var(--muted-foreground);
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .furniture-catalogue-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(98px, 1fr));
+    gap: 6px;
+  }
+  .furniture-card {
+    position: relative;
+    display: grid;
+    justify-items: center;
+    align-content: start;
+    gap: 2px;
+    padding: 6px 4px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    font-size: 12px;
+    line-height: 1.25;
+    text-align: center;
+    cursor: pointer;
+  }
+  .furniture-card:hover {
+    border-color: var(--field-border-hover);
+  }
+  .furniture-card:has(:checked) {
+    border-color: var(--green);
+    box-shadow: inset 0 0 0 1px var(--green);
+    font-weight: 600;
+  }
+  .furniture-card:has(:focus-visible) {
+    outline: 2px solid var(--ring);
+    outline-offset: 1px;
+  }
+  .furniture-card > input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+  .furniture-card > canvas {
+    width: 88px;
+    height: 64px;
+  }
   .furniture-tone-field {
     display: flex;
     flex-direction: row;

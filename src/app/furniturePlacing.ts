@@ -1,0 +1,142 @@
+import { findFurniturePlacement } from '../furniture/placement';
+import { localToWorld } from '../furniture/localFrame';
+import type { FurnitureItem, FurnitureSection } from '../furniture/model';
+import { planSymbolLines } from '../furniture/planSymbols';
+import { pointInPolygon } from '../model/geometry';
+import type { Level, Point2 } from '../model/types';
+import type { PlanPointerKind } from '../scene/viewer';
+import { setHidden } from '../ui/domWrites';
+import { el } from './dom';
+import { passageToolActive, setPassageTool } from './passageTool';
+import { drawingToolArmed, setPlanTool } from './planEditBar';
+import { setSiteTool, siteEditOpen } from './siteEditing';
+import { app } from './state';
+import { setMode, syncDisplayControls } from './viewChrome';
+
+/** What the displayed arrangement offers a piece waiting for its place. */
+export interface PlacingHost {
+  level(): Level;
+  items(): FurnitureItem[];
+  /** The piece against the wall or the neighbour it is close to. */
+  snap(item: FurnitureItem): FurnitureItem;
+  add(item: FurnitureItem, newSection?: FurnitureSection): boolean;
+}
+
+let host: PlacingHost;
+let waiting: { item: FurnitureItem; newSection?: FurnitureSection; projectId: string } | undefined;
+let at: Point2 | undefined;
+/** Where a click would leave the piece; none when it does not fit in the room under the pointer. */
+let landing: FurnitureItem | undefined;
+/** The switch to Plan may take a moment: only leaving it afterwards gives up. */
+let planSeen = false;
+
+export const placingFurniture = () => !!waiting;
+
+export function wireFurniturePlacing(placingHost: PlacingHost) {
+  host = placingHost;
+  el('#placing-turn').addEventListener('click', turn);
+  el('#placing-end').addEventListener('click', () => stopPlacing());
+}
+
+/** « Poser d’un clic »: the piece follows the pointer in Plan until a click sets it down. */
+export function startPlacing(item: FurnitureItem, newSection?: FurnitureSection) {
+  if (app.viewer.measureMode) app.viewer.setMeasureMode(false);
+  if (app.viewer.goToMode) app.viewer.setGoToMode(false);
+  setPassageTool(false);
+  if (siteEditOpen()) setSiteTool('select');
+  else setPlanTool('select');
+  waiting = { item, newSection, projectId: app.current.id };
+  at = landing = undefined;
+  planSeen = app.viewer.mode === 'plan';
+  if (!planSeen) setMode('plan');
+  syncDisplayControls();
+}
+
+export function stopPlacing() {
+  waiting = at = landing = undefined;
+  syncDisplayControls();
+}
+
+function turn() {
+  if (!waiting) return;
+  waiting.item = { ...waiting.item, rotation: waiting.item.rotation - Math.PI / 2 };
+  aim(at);
+}
+
+/** R turns the waiting piece, Échap gives it up; true when used. */
+export function placingKey(event: KeyboardEvent): boolean {
+  if (!waiting || event.ctrlKey || event.metaKey || event.altKey) return false;
+  if (event.key === 'Escape') stopPlacing();
+  else if (event.key.toLowerCase() === 'r') turn();
+  else return false;
+  return true;
+}
+
+function aim(point: Point2 | undefined) {
+  at = point;
+  landing = undefined;
+  if (waiting && at) {
+    const level = host.level();
+    const room = level.rooms.find((candidate) => pointInPolygon(at!, candidate.polygon));
+    const wanted = host.snap({ ...waiting.item, position: at });
+    const found = findFurniturePlacement(wanted, level, host.items(), room);
+    // Outside every room the search would send the piece anywhere in the house.
+    const still = found && found.position.every((v, i) => Math.abs(v - wanted.position[i]) < 1e-6);
+    if (room || still) landing = found;
+  }
+  syncPlacing();
+}
+
+export function placingPointer(type: PlanPointerKind, point: Point2, event: PointerEvent) {
+  if (type === 'move') {
+    aim(point);
+    return false;
+  }
+  if (type !== 'tap' || event.button !== 0) return false;
+  aim(point);
+  const placed = landing;
+  if (placed && waiting && host.add(placed, waiting.newSection)) stopPlacing();
+  return true;
+}
+
+/** The visitor turned to something else since: another view, house or tool. */
+const abandoned = () =>
+  waiting?.projectId !== app.current.id ||
+  (planSeen && app.viewer.mode !== 'plan') ||
+  app.viewer.measureMode ||
+  app.viewer.goToMode ||
+  passageToolActive() ||
+  drawingToolArmed();
+
+export function syncPlacing() {
+  if (waiting && abandoned()) waiting = at = landing = undefined;
+  planSeen ||= app.viewer.mode === 'plan';
+  setHidden(el('#placing-bar'), !waiting);
+  if (waiting) {
+    const refused = !!at && !landing;
+    const status = el('#placing-status');
+    status.textContent = refused
+      ? `Pas de place ici pour « ${waiting.item.name} ».`
+      : `Cliquez sur le plan pour poser « ${waiting.item.name} ».`;
+    status.toggleAttribute('data-refused', refused);
+  }
+  renderPlacing();
+}
+
+export function renderPlacing() {
+  const svg = el('#placing-overlay');
+  const shown = waiting && at && (landing ?? { ...waiting.item, position: at });
+  svg.toggleAttribute('hidden', !shown);
+  if (!shown) return;
+  const project = app.viewer.projector();
+  svg.classList.toggle('refused', !landing);
+  svg.innerHTML = planSymbolLines(shown)
+    .map((line) => {
+      const points = line.map(([x, z]) => {
+        const { x: px, y: py } = project(localToWorld(shown, x, z), 0);
+        return `${px.toFixed(1)},${py.toFixed(1)}`;
+      });
+      return `<polyline points="${points.join(' ')}"/>`;
+    })
+    .join('');
+}
