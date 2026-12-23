@@ -202,34 +202,11 @@
     color: var(--warning);
     font-size: 12px;
   }
-  .solar-timeline .btn {
-    flex: none;
-    height: var(--solar-control);
-    min-width: var(--solar-control);
-    min-height: var(--solar-control);
-    padding: 0 8px;
-    font-size: 12px;
-  }
-  .solar-timeline .btn:has(svg) {
-    padding: 0;
-  }
-  .solar-timeline .input {
+  .solar-timeline .input[type='range'] {
     flex: 1;
     min-width: 0;
-    height: var(--solar-control);
-    min-height: var(--solar-control);
-    margin: 0;
-  }
-  .solar-timeline input[type='date'].input {
-    appearance: none;
-    padding: 4px 7px;
-    font-size: 12px;
-  }
-  /* Safari zooms the page into a focused field under 16 px. */
-  @media (pointer: coarse) {
-    .solar-timeline input[type='date'].input {
-      font-size: 16px;
-    }
+    height: calc(var(--solar-control) + 2 * var(--solar-reach));
+    margin: calc(-1 * var(--solar-reach)) 0;
   }
   .furniture-history .btn {
     width: 30px;
@@ -324,6 +301,25 @@
   }
   .solar-unit input.input {
     padding-right: 30px;
+    appearance: textfield;
+    -moz-appearance: textfield;
+  }
+  .solar-dialog {
+    --control-height: 32px;
+    --control-height-sm: 32px;
+  }
+  .solar-dialog .btn:not([data-size]) {
+    height: var(--control-height);
+    min-height: var(--control-height);
+  }
+  @media (pointer: coarse) {
+    .solar-dialog {
+      --control-height: 40px;
+      --control-height-sm: 40px;
+    }
+    .solar-dialog :is(.input, .select) {
+      font-size: 16px;
+    }
   }
   .plan-edit-options input.input {
     width: 62px;
