@@ -8,7 +8,7 @@ import { stairLayout } from '../model/stairGeometry';
 import { cameraYaw, walkMovement } from './coordinates';
 import { Ray } from '@babylonjs/core/Culling/ray';
 
-import { headroomStep, stairStep, VISITOR_RADIUS } from '../model/visitor';
+import { headroomStep, stairStep, STEP_UP, VISITOR_RADIUS } from '../model/visitor';
 
 export const EYE_HEIGHT = 1.65;
 export { VISITOR_RADIUS };
@@ -99,7 +99,7 @@ export function prepareWalkStep(
   const [dx, dz] = stairStep(
     level,
     from,
-    headroomStep(level, site, from, [movement.x, movement.z], eye),
+    headroomStep(level, site, from, [movement.x, movement.z], eye, feet),
     feet,
     flightsBelow,
   );
@@ -124,7 +124,7 @@ export function prepareWalkStep(
       const top = stairTreadTopAt(level, sample, flightsBelow);
       if (top === undefined) continue;
       const rise = top - feetY;
-      if (rise > 0.001 && rise <= 0.45 && (climbTop === undefined || top > climbTop))
+      if (rise > 0.001 && rise <= STEP_UP && (climbTop === undefined || top > climbTop))
         climbTop = top;
     }
     if (climbTop !== undefined) {

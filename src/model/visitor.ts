@@ -1,6 +1,6 @@
 import { ceilingHeightAt } from './ceiling';
 import { distanceToPolygonBoundary, groundElevationAt, pointInPolygon } from './geometry';
-import { stairFootprint, stairLayout } from './stairGeometry';
+import { stairFootprint, stairLayout, stairUnderside } from './stairGeometry';
 import type { Level, Point2, ProjectSite, Stair } from './types';
 
 export const VISITOR_RADIUS = 0.17;
@@ -8,6 +8,12 @@ export const VISITOR_CLEARANCE = VISITOR_RADIUS + 0.025;
 
 /** Gap kept between the eyes and a sloping ceiling, in metres. */
 export const HEAD_CLEARANCE = 0.05;
+
+/** Highest riser taken in one step; a tread further up is passed under, or stops the visitor. */
+export const STEP_UP = 0.45;
+
+/** The body collides up to 1.60 m, whatever the eye height: lower boards would lift it. */
+const BODY_CLEARANCE = 1.65;
 
 /** Rounding slack so a move along an eave keeps its clearance. */
 const CLEARANCE_EPSILON = 1e-6;
@@ -17,8 +23,20 @@ export function headroomAt(level: Level, site: ProjectSite | undefined, point: P
   return level.elevation + ceilingHeightAt(level, point) - groundElevationAt(level, site, point);
 }
 
+/** The tread of an open flight over `point`, when a visitor coming from `from` is under it. */
+function treadOverhead(stair: Stair, from: Point2, point: Point2, feet: number) {
+  if (!stair.open) return undefined;
+  const { treads } = stairLayout(stair);
+  const treadAt = (p: Point2) => treads.find(({ polygon }) => pointInPolygon(p, polygon));
+  const current = treadAt(from);
+  if (current && Math.abs(current.top - feet) <= STEP_UP) return undefined;
+  const next = treadAt(point);
+  return next && next.top - feet > STEP_UP ? next : undefined;
+}
+
 /**
- * The part of a horizontal step a visitor of `eyeHeight` may take under sloping ceilings.
+ * The part of a horizontal step a visitor of `eyeHeight` may take under sloping ceilings
+ * and open flights. `feet` is their height above the floor.
  * The body's leading edge (`VISITOR_RADIUS` ahead) is sampled, not only its centre. A move
  * that would lower the headroom below the eyes is refused; a diagonal one keeps the axis
  * that does not, so the visitor slides along the eave. Moving towards more headroom always
@@ -30,9 +48,20 @@ export function headroomStep(
   from: Point2,
   step: Point2,
   eyeHeight: number,
+  feet = 0,
 ): Point2 {
-  if (!level.ceilingSlopes?.length) return step;
+  const flights = (level.stairs ?? []).filter((stair) => stair.open);
+  if (!level.ceilingSlopes?.length && !flights.length) return step;
   const needed = eyeHeight + HEAD_CLEARANCE;
+  const underFlights = (points: Point2[]) =>
+    Math.min(
+      ...flights.flatMap((stair) =>
+        points.map((point) => {
+          const tread = treadOverhead(stair, from, point, feet);
+          return tread ? stairUnderside(stair, tread) - feet : Infinity;
+        }),
+      ),
+    );
   const allowed = (dx: number, dz: number) => {
     const length = Math.hypot(dx, dz);
     if (length < 1e-9) return true;
@@ -40,12 +69,19 @@ export function headroomStep(
     const target: Point2 = [from[0] + dx * reach, from[1] + dz * reach];
     if (!pointInPolygon(target, level.outline)) return true;
     const clearance = headroomAt(level, site, target);
-    if (clearance >= needed) return true;
-    const here = headroomAt(level, site, [
-      from[0] + (dx / length) * VISITOR_RADIUS,
-      from[1] + (dz / length) * VISITOR_RADIUS,
+    const here = () =>
+      headroomAt(level, site, [
+        from[0] + (dx / length) * VISITOR_RADIUS,
+        from[1] + (dz / length) * VISITOR_RADIUS,
+      ]);
+    if (clearance < needed && clearance < here() - CLEARANCE_EPSILON) return false;
+    // Boards may be low on one side only: the body's width is sampled too.
+    const shoulders = [-VISITOR_RADIUS, 0, VISITOR_RADIUS].map((r): Point2 => [
+      target[0] - (dz / length) * r,
+      target[1] + (dx / length) * r,
     ]);
-    return clearance >= here - CLEARANCE_EPSILON;
+    const boards = underFlights(shoulders);
+    return boards >= Math.max(needed, BODY_CLEARANCE) || boards >= underFlights([from]);
   };
   return slide(step, allowed);
 }
@@ -83,7 +119,8 @@ function behindFoot(stair: Stair, point: Point2) {
 
 /**
  * The part of a horizontal step that cannot end in a fall around stairs: nobody walks into
- * a hole (a floor void with none of the level's own treads over it, such as a stairwell),
+ * a hole (a floor void with none of the level's own treads over it, such as a stairwell, or
+ * only those of an open flight they are under),
  * and a visitor raised on a flight stays on it until back near the floor, or steps off
  * behind its foot: the collider rests on the next tread's edge there. `feet` is their height
  * above the floor. The body's leading edge is sampled along the step and along each of its
@@ -103,7 +140,10 @@ export function stairStep(
   const flights = footprints(level.stairs ?? []);
   const descents = footprints(flightsBelow);
   const onTreads = (point: Point2) =>
-    [...flights, ...descents].some((f) => pointInPolygon(point, f.footprint));
+    descents.some((f) => pointInPolygon(point, f.footprint)) ||
+    flights.some(
+      (f) => pointInPolygon(point, f.footprint) && !treadOverhead(f.stair, from, point, feet),
+    );
   const hole = (point: Point2) =>
     (level.floorVoids ?? []).some((polygon) => pointInPolygon(point, polygon)) && !onTreads(point);
   const guardHoles = !!level.floorVoids?.length && !hole(from);

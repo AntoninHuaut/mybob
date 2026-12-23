@@ -377,6 +377,9 @@ test('import accepts a quarter turn by its folded top, and rejects an unknown or
     ];
   }, /Quart tournant invalide/);
   expectInvalid((p) => {
+    p.levels[0].stairs = [{ ...valid.levels[0].stairs![0], open: 'yes' as never }];
+  }, /Type d’escalier invalide/);
+  expectInvalid((p) => {
     p.levels[0].stairs = [
       {
         id: 'court',

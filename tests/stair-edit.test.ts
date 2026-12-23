@@ -278,6 +278,13 @@ test('a nudge never moves the stairwell out of the level above', () => {
   assert.ok(stairFootprint(turned.stairs![0]).every(([x]) => x <= 2.5 + 1e-6));
 });
 
+test('a flight opens and closes underneath, and keeps it through its other changes', () => {
+  const level = placeStair(ground(twoLevels()), [1, 1], 2.7, 's');
+  const open = updateStair(level, 's', { open: true });
+  assert.equal(updateStair(open, 's', { width: 1 }).stairs![0].open, true);
+  assert.equal('open' in updateStair(open, 's', { open: false }).stairs![0], false);
+});
+
 test('a new length sets the going of a straight flight from its foot', () => {
   const project = twoLevels();
   const rise = project.levels[1].elevation;

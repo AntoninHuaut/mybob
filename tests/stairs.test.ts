@@ -8,6 +8,7 @@ import { buildHouse } from '../src/scene/buildHouse';
 import type { Materials } from '../src/scene/materials';
 import type { HouseProject, Level } from '../src/model/types';
 import { pointInPolygon } from '../src/model/geometry';
+import { stairFootprint } from '../src/model/stairGeometry';
 import {
   levelAbove,
   levelBelow,
@@ -130,6 +131,53 @@ test('a flight whose rise misses the level above leads nowhere', () => {
   assert.equal(stairPassage(project, project.levels[0], 'flight', 'up'), undefined);
   assert.deepEqual(stairsDown(project, project.levels[1]), []);
   assert.equal(stairPassage(project, project.levels[0], 'missing', 'up'), undefined);
+});
+
+test('an open flight hangs its boards between stringers, over a free floor', () => {
+  const project = twoLevels();
+  const stair = project.levels[0].stairs![0];
+  Object.assign(stair, {
+    open: true,
+    quarterTurn: { kind: 'winders', side: 'right', at: 'middle' },
+  });
+  const engine = new NullEngine();
+  const scene = new Scene(engine);
+  scene.useRightHandedSystem = true;
+  const material = new StandardMaterial('test', scene);
+  const stairWood = new StandardMaterial('wood', scene);
+  const materials = new Proxy({ stairWood } as Record<string | symbol, unknown>, {
+    get: (own, key) => own[key] ?? (key === 'outdoorJoinery' ? () => material : material),
+  }) as unknown as Materials;
+  try {
+    const { root, setPlanStyle } = buildHouse(project.levels[0], scene, materials);
+    const parts = root.getChildMeshes().filter((mesh) => mesh.metadata?.kind === 'stair');
+    const box = (mesh: (typeof parts)[number]) => {
+      mesh.computeWorldMatrix(true);
+      return mesh.getBoundingInfo().boundingBox;
+    };
+    const frame = parts.find((mesh) => mesh.name.endsWith(':frame'))!;
+    const boards = parts.filter((mesh) => mesh !== frame);
+    assert.equal(boards.length, stair.steps);
+    boards.forEach((board, i) => {
+      const { minimumWorld, maximumWorld } = box(board);
+      const top = ((i + 1) * stair.rise) / stair.steps;
+      assert.ok(Math.abs(maximumWorld.y - top) < 1e-6 && Math.abs(minimumWorld.y - top) < 0.05);
+    });
+    // The frame stops at both floors, and beside the flight.
+    const { minimumWorld: low, maximumWorld: high } = box(frame);
+    assert.ok(Math.abs(low.y) < 1e-6 && Math.abs(high.y - stair.rise) < 1e-6);
+    const xs = stairFootprint(stair).map((p) => p[0]);
+    assert.ok(low.x > Math.min(...xs) - 0.002 && high.x < Math.max(...xs) + 0.002);
+    assert.equal(frame.checkCollisions, false);
+    // The technical plan tones it like any flight.
+    setPlanStyle(true);
+    assert.ok(parts.every((mesh) => mesh.material === material));
+    setPlanStyle(false);
+    assert.ok(parts.every((mesh) => mesh.material === stairWood));
+  } finally {
+    scene.dispose();
+    engine.dispose();
+  }
 });
 
 test('treads name their stair; the flight going down hangs in the void, walked down', () => {

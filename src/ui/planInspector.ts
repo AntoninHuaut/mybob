@@ -342,6 +342,7 @@ export class PlanInspector {
             `<label>Tournant<select name="stairTurnAt" class="select" data-size="sm">${options(STAIR_TURN_AT, turn.at)}</select></label>`
           : '') +
         cmField('stairWidth', 'Largeur', stair.width) +
+        `<label class="plan-inspector-check"><input name="open" class="input" type="checkbox"${stair.open ? ' checked' : ''}> Ouvert, en bois</label>` +
         `<label>Marches<input name="steps" class="input" type="number" min="2" max="40" step="1" value="${stair.steps}"></label>` +
         `<p class="plan-inspector-value">Hauteur de marche <strong data-value="riser"></strong></p>` +
         // A straight flight's length sets its going; a turning one's follows its winders.
@@ -462,6 +463,7 @@ export class PlanInspector {
       }
       set('stairWidth', centimetresValue(stair.width));
       set('steps', String(stair.steps));
+      this.root.querySelector<HTMLInputElement>('[name="open"]')!.checked = !!stair.open;
       const write = (name: string, text: string) => {
         const node = this.root.querySelector(`[data-value="${name}"]`);
         if (node && node.textContent !== text) node.textContent = text;
@@ -642,6 +644,15 @@ export class PlanInspector {
     if (selection.kind === 'wall' && name === 'exterior') {
       try {
         this.host.onWall(selection.id, { exterior: (field as HTMLInputElement).checked });
+      } catch (failure) {
+        this.refresh(target, true);
+        error.textContent = userMessage(failure, 'Modification impossible.');
+      }
+      return;
+    }
+    if (selection.kind === 'stair' && name === 'open') {
+      try {
+        this.host.onStair(selection.id, { open: (field as HTMLInputElement).checked });
       } catch (failure) {
         this.refresh(target, true);
         error.textContent = userMessage(failure, 'Modification impossible.');

@@ -1,7 +1,7 @@
 import { VISITOR_CLEARANCE, VISITOR_RADIUS } from '../model/visitor';
 import { Plane } from '@babylonjs/core/Maths/math.plane';
 import type { UniversalCamera } from '@babylonjs/core/Cameras/universalCamera';
-import type { HouseProject, Level, Point2, ProjectSite, Wall } from '../model/types';
+import type { HouseProject, Level, Point2, ProjectSite, Stair, Wall } from '../model/types';
 import {
   alongWall,
   bounds,
@@ -10,7 +10,8 @@ import {
   groundLevel,
   pointInPolygon,
 } from '../model/geometry';
-import { stairFootprint } from '../model/stairGeometry';
+import { HABITABLE_HEIGHT } from '../model/ceiling';
+import { stairFootprint, stairLayout, stairUnderside } from '../model/stairGeometry';
 import { ELLIPSOID_HALF_HEIGHT } from './walkCamera';
 import type { Scene } from '@babylonjs/core/scene';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
@@ -54,16 +55,24 @@ function distanceToWall(point: Point2, wall: Pick<Wall, 'start' | 'end'>) {
 const touches = (point: Point2, polygon: Point2[]) =>
   pointInPolygon(point, polygon) || distanceToPolygonBoundary(point, polygon) <= VISITOR_CLEARANCE;
 
+/** Under an open flight, only its part under 1.80 m is. */
+const stairInTheWay = (stair: Stair, point: Point2) =>
+  stair.open
+    ? stairLayout(stair).treads.some(
+        (tread) => stairUnderside(stair, tread) < HABITABLE_HEIGHT && touches(point, tread.polygon),
+      )
+    : touches(point, stairFootprint(stair));
+
 /**
  * Pick a clear floor location, never the footprint of a wall or a doorway, nor a stairwell
- * (nothing to stand on), a flight (inside its treads) or a room without viewpoint (under
- * 1.80 m everywhere).
+ * (nothing to stand on), a flight (inside its treads, or too low under them) or a room
+ * without viewpoint (under 1.80 m everywhere).
  */
 export function isVisitDestination(level: Level, point: Point2) {
   return (
     point.every(Number.isFinite) &&
     !(level.floorVoids ?? []).some((hole) => touches(point, hole)) &&
-    !(level.stairs ?? []).some((stair) => touches(point, stairFootprint(stair))) &&
+    !(level.stairs ?? []).some((stair) => stairInTheWay(stair, point)) &&
     pointInPolygon(point, level.outline) &&
     level.rooms.some((room) => room.viewpoint && pointInPolygon(point, room.polygon)) &&
     level.walls.every(

@@ -9,7 +9,7 @@ import {
 } from '../model/geometry';
 import { footprint, footprintParts, localToWorld, type FurnitureItem } from './model';
 import { lowestCeiling } from '../model/ceiling';
-import { stairLayout } from '../model/stairGeometry';
+import { stairLayout, stairUnderside } from '../model/stairGeometry';
 import type { SolidVolume } from './categories/categoryModel';
 import { CATEGORY_MODELS } from './categories/models';
 
@@ -160,14 +160,19 @@ function doorSectors(wall: Wall, opening: Opening): Point2[][] {
     : [sector(opening.hinge === 'end', opening.width)];
 }
 
-/** Whether a piece stands in a flight of stairs, built solid from the floor up. */
+/** Whether a piece stands in a flight of stairs: solid from the floor up, or open underneath. */
 export function blocksStairs(item: FurnitureItem, level: Level): boolean {
   if (!level.stairs?.length) return false;
   const base = itemBase(item, level);
   const volumes = solidVolumes(item);
   return level.stairs.some((stair) =>
-    stairLayout(stair).treads.some(({ polygon, top }) =>
-      volumes.some((v) => base + v.bottom < top - EPS && polygonsOverlap(v.polygon, polygon)),
+    stairLayout(stair).treads.some((tread) =>
+      volumes.some(
+        (v) =>
+          base + v.bottom < tread.top - EPS &&
+          base + v.top > stairUnderside(stair, tread) + EPS &&
+          polygonsOverlap(v.polygon, tread.polygon),
+      ),
     ),
   );
 }

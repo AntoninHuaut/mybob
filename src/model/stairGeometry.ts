@@ -6,13 +6,34 @@ export interface StairTread {
   top: number;
 }
 
+/** An edge of the flight along its climb: `low` and `high`, the floor reached at each end. */
+export interface StairSide {
+  from: Point2;
+  to: Point2;
+  /** Unit vector away from the flight. */
+  out: Point2;
+  low: number;
+  high: number;
+}
+
 export interface StairLayout {
   /** The walking line: the foot, the centre of each corner square, the top. */
   line: Point2[];
   footprint: Point2[];
   /** From the foot up; the last one stands at the floor of the level above. */
   treads: StairTread[];
+  sides: StairSide[];
+  /** The inner corner of each turn, the two unit edges of its square there, and the heights it joins. */
+  corners: { at: Point2; edges: [Point2, Point2]; low: number; high: number }[];
 }
+
+/** An open flight: boards this thick, between stringers this much above the nosings and below the boards. */
+export const OPEN_TREAD = 0.04;
+export const STRINGER = { thickness: 0.035, above: 0.03, below: 0.06 };
+
+/** The lowest point of a flight over a tread: the floor, or the stringers' underside. */
+export const stairUnderside = (stair: Stair, { top }: StairTread) =>
+  stair.open ? Math.max(0, top - stair.rise / stair.steps - STRINGER.below) : 0;
 
 /** Treads taken by the corner square: three fanned winders, or one landing. */
 const CORNER_TREADS: Record<QuarterTurn['kind'], number> = { winders: 3, landing: 1 };
@@ -59,12 +80,15 @@ export function stairLayout(stair: Stair): StairLayout {
   const going = run / steps;
   const riser = stair.rise / steps;
   const treads: StairTread[] = [];
+  const sides: StairSide[] = [];
+  const corners: StairLayout['corners'] = [];
   const push = (polygon: Point2[]) => treads.push({ polygon, top: riser * (treads.length + 1) });
   let d: Point2 = [(end[0] - start[0]) / run, (end[1] - start[1]) / run];
   // Plan x to the right, z downwards: the climber's left of d is (dz, −dx).
   const turned = (v: Point2): Point2 => (turn?.side === 'left' ? [v[1], -v[0]] : [-v[1], v[0]]);
   let at = start;
   const line = [start];
+  const back = (v: Point2): Point2 => [-v[0], -v[1]];
   const inner = [add(start, turned(d), width / 2)];
   const outer = [add(start, turned(d), -width / 2)];
   flightLegs(steps, turn).forEach((count, leg) => {
@@ -75,6 +99,7 @@ export function stairLayout(stair: Stair): StairLayout {
       const a = add(q, t, -width);
       const b = add(a, d, width);
       const e = add(q, d, width);
+      const low = riser * treads.length;
       if (turn!.kind === 'landing') push([q, a, b, e]);
       else {
         const k = Math.tan(Math.PI / 6) * width;
@@ -82,6 +107,12 @@ export function stairLayout(stair: Stair): StairLayout {
         push([q, add(a, d, k), b, add(e, t, -k)]);
         push([q, add(e, t, -k), e]);
       }
+      const high = riser * treads.length;
+      // A landing is level: its sides stay at the floor it is reached from.
+      const [half, last] = turn!.kind === 'landing' ? [low, low] : [(low + high) / 2, high];
+      sides.push({ from: a, to: b, out: back(t), low, high: half });
+      sides.push({ from: b, to: e, out: d, low: half, high: last });
+      corners.push({ at: q, edges: [d, back(t)], low, high });
       const centre = add(at, d, width / 2);
       line.push(centre);
       inner.push(q);
@@ -89,12 +120,17 @@ export function stairLayout(stair: Stair): StairLayout {
       at = add(centre, t, width / 2);
       d = t;
     }
+    const foot = at;
+    const low = riser * treads.length;
     for (let i = 0; i < count; i++) push(band(add(at, d, going * i), d, going, width));
     at = add(at, d, going * count);
+    const high = riser * treads.length;
+    for (const out of [turned(d), back(turned(d))])
+      sides.push({ from: add(foot, out, width / 2), to: add(at, out, width / 2), out, low, high });
   });
   inner.push(add(at, turned(d), width / 2));
   outer.push(add(at, turned(d), -width / 2));
-  return { line: [...line, at], footprint: [...outer, ...inner.reverse()], treads };
+  return { line: [...line, at], footprint: [...outer, ...inner.reverse()], treads, sides, corners };
 }
 
 /** The flight's outline on the plan: what it covers, and the stairwell above it. */

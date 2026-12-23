@@ -64,6 +64,8 @@ const quarterTurns = (positions: readonly QuarterTurn['at'][]) =>
   );
 /** Each turn's code is its place here, from 1; 0 for a straight flight. Append only. */
 const QUARTER_TURNS = [...quarterTurns(['bottom', 'middle', 'top']), ...quarterTurns(['both'])];
+/** Added to the code of an open flight: turns may still be appended below it. */
+const OPEN_STAIR = 64;
 const quarterTurnCode = (turn: QuarterTurn | undefined) =>
   1 +
   QUARTER_TURNS.findIndex(
@@ -447,7 +449,7 @@ export function packShareDocument(document: ShareDocument): Uint8Array {
       packer.u(stair.steps);
       packer.mm(stair.rise);
       packer.optStr(stair.note);
-      packer.u(quarterTurnCode(stair.quarterTurn));
+      packer.u(quarterTurnCode(stair.quarterTurn) + (stair.open ? OPEN_STAIR : 0));
     }
     const voids = level.floorVoids ?? [];
     packer.u(voids.length);
@@ -915,9 +917,12 @@ function readPack(data: Uint8Array): ShareDocument {
           rise: reader.mm(),
           note: reader.optStr(),
         };
-        const code = reader.u();
+        const written = reader.u();
+        const open = written >= OPEN_STAIR;
+        const code = open ? written - OPEN_STAIR : written;
         if (code > QUARTER_TURNS.length) throw new LinkPackError('Escalier illisible.');
         if (code) stair.quarterTurn = { ...QUARTER_TURNS[code - 1] };
+        if (open) stair.open = true;
         level.stairs.push(stair);
       }
     }

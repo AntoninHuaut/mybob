@@ -161,6 +161,8 @@ export const StairSchema = v.object({
   ...StairShapeSchema.entries,
   /** Absent: a straight flight. */
   quarterTurn: v.optional(QuarterTurnSchema),
+  /** Wooden boards between two stringers, with room below; absent: solid down to the floor. */
+  open: v.optional(v.boolean()),
 });
 /**
  * A sloping part of a level's ceiling, under a roof slope. Along the foot line the ceiling

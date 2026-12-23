@@ -140,6 +140,8 @@ export interface StairChange {
   by?: Point2;
   /** The flight's shape: `null` makes it straight again, from the same foot. */
   quarterTurn?: QuarterTurn | null;
+  /** Wooden boards with room below, or solid down to the floor. */
+  open?: boolean;
 }
 
 const FLIPPED_AT: Record<QuarterTurn['at'], QuarterTurn['at']> = {
@@ -193,7 +195,8 @@ function reshapeStair(level: Level, id: string, change: StairChange): Level {
   const stairs = level.stairs ?? [];
   const source = stairs.find((s) => s.id === id);
   if (!source) throw new Error('Cet escalier n’existe plus.');
-  const { quarterTurn: sourceTurn, ...rest } = source;
+  const { quarterTurn: sourceTurn, open: sourceOpen, ...rest } = source;
+  const open = change.open ?? sourceOpen;
   let quarterTurn = change.quarterTurn === undefined ? sourceTurn : change.quarterTurn;
   let { start, end } = source;
   const going: Point2 = [(end[0] - start[0]) / source.steps, (end[1] - start[1]) / source.steps];
@@ -251,6 +254,7 @@ function reshapeStair(level: Level, id: string, change: StairChange): Level {
     width,
     steps,
     ...(quarterTurn ? { quarterTurn } : {}),
+    ...(open ? { open } : {}),
   });
   return withStairs(
     level,
