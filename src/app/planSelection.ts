@@ -63,7 +63,7 @@ import {
   syncPlanEditBar,
 } from './planEditBar';
 import { applyPlanEdit } from './planHistory';
-import { clearSelectedFurniture } from './furnitureController';
+import { addCeilingLight, clearSelectedFurniture } from './furnitureController';
 import { flueTool, pickFlueAt } from './flueEditing';
 import { lightTool, pickLightAt } from './lightEditing';
 import { planTools } from './planTools';
@@ -621,7 +621,9 @@ export function planSelectionKey(event: KeyboardEvent): boolean {
   }
   const tool = planToolForKey(event);
   if (tool && !app.viewer.measureMode && !toolDisabled(tool)) {
-    if (!event.repeat) setPlanTool(tool);
+    if (event.repeat) return true;
+    if (tool === 'light') addCeilingLight();
+    else setPlanTool(tool);
     return true;
   }
   if (tracingKey(event) || roofKey(event) || flueTool.key(event) || lightTool.key(event))

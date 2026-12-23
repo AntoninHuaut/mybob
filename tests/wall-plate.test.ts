@@ -103,7 +103,10 @@ const level: Level = {
 const site = { boundary: [], elevation: 0, notes: [], shutterColor: '#ffffff' } as ProjectSite;
 
 test('a level lists its shutters by room, numbered only when a room has several alike', () => {
-  assert.deepEqual(plateTargets(level, site, []), [
+  const targets = plateTargets(level, site, []);
+  assert.deepEqual([targets[0].at, targets[0].height], [[1, 0], 1.5], 'seen in its opening');
+  const named = targets.map(({ at: _, height: __, ...target }) => target);
+  assert.deepEqual(named, [
     { id: 'w1', post: 'shutter', room: 'Chambre', label: 'Fenêtre 1' },
     { id: 'w2', post: 'shutter', room: 'Chambre', label: 'Fenêtre 2' },
     { id: 'bay', post: 'shutter', room: 'Séjour', label: 'Baie vitrée' },

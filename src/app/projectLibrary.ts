@@ -255,17 +255,21 @@ export function savePlanProject(before: HouseProject, after: HouseProject, showL
   const next = imported.map((project) => (project === before ? after : project));
   const levelId = showLevel ?? app.viewer.level.id;
   const view = showLevel ? undefined : app.viewer.planView();
+  const in3d = !showLevel && app.viewer.mode === 'overview';
+  const keep = in3d
+    ? { mode: 'overview' as const, exterior: false, camera: app.viewer.cameraView() }
+    : { mode: 'plan' as const, exterior: false };
   writeProjects(next);
   imported = next;
   try {
     renderProjectOptions();
-    loadProject(after.id, levelId, undefined, { mode: 'plan', exterior: false });
+    loadProject(after.id, levelId, undefined, keep);
     if (view) app.viewer.restorePlanView(view);
   } catch (error) {
     writeProjects(previous);
     imported = previous;
     renderProjectOptions();
-    loadProject(before.id, levelId, undefined, { mode: 'plan', exterior: false });
+    loadProject(before.id, levelId, undefined, keep);
     throw error;
   }
 }

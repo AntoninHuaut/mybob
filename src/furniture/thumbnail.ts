@@ -4,7 +4,7 @@ import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Scene } from '@babylonjs/core/scene';
-import { createFurniture, type FurnitureKind } from './model';
+import type { FurnitureItem } from './model';
 import { buildPieceParts } from './pieceParts';
 import { drawingMap } from './categories/drawing';
 import type { SurfaceMapData } from '../scene/surfaceMaps';
@@ -26,12 +26,12 @@ export interface Picture {
 }
 
 /**
- * A new piece of `kind` as it stands in the house, drawn on the processor from its real shape:
+ * A piece as it stands in the house, drawn on the processor from its real shape:
  * no shader to compile, and the view on screen is left alone.
  */
 export function furniturePicture(
   engine: AbstractEngine,
-  kind: FurnitureKind,
+  item: FurnitureItem,
   width: number,
   height: number,
 ): Picture {
@@ -44,7 +44,7 @@ export function furniturePicture(
       return plain;
     };
     const root = buildPieceParts(
-      createFurniture({ kind }),
+      item,
       scene,
       material,
       (finish) => material('tiles', Color3.FromHexString(finish.color)),

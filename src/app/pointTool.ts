@@ -20,20 +20,22 @@ interface PointToolSpec {
   /** Selector of the panel that shows the selected element and its refusals. */
   panel: string;
   hit(project: HouseProject, level: Level, at: Point2): { id: string } | undefined;
-  place(project: HouseProject, levelId: string, at: Point2, id: string): HouseProject;
+  /** What a click beside every element adds; without it, that click goes back to Sélection. */
+  place?(project: HouseProject, levelId: string, at: Point2, id: string): HouseProject;
   move(project: HouseProject, id: string, at: Point2): HouseProject;
   remove(project: HouseProject, id: string): HouseProject;
-  notices: { placed: string; moved: string; removed: string; failed: string };
+  notices: { placed?: string; moved: string; removed: string; failed: string };
   sync(): void;
   render(): void;
 }
 
-function snap(at: Point2, shiftKey: boolean): Point2 {
+/** On the wall grid, or to the millimetre without it. */
+export function snapPoint(at: Point2, shiftKey: boolean): Point2 {
   const steps = wallGridOn() && !shiftKey ? GRID_STEPS_PER_METRE : 1000;
   return [Math.round(at[0] * steps) / steps, Math.round(at[1] * steps) / steps];
 }
 
-/** A Plan tool for elements that stand at a point: a click places or picks one, a drag moves it. */
+/** A Plan tool for elements that stand at a point: a click picks or places one, a drag moves it. */
 export class PointTool {
   active = false;
   selected: string | undefined;
@@ -95,12 +97,12 @@ export class PointTool {
     const hit = this.spec.hit(project, level, at);
     if (type === 'move') {
       if (this.pressed?.draggingId) {
-        this.dragPos = snap(at, event.shiftKey);
+        this.dragPos = snapPoint(at, event.shiftKey);
         setPlanCursor('move');
         this.spec.render();
         return true;
       }
-      setPlanCursor(hit ? 'move' : 'crosshair');
+      setPlanCursor(hit ? 'move' : this.spec.place ? 'crosshair' : 'default');
       return false;
     }
     if (type === 'down') {
@@ -128,11 +130,14 @@ export class PointTool {
     if (hit) {
       this.selected = hit.id;
       this.spec.sync();
+    } else if (!this.spec.place) {
+      setPlanTool('select');
     } else {
+      const { place } = this.spec;
       const id = crypto.randomUUID();
       this.selected = id;
       this.edit(
-        (current) => this.spec.place(current, level.id, snap(at, event.shiftKey), id),
+        (current) => place(current, level.id, snapPoint(at, event.shiftKey), id),
         this.spec.notices.placed,
       );
     }

@@ -21,12 +21,22 @@ export interface FormPage {
   body: string;
 }
 
+/** What the settings of a piece need to know of the house around it. */
+export interface HouseAround {
+  /** What the level's wall plates can operate. */
+  targets: readonly PlateTarget[];
+  /** The post being linked by clicking in the house. */
+  linking?: number;
+}
+
 /** The settings of one family of pieces. */
 export interface CategoryForm {
   /** Fields shown above the exact dimensions, as the main way to size the piece. */
   sizeFields?(item: FurnitureItem): string;
+  /** The fields come before the dimensions, which follow them. */
+  leads?: boolean;
   /** Fields shown below the dimensions. */
-  fields?(item: FurnitureItem, targets: readonly PlateTarget[]): string;
+  fields?(item: FurnitureItem, house: HouseAround): string;
   /** Fields too many for the first page of the inspector. */
   pages?(item: FurnitureItem): FormPage[];
   /** Label and initial value of the depth field, when depth means something else here. */

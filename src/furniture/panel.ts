@@ -399,12 +399,20 @@ export class FurniturePanel {
   };
 
   /** Opens the catalogue in place of the list; what it adds goes in `sectionId`. */
-  openAdd(sectionId?: string) {
+  openAdd(sectionId?: string, chosen?: string) {
     this.inspector.close();
-    this.catalogue.open(this.adapter.getSections().find((section) => section.id === sectionId));
+    this.catalogue.open(
+      this.adapter.getSections().find((section) => section.id === sectionId),
+      chosen,
+    );
   }
 
-  /** Marks the kind waiting for its place. */
+  /** The linking of a plate started or stopped. */
+  syncLinking() {
+    this.inspector.redraw();
+  }
+
+  /** Marks the card waiting for its place. */
   syncCatalogue() {
     this.catalogue.sync();
   }

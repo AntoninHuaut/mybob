@@ -27,12 +27,18 @@ const LAMP_REACH = 0.35;
 export interface WallLamp {
   id: string;
   position: Point2;
+  /** The lamp itself, `height` above the level's floor. */
+  seen?: { at: Point2; height: number };
 }
 
 export const wallLamps = (items: readonly FurnitureItem[]): WallLamp[] =>
   items
     .filter((item) => item.kind === 'wall-light')
-    .map(({ id, position: [x, z], rotation, depth }) => {
+    .map(({ id, position: [x, z], rotation, depth, elevation = 0, height }) => {
       const reach = Math.max(LAMP_REACH - depth / 2, depth / 2);
-      return { id, position: [x + Math.sin(rotation) * reach, z + Math.cos(rotation) * reach] };
+      return {
+        id,
+        position: [x + Math.sin(rotation) * reach, z + Math.cos(rotation) * reach],
+        seen: { at: [x, z], height: elevation + height / 2 },
+      };
     });

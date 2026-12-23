@@ -1,0 +1,94 @@
+import { categoryPreset } from './categories/models';
+import {
+  createFurniture,
+  FURNITURE_CATEGORIES,
+  type FurnitureInput,
+  type FurnitureItem,
+  type FurnitureKind,
+  type WallPlatePost,
+} from './model';
+
+/** One card of the catalogue. */
+export interface CatalogueEntry {
+  id: string;
+  label: string;
+  /** Other words that find it. */
+  words?: string;
+  /** Usually wanted several times: it stays on the pointer until Échap. */
+  stays?: boolean;
+  /** None for the ceiling light, which belongs to the plan. */
+  piece?: FurnitureInput;
+}
+
+/** What a chosen card puts on the pointer. */
+export interface Placeable {
+  entry: string;
+  name: string;
+  stays?: boolean;
+  /** None for the ceiling light. */
+  item?: FurnitureItem;
+}
+
+export const CEILING_LIGHT = 'ceiling-light';
+export const ELECTRICITY = 'Électricité et lumières';
+
+const plate = (
+  id: string,
+  label: string,
+  posts: WallPlatePost[],
+  elevation: number,
+  words: string,
+): CatalogueEntry => ({
+  id,
+  label,
+  words,
+  stays: true,
+  piece: { kind: 'wall-plate', name: label, elevation, params: { posts } },
+});
+
+/** Kinds offered as several ready-made pieces. */
+const VARIANTS: Partial<Record<FurnitureKind, CatalogueEntry[]>> = {
+  'wall-plate': [
+    plate('socket', 'Prise simple', ['socket'], 0.26, 'courant'),
+    plate('socket-double', 'Prise double', ['socket', 'socket'], 0.26, 'courant'),
+    plate('switch', 'Interrupteur', ['switch'], 1.06, 'lumière'),
+    plate('shutter', 'Commande de volet', ['shutter'], 1.06, 'interrupteur roulant'),
+    plate('rj45', 'Prise RJ45', ['rj45'], 0.26, 'réseau internet ethernet'),
+    plate('tv-socket', 'Prise TV', ['tv'], 0.26, 'antenne télévision'),
+  ],
+  'wall-light': [
+    {
+      id: 'wall-light',
+      label: 'Applique',
+      words: 'lampe',
+      stays: true,
+      piece: { kind: 'wall-light' },
+    },
+  ],
+};
+
+const entriesOf = (kind: FurnitureKind): CatalogueEntry[] =>
+  VARIANTS[kind] ?? [{ id: kind, label: categoryPreset(kind).label, piece: { kind } }];
+
+export const CATALOGUE_FAMILIES = FURNITURE_CATEGORIES.map(({ title, kinds }) => ({
+  title,
+  entries: [
+    ...kinds.flatMap(entriesOf),
+    ...(title === ELECTRICITY
+      ? [{ id: CEILING_LIGHT, label: 'Plafonnier', words: 'luminaire lampe plafond', stays: true }]
+      : []),
+  ] as CatalogueEntry[],
+}));
+
+export const catalogueEntry = (id: string) =>
+  CATALOGUE_FAMILIES.flatMap(({ entries }) => entries).find((entry) => entry.id === id)!;
+
+export function placeable(entry: CatalogueEntry, sectionId?: string): Placeable {
+  const { id, label, stays, piece } = entry;
+  return {
+    entry: id,
+    name: label,
+    stays,
+    ...(piece ? { item: createFurniture({ ...piece, ...(sectionId ? { sectionId } : {}) }) } : {}),
+  };
+}

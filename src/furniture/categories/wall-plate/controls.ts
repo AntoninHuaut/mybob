@@ -1,8 +1,9 @@
+import { ceilingHeightAt } from '../../../model/ceiling';
 import { alongWall, insideSwing, pointInPolygon } from '../../../model/geometry';
 import { hasShutter, OPENING_CATALOGUE, openingType } from '../../../model/openingCatalogue';
 import type { Level, Point2, ProjectSite } from '../../../model/types';
 import type { WallLamp } from '../wall-light/model';
-import type { WallPlatePost } from '../../model';
+import type { ItemOf, WallPlatePost } from '../../model';
 import { postOffsets, type ControlPost } from './model';
 
 /** Something of the level a control post can operate. */
@@ -11,6 +12,9 @@ export interface PlateTarget {
   post: ControlPost;
   room: string;
   label: string;
+  /** Where it is seen in the house, `height` above the level's floor. */
+  at: Point2;
+  height: number;
 }
 
 const NO_ROOM = 'Extérieur';
@@ -29,17 +33,21 @@ function shutterTargets(level: Level): PlateTarget[] {
           post: 'shutter' as const,
           room: roomName(level, alongWall(wall, middle, -inward * (wall.thickness / 2 + 0.06))),
           label: OPENING_CATALOGUE[openingType(opening)].label,
+          at: alongWall(wall, middle),
+          height: (opening.sill ?? 0) + opening.height / 2,
         };
       }),
     );
 }
 
 const lightTargets = (level: Level, lamps: readonly WallLamp[], label: string): PlateTarget[] =>
-  lamps.map(({ id, position }) => ({
+  lamps.map(({ id, position, seen }) => ({
     id,
     post: 'switch',
     room: roomName(level, position),
     label,
+    at: seen?.at ?? position,
+    height: seen?.height ?? ceilingHeightAt(level, position),
   }));
 
 /** What the level's plates can operate, in the order of its rooms. */
@@ -63,6 +71,22 @@ export function plateTargets(
         : { ...target, label: `${target.label} ${same.indexOf(target) + 1}` };
     })
     .sort((a, b) => order.indexOf(a.room) - order.indexOf(b.room));
+}
+
+type Plate = ItemOf<'wall-plate'>;
+/** `item` with `id` linked to its `post`th post, or unlinked when it was. */
+export function togglePlateTarget(item: Plate, post: number, id: string): Plate {
+  const { posts, targets = [] } = item.params;
+  const next = posts.map((_, index) => {
+    const ids = targets[index] ?? [];
+    if (index !== post) return ids;
+    return ids.includes(id) ? ids.filter((other) => other !== id) : [...ids, id];
+  });
+  const { targets: _, ...params } = item.params;
+  return {
+    ...item,
+    params: { ...params, ...(next.some((ids) => ids.length) ? { targets: next } : {}) },
+  };
 }
 
 /** The post at `x` metres from the plate's centre. */

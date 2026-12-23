@@ -1,5 +1,11 @@
 import type { FurnitureItem, FurnitureKind } from '../model';
-import type { CategoryForm, FormMeasurements, FormPage, Unchanged } from './categoryForm';
+import type {
+  CategoryForm,
+  FormMeasurements,
+  FormPage,
+  HouseAround,
+  Unchanged,
+} from './categoryForm';
 import { bedForm } from './bed/form';
 import { cubeShelfForm } from './cube-shelf/form';
 import { kitchenForm } from './kitchen/form';
@@ -9,7 +15,6 @@ import { showerForm } from './shower/form';
 import { sofaForm } from './sofa/form';
 import { deskForm } from './tables/form';
 import { tvForm } from './tv/form';
-import type { PlateTarget } from './wall-plate/controls';
 import { wallPlateForm } from './wall-plate/form';
 
 /** Settings of each category, in display order; most categories have none. */
@@ -57,15 +62,15 @@ const active = (kind: string) => CATEGORY_FORMS[kind as FurnitureKind] ?? [];
 const pageFieldset = ({ title, marker, body }: FormPage) =>
   `<fieldset ${marker} class="furniture-shape-fields"><legend>${title}</legend>${body}</fieldset>`;
 
-/**
- * The fields of the item's own category: those of the first page, and the pages behind it.
- * `targets` is what the level's wall plates can operate.
- */
-export function categoryPages(item: FurnitureItem, targets: readonly PlateTarget[]) {
+/** The fields of the item's own category: those of the first page, and the pages behind it. */
+export function categoryPages(item: FurnitureItem, house: HouseAround) {
   const forms = active(item.kind);
+  const fieldsOf = (some: readonly CategoryForm[]) =>
+    some.map((form) => form.fields?.(item, house) ?? '').join('');
   return {
     size: forms.map((form) => form.sizeFields?.(item) ?? '').join(''),
-    fields: forms.map((form) => form.fields?.(item, targets) ?? '').join(''),
+    lead: fieldsOf(forms.filter((form) => form.leads)),
+    fields: fieldsOf(forms.filter((form) => !form.leads)),
     pages: forms
       .flatMap((form) => form.pages?.(item) ?? [])
       .map((page) => ({ title: page.title, html: pageFieldset(page) })),
