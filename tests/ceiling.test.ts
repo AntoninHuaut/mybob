@@ -15,6 +15,7 @@ import {
   lowestCeiling,
   roofWindowWells,
 } from '../src/model/ceiling';
+import { pointInPolygon } from '../src/model/geometry';
 import { validateProject } from '../src/model/validate';
 import { polygonArea } from '../src/model/geometry';
 import {
@@ -612,5 +613,137 @@ test('a roof window whose lower edge sits behind an interior knee wall closes it
         assert.ok(p[2] >= 1.024, `vertical reveal vertex z=${p[2]} extends behind the knee wall`);
       }
     }
+  }
+});
+
+test('roof windows one above the other share their wells, and nothing hides the upper one', () => {
+  const project = studio();
+  const level = attic();
+  project.levels[0] = level;
+  const roof = (_x: number, z: number) => 1.5 + z;
+  for (const shift of [0, 0.1, 0.00008]) {
+    project.site = {
+      boundary: [
+        [-2, -2],
+        [10, -2],
+        [10, 8],
+        [-2, 8],
+      ],
+      elevation: 0,
+      notes: [],
+      roofs: [
+        {
+          id: 'toit',
+          vertices: [
+            [-1, 1, -0.5],
+            [9, 1, -0.5],
+            [9, 4.5, 3],
+            [-1, 4.5, 3],
+          ],
+          faces: [[0, 1, 2, 3]],
+          windows: [
+            { id: 'low', center: [4, 0.5], width: 0.6, height: 0.6 },
+            { id: 'high', center: [4 + shift, 0.95], width: 0.6, height: 0.6 },
+          ],
+        },
+      ],
+    };
+    const { cutouts, reveals } = roofWindowWells(project, level);
+    const across = (id: number) => 4 + (id ? shift : 0);
+    const half = 0.3 * Math.SQRT1_2;
+    const tops = [1.5 + 0.5 + half, 1.5 + 0.95 + half];
+    /** The surface over a point: the ceiling, or the highest well open there. */
+    const over = (x: number, z: number) =>
+      cutouts.reduce(
+        (high, polygon, i) =>
+          pointInPolygon([x, z], polygon) ? Math.max(high, Math.min(roof(x, z), tops[i])) : high,
+        ceilingHeightAt(level, [x, z]),
+      );
+    for (const [i, z0] of [0.5, 0.95].entries())
+      for (const x of [-0.25, 0, 0.25])
+        for (const z of [-0.2, 0, 0.2]) {
+          const p: [number, number] = [across(i) + x, z0 + z];
+          near(over(...p), roof(...p), 1e-6);
+          const lids = reveals.filter(
+            ({ points, normal }) =>
+              normal[1] === -1 &&
+              pointInPolygon(
+                p,
+                points.map((q) => [q[0], q[2]]),
+              ),
+          );
+          assert.equal(lids.length, 0, `shift ${shift}: a lid hides window ${i}`);
+        }
+    // Along lines across the wells, each jump of the surface is closed by one upright face.
+    const upright = reveals.filter(({ normal }) => normal[1] === 0);
+    const closing = (x: number, z: number, y: number, along: 0 | 2) =>
+      upright.filter(({ points, normal }) => {
+        if (Math.abs(normal[along]) < 0.9) return false;
+        const axis = along === 0 ? 2 : 0;
+        if (Math.abs(points[0][along] - [x, 0, z][along]) > 0.002) return false;
+        return pointInPolygon(
+          [[x, 0, z][axis], y],
+          points.map((q) => [q[axis], q[1]]),
+        );
+      }).length;
+    const step = 0.001;
+    let jumps = 0;
+    for (const [along, x0, z0] of [
+      [0, 3.5, 0.55],
+      [0, 3.5, 0.9],
+      [0, 3.5, 1.3],
+      [2, 4.021, 0.1],
+      [2, 3.753, 0.1],
+    ] as const)
+      for (let s = 0; s < 2.4; s += step) {
+        const at = (t: number) => (along === 0 ? [x0 + t, z0] : [x0, z0 + t]) as [number, number];
+        const [a, b] = [over(...at(s)), over(...at(s + step))];
+        if (Math.abs(a - b) < 0.01) continue;
+        jumps++;
+        const [x, z] = at(s + step / 2);
+        assert.equal(closing(x, z, (a + b) / 2, along), 1, `shift ${shift}: open at ${x}, ${z}`);
+      }
+    assert.ok(jumps >= 8, `${jumps}`);
+  }
+});
+
+test('the well of a roof window stops on its own side of the ridge', () => {
+  const project = studio();
+  for (const eave of [2.5, 3, 4.5]) {
+    // The opposite slope comes back down within a few metres of the window.
+    const level = attic([
+      NORTH,
+      { id: 'r-s', start: [0.3, eave], end: [7.7, eave], height: NORTH.height, rise: NORTH.rise },
+    ]);
+    project.levels[0] = level;
+    project.site = {
+      boundary: [
+        [-2, -2],
+        [10, -2],
+        [10, 8],
+        [-2, 8],
+      ],
+      elevation: 0,
+      notes: [],
+      roofs: [
+        {
+          id: 'toit',
+          vertices: [
+            [-1, 1, -0.5],
+            [9, 1, -0.5],
+            [9, 4.5, 3],
+            [-1, 4.5, 3],
+          ],
+          faces: [[0, 1, 2, 3]],
+          windows: [{ id: 'low', center: [4, 0.5], width: 0.6, height: 0.6 }],
+        },
+      ],
+    };
+    const { cutouts, reveals } = roofWindowWells(project, level);
+    const ridge = (NORTH.start[1] + eave) / 2;
+    const depths = [...cutouts.flat().map((p) => p[1])];
+    depths.push(...reveals.flatMap(({ points }) => points.map((p) => p[2])));
+    assert.equal(cutouts.length, 1);
+    assert.ok(Math.max(...depths) <= ridge + 1e-6, `eave ${eave}: ${Math.max(...depths)}`);
   }
 });
