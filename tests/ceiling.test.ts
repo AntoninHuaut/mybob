@@ -537,7 +537,11 @@ test('a roof window opens a well through the sloping ceiling, on to the height o
   }
   // A level with a flat ceiling gets no well.
   project.levels[0] = studio().levels[0];
-  assert.deepEqual(roofWindowWells(project, project.levels[0]), { cutouts: [], reveals: [] });
+  assert.deepEqual(roofWindowWells(project, project.levels[0]), {
+    cutouts: [],
+    surfaces: [],
+    reveals: [],
+  });
 });
 
 test('a roof window whose lower edge sits behind an interior knee wall closes its sill at the knee wall', () => {

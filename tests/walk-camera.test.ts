@@ -2,8 +2,11 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFile } from 'node:fs/promises';
 import { Window } from 'happy-dom';
+import '@babylonjs/core/Collisions/collisionCoordinator';
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { CreateGround } from '@babylonjs/core/Meshes/Builders/groundBuilder';
+import { Scene } from '@babylonjs/core/scene';
 import { addLevelOnTop } from '../src/model/levelEdit';
 import { placeStair, withStairVoids } from '../src/model/stairEdit';
 import { stairLayout } from '../src/model/stairGeometry';
@@ -12,6 +15,7 @@ import { addWallChain, emptyHouse } from '../src/model/wallDraft';
 import type { HouseProject, Point2 } from '../src/model/types';
 import type { HouseScene } from '../src/scene/buildHouse';
 import type { HouseViewer } from '../src/scene/viewer';
+import { bendWalk, createWalkCamera, EYE_HEIGHT } from '../src/scene/walkCamera';
 
 /** Two storeys, 8 × 6 m, and a straight flight from [2, 3] climbing towards +x. */
 function house(): HouseProject {
@@ -494,4 +498,48 @@ test('level photography restores the walk camera even when capture fails', async
   );
   assert.deepEqual(camera.rotation.asArray(), rotation.asArray());
   assert.equal(camera.fov, fov);
+});
+
+const nearly = (actual: number, expected: number, tolerance = 1e-6) =>
+  assert.ok(Math.abs(actual - expected) <= tolerance, `${actual} ≠ ${expected}`);
+
+test('bending lowers the view alone: feet, collisions and place stay', () => {
+  const engine = new NullEngine();
+  const scene = new Scene(engine);
+  try {
+    scene.useRightHandedSystem = true;
+    scene.collisionsEnabled = true;
+    const floor = CreateGround('floor', { width: 10, height: 10 }, scene);
+    floor.checkCollisions = true;
+    floor.computeWorldMatrix(true);
+    scene.gravity = new Vector3(0, -0.1, 0);
+    const camera = createWalkCamera(scene, house().levels[0]);
+    const collider = camera as unknown as { _collideWithWorld(displacement: Vector3): void };
+    camera.position.set(0, EYE_HEIGHT, 0);
+    const settle = () => {
+      for (let i = 0; i < 30; i++) collider._collideWithWorld(new Vector3(0.01, 0, 0));
+      camera.computeWorldMatrix();
+    };
+    settle();
+    const standing = camera.position.y;
+    bendWalk(camera, 0.5, 0.05);
+    camera.computeWorldMatrix();
+    settle();
+    nearly(camera.position.y, standing, 0.01);
+    nearly(camera.globalPosition.y, standing - 0.5, 0.01);
+    nearly(camera.position.x, 0.6, 0.01);
+    bendWalk(camera, 0, 0.05);
+    camera.computeWorldMatrix();
+    nearly(camera.globalPosition.y, camera.position.y - 0.4);
+    for (let i = 0; i < 5; i++) bendWalk(camera, 0, 0.05);
+    settle();
+    nearly(camera.globalPosition.y, standing, 0.01);
+    // Never below a crouch, however low the ceiling.
+    bendWalk(camera, 5, 0.05);
+    camera.computeWorldMatrix();
+    nearly(camera.globalPosition.y, camera.position.y - EYE_HEIGHT + 0.6);
+  } finally {
+    scene.dispose();
+    engine.dispose();
+  }
 });
