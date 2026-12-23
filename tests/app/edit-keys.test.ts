@@ -184,3 +184,55 @@ test('« Luminaire » places a light, Sélection picks it again and Delete remov
   house.press('z', { ctrlKey: true });
   assert.equal(lights().length, before + 1);
 });
+
+test('a dimension of the selection is typed in place: Entrée applies, Échap and a refusal do not', async () => {
+  const empty = emptyHouse('Cotes');
+  const square: Point2[] = [
+    [0, 0],
+    [6, 0],
+    [6, 4],
+    [0, 4],
+  ];
+  const ground = addWallChain(empty.levels[0], square, true, 0.2);
+  ground.walls[0].openings = [
+    { id: 'fenetre', kind: 'window', offset: 1, width: 1.2, height: 1.2, sill: 0.9 },
+  ];
+  await house.install({ ...empty, id: 'cotes', levels: [ground] });
+  house.app.viewer.setMode('plan');
+  if (house.$('#plan-edit-bar').hidden) house.$('#tool-plan-edit').click();
+  const form = house.$<HTMLFormElement>('#plan-dimension-form');
+  const field = form.querySelector('input')!;
+  const type = (part: string, value: string) => {
+    const label = document.querySelector(`#plan-selection [data-dimension=${part}] text`)!;
+    label.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    assert.ok(!form.hidden, part);
+    field.value = value;
+    form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+  };
+  const opening = () => house.app.viewer.level.walls[0].openings![0];
+
+  house.press('v');
+  click([1.6, 0]);
+  type('before', '250');
+  assert.ok(form.hidden);
+  assert.equal(opening().offset, 2.5);
+  type('width', '100');
+  assert.deepEqual([opening().offset, opening().width], [2.5, 1]);
+  type('after', '100');
+  assert.ok(Math.abs(opening().offset - 4) < 1e-9);
+
+  type('after', '900');
+  assert.equal(house.$('#plan-hint').dataset.tone, 'error', hint());
+  assert.ok(!form.hidden, 'the refused value stays to be corrected');
+  house.press('Escape', {}, field);
+  assert.ok(form.hidden);
+  assert.match(house.$('#plan-inspector').textContent!, /Fenêtre/, 'still selected');
+  assert.ok(Math.abs(opening().offset - 4) < 1e-9);
+
+  click([3, 4]);
+  type('length', '700');
+  const lengths = house.app.viewer.level.walls.map((w) =>
+    Math.round(Math.hypot(w.end[0] - w.start[0], w.end[1] - w.start[1]) * 100),
+  );
+  assert.ok(lengths.includes(700), String(lengths));
+});

@@ -167,12 +167,12 @@ export function planHint(state: PlanHintState): PlanHint {
     };
   if (state.selection === 'wall')
     return {
-      text: 'Glissez le mur pour le déplacer, ou un angle pour le tirer. Ses mesures se modifient dans le panneau.',
+      text: 'Glissez le mur pour le déplacer, ou un angle pour le tirer. Cliquez sa cote pour taper une longueur ; le reste se règle dans le panneau.',
       keys: [['Suppr', 'Supprimer'], ESCAPE_SELECTION],
     };
   if (state.selection === 'opening')
     return {
-      text: 'Glissez-la le long du mur pour la déplacer. Ses mesures se modifient dans le panneau.',
+      text: 'Glissez-la le long du mur pour la déplacer. Cliquez une cote pour la taper ; le reste se règle dans le panneau.',
       keys: [['Suppr', 'Supprimer'], ESCAPE_SELECTION],
     };
   if (state.selection === 'stair')

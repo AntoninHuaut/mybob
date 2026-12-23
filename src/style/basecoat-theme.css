@@ -319,6 +319,14 @@
     height: 32px;
     padding: 4px 6px;
   }
+  .plan-dimension-form input[type='number'].input {
+    width: 72px;
+    height: 26px;
+    padding: 2px 6px;
+    font-size: 12px;
+    appearance: textfield;
+    -moz-appearance: textfield;
+  }
   .solar-timeline input[type='date'].input {
     height: 30px;
     min-height: 30px;
