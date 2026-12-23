@@ -322,7 +322,7 @@ test('settle frames skip cutaway application and movement applies it on that fra
     house: { doors: [] },
     paused: true,
     walk: new UniversalCamera('walk', new Vector3(1, 4.45, 1), scene),
-    stoopAt: () => 0,
+    bendAt: () => 0,
     furnitureRevision: 0,
     aim: new WalkAim(),
   });
@@ -436,7 +436,7 @@ test('walk aim reuses still hits and furniture changes refresh aim and shadow ca
     aim: new WalkAim(),
     planUpDegrees: () => 0,
     walk: new UniversalCamera('walk', new Vector3(1, 4.45, 1), scene),
-    stoopAt: () => 0,
+    bendAt: () => 0,
     shadow: { getShadowMap: () => map },
     shadowRefresh: { invalidate: () => invalidations++, step() {} },
   });

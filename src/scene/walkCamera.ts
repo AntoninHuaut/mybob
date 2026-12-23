@@ -68,20 +68,20 @@ const LOWEST_EYE = 0.6;
  * Bends the visitor by `needed` metres at once, and lets them rise smoothly. Only the view goes down:
  * `camera.position` stays the standing visitor's, which steps, falls and headroom read.
  */
-export function stoopWalk(camera: UniversalCamera, needed: number, dt: number) {
+export function bendWalk(camera: UniversalCamera, needed: number, dt: number) {
   const eye = walkEyeHeight(camera);
   const node =
-    (camera.parent as TransformNode | null) ?? new TransformNode('walk-stoop', camera.getScene());
+    (camera.parent as TransformNode | null) ?? new TransformNode('walk-bend', camera.getScene());
   camera.parent = node;
   const now = -node.position.y;
   const target = Math.max(0, Math.min(needed, eye - LOWEST_EYE));
-  const stoop = Math.max(target, now - RISE_SPEED * dt);
-  if (stoop !== now) {
-    node.position.y = -stoop;
+  const bend = Math.max(target, now - RISE_SPEED * dt);
+  if (bend !== now) {
+    node.position.y = -bend;
     node.computeWorldMatrix(true);
   }
   // The body stays on the ground while the view hangs lower.
-  camera.ellipsoidOffset.y = 2 * ELLIPSOID_HALF_HEIGHT - eye + stoop;
+  camera.ellipsoidOffset.y = 2 * ELLIPSOID_HALF_HEIGHT - eye + bend;
 }
 
 /** Highest stair tread surface under `point` (world Y), or undefined when off any flight. */

@@ -256,7 +256,8 @@ export class ModeTransitionCoordinator {
       walk.computeWorldMatrix();
       const fwd = walk.getDirection(Vector3.Forward(scene.useRightHandedSystem));
       previousWalk = {
-        position: [walk.position.x, walk.position.y, walk.position.z],
+        // The eyes, lower than `position` while the visitor bends.
+        position: walk.globalPosition.asArray() as [number, number, number],
         forward: [fwd.x, fwd.y, fwd.z],
         fov: walk.fov,
       };
