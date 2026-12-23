@@ -114,6 +114,36 @@ test('duplicating a plan alone makes a house of two, renamed and removed one by 
   assert.equal(exported().id, 'grown', 'the plan left is exported as the house');
 });
 
+test('duplicating in the example waits for its copy to be shown, then opens the sub-project', async () => {
+  house.view.loadProject('studio-demo');
+  const { viewer } = house.app;
+  const hold = viewer.holdImage;
+  // A slow machine, once started: the opening veil outlives the change.
+  const loading = house.$('#loading');
+  const startup = loading.className;
+  loading.classList.remove('loading-startup');
+  viewer.holdImage = (done) => {
+    setTimeout(done, 200);
+    return done;
+  };
+  const answer = async (title: string, name: string) => {
+    const asked = () =>
+      [...document.querySelectorAll('dialog')].find((d) => d.textContent!.includes(title));
+    await until(() => !!asked(), `« ${title} » is asked`);
+    asked()!.querySelector('input')!.value = name;
+    asked()!.close('confirm');
+  };
+  try {
+    void house.subprojects.duplicateSubproject();
+    await answer('Exemple en lecture seule', 'Copie lente');
+    await answer('Dupliquer le sous-projet', 'Combles');
+    await until(() => shown() === 'Combles', 'the new sub-project is shown');
+  } finally {
+    viewer.holdImage = hold;
+    loading.className = startup;
+  }
+});
+
 test('importing a house again replaces all its sub-projects and their local data', async () => {
   await house.install(file('again'));
   localStorage.setItem('maison-atelier:paint:again/a', '{}');

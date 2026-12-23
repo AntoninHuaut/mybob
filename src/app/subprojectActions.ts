@@ -21,6 +21,7 @@ import {
   saveProjects,
   showAfterRemoval,
 } from './projectLibrary';
+import { openingFinished } from './projectOpening';
 import { openSubproject, renderSubprojectOptions } from './projectView';
 import { scheduleLinkHashUpdate } from './shareLinkSync';
 import { app, READ_ONLY_TOAST } from './state';
@@ -48,7 +49,10 @@ const NAME_FIELD = { label: 'Nom du sous-projet', max: MAX_SUBPROJECT_NAME };
 /** « Dupliquer le sous-projet »: a complete, independent copy of the one on screen joins the house. */
 export async function duplicateSubproject(): Promise<void> {
   if (!app.readOnlyLink && !isImported(app.current.id)) {
-    await duplicateProject(() => void duplicateSubproject(), 'les sous-projets');
+    await duplicateProject(
+      () => void openingFinished().then(duplicateSubproject),
+      'les sous-projets',
+    );
     return;
   }
   const source = editableSubproject();
