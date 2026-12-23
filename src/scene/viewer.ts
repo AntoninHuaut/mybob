@@ -2148,7 +2148,8 @@ export class HouseViewer {
    */
   setQuality(quality: Quality, starts: Record<string, QualityStart>, seed?: QualityStart) {
     this.quality.setQuality(quality, starts, seed);
-    this.setArchitecturalMode(quality === 'high');
+    // Fixed per machine, not per step: a look that changes by itself reads as a bug.
+    this.setArchitecturalMode(quality === 'high' || (quality === 'auto' && !seed));
   }
 
   /** Display refresh rate read while the view was still, for the diagnostic. */

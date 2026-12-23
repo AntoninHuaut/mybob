@@ -18,7 +18,7 @@ import {
 import { NIGHT_HEMISPHERIC_INTENSITY } from '../src/scene/interiorAmbience';
 import { SceneLighting } from '../src/scene/sceneLighting';
 import { ViewEffects } from '../src/scene/viewEffects';
-import { OCCLUSION_TIER } from '../src/scene/adaptiveResolution';
+import { OCCLUSION_TIER, qualitySeed, type Quality } from '../src/scene/adaptiveResolution';
 import type { Level } from '../src/model/types';
 import type { SolarPosition } from '../src/scene/solar';
 
@@ -30,6 +30,7 @@ registerHooks({
   },
 });
 const { appTemplate } = await import('../src/ui/appTemplate');
+const { HouseViewer } = await import('../src/scene/viewer');
 
 const level: Level = {
   id: 'rdc',
@@ -162,6 +163,22 @@ test('ViewEffects updates existing SSAO strength without adding extra pipelines 
     scene.dispose();
     engine.dispose();
   }
+});
+
+test('automatic has the look of « Haute » on a machine that starts there, not on a weaker one', () => {
+  const viewer = Object.assign(Object.create(HouseViewer.prototype), {
+    _quality: { setQuality() {} },
+  });
+  const graded = (quality: Quality, gpu: Parameters<typeof qualitySeed>[0]) => {
+    viewer.setQuality(quality, {}, qualitySeed(gpu));
+    return viewer.architecturalMode;
+  };
+  assert.equal(graded('auto', 'discrete'), true);
+  assert.equal(graded('auto', 'integrated'), false);
+  assert.equal(graded('auto', 'software'), false);
+  assert.equal(graded('high', 'integrated'), true);
+  assert.equal(graded('medium', 'discrete'), false);
+  assert.equal(graded('low', 'discrete'), false);
 });
 
 test('appTemplate does not expose a separate Mode architecture toggle (tied to High quality)', () => {

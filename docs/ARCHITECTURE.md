@@ -740,7 +740,8 @@ last call, and read back at start-up.
   Automatic saves where each view stood, scale and tier, per browser and GPU
   (`maison-atelier:quality:v1`, with the renderer string): that is where the view starts
   next session, and a view never measured on this GPU starts from its class
-  (`qualitySeed`: integrated at « Moyenne », software at « Basse », others at « Haute »). The first
+  (`qualitySeed`: integrated at « Moyenne », software at « Basse », others at « Haute »). Automatic without a
+  seed also takes the architectural grading of « Haute » (`setQuality`), whatever step it is on. The first
   30 images, the 30 after each change and the 30 after entering a view are not measured. Pending shader compilation or asset loading discards
   the partial series and restarts that warm-up. A gap over 5 s between two images is a
   stall, never a measurement, and hiding the page, losing or regaining the focus restarts
