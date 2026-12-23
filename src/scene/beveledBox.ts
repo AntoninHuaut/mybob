@@ -20,6 +20,8 @@ import type { Point2 } from '../model/types';
 export interface Facet {
   points: [number, number, number][];
   normal: [number, number, number];
+  /** Unit vector the texture's U runs along; absent, the world axes (`project`). */
+  grain?: [number, number, number];
 }
 
 function unit(x: number, y: number, z: number): [number, number, number] {
@@ -170,6 +172,17 @@ export function project(point: [number, number, number], normal: [number, number
   return [x, y];
 }
 
+/** UVs in metres along the grain, then across it on the face. End grain falls back on the world axes. */
+function alongGrain(p: Facet['normal'], normal: Facet['normal'], grain: Facet['normal']) {
+  const [nx, ny, nz] = normal;
+  const [gx, gy, gz] = grain;
+  const across = [ny * gz - nz * gy, nz * gx - nx * gz, nx * gy - ny * gx];
+  const size = Math.hypot(...across);
+  if (size < 0.1) return project(p, normal);
+  const dot = (v: number[]) => p[0] * v[0] + p[1] * v[1] + p[2] * v[2];
+  return [dot(grain), dot(across) / size];
+}
+
 /**
  * Babylon winds its boxes so that the cross product of the first two edges
  * points *against* the vertex normal in a right-handed scene. A facet wound the
@@ -208,7 +221,10 @@ export function facetsData(facets: Facet[], uvOrigin: [number, number, number] =
     for (const point of points) {
       positions.push(...point);
       normals.push(...facet.normal);
-      uvs.push(...project([point[0] + ox, point[1] + oy, point[2] + oz], facet.normal));
+      const p: Facet['normal'] = [point[0] + ox, point[1] + oy, point[2] + oz];
+      uvs.push(
+        ...(facet.grain ? alongGrain(p, facet.normal, facet.grain) : project(p, facet.normal)),
+      );
     }
     for (let i = 1; i < points.length - 1; i++) indices.push(start, start + i, start + i + 1);
   }
@@ -232,30 +248,56 @@ export function beveledBoxData(
   return facetsData(bevel === 0 ? faces.slice(0, 6) : faces, uvOrigin);
 }
 
-/** The faces of a convex plan polygon raised from `bottom` to `top`. */
-export function prismFacets(polygon: Point2[], bottom: number, top: number): Facet[] {
+/** A convex polygon moved inwards by `distance`. */
+function insetPolygon(polygon: Point2[], distance: number): Point2[] {
   const cx = polygon.reduce((sum, p) => sum + p[0], 0) / polygon.length;
   const cz = polygon.reduce((sum, p) => sum + p[1], 0) / polygon.length;
+  const inwards = (a: Point2, b: Point2): Point2 => {
+    const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const n: Point2 = [(b[1] - a[1]) / length, -(b[0] - a[0]) / length];
+    return n[0] * (cx - a[0]) + n[1] * (cz - a[1]) < 0 ? [-n[0], -n[1]] : n;
+  };
+  return polygon.map((p, i) => {
+    const m = inwards(polygon[(i + polygon.length - 1) % polygon.length], p);
+    const n = inwards(p, polygon[(i + 1) % polygon.length]);
+    const k = distance / (1 + m[0] * n[0] + m[1] * n[1]);
+    return [p[0] + (m[0] + n[0]) * k, p[1] + (m[1] + n[1]) * k];
+  });
+}
+
+/** The faces of a convex plan polygon raised from `bottom` to `top`, its level edges chamfered. */
+export function prismFacets(polygon: Point2[], bottom: number, top: number, bevel = 0): Facet[] {
+  const cx = polygon.reduce((sum, p) => sum + p[0], 0) / polygon.length;
+  const cz = polygon.reduce((sum, p) => sum + p[1], 0) / polygon.length;
+  const face = bevel ? insetPolygon(polygon, bevel) : polygon;
+  const [low, high] = [bottom + bevel, top - bevel];
   const facets: Facet[] = [
-    { points: polygon.map(([x, z]) => [x, top, z]), normal: [0, 1, 0] },
-    { points: polygon.map(([x, z]) => [x, bottom, z]), normal: [0, -1, 0] },
+    { points: face.map(([x, z]) => [x, top, z]), normal: [0, 1, 0] },
+    { points: face.map(([x, z]) => [x, bottom, z]), normal: [0, -1, 0] },
   ];
   polygon.forEach((a, i) => {
-    const b = polygon[(i + 1) % polygon.length];
+    const next = (i + 1) % polygon.length;
+    const b = polygon[next];
     const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
     if (length < 1e-9) return;
     let normal: [number, number, number] = [(b[1] - a[1]) / length, 0, -(b[0] - a[0]) / length];
     // Outwards: away from the centre of the convex polygon.
     if (normal[0] * (a[0] - cx) + normal[2] * (a[1] - cz) < 0) normal = [-normal[0], 0, -normal[2]];
-    facets.push({
-      points: [
-        [a[0], bottom, a[1]],
-        [b[0], bottom, b[1]],
-        [b[0], top, b[1]],
-        [a[0], top, a[1]],
-      ],
-      normal,
-    });
+    const strip = (from: Point2[], y0: number, to: Point2[], y1: number, tilt: number) =>
+      facets.push({
+        points: [
+          [from[i][0], y0, from[i][1]],
+          [from[next][0], y0, from[next][1]],
+          [to[next][0], y1, to[next][1]],
+          [to[i][0], y1, to[i][1]],
+        ],
+        normal: unit(normal[0], tilt, normal[2]),
+      });
+    strip(polygon, low, polygon, high, 0);
+    if (bevel) {
+      strip(polygon, high, face, top, 1);
+      strip(face, bottom, polygon, low, -1);
+    }
   });
   return facets;
 }

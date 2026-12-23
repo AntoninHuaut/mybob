@@ -1,4 +1,4 @@
-import type { Level, Opening, Point2, Wall } from '../model/types';
+import type { Level, Opening, Point2, Stair, Wall } from '../model/types';
 import {
   alongWall,
   floorElevationAt,
@@ -10,6 +10,7 @@ import {
 import { footprint, footprintParts, localToWorld, type FurnitureItem } from './model';
 import { lowestCeiling } from '../model/ceiling';
 import { stairLayout, stairUnderside } from '../model/stairGeometry';
+import { squareFootprint, stairRailing } from '../model/stairRailing';
 import type { SolidVolume } from './categories/categoryModel';
 import { CATEGORY_MODELS } from './categories/models';
 
@@ -165,15 +166,26 @@ export function blocksStairs(item: FurnitureItem, level: Level): boolean {
   if (!level.stairs?.length) return false;
   const base = itemBase(item, level);
   const volumes = solidVolumes(item);
-  return level.stairs.some((stair) =>
-    stairLayout(stair).treads.some((tread) =>
+  const meetsNewel = (stair: Stair) =>
+    stairRailing(stair, level.walls).newels.some((newel) =>
       volumes.some(
         (v) =>
-          base + v.bottom < tread.top - EPS &&
-          base + v.top > stairUnderside(stair, tread) + EPS &&
-          polygonsOverlap(v.polygon, tread.polygon),
+          base + v.bottom < newel.top - EPS &&
+          base + v.top > newel.bottom + EPS &&
+          polygonsOverlap(v.polygon, squareFootprint(newel)),
       ),
-    ),
+    );
+  return level.stairs.some(
+    (stair) =>
+      (stair.open && meetsNewel(stair)) ||
+      stairLayout(stair).treads.some((tread) =>
+        volumes.some(
+          (v) =>
+            base + v.bottom < tread.top - EPS &&
+            base + v.top > stairUnderside(stair, tread) + EPS &&
+            polygonsOverlap(v.polygon, tread.polygon),
+        ),
+      ),
   );
 }
 

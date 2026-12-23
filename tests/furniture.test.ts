@@ -147,6 +147,8 @@ test('a piece stands under the high part of an open flight, not of a solid one',
   level.stairs[0].open = true;
   assert.ok(!refused([2, 3]));
   assert.ok(refused([2, 1.6]), 'the boards come down to the seat');
+  assert.ok(refused([1.4, 1.04]), 'the newel at the foot is in the way');
+  assert.ok(!refused([1.3, 1.04]));
 });
 
 test('stairs and floor openings are reported, a shelf above the steps is not', () => {
