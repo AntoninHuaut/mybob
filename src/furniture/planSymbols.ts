@@ -1,7 +1,8 @@
 import type { Point2 } from '../model/types';
-import type { FurnitureItem } from './model';
+import type { FurnitureItem, WallPlatePost } from './model';
 import { dressingBounds, dressingPlacements } from './categories/runs/model';
 import { showerPanelRects } from './categories/shower/panels';
+import { postOffsets } from './categories/wall-plate/model';
 
 export interface LocalFootprintRect {
   cx: number;
@@ -100,6 +101,51 @@ export function planSymbolRects(item: FurnitureItem): LocalFootprintRect[] {
     return runRects(item.params.runDepth, item.params.runs);
   }
   return [{ cx: 0, cz: 0, width: item.width, depth: item.depth }];
+}
+
+/** Symbols of an electrical plan, `r` around a post's centre, in front of the plate. */
+function postSymbol(post: WallPlatePost, x: number, z: number, r: number): Point2[][] {
+  switch (post) {
+    case 'socket':
+      return [
+        ovalLines(x, z, r, r),
+        [
+          [x - r * 0.5, z],
+          [x + r * 0.5, z],
+        ],
+      ];
+    case 'rj45':
+      return [
+        rectLines(x - r, z - r, x + r, z + r),
+        rectLines(x - r * 0.4, z - r * 0.4, x + r * 0.4, z + r * 0.4),
+      ];
+    case 'tv':
+      return [ovalLines(x, z, r, r), ovalLines(x, z, r * 0.4, r * 0.4, 8)];
+    case 'cable':
+      return [ovalLines(x, z, r * 0.5, r * 0.5, 8)];
+    case 'switch':
+      return [
+        ovalLines(x, z - r * 0.5, r * 0.5, r * 0.5, 8),
+        [
+          [x + r * 0.35, z - r * 0.15],
+          [x + r, z + r],
+        ],
+      ];
+    case 'shutter':
+      return [
+        rectLines(x - r, z - r, x + r, z + r),
+        [
+          [x - r * 0.6, z - r * 0.15],
+          [x, z - r * 0.7],
+          [x + r * 0.6, z - r * 0.15],
+        ],
+        [
+          [x - r * 0.6, z + r * 0.15],
+          [x, z + r * 0.7],
+          [x + r * 0.6, z + r * 0.15],
+        ],
+      ];
+  }
 }
 
 /**
@@ -605,6 +651,16 @@ export function planSymbolLines(item: FurnitureItem): Point2[][] {
           [hw, -hd],
         ],
       ];
+
+    case 'wall-plate': {
+      const r = 0.033;
+      return [
+        rectLines(-hw, -hd, hw, hd),
+        ...postOffsets(item.params.posts, w).flatMap((x, index) =>
+          postSymbol(item.params.posts[index], x, hd + r, r),
+        ),
+      ];
+    }
 
     case 'custom': {
       const inset = Math.min(0.04, Math.min(w, d) * 0.1);

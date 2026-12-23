@@ -822,3 +822,13 @@ test('shower window proximity only counts its tray, glass panels and column', ()
     ),
   );
 });
+
+test('a level holds up to 400 pieces', () => {
+  const items = (count: number) =>
+    Array.from({ length: count }, (_, i) => ({
+      ...createFurniture({ kind: 'custom' }),
+      id: `p${i}`,
+    }));
+  assert.equal(validateFurnitureList(items(400)).length, 400);
+  assert.throws(() => validateFurnitureList(items(401)), /400 meubles/);
+});

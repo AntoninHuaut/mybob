@@ -2,7 +2,12 @@ import assert from 'node:assert/strict';
 import { paramsFor } from '../src/furniture/model';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { createFurniture, validateFurnitureList, type FurnitureItem } from '../src/furniture/model';
+import {
+  createFurniture,
+  MAX_FURNITURE,
+  validateFurnitureList,
+  type FurnitureItem,
+} from '../src/furniture/model';
 import {
   validateVariantBook,
   type LayoutVariant,
@@ -991,7 +996,7 @@ test('ordered furniture sections and item sectionId round-trip cleanly with iden
   assert.throws(() => packShareDocument(badDoc), LinkPackError);
 });
 
-test('every parametric category round-trips its params through #p3:, present or absent', async () => {
+test('every parametric category round-trips its params through #p3:, on a full level', async () => {
   const project = readPlan(PLANS[0]);
   const levelId = project.levels[0].id;
   const items = validateFurnitureList([
@@ -1033,8 +1038,10 @@ test('every parametric category round-trips its params through #p3:, present or 
     createFurniture({ kind: 'kitchen' }),
     createFurniture({ kind: 'shower' }),
     createFurniture({ kind: 'tv', params: { diagonalInches: 65 } }),
-    createFurniture({ kind: 'table' }),
+    createFurniture({ kind: 'wall-plate', params: { posts: ['socket', 'rj45', 'shutter'] } }),
+    ...Array.from({ length: MAX_FURNITURE - 8 }, () => createFurniture({ kind: 'table' })),
   ]);
+  assert.equal(items.length, MAX_FURNITURE);
   const book = validateVariantBook(
     {
       version: 2,

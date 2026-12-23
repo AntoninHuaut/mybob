@@ -36,6 +36,7 @@ const ALL_KINDS: FurnitureKind[] = [
   'heat-pump-outdoor',
   'water-softener',
   'electrical-panel',
+  'wall-plate',
 ];
 
 test('every furniture kind generates a non-empty architectural 2D plan symbol and fill rects', () => {
@@ -45,12 +46,14 @@ test('every furniture kind generates a non-empty architectural 2D plan symbol an
     const lines = planSymbolLines(piece);
     assert.ok(rects.length >= 1, `${kind}: missing fill rect`);
     assert.ok(lines.length >= 2, `${kind}: expected detail lines in addition to outer contour`);
+    // A wall plate is 1 cm deep: its symbols stand out from the wall to stay readable.
+    const overhang = kind === 'wall-plate' ? 0.07 : 0.05;
     for (const poly of lines) {
       assert.ok(poly.length >= 2, `${kind}: degenerate polyline`);
       for (const [x, z] of poly) {
         assert.ok(Number.isFinite(x) && Number.isFinite(z));
         assert.ok(
-          Math.abs(x) <= piece.width / 2 + 0.05 && Math.abs(z) <= piece.depth / 2 + 0.05,
+          Math.abs(x) <= piece.width / 2 + 0.05 && Math.abs(z) <= piece.depth / 2 + overhang,
           `${kind}: polyline point (${x}, ${z}) exceeds footprint (${piece.width}x${piece.depth})`,
         );
       }

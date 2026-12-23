@@ -23,7 +23,7 @@ import {
   TURN_SIDES,
 } from './schema';
 import type { FurnitureItem, FurnitureKind, FurnitureSection } from '../furniture/model';
-import { FURNITURE_SURFACES, MAX_FURNITURE_SECTIONS } from '../furniture/model';
+import { FURNITURE_SURFACES, MAX_FURNITURE, MAX_FURNITURE_SECTIONS } from '../furniture/model';
 import type { FurnitureSurface } from '../furniture/model';
 import { CATEGORY_MODELS } from '../furniture/categories/models';
 import type { LayoutVariant, VariantBook } from '../furniture/variants';
@@ -118,6 +118,7 @@ const FURNITURE_KIND_ORDER: FurnitureKind[] = [
   'heat-pump-outdoor',
   'water-softener',
   'electrical-panel',
+  'wall-plate',
 ];
 
 const enumInt = <T extends string>(list: readonly T[], value: T): number => {
@@ -1090,7 +1091,7 @@ function readPack(data: Uint8Array): ShareDocument {
           sections.push({ id: `section-${s}`, name: reader.str() });
         if (sections.length) (variant.sections ??= {})[levelId] = sections;
         variant.levels[levelId] = [];
-        const itemCount = reader.count(200);
+        const itemCount = reader.count(MAX_FURNITURE);
         for (let it = 0; it < itemCount; it++) {
           const item = {
             // The link's identifier is its position in the list: renumbered on unpacking.

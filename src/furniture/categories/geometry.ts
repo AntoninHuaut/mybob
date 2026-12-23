@@ -13,6 +13,7 @@ import { stove } from './stoves/geometry';
 import { bookcase, tvStand, wardrobe } from './storage/geometry';
 import { table } from './tables/geometry';
 import { tv } from './tv/geometry';
+import { wallPlate } from './wall-plate/geometry';
 
 /** One geometry builder per furniture kind; the compiler flags a kind without one. */
 export const PIECE_BUILDERS: Record<FurnitureKind, PieceBuilder> = {
@@ -46,4 +47,5 @@ export const PIECE_BUILDERS: Record<FurnitureKind, PieceBuilder> = {
   'heat-pump-outdoor': outdoorUnit,
   'water-softener': softener,
   'electrical-panel': electricalPanel,
+  'wall-plate': wallPlate,
 };
