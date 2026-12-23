@@ -3,15 +3,13 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight';
 import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
 import { ShadowGenerator } from '@babylonjs/core/Lights/Shadows/shadowGenerator';
-import type { PointLight } from '@babylonjs/core/Lights/pointLight';
 import type { Scene } from '@babylonjs/core/scene';
 import type { Level } from '../model/types';
 import { bounds } from '../model/geometry';
-import { FIXTURE_LIGHT_INTENSITY, FIXTURE_LIGHT_RANGE } from './buildHouse';
-import { refreshFixtureLights, syncFixturePads } from './fixtureLights';
+import { FIXTURE_LIGHT_INTENSITY } from './buildHouse';
+import { updateRoomLights, type RoomLight } from './roomLights';
 import {
   INTERIOR_FIXTURE_INTENSITY,
-  INTERIOR_FIXTURE_RANGE,
   NIGHT_FIXTURE_INTENSITY,
 } from './interiorAmbience';
 import { twilight, type SolarPosition } from './solar';
@@ -150,31 +148,18 @@ export function createSceneLighting(scene: Scene, level: Level) {
   return { lighting: new SceneLighting(scene, hemispheric, sun), shadow };
 }
 
-/**
- * Ceiling fixtures: dark in the plan, off when switched off, brighter and wider in the visit.
- * The plan zeroes them like the sun instead of disabling them: a changed light set would make
- * every material prepare its light defines again on each Plan ↔ Vue 3D switch (#371).
- */
+/** Ceiling lights: dark in the plan and when switched off, brighter in the visit. */
 export function applyFixtureLights(
   scene: Scene,
-  lights: PointLight[],
+  lights: RoomLight[],
   mode: LightingMode,
   enabled: boolean,
   altitudeDeg?: number,
 ) {
-  const interior = mode === 'walk';
   const night = altitudeDeg === undefined ? 0 : 1 - twilight(altitudeDeg);
   const visit =
     INTERIOR_FIXTURE_INTENSITY + (NIGHT_FIXTURE_INTENSITY - INTERIOR_FIXTURE_INTENSITY) * night;
-  let rangesChanged = false;
-  for (const light of lights) {
-    light.setEnabled(enabled);
-    // Written on every call: a per-fixture intensity from project data would be lost here.
-    light.intensity = mode === 'plan' ? 0 : interior ? visit : FIXTURE_LIGHT_INTENSITY;
-    const range = interior ? INTERIOR_FIXTURE_RANGE : FIXTURE_LIGHT_RANGE;
-    rangesChanged ||= light.range !== range;
-    light.range = range;
-  }
-  if (rangesChanged) refreshFixtureLights(scene);
-  syncFixturePads(scene);
+  const intensity = mode === 'walk' ? visit : FIXTURE_LIGHT_INTENSITY;
+  for (const light of lights) light.intensity = enabled && mode !== 'plan' ? intensity : 0;
+  updateRoomLights(scene);
 }

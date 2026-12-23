@@ -8,8 +8,8 @@ import {
   prefersReducedMotion,
 } from './cameraTransition';
 import { smoothstep } from './surfaceMaps';
-import { refreshFixtureLights } from './fixtureLights';
 import { aimedPost, type AimedPost } from './plateAim';
+import { installRoomLights } from './roomLights';
 import {
   plateTargets,
   postAction,
@@ -488,6 +488,7 @@ export class HouseViewer {
   ) {
     installCanonicalDefineOrder();
     installSunShadowSkip();
+    installRoomLights();
     this.engine = engine;
     this.mouseLook = new MouseLook(canvas, () => this.walk);
     shaderLog.attach(engine);
@@ -663,7 +664,6 @@ export class HouseViewer {
       horizonY,
       ground.outline,
     );
-    refreshFixtureLights(scene);
     const exteriorScene = this.exterior;
     if (project.site && exteriorScene) {
       const site = project.site;
@@ -686,7 +686,6 @@ export class HouseViewer {
       for (const { curtain } of exteriorScene.shutters) shadow.addShadowCaster(curtain);
     }
     this.buildLevelOverlays();
-    refreshFixtureLights(scene);
     this.setMode('overview');
     this.attachSceneInput(scene);
     this.resize(false);
@@ -737,7 +736,6 @@ export class HouseViewer {
   private releaseLevels() {
     for (const { house } of this.otherLevels) house.root.dispose(false, false);
     this.otherLevels = [];
-    this.house.pointLights.forEach((light) => light.dispose());
     this.house.root.dispose(false, false);
     this.wallCutaway?.dispose();
     this.wallCutaway = undefined;
@@ -1171,7 +1169,6 @@ export class HouseViewer {
     this.level = next;
     this.buildLevels(project, next);
     this.buildLevelOverlays();
-    refreshFixtureLights(this.scene);
     this.cutawaySelection = '';
     this.aim.forget();
     // The host mounts the new level's furniture before the landing is checked against it.
@@ -1539,8 +1536,6 @@ export class HouseViewer {
       }
       this.otherLevels.push({ level: other, house });
     }
-    // The fixture assignment lists every mesh it lights or excludes: the new ones included.
-    refreshFixtureLights(this.scene);
     this.updateOtherLevels();
   }
 
@@ -1836,7 +1831,7 @@ export class HouseViewer {
     this.house.fixtures.forEach((f) => f.setEnabled(interior));
     applyFixtureLights(
       this.scene,
-      this.house.pointLights,
+      this.house.roomLights,
       this.mode,
       this.lightOn,
       this.solarPosition?.altitudeDeg,

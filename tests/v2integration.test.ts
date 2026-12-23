@@ -87,7 +87,7 @@ describe('viewer state transitions', () => {
       lightOn: true,
       ceilingOn: false,
       eyeHeight: 1.65,
-      house: { ceiling, fixtures: [], pointLights: [], highlights: new Map() },
+      house: { ceiling, fixtures: [], roomLights: [], highlights: new Map() },
       clearKeys: () => {},
       // These tests isolate transitions and geometry; ambience has its own scene tests.
       updateLighting() {},

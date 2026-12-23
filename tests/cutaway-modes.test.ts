@@ -13,7 +13,6 @@ import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
 import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight';
-import { PointLight } from '@babylonjs/core/Lights/pointLight';
 import type { Level } from '../src/model/types';
 import { buildHouse } from '../src/scene/buildHouse';
 import { createMaterials, type Materials } from '../src/scene/materials';
@@ -214,12 +213,12 @@ test('the viewer suppresses sun shadows in the plan and behind lowered walls onl
   const { engine, scene, viewer, cutaway, markers } = fixture();
   const sky = new HemisphericLight('sky', Vector3.Up(), scene);
   const sun = new DirectionalLight('sun', new Vector3(0.5, -1, -0.45), scene);
-  const point = new PointLight('fixture', new Vector3(2, 2.5, 2), scene);
+  const lamp = { id: 'lamp', position: new Vector3(2, 2.5, 2), intensity: 1 };
   const ceiling = MeshBuilder.CreateBox('ceiling', {}, scene);
   Object.assign(viewer, {
     lighting: new SceneLighting(scene, sky, sun),
     lightOn: true,
-    house: { ceiling, fixtures: [], pointLights: [point], highlights: new Map() },
+    house: { ceiling, fixtures: [], roomLights: [lamp], highlights: new Map() },
   });
   const update = () => (viewer as unknown as { updateLighting(): void }).updateLighting();
   viewer.setWallDisplay('full');
@@ -230,10 +229,10 @@ test('the viewer suppresses sun shadows in the plan and behind lowered walls onl
   update();
   assert.equal(scene.shadowsEnabled, false);
   viewer.setLights(true);
-  assert.equal(point.intensity, 0, 'plan keeps point-light hotspots dark');
+  assert.equal(lamp.intensity, 0, 'plan keeps point-light hotspots dark');
   Object.assign(viewer, { currentMode: 'overview' });
   viewer.setLights(true);
-  assert.equal(point.isEnabled(), true);
+  assert.ok(lamp.intensity > 0);
   assert.equal(scene.shadowsEnabled, true);
   viewer.setWallDisplay('auto');
   assert.equal(

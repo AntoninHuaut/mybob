@@ -1,4 +1,3 @@
-import { refreshFixtureLights } from '../scene/fixtureLights';
 import type { Scene } from '@babylonjs/core/scene';
 import { CreateLines } from '@babylonjs/core/Meshes/Builders/linesBuilder';
 import { CreateLineSystem } from '@babylonjs/core/Meshes/Builders/linesBuilder';
@@ -238,7 +237,6 @@ export class FurnitureLayer {
     if (this.selected && !ids.has(this.selected)) this.selected = undefined;
     this.drawOverlays();
     this.drawCirculation();
-    refreshFixtureLights(this.scene);
   }
 
   select(id: string | undefined): void {
@@ -738,7 +736,6 @@ export class FurnitureLayer {
       if (visual) this.placeVisual(visual, member);
     }
     this.drawOverlays();
-    refreshFixtureLights(this.scene);
     this.onChange?.(structuredClone(this.items), false);
   }
 
@@ -855,7 +852,6 @@ export class FurnitureLayer {
         const visual = this.visuals.get(member.id);
         if (visual) this.placeVisual(visual, member);
       }
-      refreshFixtureLights(this.scene);
       this.drawOverlays();
       moved = true;
     }

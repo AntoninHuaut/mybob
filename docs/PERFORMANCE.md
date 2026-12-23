@@ -28,6 +28,16 @@ before: GPU time falls by a quarter to 40 % in Visite, Vue 3D and closed house (
 blur at half resolution); start-up 3.1 → 2.1 s
 (floor maps in workers during the shader links, one batch of programs).
 
+Measured 2026-12-23 on the same GPU (Chrome, D3D11, 1600 × 900, median time per image, GPU
+included), ceiling lamps evaluated per room in the materials instead of as Babylon lights:
+
+| House                | Vue 3D, before → after | Visite, before → after | Programs (Vue 3D / Visite) |
+| -------------------- | ---------------------- | ---------------------- | -------------------------- |
+| 8 rooms              | 1.8–1.9 → 1.7 ms       | 2.1–2.7 → 2.0 ms       | 24 / 38, unchanged         |
+| larger private house | 3.6–3.7 → 3.3 ms       | 5.0–5.2 → 3.5 ms       | 39 / 66, unchanged         |
+
+A pixel now pays only for the lamps of its room, and switching one compiles nothing.
+
 ## Still short of the goal
 
 Owner reports since then: an RTX 3060 laptop runs at ~50 frames/s, and the Quest 2 alone
@@ -76,8 +86,8 @@ reused across redraws. What remains when a dialog opens is building and laying o
 Measured 2026-11-25 at CPU ×4, larger private house: a repeat Vue 3D switch paints in
 64–88 ms (was 96–120 ms) and Plan in 56–80 ms (was 80–88 ms); the first Plan warm-up dropped
 from 586 to 341 ms (#371). Two causes of every material rebuilding its defines were removed: cut
-walls keep their cutaway clone under a section plane, and ceiling fixtures stay enabled at zero
-intensity in Plan. Plan captures are bit-identical; Vue 3D differs only by temporal noise.
+walls keep their cutaway clone under a section plane, and ceiling lamps stopped changing the
+light count in Plan (they no longer count as lights at all, see below). Plan captures are bit-identical; Vue 3D differs only by temporal noise.
 Measured again on 2026-11-27 (CPU ×4, headed Chromium, dedicated GPU): a repeat Vue 3D switch
 paints in 32–40 ms on the studio demo and 56–72 ms on the larger private house, within the
 targets of 50 and 100 ms.
