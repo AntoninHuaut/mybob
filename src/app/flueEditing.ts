@@ -75,7 +75,9 @@ export function syncFlueEditing() {
       for (const input of panel.querySelectorAll('input'))
         input.onchange = () => {
           const field = input.name as FlueField;
-          flueTool.edit((current) => updateFlue(current, flue.id, field, input.valueAsNumber / 100));
+          flueTool.edit((current) =>
+            updateFlue(current, flue.id, field, input.valueAsNumber / 100),
+          );
           const saved = flueTool.project()?.flues?.find((item) => item.id === flue.id);
           if (saved && input.isConnected) input.value = cm(saved[field]);
         };
