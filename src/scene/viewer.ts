@@ -13,6 +13,7 @@ import { createSkyLayer, createWalkHorizon, WALK_SKY_GAIN } from './sky';
 import type { Layer } from '@babylonjs/core/Layers/layer';
 import { installCanonicalDefineOrder } from './canonicalDefines';
 import { installSunShadowSkip } from './sunShadowSkip';
+import { installSharpTemporal } from './sharpTemporal';
 import { ArcRotateCamera } from '@babylonjs/core/Cameras/arcRotateCamera';
 
 import { HouseOrbitPointersInput } from './orbitPointerInput';
@@ -480,6 +481,7 @@ export class HouseViewer {
   ) {
     installCanonicalDefineOrder();
     installSunShadowSkip();
+    installSharpTemporal();
     this.engine = engine;
     this.mouseLook = new MouseLook(canvas, () => this.walk);
     shaderLog.attach(engine);
