@@ -6,6 +6,7 @@ export const WALL_ZONE = 0;
 export const OUTSIDE_ZONE = 1;
 const FIRST_ROOM_ZONE = 2;
 const LAST_ZONE = 255;
+export const ZONE_COUNT = LAST_ZONE + 1;
 
 /** Finer than the thinnest partition, so that one always parts the rooms on its sides. */
 const STEP = 0.04;

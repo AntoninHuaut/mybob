@@ -10,7 +10,14 @@ import type { UniformBuffer } from '@babylonjs/core/Materials/uniformBuffer';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import type { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Scene } from '@babylonjs/core/scene';
-import { OUTSIDE_ZONE, roomZones, WALL_ZONE, zoneAt, type RoomZones } from '../model/roomZones';
+import {
+  OUTSIDE_ZONE,
+  roomZones,
+  WALL_ZONE,
+  ZONE_COUNT,
+  zoneAt,
+  type RoomZones,
+} from '../model/roomZones';
 import {
   lightGap,
   lightPortals,
@@ -23,13 +30,11 @@ import type { Level } from '../model/types';
 const LAMP_COLOR = Color3.FromHexString('#ffefd6');
 /** A lamp further than this from an opening adds nothing visible behind it. */
 const PORTAL_REACH = 8;
-/** One column per zone in the last row of the table. */
-const ZONES = 256;
 const ROWS = 5;
 
 /** How far each opening of the level is open, by its id. */
-export type Openings = (id: string) => OpeningProgress;
-const CLOSED: Openings = () => ({ door: 0, shutter: 0 });
+export type OpeningProgressOf = (id: string) => OpeningProgress;
+const CLOSED: OpeningProgressOf = () => ({ door: 0, shutter: 0 });
 
 /** A lamp of the displayed level. It is no Babylon light: `RoomLightsPlugin` adds it. */
 export interface RoomLight {
@@ -48,9 +53,9 @@ const installed = new WeakMap<Scene, RoomLights>();
 export function updateRoomLights(
   scene: Scene,
   lights: readonly RoomLight[],
-  openings?: Openings,
+  progressOf?: OpeningProgressOf,
 ): void {
-  installed.get(scene)?.update(lights, openings);
+  installed.get(scene)?.update(lights, progressOf);
 }
 
 /** A lamp in one of the zones it lights: its own, or one behind a gap. */
@@ -93,7 +98,7 @@ export class RoomLights {
       Constants.TEXTURETYPE_UNSIGNED_BYTE,
     );
     this.plan.wrapU = this.plan.wrapV = Constants.TEXTURE_CLAMP_ADDRESSMODE;
-    this.table = this.createTable(ZONES);
+    this.table = this.createTable(ZONE_COUNT);
   }
 
   private createTable(columns: number) {
@@ -110,7 +115,7 @@ export class RoomLights {
     );
   }
 
-  update(lights: readonly RoomLight[], openings: Openings = CLOSED): void {
+  update(lights: readonly RoomLight[], progressOf: OpeningProgressOf = CLOSED): void {
     const own = lights
       .filter((light) => light.intensity > 0)
       .map((light): LampEntry => {
@@ -118,7 +123,9 @@ export class RoomLights {
         // A lamp drawn inside a wall would otherwise light every room.
         return { light, zone: zone === WALL_ZONE ? OUTSIDE_ZONE : zone };
       });
-    const byZone = [...own, ...this.throughOpenings(own, openings)].sort((a, b) => a.zone - b.zone);
+    const byZone = [...own, ...this.throughOpenings(own, progressOf)].sort(
+      (a, b) => a.zone - b.zone,
+    );
     // The wall zone's entries first: it takes every lamp once, and none through an opening.
     const entries = [...own, ...byZone];
     if (entries.length * ROWS * 4 > this.data.length) {
@@ -145,9 +152,9 @@ export class RoomLights {
   }
 
   /** Each lamp once more in every zone an opening of its own zone leads to. */
-  private throughOpenings(own: readonly LampEntry[], openings: Openings): LampEntry[] {
+  private throughOpenings(own: readonly LampEntry[], progressOf: OpeningProgressOf): LampEntry[] {
     return this.portals.flatMap((portal) => {
-      const gap = lightGap(portal, openings(portal.opening.id));
+      const gap = lightGap(portal, progressOf(portal.opening.id));
       if (!gap) return [];
       const [x, z] = [(gap.a[0] + gap.b[0]) / 2, (gap.a[1] + gap.b[1]) / 2];
       return own
@@ -173,11 +180,12 @@ export class RoomLights {
 /** Past every index Babylon gives its own lights (`maxSimultaneousLights`). */
 const LAMP = 31;
 
+/** Radius of the lamp seen through a gap: it blurs the edge as the light gets further. */
+const LAMP_RADIUS = 0.13;
+
 /**
  * Lights a pixel with the lamps of its own zone, through Babylon's own point light code.
  * The pixel's zone is read a few centimetres in front of its surface, off the wall it covers.
- * A lamp behind an opening lights what sees it through the gap, with an edge that softens
- * with the distance to it.
  */
 const LAMP_LOOP = `#ifdef ROOMLIGHTS
 {
@@ -199,9 +207,10 @@ if (gapToPixel*gapToLamp>=0.) continue;
 float gapAt=gapToPixel/(gapToPixel-gapToLamp);
 vec3 gapHit=mix(vPositionW,light${LAMP}.vLightData.xyz,gapAt);
 float gapHitAlong=dot(gapHit.xz-gap.xy,gapAlong);
-float gapSoft=max(0.01,0.13*(1.-gapAt));
-float gapSeen=smoothstep(-gapSoft,gapSoft,gapHitAlong)*smoothstep(-gapSoft,gapSoft,gapWidth-gapHitAlong)
-*smoothstep(-gapSoft,gapSoft,gapHit.y-gapHeights.x)*smoothstep(-gapSoft,gapSoft,gapHeights.y-gapHit.y);
+float gapSoft=max(0.01,${LAMP_RADIUS}*gapAt);
+vec2 gapPoint=vec2(gapHitAlong,gapHit.y);
+vec2 gapOverlap=min(gapPoint+gapSoft,vec2(gapWidth,gapHeights.y))-max(gapPoint-gapSoft,vec2(0.,gapHeights.x));
+float gapSeen=max(gapOverlap.x,0.)*max(gapOverlap.y,0.)/(4.*gapSoft*gapSoft);
 if (gapSeen<=0.) continue;
 light${LAMP}.vLightDiffuse*=gapSeen;
 }

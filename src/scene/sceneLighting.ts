@@ -7,7 +7,7 @@ import type { Scene } from '@babylonjs/core/scene';
 import type { Level } from '../model/types';
 import { bounds } from '../model/geometry';
 import { FIXTURE_LIGHT_INTENSITY } from './buildHouse';
-import { updateRoomLights, type Openings, type RoomLight } from './roomLights';
+import { updateRoomLights, type OpeningProgressOf, type RoomLight } from './roomLights';
 import {
   INTERIOR_FIXTURE_INTENSITY,
   NIGHT_FIXTURE_INTENSITY,
@@ -157,7 +157,7 @@ export function applyFixtureLights(
   mode: LightingMode,
   isLit: (id: string) => boolean,
   altitudeDeg?: number,
-  openings?: Openings,
+  progressOf?: OpeningProgressOf,
 ) {
   const night = altitudeDeg === undefined ? 0 : 1 - twilight(altitudeDeg);
   const visit =
@@ -168,5 +168,5 @@ export function applyFixtureLights(
     light.intensity = lit && mode !== 'plan' ? intensity * (light.strength ?? 1) : 0;
     light.setGlow(lit);
   }
-  updateRoomLights(scene, lights, openings);
+  updateRoomLights(scene, lights, progressOf);
 }

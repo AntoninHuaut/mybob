@@ -9,7 +9,7 @@ import {
 } from './cameraTransition';
 import { smoothstep } from './surfaceMaps';
 import { aimedPost, type AimedPost } from './plateAim';
-import { installRoomLights, type Openings, type RoomLight } from './roomLights';
+import { installRoomLights, type OpeningProgressOf, type RoomLight } from './roomLights';
 import {
   plateTargets,
   postAction,
@@ -1870,11 +1870,11 @@ export class HouseViewer {
       this.mode,
       (id) => this.isLit(id),
       this.solarPosition?.altitudeDeg,
-      this.openings(),
+      this.openingProgress(),
     );
   }
 
-  private openings(): Openings {
+  private openingProgress(): OpeningProgressOf {
     const progress = new Map(
       [...this.house.doors, ...(this.exterior?.shutters ?? [])].map((o) => [o.id, o.progress]),
     );

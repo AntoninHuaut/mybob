@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { lightGap, lightPortals } from '../src/model/lightPortals';
-import { roomZones } from '../src/model/roomZones';
+import { roomZones, zoneAt } from '../src/model/roomZones';
 import type { Level, Opening, Point2 } from '../src/model/types';
 
 const rect = (x0: number, z0: number, x1: number, z1: number): Point2[] => [
@@ -81,4 +81,45 @@ test('a passage and closed glass let light through, down to the height of a shut
 
 test('an opening stands on the higher of the two floors, as it is built', () => {
   assert.deepEqual(portalOf({ kind: 'passage' }, 0.2)(0), [4, 96, 20, 220]);
+});
+
+test('a window shared by two rooms serves each on its own part', () => {
+  const room = (id: string, polygon: Point2[]): Level['rooms'][number] => ({
+    id,
+    name: id,
+    kind: 'living',
+    polygon,
+    label: [1, 1],
+  });
+  const level: Level = {
+    id: 'l',
+    name: 'L',
+    elevation: 0,
+    ceilingHeight: 2.5,
+    outline: rect(0, 0, 6, 4),
+    walls: [
+      {
+        id: 'front',
+        start: [0, 0],
+        end: [6, 0],
+        thickness: 0.2,
+        openings: [{ id: 'o', kind: 'window', offset: 2, width: 2, height: 1, sill: 1 }],
+      },
+      { id: 'partition', start: [3, 0], end: [3, 4], thickness: 0.1 },
+    ],
+    rooms: [room('a', rect(0.1, 0.1, 2.95, 4)), room('b', rect(3.05, 0.1, 5.9, 4))],
+    lights: [],
+    spawn: { position: [1, 1], yaw: 0 },
+  };
+  const zones = roomZones(level);
+  const parts = lightPortals(level, zones).map((portal) => {
+    const gap = lightGap(portal, { door: 0, shutter: 0 })!;
+    return { zones: portal.zones, from: gap.a[0], to: gap.b[0] };
+  });
+  assert.equal(parts.length, 2);
+  for (const [index, x] of [1, 5].entries())
+    assert.ok(parts[index].zones.includes(zoneAt(zones, [x, 2])));
+  const [left, right] = parts;
+  assert.ok(Math.abs(left.from - 2.04) < 1e-6 && Math.abs(left.to - 2.95) < 0.05);
+  assert.ok(Math.abs(right.from - 3.05) < 0.05 && Math.abs(right.to - 3.96) < 1e-6);
 });

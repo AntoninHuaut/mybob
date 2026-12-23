@@ -487,7 +487,8 @@ reads two textures of the displayed level:
 `model/lightPortals.ts` finds the openings between two zones and what each leaves uncovered:
 all of a passage or of glass, closed or frosted; the part a solid leaf has left, as far as it is
 open; nothing under a lowered shutter. The viewer rewrites the table on every frame a door or a
-shutter moves. Known limits: light goes through one opening, not two in a row; neither
+shutter moves. Known limits: light goes through one opening, not two in a row, and
+only from a lamp within 8 m of it; neither
 furniture nor an open leaf stops it; the frosted strip of a solid door lets none through.
 
 A pixel takes its zone a few centimetres in front of its surface, then adds the lamps of that

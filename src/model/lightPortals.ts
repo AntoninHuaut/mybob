@@ -10,11 +10,14 @@ const BESIDE = 0.12;
 /** A narrower gap lights nothing. */
 const MIN_GAP = 0.01;
 
-/** An opening between two light zones. */
+/** An opening, or the part of it, between two light zones. */
 export interface LightPortal {
   wall: Wall;
   opening: Opening;
   zones: [number, number];
+  /** Along the opening, from its start. */
+  from: number;
+  to: number;
   /** World height its sill is counted from. */
   base: number;
 }
@@ -38,25 +41,29 @@ export function lightPortals(level: Level, zones: RoomZones): LightPortal[] {
     if (!wall.openings?.length) return [];
     const base = level.elevation + wallFloorSpan(wall, level).openingBase;
     return wall.openings.flatMap((opening) => {
-      const side = (normal: 1 | -1) =>
+      const side = (along: number, normal: 1 | -1) =>
         zoneAt(
           zones,
-          alongWall(
-            wall,
-            opening.offset + opening.width / 2,
-            normal * (wall.thickness / 2 + BESIDE),
-          ),
+          alongWall(wall, opening.offset + along, normal * (wall.thickness / 2 + BESIDE)),
         );
-      const [front, back] = [side(1), side(-1)];
-      if (front === back || front === WALL_ZONE || back === WALL_ZONE) return [];
-      return [{ wall, opening, zones: [front, back] as [number, number], base }];
+      const parts: LightPortal[] = [];
+      const steps = Math.ceil(opening.width / zones.step);
+      let last: LightPortal | undefined;
+      for (let step = 0; step < steps; step++) {
+        const [from, to] = [step, step + 1].map((at) => (at * opening.width) / steps);
+        const [front, back] = [side((from + to) / 2, 1), side((from + to) / 2, -1)];
+        if (front === back || front === WALL_ZONE || back === WALL_ZONE) last = undefined;
+        else if (last?.zones[0] === front && last.zones[1] === back) last.to = to;
+        else parts.push((last = { wall, opening, zones: [front, back], from, to, base }));
+      }
+      return parts;
     });
   });
 }
 
 /** What the leaf and the shutter leave uncovered, if anything. */
 export function lightGap(
-  { wall, opening, base }: LightPortal,
+  { wall, opening, base, ...part }: LightPortal,
   { door, shutter }: OpeningProgress,
 ): LightGap | undefined {
   const { width, height, kind } = opening;
@@ -73,8 +80,8 @@ export function lightGap(
     }
   }
   top = Math.min(top, height * (1 - shutter));
-  from = Math.max(from, FRAME);
-  to = Math.min(to, width - FRAME);
+  from = Math.max(from, part.from, FRAME);
+  to = Math.min(to, part.to, width - FRAME);
   if (to - from < MIN_GAP || top < MIN_GAP) return undefined;
   const bottom = base + (opening.sill ?? 0);
   return {
