@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { newelFootprint, stairRailing, stairwellGuard } from '../src/model/stairRailing';
+import { pointInPolygon } from '../src/model/geometry';
+import { stairFootprint, stairLayout } from '../src/model/stairGeometry';
+import { stairRailing, stairwellGuard } from '../src/model/stairRailing';
 import type { Level, Point2, Stair, Wall } from '../src/model/types';
 
 const stair: Stair = {
@@ -47,7 +49,6 @@ test('a flight in a corner is railed on its inner side only, around one newel at
   // Every rail starts or ends at it.
   for (const { from, to } of rails)
     assert.ok([from, to].some((p) => Math.hypot(p[0] - turn.at[0], p[1] - turn.at[1]) < 0.06));
-  assert.equal(newelFootprint(turn).length, 4);
 });
 
 test('the stairwell is guarded but where the flight arrives, along a wall and under the eaves', () => {
@@ -65,8 +66,8 @@ test('the stairwell is guarded but where the flight arrives, along a wall and un
   } as unknown as Level;
   const guarded = ({ rails }: ReturnType<typeof stairwellGuard>) =>
     rails.map(({ from, to }) => Math.round(Math.hypot(to[0] - from[0], to[1] - from[1]) * 10) / 10);
-  // East: from the flight's side (z 1.4) to the corner; then south, and west.
-  assert.deepEqual(guarded(stairwellGuard(level, [straight], [])), [0.4, 3.1, 1.1]);
+  // East, from the flight's side to the corner, then south and west.
+  assert.deepEqual(guarded(stairwellGuard(level, [straight], [])), [0.5, 3.1, 1.1]);
   assert.deepEqual(stairwellGuard(level, [{ ...straight, open: undefined }], []).rails, []);
   const low = {
     ...level,
@@ -74,4 +75,50 @@ test('the stairwell is guarded but where the flight arrives, along a wall and un
   } as unknown as Level;
   const eaves = guarded(stairwellGuard(low, [straight], []));
   assert.ok(eaves.length < 3, `${eaves}`);
+});
+
+test('no guard bars another flight of the same stairwell, going up or coming down', () => {
+  const straight: Stair = { ...stair, quarterTurn: undefined };
+  const beside: Stair = { ...straight, id: 'b', start: [1, 3], end: [5, 3], open: undefined };
+  const above: Stair = { ...straight, id: 'c', start: [2, 2], end: [6, 2] };
+  const level = {
+    ceilingHeight: 2.5,
+    walls: [],
+    stairs: [above],
+    floorVoids: [
+      [
+        [2, 0.6],
+        [5, 0.6],
+        [5, 3.4],
+        [2, 3.4],
+      ],
+    ],
+  } as unknown as Level;
+  const { rails } = stairwellGuard(level, [straight, beside], []);
+  const barred = (x: number, z: number) =>
+    rails.some(({ from, to }) => {
+      const low = [Math.min(from[0], to[0]) - 0.1, Math.min(from[1], to[1])];
+      const high = [Math.max(from[0], to[0]) + 0.1, Math.max(from[1], to[1])];
+      return x > low[0] && x < high[0] && z > low[1] && z < high[1];
+    });
+  assert.deepEqual([barred(5, 1), barred(5, 3), barred(2, 2)], [false, false, false]);
+  assert.ok(barred(2, 1));
+});
+
+test('the guard of a turned stairwell stands off the void, whichever way it turns', () => {
+  for (const side of ['left', 'right'] as const)
+    for (const reverse of [false, true]) {
+      const turned: Stair = { ...stair, quarterTurn: { kind: 'winders', side, at: 'middle' } };
+      const well = stairFootprint(turned);
+      if (reverse) well.reverse();
+      const level = { ceilingHeight: 2.5, walls: [], floorVoids: [well] } as unknown as Level;
+      const { newels, rails } = stairwellGuard(level, [turned], []);
+      assert.ok(rails.length > 3);
+      for (const { at } of newels) assert.ok(!pointInPolygon(at, well), `${side} ${at}`);
+      const top = stairLayout(turned).line.at(-1)!;
+      for (const { from, to } of rails) {
+        const middle: Point2 = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2];
+        assert.ok(Math.hypot(middle[0] - top[0], middle[1] - top[1]) > 0.3);
+      }
+    }
 });

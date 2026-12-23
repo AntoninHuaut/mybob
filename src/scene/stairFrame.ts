@@ -2,7 +2,7 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { Scene } from '@babylonjs/core/scene';
 import { clip } from '../model/ceiling';
 import { OPEN_TREAD, STRINGER, stairLayout } from '../model/stairGeometry';
-import { newelFootprint, RAILING, type Newel, type Railing } from '../model/stairRailing';
+import { RAILING, squareFootprint, type Railing } from '../model/stairRailing';
 import type { Point2, Stair } from '../model/types';
 import { facetsData, prismFacets, type Facet } from './beveledBox';
 
@@ -82,12 +82,12 @@ function moulding(from: Vector, to: Vector, half: Point2[]): Facet[] {
   return facets;
 }
 
-/** Newels, handrails and balusters, all standing on `base`. */
-function railingFacets({ newels, rails }: Railing, base: number): Facet[] {
+/** Newels, handrails and balusters over `base`; the stringers are cut at `ceiling`. */
+function railingFacets({ newels, rails }: Railing, base: number, ceiling = 0): Facet[] {
   const upright: Vector = [0, 1, 0];
   const facets = newels.flatMap((newel) =>
     grained(
-      prismFacets(newelFootprint(newel), base + newel.bottom, base + newel.top, 0.006),
+      prismFacets(squareFootprint(newel), base + newel.bottom, base + newel.top, 0.006),
       upright,
     ),
   );
@@ -101,17 +101,13 @@ function railingFacets({ newels, rails }: Railing, base: number): Facet[] {
       from[1] + (to[1] - from[1]) * t,
     ];
     facets.push(...moulding(at(0, top[0]), at(1, top[1]), HANDRAIL));
-    const guard = foot[0] === 0 && foot[1] === 0;
-    if (guard) facets.push(...moulding(at(0, 0.12), at(1, 0.12), PLINTH));
+    if (!foot) facets.push(...moulding(at(0, 0.12), at(1, 0.12), PLINTH));
     const spaces = Math.ceil((length - RAILING.newel) / RAILING.spacing);
     for (let i = 1; i < spaces; i++) {
       const t = (RAILING.newel / 2 + ((length - RAILING.newel) * i) / spaces) / length;
       const [x, , z] = at(t, 0);
-      const square = newelFootprint({ at: [x, z], along, bottom: 0, top: 0 }).map((p): Point2 => [
-        x + ((p[0] - x) * BALUSTER) / RAILING.newel,
-        z + ((p[1] - z) * BALUSTER) / RAILING.newel,
-      ]);
-      const stands = guard ? 0.1 : between(foot, t) - 0.03;
+      const square = squareFootprint({ at: [x, z], along }, BALUSTER);
+      const stands = foot ? Math.min(between(foot, t), ceiling) - 0.03 : 0.1;
       facets.push(
         ...grained(prismFacets(square, base + stands, base + between(top, t) - 0.03), upright),
       );
@@ -163,16 +159,9 @@ export function stairFrame(
       });
     });
   }
-  return wooden(name, [...facets, ...railingFacets(railing, base)], scene);
+  return wooden(name, [...facets, ...railingFacets(railing, base, stair.rise)], scene);
 }
 
 /** The guard of a stairwell, on the floor. */
 export const guardMesh = (name: string, railing: Railing, scene: Scene) =>
   wooden(name, railingFacets(railing, 0), scene);
-
-/** Unseen: stops a visitor walking under the flight at a newel, and only there, not on the treads. */
-export function newelStop(name: string, newel: Newel, top: number, base: number, scene: Scene) {
-  const mesh = wooden(name, prismFacets(newelFootprint(newel), base, base + top), scene);
-  mesh.isVisible = false;
-  return mesh;
-}

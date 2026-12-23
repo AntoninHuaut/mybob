@@ -10,7 +10,7 @@ import {
 import { footprint, footprintParts, localToWorld, type FurnitureItem } from './model';
 import { lowestCeiling } from '../model/ceiling';
 import { stairLayout, stairUnderside } from '../model/stairGeometry';
-import { newelFootprint, stairRailing } from '../model/stairRailing';
+import { squareFootprint, stairRailing } from '../model/stairRailing';
 import type { SolidVolume } from './categories/categoryModel';
 import { CATEGORY_MODELS } from './categories/models';
 
@@ -172,7 +172,7 @@ export function blocksStairs(item: FurnitureItem, level: Level): boolean {
         (v) =>
           base + v.bottom < newel.top - EPS &&
           base + v.top > newel.bottom + EPS &&
-          polygonsOverlap(v.polygon, newelFootprint(newel)),
+          polygonsOverlap(v.polygon, squareFootprint(newel)),
       ),
     );
   return level.stairs.some(

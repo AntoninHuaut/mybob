@@ -45,8 +45,8 @@ import type { Materials } from './materials';
 import { buildWallPaint, type WallPiece } from './wallPaint';
 import { beveledBox, facetsData, prismFacets, slopedPrismFacets } from './beveledBox';
 import { stairLayout } from '../model/stairGeometry';
-import { stairRailing, stairwellGuard } from '../model/stairRailing';
-import { guardMesh, newelStop, stairBoard, stairFrame } from './stairFrame';
+import { squareFootprint, stairRailing, stairwellGuard } from '../model/stairRailing';
+import { guardMesh, stairBoard, stairFrame } from './stairFrame';
 import { levelBelow } from '../model/stairs';
 import {
   ceilingHeightAt,
@@ -659,11 +659,13 @@ export function buildHouse(
       const railing = stairRailing(stair, walls);
       // Stringers and railing would snag a visitor climbing between them.
       steps.push(part(stairFrame(`${name}:frame`, stair, railing, base, scene), false, stair.rise));
-      for (const { at, low } of stairLayout(stair).corners) {
-        const newel = railing.newels.find(
-          (n) => Math.hypot(n.at[0] - at[0], n.at[1] - at[1]) < 0.05,
-        );
-        if (newel) steps.push(part(newelStop(`${name}:newel`, newel, low, base, scene), true, low));
+      // Unseen, below the treads only: a visitor under the flight goes round its newels.
+      for (const newel of railing.newels) {
+        if (!newel.stop) continue;
+        const [low, high] = [base, base + newel.stop];
+        const stop = prism(`${name}:newel`, squareFootprint(newel), low, high, scene);
+        stop.isVisible = false;
+        steps.push(part(stop, true, 0));
       }
     }
     return steps;

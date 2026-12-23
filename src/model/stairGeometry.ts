@@ -42,7 +42,7 @@ const CORNER_TREADS: Record<QuarterTurn['kind'], number> = { winders: 3, landing
 export const minStairSteps = (turn: QuarterTurn | undefined) =>
   !turn ? 2 : turn.at === 'both' ? 2 * CORNER_TREADS[turn.kind] + 3 : CORNER_TREADS[turn.kind] + 2;
 
-const add = (p: Point2, v: Point2, k: number): Point2 => [p[0] + v[0] * k, p[1] + v[1] * k];
+export const add = (p: Point2, v: Point2, k: number): Point2 => [p[0] + v[0] * k, p[1] + v[1] * k];
 
 /** A rectangle `width` wide, centred on the segment from `from` along `along` for `length`. */
 function band(from: Point2, along: Point2, length: number, width: number): Point2[] {

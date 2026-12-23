@@ -1,7 +1,7 @@
 import { ceilingHeightAt } from './ceiling';
 import { pointInPolygon, polygonSignedArea } from './geometry';
-import { STRINGER, stairLayout } from './stairGeometry';
-import type { StairSide } from './stairGeometry';
+import { add, STRINGER, stairFootprint, stairLayout } from './stairGeometry';
+import type { StairLayout, StairSide } from './stairGeometry';
 import type { Level, Point2, Stair, Wall } from './types';
 
 /** Heights over the nosings and over a floor, as usually built; 12 cm between axes leaves 9 cm. */
@@ -10,6 +10,8 @@ export const RAILING = { height: 0.9, guardHeight: 1, spacing: 0.12, newel: 0.08
 const WALL_GAP = 0.12;
 /** Where the ceiling leaves less, nobody stands: no guard. */
 const GUARD_HEADROOM = 1.1;
+/** A shorter stretch, left between an arrival and the eaves, would be two newels side by side. */
+const GUARD_LENGTH = 0.4;
 
 export interface Newel {
   at: Point2;
@@ -17,14 +19,16 @@ export interface Newel {
   along: Point2;
   bottom: number;
   top: number;
+  /** The flight's lowest height there: below it, the newel stops who walks under the flight. */
+  stop: number;
 }
 
-/** A handrail from one newel to the next: its top at each end, and what its balusters stand on. */
+/** A handrail from one newel to the next: its top at each end, and what its balusters stand on; absent, a rail of their own over the floor. */
 export interface Rail {
   from: Point2;
   to: Point2;
   top: [number, number];
-  foot: [number, number];
+  foot?: [number, number];
 }
 
 export interface Railing {
@@ -32,7 +36,6 @@ export interface Railing {
   rails: Rail[];
 }
 
-const add = (p: Point2, v: Point2, k: number): Point2 => [p[0] + v[0] * k, p[1] + v[1] * k];
 const gap = (a: Point2, b: Point2) => Math.hypot(b[0] - a[0], b[1] - a[1]);
 const direction = (a: Point2, b: Point2): Point2 => {
   const length = gap(a, b);
@@ -64,8 +67,10 @@ export function stairRailing(stair: Stair, walls: Wall[]): Railing {
   const riser = stair.rise / stair.steps;
   const rail = (floor: number) => floor + riser + RAILING.height;
   type Meeting = { side: StairSide; end: 'from' | 'to' };
-  const nodes: { point: Point2; meetings: Meeting[]; corner?: { low: number; high: number } }[] =
-    [];
+  type Corner = StairLayout['corners'][number];
+  const nodes: { point: Point2; meetings: Meeting[]; corner?: Corner }[] = corners.map(
+    (corner) => ({ point: corner.at, meetings: [], corner }),
+  );
   const node = (point: Point2) => {
     const found = nodes.find((n) => gap(n.point, point) < 0.01);
     if (found) return found;
@@ -87,21 +92,19 @@ export function stairRailing(stair: Stair, walls: Wall[]): Railing {
       foot: [onNosings(side.low), onNosings(side.high)],
     });
   }
-  for (const { at, low, high } of corners) Object.assign(node(at), { corner: { low, high } });
 
   const newels: Newel[] = [];
   for (const { point, meetings, corner } of nodes) {
-    const heights = meetings.map(({ side, end }) => rail(end === 'from' ? side.low : side.high));
+    const floors = meetings.map(({ side, end }) => (end === 'from' ? side.low : side.high));
     const outs = meetings.map(({ side }) => side.out);
     const straightOn =
       meetings.length === 2 &&
       outs[0][0] * outs[1][0] + outs[0][1] * outs[1][1] > 0.99 &&
-      Math.abs(heights[0] - heights[1]) < 0.01;
+      Math.abs(floors[0] - floors[1]) < 0.01;
     if (straightOn && !corner) continue;
     let at = point;
     if (corner) {
-      const [a, b] = corners.find((c) => gap(c.at, point) < 0.01)!.edges;
-      at = add(add(at, a, STRINGER.thickness / 2), b, STRINGER.thickness / 2);
+      for (const edge of corner.edges) at = add(at, edge, STRINGER.thickness / 2);
     } else {
       const distinct = outs.filter((v, i) => i === 0 || gap(v, outs[0]) > 0.1);
       for (const out of distinct) at = add(at, out, -STRINGER.thickness / 2);
@@ -111,94 +114,104 @@ export function stairRailing(stair: Stair, walls: Wall[]): Railing {
         at = add(at, direction(side.from, side.to), (inwards * RAILING.newel) / 2);
       }
     }
-    const top = heights.length
-      ? Math.max(...heights) + RAILING.cap
-      : corner!.high + riser + STRINGER.above;
-    const landing = meetings.some(({ side, end }) => end === 'to' && side.high > stair.rise - 0.01);
+    const arrival = meetings.some(({ side, end }) => end === 'to' && side.high > stair.rise - 0.01);
     newels.push({
       at,
-      along: corner ? corners[0].edges[0] : direction(meetings[0].side.from, meetings[0].side.to),
-      bottom: landing ? stair.rise - riser - STRINGER.below : 0,
-      top,
+      along: corner ? corner.edges[0] : direction(meetings[0].side.from, meetings[0].side.to),
+      bottom: arrival ? stair.rise - riser - STRINGER.below : 0,
+      top: floors.length
+        ? rail(Math.max(...floors)) + RAILING.cap
+        : corner!.high + riser + STRINGER.above,
+      stop: arrival ? 0 : (corner?.low ?? Math.min(...floors)),
     });
   }
   return { newels, rails };
 }
 
+/** Whether `p` lies across the way on or off a flight, at the end `at` of its line, walked along `way`. */
+function across(p: Point2, at: Point2, way: Point2, width: number): boolean {
+  const [x, z] = [p[0] - at[0], p[1] - at[1]];
+  return (
+    Math.abs(x * way[0] + z * way[1]) < 0.35 && Math.abs(x * way[1] - z * way[0]) < width / 2 - 0.01
+  );
+}
+
 /**
- * The guard around the stairwell an open flight comes up through, on the floor it reaches:
- * open where the flight arrives, and absent along walls and under the eaves. Heights from
- * that floor.
+ * The guard around each stairwell an open flight comes up through, on the floor it reaches:
+ * open where a flight arrives or leaves, and absent along walls and under the eaves. Heights
+ * from that floor.
  */
 export function stairwellGuard(level: Level, flightsBelow: Stair[], wallsBelow: Wall[]): Railing {
   const railing: Railing = { newels: [], rails: [] };
-  for (const stair of flightsBelow) {
-    if (!stair.open) continue;
-    const { line } = stairLayout(stair);
-    const [before, top] = line.slice(-2);
-    const out = direction(before, top);
-    const inside = add(top, out, -0.1);
-    const well = level.floorVoids?.find((polygon) => pointInPolygon(inside, polygon));
-    if (!well) continue;
-    const own = stairRailing(stair, wallsBelow).newels.filter((n) => n.bottom > 0);
-    const side = Math.sign(polygonSignedArea(well));
-    const arrives = (p: Point2) => {
-      const [x, z] = [p[0] - top[0], p[1] - top[1]];
-      return (
-        Math.abs(x * out[0] + z * out[1]) < 0.3 &&
-        Math.abs(x * out[1] - z * out[0]) < stair.width / 2 + 0.01
-      );
-    };
-    const needed = (p: Point2) =>
-      !arrives(p) && !againstWall(p, level.walls) && ceilingHeightAt(level, p) > GUARD_HEADROOM;
-    well.forEach((a, i) => {
+  const arrivals = flightsBelow.map((stair) => {
+    const [before, at] = stairLayout(stair).line.slice(-2);
+    return { stair, at, way: direction(before, at) };
+  });
+  const leaving = (level.stairs ?? []).map((stair) => {
+    const [at, next] = stairLayout(stair).line;
+    return { stair, at, way: direction(at, next) };
+  });
+  const own = flightsBelow
+    .filter((stair) => stair.open)
+    .flatMap((stair) => stairRailing(stair, wallsBelow).newels.filter((n) => n.bottom > 0));
+  const needed = (p: Point2) =>
+    ![...arrivals, ...leaving].some(({ stair, at, way }) => across(p, at, way, stair.width)) &&
+    !leaving.some(({ stair }) => pointInPolygon(p, stairFootprint(stair))) &&
+    !againstWall(p, level.walls) &&
+    ceilingHeightAt(level, p) > GUARD_HEADROOM;
+  for (const well of level.floorVoids ?? []) {
+    const opened = arrivals.some(
+      ({ stair, at, way }) => stair.open && pointInPolygon(add(at, way, -0.3), well),
+    );
+    if (!opened) continue;
+    const winding = Math.sign(polygonSignedArea(well));
+    const edges = well.map((a, i) => {
       const b = well[(i + 1) % well.length];
-      const along = direction(a, b);
-      const outwards: Point2 = [along[1] * side, -along[0] * side];
-      const at = (s: number) => add(add(a, along, s), outwards, RAILING.newel / 2);
-      const length = gap(a, b);
+      return { a, along: direction(a, b), length: gap(a, b) };
+    });
+    const half = RAILING.newel / 2;
+    edges.forEach(({ a, along, length }, i) => {
+      const outwards: Point2 = [along[1] * winding, -along[0] * winding];
+      const at = (s: number) => add(add(a, along, s), outwards, half);
+      // Where the well turns inwards, the guard of the next edge is met before the corner.
+      const beyond = (first: Point2, second: Point2) =>
+        (first[0] * second[1] - first[1] * second[0]) * winding > 0 ? half : -half;
+      const before = edges[(i + edges.length - 1) % edges.length].along;
+      const after = edges[(i + 1) % edges.length].along;
       const count = Math.max(1, Math.round(length / 0.02));
-      let start: number | undefined;
-      for (let k = 0; k <= count + 1; k++) {
-        const s = (length * k) / count;
-        // Just inside the edge's ends: a corner belongs to both of its edges.
-        const free = k <= count && needed(add(a, along, Math.min(length - 0.001, s + 0.001)));
-        if (free) start ??= s;
-        else if (start !== undefined) {
-          const end = Math.min(length, s - length / count);
-          if (end - start > 0.15) {
-            const span = [
-              start <= 0.001 ? -RAILING.newel / 2 : start,
-              end >= length - 0.001 ? length + RAILING.newel / 2 : end,
-            ];
-            const [from, to] = span.map(at);
-            railing.rails.push({
-              from,
-              to,
-              top: [RAILING.guardHeight, RAILING.guardHeight],
-              foot: [0, 0],
+      const free = Array.from({ length: count }, (_, k) =>
+        needed(add(a, along, (length * (k + 0.5)) / count)),
+      );
+      for (let k = 0; k < count; k++) {
+        if (!free[k] || free[k - 1]) continue;
+        const stop = free.indexOf(false, k);
+        const last = stop < 0 ? count : stop;
+        const from = at(k ? (length * k) / count : -beyond(before, along));
+        const to = at(last < count ? (length * last) / count : length + beyond(along, after));
+        if (gap(from, to) < GUARD_LENGTH) continue;
+        railing.rails.push({ from, to, top: [RAILING.guardHeight, RAILING.guardHeight] });
+        for (const p of [from, to])
+          if (![...railing.newels, ...own].some((n) => gap(n.at, p) < 0.15))
+            railing.newels.push({
+              at: p,
+              along,
+              bottom: 0,
+              top: RAILING.guardHeight + RAILING.cap,
+              stop: 0,
             });
-            for (const p of [from, to])
-              if (![...railing.newels, ...own].some((n) => gap(n.at, p) < 0.15))
-                railing.newels.push({
-                  at: p,
-                  along,
-                  bottom: 0,
-                  top: RAILING.guardHeight + RAILING.cap,
-                });
-          }
-          start = undefined;
-        }
       }
     });
   }
   return railing;
 }
 
-/** The square a newel stands on. */
-export function newelFootprint({ at, along }: Newel): Point2[] {
+/** A square of `size` centred on `at`, such as a newel's. */
+export function squareFootprint(
+  { at, along }: Pick<Newel, 'at' | 'along'>,
+  size = RAILING.newel,
+): Point2[] {
   const side: Point2 = [-along[1], along[0]];
-  const half = RAILING.newel / 2;
+  const half = size / 2;
   return [
     [-half, -half],
     [half, -half],
