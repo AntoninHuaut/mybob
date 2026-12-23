@@ -121,19 +121,6 @@ export function createMaterials(scene: Scene, finishes: HouseProject['finishes']
   slab.roughness = 1;
   slab.metallic = 0;
   let stairBoards: PBRMaterial | undefined;
-  /** Open flights: darker than the floors, to stand out from them seen from above. */
-  const stairWood = () => {
-    if (stairBoards) return stairBoards;
-    const { woodAlbedo, woodNormal } = furnitureMapData();
-    stairBoards = new PBRMaterial('stair-wood', scene);
-    stairBoards.albedoColor = linearHex('#a87c50').scaleInPlace(woodAlbedo.gain ?? 1);
-    stairBoards.albedoTexture = uploadSurfaceMap(scene, 'stair-wood:albedo', woodAlbedo);
-    stairBoards.bumpTexture = uploadSurfaceMap(scene, 'stair-wood:normal', woodNormal);
-    stairBoards.bumpTexture.level = 0.35;
-    stairBoards.roughness = 0.6;
-    stairBoards.metallic = 0;
-    return stairBoards;
-  };
   const glow = new StandardMaterial('lamp-diffuser', scene);
   glow.diffuseColor = Color3.FromHexString('#fff6e6');
   glow.emissiveColor = Color3.FromHexString('#f4dec0');
@@ -199,8 +186,18 @@ export function createMaterials(scene: Scene, finishes: HouseProject['finishes']
     glass,
     metal,
     slab,
+    /** Open flights: darker than the floors, to stand out from them seen from above. */
     get stairWood() {
-      return stairWood();
+      if (stairBoards) return stairBoards;
+      const { woodAlbedo, woodNormal } = furnitureMapData();
+      stairBoards = new PBRMaterial('stair-wood', scene);
+      stairBoards.albedoColor = linearHex('#a87c50').scaleInPlace(woodAlbedo.gain ?? 1);
+      stairBoards.albedoTexture = uploadSurfaceMap(scene, 'stair-wood:albedo', woodAlbedo);
+      stairBoards.bumpTexture = uploadSurfaceMap(scene, 'stair-wood:normal', woodNormal);
+      stairBoards.bumpTexture.level = 0.35;
+      stairBoards.roughness = 0.6;
+      stairBoards.metallic = 0;
+      return stairBoards;
     },
     glow,
     selection,

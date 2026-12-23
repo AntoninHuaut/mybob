@@ -695,7 +695,15 @@ test('a visitor climbs an open flight, and walks under its high part only', () =
   const under = walk([5.2, 1], new Vector3(0, 0, 0.03), 70);
   assert.ok(under.z > 3);
   near(under.y, EYE_HEIGHT, 0.02);
-  assert.ok(walk([3.4, 1], new Vector3(0, 0, 0.03), 70).z < 1.6, 'the boards are too low there');
+  // Where the boards are too low, the visitor stops instead of being lifted through them.
+  const side = walk([3.4, 1], new Vector3(0, 0, 0.03), 70);
+  assert.ok(side.z < 1.6);
+  near(side.y, EYE_HEIGHT, 0.02);
+  for (const drift of [0, 0.004]) {
+    const behind = walk([6.6, 1.8], new Vector3(-0.03, 0, drift), 120);
+    assert.ok(behind.x > 4);
+    near(behind.y, EYE_HEIGHT, 0.02);
+  }
   scene.dispose();
   engine.dispose();
 });

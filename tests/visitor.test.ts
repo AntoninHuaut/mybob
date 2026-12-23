@@ -106,6 +106,29 @@ test('raised on a flight, the visitor cannot step off it; near the floor they ca
   assert.deepEqual(stairStep(level, top, [-0.05, 0], 2.8), [-0.05, 0]);
 });
 
+test('under an open flight, a floor void is a hole again, and low boards stop the visitor', () => {
+  const level = stairLevel();
+  level.floorVoids = [
+    [
+      [5, 1.5],
+      [5.8, 1.5],
+      [5.8, 2.5],
+      [5, 2.5],
+    ],
+  ];
+  const beside: [number, number] = [5.4, 1.5 - VISITOR_RADIUS - 0.01];
+  assert.deepEqual(stairStep(level, beside, [0, 0.05], 0), [0, 0.05]);
+  level.stairs![0].open = true;
+  assert.deepEqual(stairStep(level, beside, [0, 0.05], 0), [0, 0]);
+  // Raised on the flight, its boards are the floor.
+  assert.deepEqual(stairStep(level, [5.2, 2], [0.05, 0], 2.4), [0.05, 0]);
+
+  const inFrontOf = (x: number): [number, number] => [x, 1.5 - VISITOR_RADIUS - 0.01];
+  assert.deepEqual(headroomStep(level, undefined, inFrontOf(3.5), [0, 0.05], EYE), [0, 0]);
+  assert.deepEqual(headroomStep(level, undefined, inFrontOf(5.4), [0, 0.05], EYE), [0, 0.05]);
+  assert.deepEqual(headroomStep(level, undefined, [3.5, 2], [0.05, 0], EYE), [0.05, 0]);
+});
+
 test('a point is on a flight over its treads or within a body’s width of them', () => {
   const level = stairLevel();
   assert.equal(onFlight(level, [4, 2]), true);

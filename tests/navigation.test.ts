@@ -278,6 +278,11 @@ test('no visit targets a room without viewpoint', () => {
   } as unknown as Level;
   assert.equal(isVisitDestination(level, [2, 0.5]), false);
   assert.equal(isVisitDestination(level, [2, 3]), true);
+  // Climbing from x 3.9 to 0.1: under its high part when open, nowhere when solid.
+  const flight = { id: 's', start: [3.9, 3], end: [0.1, 3], width: 0.8, rise: 3, steps: 15 };
+  const lands = (x: number, open: boolean) =>
+    isVisitDestination({ ...level, stairs: [{ ...flight, open }] } as Level, [x, 3]);
+  assert.deepEqual([lands(0.6, false), lands(0.6, true), lands(2, true)], [false, true, false]);
 });
 
 test('the headset teleports onto the plot from the ground floor only', () => {
