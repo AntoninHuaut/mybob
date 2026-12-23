@@ -1,4 +1,5 @@
 import { refitEditBars, syncPlanEditBar } from './planEditBar';
+import { placingFurniture } from './furniturePlacing';
 import { passageToolActive, syncPassageTool } from './passageTool';
 import { wallToolLive } from './wallDrawing';
 import { endWallBrush } from './roomPaint';
@@ -227,7 +228,7 @@ export function syncDisplayControls() {
       mode: viewer.mode,
       exterior: viewer.exteriorView,
       readOnly: app.readOnlyLink,
-      measuring: measuring || wallToolLive(),
+      measuring: measuring || wallToolLive() || placingFurniture(),
       pickingDestination: viewer.goToMode,
       occlusionActive: viewer.ambience.occlusion === 'active',
       planColors: viewer.planColors,

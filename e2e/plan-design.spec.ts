@@ -72,7 +72,7 @@ test('place a flue and add a wood stove from the furniture catalogue', async ({ 
   await page.getByRole('tab', { name: /Meubles/ }).click();
   await page.getByRole('button', { name: 'Ajouter un meuble', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Ajouter un meuble', exact: true });
-  await dialog.getByLabel('Type de meuble').selectOption('wood-stove');
+  await dialog.getByRole('radio', { name: 'Poêle à bois' }).check();
   await dialog.getByRole('button', { name: 'Ajouter dans la maison' }).click();
   await expect(dialog).not.toBeVisible();
   const event = page.waitForEvent('download');

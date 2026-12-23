@@ -5,6 +5,7 @@ import { furnitureContextButtonClass } from '../ui/appTemplate';
 import { FurnitureLayer, type FurnitureOverlays } from '../furniture/layer';
 import type { FurnitureViewState } from '../furniture/viewState';
 import { FurniturePanel } from '../furniture/panel';
+import { furniturePicture } from '../furniture/thumbnail';
 import { STALE_MESSAGE } from '../furniture/variants';
 import {
   FurnitureSession,
@@ -31,6 +32,12 @@ import {
 } from '../furniture/roomMove';
 import { constrainGroupDrag } from '../furniture/groups';
 import { closeDialog, el, openDialog, pauseForDialog, toast } from './dom';
+import {
+  placingFurniture,
+  placingKey,
+  startPlacing,
+  wireFurniturePlacing,
+} from './furniturePlacing';
 import { setDisabled, setHidden, setText, setTitle } from '../ui/domWrites';
 import { app, READ_ONLY_TOAST } from './state';
 import { setMode, setSidebar, syncDisplayControls } from './viewChrome';
@@ -370,6 +377,7 @@ export function updateFurnitureContext() {
     viewer.mode === 'walk' ||
     viewer.exteriorView ||
     draggingFurniture ||
+    placingFurniture() ||
     viewer.measureMode ||
     viewer.goToMode ||
     document.querySelector('dialog[open]')
@@ -547,6 +555,11 @@ function createFurniturePanel() {
       selectFurniture(result.ids![0]);
       if (!matchMedia('(min-width: 761px)').matches) setSidebar(false);
     },
+    onPlace: (item, newSection) => {
+      if (!matchMedia('(min-width: 761px)').matches) setSidebar(false);
+      startPlacing(item, newSection);
+    },
+    drawPicture: (kind, width, height) => furniturePicture(app.viewer.engine, kind, width, height),
     onUpdate: updateFurniture,
     onApplyDraft: (items, selectedId, sections) => {
       if (!report(session.applyDraft(items, sections))) return false;
@@ -614,6 +627,25 @@ export function clearProjectHistories(projectId: string) {
 
 /** The floating bar over the selected piece, and the guard against closing with unsaved work. */
 export function wireFurnitureToolbar() {
+  wireFurniturePlacing({
+    level: furnitureLevel,
+    items: currentFurniture,
+    snap: (item) =>
+      snapDraggedFurniture(
+        item,
+        furnitureLevel(),
+        [...currentFurniture(), item],
+        snapSettings,
+        !magnetSuspended,
+      ).item,
+    add: (item, newSection) => {
+      const result = session.add(item, { newSection });
+      if (!report(result) || !result.ok) return false;
+      selectFurniture(result.ids![0]);
+      toast(`« ${item.name} » posé. Glissez-le pour ajuster, Ctrl Z l’enlève.`);
+      return true;
+    },
+  });
   const groupCount = document.createElement('span');
   groupCount.id = 'furniture-group-count';
   groupCount.className =
@@ -694,6 +726,11 @@ function handleFurnitureKey(event: KeyboardEvent) {
       (event.target.closest('input,textarea,select') || event.target.isContentEditable))
   )
     return;
+  if (placingKey(event)) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    return;
+  }
   const modifier = event.ctrlKey || event.metaKey;
   const shortcut = event.key.toLowerCase();
   const direction =

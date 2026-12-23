@@ -1,3 +1,4 @@
+import { placingFurniture, placingPointer, renderPlacing, syncPlacing } from './furniturePlacing';
 import { flueTool, renderFlueEditing, syncFlueEditing } from './flueEditing';
 import { lightTool, renderLightEditing, syncLightEditing } from './lightEditing';
 import {
@@ -16,6 +17,14 @@ import { render as renderWallDraft, wallPointer, wallToolActive } from './wallDr
 /** Declares the Plan tools to the registry; the order is the order they sync in. */
 export function registerPlanTools() {
   planTools.register(
+    {
+      name: 'placing',
+      pointer: placingPointer,
+      sync: syncPlacing,
+      render: renderPlacing,
+      isActive: placingFurniture,
+      drawing: true,
+    },
     {
       name: 'passage',
       pointer: passagePointer,

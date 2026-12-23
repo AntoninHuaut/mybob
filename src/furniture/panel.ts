@@ -22,6 +22,7 @@ import {
   syncCategoryFields,
 } from './categories/forms';
 import { categoryPreset, offersAction } from './categories/models';
+import type { Picture } from './thumbnail';
 import {
   createFurniture,
   createFurnitureSection,
@@ -42,6 +43,10 @@ export interface FurniturePanelAdapter {
   getAddPosition?(): Point2;
   getAddRoomName?(): string | undefined;
   onAdd(item: FurnitureItem, linkedTo?: string, newSection?: FurnitureSection): void;
+  /** Lets the visitor click where the piece goes. */
+  onPlace(item: FurnitureItem, newSection?: FurnitureSection): void;
+  /** A kind as it stands in the house; none without a 3D engine. */
+  drawPicture?(kind: FurnitureItem['kind'], width: number, height: number): Picture;
   onUpdate(item: FurnitureItem): boolean | undefined;
   onApplyDraft(
     items: FurnitureItem[],
@@ -109,18 +114,22 @@ function syncNewSectionField(form: HTMLFormElement) {
   else input.value = '';
 }
 
-/** Grouped by room so the list stays readable as the catalogue grows. */
-function kindOptions(selected: FurnitureItem['kind']) {
-  return FURNITURE_CATEGORIES.map(
-    (category) =>
-      `<optgroup label="${esc(category.title)}">${category.kinds
+/** Every kind by its picture, grouped by room. */
+function catalogue(selected: FurnitureItem['kind']) {
+  const groups = FURNITURE_CATEGORIES.map(
+    ({ title, kinds }) =>
+      `<div role="group" aria-label="${esc(title)}"><h3>${esc(title)}</h3><div class="furniture-catalogue-cards">${kinds
         .map(
           (kind) =>
-            `<option value="${kind}"${kind === selected ? ' selected' : ''}>${categoryPreset(kind).label}</option>`,
+            `<label class="furniture-card"><input type="radio" name="kind" value="${kind}"${checked(kind === selected)}><canvas data-picture="${kind}" width="${PICTURE.width}" height="${PICTURE.height}" aria-hidden="true"></canvas><span>${categoryPreset(kind).label}</span></label>`,
         )
-        .join('')}</optgroup>`,
-  ).join('');
+        .join('')}</div></div>`,
+  );
+  return `<fieldset class="furniture-catalogue"><legend>Type de meuble</legend><div class="furniture-catalogue-list">${groups.join('')}</div></fieldset>`;
 }
+
+/** In canvas pixels: twice the size on screen, for sharp edges. */
+const PICTURE = { width: 176, height: 128 };
 
 /** Exact dimensions; a category's own size fields may fold them away. */
 function dimensionsFields(item: FurnitureItem) {
@@ -208,6 +217,8 @@ export class FurniturePanel {
   private draft?: FurnitureEditorDraft;
   /** Control that opened the open popup, so closing it hands focus back. */
   private opener?: string;
+  /** The catalogue's pictures, drawn once per visit. */
+  private pictures = new Map<FurnitureItem['kind'], Picture>();
   private sectionOpen = new Map<string, boolean>();
   private creatingSection = false;
   private renamingSectionId?: string;
@@ -843,15 +854,31 @@ export class FurniturePanel {
       rooms.length > 0
         ? `<label class="furniture-field">Pièce de placement<select name="targetRoom" class="select">${rooms.map((room) => `<option value="${esc(room.id)}"${room.id === defaultRoom?.id ? ' selected' : ''}>${esc(room.name)}</option>`).join('')}</select></label>`
         : '';
-    this.dialog.innerHTML = `<div class="furniture-dialog-heading"><h2 id="furniture-add-title">Ajouter un meuble</h2><button type="button" class="btn icon-button" data-variant="ghost" data-size="icon-sm" data-add-close aria-label="Fermer">${icon('close', 20)}</button></div><p>Renseignez ses dimensions réelles.${!rooms.length && preferredName ? ` Placement dans : <strong>${esc(preferredName)}</strong>.` : ''} Vous pourrez ensuite le déplacer dans la maison.</p>
-      <form id="furniture-add-form">${roomPicker}<div class="furniture-field-grid two"><label class="furniture-field">Type de meuble<select name="kind" class="select">${kindOptions(initial.kind)}</select></label><label class="furniture-field">Nom<input name="name" class="input" value="${esc(initial.name)}" data-preset-name="${esc(initial.name)}" maxlength="100" required></label></div>${sectionField(sections, defaultSectionId)}${categorySizeFields(initial)}${dimensionsFields(initial)}<label class="furniture-field">Hauteur de pose au-dessus du sol <span>cm</span><input name="elevation" class="input" type="number" min="0" max="2000" step="0.1" value="${cm(initial.elevation ?? 0)}"></label>${categoryFields(initial)}<p class="furniture-form-note">Les valeurs proposées sont des exemples. Remplacez-les par les mesures du meuble, poignées et accoudoirs compris.</p><label class="furniture-field furniture-tone-field">Teinte du volume<input name="color" type="color" value="${initial.color}"><span>Une teinte de repérage pour le volume simplifié.</span></label>${surfaceField('surface', 'Matière')}
-      <div class="furniture-add-status mt-3 text-sm text-[var(--danger)] empty:hidden" role="status"></div><div class="furniture-dialog-footer sticky bottom-0 z-[4] mt-4 flex flex-wrap items-center justify-end gap-2 border-t border-[var(--line)] bg-[var(--surface)] pt-3 pb-2 [box-shadow:0_-8px_10px_var(--surface),0_24px_0_var(--surface)]"><button type="button" class="btn furniture-cancel" data-variant="outline" data-add-close>Annuler</button><button type="submit" class="btn primary-button">Ajouter dans la maison ${icon('arrow', 17)}</button></div></form>`;
+    this.dialog.innerHTML = `<div class="furniture-dialog-heading"><h2 id="furniture-add-title">Ajouter un meuble</h2><button type="button" class="btn icon-button" data-variant="ghost" data-size="icon-sm" data-add-close aria-label="Fermer">${icon('close', 20)}</button></div><p>Renseignez ses dimensions réelles.${!rooms.length && preferredName ? ` Placement dans : <strong>${esc(preferredName)}</strong>.` : ''} Posez-le d’un clic sur le plan, ou ajoutez-le dans la pièce choisie.</p>
+      <form id="furniture-add-form">${catalogue(initial.kind)}<div class="furniture-field-grid two"><label class="furniture-field">Nom<input name="name" class="input" value="${esc(initial.name)}" data-preset-name="${esc(initial.name)}" maxlength="100" required></label>${roomPicker}</div>${sectionField(sections, defaultSectionId)}${categorySizeFields(initial)}${dimensionsFields(initial)}<label class="furniture-field">Hauteur de pose au-dessus du sol <span>cm</span><input name="elevation" class="input" type="number" min="0" max="2000" step="0.1" value="${cm(initial.elevation ?? 0)}"></label>${categoryFields(initial)}<p class="furniture-form-note">Les valeurs proposées sont des exemples. Remplacez-les par les mesures du meuble, poignées et accoudoirs compris.</p><label class="furniture-field furniture-tone-field">Teinte du volume<input name="color" type="color" value="${initial.color}"><span>Une teinte de repérage pour le volume simplifié.</span></label>${surfaceField('surface', 'Matière')}
+      <div class="furniture-add-status mt-3 text-sm text-[var(--danger)] empty:hidden" role="status"></div><div class="furniture-dialog-footer sticky bottom-0 z-[4] mt-4 flex flex-wrap items-center justify-end gap-2 border-t border-[var(--line)] bg-[var(--surface)] pt-3 pb-2 [box-shadow:0_-8px_10px_var(--surface),0_24px_0_var(--surface)]"><button type="button" class="btn furniture-cancel" data-variant="outline" data-add-close>Annuler</button><button type="submit" class="btn" data-variant="outline">Ajouter dans la maison</button><button type="submit" name="place" class="btn primary-button">Poser d’un clic ${icon('arrow', 17)}</button></div></form>`;
     const form = this.dialog.querySelector<HTMLFormElement>('form')!;
     syncCategoryFields(form, initial.kind, true);
     updateFootprint(form, initial.kind);
     updateSamples(form);
     this.dialog.showModal();
     this.adapter.onDialogState?.(true);
+    form.querySelector('.furniture-card:has(:checked)')?.scrollIntoView?.({ block: 'nearest' });
+    this.drawCatalogue([...form.querySelectorAll<HTMLCanvasElement>('canvas[data-picture]')]);
+  }
+
+  /** A few pictures per frame, so the dialog opens at once. */
+  private drawCatalogue(canvases: HTMLCanvasElement[]) {
+    const draw = this.adapter.drawPicture;
+    const [canvas] = canvases;
+    if (!draw || !canvas?.isConnected || typeof ImageData === 'undefined') return;
+    const kind = canvas.dataset.picture as FurnitureItem['kind'];
+    let picture = this.pictures.get(kind);
+    if (!picture) this.pictures.set(kind, (picture = draw(kind, canvas.width, canvas.height)));
+    canvas
+      .getContext('2d')
+      ?.putImageData(new ImageData(picture.data, picture.width, picture.height), 0, 0);
+    requestAnimationFrame(() => this.drawCatalogue(canvases.slice(1)));
   }
 
   private dialogClick = (event: Event) => {
@@ -928,6 +955,12 @@ export class FurniturePanel {
         color: String(data.get('color')),
         surface: surfaceFromForm(data.get('surface')),
       });
+      if (((event as SubmitEvent).submitter as HTMLButtonElement | null)?.name === 'place') {
+        this.opener = undefined;
+        this.dialog.close();
+        this.adapter.onPlace(item, newSection);
+        return;
+      }
       this.adapter.onAdd(item, undefined, newSection);
       this.dialog.close();
       this.adapter.onToast('Meuble ajouté. Glissez-le dans la vue pour le placer.');

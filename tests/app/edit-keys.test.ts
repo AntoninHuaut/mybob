@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test, { before } from 'node:test';
+import { createFurniture } from '../../src/furniture/model';
 import { addLevelOnTop } from '../../src/model/levelEdit';
 import { addWallChain, emptyHouse } from '../../src/model/wallDraft';
 import type { Point2 } from '../../src/model/types';
@@ -235,4 +236,44 @@ test('a dimension of the selection is typed in place: Entrée applies, Échap an
     Math.round(Math.hypot(w.end[0] - w.start[0], w.end[1] - w.start[1]) * 100),
   );
   assert.ok(lengths.includes(700), String(lengths));
+});
+
+test('« Poser d’un clic »: the piece goes where the plan is clicked, turned by R', async () => {
+  const { startPlacing, placingFurniture } = await import('../../src/app/furniturePlacing');
+  const empty = emptyHouse('Pose');
+  const square: Point2[] = [
+    [0, 0],
+    [6, 0],
+    [6, 6],
+    [0, 6],
+  ];
+  const ground = addWallChain(empty.levels[0], square, true, 0.2);
+  await house.install({ ...empty, id: 'pose', levels: [ground] });
+  house.app.viewer.setMode('overview');
+  const table = createFurniture({ kind: 'table', width: 1.6, depth: 0.8 });
+  startPlacing(table);
+  assert.equal(house.app.viewer.mode, 'plan');
+  assert.ok(!house.$('#placing-bar').hidden);
+
+  click([20, 20]);
+  assert.equal(pieces().length, 0);
+  assert.ok(house.$('#placing-status').hasAttribute('data-refused'), 'refused outside the house');
+  assert.ok(placingFurniture(), 'still waiting');
+
+  house.press('r');
+  click([3, 2.5]);
+  assert.ok(!placingFurniture());
+  assert.ok(house.$('#placing-bar').hidden);
+  assert.deepEqual(pieces()[0].position, [3, 2.5]);
+  assert.ok(Math.abs(Math.abs(pieces()[0].rotation) - Math.PI / 2) < 1e-9);
+
+  startPlacing(createFurniture({ kind: 'chair' }));
+  house.press('Escape');
+  assert.ok(!placingFurniture());
+
+  startPlacing(createFurniture({ kind: 'chair' }));
+  house.$('#tool-measure').click();
+  assert.ok(!placingFurniture(), 'another tool takes the plan');
+  house.$('#tool-measure').click();
+  assert.equal(pieces().length, 1);
 });
