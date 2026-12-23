@@ -10,7 +10,7 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Scene } from '@babylonjs/core/scene';
 import type { HouseProject, Level, Point2, SiteBoundary, SiteRoof, Wall } from '../model/types';
 import { triangulateRings } from './triangulate';
-import { lowestCeiling } from '../model/ceiling';
+import { convexDifference, lowestCeiling } from '../model/ceiling';
 import { flueRoofSpan } from '../model/flue';
 import {
   DEFAULT_FACADE_COLOR,
@@ -447,6 +447,25 @@ function faceMesh(
   return mesh;
 }
 
+/** The plot without the house. Its UVs are plan metres. */
+function lawnMesh(plot: Point2[], house: Point2[], y: number, scene: Scene): Mesh {
+  const mesh = (points: Point2[], holes: Point2[][] = []) =>
+    polygonMesh('parcel-lawn', points, y, scene, holes, 1, [1, 1]);
+  if (house.every((corner) => pointInPolygon(corner, plot))) return mesh(plot, [house]);
+  // Earcut wants its holes inside: a house on the edge of its plot, or over it, is cut away instead.
+  const triangles = (ring: Point2[]) => {
+    const corners = triangulateRings([ring]).map((index) => ring[index]);
+    return Array.from({ length: corners.length / 3 }, (_, i) => corners.slice(3 * i, 3 * i + 3));
+  };
+  let pieces = triangles(plot);
+  for (const part of triangles(house))
+    pieces = pieces.flatMap((piece) => convexDifference(piece, part));
+  const meshes = pieces.map((piece) => mesh(piece));
+  const lawn = Mesh.MergeMeshes(meshes, true) ?? new Mesh('', scene);
+  lawn.name = 'parcel-lawn';
+  return lawn;
+}
+
 /**
  * Extend a vertical gable's horizontal base down along its sloped edges to meet a wall band
  * sitting slightly below it (a corner-stretched band under an overhanging eave stops a few
@@ -794,11 +813,7 @@ export function buildExterior(project: HouseProject, level: Level, scene: Scene)
     meshes.push(mesh);
     return mesh;
   };
-  const lawn = add(
-    polygonMesh('parcel-lawn', site.boundary, site.elevation, scene, [level.outline], 1, [1, 1]),
-    grass,
-    'ground',
-  );
+  const lawn = add(lawnMesh(site.boundary, level.outline, site.elevation, scene), grass, 'ground');
   lawn.checkCollisions = true;
   // Each kind floats a few millimetres over the one it is laid on, so an overlap
   // shows the higher kind instead of flickering: lawn < gravel and path < terrace.
