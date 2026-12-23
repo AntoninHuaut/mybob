@@ -5,6 +5,7 @@ import { wallToolLive } from './wallDrawing';
 import { endWallBrush } from './roomPaint';
 import type { ViewMode } from '../scene/viewer';
 import { furnitureViewState } from '../furniture/viewState';
+import { canCaptureMouse } from '../scene/mouseLook';
 import { desktopHint, modeTitle, touchHint as touchHintText } from '../ui/modeChrome';
 import { setHidden } from '../ui/domWrites';
 import { number } from '../ui/format';
@@ -281,7 +282,7 @@ export function syncWalkStartOverlay() {
     viewer.mode === 'walk' &&
     viewer.viewSettled &&
     !app.onboarding.walkGuideSeen &&
-    document.pointerLockElement !== viewer.canvas;
+    !viewer.mouseCaptured;
   setHidden(el('#walk-start'), !show);
   if (show) {
     setHidden(el('#resume-walk'), true);
@@ -315,11 +316,17 @@ export function syncViewChrome() {
   setHidden(el('#resume-walk'), true);
   setHidden(el('#crosshair'), next !== 'walk');
   setHidden(el('#scene-labels'), next === 'walk' || !display.labels);
-  el('#control-hint').innerHTML = desktopHint(next, {
-    mouseLeft: icon('mouse-left', 17),
-    mouseRight: icon('mouse-right', 17),
-    mouseWheel: icon('mouse-wheel', 17),
-  });
+  const releaseKey = canCaptureMouse(viewer.canvas) ? 'Échap' : 'Espace';
+  el('#walk-release-key').textContent = releaseKey;
+  el('#control-hint').innerHTML = desktopHint(
+    next,
+    {
+      mouseLeft: icon('mouse-left', 17),
+      mouseRight: icon('mouse-right', 17),
+      mouseWheel: icon('mouse-wheel', 17),
+    },
+    releaseKey,
+  );
   const touchHint = document.createElement('span');
   touchHint.className = 'touch-hint';
   touchHint.textContent = touchHintText(next);

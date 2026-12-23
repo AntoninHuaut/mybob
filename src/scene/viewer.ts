@@ -75,6 +75,7 @@ import {
   WALK_REACH,
   WalkAim,
 } from './frameMotion';
+import { canCaptureMouse, MouseLook } from './mouseLook';
 import { buildPlanOpenings, type PlanOpenings } from './planOpenings';
 import { ModeTransitionCoordinator } from './modeTransitionCoordinator';
 import { PlanViewController } from './planViewController';
@@ -302,13 +303,14 @@ export class HouseViewer {
   private wake = (event?: Event) => {
     // A locked pointer turns the walk camera, which Babylon applies only while rendering:
     // its signature cannot change before an image is drawn, so the move itself must wake.
-    const hover = this.measureMode || document.pointerLockElement === this.canvas;
+    const hover = this.measureMode || this.mouseCaptured;
     if (!event || wakesScene(event, this.canvas, hover)) this.quality?.requestRender();
   };
   private sectionHeight?: number;
   private planOpenings?: PlanOpenings;
   private dimensions: GreasedLineMesh[] = [];
   private readonly keys = new HeldKeys();
+  private readonly mouseLook: MouseLook;
   private lighting!: SceneLighting;
   private viewEffects?: ViewEffects;
   private sky?: Layer;
@@ -393,6 +395,7 @@ export class HouseViewer {
       setModeState: (mode, exteriorView) => {
         this.currentMode = mode;
         this.currentExteriorView = exteriorView;
+        if (mode !== 'walk') this.stopMouseLook();
       },
       getExteriorView: () => this.exteriorView,
       getPlanColors: () => this.currentPlanColors,
@@ -461,15 +464,10 @@ export class HouseViewer {
     // A finger drags the look and taps what it uses: it has no mouse to capture.
     if (this.mode === 'walk' && event.pointerType === 'touch') return;
     // Read at the press: the capture it may ask for arrives before the click is delivered.
-    this.pressCaptured = document.pointerLockElement === this.canvas;
+    this.pressCaptured = this.mouseCaptured;
     // In walk mode without a locked pointer, a click in the view must take the
     // capture back: the toast after a failed capture sends the user here.
-    if (
-      this.mode === 'walk' &&
-      !this.paused &&
-      event.button === 0 &&
-      document.pointerLockElement !== this.canvas
-    ) {
+    if (this.mode === 'walk' && !this.paused && event.button === 0 && !this.mouseCaptured) {
       this.captureMouse();
       return;
     }
@@ -483,6 +481,7 @@ export class HouseViewer {
     installCanonicalDefineOrder();
     installSunShadowSkip();
     this.engine = engine;
+    this.mouseLook = new MouseLook(canvas, () => this.walk);
     shaderLog.attach(engine);
     const renderer = (engine as { getGlInfo?(): { renderer?: string } }).getGlInfo?.().renderer;
     this.hardwareRenderer = !isSoftwareRenderer(renderer);
@@ -501,6 +500,7 @@ export class HouseViewer {
     document.addEventListener('pointerlockchange', this.clearKeys);
     document.addEventListener('pointerlockerror', this.pointerLockError);
     canvas.addEventListener('blur', this.clearKeys);
+    canvas.addEventListener('blur', this.stopMouseLook);
     canvas.addEventListener('wheel', this.planWheel, { passive: false });
     canvas.addEventListener('pointerdown', this.orbitPointerDown, true);
     for (const type of WAKE_EVENTS)
@@ -899,11 +899,22 @@ export class HouseViewer {
     return this.transitions.whenReady(timeoutMs);
   }
 
+  /** The mouse drives the look: captured by the browser or, failing that, followed (`MouseLook`). */
+  get mouseCaptured(): boolean {
+    return document.pointerLockElement === this.canvas || this.mouseLook?.active === true;
+  }
+
+  private stopMouseLook = () => this.mouseLook?.stop();
+
   captureMouse() {
     this.dismissModeDissolve(false);
     this.finishCameraTransition();
     this.canvas.focus();
     this.cancelCaptureRetry();
+    if (!canCaptureMouse(this.canvas)) {
+      this.mouseLook.start();
+      return;
+    }
     try {
       const result = this.canvas.requestPointerLock();
       if (result && typeof result.catch === 'function')
@@ -1302,6 +1313,7 @@ export class HouseViewer {
   setPaused(paused: boolean) {
     this.paused = paused;
     this.clearKeys();
+    if (paused) this.stopMouseLook();
   }
 
   /** The display settings the viewer keeps across `load()` and a stair; the app sets them on a user change. */
@@ -1338,6 +1350,7 @@ export class HouseViewer {
   /** The visit is driven by a finger or, again, by the mouse. */
   setTouchWalk(active: boolean) {
     this.touchWalk = active;
+    if (active) this.stopMouseLook();
     if (!this.walk) return;
     applyLookSensitivity(this.walk, this.lookSensitivity, active);
     this.syncWalkFov();
@@ -1879,6 +1892,7 @@ export class HouseViewer {
     this.clearKeys();
     this.cancelCaptureRetry();
     if (document.pointerLockElement === this.canvas) document.exitPointerLock();
+    this.stopMouseLook();
     const scene = this.scene;
     const viewer = this;
     const opened = await this.headset.open({
@@ -2114,6 +2128,7 @@ export class HouseViewer {
         this.keys?.stick !== undefined;
       const axes = !this.paused && active ? this.keys.axes() : undefined;
       stepWalk(this.walk, this.level, this.site, axes, this.walkSpeed, dt, this.flightsBelow);
+      if (this.mouseLook?.step(this.lookSensitivity, dt)) this.requestRender();
       // Where this frame's step leads: Babylon applies it after this.
       const step = this.walk.cameraDirection;
       bendWalk(this.walk, this.bendAt([p.x + step.x, p.z + step.z], p.y), dt);
@@ -2130,7 +2145,7 @@ export class HouseViewer {
         nearDoor: aim.nearDoor,
         nearStair: aim.nearStair,
         nearFurnitureId: this.paused ? undefined : aim.furnitureId,
-        locked: document.pointerLockElement === this.canvas,
+        locked: this.mouseCaptured,
       }));
     } else {
       if (
@@ -2174,6 +2189,13 @@ export class HouseViewer {
       return;
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(event.code))
       event.preventDefault();
+    // No capture to leave with Escape, which also closes the iPad's full screen: Space does it.
+    if (this.mode === 'walk' && !event.repeat && !canCaptureMouse(this.canvas)) {
+      if (event.code === 'Escape') this.stopMouseLook();
+      else if (event.code === 'Space')
+        if (this.mouseCaptured) this.stopMouseLook();
+        else this.captureMouse();
+    }
     if (this.mode === 'walk' && event.code === 'KeyE' && !event.repeat) this.useAhead(true);
     if (this.mode === 'walk' && event.code === 'KeyF') {
       if (!event.repeat && this.editFurnitureAhead()) event.preventDefault();
@@ -2264,6 +2286,8 @@ export class HouseViewer {
     document.removeEventListener('pointerlockchange', this.clearKeys);
     document.removeEventListener('pointerlockerror', this.pointerLockError);
     this.canvas.removeEventListener('blur', this.clearKeys);
+    this.canvas.removeEventListener('blur', this.stopMouseLook);
+    this.mouseLook.dispose();
     this.resizeObserver.disconnect();
     this.transitions?.releaseHeldFrame(0);
     this.engine.dispose();

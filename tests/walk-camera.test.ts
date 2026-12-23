@@ -421,6 +421,61 @@ test('the click that captures the mouse never changes floor; E and a captured cl
   assert.notEqual(viewer.level.id, ground, 'E takes it without the mouse');
 });
 
+test('where the mouse cannot be captured, the view follows it and turns on near an edge', async (t) => {
+  const { viewer, stand, draw } = await visit(t, 0);
+  const { canvas, walk } = viewer;
+  canvas.getBoundingClientRect = () =>
+    ({ left: 0, top: 0, width: 1000, height: 800 }) as unknown as DOMRect;
+  const move = (clientX: number, clientY: number, buttons = 0) => {
+    const init = { clientX, clientY, buttons, pointerType: 'mouse' };
+    canvas.dispatchEvent(new window.PointerEvent('pointermove', init));
+    draw(1);
+  };
+  const press = (code: string) =>
+    globalThis.window.dispatchEvent(new globalThis.window.KeyboardEvent('keydown', { code }));
+  const look = () => walk.getDirection(new Vector3(0, 0, -1));
+  stand([1, 1]);
+  const faceEast = () => {
+    walk.setTarget(walk.position.add(new Vector3(1, 0, 0)));
+    draw(1);
+  };
+
+  faceEast();
+  move(400, 400);
+  move(500, 400);
+  assert.ok(Math.abs(look().z) < 0.01, 'not before the visit takes the mouse');
+  viewer.captureMouse();
+  assert.equal(viewer.mouseCaptured, true);
+  move(500, 400);
+  move(700, 300);
+  assert.ok(look().z > 0.1, 'facing plan-east, the right is plan-south');
+  assert.ok(look().y > 0.05, 'a mouse going up looks up');
+  const still = look().z;
+  draw(20);
+  assert.ok(Math.abs(look().z - still) < 1e-3, 'away from the edges, a still mouse rests');
+
+  faceEast();
+  move(999, 400);
+  const reached = look().z;
+  draw(10);
+  assert.ok(look().z > reached + 0.1, 'against the right edge, it keeps turning');
+  canvas.dispatchEvent(new window.PointerEvent('pointerleave'));
+  const left = look().z;
+  draw(10);
+  move(300, 400);
+  assert.ok(Math.abs(look().z - left) < 1e-3, 'over a button it stops, and comes back in place');
+
+  press('Space');
+  assert.equal(viewer.mouseCaptured, false);
+  press('Space');
+  assert.equal(viewer.mouseCaptured, true);
+  canvas.blur();
+  assert.equal(viewer.mouseCaptured, false, 'a panel taking the focus releases it');
+  viewer.captureMouse();
+  viewer.setMode('overview');
+  assert.equal(viewer.mouseCaptured, false);
+});
+
 test('taking a stair keeps the mouse captured; only leaving the visit releases it', async (t) => {
   const { viewer, stand } = await visit(t, 0);
   let locked = false;
