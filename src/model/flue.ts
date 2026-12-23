@@ -7,6 +7,7 @@ import {
   roofFaceHeightAt,
   roofFacePlanOutline,
 } from './geometry';
+import { PAINT_COLOR } from './paint';
 import type { Flue, HouseProject, Level, Point2, Wall } from './types';
 
 export const MAX_FLUES = 20;
@@ -181,7 +182,7 @@ export function setStackColor(
   id: string,
   color: string | undefined,
 ): HouseProject {
-  if (color !== undefined && !/^#[0-9a-fA-F]{6}$/.test(color)) throw new Error('Couleur invalide.');
+  if (color !== undefined && !PAINT_COLOR.test(color)) throw new Error('Couleur invalide.');
   return {
     ...project,
     flues: project.flues?.map((flue) => {

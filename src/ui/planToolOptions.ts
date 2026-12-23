@@ -5,11 +5,11 @@
  * hugs its visible choices, and wraps if it must.
  */
 import { OPENING_CATALOGUE, OPENING_TYPES, type OpeningType } from '../model/openingCatalogue';
+import { VENT_LABELS } from '../model/roofGenerate';
 import { BOUNDARY_TYPES, SURFACE_KINDS, type BoundaryType } from '../model/siteEdit';
 import type { StairTool } from '../model/stairEdit';
 import type { RoofVent, SiteSurfaceKind } from '../model/types';
 import { setHidden } from './domWrites';
-import { VENT_LABELS } from './inspectorFields';
 import type { PlanTool, SiteTool } from './planHint';
 
 /** What a click on a roof slope places under « Toit ». */

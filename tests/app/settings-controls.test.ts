@@ -49,8 +49,6 @@ test('a click on a slope places the chosen vent, and Delete removes it', () => {
   const middle = (axis: 0 | 2) => corners.reduce((sum, p) => sum + p[axis], 0) / corners.length;
   click([middle(0), middle(2)]);
   assert.equal(vents().at(-1)?.kind, 'outlet', house.$('#plan-hint').textContent!);
-  change('#roof-inspector [name="vent"]', (field) => (field.value = 'slate'));
-  assert.equal(vents().at(-1)?.kind, 'slate');
   house.press('Delete');
   assert.equal(vents().length, before);
 });

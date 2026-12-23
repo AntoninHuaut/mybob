@@ -492,3 +492,33 @@ test('a wall adds, changes and removes its tiled zones', (t) => {
     ['delete-tiles', at],
   ]);
 });
+
+test('a zone moved to another room keeps each row on its own zone, and the keyboard there', (t) => {
+  const { root, inspector, calls, field } = setup(t);
+  const zone = { wallId: 'wall-5', side: 1, from: 0, to: 3, bottom: 0, top: 1 } as const;
+  const tiles = { color: '#f2f1ec', length: 0.2, width: 0.2 };
+  const [first, second] = [
+    { ...zone, ...tiles },
+    { ...zone, ...tiles, bottom: 1, top: 2 },
+  ];
+  const [kitchen] = level.rooms;
+  const show = (one: WallTiles[], other: WallTiles[]) =>
+    inspector.show(
+      {
+        ...level,
+        rooms: [
+          { ...kitchen, wallTiles: one },
+          { ...kitchen, id: 'room-2', name: 'Garage', wallTiles: other },
+        ],
+      },
+      { kind: 'wall', id: 'wall-5' },
+    );
+  show([first, second], []);
+  field('tiles0:face').focus();
+  show([second], [first]);
+  assert.equal(field('tiles0:face').value, '1:room-1');
+  assert.equal(field('tiles0:top').value, '200');
+  assert.equal(root.ownerDocument.activeElement, field('tiles0:face') as unknown);
+  (root.querySelector('[data-action=delete-tiles]') as unknown as HTMLButtonElement).click();
+  assert.deepEqual(calls, [['delete-tiles', { roomId: 'room-1', index: 0 }]]);
+});

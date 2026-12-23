@@ -4,12 +4,13 @@ import {
   ceilingDrop,
   eaveSlopesCeiling,
   ROOF_TYPES,
+  VENT_LABELS,
   type RoofEnd,
   type RoofSettings,
 } from '../model/roofGenerate';
 import type { RoofVent, RoofWindow } from '../model/types';
 import { setHidden } from './domWrites';
-import { centimetresValue, options, VENT_LABELS } from './inspectorFields';
+import { centimetresValue, options } from './inspectorFields';
 
 export interface RoofInspectorHost {
   /** Builds the roof, or rebuilds it with the changed setting. */
@@ -201,7 +202,12 @@ export class RoofInspector {
         return;
       }
       if (panel.kind === 'vent') {
-        this.host.onVent(panel.vent.id, value as RoofVent['kind']);
+        try {
+          this.host.onVent(panel.vent.id, value as RoofVent['kind']);
+        } catch (failure) {
+          field.value = panel.vent.kind;
+          throw failure;
+        }
         return;
       }
       const current = panel.exists ? panel.settings : this.draft!;

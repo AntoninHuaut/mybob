@@ -153,9 +153,13 @@ test('zones are added above one another, changed, moved to another room and remo
   assert.throws(() => updateWallTiles(low, at, { ...first, top: 0 }), /2 à 300 cm/);
   assert.throws(() => updateWallTiles(low, at, { ...first, from: 5 }), /dépasser/);
   assert.throws(() => updateWallTiles(low, at, { ...first, width: 0.01 }), /2 à 300 cm/);
-  const two = { ...low, rooms: [...low.rooms, { ...bare.rooms[0], id: 'wc' }] };
-  const moved = updateWallTiles(two, at, first, 'wc');
-  assert.deepEqual([zones(moved), zones(moved, 1)], [[], [first]]);
+  assert.throws(() => addWallTiles(once, 'bas'), /déjà carrelé/);
+  assert.equal(
+    zones(addWallTiles(updateWallTiles(once, at, { ...first, to: 2 }), 'bas'))[1].from,
+    2,
+  );
+  const sunk = { ...bare, rooms: [{ ...bare.rooms[0], floorOffset: -0.3 }] };
+  assert.equal(zones(addWallTiles(sunk, 'bas'))[0].top, 2.8);
   assert.deepEqual(removeWallTiles(once, at), bare);
 });
 
@@ -182,4 +186,29 @@ test('two zones of one tile but different joints keep their own', () => {
   buildHouse(level, scene, materials);
   assert.deepEqual(joints, [undefined, '#202122']);
   engine.dispose();
+});
+
+test('a zone moved to the next room along the wall covers that room, not the first one', () => {
+  const level = room();
+  const [bath] = level.rooms;
+  const part = (id: string, x0: number, x1: number): Level['rooms'][number] => ({
+    ...bath,
+    id,
+    polygon: [
+      [x0, 0.1],
+      [x1, 0.1],
+      [x1, 2.9],
+      [x0, 2.9],
+    ],
+  });
+  const { wallTiles: _, ...left } = part('gauche', 0.1, 2);
+  const { wallTiles: __, ...right } = part('droite', 2, 3.9);
+  const tiled = addWallTiles({ ...level, rooms: [left, right] }, 'bas');
+  const [zone] = tiled.rooms[0].wallTiles!;
+  const moved = updateWallTiles(tiled, { roomId: 'gauche', index: 0 }, zone, 'droite');
+  assert.equal(moved.rooms[0].wallTiles, undefined);
+  const [{ from, to }] = moved.rooms[1].wallTiles!;
+  assert.ok(Math.abs(from - 2) < 1e-6 && Math.abs(to - 3.9) < 1e-6, `${from}–${to}`);
+  // The first face is full: the next zone goes to the free one.
+  assert.equal(addWallTiles(tiled, 'bas').rooms[1].wallTiles!.length, 1);
 });

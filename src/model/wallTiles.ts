@@ -4,8 +4,8 @@ import { SIDE_SAMPLE, wallSideSpans } from './paint';
 import { MAX_WALL_TILES, WallTilesSchema } from './schema';
 import type { Level, Room, WallTiles } from './types';
 
-/** Below this height left free, a new zone starts from the floor again. */
-const MIN_FREE_HEIGHT = 0.1;
+/** The least height or width worth a new zone. */
+const MIN_FREE = 0.1;
 const NEW_TILES = { color: '#f2f1ec', length: 0.2, width: 0.2 };
 
 /** The part of one side of a wall that a room faces, in metres along the wall. */
@@ -17,10 +17,12 @@ export interface WallFace {
   to: number;
 }
 
-/** A zone and its place in its room's `wallTiles`. */
-export interface PlacedTiles {
+/** Where a zone stands: its room, and its rank in that room's `wallTiles`. */
+export interface TilesPlace {
   roomId: string;
   index: number;
+}
+export interface PlacedTiles extends TilesPlace {
   zone: WallTiles;
 }
 
@@ -64,35 +66,37 @@ function withZones(level: Level, roomId: string, change: (zones: WallTiles[]) =>
   };
 }
 
-/** Tiles the whole face, above the zones it already carries when some height is left. */
+/** Tiles the first face with room left: above its zones, else beside them. */
 export function addWallTiles(level: Level, wallId: string): Level {
-  const face = wallFacesOf(level, wallId)[0];
-  if (!face) throw new Error('Aucune pièce ne touche ce mur.');
-  const { roomId, side, from, to } = face;
-  const top = level.walls.find((w) => w.id === wallId)!.height ?? level.ceilingHeight;
-  const tiled = Math.max(
-    0,
-    ...tilesOnWall(level, wallId)
-      .filter((placed) => placed.roomId === roomId && placed.zone.side === side)
-      .map(({ zone }) => zone.top),
-  );
-  const bottom = top - tiled >= MIN_FREE_HEIGHT ? tiled : 0;
-  return withZones(level, roomId, (zones) => [
-    ...zones,
-    { wallId, side, from, to, bottom, top, ...NEW_TILES },
-  ]);
+  const faces = wallFacesOf(level, wallId);
+  if (!faces.length) throw new Error('Aucune pièce ne touche ce mur.');
+  const height = level.walls.find((w) => w.id === wallId)!.height ?? level.ceilingHeight;
+  for (const { roomId, side, from, to } of faces) {
+    const room = level.rooms.find((r) => r.id === roomId)!;
+    const top = height - (room.floorOffset ?? 0);
+    const zones = (room.wallTiles ?? []).filter((z) => z.wallId === wallId && z.side === side);
+    const bottom = Math.max(0, ...zones.map((zone) => zone.top));
+    const start = Math.max(from, ...zones.map((zone) => zone.to));
+    const free =
+      top - bottom >= MIN_FREE
+        ? { from, to, bottom, top }
+        : to - start >= MIN_FREE && { from: start, to, bottom: 0, top };
+    if (free)
+      return withZones(level, roomId, (all) => [...all, { wallId, side, ...free, ...NEW_TILES }]);
+  }
+  throw new Error('Ce mur est déjà carrelé jusqu’en haut : réduisez d’abord une faïence.');
 }
 
-const zoneAt = (level: Level, { roomId, index }: Pick<PlacedTiles, 'roomId' | 'index'>) => {
+const zoneAt = (level: Level, { roomId, index }: TilesPlace) => {
   const zone = level.rooms.find((room) => room.id === roomId)?.wallTiles?.[index];
   if (!zone) throw new Error('Cette faïence n’existe plus.');
   return zone;
 };
 
-/** Replaces a zone, which moves to the room of `roomId` when it is another one. */
+/** Replaces a zone; one moved to the room of `roomId` keeps what fits that room's face, or covers it. */
 export function updateWallTiles(
   level: Level,
-  at: Pick<PlacedTiles, 'roomId' | 'index'>,
+  at: TilesPlace,
   zone: WallTiles,
   roomId = at.roomId,
 ): Level {
@@ -103,10 +107,19 @@ export function updateWallTiles(
     throw new Error('La fin de la zone doit dépasser son début, et son haut dépasser son bas.');
   if (roomId === at.roomId)
     return withZones(level, roomId, (zones) => zones.map((z, i) => (i === at.index ? zone : z)));
-  return withZones(removeWallTiles(level, at), roomId, (zones) => [...zones, zone]);
+  const face = wallFacesOf(level, zone.wallId).find(
+    (f) => f.roomId === roomId && f.side === zone.side,
+  );
+  if (!face) throw new Error('Cette pièce ne touche plus ce côté du mur.');
+  const kept = { from: Math.max(zone.from, face.from), to: Math.min(zone.to, face.to) };
+  const { from, to } = kept.to - kept.from >= MIN_FREE ? kept : face;
+  return withZones(removeWallTiles(level, at), roomId, (zones) => [
+    ...zones,
+    { ...zone, from, to },
+  ]);
 }
 
-export function removeWallTiles(level: Level, at: Pick<PlacedTiles, 'roomId' | 'index'>): Level {
+export function removeWallTiles(level: Level, at: TilesPlace): Level {
   zoneAt(level, at);
   return withZones(level, at.roomId, (zones) => zones.filter((_, i) => i !== at.index));
 }

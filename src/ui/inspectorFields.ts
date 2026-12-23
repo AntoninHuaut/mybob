@@ -1,5 +1,5 @@
 import { defaultGroutColor } from '../model/paint';
-import type { RoofVent, RoomFloorFinish } from '../model/types';
+import type { RoomFloorFinish } from '../model/types';
 import { setHidden } from './domWrites';
 import { escapeHtml } from './format';
 
@@ -8,11 +8,6 @@ import { escapeHtml } from './format';
  * its unit (the input carries it), select options that escape both value and label, and a
  * centimetre input with its unit. `extra` appends raw attributes such as min or max.
  */
-
-export const VENT_LABELS: [RoofVent['kind'], string][] = [
-  ['slate', 'Chatière'],
-  ['outlet', 'Sortie de ventilation'],
-];
 
 /** Centimetres to the millimetre for an editable field; the stored metres stay exact until edited. */
 export const centimetresValue = (metres: number) => String(Number((metres * 100).toFixed(1)));

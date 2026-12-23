@@ -54,7 +54,7 @@ One line per area: **area** — files — role.
 - **Roof edges and trims** — `src/scene/roofEdges.ts`, `src/scene/exteriorDetails.ts` — Eaves, verges, ridges, valleys; gutters, soffits, sills, surrounds, shutters, chimney caps; merges the still exterior
 - **Materials** — `src/scene/materials.ts` — Shared materials, procedural tiling
 - **Relief and roughness** — `src/scene/surfaceTextures.ts` — Procedural normal, roughness, exterior and furniture maps, tiled per metre
-- **Tiles and faïence** — `src/scene/tileMaps.ts`, `model/wallTiles.ts` — The zones a wall's panel adds, changes and removes on the rooms it faces. Pure albedo, relief and roughness maps of a 4 × 4 tile grid at real size: recessed joints, default grout from the tile colour, satin or mineral glaze with a real-scale grain detail map
+- **Tiles and faïence** — `src/scene/tileMaps.ts`, `model/wallTiles.ts` — `wallTiles.ts` edits the zones of a wall; `tileMaps.ts` holds the pure albedo, relief and roughness maps of a 4 × 4 tile grid at real size: recessed joints, default grout from the tile colour, satin or mineral glaze with a real-scale grain detail map
 - **Sky** — `src/scene/sky.ts` — Sky background layer and distant Visite horizon disc, off in Plan and transparent exports
 - **Frame of reference** — `src/scene/coordinates.ts` — Conversion to the plan frame, plan framing, keyboard movement
 - **Framing** — `src/scene/framing.ts` — `fitOverview`; `planFraming` / `fitPlan`: Plan centred in the area a `PlanReserve` leaves free; UI margins

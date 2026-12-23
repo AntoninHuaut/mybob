@@ -51,6 +51,11 @@ export const ROOF_TYPES: Record<RoofType, string> = {
   flat: 'Toit plat',
 };
 
+export const VENT_LABELS: [RoofVent['kind'], string][] = [
+  ['slate', 'Chatière'],
+  ['outlet', 'Sortie de ventilation'],
+];
+
 export interface RoofSettings {
   type: RoofType;
   /** Pitch of every slope, in degrees (0 for flat roofs). */
@@ -1171,7 +1176,9 @@ export function putRoofVent(project: HouseProject, vent: RoofVent): HouseProject
   if (!project.site?.roofs?.length) throw new Error('Ajoutez d’abord un toit.');
   const host = roofUnder(project.site.roofs, vent.center);
   if (!host) throw new Error('Placez la sortie de toit sur un pan du toit.');
-  const { frame } = resolveRoofVent(host.vertices, host.faces, vent);
+  const { frame, error } = resolveRoofVent(host.vertices, host.faces, vent);
+  if (error?.includes('horizontal'))
+    throw new Error('Une sortie de toit se pose sur un pan en pente.');
   if (!frame)
     throw new Error('La sortie de toit doit rester sur un seul pan, à distance de ses arêtes.');
   const outline = frame.corners.map((c) => [c[0], c[2]] as Point2);

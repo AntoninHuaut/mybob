@@ -30,8 +30,9 @@ import type {
   Wall,
   WallTiles,
 } from '../model/types';
-import { tilesOnWall, wallFacesOf, type PlacedTiles, type WallFace } from '../model/wallTiles';
+import { tilesOnWall, wallFacesOf, type TilesPlace, type WallFace } from '../model/wallTiles';
 import { setHidden } from './domWrites';
+import { captureFocus, restoreFocus } from './focusKeeper';
 import { area, centimetresLabel, escapeHtml } from './format';
 import {
   centimetresValue,
@@ -42,8 +43,6 @@ import {
   withTileLook,
 } from './inspectorFields';
 import { UNUSED_SPACE, surfaceRows } from './roomPanels';
-
-type TilesPlace = Pick<PlacedTiles, 'roomId' | 'index'>;
 
 export interface PlanInspectorHost {
   /** `height: null` gives the wall the level's ceiling height again. */
@@ -326,18 +325,26 @@ export class PlanInspector {
       (target.kind === 'opening'
         ? `:${openingType(target.opening)}:${target.opening.leaves ?? 1}:${!!target.opening.color}:${!!target.wall.exterior}`
         : target.kind === 'wall'
-          ? `:${!!target.wall.exterior}:${tilesOnWall(level, target.wall.id).length}`
+          ? `:${!!target.wall.exterior}:${tilesOnWall(level, target.wall.id).map(({ roomId, zone }) => faceValue({ roomId, side: zone.side }))}`
           : target.kind === 'stair'
             ? `:${!!target.stair.quarterTurn}`
             : target.kind === 'room'
               ? `:${target.room.floorFinish?.pattern ?? ''}`
               : '');
-    if (key !== this.key) {
+    const rebuilt = key !== this.key;
+    // The same element with other fields keeps the keyboard where it was.
+    const same = rebuilt && this.key.startsWith(JSON.stringify(selection));
+    const focused = same ? captureFocus(this.root) : undefined;
+    if (rebuilt) {
+      const unfolded = same && this.root.querySelector('details')?.open;
       this.key = key;
       this.reference = 'start';
       this.root.innerHTML = this.html(target);
+      const details = this.root.querySelector('details');
+      if (details && unfolded) details.open = true;
     }
     this.refresh(target);
+    if (focused) restoreFocus(this.root, focused, '[data-action="add-tiles"]');
     const status = this.root.querySelector<HTMLElement>('[data-stair-status]');
     if (status && target.kind === 'stair')
       setHidden(status, !above || !missesHatch(above, level, target.stair));

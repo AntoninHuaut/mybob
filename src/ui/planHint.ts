@@ -24,8 +24,8 @@ export interface PlanHintState {
   /** The armed opening type, with its article: « la baie vitrée ». */
   openingNoun?: string;
   /**
-   * With « Toit »: no roof yet, the roof placing roof windows or dormers, or a selected roof
-   * window or dormer.
+   * With « Toit »: no roof yet, the roof placing roof windows, dormers or vents, or a selected
+   * one.
    */
   roof?: 'none' | 'roof' | 'dormer-mode' | 'vent-mode' | 'window' | 'dormer' | 'vent';
 }
