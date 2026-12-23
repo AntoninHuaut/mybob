@@ -6,6 +6,7 @@ import type { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { beveledBox } from '../scene/beveledBox';
 import { PIECE_BUILDERS } from './categories/geometry';
+import { drawingData, type Drawing } from './categories/drawing';
 import type { PieceContext, PieceRoles } from './categories/geometryContext';
 import type { FurnitureItem } from './model';
 
@@ -26,12 +27,12 @@ export function buildPieceParts(
   scene: Scene,
   material: PieceContext['material'],
   tiles: PieceContext['tiles'],
+  drawn: (drawing: Drawing) => PBRMaterial,
 ): TransformNode {
   const root = new TransformNode(`furniture:${item.id}`, scene);
   root.metadata = { kind: 'furniture', id: item.id };
-  const baseColor = Color3.FromHexString(
-    /^#[\da-f]{6}$/i.test(item.color) ? item.color : '#c4b39f',
-  );
+  const color = /^#[\da-f]{6}$/i.test(item.color) ? item.color : '#c4b39f';
+  const baseColor = Color3.FromHexString(color);
   const roles: PieceRoles = {
     get main() {
       return material('finish', baseColor, item.surface);
@@ -145,12 +146,14 @@ export function buildPieceParts(
     w,
     d,
     h,
+    color,
     roles,
     material,
     box,
     shape,
     cylinder,
     tiles,
+    drawing: (drawing, x, y, z) => shape(drawingData(drawing), drawn(drawing), x, y, z),
     legs,
   });
   return root;

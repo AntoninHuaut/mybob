@@ -116,6 +116,9 @@ The 3D finishes use PBR: finish roughness 0.6, fabric 0.95 with a shared 512² p
 counterpart with the previous diffuse/specular palette, alpha and face-culling policy. Counterparts are released on return
 to 3D. Box parts have a 4 mm chamfer, reduced to one fifth of the thinnest dimension for
 small parts; curved parts come from `categories/shapes.ts`; L-shaped upholstery keeps its closed continuous polygonal solids.
+Details a few millimetres wide on a flat front (the outdoor unit's guard and fins, the electrical panel's breakers)
+are drawn with `c.drawing` rather than modelled: seen from the garden they are thinner than a pixel, and
+geometry that thin shimmers when the view turns while a mipmapped texture averages out.
 
 One non-pickable contact mesh per piece follows its occupied convex footprints, including
 L-shaped voids. It shares a generated alpha tile, sits 2 mm above its room's finished floor,

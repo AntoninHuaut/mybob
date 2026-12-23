@@ -5,6 +5,7 @@ import type { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import type { FurnitureItem, FurnitureSurface, ShowerFloorFinish } from '../model';
+import type { Drawing } from './drawing';
 
 export interface PieceRoles {
   readonly main: PBRMaterial;
@@ -28,6 +29,8 @@ export interface PieceContext {
   w: number;
   d: number;
   h: number;
+  /** The piece's colour, always a valid hex code. */
+  color: string;
   roles: PieceRoles;
   /** Named material, shared and released by the layer. */
   material: (name: string, color: Color3, surface?: FurnitureSurface) => PBRMaterial;
@@ -62,6 +65,8 @@ export interface PieceContext {
   ) => Mesh;
   /** Shared tiled material for a surface whose UVs are in metres. */
   tiles: (finish: ShowerFloorFinish) => PBRMaterial;
+  /** A flat drawn face looking towards +z, its centre at (x, y, z). */
+  drawing: (drawing: Drawing, x: number, y: number, z: number) => Mesh;
   /** Four corner legs of the given height. */
   legs: (top: number, thickness?: number) => void;
 }
