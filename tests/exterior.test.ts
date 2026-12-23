@@ -22,7 +22,7 @@ import { validateProject } from '../src/model/validate';
 import { pointInOrOnPolygon, roofFaceHeightAt, roofFacePlanOutline } from '../src/model/geometry';
 import { placeDormer } from '../src/model/roofDormer';
 import { buildRoof, type RoofSettings } from '../src/model/roofGenerate';
-import type { HouseProject } from '../src/model/types';
+import type { HouseProject, Point2 } from '../src/model/types';
 import { addWallChain, emptyHouse } from '../src/model/wallDraft';
 
 const source: HouseProject = JSON.parse(
@@ -63,6 +63,55 @@ test('parcel reconstruction preserves its declared area, four side dimensions an
   );
   [24, 18, 24, 18].forEach((length, i) => near(lengths[i], length));
   near(-boundary[3][0], 9);
+});
+
+test('no grass grows in a house on the edge of its plot, or over it', () => {
+  // Positions as the editor leaves them: a rounding error past the edge is enough.
+  for (const [north, inside] of [
+    [2e-16, 0],
+    [-0.1, 0.1],
+  ]) {
+    const project = structuredClone(source);
+    const outline: Point2[] = [
+      [0, north],
+      [12, north - 4e-16],
+      [12, 12],
+      [5, 12],
+      [5, 7],
+      [0, 7],
+    ];
+    project.levels[0].outline = outline;
+    project.site!.boundary = [
+      [-10, 0],
+      [20, 0],
+      [20, 25],
+      [-10, 25],
+    ];
+    const { built, engine, scene } = exterior(project);
+    const lawn = built.meshes.find((mesh) => mesh.name === 'parcel-lawn')!;
+    near(
+      meshPlanArea(lawn.getVerticesData('position')!, Array.from(lawn.getIndices()!)),
+      750 - polygonArea(outline) + inside * 12,
+      0.001,
+    );
+    const grassAt = (x: number, z: number) =>
+      new Ray(new Vector3(x, 10, z), new Vector3(0, -1, 0)).intersectsMesh(lawn).hit;
+    assert.equal(grassAt(6, 5), false);
+    assert.equal(grassAt(2, 9), true);
+    built.dispose();
+    scene.dispose();
+    engine.dispose();
+  }
+});
+
+test('a plot the house covers whole has no lawn, and still builds', () => {
+  const project = structuredClone(source);
+  project.site!.boundary = [...project.levels[0].outline];
+  const { built, engine, scene } = exterior(project);
+  assert.equal(built.meshes.find((mesh) => mesh.name === 'parcel-lawn')!.getTotalVertices(), 0);
+  built.dispose();
+  scene.dispose();
+  engine.dispose();
 });
 
 test('lawn triangulation excludes the entire house even where it touches the parcel boundary', () => {
