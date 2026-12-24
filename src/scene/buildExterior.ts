@@ -664,9 +664,13 @@ export function buildExterior(project: HouseProject, level: Level, scene: Scene)
     let value: T | undefined;
     return () => (value ??= make());
   };
+  // A drive and a path share the pixels, each at its own scale.
+  let stoneMaps: ReturnType<typeof createGravelTextures> | undefined;
   const stones = (name: string, color: string, metres: number) => {
     const m = material(name, color);
-    const maps = createGravelTextures(scene);
+    const maps = stoneMaps
+      ? { albedo: stoneMaps.albedo.clone()!, normal: stoneMaps.normal.clone()! }
+      : (stoneMaps = createGravelTextures(scene));
     m.albedoTexture = tiled(maps.albedo, metres);
     m.albedoColor.scaleInPlace(exteriorMapData().gravelAlbedo.gain!);
     m.bumpTexture = tiled(maps.normal, metres);

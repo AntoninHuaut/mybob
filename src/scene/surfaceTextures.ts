@@ -1,3 +1,4 @@
+import { Constants } from '@babylonjs/core/Engines/constants';
 import { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import type { Scene } from '@babylonjs/core/scene';
@@ -14,9 +15,37 @@ import {
 export * from './surfaceMaps';
 export * from './exteriorMaps';
 
+/** The first channel of a map: Babylon reads nothing else from a roughness map. */
+export function redChannel({ data, size }: SurfaceMapData): Uint8Array {
+  const red = new Uint8Array(size * size);
+  for (let i = 0; i < red.length; i++) red[i] = data[i * 4];
+  return red;
+}
+
+/** One byte per texel instead of four; without data, allocated at its size to be filled later. */
+export function createRoughnessTexture(
+  scene: Scene,
+  size: number,
+  map?: SurfaceMapData,
+): RawTexture {
+  return RawTexture.CreateRTexture(
+    map ? redChannel(map) : null,
+    size,
+    size,
+    scene,
+    true,
+    false,
+    Texture.TRILINEAR_SAMPLINGMODE,
+    Constants.TEXTURETYPE_UNSIGNED_BYTE,
+  );
+}
+
 /** A generated map on the GPU, tiling: every surface map wraps on world-scale UVs. */
-export function uploadSurfaceMap(scene: Scene, name: string, map: SurfaceMapData): RawTexture {
-  const texture = RawTexture.CreateRGBATexture(
+export function uploadSurfaceMap(
+  scene: Scene,
+  name: string,
+  map: SurfaceMapData,
+  texture = RawTexture.CreateRGBATexture(
     map.data,
     map.size,
     map.size,
@@ -24,7 +53,8 @@ export function uploadSurfaceMap(scene: Scene, name: string, map: SurfaceMapData
     true,
     false,
     Texture.TRILINEAR_SAMPLINGMODE,
-  );
+  ),
+): RawTexture {
   texture.name = name;
   texture.wrapU = Texture.WRAP_ADDRESSMODE;
   texture.wrapV = Texture.WRAP_ADDRESSMODE;
@@ -44,13 +74,15 @@ export interface SurfaceTextures {
 /** The GPU side of the maps, one set per scene. */
 export function createSurfaceTextures(scene: Scene): SurfaceTextures {
   const maps = surfaceMapData();
+  const roughness = (name: string, map: SurfaceMapData) =>
+    uploadSurfaceMap(scene, name, map, createRoughnessTexture(scene, map.size, map));
   return {
     plasterNormal: uploadSurfaceMap(scene, 'plaster-normal', maps.plasterNormal),
-    plasterRoughness: uploadSurfaceMap(scene, 'plaster-roughness', maps.plasterRoughness),
+    plasterRoughness: roughness('plaster-roughness', maps.plasterRoughness),
     concreteNormal: uploadSurfaceMap(scene, 'concrete-normal', maps.concreteNormal),
-    concreteRoughness: uploadSurfaceMap(scene, 'concrete-roughness', maps.concreteRoughness),
+    concreteRoughness: roughness('concrete-roughness', maps.concreteRoughness),
     metalNormal: uploadSurfaceMap(scene, 'metal-normal', maps.metalNormal),
-    metalRoughness: uploadSurfaceMap(scene, 'metal-roughness', maps.metalRoughness),
+    metalRoughness: roughness('metal-roughness', maps.metalRoughness),
   };
 }
 

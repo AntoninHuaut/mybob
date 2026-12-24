@@ -136,6 +136,8 @@ a single sample there. The demo hides this: it has a quarter of the draw calls.
   freed outside it. Images compared on six views: no difference beyond that between two runs of the
   same version. No time gained in the visit on this GPU, 0.1 to 0.2 ms in Vue 3D and maison fermée;
   a tile-based GPU, short of bandwidth, is the target and is not measured.
+- Textures: 253 → 214 MiB. Roughness maps hold one channel (`createRoughnessTexture`), and a drive and a
+  path share their gravel. Same image comparison, same result; no time gained on this GPU.
 
 ## Tried and rejected
 

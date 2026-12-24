@@ -20,8 +20,10 @@ import {
 } from './finishMaps';
 import { furnitureMapData } from './surfaceMaps';
 import {
+  createRoughnessTexture,
   createSurfaceTextures,
   PLANKS_DETAIL_TILE,
+  redChannel,
   uploadSurfaceMap,
   type SurfaceMapData,
 } from './surfaceTextures';
@@ -231,16 +233,19 @@ function finishTexture(
   size: number,
   uScale: number,
   vScale: number,
+  roughness = false,
 ): RawTexture {
-  const texture = RawTexture.CreateRGBATexture(
-    map?.data ?? null,
-    size,
-    size,
-    scene,
-    true,
-    false,
-    Texture.TRILINEAR_SAMPLINGMODE,
-  );
+  const texture = roughness
+    ? createRoughnessTexture(scene, size, map)
+    : RawTexture.CreateRGBATexture(
+        map?.data ?? null,
+        size,
+        size,
+        scene,
+        true,
+        false,
+        Texture.TRILINEAR_SAMPLINGMODE,
+      );
   texture.name = name;
   texture.wrapU = Texture.WRAP_ADDRESSMODE;
   texture.wrapV = Texture.WRAP_ADDRESSMODE;
@@ -273,6 +278,7 @@ export function piecesMaterial(
       texels,
       uvMetres[0] / span[0],
       uvMetres[1] / span[1],
+      name === 'roughness',
     );
   const textures: Partial<Record<keyof FinishMaps, RawTexture>> = {
     albedo: (material.albedoTexture = upload('albedo')),
@@ -298,9 +304,12 @@ export function piecesMaterial(
     scene.addPendingData(material);
     void answer.then((ready) => {
       if (scene.isDisposed) return;
-      for (const [name, texture] of Object.entries(textures))
+      for (const [name, texture] of Object.entries(textures)) {
         // A texture released meanwhile has no internal texture left to fill.
-        if (texture.getInternalTexture()) texture.update(ready[name as keyof FinishMaps]!.data);
+        if (!texture.getInternalTexture()) continue;
+        const map = ready[name as keyof FinishMaps]!;
+        texture.update(name === 'roughness' ? redChannel(map) : map.data);
+      }
       scene.removePendingData(material);
     });
   }
