@@ -1957,3 +1957,11 @@ test('Escape while previewing a colour ends the preview and restores the saved c
     cleanup();
   }
 });
+
+test('plan pictures use theme tokens so they adapt to the night interface', async () => {
+  const { PLAN_PICTURES } = await import('../src/furniture/planPictures');
+  for (const [id, svg] of Object.entries(PLAN_PICTURES)) {
+    assert.ok(svg.includes('var(--'), `${id} should use CSS theme tokens`);
+    assert.ok(!svg.includes('#fff'), `${id} should not hard-code white fill`);
+  }
+});
