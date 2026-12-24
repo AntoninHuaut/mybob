@@ -172,3 +172,13 @@ test('sections persist per level, reject a dangling sectionId and follow the lev
     reloaded.register('house', ['ground', 'attic']);
     assert.deepEqual(Object.keys(reloaded.furnishing('house').levels), ['ground', 'attic']);
   }));
+test('undo retrieves a split set from every destination', () =>
+  inSession((s) => {
+    s.register('p', ['a', 'b', 'c']);
+    s.save('p', 'b', [desk]);
+    s.save('p', 'c', [sofa]);
+    const items = [desk, sofa].map((i) => ({ ...i, groupId: 'g' }));
+    s.save('p', 'a', items, [], { levelId: 'b', items, undone: true });
+    assert.deepEqual(s.load('p', 'c'), []);
+    assert.deepEqual(s.load('p', 'b'), []);
+  }));

@@ -234,7 +234,7 @@ export class LayoutSession {
     const nextItems = validateFurnitureList(items, nextSections);
     const other = transfer && this.transferred(active, levelIds, levelId, transfer);
     active.levels[levelId] = nextItems;
-    if (other) active.levels[other.levelId] = other.items;
+    for (const change of other ?? []) active.levels[change.levelId] = change.items;
     if (nextSections.length) {
       active.sections ??= {};
       active.sections[levelId] = nextSections;
@@ -250,17 +250,14 @@ export class LayoutSession {
     levelIds: string[],
     sourceId: string,
     { levelId, items, undone }: TransferSave,
-  ): { levelId: string; items: FurnitureItem[] } | undefined {
+  ): { levelId: string; items: FurnitureItem[] }[] {
     const moved = new Set(items.map((item) => item.id));
     const on = (id: string) => active.levels[id] ?? [];
     if (undone) {
       // They may have been moved on to a third level since.
-      const at = [levelId, ...levelIds].find(
-        (id) => id !== sourceId && on(id).some((item) => moved.has(item.id)),
-      );
-      return at === undefined
-        ? undefined
-        : { levelId: at, items: [...moved].reduce(removeFurnitureItem, on(at)) };
+      return levelIds
+        .filter((id) => id !== sourceId && on(id).some((item) => moved.has(item.id)))
+        .map((id) => ({ levelId: id, items: [...moved].reduce(removeFurnitureItem, on(id)) }));
     }
     if (!levelIds.includes(levelId))
       throw new Error('Le niveau où ce meuble avait été déplacé n’existe plus.');
@@ -271,13 +268,15 @@ export class LayoutSession {
       const { sectionId: _, ...rest } = item;
       return rest as FurnitureItem;
     });
-    return {
-      levelId,
-      items: validateFurnitureList(
-        [...on(levelId).filter((item) => !moved.has(item.id)), ...arriving],
-        sections,
-      ),
-    };
+    return [
+      {
+        levelId,
+        items: validateFurnitureList(
+          [...on(levelId).filter((item) => !moved.has(item.id)), ...arriving],
+          sections,
+        ),
+      },
+    ];
   }
   /** The layouts of `levelIds`, to give back if their removal is undone. */
   captureLevels(projectId: string, levelIds: string[]): RemovedLevels {
