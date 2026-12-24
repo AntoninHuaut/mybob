@@ -6,6 +6,7 @@ import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder';
 import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture';
+import { drawOver } from '../scene/depthOffset';
 import {
   FABRIC_TILE,
   fabricMapData,
@@ -494,7 +495,7 @@ export class FurnitureLayer {
     }
     const mat = piecesMaterial(this.scene, { ...finish, pattern: 'tiles' }, key, [1, 1]);
     // Flush tiled shower floors sit only a few millimetres above the room slab.
-    mat.zOffset = -1;
+    drawOver(mat);
     mat.metadata = { ownsTextures: true };
     owned.push(mat);
     this.materialCache.set(key, { material: mat, owners: 1 });

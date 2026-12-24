@@ -53,6 +53,7 @@ One line per area: **area** — files — role.
 - **Exterior** — `src/scene/buildExterior.ts` — Façades, roof, terrain, garden surfaces and boundaries
 - **Roof edges and trims** — `src/scene/roofEdges.ts`, `src/scene/exteriorDetails.ts` — Eaves, verges, ridges, valleys; gutters, soffits, sills, surrounds, shutters, chimney caps; merges the still exterior
 - **Materials** — `src/scene/materials.ts` — Shared materials, procedural tiling
+- **Depth offset** — `src/scene/depthOffset.ts` — `drawOver`: a thin covering (wall paint, contact shadow, shower tiles, hob) drawn in front of the surface it lies on
 - **Relief and roughness** — `src/scene/surfaceTextures.ts` — Procedural normal, roughness, exterior and furniture maps, tiled per metre
 - **Tiles and faïence** — `src/scene/tileMaps.ts`, `model/wallTiles.ts` — `wallTiles.ts` edits the zones of a wall; `tileMaps.ts` holds the pure albedo, relief and roughness maps of a 4 × 4 tile grid at real size: recessed joints, default grout from the tile colour, satin or mineral glaze with a real-scale grain detail map
 - **Mirrors** — `src/scene/mirrorReflection.ts` — Visite only, for the nearest « Miroir » block in sight within 7 m, on a dedicated GPU at the full effect tier (it leaves with the occlusion, at once) and never in a headset; its shaders link in the background while the material's approximate reflection shows, not behind the overlay: one glass quad and one planar reflection texture shared by every mirror, limited to the mirror's screen rectangle and to the meshes it can show. An oblique near plane replaces Babylon's clip plane, and `getCustomRenderList` its watched `renderList`: both would re-prepare every material
@@ -896,6 +897,9 @@ is what Babylon's Frame Graph provides, not the pipelines this app uses.
 - Merged wall bounds span empty doorways. Collision/reachability checks must use occupied
   triangles or actual visitor movement, not treat an entire mesh AABB as solid.
 
+- Never set `zOffset` on a material: it grows with the viewing angle and with the pixel size, so
+  at 67 % resolution wall paint came through a wardrobe back standing 5 mm in front of it. Use
+  `drawOver`, a constant offset, and leave a real gap of a millimetre or more.
 - `public/projects/maison-atelier.json` is a **synthetic test template**, not the owner's
   house; `studio-demo.json` is the public demonstration. Both may be edited.
 - `planArea` must match the polygon to within one square centimetre (`tests/model.test.ts`).
