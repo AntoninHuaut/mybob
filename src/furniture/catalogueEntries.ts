@@ -1,3 +1,5 @@
+import { OPENING_CATALOGUE, OPENING_TYPES, type OpeningType } from '../model/openingCatalogue';
+import type { StairTool } from '../model/stairEdit';
 import { categoryPreset } from './categories/models';
 import {
   createFurniture,
@@ -8,6 +10,9 @@ import {
   type WallPlatePost,
 } from './model';
 
+/** What a Plan tool places on a click. */
+export type PlanPart = { opening: OpeningType } | { stair: StairTool };
+
 /** One card of the catalogue. */
 export interface CatalogueEntry {
   id: string;
@@ -16,8 +21,9 @@ export interface CatalogueEntry {
   words?: string;
   /** Usually wanted several times: it stays on the pointer until Échap. */
   stays?: boolean;
-  /** None for the ceiling light, which belongs to the plan. */
+  /** None for the openings, the stairs and the ceiling light, which belong to the plan. */
   piece?: FurnitureInput;
+  part?: PlanPart;
 }
 
 /** What a chosen card puts on the pointer. */
@@ -25,12 +31,17 @@ export interface Placeable {
   entry: string;
   name: string;
   stays?: boolean;
-  /** None for the ceiling light. */
+  /** None for what belongs to the plan. */
   item?: FurnitureItem;
+  part?: PlanPart;
 }
 
 export const CEILING_LIGHT = 'ceiling-light';
 export const ELECTRICITY = 'Électricité et lumières';
+export const OPENINGS = 'Portes et fenêtres';
+
+export const partEntry = (part: PlanPart) =>
+  'opening' in part ? `opening-${part.opening}` : `stair-${part.stair}`;
 
 const plate = (
   id: string,
@@ -70,7 +81,31 @@ const VARIANTS: Partial<Record<FurnitureKind, CatalogueEntry[]>> = {
 const entriesOf = (kind: FurnitureKind): CatalogueEntry[] =>
   VARIANTS[kind] ?? [{ id: kind, label: categoryPreset(kind).label, piece: { kind } }];
 
-export const CATALOGUE_FAMILIES = FURNITURE_CATEGORIES.map(({ title, kinds }) => ({
+const partCard = (part: PlanPart, label: string, words: string): CatalogueEntry => ({
+  id: partEntry(part),
+  label,
+  words,
+  part,
+});
+
+const PLAN_FAMILIES: { title: string; entries: CatalogueEntry[] }[] = [
+  {
+    title: OPENINGS,
+    entries: OPENING_TYPES.map((opening) =>
+      partCard({ opening }, OPENING_CATALOGUE[opening].label, 'ouverture mur'),
+    ),
+  },
+  {
+    title: 'Escaliers',
+    entries: [
+      partCard({ stair: 'straight' }, 'Escalier droit', 'marches étage'),
+      partCard({ stair: 'quarter' }, 'Quart tournant', 'escalier marches étage'),
+      partCard({ stair: 'hatch' }, 'Trémie seule', 'escalier ouverture plancher'),
+    ],
+  },
+];
+
+const PIECE_FAMILIES = FURNITURE_CATEGORIES.map(({ title, kinds }) => ({
   title,
   entries: [
     ...kinds.flatMap(entriesOf),
@@ -80,15 +115,18 @@ export const CATALOGUE_FAMILIES = FURNITURE_CATEGORIES.map(({ title, kinds }) =>
   ] as CatalogueEntry[],
 }));
 
+export const CATALOGUE_FAMILIES = [...PIECE_FAMILIES, ...PLAN_FAMILIES];
+
 export const catalogueEntry = (id: string) =>
   CATALOGUE_FAMILIES.flatMap(({ entries }) => entries).find((entry) => entry.id === id)!;
 
 export function placeable(entry: CatalogueEntry, sectionId?: string): Placeable {
-  const { id, label, stays, piece } = entry;
+  const { id, label, stays, piece, part } = entry;
   return {
     entry: id,
     name: label,
     stays,
+    part,
     ...(piece ? { item: createFurniture({ ...piece, ...(sectionId ? { sectionId } : {}) }) } : {}),
   };
 }

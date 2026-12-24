@@ -6,7 +6,7 @@ import { furnitureContextButtonClass } from '../ui/appTemplate';
 import { FurnitureLayer, type FurnitureOverlays } from '../furniture/layer';
 import { furnitureFinishes } from '../scene/materials';
 import type { FurnitureViewState } from '../furniture/viewState';
-import { CEILING_LIGHT } from '../furniture/catalogueEntries';
+import type { Placeable } from '../furniture/catalogueEntries';
 import { FurniturePanel } from '../furniture/panel';
 import { hangOnWall, hangsOnWall } from '../furniture/wallMount';
 import { furniturePicture } from '../furniture/thumbnail';
@@ -51,7 +51,14 @@ import { setMode, setSidebarTab, syncDisplayControls } from './viewChrome';
 import { loadLevel } from './projectView';
 import { scheduleLinkHashUpdate } from './shareLinkSync';
 import { forgetPlanHistory } from './planHistory';
-import { drawingToolArmed, ownedProject, restorePlan } from './planEditBar';
+import {
+  armedPart,
+  armPlanPart,
+  drawingToolArmed,
+  ownedProject,
+  putDownPart,
+  restorePlan,
+} from './planEditBar';
 import {
   linkingKey,
   linkingPlate,
@@ -657,10 +664,20 @@ export function mountFurniture() {
 const plateTargetsHere = () =>
   plateTargets(app.viewer.level, app.current.site, wallLamps(currentFurniture()));
 
-/** « Plafonnier », ready to hang, from the plan bar or its key. */
-export function addCeilingLight() {
+/** The catalogue over whatever the left panel shows; `chosen` goes straight on the pointer. */
+export function openCatalogue(chosen?: string, family?: string) {
+  // Its settings, asked for and not shown yet, would take the panel back.
+  clearPlanSelection();
   closePlanSettings();
-  furniturePanel?.openAdd(undefined, CEILING_LIGHT);
+  furniturePanel?.openAdd(undefined, chosen, family);
+}
+
+/** Marks the card on the pointer, whichever tool holds it. */
+export const syncCatalogue = () => furniturePanel?.syncCatalogue();
+
+function putOnPointer(chosen: Placeable) {
+  if (chosen.part) armPlanPart(chosen.part);
+  else startPlacing(chosen);
 }
 
 function createFurniturePanel() {
@@ -672,16 +689,16 @@ function createFurniturePanel() {
     getPlateTargets: plateTargetsHere,
     canUndo: () => session.canUndo,
     canRedo: () => session.canRedo,
-    getPlacing: placingEntry,
+    getPlacing: () => placingEntry() ?? armedPart(),
     getLinkingPost: linkingPost,
     onLinkPost: (id, post) => (post === undefined ? stopLinking() : startLinking(id, post)),
     onPlace: (chosen) => {
       if (app.readOnlyLink) toast(READ_ONLY_TOAST);
       else if (!chosen.item && !ownedProject())
-        promptDuplicateDemo('plan', () => startPlacing(chosen));
-      else startPlacing(chosen);
+        promptDuplicateDemo('plan', () => putOnPointer(chosen));
+      else putOnPointer(chosen);
     },
-    onStopPlacing: stopPlacing,
+    onStopPlacing: (closing) => (placingFurniture() ? stopPlacing() : putDownPart(closing)),
     drawPicture: (item, width, height) => furniturePicture(app.viewer.engine, item, width, height),
     onUpdate: updateFurniture,
     onApplyDraft: (items, selectedId, sections) => {
@@ -775,7 +792,7 @@ export function wireFurnitureToolbar() {
       furnitureLayer?.setWaiting(item);
       app.viewer.requestRender();
     },
-    onChange: () => furniturePanel?.syncCatalogue(),
+    onChange: syncCatalogue,
   });
   wirePlateLinking({
     selected: () => currentFurniture().find((item) => item.id === selectedFurnitureId),

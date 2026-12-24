@@ -10,32 +10,32 @@ import {
 } from './catalogueEntries';
 import { createFurniture, type FurnitureSection } from './model';
 import { PictureShelf, type DrawPicture } from './pictures';
+import { PLAN_PICTURES } from './planPictures';
 
 export interface CatalogueAdapter {
   /** The entry that follows the pointer until a click sets it down. */
   getPlacing(): string | undefined;
-  /** Puts a new piece, or a ceiling light, on the pointer. */
+  /** Puts a new piece, or a part of the plan, on the pointer. */
   onPlace(chosen: Placeable): void;
-  onStopPlacing(): void;
+  /** `closing`: with the catalogue, so nothing placed from it stays selected in the plan. */
+  onStopPlacing(closing?: boolean): void;
   onInspect?(open: boolean): void;
   /** A piece as it stands in the house; none without a 3D engine. */
   drawPicture?: DrawPicture;
 }
 
-/** The ceiling light is no piece of furniture: nothing to build a picture from. */
-const LIGHT_PICTURE =
-  '<svg viewBox="0 0 88 64" aria-hidden="true"><path d="M20 12h48" stroke="#b9bdb6" stroke-width="2"/><path d="M36 12h16v5H36z" fill="#d9dbd5"/><path d="M28 27a16 10 0 0 1 32 0z" fill="#fff" stroke="#b9bdb6"/><path d="M28 27a16 13 0 0 0 32 0z" fill="#ffe9a8" stroke="#e2c871"/></svg>';
-
 /** Accents and case do not count in a search. */
 const plain = (text: string) =>
   text.normalize('NFD').replace(/\p{M}/gu, '').replaceAll('œ', 'oe').toLowerCase();
 
-/** Every piece by its picture, beside the house: choose one, then click where it goes. */
+/** Every piece and part of the plan by its picture, beside the house: choose one, then click where it goes. */
 export class FurnitureCatalogue {
   readonly root = document.createElement('section');
   private shown = false;
   private section?: FurnitureSection;
   private opener?: string;
+  /** What opened it from outside the panel: the plan bar, or a key over the scene. */
+  private outside?: HTMLElement;
   private family = '';
   private shelf: PictureShelf;
 
@@ -49,7 +49,7 @@ export class FurnitureCatalogue {
     const chip = (family: string) =>
       `<button type="button" data-catalogue-family="${esc(family)}" aria-pressed="${!family}">${esc(family || 'Tout')}</button>`;
     const card = ({ id, label, piece }: CatalogueEntry) =>
-      `<button type="button" class="furniture-card" data-catalogue-entry="${id}" aria-pressed="false">${piece ? `<canvas aria-hidden="true"></canvas>` : LIGHT_PICTURE}<span>${label}</span></button>`;
+      `<button type="button" class="furniture-card" data-catalogue-entry="${id}" aria-pressed="false">${piece ? `<canvas aria-hidden="true"></canvas>` : PLAN_PICTURES[id]}<span>${label}</span></button>`;
     this.root.innerHTML = `<header class="furniture-inspector-head"><button type="button" class="btn" data-variant="ghost" data-size="icon-sm" data-catalogue-close aria-label="Retour à la liste">${icon('chevron', 18)}</button><h2 id="furniture-catalogue-title"></h2></header>
       <input type="search" class="input" placeholder="Rechercher : canapé, prise…" aria-label="Rechercher dans le catalogue">
       <div class="furniture-catalogue-families" role="group" aria-label="Familles">${['', ...CATALOGUE_FAMILIES.map(({ title }) => title)].map(chip).join('')}</div>
@@ -76,15 +76,18 @@ export class FurnitureCatalogue {
     return [...this.root.querySelectorAll<HTMLButtonElement>('[data-catalogue-entry]')];
   }
 
-  /** `section` receives what is added from here; `chosen` goes straight on the pointer. */
-  open(section?: FurnitureSection, chosen?: string) {
+  /** `section` receives the pieces added from here; `chosen` goes straight on the pointer. */
+  open(section?: FurnitureSection, chosen?: string, family = '') {
     if (!this.shown) this.opener = captureFocus(this.list);
+    const active = document.activeElement as HTMLElement | null;
+    if (active && active !== document.body && !this.root.parentElement?.contains(active))
+      this.outside = active;
     this.shown = true;
     this.setSection(section);
     this.search.value = '';
     this.family =
       CATALOGUE_FAMILIES.find(({ entries }) => entries.some(({ id }) => id === chosen))?.title ??
-      '';
+      family;
     this.filter();
     this.sync();
     this.root.hidden = false;
@@ -117,18 +120,19 @@ export class FurnitureCatalogue {
     this.section = section;
     this.root.querySelector('h2')!.textContent = section
       ? `Ajouter dans « ${section.name} »`
-      : 'Ajouter un meuble';
+      : 'Ajouter';
   }
 
   close() {
     if (!this.shown) return;
     this.shown = false;
-    if (this.adapter.getPlacing()) this.adapter.onStopPlacing();
+    this.adapter.onStopPlacing(true);
     this.root.hidden = true;
     this.root.parentElement?.removeAttribute('data-catalogue');
     this.adapter.onInspect?.(false);
-    restoreFocus(this.list, this.opener, '[data-furniture-action="add"]');
-    this.opener = undefined;
+    if (this.outside) this.outside.focus({ preventScroll: true });
+    else restoreFocus(this.list, this.opener, '[data-furniture-action="add"]');
+    this.opener = this.outside = undefined;
   }
 
   /** Marks the card waiting for its place. */

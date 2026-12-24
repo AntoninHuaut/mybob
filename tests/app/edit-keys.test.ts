@@ -151,10 +151,10 @@ test('R turns the stair to come, and the click places it that way', async () => 
   house.app.viewer.setMode('plan');
   if (house.$('#plan-edit-bar').hidden) house.$('#tool-plan-edit').click();
   const placed = (turns: number) => {
-    house.$('#place-stair').click();
+    house.press('e');
     house.app.viewer.planPointer?.('move', [6, 6], { shiftKey: true } as PointerEvent);
     for (let turn = 0; turn < turns; turn++) house.press('r');
-    assert.equal(house.$('#place-stair').getAttribute('aria-pressed'), 'true', 'not « Toit »');
+    assert.equal(house.$('#plan-add').getAttribute('aria-pressed'), 'true', 'not « Toit »');
     assert.ok(house.$('#plan-stair-preview'));
     click([6, 6]);
     const [stair] = house.app.viewer.level.stairs!;
@@ -166,7 +166,7 @@ test('R turns the stair to come, and the click places it that way', async () => 
   assert.deepEqual(placed(3), [0, -1]);
 
   // A foot typed from the pointer is the one shown, so the one a click anywhere places.
-  house.$('#place-stair').click();
+  house.press('e');
   house.app.viewer.planPointer?.('move', [6, 6], { shiftKey: true } as PointerEvent);
   for (const key of ['1', '0', '0', 'ArrowRight']) house.press(key);
   const shown = house.$('#plan-stair-foot').getAttribute('cx');

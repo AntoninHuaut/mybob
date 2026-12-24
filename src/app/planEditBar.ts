@@ -1,10 +1,17 @@
 import { userMessage } from '../errorMessage';
-import { CEILING_LIGHT } from '../furniture/catalogueEntries';
+import { CEILING_LIGHT, OPENINGS, partEntry, type PlanPart } from '../furniture/catalogueEntries';
 import { OPENING_CATALOGUE, type OpeningFamily, type OpeningType } from '../model/openingCatalogue';
 import { setHidden } from '../ui/domWrites';
 import { EDIT_CLEARANCE, editReserve, fitEditBar } from '../ui/editBarFit';
 import { alignToolOptions, showToolOptions, tallestToolOptions } from '../ui/planToolOptions';
-import { planHint, planHintHtml, siteHint, type PlanNotice, type PlanTool } from '../ui/planHint';
+import {
+  planHint,
+  planHintHtml,
+  siteHint,
+  type PlanHintState,
+  type PlanNotice,
+  type PlanTool,
+} from '../ui/planHint';
 import { activeButton, el, toast } from './dom';
 import { flueTool } from './flueEditing';
 import { lightTool } from './lightEditing';
@@ -12,24 +19,35 @@ import { startEditSession, syncHistoryButtons } from './editSession';
 import { planHistory, restorePlanEdit } from './planHistory';
 import { findProject, isImported } from './projectLibrary';
 import {
+  clearPlanSelection,
   placingOpening,
   placingStairOn,
   placingStairShape,
   placingType,
   levelPanelOpen,
+  planSelectionLive,
   selectedKind,
   setPlacing,
+  setStairShape,
   setStairTool,
   stairFootState,
 } from './planSelection';
 import { roofHintState, hasRoof, roofPlace, roofToolActive, setRoofTool } from './roofEditing';
 import { closeSiteEdit, siteEditOpen, siteHintState, siteTool } from './siteEditing';
-import { dropAbandonedPiece, placingEntry, placingFurniture } from './furniturePlacing';
+import { openCatalogue, syncCatalogue } from './furnitureController';
+import {
+  dropAbandonedPiece,
+  placingEntry,
+  placingFurniture,
+  stopPlacing,
+} from './furniturePlacing';
+import { setPassageTool } from './passageTool';
 import { dropAbandonedLinking, linkingPlate } from './plateLinking';
 import { refuseInSettings, syncPlanSettings } from './planSettings';
 import { planTools } from './planTools';
 import { setTracingTool, tracingStep, tracingToolActive } from './planTracing';
 import { app } from './state';
+import { setMode } from './viewChrome';
 import {
   startWallTool,
   stopWallTool,
@@ -99,7 +117,16 @@ export const drawingToolArmed = () =>
 
 /** One tool at a time takes the Plan clicks; Sélection is the resting one. */
 export function setPlanTool(tool: PlanTool) {
-  if (!editableProject()) return;
+  if (editableProject()) armTool(tool);
+}
+
+/** A tool chosen by hand: what waits on the pointer is given up. */
+export function choosePlanTool(tool: PlanTool) {
+  if (placingFurniture()) stopPlacing();
+  setPlanTool(tool);
+}
+
+function armTool(tool: PlanTool) {
   notice = undefined;
   setStairTool(false);
   flueTool.setActive(tool === 'flue');
@@ -117,11 +144,58 @@ export function setPlanTool(tool: PlanTool) {
   syncPlanEditBar();
 }
 
-/** A type button under Porte or Fenêtre: arms that tool with this type. */
-export function chooseOpeningType(type: OpeningType) {
-  const { family } = OPENING_CATALOGUE[type];
-  lastType[family] = type;
-  setPlanTool(family);
+/** A card of the catalogue: its tool takes the Plan clicks, « Modifier le plan » opening first. */
+export function armPlanPart(part: PlanPart) {
+  if (placingFurniture()) stopPlacing();
+  if (!app.viewer.level.walls.length) {
+    toast('Dessinez d’abord des murs, avec Modifier le plan.');
+    return;
+  }
+  if (app.viewer.measureMode) app.viewer.setMeasureMode(false);
+  if (app.viewer.goToMode) app.viewer.setGoToMode(false);
+  setPassageTool(false);
+  openPlanEditBar();
+  if (app.viewer.mode !== 'plan') setMode('plan');
+  // Not `setPlanTool`: the switch to Plan may take a moment.
+  if ('stair' in part) {
+    setStairShape(part.stair);
+    armTool('stair');
+  } else {
+    const { family } = OPENING_CATALOGUE[part.opening];
+    lastType[family] = part.opening;
+    armTool(family);
+  }
+  if (hintCovered()) toast(planHint(hintState()).text);
+}
+
+/** Whatever the view: the tool would wait for the return to Plan. */
+export function putDownPart(closing = false) {
+  if (!placingType() && !placingStairOn()) return;
+  if (closing) clearPlanSelection();
+  armTool('select');
+}
+
+/** The card whose tool takes the Plan clicks. */
+export function armedPart(): string | undefined {
+  if (!planSelectionLive()) return;
+  if (placingStairOn()) return partEntry({ stair: placingStairShape() });
+  const opening = placingType();
+  return opening && partEntry({ opening });
+}
+
+/** « Ajouter », or the key of a tool the catalogue holds: its last card is chosen. */
+export function addToPlan(tool?: 'door' | 'window' | 'stair' | 'light') {
+  if (!tool) {
+    choosePlanTool('select');
+    openCatalogue(undefined, OPENINGS);
+  } else
+    openCatalogue(
+      tool === 'light'
+        ? CEILING_LIGHT
+        : partEntry(
+            tool === 'stair' ? { stair: placingStairShape() } : { opening: lastType[tool] },
+          ),
+    );
 }
 
 let cursorSet = false;
@@ -140,12 +214,13 @@ export function clearPlanNotice() {
   renderPlanHint();
 }
 
+/** On a phone, the open left panel hides the hint. */
+const hintCovered = () =>
+  el('.workspace').classList.contains('inspecting') && !matchMedia('(min-width: 761px)').matches;
+
 export function planNotice(text: string, tone: PlanNotice['tone'] = 'success') {
   if (tone === 'error') refuseInSettings(text);
-  // On a phone, open settings hide the hint.
-  const hidden =
-    el('.workspace').classList.contains('inspecting') && !matchMedia('(min-width: 761px)').matches;
-  if (!planHintLive() || hidden) {
+  if (!planHintLive() || hintCovered()) {
     toast(text);
     return;
   }
@@ -174,7 +249,18 @@ export function restorePlan(direction: 'undo' | 'redo') {
 }
 
 const planHintLive = () =>
-  !!editableProject() && (open || siteEditOpen()) && !app.viewer.measureMode;
+  !!editableProject() && (open || siteEditOpen()) && !app.viewer.measureMode && !placingFurniture();
+
+const hintState = (): PlanHintState => ({
+  tool: planTool(),
+  walls: app.viewer.level.walls.length,
+  selection: selectedKind(),
+  openingNoun: placingType() && OPENING_CATALOGUE[placingType()!].noun,
+  roof: roofToolActive() ? roofHintState() : undefined,
+  stairFoot: stairFootState(),
+  tracing: tracingStep(),
+  ...wallDraftState(),
+});
 
 /** Written only when its text changes: the wall tool calls it on every pointer move. */
 export function renderPlanHint() {
@@ -187,18 +273,7 @@ export function renderPlanHint() {
   else scene.removeAttribute('aria-describedby');
   if (!live) return;
   const html = planHintHtml(
-    siteEditOpen()
-      ? siteHint(siteHintState())
-      : planHint({
-          tool: planTool(),
-          walls: app.viewer.level.walls.length,
-          selection: selectedKind(),
-          openingNoun: placingType() && OPENING_CATALOGUE[placingType()!].noun,
-          roof: roofToolActive() ? roofHintState() : undefined,
-          stairFoot: stairFootState(),
-          tracing: tracingStep(),
-          ...wallDraftState(),
-        }),
+    siteEditOpen() ? siteHint(siteHintState()) : planHint(hintState()),
     notice,
   );
   if (html !== hintHtml || hint.innerHTML !== html) {
@@ -294,6 +369,8 @@ function syncPlanReserve(editing: boolean) {
   );
 }
 
+let marked: string | undefined;
+
 export function syncPlanEditBar() {
   const project = editableProject();
   setHidden(el('#tool-plan-edit'), app.viewer.mode === 'walk');
@@ -301,14 +378,16 @@ export function syncPlanEditBar() {
   setHidden(el('#plan-edit-bar'), !project || !open);
   el('#viewport').classList.toggle('plan-editing', !!project && (open || siteEditOpen()));
   const tool = planTool();
-  activeButton('#select-tool', tool === 'select' || tool === 'light');
+  const onPointer = placingEntry() ?? armedPart();
+  if (onPointer !== marked) {
+    marked = onPointer;
+    syncCatalogue();
+  }
+  activeButton('#plan-add', !!onPointer);
+  activeButton('#select-tool', (tool === 'select' || tool === 'light') && !onPointer);
   activeButton('#wall-tool', tool === 'wall');
-  activeButton('#place-door', tool === 'door');
-  activeButton('#place-window', tool === 'window');
   activeButton('#level-panel', levelPanelOpen());
-  activeButton('#place-stair', tool === 'stair');
   activeButton('#flue-tool', tool === 'flue');
-  activeButton('#light-tool', placingEntry() === CEILING_LIGHT);
   activeButton('#roof-tool', tool === 'roof');
   activeButton('#trace-tool', tool === 'trace');
   if (!project || (!open && !siteEditOpen())) {
@@ -316,8 +395,6 @@ export function syncPlanEditBar() {
   } else if (open) {
     showToolOptions(document, {
       tool,
-      openingType: placingType(),
-      stairShape: placingStairShape(),
       roofPlace: roofPlace(),
       roofExists: hasRoof(project),
     });
@@ -336,10 +413,7 @@ export function syncPlanEditBar() {
   syncPlanReserve(!!project && (open || siteEditOpen()));
   if (!project) return;
   const { walls } = app.viewer.level;
-  for (const kind of ['door', 'window', 'stair'] as const)
-    el<HTMLButtonElement>(`#place-${kind}`).disabled = !walls.length;
   el<HTMLButtonElement>('#roof-tool').disabled = !walls.length;
   el<HTMLButtonElement>('#flue-tool').disabled = !walls.length;
-  el<HTMLButtonElement>('#light-tool').disabled = !walls.length;
   syncHistoryButtons(project, 'plan');
 }

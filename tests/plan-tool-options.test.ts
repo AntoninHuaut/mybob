@@ -21,11 +21,11 @@ function render() {
 }
 
 const BASE = {
-  openingType: undefined,
-  stairShape: 'straight',
   roofPlace: 'window',
   roofExists: true,
 } as const;
+
+const ROOF = ['Fenêtre de toit', 'Lucarne', 'Chatière', 'Sortie de ventilation'];
 
 /** The labels of the visible option buttons in the row, in order. */
 function visibleOptions(document: Document) {
@@ -54,10 +54,10 @@ test('the options row sits right under both edit bars, outside them', () => {
 });
 
 // « Niveau » opens its panel on Sélection: it has no tool of its own, so no row either.
-test('Sélection, Conduit and Luminaire have no options row', () => {
+test('Sélection, Conduit and what the catalogue holds have no options row', () => {
   const document = render();
   const row = document.querySelector<HTMLElement>('#plan-tool-options')!;
-  for (const tool of ['select', 'flue', 'light'] as const) {
+  for (const tool of ['select', 'flue', 'light', 'door', 'window', 'stair'] as const) {
     row.hidden = false;
     showToolOptions(document, { ...BASE, tool });
     assert.equal(row.hidden, true, tool);
@@ -76,41 +76,10 @@ test('Murs offers Mur, Cloison and Séparation, its thickness and the grid', () 
   assert.ok(document.querySelector('#plan-tool-options #wall-thickness'));
 });
 
-test('Porte and Fenêtre each offer their own types, the armed one pressed', () => {
-  const document = render();
-  showToolOptions(document, { ...BASE, tool: 'door', openingType: 'double-door' });
-  assert.deepEqual(visibleOptions(document), [
-    'Porte',
-    'Porte double',
-    'Porte-fenêtre',
-    'Porte de garage',
-    'Passage',
-  ]);
-  const pressed = document.querySelector('[data-opening-type="double-door"]')!;
-  assert.equal(pressed.getAttribute('aria-pressed'), 'true');
-  showToolOptions(document, { ...BASE, tool: 'window', openingType: 'window' });
-  assert.deepEqual(visibleOptions(document), ['Fenêtre', 'Baie vitrée']);
-});
-
-test('Escalier offers Droit, Quart tournant and Trémie seule, the chosen shape pressed', () => {
-  const document = render();
-  showToolOptions(document, { ...BASE, tool: 'stair', stairShape: 'quarter' });
-  assert.deepEqual(visibleOptions(document), ['Droit', 'Quart tournant', 'Trémie seule']);
-  const pressed = (shape: string) =>
-    document.querySelector(`[data-stair-shape="${shape}"]`)!.getAttribute('aria-pressed');
-  assert.equal(pressed('quarter'), 'true');
-  assert.equal(pressed('straight'), 'false');
-});
-
 test('Toit offers windows, dormers and vents, disabled until a roof exists', () => {
   const document = render();
   showToolOptions(document, { ...BASE, tool: 'roof', roofPlace: 'dormer' });
-  assert.deepEqual(visibleOptions(document), [
-    'Fenêtre de toit',
-    'Lucarne',
-    'Chatière',
-    'Sortie de ventilation',
-  ]);
+  assert.deepEqual(visibleOptions(document), ROOF);
   const button = (place: string) =>
     document.querySelector<HTMLButtonElement>(`[data-roof-place="${place}"]`)!;
   assert.equal(button('dormer').getAttribute('aria-pressed'), 'true');
@@ -124,17 +93,13 @@ test('Toit offers windows, dormers and vents, disabled until a roof exists', () 
 test('the reserve measures the tallest group, wrapped, and leaves the row as it was', () => {
   const document = render();
   const row = document.querySelector<HTMLElement>('#plan-tool-options')!;
-  showToolOptions(document, { ...BASE, tool: 'stair' });
-  // Porte's five types wrap onto two lines in a narrow window; every other group fits one.
+  showToolOptions(document, { ...BASE, tool: 'roof' });
   row.getBoundingClientRect = () => {
-    const doors = [...row.querySelectorAll<HTMLElement>('[data-family="door"]')];
-    const twoLines =
-      !row.querySelector<HTMLElement>('#opening-options')!.hidden &&
-      doors.every((button) => !button.hidden);
+    const twoLines = !row.querySelector<HTMLElement>('#trace-options')!.hidden;
     return { height: twoLines ? 96 : 52 } as DOMRect;
   };
   assert.equal(tallestToolOptions(document), 96);
-  assert.deepEqual(visibleOptions(document), ['Droit', 'Quart tournant', 'Trémie seule']);
+  assert.deepEqual(visibleOptions(document), ROOF);
 });
 
 test('Exterior Surfaces and Limites use the same shared options row with pressed states', () => {
@@ -177,8 +142,8 @@ test('Exterior Surfaces and Limites use the same shared options row with pressed
     'true',
   );
   // Switching back to a plan tool hides exterior options and restores plan choices.
-  showToolOptions(document, { ...BASE, tool: 'stair' });
-  assert.deepEqual(visibleOptions(document), ['Droit', 'Quart tournant', 'Trémie seule']);
+  showToolOptions(document, { ...BASE, tool: 'roof' });
+  assert.deepEqual(visibleOptions(document), ROOF);
 });
 
 test('plan tool options hug their content and center under the active tool button clamped to the bar', () => {
@@ -187,8 +152,8 @@ test('plan tool options hug their content and center under the active tool butto
   const bar = document.querySelector<HTMLElement>('#plan-edit-bar')!;
   const siteBar = document.querySelector<HTMLElement>('#site-edit-bar')!;
   const row = document.querySelector<HTMLElement>('#plan-tool-options')!;
-  const group = document.querySelector<HTMLElement>('#stair-options')!;
-  const stair = document.querySelector<HTMLElement>('#place-stair')!;
+  const group = document.querySelector<HTMLElement>('#roof-options')!;
+  const trace = document.querySelector<HTMLElement>('#trace-tool')!;
   const wall = document.querySelector<HTMLElement>('#wall-tool')!;
   const roof = document.querySelector<HTMLElement>('#roof-tool')!;
   const siteSurface = document.querySelector<HTMLElement>('#site-surface')!;
@@ -204,13 +169,13 @@ test('plan tool options hug their content and center under the active tool butto
 
   let rowWidth = 310;
   row.getBoundingClientRect = () => ({ width: rowWidth }) as DOMRect;
-  stair.getBoundingClientRect = () => ({ left: 820, right: 920, width: 100 }) as DOMRect;
+  trace.getBoundingClientRect = () => ({ left: 820, right: 920, width: 100 }) as DOMRect;
   wall.getBoundingClientRect = () => ({ left: 490, right: 570, width: 80 }) as DOMRect;
   roof.getBoundingClientRect = () => ({ left: 1200, right: 1280, width: 80 }) as DOMRect;
   siteSurface.getBoundingClientRect = () => ({ left: 970, right: 1070, width: 100 }) as DOMRect;
 
-  showToolOptions(document, { ...BASE, tool: 'stair' });
-  alignToolOptions(document, { bar: 'plan', tool: 'stair' });
+  showToolOptions(document, { ...BASE, tool: 'trace' });
+  alignToolOptions(document, { bar: 'plan', tool: 'trace' });
   assert.equal(row.style.marginRight, '255px');
 
   // Clamp to the left edge of the main edit bar without overflowing.
@@ -226,8 +191,8 @@ test('plan tool options hug their content and center under the active tool butto
   assert.equal(row.style.marginRight, '');
 
   // Tools without options hide the row and clear any prior offset.
-  showToolOptions(document, { ...BASE, tool: 'stair' });
-  alignToolOptions(document, { bar: 'plan', tool: 'stair' });
+  showToolOptions(document, { ...BASE, tool: 'trace' });
+  alignToolOptions(document, { bar: 'plan', tool: 'trace' });
   assert.equal(row.style.marginRight, '280px');
   showToolOptions(document, { ...BASE, tool: 'select' });
   alignToolOptions(document, { bar: 'plan', tool: 'select' });

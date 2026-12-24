@@ -11,26 +11,20 @@ import { activeButton, closeDialog, el, openDialog, pauseForDialog, toast } from
 import { passageToolActive, setPassageTool, wirePassageTool } from './passageTool';
 import { wirePopover } from './popover';
 import { app } from './state';
+import { clearSelectedFurniture, setFurnitureCirculation } from './furnitureController';
 import {
-  addCeilingLight,
-  clearSelectedFurniture,
-  setFurnitureCirculation,
-} from './furnitureController';
-import type { OpeningType } from '../model/openingCatalogue';
-import {
-  chooseOpeningType,
+  addToPlan,
+  choosePlanTool,
   restorePlan,
-  setPlanTool,
   syncPlanEditBar,
   togglePlanEditBar,
 } from './planEditBar';
 import { watchPlanHistory } from './planHistory';
 import { wirePlanSettings } from './planSettings';
-import { setStairShape, showLevelPanel, wirePlanSelection } from './planSelection';
+import { showLevelPanel, wirePlanSelection } from './planSelection';
 import { wireTracing } from './planTracing';
 import { registerPlanTools } from './planToolSet';
 import { setRoofPlace, wireRoofEditing } from './roofEditing';
-import type { StairTool } from '../model/stairEdit';
 import type { RoofPlace } from '../ui/planToolOptions';
 import {
   chooseBoundaryType,
@@ -326,23 +320,18 @@ export function wireProjectControls() {
     setHeaderMenu(false);
     openImageExport();
   });
-  el('#select-tool').addEventListener('click', () => setPlanTool('select'));
-  el('#wall-tool').addEventListener('click', () => setPlanTool('wall'));
-  el('#place-door').addEventListener('click', () => setPlanTool('door'));
-  el('#place-window').addEventListener('click', () => setPlanTool('window'));
+  el('#select-tool').addEventListener('click', () => choosePlanTool('select'));
+  el('#wall-tool').addEventListener('click', () => choosePlanTool('wall'));
+  el('#plan-add').addEventListener('click', () => addToPlan());
   el('#level-panel').addEventListener('click', showLevelPanel);
-  el('#place-stair').addEventListener('click', () => setPlanTool('stair'));
-  el('#flue-tool').addEventListener('click', () => setPlanTool('flue'));
-  el('#light-tool').addEventListener('click', addCeilingLight);
-  el('#roof-tool').addEventListener('click', () => setPlanTool('roof'));
+  el('#flue-tool').addEventListener('click', () => choosePlanTool('flue'));
+  el('#roof-tool').addEventListener('click', () => choosePlanTool('roof'));
   // The active tool's choices, in the row under the bar.
   el('#plan-tool-options').addEventListener('click', (event) => {
     const button = (event.target as HTMLElement).closest<HTMLElement>(
-      '[data-opening-type], [data-stair-shape], [data-roof-place], [data-surface], [data-boundary]',
+      '[data-roof-place], [data-surface], [data-boundary]',
     );
-    if (button?.dataset.openingType) chooseOpeningType(button.dataset.openingType as OpeningType);
-    else if (button?.dataset.stairShape) setStairShape(button.dataset.stairShape as StairTool);
-    else if (button?.dataset.roofPlace) setRoofPlace(button.dataset.roofPlace as RoofPlace);
+    if (button?.dataset.roofPlace) setRoofPlace(button.dataset.roofPlace as RoofPlace);
     else if (button?.dataset.surface) chooseSurfaceKind(button.dataset.surface as SiteSurfaceKind);
     else if (button?.dataset.boundary) chooseBoundaryType(button.dataset.boundary as BoundaryType);
   });

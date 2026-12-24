@@ -27,11 +27,11 @@ test('every edit-bar tool has an icon and a label the compact bar can hide', () 
     assert.ok(button.querySelector('svg'), `${button.id} has an icon`);
     assert.ok(button.querySelector('.plan-edit-label')?.textContent?.trim(), `${button.id} label`);
   }
-  // Every tool but « Niveau » has a key chip, « Conduit » included.
+  // « Niveau » has no key, and « Ajouter » one per family, in its title.
   const withoutKey = [...document.querySelectorAll(TOOLS)]
     .filter((button) => !button.querySelector('kbd') && !/^(undo|redo)-/.test(button.id))
     .map((button) => button.id);
-  assert.deepEqual(withoutKey, ['level-panel']);
+  assert.deepEqual(withoutKey, ['plan-add', 'level-panel']);
   assert.equal(document.querySelector('#flue-tool kbd')?.textContent, 'C');
 });
 

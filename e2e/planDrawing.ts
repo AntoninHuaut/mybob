@@ -100,3 +100,10 @@ export async function drawClearRoom(
   const corners = (await joints(page)).map((j) => j.plan);
   return [Math.min(...corners.map((p) => p[0])), Math.min(...corners.map((p) => p[1]))];
 }
+
+/** Arms a card of the catalogue from « Modifier le plan ». */
+export async function addToPlan(page: Page, entry: string) {
+  await page.locator('#plan-add').click();
+  await page.getByRole('button', { name: 'Tout', exact: true }).click();
+  await page.locator(`[data-catalogue-entry="${entry}"]`).click();
+}
