@@ -138,6 +138,10 @@ a single sample there. The demo hides this: it has a quarter of the draw calls.
   a tile-based GPU, short of bandwidth, is the target and is not measured.
 - Textures: 253 → 214 MiB. Roughness maps hold one channel (`createRoughnessTexture`), and a drive and a
   path share their gravel. Same image comparison, same result; no time gained on this GPU.
+- Rooms out of sight in the visit (`roomSight.ts`), 1600 × 900, five rooms, doors as the visit opens
+  them: 0.1 to 0.9 ms less per image (3.82 → 2.93, 4.19 → 4.09, 3.59 → 3.19, 2.70 → 2.23,
+  2.99 → 2.46 ms), nearly all of it on the main thread. Images with and without it, from 195 random
+  viewpoints on two levels, doors open, ajar and shut: identical to the byte.
 
 ## Tried and rejected
 
@@ -148,7 +152,3 @@ Each was measured and gave a visual regression or no gain; retry only with new e
 - Front-to-back sorting, disabling canvas MSAA, texture decoding in a Worker: no gain. (Texture
   _generation_ does run in a worker since #321: it costs far more than decoding.)
 - Picking in the visit: already under 0.2 ms.
-- Hiding the rooms behind walls in Visite (2026-12-24, RX 9060 XT, private house, 1366 × 900, two
-  rooms, upper bound: every opaque mesh no ray reaches): draw calls 306 → 62 and 382 → 73, CPU
-  1.9 → 0.7 and 2.5 → 1.0 ms, but GPU only about 10 % less. The CPU is not what limits a tablet
-  (4 ms), and what is out of the field of view is already skipped by Babylon.
