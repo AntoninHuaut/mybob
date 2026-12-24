@@ -91,7 +91,10 @@ requests reduced motion.
 - The app renders with WebGL 2 and needs graphics acceleration. Chrome or Edge render it best;
   Firefox is told so once.
 - A phone can use the 3D view, the plan and the visit at full width, with a collapsible rooms
-  panel. Its header keeps the project and the level (a menu, with a short name such as « RDC »);
+  panel. On narrow phones the project and sub-project names stack. Tap a Plan label to see
+  its area. Unused spaces keep the label **Espace perdu** without an area in the details and PNG too.
+  The first steps card steps aside during plan editing and passage checks.
+  The header keeps the project and the level (a menu, with a short name such as « RDC »);
   the link and the project actions are in **⋯**, the quality in **Affichage et réglages**. The
   mini-map is a small tile shown in Visite only: tap it to open the plan. The
   tool column offers **Plein écran**: the scene alone, with a button to come back; the
