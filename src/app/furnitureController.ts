@@ -614,7 +614,7 @@ export function mountFurniture() {
   const buildStarted = performance.now();
   const finishes = furnitureFinishes(items);
   if (finishes.length) void app.prepareFinishes?.(finishes).then(() => viewer.requestRender());
-  furnitureLayer = new FurnitureLayer(viewer.scene, furnitureLevel());
+  furnitureLayer = new FurnitureLayer(viewer.scene, furnitureLevel(), current.site);
   furnitureLayer.onLamps = (lamps) => viewer.setWallLamps(lamps);
   furnitureLayer.setItems(items);
   furnitureBuildMs = performance.now() - buildStarted;

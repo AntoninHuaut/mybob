@@ -6,6 +6,9 @@ import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import type { Scene } from '@babylonjs/core/scene';
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
+import { pointInPolygon, siteSurfaceHeightAt, SURFACE_LIFT } from '../model/geometry';
+import type { ProjectSite } from '../model/types';
+import type { PlacementLevel } from './checks';
 import { footprintParts, type FurnitureItem } from './model';
 
 /** Pieces mounted above this height above the floor cast no floor contact shadow. */
@@ -19,6 +22,22 @@ export const CONTACT_ALPHA_WITHOUT_AO = 0.44;
  */
 export function hasContactShadow(item: Pick<FurnitureItem, 'elevation' | 'kind'>): boolean {
   return item.kind !== 'shower' && (item.elevation ?? 0) <= CONTACT_SHADOW_ELEVATION_LIMIT;
+}
+
+/**
+ * Height of a piece's contact shadow in its own frame: just over the floor or, in the garden,
+ * over the highest surface drawn there, so a piece straddling an edge is covered too.
+ */
+export function contactHeight(
+  item: Pick<FurnitureItem, 'elevation' | 'position'>,
+  level: PlacementLevel,
+  site: ProjectSite | undefined,
+): number {
+  const outside =
+    site && level.houseOutline && !pointInPolygon(item.position, level.houseOutline)
+      ? site.elevation + Math.max(siteSurfaceHeightAt(site, item.position), SURFACE_LIFT.terrace)
+      : 0;
+  return outside + 0.002 - (item.elevation ?? 0);
 }
 
 /** One local, blurred rounded-rect alpha tile shared by every floor-standing footprint. */
@@ -93,7 +112,6 @@ export function contactShadow(
   data.applyToMesh(mesh);
   mesh.parent = root;
   mesh.material = material;
-  mesh.position.y = 0.002 - (item.elevation ?? 0);
   mesh.isPickable = false;
   mesh.checkCollisions = false;
   mesh.metadata = { kind: 'furniture-contact', id: item.id };

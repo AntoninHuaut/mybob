@@ -41,6 +41,7 @@ import {
   roofFacePlanOutline,
   ROOF_VENTS,
   roofWindowPoint,
+  SURFACE_LIFT,
   wallFloorSpan,
   wallLength,
   wallSections,
@@ -176,7 +177,7 @@ const FENCE_PANEL_DEPTH = 0.006;
  * Height tie-breaker between the segment boxes of one solid boundary: boxes are
  * lengthened by half the thickness so corners close, but their top faces then overlap
  * coplanar at each corner and z-fight. Each later segment sits 2 mm lower, so the
- * overlap shows the higher box instead of flickering (same idiom as `surfaceLift`).
+ * overlap shows the higher box instead of flickering (same idiom as `SURFACE_LIFT`).
  */
 const CORNER_TIE = 0.002;
 
@@ -770,9 +771,6 @@ export function buildExterior(project: HouseProject, level: Level, scene: Scene)
   };
   const lawn = add(lawnMesh(site.boundary, level.outline, site.elevation, scene), grass, 'ground');
   lawn.checkCollisions = true;
-  // Each kind floats a few millimetres over the one it is laid on, so an overlap
-  // shows the higher kind instead of flickering: lawn < gravel and path < terrace.
-  const surfaceLift = { lawn: 0.004, gravel: 0.008, path: 0.008, terrace: 0.012 } as const;
   const surfaceMaterial = ({ kind, finish }: SiteSurface) => {
     if (kind === 'lawn') return grass;
     if (kind === 'gravel') return gravel();
@@ -781,14 +779,14 @@ export function buildExterior(project: HouseProject, level: Level, scene: Scene)
   };
   for (const surface of site.surfaces ?? []) {
     const slab = surface.kind === 'terrace' ? (surface.height ?? 0) : 0;
-    const top = site.elevation + Math.max(slab, surfaceLift[surface.kind]);
+    const top = site.elevation + Math.max(slab, SURFACE_LIFT[surface.kind]);
     const mesh = add(
       polygonMesh(`site-surface:${surface.id}`, surface.polygon, top, scene, [], 1, [1, 1]),
       surfaceMaterial(surface),
       'ground',
     );
     mesh.checkCollisions = true;
-    if (slab > surfaceLift.terrace)
+    if (slab > SURFACE_LIFT.terrace)
       add(
         prismSides(`site-surface-edge:${surface.id}`, surface.polygon, site.elevation, top, scene),
         surfaceMaterial(surface),

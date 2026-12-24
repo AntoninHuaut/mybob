@@ -290,6 +290,12 @@ export function floorElevationAt(level: Level, point: Point2): number {
 /** Default width across a garden boundary line, per kind, in metres. */
 export const BOUNDARY_THICKNESS = { wall: 0.2, fence: 0.04, hedge: 0.6, gate: 0.04 } as const;
 
+/**
+ * Each garden surface is drawn a few millimetres over the one it is laid on, so an overlap
+ * shows the higher kind instead of flickering: lawn < gravel and path < terrace.
+ */
+export const SURFACE_LIFT = { lawn: 0.004, gravel: 0.008, path: 0.008, terrace: 0.012 } as const;
+
 /** Height of the declared terrain above the flat parcel: the highest terrace slab under the point. */
 export function siteSurfaceHeightAt(site: ProjectSite | undefined, point: Point2): number {
   let height = 0;
