@@ -38,6 +38,17 @@ test('a flue takes its own stack colour and gives it back', () => {
   assert.equal(color(), undefined);
 });
 
+test('a refused flue placement keeps the selected flue and its settings', () => {
+  house.$('#flue-tool').click();
+  click(house.app.current.flues![0].position);
+  const field = house.$('#flue-inspector [name="diameter"]');
+  const before = house.app.current;
+  click([-100, -100]);
+  assert.equal(house.app.current, before);
+  assert.equal(house.$('#flue-inspector').hidden, false);
+  assert.equal(house.$('#flue-inspector [name="diameter"]'), field);
+});
+
 test('a click on a slope places the chosen vent, and Delete removes it', () => {
   house.$('#roof-tool').click();
   const vents = () => house.app.current.site!.roofs!.flatMap((roof) => roof.vents ?? []);
