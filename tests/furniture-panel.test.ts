@@ -1906,3 +1906,62 @@ test('a post the level has nothing for keeps the links it had', () => {
     cleanup();
   }
 });
+
+test('closing settings over an open catalogue keeps focus in the catalogue', () => {
+  const { window, container, panel, editor, cleanup } = setup(false);
+  try {
+    press(window, container, '[data-furniture-action="add"]');
+    const catalogue = container.parentElement!.querySelector<DOMElement>('.furniture-catalogue')!;
+    panel.openEdit('sofa');
+    assert.ok(!editor.hasAttribute('hidden'));
+    press(window, editor, '[data-inspect-action="back"]');
+    assert.ok(editor.hasAttribute('hidden'));
+    assert.ok(catalogue.contains(window.document.activeElement));
+  } finally {
+    cleanup();
+  }
+});
+
+test('closing the catalogue falls back to Ajouter when its outside opener is hidden', () => {
+  const { window, container, panel, cleanup } = setup(false);
+  try {
+    const opener = window.document.createElement('button');
+    window.document.body.append(opener);
+    opener.focus();
+    panel.openAdd();
+    const catalogue = container.parentElement!.querySelector<DOMElement>('.furniture-catalogue')!;
+    opener.hidden = true;
+    press(window, catalogue, '[data-catalogue-close]');
+    assert.equal(
+      window.document.activeElement,
+      container.querySelector('[data-furniture-action="add"]'),
+    );
+  } finally {
+    cleanup();
+  }
+});
+
+test('Escape while previewing a colour ends the preview and restores the saved colour', () => {
+  const { window, editor, previews, getItems, cleanup } = setup(true);
+  try {
+    const color = editor.querySelector<DOMInput>('input[name="color"]')!;
+    const saved = color.value;
+    color.value = '#123456';
+    color.dispatchEvent(new window.Event('input', { bubbles: true }));
+    assert.equal(previews.at(-1)?.[0].color, '#123456');
+    color.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    assert.equal(previews.at(-1), undefined);
+    assert.equal(color.value, saved);
+    assert.equal(getItems()[0].color.toLowerCase(), saved);
+  } finally {
+    cleanup();
+  }
+});
+
+test('plan pictures use theme tokens so they adapt to the night interface', async () => {
+  const { PLAN_PICTURES } = await import('../src/furniture/planPictures');
+  for (const [id, svg] of Object.entries(PLAN_PICTURES)) {
+    assert.ok(svg.includes('var(--'), `${id} should use CSS theme tokens`);
+    assert.ok(!svg.includes('#fff'), `${id} should not hard-code white fill`);
+  }
+});
