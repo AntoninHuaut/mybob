@@ -399,7 +399,7 @@ button svg {
     transform: translate3d(calc(var(--sidebar-panel-width) + 12px), 0, 0);
   }
   /* Open or not, so that the bar keeps its labels and its place when settings open. */
-  .plan-edit-stack {
+  .workspace .plan-edit-stack {
     max-width: calc(100% - var(--sidebar-panel-width) - 108px);
   }
 }
