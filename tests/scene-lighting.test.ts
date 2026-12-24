@@ -101,7 +101,6 @@ test('going from the visit to the plan and back restores the editor bounce, not 
 test('solar previews drive the sun, keep the plan neutral and restore the initial preset', () => {
   const { sky, sun, lighting, done } = fixture();
   const initialDirection = sun.direction.clone(),
-    initialPosition = sun.position.clone(),
     initialColor = sun.diffuse.asArray();
   const solar: SolarPosition = {
     altitudeDeg: 30,
@@ -141,7 +140,9 @@ test('solar previews drive the sun, keep the plan neutral and restore the initia
   assert.equal(sun.intensity, 1.35);
   assert.equal(sky.intensity, 0.58);
   assert.ok(Vector3.Distance(sun.direction, initialDirection) < 1e-8);
-  assert.ok(Vector3.Distance(sun.position, initialPosition) < 1e-8);
+  assert.ok(Vector3.Distance(sun.position, new Vector3(-7, level.elevation + 16, 14)) < 1e-8);
+  lighting.apply('overview', { ...level, elevation: level.elevation + 3 });
+  assert.equal(sun.position.y, level.elevation + 19, 'the sun rises with the displayed level');
   assert.deepEqual(sun.diffuse.asArray(), initialColor);
   done();
 });
