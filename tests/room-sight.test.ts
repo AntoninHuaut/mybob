@@ -120,12 +120,13 @@ test('a piece moved into sight is drawn again', async () => {
   });
 });
 
-test('a doorway and a place over the ceiling hide nothing', async () => {
+test('a doorway, a shut door the eye nearly touches and a place over the ceiling hide nothing', async () => {
   await visit(async ({ camera, state, piece, drawn }) => {
     state.shut = true;
     piece('beyond', 5, 2);
     for (const [x, y] of [
       [3, 1.6],
+      [2.7, 1.6],
       [1, 2.6],
     ]) {
       camera.position.set(x, y, 2);

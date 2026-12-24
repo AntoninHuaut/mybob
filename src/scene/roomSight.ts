@@ -6,6 +6,7 @@ import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Scene } from '@babylonjs/core/scene';
 import { ceilingHeightAt } from '../model/ceiling';
+import { bounds } from '../model/geometry';
 import { OUTSIDE_ZONE, WALL_ZONE, zoneAt } from '../model/roomZones';
 import { sightZones, zonesUnder, type SightLink, type SightZones } from '../model/sightZones';
 import type { Level } from '../model/types';
@@ -41,6 +42,13 @@ function linkView({ corners, bottom, top }: SightLink, transform: Matrix): View 
   return behind ? WHOLE : view;
 }
 
+/** So close, the camera's near plane may cross a leaf that shuts on the visitor. */
+const BESIDE = 0.3;
+const isBeside = ({ corners }: SightLink, { x, z }: Vector3) => {
+  const { minX, maxX, minZ, maxZ } = bounds(corners);
+  return x > minX - BESIDE && x < maxX + BESIDE && z > minZ - BESIDE && z < maxZ + BESIDE;
+};
+
 const overlap = (a: View, b: View): View | undefined => {
   const both: View = [
     Math.max(a[0], b[0]),
@@ -75,11 +83,11 @@ export function seenViews(
   links: readonly SightLink[],
   eyeZone: number,
   transform: Matrix,
-  isShut: (id: string) => boolean,
+  isShut: (link: SightLink) => boolean,
 ): Map<number, View> {
   const seen = new Map<number, View>([[eyeZone, WHOLE]]);
   const views = links
-    .filter((link) => !(link.closable && isShut(link.id)))
+    .filter((link) => !(link.closable && isShut(link)))
     .flatMap((link) => {
       const view = linkView(link, transform);
       return view ? [{ zones: link.zones, view }] : [];
@@ -160,7 +168,12 @@ export class RoomSight {
     const top = level.elevation + ceilingHeightAt(level, [eye.x, eye.z]);
     if (eyeZone === WALL_ZONE || eye.y < floor || eye.y > top) return all;
     const transform = this.scene.getTransformMatrix();
-    const seen = seenViews(links, eyeZone, transform, host.isShut);
+    const seen = seenViews(
+      links,
+      eyeZone,
+      transform,
+      (link) => host.isShut(link.id) && !isBeside(link, eye),
+    );
     const whole = this.scene.frustumPlanes;
     const planes = new Map<number, Plane[]>();
     for (const [zone, view] of seen)
