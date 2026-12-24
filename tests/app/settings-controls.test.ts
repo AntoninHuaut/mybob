@@ -63,3 +63,14 @@ test('a click on a slope places the chosen vent, and Delete removes it', () => {
   house.press('Delete');
   assert.equal(vents().length, before);
 });
+
+test('Delete on another level cannot remove a light left behind', () => {
+  house.$('#select-tool').click();
+  const [ground, upper] = house.app.current.levels;
+  click(ground.lights[0].position);
+  assert.ok(!house.$('#light-inspector').hidden);
+  house.view.loadLevel(upper.id);
+  assert.ok(house.$('#light-inspector').hidden);
+  house.press('Delete');
+  assert.deepEqual(house.app.current.levels[0].lights, ground.lights);
+});

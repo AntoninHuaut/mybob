@@ -31,6 +31,7 @@ import {
   setStairShape,
   setStairTool,
   stairFootState,
+  syncSelectionScope,
 } from './planSelection';
 import { roofHintState, hasRoof, roofPlace, roofToolActive, setRoofTool } from './roofEditing';
 import { closeSiteEdit, siteEditOpen, siteHintState, siteTool } from './siteEditing';
@@ -372,6 +373,7 @@ function syncPlanReserve(editing: boolean) {
 let marked: string | undefined;
 
 export function syncPlanEditBar() {
+  syncSelectionScope();
   const project = editableProject();
   setHidden(el('#tool-plan-edit'), app.viewer.mode === 'walk');
   activeButton('#tool-plan-edit', !!project && open);

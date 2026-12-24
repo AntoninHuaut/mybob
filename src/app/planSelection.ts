@@ -652,12 +652,25 @@ export function planSelectionKey(event: KeyboardEvent): boolean {
 
 let scope = '';
 
-export function syncPlanSelection() {
-  if (!inspector) return;
+export function syncSelectionScope() {
   // A plan edit reloads the project, passing through states where editing is off: the
   // selection and an armed « Porte » / « Fenêtre » survive as long as their level does.
   const current = `${app.current?.id}/${app.viewer.level.id}`;
-  if (current !== scope || !planEditBarOpen() || planTools.isActive('wall')) {
+  if (current !== scope) {
+    scope = current;
+    flueTool.setActive(false);
+    lightTool.setActive(false);
+    selection = undefined;
+    pressed = hover = hoverPoint = undefined;
+    endDrag();
+    setPlacing(undefined);
+    setStairTool(false);
+  }
+}
+
+export function syncPlanSelection() {
+  if (!inspector) return;
+  if (!planEditBarOpen() || planTools.isActive('wall')) {
     selection = undefined;
     placing = undefined;
     placingStair = false;
@@ -665,7 +678,6 @@ export function syncPlanSelection() {
   const armed = !!placing || placingStair;
   if (!planEditBarOpen() || planTools.isActive('wall') || planTools.isActive('roof') || armed)
     levelPanel = false;
-  scope = current;
   const live = planSelectionLive();
   if (live && levelPanel && !selection)
     inspector.showLevel(app.viewer.level, editableProject()?.finishes);
