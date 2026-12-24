@@ -151,6 +151,8 @@ export class FurnitureLayer {
   onLamps?: (lamps: readonly RoomLight[]) => void;
   private items: FurnitureItem[] = [];
   private chosen: readonly string[] = [];
+  /** Each press adds a piece to those chosen together, as with Maj. */
+  choosing = false;
   private visuals = new Map<string, Visual>();
   private planMaterials = new Map<PBRMaterial, StandardMaterial>();
   private contactMaterial?: StandardMaterial;
@@ -662,7 +664,7 @@ export class FurnitureLayer {
       return;
     if (event.type === PointerEventTypes.POINTERDOUBLETAP) {
       const mesh = event.pickInfo?.pickedMesh;
-      if (mesh?.metadata?.kind === 'furniture') this.onEdit?.(mesh.metadata.id);
+      if (mesh?.metadata?.kind === 'furniture' && !this.choosing) this.onEdit?.(mesh.metadata.id);
       return;
     }
     if (event.type === PointerEventTypes.POINTERUP) {
@@ -676,12 +678,13 @@ export class FurnitureLayer {
       const id =
         picked?.metadata?.kind === 'furniture' ? (picked.metadata.id as string) : undefined;
       const item = this.items.find((candidate) => candidate.id === id);
+      if (this.choosing && !item) return;
       if (!item) {
         this.select(undefined);
         this.onSelect?.(undefined);
         return;
       }
-      if (event.event.shiftKey) {
+      if (event.event.shiftKey || this.choosing) {
         this.onSelect?.(item.id, true);
         return;
       }

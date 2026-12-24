@@ -8,7 +8,7 @@ const [WIDTH, HEIGHT] = [176, 128];
 const KEPT = 200;
 
 /** What a picture depends on: a piece moved, renamed or turned keeps its own. */
-const look = ({ kind, width, depth, height, color, surface, ...item }: FurnitureItem) =>
+export const look = ({ kind, width, depth, height, color, surface, ...item }: FurnitureItem) =>
   JSON.stringify([
     kind,
     width,

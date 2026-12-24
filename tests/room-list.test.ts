@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createFurniture } from '../src/furniture/model';
-import { groupAlike, piecesByRoom } from '../src/furniture/roomList';
+import { distinctNames, groupAlike, piecesByRoom } from '../src/furniture/roomList';
 
 const chair = (id: string, name: string, x = 1, width = 0.45) =>
   createFurniture({ id, name, kind: 'chair', position: [x, 1], width });
@@ -11,6 +11,7 @@ test('pieces are alike when only their place or trailing number differs', () => 
     chair('a', 'Chaise 1'),
     chair('b', 'Chaise 1 (copie)'),
     chair('c', 'Chaise 3', 1, 0.6),
+    { ...chair('e', 'Chaise 4'), color: '#aa0000' },
     chair('d', 'Fauteuil de Léa'),
   ]);
   assert.deepEqual(
@@ -18,9 +19,15 @@ test('pieces are alike when only their place or trailing number differs', () => 
     [
       ['Chaise', 2],
       ['Chaise', 1],
+      ['Chaise', 1],
       ['Fauteuil de Léa', 1],
     ],
   );
+});
+
+test('only shared names get a number, one that no other piece has', () => {
+  const chairs = [chair('a', 'Chaise 2'), chair('b', 'Chaise'), chair('c', 'Chaise')];
+  assert.deepEqual(distinctNames(chairs, 'Chaise'), ['Chaise 2', 'Chaise 1', 'Chaise 3']);
 });
 
 test('rooms keep the order of the level, empty ones are left out, pieces in none come last', () => {

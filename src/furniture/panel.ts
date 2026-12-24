@@ -12,7 +12,7 @@ import {
   type FurnitureSection,
 } from './model';
 import { PictureShelf } from './pictures';
-import { groupAlike, piecesByRoom, type AlikePieces } from './roomList';
+import { distinctNames, groupAlike, piecesByRoom, type AlikePieces } from './roomList';
 import { captureFocus, quote, restoreFocus } from '../ui/focusKeeper';
 import { escapeHtml as esc, number } from '../ui/format';
 import { icon } from '../ui/icons';
@@ -24,10 +24,14 @@ export interface FurniturePanelAdapter extends FurnitureInspectorAdapter, Catalo
   onDuplicate(id: string): void;
   onLink(id: string, otherId: string): void;
   onUnlink(id: string): void;
-  /** `more` adds the piece to those chosen together, or takes it out. */
-  onSelect(id: string | undefined, more?: boolean): void;
+  onSelect(id: string | undefined): void;
   /** The pieces chosen together; empty for a single selection. */
   getChosenIds(): string[];
+  /** Adds pieces to those chosen together, or takes them out when all are in. */
+  onChoose(ids: string[]): void;
+  /** Whether each press chooses one more piece: Maj has no equivalent on a touch screen. */
+  isChoosing(): boolean;
+  onChoosing(on: boolean): void;
   onEdit(id: string): void;
   getChecks(): { itemId: string; severity: 'warning' | 'error'; message: string }[];
 }
@@ -108,8 +112,9 @@ export class FurniturePanel {
   private shelf: PictureShelf;
   private view: 'rooms' | 'sections' = 'rooms';
   private openGroups = new Set<string>();
-  /** Each click adds to the pieces chosen together: Maj has no equivalent on a touch screen. */
-  private choosing = false;
+  /** The chosen members each group last opened for: closing it by hand holds until they change. */
+  private openedFor = new Map<string, string>();
+  private lastSections = { level: '', count: 0 };
   private inspector: FurnitureInspector;
   private catalogue: FurnitureCatalogue;
   private sectionOpen = new Map<string, boolean>();
@@ -191,15 +196,22 @@ export class FurniturePanel {
     const groupRow = ({ key, label, items: alike }: AlikePieces, scope: string) => {
       if (alike.length === 1) return itemRow(alike[0]);
       const id = `${scope}/${key}`;
-      const holds = alike.some((item) => chosen.has(item.id));
-      const open = holds || this.openGroups.has(id);
-      const same = new Set(alike.map((item) => item.name)).size < alike.length;
-      return `<div class="furniture-item furniture-group-row${holds ? ' holds' : ''}"><button type="button" class="furniture-item-select" data-furniture-group="${esc(id)}" data-group-ids="${esc(JSON.stringify(alike.map((item) => item.id)))}" aria-expanded="${open}">${picture(alike[0])}<span class="furniture-item-copy">${esc(label)}</span><span class="furniture-item-state">${alert(alike)}<span class="furniture-group-count">×${alike.length}</span></span></button></div><div class="furniture-group-items"${open ? '' : ' hidden'}>${alike.map((item, index) => itemRow(item, same ? `${label} ${index + 1}` : item.name)).join('')}</div>`;
+      const held = alike.filter((item) => chosen.has(item.id)).map((item) => item.id);
+      const holds = held.length > 0;
+      if (holds && this.openedFor.get(id) !== held.join()) this.openGroups.add(id);
+      this.openedFor.set(id, held.join());
+      const open = this.openGroups.has(id);
+      const names = distinctNames(alike, label);
+      return `<div class="furniture-item furniture-group-row${holds ? ' holds' : ''}"><button type="button" class="furniture-item-select" data-furniture-group="${esc(id)}" data-group-ids="${esc(JSON.stringify(alike.map((item) => item.id)))}" aria-expanded="${open}">${picture(alike[0])}<span class="furniture-item-copy">${esc(label)}</span><span class="furniture-item-state">${alert(alike)}<span class="furniture-group-count">×${alike.length}</span></span></button></div><div class="furniture-group-items"${open ? '' : ' hidden'}>${alike.map((item, index) => itemRow(item, names[index])).join('')}</div>`;
     };
     const rows = (some: FurnitureItem[], scope: string) =>
       groupAlike(some)
         .map((group) => groupRow(group, scope))
         .join('');
+    const levelId = this.adapter.getLevel().id;
+    if (this.lastSections.level === levelId && sections.length > this.lastSections.count)
+      this.view = 'sections';
+    this.lastSections = { level: levelId, count: sections.length };
     const validSectionIds = new Set(sections.map((section) => section.id));
     const ungrouped = items.filter(
       (item) => !item.sectionId || !validSectionIds.has(item.sectionId),
@@ -241,7 +253,7 @@ export class FurniturePanel {
       ${sections.length ? `<div class="furniture-views" role="group" aria-label="Ranger la liste par">${view('rooms', 'Pièces')}${view('sections', 'Sections')}</div>` : ''}
       ${listHtml}
       ${createSectionForm}
-      <div class="furniture-list-tools">${items.length > 1 ? `<button type="button" class="btn" data-variant="ghost" data-size="sm" data-furniture-action="choose" aria-pressed="${this.choosing}" title="Aussi avec Maj + clic, ici ou dans la maison">${this.choosing ? 'Terminer la sélection' : 'Choisir plusieurs'}</button>` : ''}<button type="button" class="btn" data-variant="ghost" data-size="sm" data-furniture-action="add-section"${sections.length >= MAX_FURNITURE_SECTIONS ? ' disabled title="Limite de 30 sections atteinte"' : ' title="Vos propres groupes, en plus des pièces"'}>+ Section</button></div>
+      <div class="furniture-list-tools">${items.length > 1 ? `<button type="button" class="btn" data-variant="ghost" data-size="sm" data-furniture-action="choose" aria-pressed="${this.adapter.isChoosing()}" title="Aussi avec Maj + clic, ici ou dans la maison">${this.adapter.isChoosing() ? 'Terminer la sélection' : 'Choisir plusieurs'}</button>` : ''}<button type="button" class="btn" data-variant="ghost" data-size="sm" data-furniture-action="add-section"${sections.length >= MAX_FURNITURE_SECTIONS ? ' disabled title="Limite de 30 sections atteinte"' : ' title="Vos propres groupes, en plus des pièces"'}>+ Section</button></div>
       ${
         summary.rows.length
           ? `<details class="furniture-checks${summary.errorCount ? ' has-errors' : ''}"${this.container.querySelector<HTMLDetailsElement>('.furniture-checks')?.open ? ' open' : ''}><summary>${esc(summary.label)}</summary><div class="furniture-checks-list">${summary.rows
@@ -264,10 +276,6 @@ export class FurniturePanel {
     this.catalogue.keepSection(sections);
   }
 
-  stopChoosing() {
-    this.choosing = false;
-  }
-
   /** Opens the settings of a piece over the list or the catalogue. */
   openEdit(id: string) {
     this.inspector.open(id);
@@ -282,7 +290,7 @@ export class FurniturePanel {
   private doubleClick = (event: Event) => {
     const id = (event.target as HTMLElement).closest<HTMLElement>('[data-furniture-select]')
       ?.dataset.furnitureSelect;
-    if (id && !this.choosing) this.adapter.onEdit(id);
+    if (id && !this.adapter.isChoosing()) this.adapter.onEdit(id);
   };
 
   private click = (event: MouseEvent) => {
@@ -310,13 +318,15 @@ export class FurniturePanel {
     }
     const select = target.closest<HTMLElement>('[data-furniture-select]');
     if (select) {
-      this.adapter.onSelect(select.dataset.furnitureSelect!, event.shiftKey || this.choosing);
+      const id = select.dataset.furnitureSelect!;
+      if (event.shiftKey || this.adapter.isChoosing()) this.adapter.onChoose([id]);
+      else this.adapter.onSelect(id);
       this.render();
       return;
     }
     const group = target.closest<HTMLElement>('[data-furniture-group]');
     if (group) {
-      this.pressGroup(group, event.shiftKey || this.choosing);
+      this.pressGroup(group, event.shiftKey || this.adapter.isChoosing());
       return;
     }
     const view = target.closest<HTMLElement>('[data-list-view]')?.dataset.listView;
@@ -349,22 +359,15 @@ export class FurniturePanel {
       this.adapter.onRedo();
       this.render();
     } else if (action === 'choose') {
-      this.choosing = !this.choosing;
-      if (!this.choosing) this.adapter.onSelect(undefined);
+      this.adapter.onChoosing(!this.adapter.isChoosing());
       this.render();
     }
   };
 
   private pressGroup(row: HTMLElement, more: boolean) {
-    const ids: string[] = JSON.parse(row.dataset.groupIds!);
-    const chosen = this.adapter.getChosenIds();
-    if (more) {
-      const missing = ids.filter((id) => !chosen.includes(id));
-      for (const id of missing.length ? missing : ids) this.adapter.onSelect(id, true);
-    } else {
-      const key = row.dataset.furnitureGroup!;
-      if (!this.openGroups.delete(key)) this.openGroups.add(key);
-    }
+    const key = row.dataset.furnitureGroup!;
+    if (more) this.adapter.onChoose(JSON.parse(row.dataset.groupIds!));
+    else if (!this.openGroups.delete(key)) this.openGroups.add(key);
     this.render();
   }
 
@@ -429,7 +432,6 @@ export class FurniturePanel {
         const created = createFurnitureSection(input.value, sections);
         if (!this.adapter.onCommitLayout(items, [...sections, created])) return;
         this.creatingSection = false;
-        this.view = 'sections';
         this.sectionOpen.set(created.id, true);
         this.render();
       } else {

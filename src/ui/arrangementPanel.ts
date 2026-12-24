@@ -155,6 +155,7 @@ export class ArrangementPanel {
       this.query<HTMLSelectElement>('[data-arrangement-section]').value = '';
       return change;
     }, 'Section créée. Ctrl Z annule.');
+    this.query('[data-arrangement-section]').focus();
   };
 
   dispose() {

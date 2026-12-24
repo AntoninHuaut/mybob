@@ -79,6 +79,7 @@ function setup(initialEditing = true, initial: FurnitureItem['kind'] | Furniture
   let sections: FurnitureSection[] = [];
   let selected: string | undefined = 'sofa';
   let chosen: string[] = [];
+  let choosing = false;
   const placing: Placeable[] = [];
   const linking: (number | undefined)[] = [];
   let waiting: string | undefined;
@@ -150,9 +151,18 @@ function setup(initialEditing = true, initial: FurnitureItem['kind'] | Furniture
     },
     onDelete: () => {},
     onDuplicate: () => {},
-    onSelect: (id, more) => {
-      if (more) chosen = chosen.includes(id!) ? chosen.filter((o) => o !== id) : [...chosen, id!];
-      else [selected, chosen] = [id, []];
+    onChoose: (ids) => {
+      chosen = ids.every((id) => chosen.includes(id))
+        ? chosen.filter((id) => !ids.includes(id))
+        : [...new Set([...chosen, ...ids])];
+    },
+    isChoosing: () => choosing,
+    onChoosing: (on) => {
+      choosing = on;
+      if (!on) chosen = [];
+    },
+    onSelect: (id) => {
+      [selected, chosen] = [id, []];
     },
     onUndo: () => steps.push('undo'),
     onRedo: () => steps.push('redo'),
