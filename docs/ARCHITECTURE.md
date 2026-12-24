@@ -740,11 +740,12 @@ last call, and read back at start-up.
   different tiers relinks the shadow receivers once (the plan, which shows no sun shadow,
   leaves it as it is).
   A view that keeps up with the screen's refresh rate sharpens instead, one step per series
-  (owner 2026-11-13): a median frame time within 5 % of 60, 75, 90, 100, 120, 144, 165 or
+  (owner 2026-11-13): a frame time within 5 % of 60, 75, 90, 100, 120, 144, 165 or
   240 Hz is the browser waiting for the screen (`refreshIntervalOf`). Once the screen's own rate
   is measured (`RefreshRateEstimator`), only that rate counts, or faster (snapped to a
   standard rate, `screenRateHz`: a phone's uneven clock read 64 Hz on a 60 Hz screen, and the pace
-  of a series is the lower of its median and its mean for the same reason): 60 fps on a 120 Hz screen is half
+  of a series is the lower of its median and its mean for the same reason; the mean without the
+  worst image takes over when it is longer, since 48 fps on a 60 Hz screen has a 16.7 ms median): 60 fps on a 120 Hz screen is half
   the rate, not keeping up, and does not sharpen. The cap follows the
   screen's device pixels (`upscaleCap`): 150 % on 4K (also a 4K screen scaled to 150 %),
   125 % on 2K, none below; steps are 10 % apart, the cap last. A phone (short side under
@@ -826,8 +827,9 @@ last call, and read back at start-up.
   overview and the exterior relink all their programs after a visit.
   Even disabled, the plugin leaves its `MATERIALPLUGIN_n` marker in the defines (Babylon
   9.37.2+), so `ViewEffects` gives every material the plugin, disabled, from the start: an idle
-  `TAAMaterialManager`, created again whenever the material count changes outside the walk
-  (Babylon only attaches it to the materials present) and after each visit. Without it, the
+  `TAAMaterialManager`, created again after each visit. Babylon only attaches it to the materials
+  present, so before each image the later ones (another level, furniture) join the manager in use,
+  the walk's included: without it they had no temporal antialiasing in the visit. Without it, the
   RTX 3060 laptop linked 20 programs after leaving Visite (#383).
 - The sun shadow map is only redrawn when its casters change (`shadowRefresh.ts`): mode,
   cutaway, roof, sun, animated door and furniture changes. A new moving shadow caster calls `invalidate()`.

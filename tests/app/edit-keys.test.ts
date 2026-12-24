@@ -140,6 +140,19 @@ test('keys go to the wall being drawn, not to the selected furniture', () => {
   assert.equal(JSON.stringify(pieces()), before);
 });
 
+test('corners being drawn do not follow to another level', async () => {
+  const { wallDraftState } = await import('../../src/app/wallDrawing');
+  house.app.viewer.setMode('plan');
+  if (house.$('#wall-tool').getAttribute('aria-pressed') !== 'true') house.$('#wall-tool').click();
+  const [ground, upper] = house.app.current.levels;
+  const [x, z] = ground.spawn.position;
+  click([x, z]);
+  assert.equal(wallDraftState().corners, 1);
+  await house.view.loadLevel(upper.id);
+  assert.equal(wallDraftState().corners, 0);
+  await house.view.loadLevel(ground.id);
+});
+
 test('R turns the stair to come, and the click places it that way', async () => {
   const empty = emptyHouse('Escalier');
   const square: Point2[] = [

@@ -75,7 +75,7 @@ import { droppedNote, roofKey } from './roofEditing';
 import { siteEditKey, siteEditOpen } from './siteEditing';
 import { app } from './state';
 import { placeTypedDimension, wireTypedDimension, type DimensionPart } from './typedDimension';
-import { ARROWS, screenDirection, wallGridOn } from './wallDrawing';
+import { ARROWS, dropWallDraft, screenDirection, wallGridOn } from './wallDrawing';
 
 /** Pointer distance, in CSS pixels, within which a click still lands on a wall. */
 const PICK_PIXELS = 6;
@@ -660,6 +660,7 @@ export function syncSelectionScope() {
     scope = current;
     flueTool.setActive(false);
     lightTool.setActive(false);
+    dropWallDraft();
     selection = undefined;
     pressed = hover = hoverPoint = undefined;
     endDrag();

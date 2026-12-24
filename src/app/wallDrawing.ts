@@ -130,6 +130,13 @@ export function stopWallTool() {
   render();
 }
 
+/** The corners drawn so far belong to the level they were drawn on. */
+export function dropWallDraft() {
+  points = [];
+  cursor = undefined;
+  typed = '';
+}
+
 export function toggleWallGrid() {
   grid = !grid;
   syncPlanEditBar();

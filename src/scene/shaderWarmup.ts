@@ -146,6 +146,8 @@ export function viewKey(mode: ViewMode, exterior: boolean): string {
 /** Which views of the current scene have their shaders linked. */
 export class ViewWarmth {
   private readonly warm = new Set<string>();
+  /** Changes with what the views draw: a preparation begun before no longer counts. */
+  generation = 0;
 
   isCold(key: string): boolean {
     return !this.warm.has(key);
@@ -160,8 +162,9 @@ export class ViewWarmth {
     this.warm.add(key);
   }
 
-  /** A new scene releases the cached effects: every view is cold again. */
+  /** A new scene or level brings its own effects: every view is cold again. */
   reset(): void {
+    this.generation++;
     this.warm.clear();
   }
 }

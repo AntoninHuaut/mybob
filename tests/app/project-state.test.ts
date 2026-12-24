@@ -6,6 +6,8 @@ import {
   LayoutSession,
   furnishingStorageKey,
 } from '../../src/furniture/layouts';
+import { FurnitureLayer } from '../../src/furniture/layer';
+import type { HouseProject, Level } from '../../src/model/types';
 import { bootApp } from './harness';
 
 let house: Awaited<ReturnType<typeof bootApp>>;
@@ -164,4 +166,28 @@ test('a level given back leaves out the piece an undone move took off it', async
   stepPlan('undo');
   assert.ok(pieces('twice', UPPER).length);
   assert.ok(!pieces('twice', UPPER).includes('demo-chaise-1'));
+});
+
+test('furniture mounted by a stair of the visit cannot be selected', async (t) => {
+  await open('stair-furniture');
+  house.view.loadProject('stair-furniture', GROUND);
+  const { viewer } = house.app;
+  viewer.setMode('walk');
+  const views: string[] = [];
+  const setView = FurnitureLayer.prototype.setView;
+  t.mock.method(
+    FurnitureLayer.prototype,
+    'setView',
+    function (this: FurnitureLayer, state: Parameters<typeof setView>[0]) {
+      views.push(state.mode);
+      return setView.call(this, state);
+    },
+  );
+  const { replaceLevel } = viewer as unknown as {
+    replaceLevel(project: HouseProject, next: Level, byStair: boolean): boolean;
+  };
+  const upper = house.app.current.levels.find((level) => level.id === UPPER)!;
+  replaceLevel.call(viewer, house.app.current, upper, true);
+  assert.equal(views.at(-1), 'walk', 'told it stands in the visit, where nothing is selected');
+  viewer.setMode('overview');
 });
