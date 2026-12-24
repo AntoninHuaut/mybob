@@ -449,3 +449,27 @@ test('a chosen « Moyenne » or « Basse » stays at 67 % on a tablet', () => {
     assert.equal(tablet.for('walk').scale, SCALE_FLOOR);
   }
 });
+
+/** A 60 Hz screen where one image in `every` misses a refresh. */
+function feedMissing(resolution: AdaptiveResolution, count: number, every: number) {
+  for (let frame = 0; frame < count; frame++)
+    resolution.update(frame % every === 0 ? 33.33 : 16.67, 60);
+}
+
+test('45 to 48 fps on a 60 Hz screen is not keeping up: no sharpening, and an up-scale steps back', () => {
+  for (const every of [3, 4]) {
+    const full = new AdaptiveResolution(0, { cap: 2, floor: 1 });
+    feedMissing(full, SERIES * 6, every);
+    assert.equal(full.scale, 1, `one image in ${every} missed`);
+    const sharp = new AdaptiveResolution(0, { cap: 2, floor: 1, start: { scale: 1.25, tier: 0 } });
+    feedMissing(sharp, SERIES * 3, every);
+    assert.equal(sharp.scale, 1, `one image in ${every} missed at 125 %`);
+  }
+});
+
+test('one long hitch in a series does not take an up-scale back', () => {
+  const resolution = new AdaptiveResolution(0, { cap: 2, start: { scale: 1.25, tier: 0 } });
+  for (let frame = 0; frame < SERIES; frame++)
+    resolution.update(frame === WARMUP_FRAMES + 2 ? 300 : 16.67, 60);
+  assert.ok(resolution.scale >= 1.25);
+});
