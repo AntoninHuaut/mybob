@@ -39,6 +39,10 @@ export interface FurnitureInspectorAdapter {
   getSelectedId(): string | undefined;
   getLevel(): Level;
   getPlateTargets(): PlateTarget[];
+  /** The post of the selected plate being linked by clicking in the house. */
+  getLinkingPost?(): number | undefined;
+  /** Starts linking a post, or stops. */
+  onLinkPost?(id: string, post: number | undefined): void;
   /** One history step; false when the building or storage refused it. */
   onApplyDraft(
     items: FurnitureItem[],
@@ -134,6 +138,7 @@ export class FurnitureInspector {
     if (!this.isOpen) return;
     const id = this.id!;
     this.id = undefined;
+    if (this.adapter.getLinkingPost?.() !== undefined) this.adapter.onLinkPost?.(id, undefined);
     this.endPreview();
     this.root.hidden = true;
     this.root.replaceChildren();
@@ -146,6 +151,11 @@ export class FurnitureInspector {
       '[data-furniture-action="add"]',
     );
     this.opener = undefined;
+  }
+
+  /** Shows again what the form says of the house around the piece. */
+  redraw() {
+    if (this.isOpen && !this.applying) this.refresh();
   }
 
   /** Follows the selection and the saved layout after a change made elsewhere. */
@@ -226,7 +236,10 @@ export class FurnitureInspector {
 
   private build(): HTMLElement {
     const item = this.item!;
-    const category = categoryPages(item, this.adapter.getPlateTargets());
+    const category = categoryPages(item, {
+      targets: this.adapter.getPlateTargets(),
+      linking: this.adapter.getLinkingPost?.(),
+    });
     const group = this.groupControls(item);
     const pages = [
       ...category.pages.map((page, index) => ({ ...page, id: `category-${index}` })),
@@ -242,6 +255,7 @@ export class FurnitureInspector {
       <form class="furniture-edit-form" data-furniture-edit="${esc(item.id)}" data-geometry-locked="${item.locked}" novalidate>
         <div data-page="main">
           <div class="furniture-locked-banner" data-locked-banner${item.locked ? '' : ' hidden'}><span>Meuble verrouillé : dimensions et position sont protégées.</span><button type="button" class="btn" data-variant="outline" data-size="sm" data-inspect-action="unlock">Déverrouiller</button></div>
+          ${category.lead}
           <section class="furniture-card-block" aria-label="Taille"><h3>Taille</h3>${category.size}${dimensionsFields(item)}</section>
           ${category.fields}
           <section class="furniture-card-block" aria-label="Aspect"><h3>Aspect</h3><label class="furniture-field furniture-tone-field">Teinte<input name="color" type="color" value="${esc(item.color.toLowerCase())}"></label>${surfaceField('surface', 'Matière', item.surface)}</section>
@@ -302,6 +316,11 @@ export class FurnitureInspector {
   }
 
   private focusDimensions() {
+    const plate = this.root.querySelector<HTMLElement>('fieldset:enabled [data-plate-post]');
+    if (plate) {
+      plate.focus({ preventScroll: true });
+      return;
+    }
     const input = this.root.querySelector<HTMLInputElement>(
       '[data-tv-fields] input:not(:disabled), input[name="width"]:not(:disabled)',
     );
@@ -507,7 +526,9 @@ export class FurnitureInspector {
     if (event.key === 'Escape') {
       event.preventDefault();
       event.stopPropagation();
-      if (typing) this.refresh();
+      if (this.adapter.getLinkingPost?.() !== undefined)
+        this.adapter.onLinkPost?.(this.id!, undefined);
+      else if (typing) this.refresh();
       else this.back();
       return;
     }
@@ -524,6 +545,16 @@ export class FurnitureInspector {
     const target = event.target as HTMLElement;
     const form = this.form;
     if (!form) return;
+    const link = target.closest<HTMLButtonElement>('[data-plate-link]');
+    const linking = this.adapter.getLinkingPost?.();
+    if (link) {
+      const post = Number(link.dataset.plateLink);
+      this.adapter.onLinkPost?.(this.id!, post === linking ? undefined : post);
+      return;
+    }
+    // A box ticked in the list links too; its `change` comes after this click.
+    if (linking !== undefined && !target.closest('label, input, select, summary'))
+      this.adapter.onLinkPost?.(this.id!, undefined);
     if (form.contains(target) && categoryClick(target, form, this.item!.kind)) {
       this.commit();
       // A removed row takes the focused button with it.

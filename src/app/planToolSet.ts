@@ -8,6 +8,7 @@ import {
   syncPassageTool,
 } from './passageTool';
 import { planEditBarOpen } from './planEditBar';
+import { linkingPlate, linkingPointer, renderLinking, syncLinking } from './plateLinking';
 import { renderPlanSelection, selectionPointer, syncPlanSelection } from './planSelection';
 import { planTools } from './planTools';
 import { renderTracing, syncTracing, tracingPointer, tracingToolActive } from './planTracing';
@@ -24,6 +25,14 @@ export function registerPlanTools() {
       sync: syncPlacing,
       render: renderPlacing,
       isActive: placingFurniture,
+      drawing: true,
+    },
+    {
+      name: 'linking',
+      pointer: linkingPointer,
+      sync: syncLinking,
+      render: renderLinking,
+      isActive: linkingPlate,
       drawing: true,
     },
     {

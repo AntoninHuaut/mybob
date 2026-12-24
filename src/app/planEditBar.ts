@@ -1,10 +1,11 @@
 import { userMessage } from '../errorMessage';
+import { CEILING_LIGHT } from '../furniture/catalogueEntries';
 import { OPENING_CATALOGUE, type OpeningFamily, type OpeningType } from '../model/openingCatalogue';
 import { setHidden } from '../ui/domWrites';
 import { EDIT_CLEARANCE, editReserve, fitEditBar } from '../ui/editBarFit';
 import { alignToolOptions, showToolOptions, tallestToolOptions } from '../ui/planToolOptions';
 import { planHint, planHintHtml, siteHint, type PlanNotice, type PlanTool } from '../ui/planHint';
-import { activeButton, el } from './dom';
+import { activeButton, el, toast } from './dom';
 import { flueTool } from './flueEditing';
 import { lightTool } from './lightEditing';
 import { startEditSession, syncHistoryButtons } from './editSession';
@@ -23,7 +24,8 @@ import {
 } from './planSelection';
 import { roofHintState, hasRoof, roofPlace, roofToolActive, setRoofTool } from './roofEditing';
 import { closeSiteEdit, siteEditOpen, siteHintState, siteTool } from './siteEditing';
-import { dropAbandonedPiece, placingFurniture } from './furniturePlacing';
+import { dropAbandonedPiece, placingEntry, placingFurniture } from './furniturePlacing';
+import { dropAbandonedLinking, linkingPlate } from './plateLinking';
 import { planTools } from './planTools';
 import { setTracingTool, tracingStep, tracingToolActive } from './planTracing';
 import { app } from './state';
@@ -42,18 +44,14 @@ let hintHtml = '';
 /** Each tool reopens on the type last chosen in it. */
 const lastType: Record<OpeningFamily, OpeningType> = { door: 'door', window: 'window' };
 
-/** Only the visitor's own local projects are editable, and only in Plan. */
-export function editableProject() {
-  if (
-    !app.viewer ||
-    !app.current ||
-    app.viewer.mode !== 'plan' ||
-    app.readOnlyLink ||
-    !isImported(app.current.id)
-  )
-    return;
+/** Only the visitor's own local projects have a plan to change. */
+export function ownedProject() {
+  if (!app.viewer || !app.current || app.readOnlyLink || !isImported(app.current.id)) return;
   return findProject(app.current.id);
 }
+
+/** The project the Plan tools work on: they only do in Plan. */
+export const editableProject = () => (app.viewer?.mode === 'plan' ? ownedProject() : undefined);
 
 export const planEditBarOpen = () => open;
 
@@ -142,6 +140,10 @@ export function clearPlanNotice() {
 }
 
 export function planNotice(text: string, tone: PlanNotice['tone'] = 'success') {
+  if (!planHintLive()) {
+    toast(text);
+    return;
+  }
   notice = { text, tone };
   clearTimeout(noticeTimer);
   noticeTimer = setTimeout(
@@ -155,20 +157,24 @@ export function planNotice(text: string, tone: PlanNotice['tone'] = 'success') {
 }
 
 export function restorePlan(direction: 'undo' | 'redo') {
-  const project = editableProject();
-  if (!project || !planHistory(project)[direction].length) return;
+  const project = ownedProject();
+  if (!project || !planHistory(project)[direction].length) return false;
   try {
     restorePlanEdit(project, direction);
     planNotice(direction === 'undo' ? 'Modification annulée.' : 'Modification rétablie.');
   } catch (error) {
     planNotice(userMessage(error, 'Modification impossible.'), 'error');
   }
+  return true;
 }
+
+const planHintLive = () =>
+  !!editableProject() && (open || siteEditOpen()) && !app.viewer.measureMode;
 
 /** Written only when its text changes: the wall tool calls it on every pointer move. */
 export function renderPlanHint() {
   const hint = el('#plan-hint');
-  const live = !!editableProject() && (open || siteEditOpen()) && !app.viewer.measureMode;
+  const live = planHintLive();
   setHidden(hint, !live);
   const scene = el('#scene');
   const description = app.viewer.measureMode ? 'measure-instructions' : live ? 'plan-hint' : null;
@@ -296,14 +302,14 @@ export function syncPlanEditBar() {
   setHidden(el('#plan-edit-bar'), !project || !open);
   el('#viewport').classList.toggle('plan-editing', !!project && (open || siteEditOpen()));
   const tool = planTool();
-  activeButton('#select-tool', tool === 'select');
+  activeButton('#select-tool', tool === 'select' || tool === 'light');
   activeButton('#wall-tool', tool === 'wall');
   activeButton('#place-door', tool === 'door');
   activeButton('#place-window', tool === 'window');
   activeButton('#level-panel', levelPanelOpen());
   activeButton('#place-stair', tool === 'stair');
   activeButton('#flue-tool', tool === 'flue');
-  activeButton('#light-tool', tool === 'light');
+  activeButton('#light-tool', placingEntry() === CEILING_LIGHT);
   activeButton('#roof-tool', tool === 'roof');
   activeButton('#trace-tool', tool === 'trace');
   if (!project || (!open && !siteEditOpen())) {
@@ -319,9 +325,11 @@ export function syncPlanEditBar() {
   }
   activeButton('#wall-grid', wallGridOn());
   dropAbandonedPiece();
-  app.viewer.planPointer = project || placingFurniture() ? planTools.pointer() : undefined;
-  app.viewer.pointerIn3d = placingFurniture();
-  if (!project || (!open && !siteEditOpen())) setPlanCursor('');
+  dropAbandonedLinking();
+  const inHouse = placingFurniture() || linkingPlate();
+  app.viewer.planPointer = project || inHouse ? planTools.pointer() : undefined;
+  app.viewer.pointerIn3d = inHouse;
+  if (!inHouse && (!project || (!open && !siteEditOpen()))) setPlanCursor('');
   planTools.sync();
   fitEditBars();
   renderPlanHint();

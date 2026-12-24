@@ -1,42 +1,46 @@
 import { captureFocus, restoreFocus } from '../ui/focusKeeper';
 import { escapeHtml as esc } from '../ui/format';
 import { icon } from '../ui/icons';
-import { categoryPreset } from './categories/models';
 import {
-  createFurniture,
-  FURNITURE_CATEGORIES,
-  type FurnitureItem,
-  type FurnitureKind,
-  type FurnitureSection,
-} from './model';
+  CATALOGUE_FAMILIES,
+  catalogueEntry,
+  placeable,
+  type CatalogueEntry,
+  type Placeable,
+} from './catalogueEntries';
+import { createFurniture, type FurnitureItem, type FurnitureSection } from './model';
 import type { Picture } from './thumbnail';
 
 export interface CatalogueAdapter {
-  /** The kind that follows the pointer until a click sets it down. */
-  getPlacing(): FurnitureKind | undefined;
-  /** Puts a new piece on the pointer. */
-  onPlace(item: FurnitureItem): void;
+  /** The entry that follows the pointer until a click sets it down. */
+  getPlacing(): string | undefined;
+  /** Puts a new piece, or a ceiling light, on the pointer. */
+  onPlace(chosen: Placeable): void;
   onStopPlacing(): void;
   onInspect?(open: boolean): void;
-  /** A kind as it stands in the house; none without a 3D engine. */
-  drawPicture?(kind: FurnitureKind, width: number, height: number): Picture;
+  /** A piece as it stands in the house; none without a 3D engine. */
+  drawPicture?(item: FurnitureItem, width: number, height: number): Picture;
 }
 
 /** In canvas pixels: twice the size on screen, for sharp edges. */
 const PICTURE = { width: 176, height: 128 };
 
+/** The ceiling light is no piece of furniture: nothing to build a picture from. */
+const LIGHT_PICTURE =
+  '<svg viewBox="0 0 88 64" aria-hidden="true"><path d="M20 12h48" stroke="#b9bdb6" stroke-width="2"/><path d="M36 12h16v5H36z" fill="#d9dbd5"/><path d="M28 27a16 10 0 0 1 32 0z" fill="#fff" stroke="#b9bdb6"/><path d="M28 27a16 13 0 0 0 32 0z" fill="#ffe9a8" stroke="#e2c871"/></svg>';
+
 /** Accents and case do not count in a search. */
 const plain = (text: string) =>
   text.normalize('NFD').replace(/\p{M}/gu, '').replaceAll('œ', 'oe').toLowerCase();
 
-/** Every kind by its picture, beside the house: choose one, then click where it goes. */
+/** Every piece by its picture, beside the house: choose one, then click where it goes. */
 export class FurnitureCatalogue {
   readonly root = document.createElement('section');
   private shown = false;
   private section?: FurnitureSection;
   private opener?: string;
   private family = '';
-  private pictures = new Map<FurnitureKind, Picture>();
+  private pictures = new Map<string, Picture>();
 
   constructor(
     private list: HTMLElement,
@@ -47,12 +51,12 @@ export class FurnitureCatalogue {
     this.root.hidden = true;
     const chip = (family: string) =>
       `<button type="button" data-catalogue-family="${esc(family)}" aria-pressed="${!family}">${esc(family || 'Tout')}</button>`;
-    const card = (kind: FurnitureKind) =>
-      `<button type="button" class="furniture-card" data-catalogue-kind="${kind}" aria-pressed="false"><canvas width="${PICTURE.width}" height="${PICTURE.height}" aria-hidden="true"></canvas><span>${categoryPreset(kind).label}</span></button>`;
+    const card = ({ id, label, piece }: CatalogueEntry) =>
+      `<button type="button" class="furniture-card" data-catalogue-entry="${id}" aria-pressed="false">${piece ? `<canvas width="${PICTURE.width}" height="${PICTURE.height}" aria-hidden="true"></canvas>` : LIGHT_PICTURE}<span>${label}</span></button>`;
     this.root.innerHTML = `<header class="furniture-inspector-head"><button type="button" class="btn" data-variant="ghost" data-size="icon-sm" data-catalogue-close aria-label="Retour à la liste">${icon('chevron', 18)}</button><h2 id="furniture-catalogue-title"></h2></header>
       <input type="search" class="input" placeholder="Rechercher : canapé, prise…" aria-label="Rechercher dans le catalogue">
-      <div class="furniture-catalogue-families" role="group" aria-label="Familles">${['', ...FURNITURE_CATEGORIES.map(({ title }) => title)].map(chip).join('')}</div>
-      ${FURNITURE_CATEGORIES.map(({ title, kinds }) => `<div role="group" aria-label="${esc(title)}" data-catalogue-group="${esc(title)}"><h3>${esc(title)}</h3><div class="furniture-catalogue-cards">${kinds.map(card).join('')}</div></div>`).join('')}
+      <div class="furniture-catalogue-families" role="group" aria-label="Familles">${['', ...CATALOGUE_FAMILIES.map(({ title }) => title)].map(chip).join('')}</div>
+      ${CATALOGUE_FAMILIES.map(({ title, entries }) => `<div role="group" aria-label="${esc(title)}" data-catalogue-group="${esc(title)}"><h3>${esc(title)}</h3><div class="furniture-catalogue-cards">${entries.map(card).join('')}</div></div>`).join('')}
       <p role="status" data-catalogue-empty></p>`;
     list.after(this.root);
     this.root.addEventListener('click', this.click);
@@ -67,23 +71,30 @@ export class FurnitureCatalogue {
     return this.root.querySelector<HTMLInputElement>('input')!;
   }
   private get cards() {
-    return [...this.root.querySelectorAll<HTMLButtonElement>('[data-catalogue-kind]')];
+    return [...this.root.querySelectorAll<HTMLButtonElement>('[data-catalogue-entry]')];
   }
 
-  /** `section` receives what is added from here. */
-  open(section?: FurnitureSection) {
+  /** `section` receives what is added from here; `chosen` goes straight on the pointer. */
+  open(section?: FurnitureSection, chosen?: string) {
     if (!this.shown) this.opener = captureFocus(this.list);
     this.shown = true;
     this.setSection(section);
     this.search.value = '';
-    this.family = '';
+    this.family =
+      CATALOGUE_FAMILIES.find(({ entries }) => entries.some(({ id }) => id === chosen))?.title ??
+      '';
     this.filter();
     this.sync();
     this.root.hidden = false;
     this.root.parentElement?.setAttribute('data-catalogue', '');
     this.adapter.onInspect?.(true);
     this.root.scrollIntoView?.({ block: 'start' });
-    this.focus();
+    if (chosen) {
+      this.cards
+        .find(({ dataset }) => dataset.catalogueEntry === chosen)!
+        .focus({ preventScroll: true });
+      if (this.adapter.getPlacing() !== chosen) this.choose(chosen);
+    } else this.focus();
     this.draw(this.cards);
   }
 
@@ -119,11 +130,11 @@ export class FurnitureCatalogue {
     this.opener = undefined;
   }
 
-  /** Marks the kind waiting for its place. */
+  /** Marks the card waiting for its place. */
   sync() {
     const placing = this.adapter.getPlacing();
     for (const card of this.cards)
-      card.setAttribute('aria-pressed', String(card.dataset.catalogueKind === placing));
+      card.setAttribute('aria-pressed', String(card.dataset.catalogueEntry === placing));
   }
 
   dispose() {
@@ -133,15 +144,19 @@ export class FurnitureCatalogue {
 
   /** One picture per frame, so the catalogue opens at once. */
   private draw(cards: HTMLButtonElement[]) {
-    const next = cards.find(
-      ({ dataset }) => !this.pictures.has(dataset.catalogueKind as FurnitureKind),
+    const missing = cards.filter(
+      ({ dataset }) =>
+        catalogueEntry(dataset.catalogueEntry!).piece &&
+        !this.pictures.has(dataset.catalogueEntry!),
     );
+    // What is on screen first.
+    const next = missing.find((card) => !card.closest('[hidden]')) ?? missing[0];
     const draw = this.adapter.drawPicture;
     if (!draw || !next || !this.shown || typeof ImageData === 'undefined') return;
     const canvas = next.querySelector('canvas')!;
-    const kind = next.dataset.catalogueKind as FurnitureKind;
-    const picture = draw(kind, canvas.width, canvas.height);
-    this.pictures.set(kind, picture);
+    const { id, piece } = catalogueEntry(next.dataset.catalogueEntry!);
+    const picture = draw(createFurniture(piece), canvas.width, canvas.height);
+    this.pictures.set(id, picture);
     canvas
       .getContext('2d')
       ?.putImageData(new ImageData(picture.data, picture.width, picture.height), 0, 0);
@@ -158,8 +173,9 @@ export class FurnitureCatalogue {
     for (const group of this.root.querySelectorAll<HTMLElement>('[data-catalogue-group]')) {
       const title = group.dataset.catalogueGroup!;
       let any = false;
-      for (const card of group.querySelectorAll<HTMLElement>('[data-catalogue-kind]')) {
-        const text = plain(`${card.textContent} ${title}`);
+      for (const card of group.querySelectorAll<HTMLElement>('[data-catalogue-entry]')) {
+        const { label, words: more = '' } = catalogueEntry(card.dataset.catalogueEntry!);
+        const text = plain(`${label} ${more} ${title}`);
         card.hidden = !words.every((word) => text.includes(word));
         any ||= !card.hidden;
       }
@@ -184,17 +200,15 @@ export class FurnitureCatalogue {
       this.filter();
       return;
     }
-    const kind = target.closest<HTMLElement>('[data-catalogue-kind]')?.dataset.catalogueKind;
-    if (!kind) return;
-    if (kind === this.adapter.getPlacing()) this.adapter.onStopPlacing();
-    else
-      this.adapter.onPlace(
-        createFurniture({
-          kind: kind as FurnitureKind,
-          ...(this.section ? { sectionId: this.section.id } : {}),
-        }),
-      );
+    const entry = target.closest<HTMLElement>('[data-catalogue-entry]')?.dataset.catalogueEntry;
+    if (!entry) return;
+    if (entry === this.adapter.getPlacing()) this.adapter.onStopPlacing();
+    else this.choose(entry);
   };
+
+  private choose(entry: string) {
+    this.adapter.onPlace(placeable(catalogueEntry(entry), this.section?.id));
+  }
 
   private keydown = (event: KeyboardEvent) => {
     if (event.key !== 'Escape') return;

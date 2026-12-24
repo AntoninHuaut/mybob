@@ -9,20 +9,20 @@ import { app } from './state';
 export type EditSource = 'plan' | (string & {});
 type Direction = 'undo' | 'redo';
 
-let projectId = '';
-let order: Record<Direction, EditSource[]> = { undo: [], redo: [] };
+const orders = new Map<string, Record<Direction, EditSource[]>>();
 
 function current() {
-  if (app.current.id !== projectId) {
-    projectId = app.current.id;
-    order = { undo: [], redo: [] };
-  }
+  let order = orders.get(app.current.id);
+  if (!order) orders.set(app.current.id, (order = { undo: [], redo: [] }));
   return order;
 }
 
+/** The project's histories are gone. */
+export const forgetEditOrder = (projectId: string) => orders.delete(projectId);
+
 export function recordEdit(source: EditSource) {
   const { undo } = current();
-  order = { undo: [...undo.slice(-99), source], redo: [] };
+  orders.set(app.current.id, { undo: [...undo.slice(-99), source], redo: [] });
 }
 
 export function recordStep(source: EditSource, direction: Direction) {

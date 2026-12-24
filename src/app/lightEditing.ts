@@ -1,7 +1,9 @@
-import { LIGHT_RADIUS, lightAt, moveLight, placeLight, removeLight } from '../model/light';
+import { LIGHT_RADIUS, lightAt, moveLight, removeLight } from '../model/light';
 import type { Point2 } from '../model/types';
 import { setHidden } from '../ui/domWrites';
+import { CEILING_LIGHT } from '../furniture/catalogueEntries';
 import { el } from './dom';
+import { placingEntry } from './furniturePlacing';
 import { editableProject, planEditBarOpen } from './planEditBar';
 import { PointTool } from './pointTool';
 import { app } from './state';
@@ -10,20 +12,18 @@ export const lightTool = new PointTool({
   tool: 'light',
   panel: '#light-inspector',
   hit: (_project, level, at) => lightAt(level, at),
-  place: placeLight,
   move: moveLight,
   remove: removeLight,
   notices: {
-    placed: 'Luminaire posé au plafond. « Éclairages » l’allume en 3D et en Visite.',
-    moved: 'Luminaire déplacé.',
-    removed: 'Luminaire supprimé.',
-    failed: 'Modification du luminaire impossible.',
+    moved: 'Plafonnier déplacé.',
+    removed: 'Plafonnier supprimé.',
+    failed: 'Modification du plafonnier impossible.',
   },
   sync: syncLightEditing,
   render: renderLightEditing,
 });
 
-/** Picks a light of the displayed level, usable from Sélection as well as Luminaire. */
+/** Picks a light of the displayed level from Sélection. */
 export const pickLightAt = (at: Point2) =>
   editableProject() && planEditBarOpen() ? lightAt(app.viewer.level, at) : undefined;
 
@@ -34,7 +34,7 @@ export function syncLightEditing() {
   setHidden(panel, !light);
   if (light && !panel.innerHTML) {
     panel.innerHTML =
-      '<div class="plan-inspector-form"><h2>Luminaire</h2><p class="plan-inspector-value">Plafonnier. Glissez-le sur le plan pour le déplacer.</p><p role="alert" class="plan-inspector-error"></p><button type="button" class="btn text-button plan-inspector-danger" data-variant="destructive-ghost" data-size="sm">Supprimer le luminaire (Suppr)</button></div>';
+      '<div class="plan-inspector-form"><h2>Plafonnier</h2><p class="plan-inspector-value">Glissez-le sur le plan pour le déplacer.</p><p role="alert" class="plan-inspector-error"></p><button type="button" class="btn text-button plan-inspector-danger" data-variant="destructive-ghost" data-size="sm">Supprimer le plafonnier (Suppr)</button></div>';
     panel.querySelector('button')!.onclick = () => lightTool.remove(lightTool.selected!);
   }
   renderLightEditing();
@@ -43,7 +43,9 @@ export function syncLightEditing() {
 /** The lights as an electrical plan draws them, a crossed circle, while the plan is edited. */
 export function renderLightEditing() {
   const svg = el('#light-draft');
-  const shown = app.viewer.mode === 'plan' && planEditBarOpen() && !!editableProject();
+  const hanging = placingEntry() === CEILING_LIGHT;
+  const shown =
+    app.viewer.mode === 'plan' && (hanging || (planEditBarOpen() && !!editableProject()));
   const lights = shown ? app.viewer.level.lights : [];
   svg.toggleAttribute('hidden', !lights.length);
   if (!lights.length) return;

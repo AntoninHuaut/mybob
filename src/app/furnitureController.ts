@@ -1,12 +1,14 @@
 import { userMessage } from '../errorMessage';
 import { pointInPolygon } from '../model/geometry';
-import type { Room } from '../model/types';
+import type { Point2, Room } from '../model/types';
 import { escapeHtml as esc } from '../ui/format';
 import { furnitureContextButtonClass } from '../ui/appTemplate';
 import { FurnitureLayer, type FurnitureOverlays } from '../furniture/layer';
 import { furnitureFinishes } from '../scene/materials';
 import type { FurnitureViewState } from '../furniture/viewState';
+import { CEILING_LIGHT } from '../furniture/catalogueEntries';
 import { FurniturePanel } from '../furniture/panel';
+import { hangOnWall, hangsOnWall } from '../furniture/wallMount';
 import { furniturePicture } from '../furniture/thumbnail';
 import { STALE_MESSAGE } from '../furniture/layouts';
 import {
@@ -36,8 +38,8 @@ import {
 import { constrainGroupDrag } from '../furniture/groups';
 import { closeDialog, el, holdWalk, openDialog, toast } from './dom';
 import {
+  placingEntry,
   placingFurniture,
-  placingKind,
   placingKey,
   startPlacing,
   stopPlacing,
@@ -45,14 +47,23 @@ import {
 } from './furniturePlacing';
 import { setDisabled, setHidden, setText, setTitle } from '../ui/domWrites';
 import { app, READ_ONLY_TOAST } from './state';
-import { setMode, setSidebar, setSidebarTab } from './viewChrome';
+import { setMode, setSidebar, setSidebarTab, syncDisplayControls } from './viewChrome';
 import { loadLevel } from './projectView';
 import { scheduleLinkHashUpdate } from './shareLinkSync';
 import { forgetPlanHistory } from './planHistory';
-import { drawingToolArmed } from './planEditBar';
+import { drawingToolArmed, ownedProject, restorePlan } from './planEditBar';
+import {
+  linkingKey,
+  linkingPlate,
+  linkingPost,
+  startLinking,
+  stopLinking,
+  wirePlateLinking,
+} from './plateLinking';
+import { promptDuplicateDemo } from './projectLibrary';
 import { clearPlanSelection, planSelectionKey } from './planSelection';
 import { clearSiteSelection } from './siteEditing';
-import { furnitureStepsFirst, recordEdit, recordStep } from './editOrder';
+import { forgetEditOrder, furnitureStepsFirst, recordEdit, recordStep } from './editOrder';
 
 /*
  * The furniture of the displayed level: wires its `FurnitureSession` (items, Sections, history,
@@ -175,6 +186,7 @@ function syncFurniture() {
   arrangementPanel?.render();
   refreshLayoutStatus();
   scheduleLinkHashUpdate();
+  if (linkingPlate()) syncDisplayControls();
 }
 
 /** Another tab has written this project: no more changes here. */
@@ -225,15 +237,43 @@ function rotateSelectedFurniture(degrees: number) {
   updateFurniture({ ...item, rotation: item.rotation + (degrees * Math.PI) / 180 });
 }
 
-const herePosition = () =>
+const hereRoom = () =>
+  app.selectedRoom ??
+  app.viewer.level.rooms.find((room) => pointInPolygon(herePosition(), room.polygon));
+const herePosition = (): Point2 =>
   app.selectedRoom?.viewpoint ?? app.selectedRoom?.label ?? app.viewer.level.spawn.position;
 
-function addPiece(item: FurnitureItem, fallbackRoom?: Room) {
-  const result = session.add(item, fallbackRoom);
-  if (!report(result) || !result.ok) return false;
-  selectFurniture(result.ids![0]);
-  toast(`« ${item.name} » posé. Glissez-le pour ajuster, Ctrl Z l’enlève.`);
+function placedToast(item: FurnitureItem, stays?: boolean) {
+  toast(
+    stays
+      ? `« ${item.name} » : c’est posé. Échap pour finir, Ctrl Z pour enlever.`
+      : `« ${item.name} » posé. Glissez-le pour ajuster, Ctrl Z l’enlève.`,
+  );
+}
+
+function addPiece(item: FurnitureItem, stays?: boolean, fallbackRoom?: Room) {
+  // Its place on the wall was checked under the pointer: looking for another would take it off.
+  if (hangsOnWall(item)) {
+    if (!commitFurniture([...session.items, item])) return false;
+    selectFurniture(item.id);
+  } else {
+    const result = session.add(item, fallbackRoom);
+    if (!report(result) || !result.ok) return false;
+    selectFurniture(result.ids![0]);
+  }
+  placedToast(item, stays);
   return true;
+}
+
+/** Without a pointer: in the chosen room, or the one the visitor would start in. */
+function addPieceHere(item: FurnitureItem, stays?: boolean) {
+  const at = herePosition();
+  if (!hangsOnWall(item)) return addPiece({ ...item, position: [...at] }, stays, app.selectedRoom);
+  const room = hereRoom();
+  const hung = room && hangOnWall(item, furnitureLevel(), currentFurniture(), at, room);
+  if (hung) return addPiece(hung, stays);
+  toast('Aucun mur libre dans cette pièce.');
+  return false;
 }
 
 function duplicateFurniture(id: string) {
@@ -398,6 +438,7 @@ export function updateFurnitureContext() {
     viewer.exteriorView ||
     draggingFurniture ||
     placingFurniture() ||
+    linkingPlate() ||
     viewer.measureMode ||
     viewer.goToMode ||
     document.querySelector('dialog[open]')
@@ -576,23 +617,34 @@ export function mountFurniture() {
   else refreshLayoutStatus();
 }
 
+const plateTargetsHere = () =>
+  plateTargets(app.viewer.level, app.current.site, wallLamps(currentFurniture()));
+
+/** « Plafonnier », ready to hang, from the plan bar or its key. */
+export function addCeilingLight() {
+  furniturePanel?.openAdd(undefined, CEILING_LIGHT);
+}
+
 function createFurniturePanel() {
   return new FurniturePanel(el('#furniture-panel'), {
     getItems: currentFurniture,
     getSections: () => session.sections,
     getSelectedId: () => selectedFurnitureId,
     getLevel: furnitureLevel,
-    getPlateTargets: () =>
-      plateTargets(app.viewer.level, app.current.site, wallLamps(currentFurniture())),
+    getPlateTargets: plateTargetsHere,
     canUndo: () => session.canUndo,
     canRedo: () => session.canRedo,
-    getPlacing: placingKind,
-    onPlace: (item) => {
+    getPlacing: placingEntry,
+    getLinkingPost: linkingPost,
+    onLinkPost: (id, post) => (post === undefined ? stopLinking() : startLinking(id, post)),
+    onPlace: (chosen) => {
       if (app.readOnlyLink) toast(READ_ONLY_TOAST);
-      else startPlacing(item);
+      else if (!chosen.item && !ownedProject())
+        promptDuplicateDemo('plan', () => startPlacing(chosen));
+      else startPlacing(chosen);
     },
     onStopPlacing: stopPlacing,
-    drawPicture: (kind, width, height) => furniturePicture(app.viewer.engine, kind, width, height),
+    drawPicture: (item, width, height) => furniturePicture(app.viewer.engine, item, width, height),
     onUpdate: updateFurniture,
     onApplyDraft: (items, selectedId, sections) => {
       if (!report(session.applyDraft(items, sections))) return false;
@@ -636,6 +688,7 @@ function createFurniturePanel() {
 export function clearProjectHistories(projectId: string) {
   sessions.forgetProject(projectId);
   forgetPlanHistory(projectId);
+  forgetEditOrder(projectId);
 }
 
 /** The floating bar over the selected piece, and the guard against closing with unsaved work. */
@@ -652,17 +705,20 @@ export function wireFurnitureToolbar() {
         !magnetSuspended,
       ).item,
     add: addPiece,
-    addHere: (item) => addPiece({ ...item, position: [...herePosition()] }, app.selectedRoom),
-    hereName: () =>
-      (
-        app.selectedRoom ??
-        app.viewer.level.rooms.find((room) => pointInPolygon(herePosition(), room.polygon))
-      )?.name,
+    addHere: addPieceHere,
+    here: herePosition,
+    hereName: () => hereRoom()?.name,
     ghost: (item) => {
       furnitureLayer?.setWaiting(item);
       app.viewer.requestRender();
     },
     onChange: () => furniturePanel?.syncCatalogue(),
+  });
+  wirePlateLinking({
+    selected: () => currentFurniture().find((item) => item.id === selectedFurnitureId),
+    targets: plateTargetsHere,
+    update: updateFurniture,
+    onChange: () => furniturePanel?.syncLinking(),
   });
   const groupCount = document.createElement('span');
   groupCount.id = 'furniture-group-count';
@@ -744,7 +800,7 @@ function handleFurnitureKey(event: KeyboardEvent) {
       (event.target.closest('input,textarea,select') || event.target.isContentEditable))
   )
     return;
-  if (placingKey(event)) {
+  if (placingKey(event) || linkingKey(event)) {
     event.preventDefault();
     event.stopImmediatePropagation();
     return;
@@ -797,11 +853,15 @@ function handleFurnitureKey(event: KeyboardEvent) {
   if (direction) {
     event.preventDefault();
     event.stopImmediatePropagation();
+    // The last edit was to the plan, a ceiling light for one: its history does not need its bar.
+    if (!furnitureStep && viewer.mode !== 'walk' && !viewer.exteriorView && restorePlan(direction))
+      return;
     stepFurniture(direction);
     return;
   }
   if (viewer.mode === 'walk' || viewer.exteriorView || drawingToolArmed() || placingFurniture())
     return;
+  if (linkingPlate()) return;
   const item = currentFurniture().find((candidate) => candidate.id === selectedFurnitureId);
   if (!item) return;
   if (

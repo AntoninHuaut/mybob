@@ -11,7 +11,11 @@ import { activeButton, closeDialog, el, openDialog, pauseForDialog, toast } from
 import { passageToolActive, setPassageTool, wirePassageTool } from './passageTool';
 import { wirePopover } from './popover';
 import { app } from './state';
-import { clearSelectedFurniture, setFurnitureCirculation } from './furnitureController';
+import {
+  addCeilingLight,
+  clearSelectedFurniture,
+  setFurnitureCirculation,
+} from './furnitureController';
 import type { OpeningType } from '../model/openingCatalogue';
 import {
   chooseOpeningType,
@@ -328,7 +332,7 @@ export function wireProjectControls() {
   el('#level-panel').addEventListener('click', showLevelPanel);
   el('#place-stair').addEventListener('click', () => setPlanTool('stair'));
   el('#flue-tool').addEventListener('click', () => setPlanTool('flue'));
-  el('#light-tool').addEventListener('click', () => setPlanTool('light'));
+  el('#light-tool').addEventListener('click', addCeilingLight);
   el('#roof-tool').addEventListener('click', () => setPlanTool('roof'));
   // The active tool's choices, in the row under the bar.
   el('#plan-tool-options').addEventListener('click', (event) => {

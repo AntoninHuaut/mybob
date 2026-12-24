@@ -4,11 +4,9 @@ import test from 'node:test';
 import { registerHooks } from 'node:module';
 import {
   Window,
-  Element as DOMBaseElement,
   HTMLInputElement as DOMInput,
   HTMLFormElement as DOMForm,
   HTMLSelectElement as DOMSelect,
-  HTMLOptionElement as DOMOption,
   HTMLDetailsElement as DOMDetails,
   HTMLElement as DOMElement,
   HTMLButtonElement as DOMButton,
@@ -20,6 +18,8 @@ import {
   type FurnitureItem,
   type FurnitureSection,
 } from '../src/furniture/model';
+import { fixSelects } from './happyDomSelects';
+import { CATALOGUE_FAMILIES, type Placeable } from '../src/furniture/catalogueEntries';
 
 // Unit tests exercise the DOM controller; styles and WebGL are intentionally absent.
 registerHooks({
@@ -33,23 +33,7 @@ const { FurniturePanel } = await import('../src/furniture/panel');
 // Happy DOM rejects valid values on step="0.1" fields.
 DOMForm.prototype.checkValidity = () => true;
 
-// Happy DOM has no `defaultSelected`.
-Object.defineProperty(DOMOption.prototype, 'defaultSelected', {
-  get(this: DOMElement) {
-    return this.hasAttribute('selected');
-  },
-});
-// Happy DOM shows the wrong option of a parsed list whose third or later one is `selected`.
-const { get, set } = Object.getOwnPropertyDescriptor(DOMBaseElement.prototype, 'innerHTML')!;
-Object.defineProperty(DOMBaseElement.prototype, 'innerHTML', {
-  configurable: true,
-  get,
-  set(this: DOMElement, html: string) {
-    set!.call(this, html);
-    for (const option of this.querySelectorAll('select > option[selected]'))
-      (option.parentElement as DOMSelect).value = option.getAttribute('value')!;
-  },
-});
+fixSelects();
 
 /** Types or picks a value the way a visitor does. */
 function choose(window: Window, editor: DOMElement, name: string, value: string | boolean) {
@@ -94,8 +78,9 @@ function setup(initialEditing = true, initial: FurnitureItem['kind'] | Furniture
   ];
   let sections: FurnitureSection[] = [];
   let selected: string | undefined = 'sofa';
-  const placing: FurnitureItem[] = [];
-  let waiting: FurnitureItem['kind'] | undefined;
+  const placing: Placeable[] = [];
+  const linking: (number | undefined)[] = [];
+  let waiting: string | undefined;
   let rejectUpdates = false;
   const applied: FurnitureItem[][] = [];
   const appliedSections: FurnitureSection[][] = [];
@@ -124,13 +109,18 @@ function setup(initialEditing = true, initial: FurnitureItem['kind'] | Furniture
       spawn: { position: [3, 3], yaw: 0 },
     }),
     getPlateTargets: () => [
-      { id: 'bay', post: 'shutter', room: 'Séjour', label: 'Baie vitrée' },
-      { id: 'window', post: 'shutter', room: 'Chambre', label: 'Fenêtre' },
+      { id: 'bay', post: 'shutter', room: 'Séjour', label: 'Baie vitrée', at: [0, 0], height: 1 },
+      { id: 'window', post: 'shutter', room: 'Chambre', label: 'Fenêtre', at: [0, 0], height: 1 },
     ],
     getPlacing: () => waiting,
-    onPlace: (item) => {
-      placing.push(item);
-      waiting = item.kind;
+    getLinkingPost: () => linking.at(-1),
+    onLinkPost: (_id, post) => {
+      linking.push(post);
+      panel.syncLinking();
+    },
+    onPlace: (chosen) => {
+      placing.push(chosen);
+      waiting = chosen.entry;
       panel.syncCatalogue();
     },
     onStopPlacing: () => {
@@ -191,6 +181,7 @@ function setup(initialEditing = true, initial: FurnitureItem['kind'] | Furniture
     },
     panel,
     placing,
+    linking,
     applied,
     appliedSections,
     getSelectedId: () => selected,
@@ -268,11 +259,11 @@ test('a corner sofa keeps the depths of its body and of its return apart', () =>
 });
 
 const card = (window: Window, kind: string) =>
-  window.document.querySelector<DOMButton>(`[data-catalogue-kind=${kind}]`)!;
+  window.document.querySelector<DOMButton>(`[data-catalogue-entry=${kind}]`)!;
 const shownCards = (window: Window) =>
-  [...window.document.querySelectorAll<DOMElement>('[data-catalogue-kind]')]
+  [...window.document.querySelectorAll<DOMElement>('[data-catalogue-entry]')]
     .filter((one) => !one.hidden && !one.closest('[data-catalogue-group]')!.hasAttribute('hidden'))
-    .map((one) => one.dataset.catalogueKind);
+    .map((one) => one.dataset.catalogueEntry);
 
 test('a click in the catalogue puts the piece on the pointer, a second one takes it back', () => {
   const { window, panel, placing, inspecting, cleanup } = setup(false);
@@ -281,8 +272,8 @@ test('a click in the catalogue puts the piece on the pointer, a second one takes
     assert.deepEqual(inspecting, [true]);
     card(window, 'chair').click();
     assert.equal(placing.length, 1);
-    assert.equal(placing[0].kind, 'chair');
-    assert.equal(placing[0].clearances, undefined, 'no imposed passage');
+    assert.equal(placing[0].item!.kind, 'chair');
+    assert.equal(placing[0].item!.clearances, undefined, 'no imposed passage');
     assert.equal(card(window, 'chair').getAttribute('aria-pressed'), 'true');
     card(window, 'chair').click();
     assert.equal(card(window, 'chair').getAttribute('aria-pressed'), 'false');
@@ -306,6 +297,9 @@ test('the catalogue is searched without accents, in every family', () => {
     type('canape');
     assert.deepEqual(shownCards(window), ['sofa']);
     type('zzz');
+    type('prise');
+    assert.deepEqual(shownCards(window), ['socket', 'socket-double', 'rj45', 'tv-socket']);
+    type('zzz');
     assert.match(
       window.document.querySelector('[data-catalogue-empty]')!.textContent!,
       /Rien à ce nom/,
@@ -313,7 +307,7 @@ test('the catalogue is searched without accents, in every family', () => {
     const escape = () =>
       search.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     escape();
-    assert.equal(shownCards(window).length, Object.keys(FURNITURE_PRESETS).length);
+    assert.ok(shownCards(window).length >= Object.keys(FURNITURE_PRESETS).length);
     escape();
     assert.ok(window.document.querySelector<DOMElement>('.furniture-catalogue')!.hidden);
   } finally {
@@ -341,14 +335,23 @@ test('single selection stays compact and a double-click opens the dimensional ed
   }
 });
 
-test('the catalogue shows every kind once, under a family', () => {
+test('the catalogue shows every kind, each card once, under a family', () => {
   const { window, panel, cleanup } = setup();
   try {
     panel.openAdd();
     const groups = [...window.document.querySelectorAll('[data-catalogue-group]')];
     assert.ok(groups.length > 1);
     for (const group of groups) assert.ok(group.getAttribute('aria-label'));
-    assert.deepEqual(shownCards(window).sort(), Object.keys(FURNITURE_PRESETS).sort());
+    const entries = CATALOGUE_FAMILIES.flatMap((family) => family.entries);
+    assert.deepEqual(
+      shownCards(window),
+      entries.map(({ id }) => id),
+    );
+    assert.equal(new Set(entries.map(({ id }) => id)).size, entries.length);
+    assert.deepEqual(
+      [...new Set(entries.flatMap(({ piece }) => piece?.kind ?? []))].sort(),
+      Object.keys(FURNITURE_PRESETS).sort(),
+    );
   } finally {
     cleanup();
   }
@@ -1664,11 +1667,11 @@ test('panel renders flat list when no sections exist and supports inline + Secti
       .querySelector('[data-section-id="s2"] [data-section-action="add"]')!
       .dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
     card(window, 'chair').click();
-    assert.equal(placing.at(-1)!.sectionId, 's2');
+    assert.equal(placing.at(-1)!.item!.sectionId, 's2');
     setSections(getSections().filter((section) => section.id !== 's2'));
     panel.render();
     card(window, 'table').click();
-    assert.equal(placing.at(-1)!.sectionId, undefined, 'the section is gone');
+    assert.equal(placing.at(-1)!.item!.sectionId, undefined, 'the section is gone');
     setSections([
       { id: 's2', name: 'Salle à manger' },
       { id: 's1', name: 'Salon' },
@@ -1755,6 +1758,50 @@ test('dimension inputs lower their minimum to 0.5 cm for custom pieces and keep 
   }
 });
 
+test('the drawn plate takes, turns and gives up posts, each with its links', () => {
+  const plate = createFurniture({
+    kind: 'wall-plate',
+    id: 'sofa',
+    position: [3, 3],
+    params: { posts: ['shutter', 'shutter'], targets: [['bay'], ['window']] },
+  });
+  const { window, editor, getItems, linking, cleanup } = setup(true, plate);
+  const params = () => paramsFor(getItems()[0], 'wall-plate')!;
+  const pressed = () =>
+    [...editor.querySelectorAll('[data-plate-post]')].map((post) =>
+      post.getAttribute('aria-pressed'),
+    );
+  try {
+    assert.deepEqual(pressed(), ['true', 'false']);
+    press(window, editor, '[data-plate-add]');
+    assert.deepEqual(params().posts, ['shutter', 'shutter', 'shutter']);
+    assert.equal(getItems()[0].width, 0.222, 'the width follows');
+    assert.deepEqual(pressed(), ['false', 'false', 'true']);
+    press(window, editor, '[data-plate-type=socket]');
+    assert.deepEqual(params(), {
+      posts: ['shutter', 'shutter', 'socket'],
+      targets: [['bay'], ['window'], []],
+    });
+
+    press(window, editor, '[data-plate-post="0"]');
+    press(window, editor, '[data-plate-remove]');
+    assert.deepEqual(params(), { posts: ['shutter', 'socket'], targets: [['window'], []] });
+    const row = (id: string) =>
+      editor.querySelector<DOMElement>(`[data-plate-links] [data-linked-target=${id}]`)!;
+    assert.deepEqual([row('bay').hidden, row('window').hidden], [true, false]);
+
+    press(window, editor, '[data-plate-link]');
+    assert.deepEqual(linking, [0]);
+    const link = editor.querySelector('[data-plate-link]')!;
+    assert.equal(link.textContent, 'Terminer');
+    press(window, editor, '[data-plate-unlink=window]');
+    assert.deepEqual(linking, [0, undefined], 'another setting ends the linking');
+    assert.deepEqual(params(), { posts: ['shutter', 'socket'] });
+  } finally {
+    cleanup();
+  }
+});
+
 test('a shutter control lists the level shutters by room and keeps the ticked ones', () => {
   const plate = createFurniture({
     kind: 'wall-plate',
@@ -1788,6 +1835,32 @@ test('a shutter control lists the level shutters by room and keeps the ticked on
       posts: ['shutter', 'socket'],
       targets: [['window'], []],
     });
+  } finally {
+    cleanup();
+  }
+});
+
+test('another post changes: links to what the level lacks for now stay', () => {
+  const plate = createFurniture({
+    kind: 'wall-plate',
+    id: 'sofa',
+    position: [3, 3],
+    params: { posts: ['shutter'], targets: [['bay', 'gone']] },
+  });
+  const { window, editor, getItems, linking, cleanup } = setup(true, plate);
+  try {
+    press(window, editor, '[data-plate-add]');
+    const targets = () => paramsFor(getItems()[0], 'wall-plate')!.targets!;
+    assert.deepEqual([...targets()[0]].sort(), ['bay', 'gone']);
+    press(window, editor, '[data-plate-link]');
+    const box = editor.querySelector<DOMInput>(
+      '[data-plate-links]:not([hidden]) input[value=window]',
+    )!;
+    box.click();
+    assert.deepEqual(targets()[1], ['window'], 'ticked while linking');
+    box.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    assert.equal(linking.at(-1), undefined);
+    assert.ok(!editor.hasAttribute('hidden'), 'Échap ends the linking first');
   } finally {
     cleanup();
   }

@@ -128,7 +128,7 @@ test('identical pieces share one drawn texture, released with the last of them',
 test('the catalogue pictures keep the fan and the breakers', () => {
   const engine = new NullEngine();
   for (const kind of ['heat-pump-outdoor', 'electrical-panel'] as const) {
-    const { data } = furniturePicture(engine, kind, 176, 128);
+    const { data } = furniturePicture(engine, createFurniture({ kind }), 176, 128);
     let [dark, light] = [0, 0];
     for (let i = 0; i < data.length; i += 4) {
       if (!data[i + 3]) continue;

@@ -501,6 +501,28 @@
   stroke: #b5462f;
   stroke-dasharray: 5 4;
 }
+.linking-overlay {
+  fill: none;
+}
+.linking-overlay path {
+  stroke: #2f6b3d;
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+}
+.linking-overlay circle {
+  fill: #ffffffb3;
+  stroke: #41484b;
+  stroke-width: 2;
+}
+.linking-overlay .linked {
+  fill: #ffd766;
+  stroke: #2f6b3d;
+  stroke-width: 3;
+}
+.linking-overlay .plate {
+  fill: #2f6b3d;
+  stroke: #fff;
+}
 .plan-light-cross {
   fill: none;
   stroke: #2f6b3d;

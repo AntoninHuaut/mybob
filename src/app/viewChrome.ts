@@ -1,5 +1,6 @@
 import { refitEditBars, syncPlanEditBar } from './planEditBar';
 import { placingFurniture } from './furniturePlacing';
+import { linkingPlate } from './plateLinking';
 import { passageToolActive, syncPassageTool } from './passageTool';
 import { wallToolLive } from './wallDrawing';
 import { endWallBrush } from './roomPaint';
@@ -196,7 +197,8 @@ export function syncDisplayControls() {
       !display.labels ||
       measuring ||
       viewer.goToMode ||
-      placingFurniture(),
+      placingFurniture() ||
+      linkingPlate(),
   );
   const overviewInterior = viewer.mode === 'overview' && !viewer.exteriorView;
   const walkOrExterior = viewer.mode === 'walk' || viewer.exteriorView;
@@ -232,7 +234,7 @@ export function syncDisplayControls() {
       mode: viewer.mode,
       exterior: viewer.exteriorView,
       readOnly: app.readOnlyLink,
-      measuring: measuring || wallToolLive() || placingFurniture(),
+      measuring: measuring || wallToolLive() || placingFurniture() || linkingPlate(),
       pickingDestination: viewer.goToMode,
       occlusionActive: viewer.ambience.occlusion === 'active',
       planColors: viewer.planColors,

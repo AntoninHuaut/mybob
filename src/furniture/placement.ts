@@ -37,7 +37,7 @@ export function placementLevel(
   return { ...level, outline: project.site.boundary, houseOutline: level.outline };
 }
 
-function buildingChecker(level: Level) {
+export function buildingChecker(level: Level) {
   const solids = wallSolids(level);
   return (item: FurnitureItem): FurnitureIssue[] => {
     const result: FurnitureIssue[] = [];

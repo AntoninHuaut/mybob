@@ -106,8 +106,11 @@ export function planHint(state: PlanHintState): PlanHint {
     };
   if (state.tool === 'light')
     return {
-      text: 'Cliquez pour poser un luminaire au plafond ou sélectionner un luminaire existant.',
-      keys: [['Échap', 'Sélection']],
+      text: 'Glissez le plafonnier pour le déplacer.',
+      keys: [
+        ['Suppr', 'Supprimer'],
+        ['Échap', 'Désélectionner'],
+      ],
     };
   if (state.tool === 'trace') {
     const texts: Record<TracingStep, string> = {
