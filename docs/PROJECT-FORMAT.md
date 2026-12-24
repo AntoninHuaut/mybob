@@ -226,7 +226,7 @@ A furniture item of kind `bed` may carry `params: {headboard, legShape, legHeigh
 
 A furniture item of kind `wall-plate` carries `params: {posts, targets?}`. `posts` holds one to five of `"socket"`, `"rj45"`, `"tv"`, `"cable"`, `"switch"` and `"shutter"`, from left to right seen from the front. `targets` holds one list of identifiers per post, in the same order: for a `"switch"`, the `lights` and `wall-light` items of its level it works; for a `"shutter"`, the openings whose shutter it works; empty for a post that commands nothing. An identifier absent from the level is ignored, and a share link leaves it out.
 
-Any furniture item may carry `surface`: `"wood"` (grain and slight relief), `"stone"` (even, nearly smooth slate tone) or `"gloss"` (lacquer or glass reflections), applied to its `color` finish. Absent means plain matte.
+Any furniture item may carry `surface`: `"wood"` (grain and slight relief), `"stone"` (even, nearly smooth slate tone), `"gloss"` (lacquer or glass reflections) or `"mirror"` (silvered glass), applied to its `color` finish. Absent means plain matte.
 
 ## Optional sun
 

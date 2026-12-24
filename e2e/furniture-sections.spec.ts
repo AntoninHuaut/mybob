@@ -77,7 +77,7 @@ test('collapsible furniture sections work end-to-end on studio-demo', async ({ p
   const material = settings.locator('[name=surface]');
   const sample = settings.locator('[data-sample=surface]');
   const colors = new Set<string>();
-  for (const value of ['wood', 'stone', 'gloss', '']) {
+  for (const value of ['wood', 'stone', 'gloss', 'mirror', '']) {
     await material.focus();
     await material.selectOption(value);
     await expect(material).toBeFocused();

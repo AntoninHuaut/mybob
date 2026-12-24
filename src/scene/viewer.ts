@@ -29,6 +29,7 @@ import {
   SKY_STOPS,
   WALK_SKY_GAIN,
 } from './sky';
+import { MirrorReflection } from './mirrorReflection';
 import { createModelShadow } from './modelShadow';
 import { ambienceSun, type Ambience } from './ambience';
 import { LampHalos } from './lampHalos';
@@ -109,7 +110,7 @@ import { WAKE_EVENTS, wakesScene } from './renderScheduler';
 import { gpuClass } from './deviceProfile';
 import { isSoftwareRenderer, viewKey } from './shaderWarmup';
 import { shaderLog } from './shaderLog';
-import type { Quality, QualityStart } from './adaptiveResolution';
+import { OCCLUSION_TIER, type Quality, type QualityStart } from './adaptiveResolution';
 import {
   AUTO_CUT_HEIGHT,
   buildWallCutaway,
@@ -354,6 +355,7 @@ export class HouseViewer {
   private sky?: Layer;
   private walkHorizon?: Mesh;
   private modelShadow?: Mesh;
+  private mirrorReflection?: MirrorReflection;
   private solarPreview?: SolarPosition;
   private ambienceChoice: Ambience = 'day';
   private lampHalos?: LampHalos;
@@ -576,6 +578,7 @@ export class HouseViewer {
       // cadence, and a scale taken for them would be kept for the session.
       this.quality.stepAdaptiveScale(now, render);
       if (render) {
+        this.mirrorReflection?.step(this.mirrorEye);
         this.scene.render();
         this.hasRenderedFrame = true;
         this.updateOrbitBloom();
@@ -587,6 +590,19 @@ export class HouseViewer {
       }
       this.quality.recordFrame(now, render);
     });
+  }
+
+  /**
+   * The camera a mirror reflects for: the visit's, at the full effect tier. Never a headset's,
+   * where drawing the room again for each eye is out of a Quest 2's reach.
+   */
+  private get mirrorEye() {
+    return this.mode === 'walk' &&
+      !this.immersive &&
+      this.hardwareRenderer &&
+      this.currentEffectTier < OCCLUSION_TIER
+      ? this.walk
+      : undefined;
   }
 
   /** Release scene-owned resources before replacing the scene or disposing the viewer. */
@@ -611,6 +627,7 @@ export class HouseViewer {
     this.exterior = undefined;
     this.walkHorizon = undefined;
     this.modelShadow = undefined;
+    this.mirrorReflection = undefined;
     this.exteriorFrame = undefined;
     this.parcelInView = undefined;
     this.exteriorSubject = [];
@@ -689,6 +706,7 @@ export class HouseViewer {
     mergeStillExterior(this.exterior);
     const exteriorAt = performance.now();
     this.sky = createSkyLayer(scene);
+    this.mirrorReflection = new MirrorReflection(scene, this.sky);
     this.lampHalos = new LampHalos(scene);
     const lowestGroundFloor =
       ground.elevation + Math.min(0, ...ground.rooms.map((room) => room.floorOffset ?? 0));

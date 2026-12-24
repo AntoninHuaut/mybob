@@ -594,8 +594,13 @@ export class FurnitureLayer {
           casing: 0.5,
         } as Record<string, number>
       )[name] ?? 0.35;
-    if (surface) mat.roughness = { wood: 0.72, stone: 0.78, gloss: 0.12 }[surface];
+    if (surface) mat.roughness = { wood: 0.72, stone: 0.78, gloss: 0.12, mirror: 0.05 }[surface];
     if (surface === 'gloss') mat.clearCoat.isEnabled = true;
+    if (surface === 'mirror') {
+      // Silvered glass: the colour only tints the reflection, or a dark piece would reflect nothing.
+      mat.metallic = 1;
+      mat.albedoColor = Color3.Lerp(Color3.White(), mat.albedoColor, 0.15);
+    }
     owned.push(mat);
     this.materialCache.set(key, { material: mat, owners: 1 });
     return mat;

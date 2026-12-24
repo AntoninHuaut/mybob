@@ -8,4 +8,5 @@ export const record = (value: unknown): value is Record<string, unknown> =>
 export function fail(message: string): never {
   throw new FurnitureValidationError(message);
 }
-export const FURNITURE_SURFACES: FurnitureSurface[] = ['wood', 'stone', 'gloss'];
+// Share links store the index: only ever append.
+export const FURNITURE_SURFACES: FurnitureSurface[] = ['wood', 'stone', 'gloss', 'mirror'];

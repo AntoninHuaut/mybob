@@ -635,6 +635,7 @@ test('furniture surfaces and the worktop surface survive export and share links'
   const items = [
     kitchen,
     createFurniture({ kind: 'custom', surface: 'gloss' }),
+    createFurniture({ kind: 'custom', surface: 'mirror' }),
     createFurniture({ kind: 'custom' }),
   ];
   const book: Furnishing = {
@@ -646,6 +647,7 @@ test('furniture surfaces and the worktop surface survive export and share links'
   const expected = [
     ['stone', 'wood'],
     ['gloss', undefined],
+    ['mirror', undefined],
     [undefined, undefined],
   ];
   const imported = JSON.parse(JSON.stringify(shareDocument(project, book)));

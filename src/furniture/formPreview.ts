@@ -70,7 +70,13 @@ export function updateSamples(form: HTMLFormElement) {
     for (let i = 0; i < 48 * 32; i++) {
       const y = Math.floor(i / 48);
       const light = (pattern?.[i] ?? 1) * (1 - y / 180);
-      const highlight = surface === 'gloss' ? Math.max(0, 1 - Math.abs(y - 9) / 4) * 0.65 : 0;
+      const x = i % 48;
+      const highlight =
+        surface === 'gloss'
+          ? Math.max(0, 1 - Math.abs(y - 9) / 4) * 0.65
+          : surface === 'mirror'
+            ? 0.55 + 0.35 * Number((x + y) % 40 < 12)
+            : 0;
       for (let c = 0; c < 3; c++)
         pixels.data[i * 4 + c] = rgb[c] * light * (1 - highlight) + 255 * highlight;
       pixels.data[i * 4 + 3] = 255;
