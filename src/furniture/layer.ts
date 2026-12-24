@@ -44,6 +44,7 @@ import {
 import { wallLamps } from './categories/wall-light/model';
 import type { RoomLight } from '../scene/roomLights';
 import { furnitureDistances, type PlacementLevel, type SnapGuide, type SnapResult } from './checks';
+import { FurnitureBatches } from './furnitureBatches';
 import { PlanSymbolSheet } from './planSymbolSheet';
 import { circulationBands, CIRCULATION_TIGHT } from './circulation';
 import { constrainGroupDrag, groupMembers } from './groups';
@@ -97,6 +98,9 @@ interface Drag {
 
 /** Texels on a side of a drawn face: about a millimetre each on the outdoor unit's fan. */
 const DRAWING_SIZE = 512;
+
+/** Milliseconds without an edit before the pieces are drawn together: it takes a long image. */
+const EDIT_PAUSE = 300;
 
 /** How far the pointer moves before a pending drop searches its landing again. */
 const DROP_RESEARCH = 0.05;
@@ -167,6 +171,8 @@ export class FurnitureLayer {
   private contactMaterial?: StandardMaterial;
   private contactOwners = 0;
   private planSymbols?: PlanSymbolSheet;
+  private readonly batches = new FurnitureBatches();
+  private editedAt = -Infinity;
   private materialCache = new Map<string, { material: PBRMaterial; owners: number }>();
   /** One upload per map, shared by every material that uses it; freed with the layer. */
   private textures = new Map<string, RawTexture>();
@@ -187,7 +193,7 @@ export class FurnitureLayer {
   private observer?: Observer<PointerInfo>;
   private labelSignature = '';
   private labelRoot?: TransformNode;
-  private labelObserver?: Observer<Scene>;
+  private frameObserver?: Observer<Scene>;
   private drag?: Drag;
   private dragBlockReported = false;
   private disposed = false;
@@ -205,7 +211,11 @@ export class FurnitureLayer {
   private listen() {
     const { scene } = this;
     this.observer = scene.onPointerObservable.add((event) => this.pointer(event));
-    this.labelObserver = scene.onBeforeRenderObservable.add(() => this.scalePlanLabels());
+    this.frameObserver = scene.onBeforeRenderObservable.add(() => {
+      this.drawTogether();
+      this.batches.settle();
+      this.scalePlanLabels();
+    });
     if (typeof window !== 'undefined') {
       window.addEventListener('pointerup', this.release);
       window.addEventListener('pointercancel', this.cancel);
@@ -215,7 +225,7 @@ export class FurnitureLayer {
 
   private stopListening() {
     this.scene.onPointerObservable.remove(this.observer ?? null);
-    this.scene.onBeforeRenderObservable.remove(this.labelObserver ?? null);
+    this.scene.onBeforeRenderObservable.remove(this.frameObserver ?? null);
     if (typeof window !== 'undefined') {
       window.removeEventListener('pointerup', this.release);
       window.removeEventListener('pointercancel', this.cancel);
@@ -229,6 +239,7 @@ export class FurnitureLayer {
     this.selected = undefined;
     this.chosen = [];
     for (const { root } of this.visuals.values()) root.setEnabled(false);
+    this.batches.clear();
     this.planSymbols?.dispose();
     this.planSymbols = undefined;
     changed(this.scene);
@@ -255,6 +266,8 @@ export class FurnitureLayer {
 
   setItems(items: FurnitureItem[]): void {
     changed(this.scene);
+    this.batches.clear();
+    if (this.visuals.size) this.editedAt = performance.now();
     this.items = structuredClone(items);
     const ids = new Set(items.map((item) => item.id));
     for (const [id, visual] of this.visuals) {
@@ -336,6 +349,7 @@ export class FurnitureLayer {
 
   setView({ mode, interactive, occlusionActive, planColors }: FurnitureViewState): void {
     this.finishDrag(false);
+    if (mode !== this.mode || this.isOrthographic()) this.batches.clear();
     this.mode = mode;
     this.interactive = interactive && mode !== 'walk';
     this.occlusionActive = occlusionActive ?? true;
@@ -829,6 +843,8 @@ export class FurnitureLayer {
   }
 
   private applyDrag(items: FurnitureItem[], id: string) {
+    if (!this.drag!.moved) this.batches.clear();
+    this.editedAt = performance.now();
     this.drag!.moved = true;
     this.items = items;
     for (const member of groupMembers(this.items, id)) {
@@ -1156,12 +1172,38 @@ export class FurnitureLayer {
     return this.isPlanMode() && !this.planColors;
   }
 
+  /**
+   * Before an image of Vue 3D, which shows the whole house at once: the visit leaves out piece by
+   * piece what it cannot see. A dragged piece keeps the others apart until it lands.
+   */
+  private drawTogether(): void {
+    if (this.batches.drawn || this.mode !== 'overview' || this.drag?.moved) return;
+    if (this.isOrthographic() || performance.now() - this.editedAt < EDIT_PAUSE) return;
+    const visuals = [...this.visuals.values()].filter(({ signature }) => signature !== 'ghost');
+    this.batches.draw(
+      visuals.flatMap(({ finishes }) => [...finishes.keys()]),
+      visuals.flatMap(({ contact }) => contact ?? []),
+    );
+  }
+
+  /** The camera of the plan stays on while its view fades into another. */
+  private isOrthographic(): boolean {
+    return this.scene.activeCamera?.mode === Camera.ORTHOGRAPHIC_CAMERA;
+  }
+
   private drawPlanSymbols(): void {
+    // A piece its symbol covers whole is not drawn; it still answers a press.
+    const show = (visibility: number) => {
+      for (const { finishes } of this.visuals.values())
+        for (const mesh of finishes.keys()) mesh.visibility = visibility;
+    };
     if (!this.showPlanSymbols() || this.disposed) {
+      if (this.planSymbols) show(1);
       this.planSymbols?.dispose();
       this.planSymbols = undefined;
       return;
     }
+    show(0);
     this.planSymbols ??= new PlanSymbolSheet(this.scene);
     this.planSymbols.draw(
       this.items.flatMap((item) => {
@@ -1207,8 +1249,6 @@ export class FurnitureLayer {
       mesh.material = material;
       // The plan stays flat: no shade in the folds of a duvet or a cushion.
       mesh.useVertexColors = !plan;
-      // Its symbol covers it whole; it still answers a press.
-      if (visual.signature !== 'ghost') mesh.visibility = this.showPlanSymbols() ? 0 : 1;
     }
   }
 
@@ -1231,6 +1271,7 @@ export class FurnitureLayer {
     this.disposed = true;
     for (const visual of this.visuals.values()) this.destroyVisual(visual);
     this.visuals.clear();
+    this.batches.clear();
     this.planSymbols?.dispose();
     this.planSymbols = undefined;
     for (const texture of this.textures.values()) texture.dispose();
