@@ -143,3 +143,16 @@ test('clipboard and chairsAroundTable inherit source sectionId', () => {
   const withChairs = chairsAroundTable([table], table.id, 4, level, options);
   assert.ok(withChairs.every((item) => item.sectionId === 'sec-repas'));
 });
+test('duplicating a linked switch and light keeps external targets and rewires internal ones', () => {
+  const c = new FurnitureClipboard();
+  const light = createFurniture({ kind: 'wall-light', groupId: 'g' });
+  const plate = createFurniture({
+    kind: 'wall-plate',
+    groupId: 'g',
+    params: { posts: ['switch'], targets: [[light.id, 'other']] },
+  });
+  c.copyGroup([light, plate], plate.id);
+  const [copy, lamp] = c.pasteGroup()!;
+  assert.ok(copy.kind === 'wall-plate');
+  assert.deepEqual(copy.params.targets, [[lamp.id, 'other']]);
+});
