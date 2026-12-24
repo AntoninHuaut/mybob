@@ -9,6 +9,7 @@ import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import { Scene } from '@babylonjs/core/scene';
 import { UniversalCamera } from '@babylonjs/core/Cameras/universalCamera';
+import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Ray } from '@babylonjs/core/Culling/ray';
 import { PointerEventTypes, PointerInfo } from '@babylonjs/core/Events/pointerEvents';
@@ -209,6 +210,60 @@ test('a layer at rest hides its pieces and answers nothing, then wakes without b
     pieces.length,
   );
   cleanup();
+});
+
+test('Vue 3D draws still pieces of one material together and takes them apart for an edit', (t) => {
+  const { scene, layer, cleanup } = setup();
+  // The null engine never links a PBR shader.
+  let linked = false;
+  t.mock.method(Mesh.prototype, 'isReady', () => linked);
+  let later = 0;
+  const clock = performance.now.bind(performance);
+  t.mock.method(performance, 'now', () => clock() + later);
+  try {
+    new UniversalCamera('camera', new Vector3(0, 5, 0), scene);
+    const twin = { ...item(), id: 'g', position: [6, 7] as [number, number] };
+    const batches = () =>
+      scene.meshes.filter((mesh) => mesh.metadata?.kind === 'furniture-batch' && mesh.isEnabled());
+    const undrawn = () =>
+      scene.meshes.filter(
+        (mesh) => mesh.metadata?.kind.startsWith('furniture') && mesh.layerMask === 0,
+      );
+    const draw = () => scene.onBeforeRenderObservable.notifyObservers(scene);
+    layer.setItems([item(), twin]);
+    draw();
+    assert.deepEqual(
+      [batches().length, undrawn().length],
+      [0, 0],
+      'no piece leaves before its batch',
+    );
+    linked = true;
+    draw();
+    assert.ok(batches().length > 1);
+    assert.ok(batches().every((mesh) => !mesh.isPickable && !mesh.checkCollisions));
+    assert.ok(
+      undrawn().every((mesh) => mesh.visibility === 1),
+      'the shadow map leaves out see-through pieces',
+    );
+    assert.ok(undrawn().some((mesh) => mesh.isPickable && mesh.metadata.id === 'g'));
+
+    layer.setItems([item(), { ...twin, position: [6, 6] }]);
+    draw();
+    assert.deepEqual(
+      [batches().length, undrawn().length],
+      [0, 0],
+      'an edit may be followed by more',
+    );
+    later = 400;
+    draw();
+    assert.ok(batches().length > 1);
+
+    layer.setView({ mode: 'walk', interactive: false });
+    draw();
+    assert.deepEqual([batches().length, undrawn().length], [0, 0]);
+  } finally {
+    cleanup();
+  }
 });
 
 test('clicking outside furniture clears the selected footprint without changing furniture', () => {
@@ -555,7 +610,7 @@ test('Plan draws the pieces as two meshes of symbols, which follow a move and le
     layer.setView({ mode: 'plan', interactive: true });
     assert.equal(symbols().length, 2);
     assert.ok(symbols().every((mesh) => !mesh.isPickable && !mesh.checkCollisions));
-    assert.ok(pieces().every((mesh) => mesh.visibility === 0 && mesh.isPickable));
+    assert.ok(pieces().every((mesh) => mesh.layerMask === 0 && mesh.isPickable));
 
     const kept = symbols();
     layer.setItems([{ ...bed, position: [5, 4], rotation: Math.PI / 2 }, other]);
@@ -573,7 +628,7 @@ test('Plan draws the pieces as two meshes of symbols, which follow a move and le
       layer.setView(view);
       assert.equal(symbols().length, 0);
       assert.equal(scene.getMaterialByName('furniture-plan-symbol-fill'), null);
-      assert.ok(pieces().every((mesh) => mesh.visibility === 1));
+      assert.ok(pieces().every((mesh) => mesh.layerMask !== 0));
     }
   } finally {
     cleanup();

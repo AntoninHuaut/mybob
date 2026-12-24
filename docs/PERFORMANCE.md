@@ -152,6 +152,10 @@ a single sample there. The demo hides this: it has a quarter of the draw calls.
   hides it, and each symbol took two draws of its own. Page captures of eight states (three zooms, a drag, the
   piece moved, Couleurs and back, the other level): not one pixel differs. The report that showed it came
   from an integrated Intel UHD 620, where Plan took 19 ms of main thread; not measured there again.
+- Furniture of Vue 3D and maison fermée drawn by material (`furnitureBatches.ts`), 1600 × 900: draw calls
+  521 → 307 and 631 → 417, main thread 2.04 → 1.59 and 2.85 → 2.25 ms. Same page with and without it, jitter
+  frozen, 14 viewpoints: at most 70 of 4 million channels differ by more than one level (24 at most), all at
+  edges, sun shadows included. Copying the pieces takes 26 ms, at the first image and after an edit.
 
 ## Tried and rejected
 
