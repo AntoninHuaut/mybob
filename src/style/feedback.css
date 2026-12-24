@@ -154,14 +154,10 @@ dialog p {
     bottom: 80px;
     max-width: calc(100% - 76px);
   }
-  .plan-edit-bar > button {
+  .plan-edit-bar.compact > button {
     min-width: 34px;
     min-height: 36px;
     padding: 4px;
-  }
-  .plan-edit-bar kbd,
-  .plan-edit-bar > button > .plan-edit-label {
-    display: none;
   }
   /* A phone has no Ctrl+Z: undo and redo stay in sight while the tools scroll under them. */
   .plan-edit-bar > :is(#undo-plan, #redo-plan, #undo-site, #redo-site) {
