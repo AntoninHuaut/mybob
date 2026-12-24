@@ -8,7 +8,7 @@ import {
   stairStep,
   VISITOR_RADIUS,
 } from '../src/model/visitor';
-import type { Level } from '../src/model/types';
+import type { Level, Stair } from '../src/model/types';
 
 const EYE = 1.65;
 
@@ -182,4 +182,34 @@ test('upstairs, the flight from below is walked down; lowered on it, the visitor
   const side: [number, number] = [4, 2.5 - VISITOR_RADIUS - 0.01];
   assert.deepEqual(stairStep(level, side, [0, 0.05], -1.5, [below]), [0, 0]);
   assert.deepEqual(stairStep(level, side, [-0.05, 0], -1.5, [below]), [-0.05, 0]);
+});
+
+test('a flight arriving under a sloping ceiling stays reachable to walk back down', () => {
+  const level = atticLevel();
+  // Flight climbs east (+x) to x = 0.8 (headroom 1.4 m < 1.70 m), exiting towards full headroom.
+  const below: Stair = { id: 's', start: [0.1, 4], end: [0.8, 4], width: 0.8, rise: 3, steps: 14 };
+  const approach: [number, number] = [limitX + VISITOR_RADIUS + 0.01, 4];
+  assert.deepEqual(headroomStep(level, undefined, approach, [-0.05, 0], EYE), [0, 0]);
+  assert.deepEqual(
+    headroomStep(level, undefined, approach, [-0.05, 0], EYE, 0, [below]),
+    [-0.05, 0],
+    'approach strip in front of the stair top passes',
+  );
+  assert.deepEqual(
+    headroomStep(level, undefined, [0.9, 4], [-0.05, 0], EYE, 0, [below]),
+    [-0.05, 0],
+    'stepping onto the flight footprint under the slope passes',
+  );
+  assert.deepEqual(
+    headroomStep(level, undefined, [0.5, 4], [-0.05, 0], EYE, -0.6, [below]),
+    [-0.05, 0],
+    'walking down the flight under the lower slope passes',
+  );
+  assert.deepEqual(
+    headroomStep(level, undefined, [limitX + VISITOR_RADIUS + 0.01, 6], [-0.05, 0], EYE, 0, [
+      below,
+    ]),
+    [0, 0],
+    'away from the stair, the low slope still blocks',
+  );
 });
