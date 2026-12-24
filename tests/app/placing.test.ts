@@ -180,6 +180,7 @@ test('a switch is linked by clicking a lamp in the house, and unlinked the same 
   house.furniture.openFurnitureEditor(plate().id);
   house.$('[data-plate-link]').click();
   assert.ok(!house.$('#linking-bar').hidden);
+  assert.ok(house.$('#plan-hint').hidden, 'one instruction at a time');
   house.press('Escape');
   assert.ok(house.$('#linking-bar').hidden);
 });

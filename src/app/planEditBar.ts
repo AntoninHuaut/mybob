@@ -255,7 +255,11 @@ export function restorePlan(direction: 'undo' | 'redo') {
 }
 
 const planHintLive = () =>
-  !!editableProject() && (open || siteEditOpen()) && !app.viewer.measureMode && !placingFurniture();
+  !!editableProject() &&
+  (open || siteEditOpen()) &&
+  !app.viewer.measureMode &&
+  !placingFurniture() &&
+  !linkingPlate();
 
 const hintState = (): PlanHintState => ({
   tool: planTool(),
