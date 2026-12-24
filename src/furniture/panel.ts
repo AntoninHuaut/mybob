@@ -1,7 +1,7 @@
 import './panel.css';
 import { FurnitureCatalogue, type CatalogueAdapter } from './catalogue';
 import { cm } from './categories/categoryForm';
-import { checked, disabled } from './formFields';
+import { disabled } from './formFields';
 import { FurnitureInspector, type FurnitureInspectorAdapter } from './inspector';
 import {
   createFurnitureSection,
@@ -11,6 +11,8 @@ import {
   type FurnitureItem,
   type FurnitureSection,
 } from './model';
+import { PictureShelf } from './pictures';
+import { groupAlike, piecesByRoom, type AlikePieces } from './roomList';
 import { captureFocus, quote, restoreFocus } from '../ui/focusKeeper';
 import { escapeHtml as esc, number } from '../ui/format';
 import { icon } from '../ui/icons';
@@ -22,9 +24,11 @@ export interface FurniturePanelAdapter extends FurnitureInspectorAdapter, Catalo
   onDuplicate(id: string): void;
   onLink(id: string, otherId: string): void;
   onUnlink(id: string): void;
-  onSelect(id: string | undefined): void;
+  /** `more` adds the piece to those chosen together, or takes it out. */
+  onSelect(id: string | undefined, more?: boolean): void;
+  /** The pieces chosen together; empty for a single selection. */
+  getChosenIds(): string[];
   onEdit(id: string): void;
-  onOverlays(options: { distances: boolean; clearances: boolean; openings: boolean }): void;
   getChecks(): { itemId: string; severity: 'warning' | 'error'; message: string }[];
 }
 
@@ -101,7 +105,11 @@ export function summarizePanelChecks(
 }
 
 export class FurniturePanel {
-  private overlays = { distances: true, clearances: false, openings: false };
+  private shelf: PictureShelf;
+  private view: 'rooms' | 'sections' = 'rooms';
+  private openGroups = new Set<string>();
+  /** Each click adds to the pieces chosen together: Maj has no equivalent on a touch screen. */
+  private choosing = false;
   private inspector: FurnitureInspector;
   private catalogue: FurnitureCatalogue;
   private sectionOpen = new Map<string, boolean>();
@@ -123,13 +131,13 @@ export class FurniturePanel {
     container.addEventListener('click', this.preventSectionToggle, true);
     container.addEventListener('click', this.click);
     container.addEventListener('dblclick', this.doubleClick);
-    container.addEventListener('change', this.change);
     container.addEventListener('submit', this.panelSubmit);
     container.addEventListener('toggle', this.sectionToggled, true);
     const onInspect = (open: boolean) => {
       adapter.onInspect?.(this.inspector.isOpen || this.catalogue.isOpen);
       if (!open && this.catalogue.isOpen) this.catalogue.focus();
     };
+    this.shelf = new PictureShelf(adapter.drawPicture);
     this.inspector = new FurnitureInspector(container, { ...adapter, onInspect });
     this.catalogue = new FurnitureCatalogue(container, { ...adapter, onInspect });
     this.render();
@@ -166,66 +174,98 @@ export class FurniturePanel {
     const checks = this.adapter.getChecks();
     const focused = captureFocus(this.container);
     const summary = summarizePanelChecks(checks, items);
-    const itemRow = (item: FurnitureItem) =>
-      `<div class="furniture-item${item.id === selectedId ? ' selected' : ''}"><button type="button" class="furniture-item-select" data-furniture-select="${esc(item.id)}" aria-pressed="${item.id === selectedId}"><span class="furniture-item-swatch" style="background:${/^#[a-f\d]{6}$/i.test(item.color) ? item.color : '#a5a18a'}"></span><span class="furniture-item-copy">${esc(item.name)}<small>${[item.width, item.depth, item.height].map((side) => number(cm(side), 0, 1)).join(' × ')} cm</small></span><span class="furniture-item-state">${item.locked ? '🔒' : ''}${checks.some((check) => check.itemId === item.id && check.severity === 'error') ? '<span class="furniture-alert-dot" title="Un conflit est à vérifier">!</span>' : ''}</span></button><button type="button" class="furniture-item-edit" data-furniture-edit-id="${esc(item.id)}" aria-label="Modifier ${esc(item.name)}" title="Modifier">${icon('edit', 15)}</button></div>`;
+    const chosen = new Set(this.adapter.getChosenIds());
+    if (selectedId) chosen.add(selectedId);
+    const alert = (some: FurnitureItem[]) =>
+      checks.some((check) => check.severity === 'error' && some.some((i) => i.id === check.itemId))
+        ? '<span class="furniture-alert-dot" title="Un conflit est à vérifier">!</span>'
+        : '';
+    const picture = (item: FurnitureItem) =>
+      `<canvas class="furniture-item-picture" data-picture-of="${esc(item.id)}" aria-hidden="true"></canvas>`;
+    const itemRow = (item: FurnitureItem, name = item.name) => {
+      const on = chosen.has(item.id);
+      const size = [item.width, item.depth, item.height].map((side) => number(cm(side), 0, 1));
+      return `<div class="furniture-item${on ? ' selected' : ''}"><button type="button" class="furniture-item-select" data-furniture-select="${esc(item.id)}" aria-pressed="${on}" title="${size.join(' × ')} cm">${picture(item)}<span class="furniture-item-copy">${esc(name)}</span><span class="furniture-item-state">${item.locked ? '🔒' : ''}${alert([item])}</span></button><button type="button" class="furniture-item-edit" data-furniture-edit-id="${esc(item.id)}" aria-label="Modifier ${esc(name)}" title="Modifier">${icon('edit', 15)}</button></div>`;
+    };
+    /** Alike pieces take one row, which opens on each of them. */
+    const groupRow = ({ key, label, items: alike }: AlikePieces, scope: string) => {
+      if (alike.length === 1) return itemRow(alike[0]);
+      const id = `${scope}/${key}`;
+      const holds = alike.some((item) => chosen.has(item.id));
+      const open = holds || this.openGroups.has(id);
+      const same = new Set(alike.map((item) => item.name)).size < alike.length;
+      return `<div class="furniture-item furniture-group-row${holds ? ' holds' : ''}"><button type="button" class="furniture-item-select" data-furniture-group="${esc(id)}" data-group-ids="${esc(JSON.stringify(alike.map((item) => item.id)))}" aria-expanded="${open}">${picture(alike[0])}<span class="furniture-item-copy">${esc(label)}</span><span class="furniture-item-state">${alert(alike)}<span class="furniture-group-count">×${alike.length}</span></span></button></div><div class="furniture-group-items"${open ? '' : ' hidden'}>${alike.map((item, index) => itemRow(item, same ? `${label} ${index + 1}` : item.name)).join('')}</div>`;
+    };
+    const rows = (some: FurnitureItem[], scope: string) =>
+      groupAlike(some)
+        .map((group) => groupRow(group, scope))
+        .join('');
     const validSectionIds = new Set(sections.map((section) => section.id));
     const ungrouped = items.filter(
       (item) => !item.sectionId || !validSectionIds.has(item.sectionId),
     );
-    const listHtml =
-      sections.length === 0
-        ? items.length
-          ? `<div class="furniture-items" role="group" aria-label="Meubles présents dans ce niveau">${items.map(itemRow).join('')}</div>`
-          : '<p class="furniture-empty">Ajoutez un premier meuble, puis déplacez-le dans la maison pour essayer votre idée.</p>'
-        : `${ungrouped.length ? `<div class="furniture-items" role="group" aria-label="Meubles sans section">${ungrouped.map(itemRow).join('')}</div>` : ''}${sections
-            .map((section, index) => {
-              const sectionItems = items.filter((item) => item.sectionId === section.id);
-              const renaming = this.renamingSectionId === section.id;
-              const open = renaming ? true : (this.sectionOpen.get(section.id) ?? true);
-              return `<details class="furniture-section" data-section-id="${esc(section.id)}"${open ? ' open' : ''}><summary class="furniture-section-summary"><span class="furniture-section-title"><span class="furniture-section-name">${esc(section.name)}</span><span class="badge furniture-section-count" data-variant="secondary">${sectionItems.length}</span></span><span class="furniture-section-actions"><button type="button" class="btn furniture-section-btn" data-variant="ghost" data-size="icon-sm" data-section-action="move-up" data-section-id="${esc(section.id)}" aria-label="Monter la section ${esc(section.name)}" title="Monter"${index === 0 ? ' disabled' : ''}>↑</button><button type="button" class="btn furniture-section-btn" data-variant="ghost" data-size="icon-sm" data-section-action="move-down" data-section-id="${esc(section.id)}" aria-label="Descendre la section ${esc(section.name)}" title="Descendre"${index === sections.length - 1 ? ' disabled' : ''}>↓</button><button type="button" class="btn furniture-section-btn" data-variant="ghost" data-size="icon-sm" data-section-action="add" data-section-id="${esc(section.id)}" aria-label="Ajouter un meuble dans ${esc(section.name)}" title="Ajouter un meuble dans cette section">+</button><button type="button" class="btn furniture-section-btn" data-variant="ghost" data-size="icon-sm" data-section-action="rename" data-section-id="${esc(section.id)}" aria-label="Renommer ${esc(section.name)}" title="Renommer">${icon('edit', 14)}</button><button type="button" class="btn furniture-section-btn" data-variant="destructive-ghost" data-size="icon-sm" data-section-action="delete" data-section-id="${esc(section.id)}" aria-label="Supprimer la section ${esc(section.name)}" title="Supprimer la section (les meubles restent dans la pièce)">${icon('trash', 14)}</button></span></summary><div class="furniture-section-body">${
-                renaming
-                  ? `<form class="furniture-section-form furniture-section-rename-form" data-section-rename-form="${esc(section.id)}"><label>Nouveau nom<input name="sectionName" class="input" maxlength="60" required value="${esc(section.name)}"></label><div class="furniture-section-form-error" role="status"></div><div class="furniture-section-form-actions"><button type="button" class="btn" data-variant="outline" data-size="sm" data-section-action="cancel-rename" data-section-id="${esc(section.id)}">Annuler</button><button type="submit" class="btn" data-size="sm">Enregistrer</button></div></form>`
-                  : ''
-              }${
-                sectionItems.length
-                  ? `<div class="furniture-items" role="group" aria-label="${esc(section.name)}">${sectionItems.map(itemRow).join('')}</div>`
-                  : '<p class="furniture-section-empty">Aucun meuble dans cette section.</p>'
-              }</div></details>`;
-            })
-            .join('')}`;
+    const roomsHtml = piecesByRoom(items, this.adapter.getLevel())
+      .map(
+        (room) =>
+          `<section class="furniture-room" aria-label="${esc(room.name)}"><h3>${esc(room.name)}<span>${room.items.length}</span></h3><div class="furniture-items">${rows(room.items, room.id)}</div></section>`,
+      )
+      .join('');
+    const inSections = sections.length > 0 && this.view === 'sections';
+    const listHtml = !inSections
+      ? roomsHtml ||
+        '<p class="furniture-empty">Ajoutez un premier meuble, puis déplacez-le dans la maison pour essayer votre idée.</p>'
+      : `${ungrouped.length ? `<div class="furniture-items" role="group" aria-label="Meubles sans section">${rows(ungrouped, '-')}</div>` : ''}${sections
+          .map((section, index) => {
+            const sectionItems = items.filter((item) => item.sectionId === section.id);
+            const renaming = this.renamingSectionId === section.id;
+            const open = renaming ? true : (this.sectionOpen.get(section.id) ?? true);
+            return `<details class="furniture-section" data-section-id="${esc(section.id)}"${open ? ' open' : ''}><summary class="furniture-section-summary"><span class="furniture-section-title"><span class="furniture-section-name">${esc(section.name)}</span><span class="badge furniture-section-count" data-variant="secondary">${sectionItems.length}</span></span><span class="furniture-section-actions"><button type="button" class="btn furniture-section-btn" data-variant="ghost" data-size="icon-sm" data-section-action="move-up" data-section-id="${esc(section.id)}" aria-label="Monter la section ${esc(section.name)}" title="Monter"${index === 0 ? ' disabled' : ''}>↑</button><button type="button" class="btn furniture-section-btn" data-variant="ghost" data-size="icon-sm" data-section-action="move-down" data-section-id="${esc(section.id)}" aria-label="Descendre la section ${esc(section.name)}" title="Descendre"${index === sections.length - 1 ? ' disabled' : ''}>↓</button><button type="button" class="btn furniture-section-btn" data-variant="ghost" data-size="icon-sm" data-section-action="add" data-section-id="${esc(section.id)}" aria-label="Ajouter un meuble dans ${esc(section.name)}" title="Ajouter un meuble dans cette section">+</button><button type="button" class="btn furniture-section-btn" data-variant="ghost" data-size="icon-sm" data-section-action="rename" data-section-id="${esc(section.id)}" aria-label="Renommer ${esc(section.name)}" title="Renommer">${icon('edit', 14)}</button><button type="button" class="btn furniture-section-btn" data-variant="destructive-ghost" data-size="icon-sm" data-section-action="delete" data-section-id="${esc(section.id)}" aria-label="Supprimer la section ${esc(section.name)}" title="Supprimer la section (les meubles restent dans la pièce)">${icon('trash', 14)}</button></span></summary><div class="furniture-section-body">${
+              renaming
+                ? `<form class="furniture-section-form furniture-section-rename-form" data-section-rename-form="${esc(section.id)}"><label>Nouveau nom<input name="sectionName" class="input" maxlength="60" required value="${esc(section.name)}"></label><div class="furniture-section-form-error" role="status"></div><div class="furniture-section-form-actions"><button type="button" class="btn" data-variant="outline" data-size="sm" data-section-action="cancel-rename" data-section-id="${esc(section.id)}">Annuler</button><button type="submit" class="btn" data-size="sm">Enregistrer</button></div></form>`
+                : ''
+            }${
+              sectionItems.length
+                ? `<div class="furniture-items" role="group" aria-label="${esc(section.name)}">${rows(sectionItems, section.id)}</div>`
+                : '<p class="furniture-section-empty">Aucun meuble dans cette section.</p>'
+            }</div></details>`;
+          })
+          .join('')}`;
     const createSectionForm = this.creatingSection
       ? `<form class="furniture-section-form" data-section-create-form><label>Nom de la section<input name="sectionName" class="input" maxlength="60" required placeholder="Ex. Salon, Coin nuit…"></label><div class="furniture-section-form-error" role="status"></div><div class="furniture-section-form-actions"><button type="button" class="btn" data-variant="outline" data-size="sm" data-furniture-action="cancel-section">Annuler</button><button type="submit" class="btn" data-size="sm">Créer</button></div></form>`
       : '';
+    const view = (id: typeof this.view, label: string) =>
+      `<button type="button" data-list-view="${id}" aria-pressed="${this.view === id}">${label}</button>`;
+    this.shelf.clear();
     this.container.innerHTML = `
-      <div class="furniture-heading"><div class="eyebrow">Aménagement</div><div class="furniture-history"><button type="button" class="btn" data-variant="outline" data-size="icon-sm" data-furniture-action="undo" aria-label="Annuler la dernière modification" title="Annuler · Ctrl Z"${disabled(!this.adapter.canUndo())}>↶</button><button type="button" class="btn" data-variant="outline" data-size="icon-sm" data-furniture-action="redo" aria-label="Rétablir la modification" title="Rétablir · Ctrl Maj Z"${disabled(!this.adapter.canRedo())}>↷</button></div></div>
-      <div class="furniture-actions-row"><button type="button" class="btn furniture-add" data-furniture-action="add">${icon('plus', 17)} Ajouter un meuble</button><button type="button" class="btn furniture-add-section" data-variant="outline" data-furniture-action="add-section"${sections.length >= MAX_FURNITURE_SECTIONS ? ' disabled title="Limite de 30 sections atteinte"' : ''}>+ Section</button></div>
-      ${createSectionForm}
+      <div class="furniture-actions-row"><button type="button" class="btn furniture-add" data-furniture-action="add">${icon('plus', 17)} Ajouter un meuble</button><div class="furniture-history"><button type="button" class="btn" data-variant="outline" data-size="icon-sm" data-furniture-action="undo" aria-label="Annuler la dernière modification" title="Annuler · Ctrl Z"${disabled(!this.adapter.canUndo())}>↶</button><button type="button" class="btn" data-variant="outline" data-size="icon-sm" data-furniture-action="redo" aria-label="Rétablir la modification" title="Rétablir · Ctrl Maj Z"${disabled(!this.adapter.canRedo())}>↷</button></div></div>
+      ${sections.length ? `<div class="furniture-views" role="group" aria-label="Ranger la liste par">${view('rooms', 'Pièces')}${view('sections', 'Sections')}</div>` : ''}
       ${listHtml}
+      ${createSectionForm}
+      <div class="furniture-list-tools">${items.length > 1 ? `<button type="button" class="btn" data-variant="ghost" data-size="sm" data-furniture-action="choose" aria-pressed="${this.choosing}" title="Aussi avec Maj + clic, ici ou dans la maison">${this.choosing ? 'Terminer la sélection' : 'Choisir plusieurs'}</button>` : ''}<button type="button" class="btn" data-variant="ghost" data-size="sm" data-furniture-action="add-section"${sections.length >= MAX_FURNITURE_SECTIONS ? ' disabled title="Limite de 30 sections atteinte"' : ' title="Vos propres groupes, en plus des pièces"'}>+ Section</button></div>
       ${
-        items.length
-          ? `<fieldset class="furniture-overlays"><legend>Repères</legend><label><input type="checkbox" class="input" data-furniture-overlay="distances"${checked(this.overlays.distances)}> Distances aux murs</label><label><input type="checkbox" class="input" data-furniture-overlay="clearances"${checked(this.overlays.clearances)}> Espaces de passage</label><label><input type="checkbox" class="input" data-furniture-overlay="openings"${checked(this.overlays.openings)}> Ouvertures des meubles</label></fieldset>${
-              summary.rows.length
-                ? `<details class="furniture-checks${summary.errorCount ? ' has-errors' : ''}"${this.container.querySelector<HTMLDetailsElement>('.furniture-checks')?.open ? ' open' : ''}><summary>${esc(summary.label)}</summary><div class="furniture-checks-list">${summary.rows
-                    .map(
-                      (row) =>
-                        `<button type="button" class="furniture-check ${row.severity}" data-furniture-select="${esc(row.itemId)}">${icon('info', 13)}<span>${row.html}</span></button>`,
-                    )
-                    .join(
-                      '',
-                    )}</div><small>Les passages et débattements sont des aides visuelles, à confirmer sur place.</small></details>`
-                : ''
-            }`
+        summary.rows.length
+          ? `<details class="furniture-checks${summary.errorCount ? ' has-errors' : ''}"${this.container.querySelector<HTMLDetailsElement>('.furniture-checks')?.open ? ' open' : ''}><summary>${esc(summary.label)}</summary><div class="furniture-checks-list">${summary.rows
+              .map(
+                (row) =>
+                  `<button type="button" class="furniture-check ${row.severity}" data-furniture-select="${esc(row.itemId)}">${icon('info', 13)}<span>${row.html}</span></button>`,
+              )
+              .join(
+                '',
+              )}</div><small>Les passages et débattements sont des aides visuelles, à confirmer sur place.</small></details>`
           : ''
       }
     `;
+    const byId = new Map(items.map((item) => [item.id, item]));
+    for (const canvas of this.container.querySelectorAll<HTMLCanvasElement>('[data-picture-of]'))
+      this.shelf.show(canvas, byId.get(canvas.dataset.pictureOf!)!);
     // A disabled Annuler/Rétablir cannot keep focus: Ajouter is the nearest stable control.
     if (focused) restoreFocus(this.container, focused, '[data-furniture-action="add"]');
     this.inspector.sync();
     this.catalogue.keepSection(sections);
   }
 
-  get overlayOptions() {
-    return { ...this.overlays };
+  stopChoosing() {
+    this.choosing = false;
   }
 
   /** Opens the settings of a piece over the list or the catalogue. */
@@ -242,10 +282,10 @@ export class FurniturePanel {
   private doubleClick = (event: Event) => {
     const id = (event.target as HTMLElement).closest<HTMLElement>('[data-furniture-select]')
       ?.dataset.furnitureSelect;
-    if (id) this.adapter.onEdit(id);
+    if (id && !this.choosing) this.adapter.onEdit(id);
   };
 
-  private click = (event: Event) => {
+  private click = (event: MouseEvent) => {
     const target = event.target as HTMLElement;
     if (target.closest('.furniture-section-actions')) {
       event.preventDefault();
@@ -270,7 +310,18 @@ export class FurniturePanel {
     }
     const select = target.closest<HTMLElement>('[data-furniture-select]');
     if (select) {
-      this.adapter.onSelect(select.dataset.furnitureSelect!);
+      this.adapter.onSelect(select.dataset.furnitureSelect!, event.shiftKey || this.choosing);
+      this.render();
+      return;
+    }
+    const group = target.closest<HTMLElement>('[data-furniture-group]');
+    if (group) {
+      this.pressGroup(group, event.shiftKey || this.choosing);
+      return;
+    }
+    const view = target.closest<HTMLElement>('[data-list-view]')?.dataset.listView;
+    if (view) {
+      this.view = view as typeof this.view;
       this.render();
       return;
     }
@@ -297,11 +348,25 @@ export class FurniturePanel {
     } else if (action === 'redo') {
       this.adapter.onRedo();
       this.render();
-    } else if (action === 'deselect') {
-      this.adapter.onSelect(undefined);
+    } else if (action === 'choose') {
+      this.choosing = !this.choosing;
+      if (!this.choosing) this.adapter.onSelect(undefined);
       this.render();
     }
   };
+
+  private pressGroup(row: HTMLElement, more: boolean) {
+    const ids: string[] = JSON.parse(row.dataset.groupIds!);
+    const chosen = this.adapter.getChosenIds();
+    if (more) {
+      const missing = ids.filter((id) => !chosen.includes(id));
+      for (const id of missing.length ? missing : ids) this.adapter.onSelect(id, true);
+    } else {
+      const key = row.dataset.furnitureGroup!;
+      if (!this.openGroups.delete(key)) this.openGroups.add(key);
+    }
+    this.render();
+  }
 
   private handleSectionAction(action: string, sectionId: string) {
     const items = this.adapter.getItems();
@@ -364,6 +429,7 @@ export class FurniturePanel {
         const created = createFurnitureSection(input.value, sections);
         if (!this.adapter.onCommitLayout(items, [...sections, created])) return;
         this.creatingSection = false;
+        this.view = 'sections';
         this.sectionOpen.set(created.id, true);
         this.render();
       } else {
@@ -390,14 +456,6 @@ export class FurniturePanel {
     }
   };
 
-  private change = (event: Event) => {
-    const input = event.target as HTMLInputElement;
-    const key = input.dataset.furnitureOverlay as keyof typeof this.overlays | undefined;
-    if (!key) return;
-    this.overlays[key] = input.checked;
-    this.adapter.onOverlays({ ...this.overlays });
-  };
-
   /** Opens the catalogue in place of the list; what it adds goes in `sectionId`. */
   openAdd(sectionId?: string, chosen?: string) {
     this.inspector.close();
@@ -418,10 +476,10 @@ export class FurniturePanel {
   }
 
   dispose() {
+    this.shelf.clear();
     this.container.removeEventListener('click', this.preventSectionToggle, true);
     this.container.removeEventListener('click', this.click);
     this.container.removeEventListener('dblclick', this.doubleClick);
-    this.container.removeEventListener('change', this.change);
     this.container.removeEventListener('submit', this.panelSubmit);
     this.container.removeEventListener('toggle', this.sectionToggled, true);
     this.inspector.dispose();

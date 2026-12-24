@@ -8,8 +8,8 @@ import {
   type CatalogueEntry,
   type Placeable,
 } from './catalogueEntries';
-import { createFurniture, type FurnitureItem, type FurnitureSection } from './model';
-import type { Picture } from './thumbnail';
+import { createFurniture, type FurnitureSection } from './model';
+import { PictureShelf, type DrawPicture } from './pictures';
 
 export interface CatalogueAdapter {
   /** The entry that follows the pointer until a click sets it down. */
@@ -19,11 +19,8 @@ export interface CatalogueAdapter {
   onStopPlacing(): void;
   onInspect?(open: boolean): void;
   /** A piece as it stands in the house; none without a 3D engine. */
-  drawPicture?(item: FurnitureItem, width: number, height: number): Picture;
+  drawPicture?: DrawPicture;
 }
-
-/** In canvas pixels: twice the size on screen, for sharp edges. */
-const PICTURE = { width: 176, height: 128 };
 
 /** The ceiling light is no piece of furniture: nothing to build a picture from. */
 const LIGHT_PICTURE =
@@ -40,7 +37,7 @@ export class FurnitureCatalogue {
   private section?: FurnitureSection;
   private opener?: string;
   private family = '';
-  private pictures = new Map<string, Picture>();
+  private shelf: PictureShelf;
 
   constructor(
     private list: HTMLElement,
@@ -52,13 +49,18 @@ export class FurnitureCatalogue {
     const chip = (family: string) =>
       `<button type="button" data-catalogue-family="${esc(family)}" aria-pressed="${!family}">${esc(family || 'Tout')}</button>`;
     const card = ({ id, label, piece }: CatalogueEntry) =>
-      `<button type="button" class="furniture-card" data-catalogue-entry="${id}" aria-pressed="false">${piece ? `<canvas width="${PICTURE.width}" height="${PICTURE.height}" aria-hidden="true"></canvas>` : LIGHT_PICTURE}<span>${label}</span></button>`;
+      `<button type="button" class="furniture-card" data-catalogue-entry="${id}" aria-pressed="false">${piece ? `<canvas aria-hidden="true"></canvas>` : LIGHT_PICTURE}<span>${label}</span></button>`;
     this.root.innerHTML = `<header class="furniture-inspector-head"><button type="button" class="btn" data-variant="ghost" data-size="icon-sm" data-catalogue-close aria-label="Retour à la liste">${icon('chevron', 18)}</button><h2 id="furniture-catalogue-title"></h2></header>
       <input type="search" class="input" placeholder="Rechercher : canapé, prise…" aria-label="Rechercher dans le catalogue">
       <div class="furniture-catalogue-families" role="group" aria-label="Familles">${['', ...CATALOGUE_FAMILIES.map(({ title }) => title)].map(chip).join('')}</div>
       ${CATALOGUE_FAMILIES.map(({ title, entries }) => `<div role="group" aria-label="${esc(title)}" data-catalogue-group="${esc(title)}"><h3>${esc(title)}</h3><div class="furniture-catalogue-cards">${entries.map(card).join('')}</div></div>`).join('')}
       <p role="status" data-catalogue-empty></p>`;
     list.after(this.root);
+    this.shelf = new PictureShelf(adapter.drawPicture);
+    for (const card of this.cards) {
+      const { piece } = catalogueEntry(card.dataset.catalogueEntry!);
+      if (piece) this.shelf.show(card.querySelector('canvas')!, createFurniture(piece));
+    }
     this.root.addEventListener('click', this.click);
     this.root.addEventListener('input', this.filter);
     this.root.addEventListener('keydown', this.keydown);
@@ -95,7 +97,6 @@ export class FurnitureCatalogue {
         .focus({ preventScroll: true });
       if (this.adapter.getPlacing() !== chosen) this.choose(chosen);
     } else this.focus();
-    this.draw(this.cards);
   }
 
   focus() {
@@ -139,28 +140,8 @@ export class FurnitureCatalogue {
 
   dispose() {
     this.close();
+    this.shelf.clear();
     this.root.remove();
-  }
-
-  /** One picture per frame, so the catalogue opens at once. */
-  private draw(cards: HTMLButtonElement[]) {
-    const missing = cards.filter(
-      ({ dataset }) =>
-        catalogueEntry(dataset.catalogueEntry!).piece &&
-        !this.pictures.has(dataset.catalogueEntry!),
-    );
-    // What is on screen first.
-    const next = missing.find((card) => !card.closest('[hidden]')) ?? missing[0];
-    const draw = this.adapter.drawPicture;
-    if (!draw || !next || !this.shown || typeof ImageData === 'undefined') return;
-    const canvas = next.querySelector('canvas')!;
-    const { id, piece } = catalogueEntry(next.dataset.catalogueEntry!);
-    const picture = draw(createFurniture(piece), canvas.width, canvas.height);
-    this.pictures.set(id, picture);
-    canvas
-      .getContext('2d')
-      ?.putImageData(new ImageData(picture.data, picture.width, picture.height), 0, 0);
-    requestAnimationFrame(() => this.draw(cards));
   }
 
   /** A search looks in every family. */

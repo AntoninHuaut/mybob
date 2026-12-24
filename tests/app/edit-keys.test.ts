@@ -43,6 +43,20 @@ test('Delete removes the furniture just selected, not the wall selected before i
   assert.equal(pieces().length, count - 1);
 });
 
+test('Maj + clic gathers pieces, a plain choice or Échap lets them go', () => {
+  const pane = house.$('#arrangement-panel .arrangement-panel');
+  house.furniture.selectFurniture('demo-chaise-2');
+  assert.equal(pane.hidden, true);
+  house.furniture.selectFurniture('demo-canape', true);
+  assert.equal(pane.hidden, false);
+  assert.match(pane.textContent!, /meubles sélectionnés/);
+  house.press('Escape');
+  assert.equal(pane.hidden, true);
+  house.furniture.selectFurniture('demo-chaise-2', true);
+  assert.equal(pane.hidden, true, 'one piece is a plain selection');
+  house.furniture.selectFurniture(undefined);
+});
+
 test('undo takes back the last edit, plan or furniture, while the plan bar is open', () => {
   const count = pieces().length;
   house.press('z', { ctrlKey: true });
