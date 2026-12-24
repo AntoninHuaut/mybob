@@ -37,6 +37,10 @@ type OrbitTemporal = Pick<
   TAARenderingPipeline,
   'dispose' | 'samples' | 'isEnabled' | 'factor' | 'disableOnCameraMove'
 >;
+/** Babylon frees a history only with its camera or its pipeline. */
+interface HistoryOwner {
+  _disposeHistoriesOf?(camera: Camera): void;
+}
 type Temporal = Pick<TAARenderingPipeline, 'dispose' | 'samples'> &
   Partial<Pick<TAARenderingPipeline, 'reprojectHistory'>>;
 interface EffectFactories {
@@ -318,7 +322,11 @@ export class ViewEffects {
       // Appending TAA behind tail passes would reverse the chain on reentry.
       if (wantEffects) this.detachOrbitTail(camera);
       this.orbitTaa.isEnabled = wantEffects;
-      if (!wantEffects) camera.getProjectionMatrix(true);
+      if (!wantEffects) {
+        camera.getProjectionMatrix(true);
+        // Two full-size 16-bit images, which a disabled pipeline keeps and restarts anyway.
+        (this.orbitTaa as unknown as HistoryOwner)._disposeHistoriesOf?.(camera);
+      }
     }
     // Occlusion sits between the temporal refinement and FXAA/bloom, so it waits for
     // the refinement's one attempt and is appended with tail passes detached; FXAA and

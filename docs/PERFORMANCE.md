@@ -131,6 +131,11 @@ a single sample there. The demo hides this: it has a quarter of the draw calls.
 
 - Gravity at rest: 0.3 ms per image of the visit went into testing a visitor who does not move
   (`WalkRest` now skips it).
+- Render targets of the visit, 1600 × 900: about 141 → 108 MiB. The prepass writes its colour in
+  8 bits and its velocity in two components (`leanPrePass.ts`), and Vue 3D's accumulated images are
+  freed outside it. Images compared on six views: no difference beyond that between two runs of the
+  same version. No time gained in the visit on this GPU, 0.1 to 0.2 ms in Vue 3D and maison fermée;
+  a tile-based GPU, short of bandwidth, is the target and is not measured.
 
 ## Tried and rejected
 
