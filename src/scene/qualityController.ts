@@ -257,8 +257,13 @@ export class QualityController {
    * « Qualité » for every view: automatic views start at `starts[view]`, where this machine
    * left them, or at `seed` (`qualitySeed`). Effects a lower tier removed are built again.
    */
-  setQuality(quality: Quality, starts: Record<string, QualityStart>, seed?: QualityStart) {
-    this.resolutions.configure(quality, starts, seed);
+  setQuality(
+    quality: Quality,
+    starts: Record<string, QualityStart>,
+    seed?: QualityStart,
+    floor?: number,
+  ) {
+    this.resolutions.configure(quality, starts, seed, floor);
     this.renderScale = Number.NaN; // the next image applies the policy's scale
     if (!this.host.getScene()) return;
     this.applyEffectTier();

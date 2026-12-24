@@ -99,7 +99,7 @@ One line per area: **area** — files — role.
 - **Walk sharpness in motion** — `src/scene/sharpTemporal.ts` — Babylon's TAA shader patched to read its moving history with Catmull-Rom
 - **View effect lifecycle** — `src/scene/viewEffects.ts` — Scene-owned environment and pipelines, camera replacement, effect tiers and disposal
 - **Diagnostics** — `src/scene/diagnostics.ts` — `mybob.diag()`: engine, GPU and class, refresh, frame rate, resolution, scene
-- **Device profile** — `src/scene/deviceProfile.ts` — GPU class from the renderer string; display refresh rate from idle render-loop ticks
+- **Device profile** — `src/scene/deviceProfile.ts` — GPU class from the renderer string; tablets (`isTablet`); display refresh rate from idle render-loop ticks
 - **Headset report** — `src/scene/headsetReport.ts` — Headset frame-time median/p95, missed refreshes, rates, scale, foveation; shown on exit in a `?diagnostic` session
 - **Frame profiler** — `src/scene/frameProfiler.ts` — `mybob.profile(s)`: GPU/CPU time and draw calls per image of the current view, loaded on demand
 - **Performance report** — `src/ui/performanceReport.ts` — `?diagnostic` link: measures every view and shows a report to copy, no console needed
@@ -726,7 +726,9 @@ last call, and read back at start-up.
   step per series, in every view (100, 90, 80, 67 %, `SCALE_FLOOR`), and only at 67 % drops
   effect tiers, one per series: the occlusion (`OCCLUSION_TIER`, faded out over 0.8 s), then
   the sun shadow's PCF filtering to low (`SHADOW_TIER`, `applyShadowTier`), then the visit's
-  FXAA (`BLOOM_TIER`). The owner's rule (#312): effects are the very last thing to give up. Plan
+  FXAA (`BLOOM_TIER`). The owner's rule (#312): effects are the very last thing to give up,
+  except on a tablet (`isTablet`), where automatic starts at 100 % and drops effect tiers without
+  ever going under it (`TABLET_FLOOR`, owner 2026-12-24): 67 % is too soft on so dense a screen. Plan
   has no tier. « Haute » is today's full look: every effect, never under 100 %, still
   sharper when the machine keeps up. « Moyenne » is 67 % with every effect, « Basse » 67 %
   with every tier; neither adapts. Full resolution is one rendered pixel per CSS pixel,
@@ -746,8 +748,9 @@ last call, and read back at start-up.
   125 % on 2K, none below; steps are 10 % apart, the cap last. A phone (short side under
   600 CSS pixels, ratio 2 or more) or any touch screen (`maxTouchPoints` over 1, ratio 2 or more: tablets
   of any brand, with or without a trackpad, and dense touch laptops) goes
-  to 200 % by steps of 25 %: one pixel per CSS pixel is visibly blurry there. In automatic it starts at 67 % like
-  any integrated GPU, so only a device that holds its refresh rate gets sharper. With several screens the cap
+  to 200 % by steps of 25 %: one pixel per CSS pixel is visibly blurry there. In automatic a phone or a touch laptop
+  starts at 67 % like any integrated GPU, a tablet at 100 %; only a device that holds its refresh
+  rate gets sharper. With several screens the cap
   is read again when the window changes screen (`screen` `change`, resize, focus, and a 2 s
   check): every view starts over under the new cap. A headset session skips all of this.
   Falling 15 % behind the refresh at an up-scale goes back one step without touching the

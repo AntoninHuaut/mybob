@@ -72,6 +72,11 @@ not measured yet. On 2026-12-23 the owner reported a steady
 the device: a trackpad keyboard makes the main pointer fine, which kept the ceiling at 100 %;
 `upscaleCap` now reads the touch points instead.
 
+Measured 2026-12-24 on an iPad (`?diagnostic`, Chrome, 60 Hz screen, private house), scales that only
+« Automatique » allows: Visite 59 fps at 90 % (CPU median 4 ms), Vue 3D 60 fps at 100 %, Plan and
+maison fermée 60 fps at 67 %. The owner saw 48 fps in Visite and a soft image; the 48 fps were not
+reproduced. Automatic now keeps a tablet at 100 % or more (`TABLET_FLOOR`); not yet measured there.
+
 ## Plan editing responsiveness
 
 Wall and corner drags on the Plan (#359, measured alongside #322): `#plan-selection` carries
@@ -107,3 +112,7 @@ Each was measured and gave a visual regression or no gain; retry only with new e
 - Front-to-back sorting, disabling canvas MSAA, texture decoding in a Worker: no gain. (Texture
   _generation_ does run in a worker since #321: it costs far more than decoding.)
 - Walk collisions and picking: already under 0.2 ms.
+- Hiding the rooms behind walls in Visite (2026-12-24, RX 9060 XT, private house, 1366 × 900, two
+  rooms, upper bound: every opaque mesh no ray reaches): draw calls 306 → 62 and 382 → 73, CPU
+  1.9 → 0.7 and 2.5 → 1.0 ms, but GPU only about 10 % less. The CPU is not what limits a tablet
+  (4 ms), and what is out of the field of view is already skipped by Babylon.

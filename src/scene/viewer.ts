@@ -2261,8 +2261,13 @@ export class HouseViewer {
    * « Qualité » for every view: automatic views start at `starts[view]`, where this machine
    * left them, or at `seed` (`qualitySeed`). Effects a lower tier removed are built again.
    */
-  setQuality(quality: Quality, starts: Record<string, QualityStart>, seed?: QualityStart) {
-    this.quality.setQuality(quality, starts, seed);
+  setQuality(
+    quality: Quality,
+    starts: Record<string, QualityStart>,
+    seed?: QualityStart,
+    floor?: number,
+  ) {
+    this.quality.setQuality(quality, starts, seed, floor);
     // Fixed per machine, not per step: a look that changes by itself reads as a bug.
     this.setArchitecturalMode(quality === 'high' || (quality === 'auto' && !seed));
   }

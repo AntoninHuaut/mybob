@@ -69,3 +69,10 @@ test('the note says resolution goes before effects, and what automatic found her
   assert.match(qualityNote({ quality: 'medium', detected: {} }, 1), /67 %/);
   assert.match(qualityNote({ quality: 'low', detected: {} }, 1), /contours moins lissés/);
 });
+
+test('on a tablet the note promises 100 % at least and shows no older, lower start', () => {
+  const note = qualityNote({ quality: 'auto', detected: { walk: { scale: 0.67, tier: 0 } } }, 2, 1);
+  assert.match(note, /jamais sous 100 %/);
+  assert.match(note, /Visite 100 %/);
+  assert.doesNotMatch(note, /67 %/);
+});

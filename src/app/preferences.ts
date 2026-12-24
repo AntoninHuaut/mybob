@@ -12,9 +12,16 @@ import {
   qualityNote,
   type QualitySettings,
 } from '../ui/quality';
-import { QUALITIES, qualitySeed, screenCap, type Quality } from '../scene/adaptiveResolution';
+import {
+  QUALITIES,
+  qualitySeed,
+  SCALE_FLOOR,
+  screenCap,
+  TABLET_FLOOR,
+  type Quality,
+} from '../scene/adaptiveResolution';
 import { engineInfo, gpuName, type DiagnosticEngine } from '../scene/diagnostics';
-import { gpuClass } from '../scene/deviceProfile';
+import { gpuClass, isTablet } from '../scene/deviceProfile';
 import { setHidden } from '../ui/domWrites';
 import { number } from '../ui/format';
 import { syncRangeProgress } from '../ui/rangeSync';
@@ -80,16 +87,27 @@ function saveQuality() {
   } catch {
     /* optional persistence */
   }
-  el('#quality').title = qualityNote(qualitySettings);
+  el('#quality').title = qualityNote(qualitySettings, screenCap(), qualityFloor());
 }
 
 const viewerEngine = () => app.viewer.engine as unknown as DiagnosticEngine;
+
+/** The scale automatic never goes under: a tablet's, or the ladder's own. */
+const qualityFloor = () =>
+  isTablet(engineInfo(viewerEngine()).renderer, {
+    width: window.screen.width,
+    height: window.screen.height,
+    pixelRatio: window.devicePixelRatio,
+    touchPoints: navigator.maxTouchPoints,
+  })
+    ? TABLET_FLOOR
+    : SCALE_FLOOR;
 
 /** Hands the viewer the chosen quality, seeded by this GPU's class for a never-measured view. */
 function configureQuality() {
   const engine = viewerEngine();
   const seed = qualitySeed(gpuClass(engineInfo(engine).renderer, navigator.userAgent));
-  app.viewer.setQuality(qualitySettings.quality, qualitySettings.detected, seed);
+  app.viewer.setQuality(qualitySettings.quality, qualitySettings.detected, seed, qualityFloor());
 }
 
 /** « Qualité »: the saved choice, on this GPU. */
@@ -99,7 +117,7 @@ export function applyQuality() {
   qualitySettings = forDevice(read, gpuName(viewerEngine()));
   // Written only on first run or when switching GPUs, not on every project load.
   if (raw === null || read.device !== qualitySettings.device) saveQuality();
-  else el('#quality').title = qualityNote(qualitySettings);
+  else el('#quality').title = qualityNote(qualitySettings, screenCap(), qualityFloor());
   el<HTMLSelectElement>('#quality').value = qualitySettings.quality;
   configureQuality();
   watchScreenCap();
@@ -132,7 +150,7 @@ function watchScreenCap() {
     if (cap === watchedCap) return;
     watchedCap = cap;
     app.viewer.setScreenCap(cap);
-    el('#quality').title = qualityNote(qualitySettings, cap);
+    el('#quality').title = qualityNote(qualitySettings, cap, qualityFloor());
   };
   (window.screen as Screen & EventTarget).addEventListener?.('change', check);
   window.addEventListener('resize', check);

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { gpuClass, RefreshRateEstimator, screenRateHz } from '../src/scene/deviceProfile';
+import { gpuClass, isTablet, RefreshRateEstimator, screenRateHz } from '../src/scene/deviceProfile';
 
 const DESKTOP = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/158.0.0.0 Safari/537.36';
 const QUEST =
@@ -82,4 +82,13 @@ test("a phone's uneven clock does not raise the rate: 61 to 65 Hz read is a 60 H
     [72, 72],
   ])
     assert.equal(screenRateHz(read), rate, `${read} Hz`);
+});
+
+test('a tablet is a dense touch screen wider than a phone, on a mobile GPU', () => {
+  const screen = { width: 834, height: 1194, pixelRatio: 2, touchPoints: 5 };
+  assert.equal(isTablet('Apple GPU', screen), true);
+  assert.equal(isTablet('Adreno (TM) 740', { ...screen, width: 800, height: 1280 }), true);
+  assert.equal(isTablet('Apple GPU', { ...screen, width: 402, height: 874 }), false, 'a phone');
+  assert.equal(isTablet('Apple M4', { ...screen, touchPoints: 0 }), false, 'a Mac');
+  assert.equal(isTablet('Intel(R) Arc(TM) Graphics', screen), false, 'a touch laptop');
 });

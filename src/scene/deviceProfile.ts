@@ -35,6 +35,24 @@ export function gpuClass(renderer: string | undefined, userAgent: string): GpuCl
   return 'unknown';
 }
 
+/** A phone's short side, in CSS pixels, stays under this. */
+export const PHONE_SIDE = 600;
+/** Graphics of phones and tablets, never of a touch laptop. */
+const MOBILE_GPU = /Apple|Adreno|Mali|PowerVR|Xclipse/i;
+
+/** A touch screen wider than a phone, dense enough to look soft under one pixel per CSS pixel. */
+export function isTablet(
+  renderer: string | undefined,
+  screen: { width: number; height: number; pixelRatio: number; touchPoints: number },
+): boolean {
+  return (
+    MOBILE_GPU.test(renderer ?? '') &&
+    screen.touchPoints > 1 &&
+    screen.pixelRatio >= 2 &&
+    Math.min(screen.width, screen.height) >= PHONE_SIDE
+  );
+}
+
 /** Refresh rates a display runs at. */
 export const REFRESH_RATES_HZ = [60, 75, 90, 100, 120, 144, 165, 240] as const;
 
