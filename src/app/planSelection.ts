@@ -670,14 +670,14 @@ export function syncSelectionScope() {
 
 export function syncPlanSelection() {
   if (!inspector) return;
-  if (!planEditBarOpen() || planTools.isActive('wall')) {
+  if (!planEditBarOpen() || planTools.drawingActive()) {
     selection = undefined;
     placing = undefined;
     placingStair = false;
+    levelPanel = false;
   }
   const armed = !!placing || placingStair;
-  if (!planEditBarOpen() || planTools.isActive('wall') || planTools.isActive('roof') || armed)
-    levelPanel = false;
+  if (armed) levelPanel = false;
   const live = planSelectionLive();
   if (live && levelPanel && !selection)
     inspector.showLevel(app.viewer.level, editableProject()?.finishes);

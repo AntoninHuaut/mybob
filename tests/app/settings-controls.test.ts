@@ -74,3 +74,14 @@ test('Delete on another level cannot remove a light left behind', () => {
   house.press('Delete');
   assert.deepEqual(house.app.current.levels[0].lights, ground.lights);
 });
+
+test('leaving the roof tool does not reopen a previous wall selection', () => {
+  const [wall] = house.app.viewer.level.walls;
+  click([wall.start[0] * 0.9 + wall.end[0] * 0.1, wall.start[1] * 0.9 + wall.end[1] * 0.1]);
+  assert.ok(!house.$('#plan-inspector').hidden);
+  house.$('#roof-tool').click();
+  assert.ok(!house.$('#roof-inspector').hidden);
+  house.press('Escape');
+  assert.ok(house.$('#roof-inspector').hidden);
+  assert.ok(house.$('#plan-inspector').hidden);
+});
