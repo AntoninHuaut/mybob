@@ -163,7 +163,7 @@ export class SolarTimeline {
   private scheduleFrame(callback: () => void): number {
     return typeof requestAnimationFrame === 'function' ? requestAnimationFrame(callback) : 0;
   }
-  private stopAnimation() {
+  stopAnimation() {
     if (!this.animation) return;
     if (this.animation.frame && typeof cancelAnimationFrame === 'function')
       cancelAnimationFrame(this.animation.frame);

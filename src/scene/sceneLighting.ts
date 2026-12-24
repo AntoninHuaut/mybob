@@ -12,10 +12,19 @@ import {
   INTERIOR_FIXTURE_INTENSITY,
   NIGHT_FIXTURE_INTENSITY,
   NIGHT_HEMISPHERIC_INTENSITY,
+  NIGHT_OVERVIEW_FIXTURE_INTENSITY,
 } from './interiorAmbience';
 import { twilight, type SolarPosition } from './solar';
+import { smoothstep } from './surfaceMaps';
 import { SHADOW_TIER } from './adaptiveResolution';
 import { activeRenderProfile } from './architecturalMode';
+
+/** Vue 3D at night: a cold moon and sky, so that the lamps read as warm. */
+const MOON_COLOR = Color3.FromHexString('#9db8ff');
+const MOON_INTENSITY = 0.7;
+const NIGHT_SKY_COLOR = Color3.FromHexString('#7f9ce6');
+const NIGHT_GROUND_COLOR = Color3.FromHexString('#2b3658');
+const NIGHT_OVERVIEW_HEMISPHERIC = 0.34;
 
 export type LightingMode = 'overview' | 'plan' | 'walk';
 
@@ -25,9 +34,9 @@ export type LightingMode = 'overview' | 'plan' | 'walk';
  * this was made are the preset every mode and a cleared solar preview restore.
  */
 export class SceneLighting {
+  private readonly baseSky: Color3;
   private readonly baseGround: Color3;
   private readonly baseSun: { direction: Vector3; position: Vector3; diffuse: Color3 };
-  private diffuseBeforePlan?: Color3;
   private shadowsBeforeSuppression?: boolean;
 
   constructor(
@@ -35,6 +44,7 @@ export class SceneLighting {
     readonly hemispheric: HemisphericLight,
     readonly sun: DirectionalLight,
   ) {
+    this.baseSky = hemispheric.diffuse.clone();
     this.baseGround = hemispheric.groundColor.clone();
     this.baseSun = {
       direction: sun.direction.clone(),
@@ -52,17 +62,13 @@ export class SceneLighting {
   ) {
     const { hemispheric, sun } = this;
     if (mode === 'plan') {
-      this.diffuseBeforePlan ??= hemispheric.diffuse.clone();
       hemispheric.diffuse = Color3.White();
       hemispheric.groundColor = Color3.White();
       hemispheric.intensity = 0.9;
       sun.intensity = 0;
       return;
     }
-    if (this.diffuseBeforePlan) {
-      hemispheric.diffuse = this.diffuseBeforePlan;
-      this.diffuseBeforePlan = undefined;
-    }
+    hemispheric.diffuse = this.baseSky.clone();
     // Always the preset bounce, never the live one, which the visit replaces.
     const interior = mode === 'walk';
     const profile = activeRenderProfile(architectural, mode, immersive);
@@ -84,16 +90,33 @@ export class SceneLighting {
         level.elevation + level.ceilingHeight / 2,
         centre[1],
       ).subtract(direction.scale(30));
+      // Composed for Vue 3D: the visit keeps its own sun's strength.
+      const ready =
+        solar.sunlight && interior ? profile.walkSunIntensity : solar.sunlight?.intensity;
       sun.intensity = daylight
-        ? 0.8 * Math.sqrt(Math.max(0, Math.sin((solar.altitudeDeg * Math.PI) / 180)))
+        ? (ready ?? 0.8 * Math.sqrt(Math.max(0, Math.sin((solar.altitudeDeg * Math.PI) / 180))))
         : 0;
-      sun.diffuse = Color3.Lerp(
-        Color3.FromHexString('#ffbd7a'),
-        Color3.FromHexString('#fff5e6'),
-        Math.max(0, Math.min(1, solar.altitudeDeg / 35)),
-      );
-      const night = interior ? NIGHT_HEMISPHERIC_INTENSITY : 0.1;
-      hemispheric.intensity = night + (0.35 - night) * twilight(solar.altitudeDeg);
+      sun.diffuse = solar.sunlight
+        ? Color3.FromHexString(solar.sunlight.color)
+        : Color3.Lerp(
+            Color3.FromHexString('#ffbd7a'),
+            Color3.FromHexString('#fff5e6'),
+            Math.max(0, Math.min(1, solar.altitudeDeg / 35)),
+          );
+      const night = 1 - twilight(solar.altitudeDeg);
+      const nightFill = interior ? NIGHT_HEMISPHERIC_INTENSITY : NIGHT_OVERVIEW_HEMISPHERIC;
+      hemispheric.intensity = nightFill + (0.35 - nightFill) * twilight(solar.altitudeDeg);
+      if (!interior) {
+        hemispheric.diffuse = Color3.Lerp(this.baseSky, NIGHT_SKY_COLOR, night);
+        hemispheric.groundColor = Color3.Lerp(this.baseGround, NIGHT_GROUND_COLOR, night);
+        // The moon stands where the standard sun does, and rises late: dusk has neither.
+        if (!daylight) {
+          sun.direction = this.baseSun.direction.clone();
+          sun.position = this.baseSun.position.clone();
+          sun.diffuse = MOON_COLOR.clone();
+          sun.intensity = MOON_INTENSITY * (1 - smoothstep(-12, -4, solar.altitudeDeg));
+        }
+      }
     } else {
       sun.direction = this.baseSun.direction.clone();
       sun.position = this.baseSun.position.clone();
@@ -162,11 +185,13 @@ export function applyFixtureLights(
   const night = altitudeDeg === undefined ? 0 : 1 - twilight(altitudeDeg);
   const visit =
     INTERIOR_FIXTURE_INTENSITY + (NIGHT_FIXTURE_INTENSITY - INTERIOR_FIXTURE_INTENSITY) * night;
-  const intensity = mode === 'walk' ? visit : FIXTURE_LIGHT_INTENSITY;
+  const overview =
+    FIXTURE_LIGHT_INTENSITY + (NIGHT_OVERVIEW_FIXTURE_INTENSITY - FIXTURE_LIGHT_INTENSITY) * night;
+  const intensity = mode === 'walk' ? visit : overview;
   for (const light of lights) {
     const lit = isLit(light.id);
     light.intensity = lit && mode !== 'plan' ? intensity * (light.strength ?? 1) : 0;
     light.setGlow(lit);
   }
-  updateRoomLights(scene, lights, progressOf);
+  updateRoomLights(scene, lights, progressOf, night);
 }

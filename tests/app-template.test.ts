@@ -38,6 +38,7 @@ test('tool buttons stay in the floating column', () => {
       'tool-measure',
       'tool-passage',
       'tool-solar',
+      'tool-ambience',
       'tool-navigation',
       'tool-reset',
       'tool-fullscreen',

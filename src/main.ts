@@ -75,6 +75,8 @@ import {
   setSidebar,
   setSidebarCollapsedStyle,
   syncDisplayControls,
+  readAmbiencePreference,
+  setAmbience,
   syncDarkSky,
   syncViewChrome,
   syncWalkStartOverlay,
@@ -306,10 +308,12 @@ async function start() {
           : 'Direction du haut du document de référence';
       },
       onDialogState: pauseForDialog,
+      onChosen: () => setAmbience('day'),
     });
     app.solarPanel.mountTimeline(el('#scene-corner'));
     wireViewer(viewer);
     viewer.setPlanColors(readPlanColorsPreference());
+    setAmbience(readAmbiencePreference(), false);
     setShowFps(readShowFpsPreference(), false);
     const loadStarted = performance.now();
     if (isShareLink(location.hash) || isLegacyShareLink(location.hash)) {

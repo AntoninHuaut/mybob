@@ -17,11 +17,12 @@ export function exteriorRadiance(
   const dot = Math.max(0, (x * sun.x + y * sun.y + z * sun.z) / length);
   const phase = twilight((Math.asin(Math.min(1, Math.max(-1, sun.y))) * 180) / Math.PI);
   const lobe = sun.y > 0 ? 6 * Math.max(0, 2 * phase - 1) * Math.pow(dot, 256) : 0;
-  const daylight = 0.08 + 0.92 * phase;
+  // The same sky by night: dim, and blue.
+  const [red, green, blue] = [0.09, 0.14, 0.28].map((night) => night + (1 - night) * phase);
   return [
-    daylight * (0.62 - 0.36 * zenith - 0.36 * ground) + lobe,
-    daylight * (0.65 - 0.32 * zenith - 0.41 * ground) + lobe * 0.95,
-    daylight * (0.69 - 0.27 * zenith - 0.49 * ground) + lobe * 0.86,
+    red * (0.62 - 0.36 * zenith - 0.36 * ground) + lobe,
+    green * (0.65 - 0.32 * zenith - 0.41 * ground) + lobe * 0.95,
+    blue * (0.69 - 0.27 * zenith - 0.49 * ground) + lobe * 0.86,
   ];
 }
 

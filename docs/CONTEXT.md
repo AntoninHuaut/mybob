@@ -27,6 +27,7 @@ Requests arrive with the interface's (French) words. The code name is the one to
 | Meubles, settings of a piece     | `src/furniture/inspector.ts`, checks in `editorDraft.ts`     |
 | Sous-projets                     | `model/subprojects.ts`, `app/subprojectActions.ts`           |
 | Soleil                           | `solar`, `scene/solar.ts`, `ui/solarPanel.ts`                |
+| Ambiance (jour, nuit…)           | `ambience`, `scene/ambience.ts`, `ui/ambienceMenu.ts`        |
 | Mesurer                          | `measure`, `scene/measurement.ts`, `ui/measureBar.ts`        |
 | Cotes (dimensions)               | `tool-dimensions`                                            |
 | Circulation                      | `furniture/circulation.ts`                                   |

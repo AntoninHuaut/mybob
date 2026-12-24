@@ -9,6 +9,7 @@ import { setHidden } from '../ui/domWrites';
 import { number } from '../ui/format';
 import { activeButton, closeDialog, el, openDialog, pauseForDialog, toast } from './dom';
 import { passageToolActive, setPassageTool, wirePassageTool } from './passageTool';
+import { parseAmbience } from '../scene/ambience';
 import { wirePopover } from './popover';
 import { app } from './state';
 import { clearSelectedFurniture, setFurnitureCirculation } from './furnitureController';
@@ -64,6 +65,8 @@ import {
   setHeaderMenu,
   setLevelMenu,
   setMode,
+  setAmbience,
+  setAmbienceMenu,
   setNavigationPanel,
   setPlanColors,
   setShowFps,
@@ -394,6 +397,15 @@ export function wireViewportControls() {
     setFurnitureCirculation(display.circulation);
   });
   el('#tool-solar').addEventListener('click', () => app.solarPanel.open());
+  wirePopover({ menu: '#ambience-menu', button: '#tool-ambience', set: setAmbienceMenu });
+  el('#ambience-menu').addEventListener('click', (event) => {
+    const choice = (event.target as HTMLElement).closest<HTMLElement>('[data-ambience]');
+    if (!choice) return;
+    // The day's animation would set the sun, hence the day, again at its next step.
+    app.solarPanel.stopAnimation();
+    setAmbience(parseAmbience(choice.dataset.ambience!));
+    setAmbienceMenu(false);
+  });
   el('#tool-lights').addEventListener('click', () => {
     display.lights = !display.lights;
     activeButton('#tool-lights', display.lights);
@@ -492,6 +504,8 @@ export function wireViewportControls() {
       setLevelMenu(false);
     } else if (!el('#navigation-panel').hidden) {
       setNavigationPanel(false);
+    } else if (!el('#ambience-menu').hidden) {
+      setAmbienceMenu(false);
     } else if (viewer.goToMode) {
       viewer.setGoToMode(false);
       activeButton('#go-to', false);

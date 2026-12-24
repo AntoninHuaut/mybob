@@ -632,3 +632,22 @@ test('timeline reports storage failures without applying an unsaved instant', ()
     ctx.cleanup();
   }
 });
+
+test('setting or clearing the sun is the visitor’s choice, loading a project is not', () => {
+  const ctx = setup();
+  let choices = 0;
+  const panel = new SolarPanel({
+    onApply() {},
+    onDialogState() {},
+    onChosen: () => choices++,
+  });
+  try {
+    panel.load({ ...structuredClone(fixture), solar: { ...location } });
+    assert.equal(choices, 0);
+    panel.open();
+    panel.dialog.querySelector<HTMLElement>('[data-solar-reset]')!.click();
+    assert.equal(choices, 1);
+  } finally {
+    ctx.cleanup();
+  }
+});

@@ -10,7 +10,7 @@
   background: var(--chalk);
 }
 #loading:not(.loading-startup) {
-  background: rgb(247 246 241 / 92%);
+  background: rgb(var(--paper-rgb) / 92%);
 }
 dialog {
   margin: auto;
@@ -51,7 +51,7 @@ dialog::backdrop {
   outline: none;
   border-radius: 0;
   box-shadow: none;
-  background: rgb(247 246 241 / 36%);
+  background: rgb(var(--paper-rgb) / 36%);
   cursor: progress;
 }
 .project-opening[open],
