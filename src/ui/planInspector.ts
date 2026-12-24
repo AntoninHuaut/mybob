@@ -338,7 +338,7 @@ export class PlanInspector {
     if (rebuilt) {
       const unfolded = same && this.root.querySelector('details')?.open;
       this.key = key;
-      this.reference = 'start';
+      if (!same) this.reference = 'start';
       this.root.innerHTML = this.html(target);
       const details = this.root.querySelector('details');
       if (details && unfolded) details.open = true;
@@ -526,7 +526,7 @@ export class PlanInspector {
               ['start', 'Le début du mur'],
               ['end', 'La fin du mur'],
             ],
-            'start',
+            this.reference,
           )}</select></label>` +
             cmField('distance', 'Distance au jambage', this.distance(target.wall, opening)),
         );
@@ -612,10 +612,12 @@ export class PlanInspector {
       set('height', centimetresValue(opening.height));
       set('sill', centimetresValue(opening.sill ?? 0));
       set('distance', centimetresValue(this.distance(target.wall, opening)));
-      const noShutter = this.root.querySelector<HTMLInputElement>('[name="noShutter"]');
-      if (noShutter) noShutter.checked = !!opening.noShutter;
-      const shutter = this.root.querySelector<HTMLInputElement>('[name="shutter"]');
-      if (shutter) shutter.checked = !!opening.shutter;
+      set('openingColor', opening.color ?? HOUSE_JOINERY_COLOR);
+      set('leafDesign', opening.leafDesign ?? '');
+      for (const name of ['noShutter', 'shutter', 'frosted'] as const) {
+        const box = this.root.querySelector<HTMLInputElement>(`[name="${name}"]`);
+        if (box) box.checked = !!opening[name];
+      }
     }
   }
 
