@@ -319,3 +319,9 @@ test('roomPaintHtml keeps palette swatches and actions without a native color in
     /<button type="button" class="[^"]*" data-paint="#123456" data-paint-sampled style="--swatch: #123456" title="Teinte personnalisée \(#123456\)" aria-label="Teinte personnalisée \(#123456\)" aria-pressed="true"><\/button>/,
   );
 });
+test('unused room details do not advertise floor area or nominal headroom', () => {
+  const r = room('unused', 'unused');
+  const card = roomDetailHtml(r, level([r]), icon);
+  assert.match(card, /Espace perdu/);
+  assert.doesNotMatch(card, /m²|moins de 1,80/);
+});

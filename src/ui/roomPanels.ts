@@ -143,6 +143,8 @@ const visitButton = (room: Room, icon: PanelIcon) =>
     : `<button id="visit-room" data-testid="visit-room" class="btn visit-room mt-3" data-variant="outline" disabled>Pas de visite : moins de 1,80 m de plafond partout</button>`;
 
 export function roomDetailHtml(room: Room, level: Level, icon: PanelIcon): string {
+  if (isUnused(room))
+    return `<div class="eyebrow">Pièce sélectionnée <button id="clear-room" aria-label="Désélectionner la pièce">${icon('close', 14)}</button></div><h2 class="mt-2 text-lg">${UNUSED_SPACE}</h2><p>Hors des surfaces comptabilisées.</p><span id="room-paint-anchor" hidden></span>`;
   const computed = computedFromCeiling(room, level);
   const source = computed ? 'habitables' : room.planArea !== undefined ? 'au plan' : 'calculés';
   const surfaces = surfaceRows(room, level)
@@ -158,7 +160,7 @@ export function roomDetailHtml(room: Room, level: Level, icon: PanelIcon): strin
 }
 
 export function roomHeightHtml(room: Room, level: Level): string {
-  return `<span>Hauteur libre</span><strong class="font-[550] text-[var(--ink)] tabular-nums">${number(level.ceilingHeight - (room.floorOffset ?? 0))} m</strong>`;
+  return `<span>${level.ceilingSlopes?.length ? 'Hauteur de référence du niveau' : 'Hauteur libre'}</span><strong class="font-[550] text-[var(--ink)] tabular-nums">${number(level.ceilingHeight - (room.floorOffset ?? 0))} m</strong>`;
 }
 
 export function sceneLabelsHtml(level: Level, selectedId: string | undefined): string {
