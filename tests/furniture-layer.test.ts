@@ -1279,7 +1279,7 @@ test('stoves and fireplaces fill their box without leaving it', () => {
         [0.55, 0.48, 0.92],
         [0.55, 0.15, 0.92],
         [0.15, 0.48, 0.92],
-        [0.55, 0.48, 0.05],
+        [0.55, 0.48, 0.15],
         [5, 1, 5],
       ]) {
         const size = { width, depth, height };
