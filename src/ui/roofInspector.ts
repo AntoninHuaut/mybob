@@ -10,7 +10,7 @@ import {
 } from '../model/roofGenerate';
 import type { RoofVent, RoofWindow } from '../model/types';
 import { setHidden } from './domWrites';
-import { centimetresValue, fold, options, putAway } from './inspectorFields';
+import { centimetresValue, fieldWriter, fold, options, putAway } from './inspectorFields';
 
 export interface RoofInspectorHost {
   /** Builds the roof, or rebuilds it with the changed setting. */
@@ -117,10 +117,11 @@ export class RoofInspector {
       if (panel.kind === 'roof' && !panel.exists) this.draft = { ...panel.settings };
       this.root.innerHTML = html(panel);
     }
-    const set = (name: string, value: string) => {
-      const field = this.root.querySelector<HTMLInputElement>(`[name="${name}"]`);
-      if (field && field !== document.activeElement && field.value !== value) field.value = value;
-    };
+    this.refresh(panel);
+  }
+
+  private refresh(panel: RoofPanel, force = false) {
+    const set = fieldWriter(this.root, force);
     if (panel.kind === 'window') {
       set('width', centimetresValue(panel.window.width));
       set('height', centimetresValue(panel.window.height));
@@ -173,6 +174,7 @@ export class RoofInspector {
     try {
       action();
     } catch (failure) {
+      if (this.panel) this.refresh(this.panel, true);
       if (error) error.textContent = userMessage(failure, 'Modification impossible.');
     }
   }
@@ -202,12 +204,7 @@ export class RoofInspector {
         return;
       }
       if (panel.kind === 'vent') {
-        try {
-          this.host.onVent(panel.vent.id, value as RoofVent['kind']);
-        } catch (failure) {
-          field.value = panel.vent.kind;
-          throw failure;
-        }
+        this.host.onVent(panel.vent.id, value as RoofVent['kind']);
         return;
       }
       const current = panel.exists ? panel.settings : this.draft!;

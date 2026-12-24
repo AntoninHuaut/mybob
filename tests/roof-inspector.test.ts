@@ -6,7 +6,7 @@ import type { RoofSettings } from '../src/model/roofGenerate';
 
 const settings: RoofSettings = { type: 'gable', pitch: 40, ridge: 'auto', eave: 2.5 };
 
-function setup(t: TestContext) {
+function setup(t: TestContext, refuse = false) {
   const window = new Window({ url: 'http://localhost' });
   const prior = Object.getOwnPropertyDescriptor(globalThis, 'document');
   t.after(() => {
@@ -23,7 +23,11 @@ function setup(t: TestContext) {
     (...args: unknown[]) =>
       calls.push([name, ...args]);
   const inspector = new RoofInspector(root as unknown as HTMLElement, {
-    onSettings: record('settings'),
+    onSettings: refuse
+      ? () => {
+          throw new Error('Dimension impossible.');
+        }
+      : record('settings'),
     onDeleteRoof: record('delete-roof'),
     onWindow: record('window'),
     onDeleteWindow: record('delete-window'),
@@ -197,4 +201,13 @@ test('a vent shows its type, changes it and is deleted', (t) => {
   change('vent', 'slate');
   click('delete-vent');
   assert.deepEqual(calls, [['vent', 'vmc', 'slate'], ['delete-vent']]);
+});
+
+test('a refused dimension restores the saved value in the focused field', (t) => {
+  const { inspector, field, change, root } = setup(t, true);
+  inspector.show({ kind: 'roof', ceiling: 2.5, settings, exists: true, wings: 0, ends: [] });
+  field('eave').focus();
+  change('eave', '99999');
+  assert.equal(root.querySelector('[role=alert]')!.textContent, 'Dimension impossible.');
+  assert.equal(field('eave').value, '250');
 });

@@ -36,6 +36,7 @@ import { captureFocus, restoreFocus } from './focusKeeper';
 import { area, centimetresLabel, escapeHtml } from './format';
 import {
   centimetresValue,
+  fieldWriter,
   cmField as cmFieldBase,
   fold,
   options,
@@ -296,12 +297,7 @@ export class PlanInspector {
         )}</select></label>${colorField('joineryColor', 'Menuiseries', finishes.joineryColor ?? '#f3f2ec')}${colorField('garageColor', 'Sol du garage', finishes.garageColor ?? '#bcbdb6')}`,
       )}<p role="alert" class="plan-inspector-error"></p><button type="button" class="btn text-button plan-inspector-danger" data-variant="destructive-ghost" data-size="sm" data-action="delete-level">Supprimer ce niveau</button></form>`;
     }
-    const set = (name: string, value: string) => {
-      const field = this.root.querySelector<HTMLInputElement | HTMLSelectElement>(
-        `[name="${name}"]`,
-      );
-      if (field && field !== document.activeElement && field.value !== value) field.value = value;
-    };
+    const set = fieldWriter(this.root);
     set('levelName', level.name);
     set('ceilingHeight', centimetresValue(level.ceilingHeight));
     set('elevation', centimetresValue(level.elevation));
@@ -545,13 +541,7 @@ export class PlanInspector {
 
   /** Writes current values into the fields the visitor is not editing. */
   private refresh(target: NonNullable<ReturnType<PlanInspector['find']>>, force = false) {
-    const set = (name: string, value: string) => {
-      const field = this.root.querySelector<HTMLInputElement | HTMLSelectElement>(
-        `[name="${name}"]`,
-      );
-      if (field && (force || field !== document.activeElement) && field.value !== value)
-        field.value = value;
-    };
+    const set = fieldWriter(this.root, force);
     if (target.kind === 'wall') {
       const ext = this.root.querySelector<HTMLInputElement>('[name="exterior"]');
       if (ext && (force || ext !== document.activeElement))
@@ -718,6 +708,7 @@ export class PlanInspector {
           field.name === 'hatchWidth' ? { width: value } : { depth: value },
         );
       } catch (failure) {
+        this.refresh(target, true);
         error.textContent = userMessage(failure, 'Modification impossible.');
       }
       return;

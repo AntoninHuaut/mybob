@@ -522,3 +522,26 @@ test('a zone moved to another room keeps each row on its own zone, and the keybo
   (root.querySelector('[data-action=delete-tiles]') as unknown as HTMLButtonElement).click();
   assert.deepEqual(calls, [['delete-tiles', { roomId: 'room-1', index: 0 }]]);
 });
+
+test('a refused dimension restores the saved value in the focused field', (t) => {
+  const { inspector, field, change, root, failWith } = setup(t);
+  failWith('Dimension impossible.');
+  inspector.show(
+    {
+      ...level,
+      floorVoids: [
+        [
+          [0, 0],
+          [1, 0],
+          [1, 2],
+          [0, 2],
+        ],
+      ],
+    },
+    { kind: 'hatch', index: 0 },
+  );
+  field('hatchWidth').focus();
+  change('hatchWidth', '99999');
+  assert.equal(root.querySelector('[role=alert]')!.textContent, 'Dimension impossible.');
+  assert.equal(field('hatchWidth').value, '100');
+});
