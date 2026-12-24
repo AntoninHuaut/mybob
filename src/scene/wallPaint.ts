@@ -34,7 +34,8 @@ function pickUnclippedHit(scene: Scene, x: number, y: number) {
     (mesh) =>
       mesh.isEnabled() &&
       mesh.isVisible &&
-      mesh.visibility > 0 &&
+      // Plan draws a piece of furniture as its symbol only: it still covers the wall behind.
+      (mesh.visibility > 0 || mesh.metadata?.kind === 'furniture') &&
       // The zone of a roller shutter: picked over the wall, never drawn.
       mesh.layerMask !== 0 &&
       mesh.metadata?.kind !== 'paint' &&

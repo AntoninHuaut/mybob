@@ -147,6 +147,11 @@ a single sample there. The demo hides this: it has a quarter of the draw calls.
   97–110 ms up it, 288–340 → 97–129 ms by the level menu. Most of it built the furniture again, which
   now stays built (`FurnitureLayer.rest`). The first arrival on a level still builds its furniture
   once, and the walls of both levels are still rebuilt each time (about 60 ms).
+- Plan in Technique, 1600 × 900: draw calls 732 → 262 and 706 → 236, whole image 2.40 → 0.98 and
+  1.96 → 0.97 ms, nearly all on the main thread. Every piece of furniture was drawn under the symbol that
+  hides it, and each symbol took two draws of its own. Page captures of eight states (three zooms, a drag, the
+  piece moved, Couleurs and back, the other level): not one pixel differs. The report that showed it came
+  from an integrated Intel UHD 620, where Plan took 19 ms of main thread; not measured there again.
 
 ## Tried and rejected
 
