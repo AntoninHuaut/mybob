@@ -537,42 +537,44 @@ test('contact shadow opacity strengthens when ambient occlusion is disabled and 
   }
 });
 
-test('2D architectural plan symbols are created lazily in Plan, stay frozen on move, and clean up on return', () => {
+test('Plan draws the pieces as two meshes of symbols, which follow a move and leave with the view', () => {
   const { scene, layer, cleanup } = setup();
+  const symbols = () =>
+    scene.meshes.filter((mesh) => mesh.metadata?.kind === 'furniture-plan-symbol');
+  const centre = () => {
+    const at = symbols()[0].getVerticesData('position')!;
+    return (Math.min(at[0], at[3], at[6], at[9]) + Math.max(at[0], at[3], at[6], at[9])) / 2;
+  };
+  const pieces = () => scene.meshes.filter((mesh) => mesh.metadata?.kind === 'furniture');
   try {
     const bed = item('bed');
-    layer.setItems([bed]);
-    assert.equal(scene.getTransformNodeByName('furniture:plan-symbol:f'), null);
-    assert.equal(scene.getMaterialByName('furniture-plan-symbol-fill'), null);
+    const other = { ...item('sofa'), id: 'g', position: [6, 7] as [number, number] };
+    layer.setItems([bed, other]);
+    assert.equal(symbols().length, 0);
 
     layer.setView({ mode: 'plan', interactive: true });
-    const symbolRoot = scene.getTransformNodeByName('furniture:plan-symbol:f');
-    const symbolFill = scene.getMeshByName('furniture:plan-fill:f:0');
-    const symbolLines = scene.getMeshByName('furniture:plan-lines:f');
-    assert.ok(symbolRoot && symbolFill && symbolLines);
-    assert.equal(symbolFill.isPickable, false);
-    assert.equal(symbolFill.checkCollisions, false);
-    assert.equal(symbolLines.isPickable, false);
-    assert.equal(symbolLines.metadata?.kind, 'furniture-plan-symbol');
-    assert.equal(symbolFill.isWorldMatrixFrozen, true);
-    assert.equal(symbolLines.isWorldMatrixFrozen, true);
+    assert.equal(symbols().length, 2);
+    assert.ok(symbols().every((mesh) => !mesh.isPickable && !mesh.checkCollisions));
+    assert.ok(pieces().every((mesh) => mesh.visibility === 0 && mesh.isPickable));
 
-    layer.setItems([{ ...bed, position: [5, 4] }]);
-    symbolFill.computeWorldMatrix(true);
-    assert.equal(symbolFill.isWorldMatrixFrozen, true);
-    assert.equal(symbolFill.getAbsolutePosition().x, 5);
+    const kept = symbols();
+    layer.setItems([{ ...bed, position: [5, 4], rotation: Math.PI / 2 }, other]);
+    assert.deepEqual(symbols(), kept);
+    assert.ok(Math.abs(centre() - 5) < 1e-5);
+    layer.setItems([other]);
+    assert.ok(Math.abs(centre() - 6) < 1e-5);
+    assert.equal(symbols().length, 2);
 
-    layer.setView({ mode: 'plan', interactive: true, planColors: true });
-    assert.equal(scene.getTransformNodeByName('furniture:plan-symbol:f'), null);
-    assert.equal(scene.getMaterialByName('furniture-plan-symbol-fill'), null);
-
-    layer.setView({ mode: 'plan', interactive: true, planColors: false });
-    assert.ok(scene.getTransformNodeByName('furniture:plan-symbol:f'));
-    assert.ok(scene.getMaterialByName('furniture-plan-symbol-fill'));
-
-    layer.setView({ mode: 'overview', interactive: true });
-    assert.equal(scene.getTransformNodeByName('furniture:plan-symbol:f'), null);
-    assert.equal(scene.getMaterialByName('furniture-plan-symbol-fill'), null);
+    for (const view of [
+      { mode: 'plan', interactive: true, planColors: true },
+      { mode: 'overview', interactive: true },
+    ] as const) {
+      layer.setView({ mode: 'plan', interactive: true });
+      layer.setView(view);
+      assert.equal(symbols().length, 0);
+      assert.equal(scene.getMaterialByName('furniture-plan-symbol-fill'), null);
+      assert.ok(pieces().every((mesh) => mesh.visibility === 1));
+    }
   } finally {
     cleanup();
   }

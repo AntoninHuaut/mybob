@@ -1,7 +1,5 @@
 import type { Scene } from '@babylonjs/core/scene';
 import { CreateLines } from '@babylonjs/core/Meshes/Builders/linesBuilder';
-import { CreateLineSystem } from '@babylonjs/core/Meshes/Builders/linesBuilder';
-import type { LinesMesh } from '@babylonjs/core/Meshes/linesMesh';
 import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder';
 import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
@@ -46,7 +44,7 @@ import {
 import { wallLamps } from './categories/wall-light/model';
 import type { RoomLight } from '../scene/roomLights';
 import { furnitureDistances, type PlacementLevel, type SnapGuide, type SnapResult } from './checks';
-import { planSymbolLines, planSymbolRects } from './planSymbols';
+import { PlanSymbolSheet } from './planSymbolSheet';
 import { circulationBands, CIRCULATION_TIGHT } from './circulation';
 import { constrainGroupDrag, groupMembers } from './groups';
 import { buildPieceParts } from './pieceParts';
@@ -80,7 +78,8 @@ interface Visual {
   root: TransformNode;
   signature: string;
   contact?: Mesh;
-  planSymbol?: { root: TransformNode; lines: LinesMesh; fills: Mesh[] };
+  /** Height of its highest part over its foot, for the symbol drawn over it in Plan. */
+  top?: number;
   finishes: Map<Mesh, PBRMaterial>;
   materials: PBRMaterial[];
 }
@@ -133,6 +132,13 @@ function billboardLabelMesh(scene: Scene, name: string, material: StandardMateri
   return mesh;
 }
 
+function topOf(visual: Visual): number {
+  return (visual.top ??= [...visual.finishes.keys()].reduce((top, mesh) => {
+    const { maximum } = mesh.getBoundingInfo().boundingBox;
+    return Math.max(top, maximum.y + mesh.position.y);
+  }, 0));
+}
+
 const LAMP_GLOW = Color3.FromHexString('#f4dec0').toLinearSpace(true);
 
 /** Metres throughout. Furniture front is local +Z; yaw follows Babylon rotation.y. */
@@ -160,7 +166,7 @@ export class FurnitureLayer {
   private planMaterials = new Map<PBRMaterial, StandardMaterial>();
   private contactMaterial?: StandardMaterial;
   private contactOwners = 0;
-  private planSymbolFillMaterial?: StandardMaterial;
+  private planSymbols?: PlanSymbolSheet;
   private materialCache = new Map<string, { material: PBRMaterial; owners: number }>();
   /** One upload per map, shared by every material that uses it; freed with the layer. */
   private textures = new Map<string, RawTexture>();
@@ -223,6 +229,8 @@ export class FurnitureLayer {
     this.selected = undefined;
     this.chosen = [];
     for (const { root } of this.visuals.values()) root.setEnabled(false);
+    this.planSymbols?.dispose();
+    this.planSymbols = undefined;
     changed(this.scene);
   }
 
@@ -282,10 +290,9 @@ export class FurnitureLayer {
           this.contactMaterial = undefined;
         }
       }
-      this.syncPlanSymbol(visual, item, this.showPlanSymbols());
       this.pose(visual, item);
     }
-    this.disposeUnusedPlanSymbolMaterial();
+    this.drawPlanSymbols();
     if (
       this.drag &&
       (!ids.has(this.drag.id) || groupMembers(this.items, this.drag.id).some((item) => item.locked))
@@ -334,17 +341,11 @@ export class FurnitureLayer {
     this.occlusionActive = occlusionActive ?? true;
     this.planColors = Boolean(planColors);
     if (this.contactMaterial) this.contactMaterial.alpha = this.contactAlpha();
-    const showSymbols = this.showPlanSymbols();
-    for (const [id, visual] of this.visuals) {
+    for (const visual of this.visuals.values()) {
       visual.contact?.setEnabled(mode !== 'plan');
       this.applyViewMaterials(visual);
-      const item = this.items.find((candidate) => candidate.id === id);
-      if (item) {
-        this.syncPlanSymbol(visual, item, showSymbols);
-        if (visual.planSymbol) this.pose(visual, item);
-      }
     }
-    if (!showSymbols) this.disposeUnusedPlanSymbolMaterial();
+    this.drawPlanSymbols();
     if (mode !== 'plan' && this.scene.activeCamera?.mode !== Camera.ORTHOGRAPHIC_CAMERA) {
       for (const material of this.planMaterials.values()) material.dispose();
       this.planMaterials.clear();
@@ -834,6 +835,7 @@ export class FurnitureLayer {
       const visual = this.visuals.get(member.id);
       if (visual) this.placeVisual(visual, member);
     }
+    this.drawPlanSymbols();
     this.tellLamps();
     this.drawOverlays();
     this.onChange?.(structuredClone(this.items), false);
@@ -961,6 +963,7 @@ export class FurnitureLayer {
         const visual = this.visuals.get(member.id);
         if (visual) this.placeVisual(visual, member);
       }
+      this.drawPlanSymbols();
       this.drawOverlays();
       moved = true;
     }
@@ -1153,77 +1156,24 @@ export class FurnitureLayer {
     return this.isPlanMode() && !this.planColors;
   }
 
-  private syncPlanSymbol(visual: Visual, item: FurnitureItem, plan: boolean): void {
-    if (visual.signature === 'ghost') return;
-    if (!plan) {
-      if (visual.planSymbol) {
-        visual.planSymbol.lines.dispose(false, true);
-        visual.planSymbol.root.dispose();
-        visual.planSymbol = undefined;
-      }
+  private drawPlanSymbols(): void {
+    if (!this.showPlanSymbols() || this.disposed) {
+      this.planSymbols?.dispose();
+      this.planSymbols = undefined;
       return;
     }
-    if (visual.planSymbol) return;
-    if (!this.planSymbolFillMaterial) {
-      const mat = new StandardMaterial('furniture-plan-symbol-fill', this.scene);
-      mat.disableLighting = true;
-      mat.emissiveColor = Color3.FromHexString('#fbfaf6');
-      mat.diffuseColor = mat.emissiveColor;
-      mat.specularColor = Color3.Black();
-      mat.clipPlane = new Plane(0, 1, 0, -10000);
-      this.planSymbolFillMaterial = mat;
-    }
-    const maxTop = Array.from(visual.finishes.keys()).reduce((max, mesh) => {
-      mesh.computeWorldMatrix(true);
-      const box = mesh.getBoundingInfo().boundingBox;
-      return Math.max(max, box.maximum.y + mesh.position.y);
-    }, item.height);
-    const root = new TransformNode(`furniture:plan-symbol:${item.id}`, this.scene);
-    root.parent = visual.root;
-    root.position.y = Math.max(maxTop, item.height, 0.05) + 0.015;
-    const fills = planSymbolRects(item).map((rect, index) => {
-      const plane = CreatePlane(
-        `furniture:plan-fill:${item.id}:${index}`,
-        { width: Math.max(0.02, rect.width), height: Math.max(0.02, rect.depth) },
-        this.scene,
-      );
-      plane.parent = root;
-      plane.rotation.x = Math.PI / 2;
-      plane.position.set(rect.cx, 0, rect.cz);
-      plane.material = this.planSymbolFillMaterial!;
-      plane.isPickable = false;
-      plane.checkCollisions = false;
-      plane.metadata = { kind: 'furniture-plan-symbol', id: item.id };
-      return plane;
-    });
-    const lines = CreateLineSystem(
-      `furniture:plan-lines:${item.id}`,
-      {
-        lines: planSymbolLines(item).map((poly) => poly.map(([x, z]) => new Vector3(x, 0.005, z))),
-      },
-      this.scene,
+    this.planSymbols ??= new PlanSymbolSheet(this.scene);
+    this.planSymbols.draw(
+      this.items.flatMap((item) => {
+        const visual = this.visuals.get(item.id);
+        if (!visual || visual.signature === 'ghost') return [];
+        const top = Math.max(topOf(visual), item.height, 0.05);
+        return [{ item, height: visual.root.position.y + top + 0.015 }];
+      }),
     );
-    lines.parent = root;
-    lines.color = Color3.FromHexString('#2b3833');
-    lines.isPickable = false;
-    lines.checkCollisions = false;
-    lines.metadata = { kind: 'furniture-plan-symbol', id: item.id };
-    if (lines.material) lines.material.clipPlane = new Plane(0, 1, 0, -10000);
-    visual.planSymbol = { root, lines, fills };
-  }
-
-  private disposeUnusedPlanSymbolMaterial(): void {
-    if (!this.planSymbolFillMaterial) return;
-    if ([...this.visuals.values()].some((visual) => visual.planSymbol)) return;
-    this.planSymbolFillMaterial.dispose(false, true);
-    this.planSymbolFillMaterial = undefined;
   }
 
   private destroyVisual(visual: Visual): void {
-    if (visual.planSymbol) {
-      visual.planSymbol.lines.dispose(false, true);
-      visual.planSymbol = undefined;
-    }
     visual.root.dispose();
     if (visual.contact && --this.contactOwners === 0) {
       this.contactMaterial?.dispose(false, true);
@@ -1257,6 +1207,8 @@ export class FurnitureLayer {
       mesh.material = material;
       // The plan stays flat: no shade in the folds of a duvet or a cushion.
       mesh.useVertexColors = !plan;
+      // Its symbol covers it whole; it still answers a press.
+      if (visual.signature !== 'ghost') mesh.visibility = this.showPlanSymbols() ? 0 : 1;
     }
   }
 
@@ -1279,7 +1231,8 @@ export class FurnitureLayer {
     this.disposed = true;
     for (const visual of this.visuals.values()) this.destroyVisual(visual);
     this.visuals.clear();
-    this.disposeUnusedPlanSymbolMaterial();
+    this.planSymbols?.dispose();
+    this.planSymbols = undefined;
     for (const texture of this.textures.values()) texture.dispose();
     this.textures.clear();
   }
