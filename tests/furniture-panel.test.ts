@@ -1906,3 +1906,37 @@ test('a post the level has nothing for keeps the links it had', () => {
     cleanup();
   }
 });
+
+test('closing settings over an open catalogue keeps focus in the catalogue', () => {
+  const { window, container, panel, editor, cleanup } = setup(false);
+  try {
+    press(window, container, '[data-furniture-action="add"]');
+    const catalogue = container.parentElement!.querySelector('.furniture-catalogue')!;
+    panel.openEdit('sofa');
+    assert.ok(!editor.hasAttribute('hidden'));
+    press(window, editor, '[data-inspect-action="back"]');
+    assert.ok(editor.hasAttribute('hidden'));
+    assert.ok(catalogue.contains(window.document.activeElement as unknown as Node));
+  } finally {
+    cleanup();
+  }
+});
+
+test('closing the catalogue falls back to Ajouter when its outside opener is hidden', () => {
+  const { window, container, panel, cleanup } = setup(false);
+  try {
+    const opener = window.document.createElement('button');
+    window.document.body.append(opener);
+    opener.focus();
+    panel.openAdd();
+    const catalogue = container.parentElement!.querySelector('.furniture-catalogue')!;
+    opener.hidden = true;
+    press(window, catalogue, '[data-catalogue-close]');
+    assert.equal(
+      window.document.activeElement,
+      container.querySelector('[data-furniture-action="add"]'),
+    );
+  } finally {
+    cleanup();
+  }
+});

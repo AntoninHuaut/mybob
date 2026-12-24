@@ -67,3 +67,17 @@ test('entering a visit closes the settings opened before it', () => {
   assert.equal(settings().hidden, true);
   assert.equal(paused(), false);
 });
+
+test('closing settings opened in a visit from a collapsed furniture tab returns focus to the canvas', () => {
+  house.app.viewer.setMode('walk');
+  house.$('#toggle-sidebar').click();
+  house.$('#sidebar-furniture-tab').click();
+  house.$('#collapse-sidebar').click();
+  assert.equal(sidebarOpen(), false);
+  house.furniture.openFurnitureEditor(piece);
+  assert.equal(paused(), true);
+  house.$('[data-inspect-action=back]').click();
+  assert.equal(paused(), false);
+  assert.equal(sidebarOpen(), false);
+  assert.equal(document.activeElement, house.app.viewer.canvas);
+});

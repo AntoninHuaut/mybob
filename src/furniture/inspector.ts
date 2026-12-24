@@ -138,18 +138,22 @@ export class FurnitureInspector {
     if (!this.isOpen) return;
     const id = this.id!;
     this.id = undefined;
+    const doc = this.root.ownerDocument;
+    const hadFocus = this.root.contains(doc.activeElement);
     if (this.adapter.getLinkingPost?.() !== undefined) this.adapter.onLinkPost?.(id, undefined);
     this.endPreview();
     this.root.hidden = true;
     this.root.replaceChildren();
     this.root.parentElement?.removeAttribute('data-inspecting');
     this.adapter.onInspect?.(false);
-    restoreFocus(
-      this.list,
-      this.opener,
-      `[data-furniture-select=${quote(id)}]`,
-      '[data-furniture-action="add"]',
-    );
+    // Keep focus where onInspect placed it (catalogue or canvas) or where the user clicked outside.
+    if (hadFocus && (!doc.activeElement || doc.activeElement === doc.body))
+      restoreFocus(
+        this.list,
+        this.opener,
+        `[data-furniture-select=${quote(id)}]`,
+        '[data-furniture-action="add"]',
+      );
     this.opener = undefined;
   }
 
