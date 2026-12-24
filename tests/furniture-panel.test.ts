@@ -1911,12 +1911,12 @@ test('closing settings over an open catalogue keeps focus in the catalogue', () 
   const { window, container, panel, editor, cleanup } = setup(false);
   try {
     press(window, container, '[data-furniture-action="add"]');
-    const catalogue = container.parentElement!.querySelector('.furniture-catalogue')!;
+    const catalogue = container.parentElement!.querySelector<DOMElement>('.furniture-catalogue')!;
     panel.openEdit('sofa');
     assert.ok(!editor.hasAttribute('hidden'));
     press(window, editor, '[data-inspect-action="back"]');
     assert.ok(editor.hasAttribute('hidden'));
-    assert.ok(catalogue.contains(window.document.activeElement as unknown as Node));
+    assert.ok(catalogue.contains(window.document.activeElement));
   } finally {
     cleanup();
   }
@@ -1929,7 +1929,7 @@ test('closing the catalogue falls back to Ajouter when its outside opener is hid
     window.document.body.append(opener);
     opener.focus();
     panel.openAdd();
-    const catalogue = container.parentElement!.querySelector('.furniture-catalogue')!;
+    const catalogue = container.parentElement!.querySelector<DOMElement>('.furniture-catalogue')!;
     opener.hidden = true;
     press(window, catalogue, '[data-catalogue-close]');
     assert.equal(
