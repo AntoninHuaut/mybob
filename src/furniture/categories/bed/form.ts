@@ -12,6 +12,7 @@ const BED_FIELDS = [
   'bedBaseHeight',
   'bedMattressHeight',
   'bedHasBedding',
+  'bedBeddingColor',
 ];
 
 const bedOf = (item: FurnitureItem): BedParams | undefined =>
@@ -20,8 +21,8 @@ const bedOf = (item: FurnitureItem): BedParams | undefined =>
 function bedFields(item: FurnitureItem) {
   const params = bedOf(item);
   const p = params ?? defaultBedParams(item.height);
-  const hasBedding = params?.beddingColor !== undefined;
-  const beddingColor = params?.beddingColor ?? DEFAULT_BEDDING_COLOR;
+  const hasBedding = !params || params.beddingColor !== undefined;
+  const beddingColor = params ? (params.beddingColor ?? DEFAULT_BEDDING_COLOR) : item.color;
   return `<fieldset class="furniture-shape-fields" data-bed-fields${item.locked ? ' disabled' : ''}><legend>Lit</legend><label class="furniture-panel-side flex min-h-[30px] items-center gap-2"><input type="checkbox" class="input" name="bedHeadboard"${p.headboard ? ' checked' : ''}> Tête de lit</label><div class="furniture-field-grid two mt-3"><label class="furniture-field">Pieds<select name="bedLegShape" class="select"><option value="square"${p.legShape === 'square' ? ' selected' : ''}>Carrés</option><option value="round"${p.legShape === 'round' ? ' selected' : ''}>Ronds</option></select></label><label class="furniture-field">Hauteur des pieds <span>cm</span><input name="bedLegHeight" class="input" type="number" min="0" max="60" step="0.1" value="${cm(p.legHeight)}"></label></div><div class="furniture-field-grid two mt-3"><label class="furniture-field">Hauteur du sommier <span>cm</span><input name="bedBaseHeight" class="input" type="number" min="2" max="60" step="0.1" value="${cm(p.baseHeight)}"></label><label class="furniture-field">Hauteur du matelas <span>cm</span><input name="bedMattressHeight" class="input" type="number" min="5" max="60" step="0.1" value="${cm(p.mattressHeight)}"></label></div><div class="furniture-field-grid two mt-3"><label class="furniture-field">Couleur des pieds<input name="bedLegColor" class="input h-9 p-1" type="color" value="${p.legColor}"></label><label class="furniture-field">Couleur de la literie<input name="bedBeddingColor" class="input h-9 p-1" type="color" value="${beddingColor}"${hasBedding ? '' : ' disabled'}></label></div><label class="furniture-panel-side mt-2 flex min-h-[30px] items-center gap-2"><input type="checkbox" class="input" name="bedHasBedding"${hasBedding ? ' checked' : ''}> Couette et oreillers</label><p class="furniture-form-note">La couleur principale du meuble habille le sommier (et la tête de lit). La somme pieds + sommier + matelas reste sous la hauteur totale.</p></fieldset>`;
 }
 

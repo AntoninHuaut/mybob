@@ -295,18 +295,24 @@ function renderRoomDetail() {
     return;
   }
   el('#room-detail').innerHTML = roomDetailHtml(room, viewer.level, icon);
-  el('#visit-room').addEventListener('click', () => {
-    if (setMode('walk')) {
-      viewer.focusRoom(room.id);
-      setSidebar(false, false);
-    }
-  });
-  const height = document.createElement('div');
-  height.className = 'mt-3 flex justify-between gap-2 text-[13px] text-[var(--muted-foreground)]';
-  height.setAttribute('data-testid', 'detail-row');
-  height.innerHTML = roomHeightHtml(room, viewer.level);
-  el('#visit-room').before(height);
-  mountRoomPaint(room, el('#visit-room'), scheduleLinkHashUpdate);
+  if (room.kind !== 'unused') {
+    el('#visit-room').addEventListener('click', () => {
+      if (setMode('walk')) {
+        viewer.focusRoom(room.id);
+        setSidebar(false, false);
+      }
+    });
+    const height = document.createElement('div');
+    height.className = 'mt-3 flex justify-between gap-2 text-[13px] text-[var(--muted-foreground)]';
+    height.setAttribute('data-testid', 'detail-row');
+    height.innerHTML = roomHeightHtml(room, viewer.level);
+    el('#visit-room').before(height);
+  }
+  mountRoomPaint(
+    room,
+    el(room.kind === 'unused' ? '#room-paint-anchor' : '#visit-room'),
+    scheduleLinkHashUpdate,
+  );
   el('#clear-room').addEventListener('click', () => {
     const previous = app.selectedRoom?.id;
     app.selectedRoom = undefined;

@@ -50,6 +50,19 @@ export class FurnitureClipboard {
         position: [...member.position],
       }),
     );
+    const lamps = new Map(
+      this.copiedGroup.flatMap((item, i) =>
+        item.kind === 'wall-light' ? [[item.id, copies[i].id] as const] : [],
+      ),
+    );
+    for (const copy of copies) {
+      if (copy.kind !== 'wall-plate') continue;
+      const { posts, targets } = copy.params;
+      if (targets)
+        copy.params.targets = targets.map((ids, i) =>
+          posts[i] === 'switch' ? ids.map((id) => lamps.get(id) ?? id) : ids,
+        );
+    }
     const anchorIndex = this.copiedGroup.findIndex((m) => m.id === anchorId);
     if (anchorIndex > 0) {
       const [anchor] = copies.splice(anchorIndex, 1);

@@ -2,7 +2,7 @@ import type { HouseViewer } from '../scene/viewer';
 import { bounds } from '../model/geometry';
 import { labelRoom, layoutLabels, type LabelBox, type LabelRect } from './labelLayout';
 import { area } from './format';
-import { roomArea, STAIR_UP } from './roomPanels';
+import { roomArea, STAIR_UP, UNUSED_SPACE } from './roomPanels';
 import { stairMarker } from '../scene/planOpenings';
 import { computeScaleBar } from './scaleBar';
 
@@ -179,7 +179,10 @@ export async function exportSceneImage(
       const p = project(room.label, (room.floorOffset ?? 0) + 0.04);
       if (!p.visible) return [];
       // The same figure as the plan's own labels.
-      const text = `${room.name} · ${area(roomArea(room, viewer.level))}`;
+      const text =
+        room.kind === 'unused'
+          ? UNUSED_SPACE
+          : `${room.name} · ${area(roomArea(room, viewer.level))}`;
       texts.set(room.id, text);
       return [
         {

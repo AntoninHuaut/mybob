@@ -224,3 +224,16 @@ test('a made bed stays inside its box at every size, its duvet hanging to the bo
   layer.dispose();
   scene.dispose();
 });
+test('catalogue bed controls show the bedding rendered in the main colour', () => {
+  const bed = createFurniture({ kind: 'bed', color: '#123456' });
+  const html = bedForm.fields!(bed, { targets: [] });
+  assert.match(html, /name="bedHasBedding" checked/);
+  assert.match(html, /name="bedBeddingColor"[^>]+value="#123456"/);
+});
+
+test('a catalogue bed keeps a bedding colour changed on its own', () => {
+  const bed = createFurniture({ kind: 'bed' });
+  const next = { ...bed, params: tediber } as FurnitureItem;
+  bedForm.keepExact!(next, bed, (name) => name !== 'bedBeddingColor', {} as HTMLFormElement);
+  assert.deepEqual((next as { params?: unknown }).params, tediber);
+});

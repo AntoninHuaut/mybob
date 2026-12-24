@@ -1,3 +1,4 @@
+import { passageToolActive } from './passageTool';
 import { userMessage } from '../errorMessage';
 import { CEILING_LIGHT, OPENINGS, partEntry, type PlanPart } from '../furniture/catalogueEntries';
 import { OPENING_CATALOGUE, type OpeningFamily, type OpeningType } from '../model/openingCatalogue';
@@ -409,7 +410,8 @@ export function syncPlanEditBar() {
   }
   activeButton('#wall-grid', wallGridOn());
   const inHouse = placingFurniture() || linkingPlate();
-  app.viewer.planPointer = project || inHouse ? planTools.pointer() : undefined;
+  app.viewer.planPointer =
+    project || inHouse || passageToolActive() ? planTools.pointer() : undefined;
   app.viewer.pointerIn3d = inHouse;
   if (!inHouse && (!project || (!open && !siteEditOpen()))) setPlanCursor('');
   planTools.sync();

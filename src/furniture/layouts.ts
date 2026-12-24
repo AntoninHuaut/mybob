@@ -232,9 +232,9 @@ export class LayoutSession {
       active.sections && Object.hasOwn(active.sections, levelId) ? active.sections[levelId] : [];
     const nextSections = sections !== undefined ? validateSectionList(sections) : currentSections;
     const nextItems = validateFurnitureList(items, nextSections);
-    const other = transfer && this.transferred(active, levelIds, levelId, transfer);
+    const others = transfer && this.transferred(active, levelIds, levelId, transfer);
     active.levels[levelId] = nextItems;
-    if (other) active.levels[other.levelId] = other.items;
+    for (const change of others ?? []) active.levels[change.levelId] = change.items;
     if (nextSections.length) {
       active.sections ??= {};
       active.sections[levelId] = nextSections;
@@ -244,23 +244,20 @@ export class LayoutSession {
     }
     this.persist(projectId);
   }
-  /** The other level of a move: the pieces join it, or leave the level they are on when undone. */
+  /** The other levels of a move: the pieces join one, or leave every level they are on when undone. */
   private transferred(
     active: Furnishing,
     levelIds: string[],
     sourceId: string,
     { levelId, items, undone }: TransferSave,
-  ): { levelId: string; items: FurnitureItem[] } | undefined {
+  ): { levelId: string; items: FurnitureItem[] }[] {
     const moved = new Set(items.map((item) => item.id));
     const on = (id: string) => active.levels[id] ?? [];
     if (undone) {
       // They may have been moved on to a third level since.
-      const at = [levelId, ...levelIds].find(
-        (id) => id !== sourceId && on(id).some((item) => moved.has(item.id)),
-      );
-      return at === undefined
-        ? undefined
-        : { levelId: at, items: [...moved].reduce(removeFurnitureItem, on(at)) };
+      return levelIds
+        .filter((id) => id !== sourceId && on(id).some((item) => moved.has(item.id)))
+        .map((id) => ({ levelId: id, items: [...moved].reduce(removeFurnitureItem, on(id)) }));
     }
     if (!levelIds.includes(levelId))
       throw new Error('Le niveau où ce meuble avait été déplacé n’existe plus.');
@@ -271,13 +268,15 @@ export class LayoutSession {
       const { sectionId: _, ...rest } = item;
       return rest as FurnitureItem;
     });
-    return {
-      levelId,
-      items: validateFurnitureList(
-        [...on(levelId).filter((item) => !moved.has(item.id)), ...arriving],
-        sections,
-      ),
-    };
+    return [
+      {
+        levelId,
+        items: validateFurnitureList(
+          [...on(levelId).filter((item) => !moved.has(item.id)), ...arriving],
+          sections,
+        ),
+      },
+    ];
   }
   /** The layouts of `levelIds`, to give back if their removal is undone. */
   captureLevels(projectId: string, levelIds: string[]): RemovedLevels {
