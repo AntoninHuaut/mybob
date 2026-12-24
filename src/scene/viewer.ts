@@ -629,6 +629,8 @@ export class HouseViewer {
   /** Release scene-owned resources before replacing the scene or disposing the viewer. */
   private releaseScene() {
     this.hasRenderedFrame = false;
+    // Counted per scene: the next house may stand at the same number.
+    this.furnitureRevision = -1;
     this.transitions?.cancelSceneTransitions();
     // The session belongs to the scene about to be disposed.
     const wasImmersive = this.immersiveActive;
