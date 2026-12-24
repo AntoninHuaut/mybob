@@ -26,7 +26,7 @@ import { roofHintState, hasRoof, roofPlace, roofToolActive, setRoofTool } from '
 import { closeSiteEdit, siteEditOpen, siteHintState, siteTool } from './siteEditing';
 import { dropAbandonedPiece, placingEntry, placingFurniture } from './furniturePlacing';
 import { dropAbandonedLinking, linkingPlate } from './plateLinking';
-import { syncPlanSettings } from './planSettings';
+import { refuseInSettings, syncPlanSettings } from './planSettings';
 import { planTools } from './planTools';
 import { setTracingTool, tracingStep, tracingToolActive } from './planTracing';
 import { app } from './state';
@@ -141,7 +141,11 @@ export function clearPlanNotice() {
 }
 
 export function planNotice(text: string, tone: PlanNotice['tone'] = 'success') {
-  if (!planHintLive()) {
+  if (tone === 'error') refuseInSettings(text);
+  // On a phone, open settings hide the hint.
+  const hidden =
+    el('.workspace').classList.contains('inspecting') && !matchMedia('(min-width: 761px)').matches;
+  if (!planHintLive() || hidden) {
     toast(text);
     return;
   }

@@ -122,7 +122,9 @@ export function wireRoofEditing() {
   addPlanSettings({
     panel: '#roof-inspector',
     key: () => selected,
-    close: () => {
+    close: () => setPlanTool('select'),
+    // From a roof window or a dormer, back to the roof.
+    back: () => {
       if (!selected) setPlanTool('select');
       selected = undefined;
       syncPlanEditBar();

@@ -4,7 +4,7 @@ import { setHidden } from '../ui/domWrites';
 import { rememberFold } from '../ui/inspectorFields';
 import { el } from './dom';
 import { editableProject, planNotice, restorePlan } from './planEditBar';
-import { applyPlanEdit, planHistory } from './planHistory';
+import { planHistory, returnToPlan } from './planHistory';
 import { borrowSidebar, returnSidebar } from './sidebarLoan';
 import { app } from './state';
 
@@ -14,8 +14,10 @@ interface PlanSettings {
   panel: string;
   /** What is selected: « Revenir au départ » starts over with another one. */
   key(): string | undefined;
-  /** Lets go of the selection. */
+  /** Lets go of the selection, and leaves nothing to show. */
   close(): void;
+  /** What the arrow and Escape do, when it is not to close. */
+  back?(): void;
 }
 
 const sources: PlanSettings[] = [];
@@ -69,10 +71,16 @@ function showPlanSettings() {
   shown = next;
   setHidden(panel, false);
   el('#plan-settings-title').textContent = el(next.panel).querySelector('h2')?.textContent ?? '';
+  const focused = document.activeElement;
   const history = planHistory(project);
   el<HTMLButtonElement>('#plan-settings-undo').disabled = !history.undo.length;
   el<HTMLButtonElement>('#plan-settings-redo').disabled = !history.redo.length;
   setHidden(el('#plan-settings-footer'), !changedSinceStart(project));
+  if (
+    panel.contains(focused) &&
+    ((focused as HTMLButtonElement).disabled || focused?.closest('[hidden]'))
+  )
+    el('#plan-settings-back').focus({ preventScroll: true });
 }
 
 /** Another use of the left panel takes over, or it is folded. */
@@ -82,13 +90,19 @@ export function closePlanSettings() {
   showPlanSettings();
 }
 
+let answering = false;
+
+/** Says beside the button just pressed why nothing happened. */
+export function refuseInSettings(text: string) {
+  const alert = answering && shown && el(shown.panel).querySelector('[role=alert]');
+  if (alert) alert.textContent = text;
+}
+
 function backToStart() {
   const project = editableProject();
   if (!project || !start) return;
-  const { name, subproject } = project;
-  const { subproject: _, ...rest } = start.project;
   try {
-    applyPlanEdit(project, { ...rest, name, ...(subproject ? { subproject } : {}) });
+    returnToPlan(project, start.project);
     planNotice('Réglages de départ rétablis.');
   } catch (error) {
     planNotice(userMessage(error, 'Modification impossible.'), 'error');
@@ -97,10 +111,8 @@ function backToStart() {
 
 export function wirePlanSettings() {
   const panel = el('#plan-settings');
-  el('#plan-settings-back').addEventListener('click', () => {
-    // From a roof window or a dormer, back to the roof.
-    shown?.close();
-  });
+  const back = () => shown && (shown.back ?? shown.close)();
+  el('#plan-settings-back').addEventListener('click', back);
   el('#plan-settings-undo').addEventListener('click', () => restorePlan('undo'));
   el('#plan-settings-redo').addEventListener('click', () => restorePlan('redo'));
   el('#plan-settings-reset').addEventListener('click', backToStart);
@@ -108,6 +120,9 @@ export function wirePlanSettings() {
   // A refusal shows under the field or the button it answers.
   const putAlertBy = (event: Event) => {
     const target = event.target as HTMLElement;
+    answering = true;
+    // Not a microtask: those run between the listeners of one click.
+    setTimeout(() => (answering = false));
     const by = event.type === 'change' ? target.closest('label') : target.closest('[data-action]');
     const alert = target.closest('.plan-inspector')?.querySelector('[role=alert]');
     if (by && alert) (by.closest('.plan-inspector-actions') ?? by).after(alert);
@@ -120,6 +135,10 @@ export function wirePlanSettings() {
   panel.addEventListener('focusin', (event) => {
     typedOver = (event.target as HTMLInputElement).value ?? '';
   });
+  // Applied: what Escape goes back to from now on.
+  panel.addEventListener('change', (event) => {
+    typedOver = (event.target as HTMLInputElement).value;
+  });
   panel.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape' || event.defaultPrevented) return;
     event.preventDefault();
@@ -127,7 +146,7 @@ export function wirePlanSettings() {
     const field = event.target as HTMLInputElement;
     if (field.localName === 'input' && field.type !== 'checkbox' && field.value !== typedOver)
       field.value = typedOver;
-    else shown?.close();
+    else back();
   });
   new MutationObserver(showPlanSettings).observe(el('#plan-settings-forms'), {
     subtree: true,

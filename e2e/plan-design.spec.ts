@@ -203,7 +203,7 @@ test('design two rooms in Plan, then walk through their door in Visite', async (
 
   await clickPlan(page, inStart);
   // A lost click once hung here until the test timeout (#374): fail fast, naming what is shown.
-  await expect(inspector.getByRole('heading')).toHaveText('Pièce');
+  await expect(inspector.getByRole('heading', { level: 2 })).toHaveText('Pièce');
   await inspector.getByLabel('Nom').fill('Entrée');
   await inspector.getByLabel('Nom').press('Enter');
   await expect(page.locator('#scene-labels')).toContainText('Entrée');
@@ -222,10 +222,10 @@ test('design two rooms in Plan, then walk through their door in Visite', async (
   await page.keyboard.press('Escape');
   // Retyped from its panel, in place, then undone.
   await inspector.getByLabel('Type').selectOption('bay');
-  await expect(inspector.getByRole('heading')).toHaveText('Baie vitrée');
+  await expect(inspector.getByRole('heading', { level: 2 })).toHaveText('Baie vitrée');
   await expect(inspector.getByLabel('Hauteur d’allège')).toHaveValue('0');
   await page.locator('#undo-plan').click();
-  await expect(inspector.getByRole('heading')).toHaveText('Fenêtre');
+  await expect(inspector.getByRole('heading', { level: 2 })).toHaveText('Fenêtre');
   const windowed = await exportedLevel(page);
   await page.mouse.move(...onPartition);
   await page.mouse.down();
@@ -276,7 +276,7 @@ test('every Plan click selects, however quick or long it is', async ({ page }) =
     ).map((p) => pagePoint(page, p)),
   );
   await page.getByRole('button', { name: 'Sélection' }).click();
-  const heading = page.locator('#plan-inspector').getByRole('heading');
+  const heading = page.locator('#plan-inspector').getByRole('heading', { level: 2 });
 
   // Quick clicks, some within Babylon's double-click delay (#374).
   for (const at of [onWall, inRoom, onWall, inRoom]) await clickPlan(page, at);
@@ -419,7 +419,7 @@ test('« Escalier » climbs to the floor above and opens its stairwell there', a
     'true',
   );
   await clickPlan(page, foot);
-  await expect(inspector.getByRole('heading')).toHaveText('Escalier');
+  await expect(inspector.getByRole('heading', { level: 2 })).toHaveText('Escalier');
   await expect(inspector.getByLabel('Marches')).toHaveValue('15');
   await expect(inspector.locator('[data-value="riser"]')).toHaveText('18 cm');
   await clickPlan(page, stairMiddle);
@@ -647,7 +647,7 @@ test('a room boundary splits an open room without a wall, and its deletion joins
   await page.getByRole('button', { name: 'Sélection' }).click();
   await clickPlan(page, onBoundary);
   const inspector = page.locator('#plan-inspector');
-  await expect(inspector.getByRole('heading')).toHaveText('Séparation de pièces');
+  await expect(inspector.getByRole('heading', { level: 2 })).toHaveText('Séparation de pièces');
   await page.keyboard.press('Delete');
   await expect(page.locator('#plan-hint')).toContainText('Séparation supprimée');
   expect((await exportedLevel(page)).rooms).toHaveLength(1);
@@ -692,7 +692,7 @@ test('a flight goes where typed from a corner, and its length sets the going', a
   }
   await expect(page.locator('#plan-hint')).toContainText('Entrée');
   await page.keyboard.press('Enter');
-  await expect(inspector.getByRole('heading')).toHaveText('Escalier');
+  await expect(inspector.getByRole('heading', { level: 2 })).toHaveText('Escalier');
   const steps = Number(await inspector.getByLabel('Marches').inputValue());
   await inspector.getByLabel('Longueur').fill(String(19 * steps));
   await inspector.getByLabel('Longueur').press('Tab');
@@ -723,7 +723,7 @@ test('a hatch opens the upper floor without a flight, sized in its panel, then g
     await page.keyboard.press(arrow);
   }
   await page.keyboard.press('Enter');
-  await expect(inspector.getByRole('heading')).toHaveText('Trémie');
+  await expect(inspector.getByRole('heading', { level: 2 })).toHaveText('Trémie');
   await inspector.getByLabel('Largeur').fill('180');
   await inspector.getByLabel('Largeur').press('Tab');
   await inspector.getByLabel('Profondeur').fill('90');
@@ -744,7 +744,7 @@ test('a hatch opens the upper floor without a flight, sized in its panel, then g
   const inside = await pagePoint(page, [x0 + 2.9, z0 + 3.45]);
   await page.getByRole('button', { name: 'Sélection' }).click();
   await clickPlan(page, inside);
-  await expect(inspector.getByRole('heading')).toHaveText('Trémie');
+  await expect(inspector.getByRole('heading', { level: 2 })).toHaveText('Trémie');
   await page.keyboard.press('Delete');
   await expect(page.locator('#plan-hint')).toContainText('Trémie supprimée');
   expect((await exported()).floorVoids ?? []).toHaveLength(0);
@@ -765,7 +765,7 @@ test('the click that captures the mouse on a tread stays on its floor', async ({
   const foot = await pagePoint(page, [x0 + 0.3, z0 + 2.4]);
   await page.locator('#place-stair').click();
   await clickPlan(page, foot);
-  await expect(inspector.getByRole('heading')).toHaveText('Escalier');
+  await expect(inspector.getByRole('heading', { level: 2 })).toHaveText('Escalier');
 
   // Seated eyes: the level gaze meets the treads ahead.
   await page.locator('#tool-navigation').click();

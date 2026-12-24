@@ -70,7 +70,7 @@ test('Maj + clic gathers pieces, a plain choice or Échap lets them go', () => {
   assert.equal(house.$('[data-furniture-action=choose]').getAttribute('aria-pressed'), 'false');
 });
 
-test('a selected wall borrows the left panel, which « Revenir au départ » and the arrow serve', async () => {
+test('a selected wall borrows the left panel, which « Revenir au départ » and Échap serve', async () => {
   const settled = () => new Promise((resolve) => setTimeout(resolve, 0));
   const panel = house.$('#plan-settings');
   const open = () => house.$('#toggle-sidebar').getAttribute('aria-expanded');
@@ -100,11 +100,18 @@ test('a selected wall borrows the left panel, which « Revenir au départ » and
   assert.equal(now(), partition.thickness);
   assert.equal(house.$('#plan-settings-footer').hidden, true);
 
-  house.$('#plan-settings-back').click();
+  // Escape in a field already applied closes, and takes nothing back.
+  const again = house.$<HTMLInputElement>('#plan-inspector [name=thickness]');
+  again.focus();
+  again.value = '11';
+  again.dispatchEvent(new Event('change', { bubbles: true }));
   await settled();
+  again.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  await settled();
+  assert.equal(now(), 0.11);
   assert.equal(panel.hidden, true);
   assert.equal(open(), wasOpen);
-  for (let i = 0; i < 2; i++) house.press('z', { ctrlKey: true });
+  for (let i = 0; i < 3; i++) house.press('z', { ctrlKey: true });
 });
 
 test('undo takes back the last edit, plan or furniture, while the plan bar is open', () => {

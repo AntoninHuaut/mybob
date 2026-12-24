@@ -221,8 +221,8 @@ dialog p {
     display: none !important;
   }
 }
-/* Beside an open sidebar, the tool names stay and their keys move to the tooltips. */
-@media (max-width: 1180px) {
+/* Beside the left panel, the tool names stay and their keys move to the tooltips. */
+@media (max-width: 1500px) {
   .plan-edit-bar button kbd {
     display: none;
   }
