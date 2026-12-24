@@ -44,10 +44,10 @@ a tap opens doors. A VR headset works too, with no artificial camera motion.
 
 ![Walking through the studio](docs/images/walk.jpg)
 
-**Furnish it.** Choose sofas, beds, tables, kitchens and wardrobes by their picture, give their
-dimensions and click where they go. Pieces
-cannot go through walls. Preview furniture proportions and finishes in the form. Organize pieces into collapsible sections and duplicate
-the plan as a sub-project of the same house to compare versions.
+**Furnish it.** Choose sofas, beds, tables, kitchens and wardrobes by their picture and click
+where they go. Dimensions and finishes are set beside the house, which shows each change at
+once. Pieces cannot go through walls. Organize them into collapsible sections and duplicate the
+plan as a sub-project of the same house to compare versions.
 
 **Check the light.** Soleil shows the approximate sunlight for a place, a date and a time. Ambiance
 switches between day, golden hour and night.
