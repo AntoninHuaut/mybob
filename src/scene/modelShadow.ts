@@ -6,7 +6,7 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import type { Scene } from '@babylonjs/core/scene';
 import type { Point2 } from '../model/types';
-import { bounds, pointInPolygon } from '../model/geometry';
+import { bounds, pointInPolygon, pointSegmentDistance } from '../model/geometry';
 import { smoothstep } from './surfaceMaps';
 import { triangulateRings } from './triangulate';
 
@@ -15,20 +15,12 @@ const SIZE = 128;
 const SPREAD = 0.13;
 const OPACITY = 0.32;
 
-function edgeDistance([x, z]: Point2, [ax, az]: Point2, [bx, bz]: Point2) {
-  const dx = bx - ax;
-  const dz = bz - az;
-  const t = ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1);
-  const k = Math.max(0, Math.min(1, t));
-  return Math.hypot(x - ax - dx * k, z - az - dz * k);
-}
-
 /** Opacity of the shadow at a point: full under the base, fading to nothing at `spread`. */
 export function shadowOpacity(point: Point2, base: Point2[], spread: number): number {
   if (pointInPolygon(point, base)) return 1;
   let nearest = Infinity;
   for (let i = 0; i < base.length; i++)
-    nearest = Math.min(nearest, edgeDistance(point, base[i], base[(i + 1) % base.length]));
+    nearest = Math.min(nearest, pointSegmentDistance(point, base[i], base[(i + 1) % base.length]));
   return (1 - smoothstep(0, spread, nearest)) ** 2;
 }
 
