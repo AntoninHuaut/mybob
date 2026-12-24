@@ -2,6 +2,7 @@ import type { FurnitureKind } from '../model';
 import type { PieceBuilder } from './geometryContext';
 import { bathtub, toilet, vanity } from './bathroom/geometry';
 import { bed } from './bed/geometry';
+import { fiat500e, fordFiesta } from './car/geometry';
 import { plainBlock } from './custom/geometry';
 import { electricalPanel, heatPump, laundry, outdoorUnit, softener } from './equipment/geometry';
 import { cubeShelf } from './cube-shelf/geometry';
@@ -57,4 +58,6 @@ export const PIECE_BUILDERS: Record<FurnitureKind, PieceBuilder> = {
   'cube-shelf': cubeShelf,
   turntable,
   hood,
+  'fiat-500e': fiat500e,
+  'ford-fiesta': fordFiesta,
 };

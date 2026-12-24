@@ -16,6 +16,8 @@ export interface SolarPosition {
   lightDirection: { x: number; y: number; z: number };
   /** Apparent solar centre above the horizon; no sunlight is emitted at night. */
   daylight: boolean;
+  /** Set by a ready-made ambience, composed for its look; computed from the altitude otherwise. */
+  sunlight?: { intensity: number; color: string };
 }
 
 const radians = Math.PI / 180;

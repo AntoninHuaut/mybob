@@ -28,6 +28,8 @@ import {
 import type { Level } from '../model/types';
 
 const LAMP_COLOR = Color3.FromHexString('#ffefd6');
+/** Warmer once it is the only light: beside a blue night, the day's near-white reads as cold. */
+export const LAMP_NIGHT_COLOR = Color3.FromHexString('#ffb866');
 /** A lamp further than this from an opening adds nothing visible behind it. */
 const PORTAL_REACH = 8;
 const ROWS = 5;
@@ -49,13 +51,14 @@ export interface RoomLight {
 
 const installed = new WeakMap<Scene, RoomLights>();
 
-/** Sends the lamps and their intensities to the GPU; nothing is compiled again. */
+/** Sends the lamps to the GPU, warmer as `night` nears 1; nothing is compiled again. */
 export function updateRoomLights(
   scene: Scene,
   lights: readonly RoomLight[],
   progressOf?: OpeningProgressOf,
+  night?: number,
 ): void {
-  installed.get(scene)?.update(lights, progressOf);
+  installed.get(scene)?.update(lights, progressOf, night);
 }
 
 /** A lamp in one of the zones it lights: its own, or one behind a gap. */
@@ -115,7 +118,8 @@ export class RoomLights {
     );
   }
 
-  update(lights: readonly RoomLight[], progressOf: OpeningProgressOf = CLOSED): void {
+  update(lights: readonly RoomLight[], progressOf: OpeningProgressOf = CLOSED, night = 0): void {
+    const color = Color3.Lerp(LAMP_COLOR, LAMP_NIGHT_COLOR, night);
     const own = lights
       .filter((light) => light.intensity > 0)
       .map((light): LampEntry => {
@@ -135,7 +139,7 @@ export class RoomLights {
     const row = this.data.length / ROWS;
     this.data.fill(0);
     entries.forEach(({ light: { position, intensity }, gap }, index) => {
-      const { r, g, b } = LAMP_COLOR.scale(intensity);
+      const { r, g, b } = color.scale(intensity);
       this.data.set([position.x, position.y, position.z, 0], index * 4);
       this.data.set([r, g, b, 0], row + index * 4);
       if (!gap) return;

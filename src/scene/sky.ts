@@ -6,6 +6,7 @@ import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import type { Scene } from '@babylonjs/core/scene';
+import { twilight } from './solar';
 import type { Point2 } from '../model/types';
 import { smoothstep } from './surfaceMaps';
 import { triangulateRings } from './triangulate';
@@ -26,6 +27,35 @@ export const SKY_STOPS: ReadonlyArray<readonly [offset: number, color: string]> 
   [1, '#e5e5dc'],
 ];
 
+type SkyStops = typeof SKY_STOPS;
+const GOLDEN_STOPS: SkyStops = [
+  [0, '#8ea6c4'],
+  [0.55, '#dcc3ae'],
+  [1, '#e5b48c'],
+];
+const NIGHT_STOPS: SkyStops = [
+  [0, '#0c1430'],
+  [0.55, '#1b2a50'],
+  [1, '#2e4068'],
+];
+
+/** The sky around a sun at this altitude: blue by day, warm near the horizon, deep blue at night. */
+export function skyStops(altitudeDeg?: number): SkyStops {
+  if (altitudeDeg === undefined) return SKY_STOPS;
+  const golden = 1 - smoothstep(8, 17, altitudeDeg);
+  const day = twilight(altitudeDeg);
+  return SKY_STOPS.map(([offset, color], i) => {
+    const near = mixHex(color, GOLDEN_STOPS[i][1], golden);
+    return [offset, mixHex(NIGHT_STOPS[i][1], near, day)] as const;
+  });
+}
+
+/** What the night leaves of an unlit colour drawn against the sky: dim and blue, never black. */
+export function nightTint(altitudeDeg?: number): Color3 {
+  const day = altitudeDeg === undefined ? 1 : twilight(altitudeDeg);
+  return Color3.Lerp(new Color3(0.2, 0.28, 0.47), Color3.White(), day);
+}
+
 /** Brightness of the sky seen through the windows in Visite: a pale daylight, short of white. */
 export const WALK_SKY_GAIN = 1.06;
 
@@ -40,19 +70,21 @@ function rgb(hex: string): [number, number, number] {
   ];
 }
 
+const mixHex = (from: string, to: string, k: number) =>
+  Color3.Lerp(Color3.FromHexString(from), Color3.FromHexString(to), k).toHexString().toLowerCase();
+
 /**
  * The gradient as an opaque one-column RGBA texture, in GL row order: row 0 is
  * the bottom of the screen (the horizon stop, offset 1), the last row its top
  * (the zenith stop, offset 0). The layer samples v = 0 at the bottom, and no
  * flip is asked for on upload.
  */
-export function skyPixels(rows = SKY_ROWS): Uint8Array {
+export function skyPixels(rows = SKY_ROWS, stops: SkyStops = SKY_STOPS): Uint8Array {
   const data = new Uint8Array(rows * 4);
   for (let row = 0; row < rows; row++) {
     const t = rows === 1 ? 0 : 1 - row / (rows - 1);
-    const next = SKY_STOPS.findIndex(([offset]) => offset >= t);
-    const [from, to] =
-      next <= 0 ? [SKY_STOPS[0], SKY_STOPS[0]] : [SKY_STOPS[next - 1], SKY_STOPS[next]];
+    const next = stops.findIndex(([offset]) => offset >= t);
+    const [from, to] = next <= 0 ? [stops[0], stops[0]] : [stops[next - 1], stops[next]];
     const span = to[0] - from[0];
     const k = span > 0 ? (t - from[0]) / span : 0;
     const a = rgb(from[1]);
@@ -95,6 +127,11 @@ export function createSkyLayer(scene: Scene): Layer {
   layer.texture = texture;
   layer.isEnabled = false;
   return layer;
+}
+
+/** Repaints the gradient for a sun at this altitude; the standard sky without one. */
+export function paintSky(layer: Layer, altitudeDeg?: number): void {
+  (layer.texture as RawTexture | null)?.update(skyPixels(SKY_ROWS, skyStops(altitudeDeg)));
 }
 
 const HORIZON_SIZE = 64;

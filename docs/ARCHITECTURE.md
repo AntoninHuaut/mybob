@@ -55,7 +55,8 @@ One line per area: **area** — files — role.
 - **Materials** — `src/scene/materials.ts` — Shared materials, procedural tiling
 - **Relief and roughness** — `src/scene/surfaceTextures.ts` — Procedural normal, roughness, exterior and furniture maps, tiled per metre
 - **Tiles and faïence** — `src/scene/tileMaps.ts`, `model/wallTiles.ts` — `wallTiles.ts` edits the zones of a wall; `tileMaps.ts` holds the pure albedo, relief and roughness maps of a 4 × 4 tile grid at real size: recessed joints, default grout from the tile colour, satin or mineral glaze with a real-scale grain detail map
-- **Sky** — `src/scene/sky.ts` — Sky background layer and distant Visite horizon disc, off in Plan and transparent exports
+- **Sky** — `src/scene/sky.ts` — Sky background layer, repainted for the sun's altitude, and distant Visite horizon disc, off in Plan and transparent exports
+- **Ambiance** — `src/scene/ambience.ts`, `scene/lampHalos.ts`, `ui/ambienceMenu.ts` — Jour / Heure dorée / Nuit as a ready-made `SolarPosition` that covers the solar preview; the glow of the lit lamps at night
 - **Frame of reference** — `src/scene/coordinates.ts` — Conversion to the plan frame, plan framing, keyboard movement
 - **Framing** — `src/scene/framing.ts` — `fitOverview`; `planFraming` / `fitPlan`: Plan centred in the area a `PlanReserve` leaves free; UI margins
 - **Navigation** — `src/scene/navigation.ts` — Walk destination, section plane, wall facing the camera
@@ -119,7 +120,7 @@ One line per area: **area** — files — role.
 - **Furniture materials** — `src/furniture/surfaceField.ts`, `formPreview.ts` — « Matière » select of the settings; values in `model.ts`
 - **Furniture — rendering** — `src/furniture/layer.ts`, `planSymbols.ts` — Meshes, selection, dragging, layers, plan clipping, 2D architectural Plan silhouettes
 - **Furniture catalogue** — `src/furniture/catalogue.ts`, `catalogueEntries.ts`, `wallMount.ts`, `thumbnail.ts`, `pieceParts.ts`, `app/furniturePlacing.ts` — `FurnitureCatalogue` takes the place of the list. Its cards are `CATALOGUE_FAMILIES`: a kind, ready-made variants of one, or the ceiling light. Its pictures: `furniturePicture` builds a new piece in a virtual scene (`buildPieceParts`, the same parts as `FurnitureLayer`) and rasterizes it on the processor, a picture per frame, kept for the visit. Placing: the `placing` Plan tool, which `viewer.pointerIn3d` also lets answer in Vue 3D; it shows what `findFurniturePlacement`, or `hangOnWall` for a wall piece, returns, as a see-through piece in Vue 3D (`FurnitureLayer.setWaiting`) and an outline in Plan
-- **Furniture — categories** — `src/furniture/categories/` — One folder per family (`tables`, `seating`, `sofa`, `storage`, `runs` for dressing chains, `kitchen`, `shower`, `tv`, `bathroom`, `stoves`, `equipment`, `wall-plate`, `wall-light`, `cube-shelf`, `turntable`, `hood`, `custom`), each split into pure `model.ts` (presets, validation, creation defaults, footprint, solid volumes, actions), DOM `form.ts` (settings, reading, exact values) and Babylon `geometry.ts`; the shower adds `column.ts`, the column layout its model and geometry share; the kitchen adds `extrasForm.ts` (splashback, island, « Avancé »); `runs` adds `baysForm.ts` (a dressing's frames) and `fields.ts`, the row helpers it shares with the kitchen. `models.ts`, `forms.ts` and `geometry.ts` are the `Record<FurnitureKind, …>` registries; see [ADR 0004](adr/0004-furniture-categories-as-layered-folders.md)
+- **Furniture — categories** — `src/furniture/categories/` — One folder per family (`tables`, `seating`, `sofa`, `storage`, `runs` for dressing chains, `kitchen`, `shower`, `tv`, `bathroom`, `stoves`, `equipment`, `wall-plate`, `wall-light`, `cube-shelf`, `turntable`, `hood`, `car`, `custom`), each split into pure `model.ts` (presets, validation, creation defaults, footprint, solid volumes, actions), DOM `form.ts` (settings, reading, exact values) and Babylon `geometry.ts`; the shower adds `column.ts`, the column layout its model and geometry share; `car` adds `body.ts`, the lofted body and the thin skins (glass, lamps, seams) laid on it; the kitchen adds `extrasForm.ts` (splashback, island, « Avancé »); `runs` adds `baysForm.ts` (a dressing's frames) and `fields.ts`, the row helpers it shares with the kitchen. `models.ts`, `forms.ts` and `geometry.ts` are the `Record<FurnitureKind, …>` registries; see [ADR 0004](adr/0004-furniture-categories-as-layered-folders.md)
 - **Furniture — shapes** — `src/furniture/categories/shapes.ts` — Pure vertex data of the curved solids every category draws with: lofts, tubes, turned parts, cushions
 - **Furniture — drawn details** — `src/furniture/categories/drawing.ts` — Flat faces whose thin details (fan guard, fins, breakers) are a texture instead of geometry: `drawingMap` paints it, `drawingData` carries it. `FurnitureLayer` shares one per identical drawing and frees it with its last owner; the catalogue pictures sample it on the processor
 - **Furniture contact** — `src/furniture/contactShadow.ts` — Procedural rounded-rect alpha tile, deeper without ambient occlusion, skipped above 5 cm elevation
@@ -171,7 +172,7 @@ public/projects/*.json
 ```
 
 Storage keys, all prefixed `maison-atelier:` — `projects:v1` (imported projects),
-`furnishing:v3:<project>` (reads `variants:v2:`, then `variants:v1:`, as a fallback), `active-subproject:<house>`, `navigation:v1`, `onboarding`, `browser-advice:v1`, `solar:<project>`,
+`furnishing:v3:<project>` (reads `variants:v2:`, then `variants:v1:`, as a fallback), `active-subproject:<house>`, `navigation:v1`, `onboarding`, `browser-advice:v1`, `solar:<project>`, `ambience:v1`,
 `paint:<project>`, `last-project`. Changing a key breaks local data: only do it with a migration.
 The pictures of « Calque » are in IndexedDB (`mybob-tracings`), by project then level.
 Installing a document (import, received link) replaces every one of its project's keys and drops
@@ -501,6 +502,14 @@ the table: no material is recompiled. Lamps cast no shadow.
 
 Wall lights are furniture: `FurnitureLayer.onLamps` hands them to `HouseViewer.setWallLamps`,
 which lights them with the ceiling lamps.
+
+At night (`twilight` of the sun's altitude, from an ambience or the solar preview) the lamps turn
+warm (`LAMP_NIGHT_COLOR`), and Vue 3D is lit by a cold moon standing where the standard sun does.
+Visite has no moon: an unlit room stays dark. `LampHalos` draws the glow as added light on squares
+facing the camera, because a bloom costs a full-screen pass and needs surfaces brighter than
+white. In maison fermée the panes glow when a lamp of the displayed level is lit: they share their
+materials, so all of them do, whichever room is lit. `syncDarkSky` sets the class `night` on
+the page, which switches the interface tokens.
 
 The lamps are inserted at Babylon's `CUSTOM_LIGHT0_COLOR` marker; `tests/room-lights.test.ts`
 fails if an update renames it.
