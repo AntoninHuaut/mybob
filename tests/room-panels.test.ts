@@ -255,6 +255,11 @@ test('a room without viewpoint offers no visit and says why', () => {
   assert.doesNotMatch(roomDetailHtml(visited, level([visited]), icon), /disabled/);
 });
 
+test('a PNG export names an unused space as the plan does, without its area', async (t) => {
+  const texts = await exportedTexts(t, level([room('Sous-pente', 'unused')]));
+  assert.deepEqual(texts, ['Espace perdu']);
+});
+
 test('maison fermée PNG export labels the header Vue 3D and skips interior room labels', async (t) => {
   const texts: string[] = [];
   const previous = Object.getOwnPropertyDescriptor(globalThis, 'document');
