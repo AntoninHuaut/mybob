@@ -6,6 +6,8 @@ import { polygonSignedArea } from '../../../model/geometry';
 import type { PieceBuilder } from '../geometryContext';
 import { bolsterData, ringAt, softBoxData, type Point3 } from '../shapes';
 import { windsWithNormal } from '../../../scene/beveledBox';
+import { cushionData, type PackedMesh } from './cushion';
+import { BACK_CUSHION, SEAT_CUSHION } from './cushionMeshes';
 
 /** A closed solid of any outline: flat-shaded sides, smooth over the rounded top edge. */
 function prismData(rings: Point3[][]): VertexData {
@@ -86,10 +88,15 @@ export const sofa: PieceBuilder = (c) => {
       z,
     );
   /** `count` equal cushions side by side between two points of a seat or a back. */
-  const cushions = (from: number, to: number, block: (x: number, width: number) => Block) => {
+  const cushions = (
+    from: number,
+    to: number,
+    block: (x: number, width: number) => Block,
+    put: (...block: Block) => unknown = cushion,
+  ) => {
     const count = Math.max(1, Math.round((to - from) / 0.8));
     const width = (to - from) / count;
-    for (let i = 0; i < count; i++) cushion(...block(from + width * (i + 0.5), width - 0.006));
+    for (let i = 0; i < count; i++) put(...block(from + width * (i + 0.5), width - 0.006));
   };
   if (item.kind === 'sofa' && item.params) {
     const { side, seatDepth, returnWidth, shape } = item.params;
@@ -371,21 +378,21 @@ export const sofa: PieceBuilder = (c) => {
         (h * 0.74 + foot) / 2,
         frame / 2,
       );
-    cushions(-inner / 2, inner / 2, (x, width) => [
-      width,
-      seatTop - seatBase,
-      d - frame,
-      x,
-      (seatTop + seatBase) / 2,
-      frame / 2,
-    ]);
-    cushions(-inner / 2, inner / 2, (x, width) => [
-      width,
-      h - seatTop,
-      pad,
-      x,
-      (h + seatTop) / 2,
-      back + frame + pad / 2,
-    ]);
+    const puffed =
+      (mesh: PackedMesh, facing: 'up' | 'front') =>
+      (...[width, height, depth, x, y, z]: Block) =>
+        place(cushionData(mesh, facing, width, height, depth), roles.soft, x, y, z);
+    cushions(
+      -inner / 2,
+      inner / 2,
+      (x, width) => [width, seatTop - seatBase, d - frame, x, (seatTop + seatBase) / 2, frame / 2],
+      puffed(SEAT_CUSHION, 'up'),
+    );
+    cushions(
+      -inner / 2,
+      inner / 2,
+      (x, width) => [width, h - seatTop, pad, x, (h + seatTop) / 2, back + frame + pad / 2],
+      puffed(BACK_CUSHION, 'front'),
+    );
   }
 };

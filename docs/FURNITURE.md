@@ -134,6 +134,7 @@ The 3D finishes use PBR: finish roughness 0.6, fabric 0.95 with a shared 512² p
 counterpart with the previous diffuse/specular palette, alpha and face-culling policy. Counterparts are released on return
 to 3D. Box parts have a 4 mm chamfer, reduced to one fifth of the thinnest dimension for
 small parts; curved parts come from `categories/shapes.ts`; L-shaped upholstery keeps its closed continuous polygonal solids.
+The straight sofa's cushions are cloth simulated in Blender (`categories/sofa/cushionMeshes.ts`, 450 and 408 triangles): `cushionData` fits them to the exact box, keeping the seams' width and stretching only the middle. `node scripts/blender/build-cushions.mjs` rebuilds them; it needs Baku's `ba` command (headless Blender), which neither the build nor CI uses.
 Details a few millimetres wide on a flat front (the outdoor unit's guard and fins, the electrical panel's breakers)
 are drawn with `c.drawing` rather than modelled: seen from the garden they are thinner than a pixel, and
 geometry that thin shimmers when the view turns while a mipmapped texture averages out.
@@ -161,4 +162,4 @@ Curved shapes and the Équipements family then brought one piece of every kind t
 19 materials, and the furnished scenes to 40,511 (large benchmark) and 33,495 (studio-demo)
 vertices. Drawing the thin details of two fronts added three materials, one per drawn face (22), and
 brought the vertices down to 38,740 and 31,208, for the same 81 meshes. The wall plate adds two meshes and two
-materials, and the wall light two more meshes and materials. The office chair, cube shelf, turntable and hood, with the redrawn tables, desk and storage, bring one piece of every kind to 100 meshes and 32 materials, and the furnished scenes to 48,371 and 40,839 vertices. The two cars add 15 meshes, 7 materials and about 18,100 vertices, for 66,497 and 58,965; a scene without a car pays nothing. The ceilings in `tests/scene-budget.test.ts` sit just above these counts.
+materials, and the wall light two more meshes and materials. The office chair, cube shelf, turntable and hood, with the redrawn tables, desk and storage, bring one piece of every kind to 100 meshes and 32 materials, and the furnished scenes to 48,467 and 40,935 vertices. The two cars add 15 meshes, 7 materials and about 18,100 vertices, for 66,593 and 59,061; a scene without a car pays nothing. The ceilings in `tests/scene-budget.test.ts` sit just above these counts.
