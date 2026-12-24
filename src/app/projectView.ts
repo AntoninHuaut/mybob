@@ -172,25 +172,20 @@ export function openSubproject(id: string) {
 
 /** Changes the displayed level of the current project, keeping the view. */
 export function loadLevel(levelId: string) {
-  return openWithFeedback(
-    () =>
-      loadProject(app.current.id, levelId, undefined, {
-        mode: app.viewer.mode,
-        exterior: app.viewer.exteriorView,
-      }),
-    'Changement de niveau…',
-  );
+  return openWithFeedback(() => {
+    if (!app.viewer.showLevel(levelId)) throw new Error(`Unknown level: ${levelId}`);
+  }, 'Changement de niveau…');
 }
 
-/** A stair taken in the visit changed the displayed level inside the same scene. */
-export function handleStairLevelChange() {
+/** The displayed level changed inside the same scene: by a stair of the visit, or by its name. */
+export function handleLevelChange(_levelId: string, byStair: boolean) {
   unmountFurniture();
   app.selectedRoom = undefined;
   mountFurniture();
   renderLevelChrome();
   syncSelection();
   if (!app.readOnlyLink) scheduleLinkHashUpdate();
-  toast(`Niveau : ${app.viewer.level.name}`);
+  if (byStair) toast(`Niveau : ${app.viewer.level.name}`);
 }
 
 /** Everything in the chrome that describes the displayed level. */

@@ -103,6 +103,20 @@ Measured again on 2026-11-27 (CPU ×4, headed Chromium, dedicated GPU): a repeat
 paints in 32–40 ms on the studio demo and 56–72 ms on the larger private house, within the
 targets of 50 and 100 ms.
 
+## Change of level
+
+Measured 2026-12-24 on the RX 9060 XT (headless Chromium, 1194 × 800, dev server), from the choice in
+the header's menu to the uncovered view, single runs, before and after the scene is kept instead of
+rebuilt:
+
+| House                   | Vue 3D       | Visite        |
+| ----------------------- | ------------ | ------------- |
+| private house, 2 levels | 661 → 165 ms | 3091 → 446 ms |
+| another private house   | 624 → 157 ms | 2012 → 129 ms |
+
+A stair walked in the visit holds one image for 75 to 120 ms there: walls 26 to 45 ms, furniture
+14 to 17 ms. Not measured on a tablet.
+
 ## Tried and rejected
 
 Each was measured and gave a visual regression or no gain; retry only with new evidence:

@@ -58,7 +58,7 @@ import {
   showQuarantineBanner,
   wireProjectStorageWatch,
 } from './app/projectLibrary';
-import { handleStairLevelChange, loadLevel, loadProject, selectRoom } from './app/projectView';
+import { handleLevelChange, loadLevel, loadProject, selectRoom } from './app/projectView';
 import { readOnboarding, saveOnboarding, showStartCard } from './app/preferences';
 import { adviseChromium } from './ui/browserAdvice';
 import {
@@ -198,7 +198,7 @@ function wireViewer(viewer: HouseViewer) {
   };
   viewer.onDestinationRejected = () =>
     toast('Choisissez un point libre, à distance des murs et des meubles.');
-  viewer.onLevelChange = handleStairLevelChange;
+  viewer.onLevelChange = handleLevelChange;
   viewer.onImmersiveChange = (active, report) => {
     el('#viewport').classList.toggle('immersive', active);
     el('#enter-immersive').setAttribute('aria-pressed', String(active));
