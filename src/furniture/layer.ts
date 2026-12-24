@@ -178,10 +178,10 @@ export class FurnitureLayer {
   /** Label materials by text and colour, reused by the next redraw that shows them again. */
   private labelMaterials = new Map<string, StandardMaterial>();
   private overlaySignature?: string;
-  private observer: Observer<PointerInfo>;
+  private observer?: Observer<PointerInfo>;
   private labelSignature = '';
   private labelRoot?: TransformNode;
-  private labelObserver: Observer<Scene>;
+  private labelObserver?: Observer<Scene>;
   private drag?: Drag;
   private dragBlockReported = false;
   private disposed = false;
@@ -193,6 +193,11 @@ export class FurnitureLayer {
     private level: PlacementLevel,
     private site?: ProjectSite,
   ) {
+    this.listen();
+  }
+
+  private listen() {
+    const { scene } = this;
     this.observer = scene.onPointerObservable.add((event) => this.pointer(event));
     this.labelObserver = scene.onBeforeRenderObservable.add(() => this.scalePlanLabels());
     if (typeof window !== 'undefined') {
@@ -200,6 +205,44 @@ export class FurnitureLayer {
       window.addEventListener('pointercancel', this.cancel);
       window.addEventListener('blur', this.cancel);
     }
+  }
+
+  private stopListening() {
+    this.scene.onPointerObservable.remove(this.observer ?? null);
+    this.scene.onBeforeRenderObservable.remove(this.labelObserver ?? null);
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('pointerup', this.release);
+      window.removeEventListener('pointercancel', this.cancel);
+      window.removeEventListener('blur', this.cancel);
+    }
+  }
+
+  /** Hides the pieces and keeps them built, while the scene displays another level. */
+  rest(): void {
+    this.leave();
+    this.selected = undefined;
+    this.chosen = [];
+    for (const { root } of this.visuals.values()) root.setEnabled(false);
+    changed(this.scene);
+  }
+
+  /** Back on its level after `rest`; `setItems` then rebuilds only what changed. */
+  wake(level: PlacementLevel): void {
+    this.level = level;
+    this.interactive = true;
+    this.listen();
+    for (const { root } of this.visuals.values()) root.setEnabled(true);
+    changed(this.scene);
+  }
+
+  /** What a hidden layer and a disposed one no longer do. */
+  private leave() {
+    this.finishDrag(false);
+    this.onLamps?.([]);
+    this.stopListening();
+    this.clearOverlays();
+    this.interactive = false;
+    this.drawCirculation();
   }
 
   setItems(items: FurnitureItem[]): void {
@@ -1232,21 +1275,8 @@ export class FurnitureLayer {
 
   dispose(): void {
     if (this.disposed) return;
-    this.finishDrag(false);
+    this.leave();
     this.disposed = true;
-    this.onLamps?.([]);
-    this.scene.onPointerObservable.remove(this.observer);
-    this.scene.onBeforeRenderObservable.remove(this.labelObserver);
-    if (typeof window !== 'undefined') {
-      window.removeEventListener('pointerup', this.release);
-      window.removeEventListener('pointercancel', this.cancel);
-      window.removeEventListener('blur', this.cancel);
-    }
-    this.clearOverlays();
-    this.circulationRoot?.dispose();
-    this.circulationRoot = undefined;
-    for (const material of this.circulationMaterials) material.dispose(false, true);
-    this.circulationMaterials = [];
     for (const visual of this.visuals.values()) this.destroyVisual(visual);
     this.visuals.clear();
     this.disposeUnusedPlanSymbolMaterial();

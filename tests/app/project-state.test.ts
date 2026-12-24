@@ -73,12 +73,15 @@ test('choosing another level keeps the scene and mounts that level’s furniture
   const { viewer } = house.app;
   const { scene } = viewer;
   const drawn = (id: string) =>
-    scene.meshes.some((mesh) => mesh.name.startsWith(`furniture:${id}`));
+    scene.meshes.some((mesh) => mesh.name.startsWith(`furniture:${id}`) && mesh.isEnabled());
   await house.view.loadLevel(UPPER);
   assert.equal(viewer.scene, scene);
   assert.equal(house.$('#header-level').textContent, viewer.level.name);
   assert.ok(pieces('level-choice', UPPER).every(drawn));
   assert.ok(!pieces('level-choice', GROUND).some(drawn));
+  await house.view.loadLevel(GROUND);
+  assert.ok(pieces('level-choice', GROUND).every(drawn));
+  assert.ok(!pieces('level-choice', UPPER).some(drawn));
 });
 
 test('undoing a move to another level takes the piece back, and redoing gives it again', async () => {
