@@ -29,6 +29,7 @@ import {
   SKY_STOPS,
   WALK_SKY_GAIN,
 } from './sky';
+import { createModelPlinth, plinthThickness } from './modelPlinth';
 import { createModelShadow } from './modelShadow';
 import { ambienceSun, type Ambience } from './ambience';
 import { LampHalos } from './lampHalos';
@@ -353,6 +354,7 @@ export class HouseViewer {
   private viewEffects?: ViewEffects;
   private sky?: Layer;
   private walkHorizon?: Mesh;
+  private modelPlinth?: Mesh;
   private modelShadow?: Mesh;
   private solarPreview?: SolarPosition;
   private ambienceChoice: Ambience = 'day';
@@ -610,6 +612,7 @@ export class HouseViewer {
     }
     this.exterior = undefined;
     this.walkHorizon = undefined;
+    this.modelPlinth = undefined;
     this.modelShadow = undefined;
     this.exteriorFrame = undefined;
     this.parcelInView = undefined;
@@ -704,11 +707,15 @@ export class HouseViewer {
       horizonY,
       ground.outline,
     );
+    const plot = project.site?.boundary;
+    const plotTop = ground.elevation + (project.site?.elevation ?? 0);
+    const modelFoot = plotTop - (plot ? plinthThickness(plot) : 0);
+    if (plot) this.modelPlinth = createModelPlinth(scene, plot, plotTop);
     this.modelShadow = createModelShadow(
       scene,
-      project.site?.boundary ?? ground.outline,
+      plot ?? ground.outline,
       ground.outline,
-      ground.elevation + (project.site?.elevation ?? 0) - 0.08,
+      modelFoot - (plot ? 0.005 : 0.08),
     );
     const exteriorScene = this.exterior;
     if (project.site && exteriorScene) {
@@ -717,7 +724,10 @@ export class HouseViewer {
       // The plot stays a visible background: framing does not follow it, it
       // fits it in the whole image without making it the frame.
       const yard = ground.elevation + site.elevation;
-      this.parcelInView = site.boundary.map(([x, z]) => new Vector3(x, yard, z));
+      this.parcelInView = site.boundary.flatMap(([x, z]) => [
+        new Vector3(x, yard, z),
+        new Vector3(x, modelFoot, z),
+      ]);
       this.exteriorSubject = builtOutline(ground, site).flatMap(([x, z]) => [
         new Vector3(x, yard, z),
         new Vector3(x, ground.elevation + exteriorScene.height, z),
@@ -1733,6 +1743,7 @@ export class HouseViewer {
     horizon?.emissiveColor.copyFrom(tint);
     horizon?.diffuseColor.copyFrom(tint);
     this.walkHorizon?.setEnabled(this.mode === 'walk');
+    this.modelPlinth?.setEnabled(this.mode === 'overview');
     this.modelShadow?.setEnabled(this.mode === 'overview');
     if (this.scene) {
       this.scene.clearColor =
