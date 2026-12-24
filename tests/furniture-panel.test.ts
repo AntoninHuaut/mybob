@@ -1840,6 +1840,32 @@ test('a shutter control lists the level shutters by room and keeps the ticked on
   }
 });
 
+test('another post changes: links to what the level lacks for now stay', () => {
+  const plate = createFurniture({
+    kind: 'wall-plate',
+    id: 'sofa',
+    position: [3, 3],
+    params: { posts: ['shutter'], targets: [['bay', 'gone']] },
+  });
+  const { window, editor, getItems, linking, cleanup } = setup(true, plate);
+  try {
+    press(window, editor, '[data-plate-add]');
+    const targets = () => paramsFor(getItems()[0], 'wall-plate')!.targets!;
+    assert.deepEqual([...targets()[0]].sort(), ['bay', 'gone']);
+    press(window, editor, '[data-plate-link]');
+    const box = editor.querySelector<DOMInput>(
+      '[data-plate-links]:not([hidden]) input[value=window]',
+    )!;
+    box.click();
+    assert.deepEqual(targets()[1], ['window'], 'ticked while linking');
+    box.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    assert.equal(linking.at(-1), undefined);
+    assert.ok(!editor.hasAttribute('hidden'), 'Échap ends the linking first');
+  } finally {
+    cleanup();
+  }
+});
+
 test('a post the level has nothing for keeps the links it had', () => {
   const params = { posts: ['switch' as const], targets: [['lamp']] };
   const plate = createFurniture({ kind: 'wall-plate', id: 'sofa', position: [3, 3], params });

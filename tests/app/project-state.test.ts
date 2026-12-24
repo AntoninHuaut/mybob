@@ -144,7 +144,8 @@ test('a level given back leaves out the piece an undone move took off it', async
   await open('twice');
   moveChairUp('twice');
   deleteUpper();
-  house.press('z', { ctrlKey: true });
+  // Ctrl Z would give the level back first: the list's own button steps the furniture alone.
+  house.$('#furniture-panel [data-furniture-action=undo]').click();
   assert.ok(pieces('twice', GROUND).includes('demo-chaise-1'));
   stepPlan('undo');
   assert.ok(pieces('twice', UPPER).length);

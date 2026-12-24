@@ -1,11 +1,12 @@
 import { togglePlateTarget, type PlateTarget } from '../furniture/categories/wall-plate/controls';
 import { isControlPost } from '../furniture/categories/wall-plate/model';
 import type { FurnitureItem, ItemOf } from '../furniture/model';
+import { floorElevationAt } from '../model/geometry';
 import type { PlanPointerKind } from '../scene/viewer';
 import type { Point2 } from '../model/types';
 import { setAttribute, setHidden, setText } from '../ui/domWrites';
 import { el } from './dom';
-import { placingFurniture } from './furniturePlacing';
+import { floorShown, placingFurniture, shownLevel } from './furniturePlacing';
 import { passageToolActive, setPassageTool } from './passageTool';
 import { drawingToolArmed, setPlanCursor, setPlanTool } from './planEditBar';
 import { app } from './state';
@@ -31,9 +32,6 @@ const REACH = { mouse: 24, touch: 38 };
 
 export const linkingPlate = () => !!linking;
 export const linkingPost = () => linking?.post;
-
-const shownLevel = () => `${app.current.id}/${app.viewer.level.id}`;
-const floorShown = () => app.viewer.mode !== 'walk' && !app.viewer.exteriorView;
 
 export function wirePlateLinking(linkingHost: LinkingHost) {
   host = linkingHost;
@@ -147,8 +145,15 @@ export function renderLinking() {
   svg.toggleAttribute('hidden', !item);
   if (!item) return;
   const project = app.viewer.projector();
+  const { level } = app.viewer;
   const linked = item.params.targets?.[linking!.post] ?? [];
-  const from = project(item.position, (item.elevation ?? 0) + item.height / 2);
+  const from = project(
+    item.position,
+    floorElevationAt(level, item.position) -
+      level.elevation +
+      (item.elevation ?? 0) +
+      item.height / 2,
+  );
   const px = (value: number) => value.toFixed(1);
   const shapes = targets().map((target) => {
     const { x, y } = project(target.at, target.height);

@@ -12,6 +12,7 @@ import {
   setPlanTool,
 } from './planEditBar';
 import { applyPlanEdit } from './planHistory';
+import { planTools } from './planTools';
 import { app } from './state';
 import { wallGridOn } from './wallDrawing';
 
@@ -132,6 +133,10 @@ export class PointTool {
       this.spec.sync();
     } else if (!this.spec.place) {
       setPlanTool('select');
+      // The same click picks what is under it.
+      const next = planTools.pointer();
+      next?.('down', at, event);
+      return next?.('up', at, event) ?? false;
     } else {
       const { place } = this.spec;
       const id = crypto.randomUUID();

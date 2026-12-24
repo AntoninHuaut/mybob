@@ -192,6 +192,11 @@ test('L hangs ceiling lights until Échap, Sélection picks one and Delete remov
   assert.ok(house.$('#light-inspector').hidden);
   click(at);
   assert.ok(!house.$('#light-inspector').hidden);
+  const [wall] = house.app.viewer.level.walls;
+  click([wall.start[0] * 0.9 + wall.end[0] * 0.1, wall.start[1] * 0.9 + wall.end[1] * 0.1]);
+  assert.ok(house.$('#light-inspector').hidden);
+  assert.ok(!house.$('#plan-inspector').hidden, 'one click selects the wall instead');
+  click(at);
   house.press('Delete');
   assert.equal(lights().length, before);
   house.press('z', { ctrlKey: true });
@@ -351,6 +356,10 @@ test('a ceiling light hung in Vue 3D keeps the view, and Ctrl Z takes it back th
   click([room.label[0] + 0.7, room.label[1]]);
   assert.equal(lights(), before + 1);
   assert.equal(house.app.viewer.mode, 'overview');
+  const here = house.$('#placing-here');
+  const after = () => (here.click(), lights());
+  assert.equal(after(), after(), 'never two at the same point');
+  while (lights() > before + 1) house.press('z', { ctrlKey: true });
   house.press('Escape');
   house.press('z', { ctrlKey: true });
   assert.equal(lights(), before);

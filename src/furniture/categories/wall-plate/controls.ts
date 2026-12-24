@@ -1,5 +1,5 @@
 import { ceilingHeightAt } from '../../../model/ceiling';
-import { alongWall, insideSwing, pointInPolygon } from '../../../model/geometry';
+import { alongWall, floorElevationAt, insideSwing, pointInPolygon } from '../../../model/geometry';
 import { hasShutter, OPENING_CATALOGUE, openingType } from '../../../model/openingCatalogue';
 import type { Level, Point2, ProjectSite } from '../../../model/types';
 import type { WallLamp } from '../wall-light/model';
@@ -47,7 +47,9 @@ const lightTargets = (level: Level, lamps: readonly WallLamp[], label: string): 
     room: roomName(level, position),
     label,
     at: seen?.at ?? position,
-    height: seen?.height ?? ceilingHeightAt(level, position),
+    height: seen
+      ? floorElevationAt(level, position) - level.elevation + seen.height
+      : ceilingHeightAt(level, position),
   }));
 
 /** What the level's plates can operate, in the order of its rooms. */

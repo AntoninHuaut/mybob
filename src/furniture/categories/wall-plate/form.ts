@@ -50,27 +50,22 @@ const chosenPost = (plate: string, count: number) =>
 const select = (name: string, index: number, value: WallPlatePost | undefined) =>
   `<select name="${name}" hidden>${index ? '<option value="">Aucun</option>' : ''}${WALL_PLATE_POSTS.map((post) => `<option value="${post}"${post === value ? ' selected' : ''}>${LABELS[post]}</option>`).join('')}</select>`;
 
-const LINKS: Record<
-  ControlPost,
-  { title: string; action: string; none: string; unlinked: string }
-> = {
+const LINKS: Record<ControlPost, { title: string; action: string; none: string }> = {
   switch: {
     title: 'Cet interrupteur allume',
     action: 'Relier en cliquant une lampe',
     none: 'Aucune lumière à ce niveau.',
-    unlinked: 'Rien pour l’instant.',
   },
   shutter: {
     title: 'Cette commande ouvre et ferme',
     action: 'Relier en cliquant un volet',
     none: 'Aucun volet roulant à ce niveau.',
-    unlinked: 'Rien pour l’instant.',
   },
 };
 
 /**
- * One box per target of the post, under the name of its room. Without any target, an untouched
- * post keeps its links: a house may lose its shutters and get them back.
+ * One box per target of the post, under the name of its room. Until its own links change, a post
+ * keeps those to what the level lacks: a house may lose its shutters and get them back.
  */
 function linkBoxes(
   index: number,
@@ -84,8 +79,13 @@ function linkBoxes(
   const texts = LINKS[post];
   const name = `plateTarget${index + 1}`;
   const title = `<h3>${texts.title}</h3>`;
-  if (!targets.length)
-    return `${title}<p class="furniture-form-note">${texts.none}</p>${untouched ? linked.map((id) => `<input type="hidden" name="${name}" value="${esc(id)}">`).join('') : ''}`;
+  const missing = untouched
+    ? linked
+        .filter((id) => !targets.some((target) => target.id === id))
+        .map((id) => `<input type="hidden" name="${name}" value="${esc(id)}">`)
+        .join('')
+    : '';
+  if (!targets.length) return `${title}<p class="furniture-form-note">${texts.none}</p>${missing}`;
   const rooms = [...new Set(targets.map((target) => target.room))];
   const box = ({ id, label }: PlateTarget) =>
     `<label class="furniture-lock"><input type="checkbox" class="input" name="${name}" value="${esc(id)}"${linked.includes(id) ? ' checked' : ''}> ${esc(label)}</label>`;
@@ -96,7 +96,7 @@ function linkBoxes(
         .map(box)
         .join('')}</div>`,
   );
-  return `${title}<p class="furniture-form-note" data-plate-unlinked>${texts.unlinked}</p><ul class="plate-linked" data-plate-linked>${targets
+  return `${title}${missing}<p class="furniture-form-note" data-plate-unlinked>Rien pour l’instant.</p><ul class="plate-linked" data-plate-linked>${targets
     .map(
       ({ id, room, label }) =>
         `<li data-linked-target="${esc(id)}"><span>${esc(label)} <small>${esc(room)}</small></span><button type="button" class="btn" data-variant="ghost" data-size="icon-sm" data-plate-unlink="${esc(id)}" aria-label="Délier : ${esc(label)}, ${esc(room)}">${icon('close', 14)}</button></li>`,
@@ -196,6 +196,9 @@ function setRows(form: HTMLFormElement, rows: Row[]) {
   control(form, 'width')!.value = String(cm(plateWidth(rows.length)));
 }
 
+const forgetMissing = (form: HTMLFormElement, name: string) =>
+  form.querySelectorAll(`input[type=hidden][name="${name}"]`).forEach((input) => input.remove());
+
 /** The posts from left to right; the plate's width follows their number. */
 export const wallPlateForm: CategoryForm = {
   leads: true,
@@ -212,6 +215,7 @@ export const wallPlateForm: CategoryForm = {
     syncPlate(form, fields);
   },
   input(form, name) {
+    if (name.startsWith('plateTarget')) forgetMissing(form, name);
     if (!NAMES.includes(name)) return;
     control(form, 'width')!.value = String(cm(plateWidth(rowsOf(form).length)));
   },
@@ -244,7 +248,9 @@ export const wallPlateForm: CategoryForm = {
     }
     const unlink = target.closest<HTMLElement>('[data-plate-unlink]')?.dataset.plateUnlink;
     if (unlink === undefined) return false;
-    for (const box of form.querySelectorAll<HTMLInputElement>(`input[name="plateTarget${at + 1}"]`))
+    const name = `plateTarget${at + 1}`;
+    forgetMissing(form, name);
+    for (const box of form.querySelectorAll<HTMLInputElement>(`input[name="${name}"]`))
       if (box.value === unlink) box.checked = false;
     return true;
   },

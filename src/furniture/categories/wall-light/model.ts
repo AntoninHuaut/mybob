@@ -27,7 +27,7 @@ const LAMP_REACH = 0.35;
 export interface WallLamp {
   id: string;
   position: Point2;
-  /** The lamp itself, `height` above the level's floor. */
+  /** The lamp itself, `height` above the floor of its room. */
   seen?: { at: Point2; height: number };
 }
 

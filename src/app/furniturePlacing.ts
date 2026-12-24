@@ -16,6 +16,7 @@ import { passageToolActive, setPassageTool } from './passageTool';
 import { drawingToolArmed, ownedProject, setPlanTool } from './planEditBar';
 import { applyPlanEdit } from './planHistory';
 import { snapPoint } from './pointTool';
+import { selectRoom } from './projectView';
 import { setSiteTool, siteEditOpen } from './siteEditing';
 import { app } from './state';
 import { setMode, syncDisplayControls } from './viewChrome';
@@ -47,7 +48,8 @@ let landing: FurnitureItem | undefined;
 /** Why a click would be refused. */
 let refusal = '';
 /** The last click that placed something: a second one on the same spot is a double click. */
-let dropped: { x: number; y: number } | undefined;
+let dropped: { x: number; y: number; time: number } | undefined;
+const DOUBLE_CLICK_MS = 400;
 /** The switch to Plan may take a moment: only leaving the view afterwards gives up. */
 let viewSeen = false;
 let ghosted = false;
@@ -57,7 +59,7 @@ export const placingFurniture = () => !!waiting;
 export const placingEntry = () => waiting?.entry;
 
 /** Vue 3D and Plan both show the floor a piece stands on; Visite and maison fermée do not. */
-const floorShown = () => app.viewer.mode !== 'walk' && !app.viewer.exteriorView;
+export const floorShown = () => app.viewer.mode !== 'walk' && !app.viewer.exteriorView;
 
 export function wireFurniturePlacing(placingHost: PlacingHost) {
   host = placingHost;
@@ -65,7 +67,7 @@ export function wireFurniturePlacing(placingHost: PlacingHost) {
   el('#placing-here').addEventListener('click', () => {
     if (!waiting) return;
     const { item, stays } = waiting;
-    if (item ? host.addHere(item, stays) : addLight(host.here())) placed();
+    if (item ? host.addHere(item, stays) : addLightHere()) placed();
   });
   el('#placing-end').addEventListener('click', () => stopPlacing());
 }
@@ -121,6 +123,21 @@ function addLight(position: Point2): boolean {
     toast(userMessage(error, 'Pose du plafonnier impossible.'));
     return false;
   }
+}
+
+/** Saving the plan reloads the house: the chosen room and the focus are put back for the next one. */
+function addLightHere(): boolean {
+  const here = host.here();
+  const refused = lightRefusal(here);
+  if (refused) {
+    toast(refused);
+    return false;
+  }
+  const room = app.selectedRoom?.id;
+  if (!addLight(here)) return false;
+  if (room) selectRoom(room, false);
+  el('#placing-here').focus({ preventScroll: true });
+  return true;
 }
 
 /** What keeps a ceiling light from hanging there. */
@@ -191,12 +208,12 @@ export function placingPointer(type: PlanPointerKind, point: Point2, event: Poin
     return false;
   }
   if (type !== 'tap' || event.button !== 0) return false;
-  if (dropped && onDrop(event)) return true;
+  if (dropped && onDrop(event) && performance.now() - dropped.time < DOUBLE_CLICK_MS) return true;
   aim(target);
   if (refusal) return true;
   const { stays } = waiting;
   if (landing ? host.add(landing, stays) : addLight(target)) {
-    dropped = { x: event.clientX, y: event.clientY };
+    dropped = { x: event.clientX, y: event.clientY, time: performance.now() };
     placed();
   }
   return true;
@@ -205,7 +222,7 @@ export function placingPointer(type: PlanPointerKind, point: Point2, event: Poin
 const onDrop = ({ clientX, clientY }: PointerEvent) =>
   Math.hypot(clientX - dropped!.x, clientY - dropped!.y) < 6;
 
-const shownLevel = () => `${app.current.id}/${app.viewer.level.id}`;
+export const shownLevel = () => `${app.current.id}/${app.viewer.level.id}`;
 
 /** The visitor turned to something else since: a visit, another level or tool. */
 const abandoned = () =>

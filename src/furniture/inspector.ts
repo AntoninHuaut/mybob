@@ -138,6 +138,7 @@ export class FurnitureInspector {
     if (!this.isOpen) return;
     const id = this.id!;
     this.id = undefined;
+    if (this.adapter.getLinkingPost?.() !== undefined) this.adapter.onLinkPost?.(id, undefined);
     this.endPreview();
     this.root.hidden = true;
     this.root.replaceChildren();
@@ -525,7 +526,9 @@ export class FurnitureInspector {
     if (event.key === 'Escape') {
       event.preventDefault();
       event.stopPropagation();
-      if (typing) this.refresh();
+      if (this.adapter.getLinkingPost?.() !== undefined)
+        this.adapter.onLinkPost?.(this.id!, undefined);
+      else if (typing) this.refresh();
       else this.back();
       return;
     }
@@ -549,7 +552,9 @@ export class FurnitureInspector {
       this.adapter.onLinkPost?.(this.id!, post === linking ? undefined : post);
       return;
     }
-    if (linking !== undefined) this.adapter.onLinkPost?.(this.id!, undefined);
+    // A box ticked in the list links too; its `change` comes after this click.
+    if (linking !== undefined && !target.closest('label, input, select, summary'))
+      this.adapter.onLinkPost?.(this.id!, undefined);
     if (form.contains(target) && categoryClick(target, form, this.item!.kind)) {
       this.commit();
       // A removed row takes the focused button with it.

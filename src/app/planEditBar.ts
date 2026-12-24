@@ -302,7 +302,7 @@ export function syncPlanEditBar() {
   setHidden(el('#plan-edit-bar'), !project || !open);
   el('#viewport').classList.toggle('plan-editing', !!project && (open || siteEditOpen()));
   const tool = planTool();
-  activeButton('#select-tool', tool === 'select');
+  activeButton('#select-tool', tool === 'select' || tool === 'light');
   activeButton('#wall-tool', tool === 'wall');
   activeButton('#place-door', tool === 'door');
   activeButton('#place-window', tool === 'window');

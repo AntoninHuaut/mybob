@@ -63,7 +63,7 @@ import {
 import { promptDuplicateDemo } from './projectLibrary';
 import { clearPlanSelection, planSelectionKey } from './planSelection';
 import { clearSiteSelection } from './siteEditing';
-import { furnitureStepsFirst, recordEdit, recordStep } from './editOrder';
+import { forgetEditOrder, furnitureStepsFirst, recordEdit, recordStep } from './editOrder';
 
 /*
  * The furniture of the displayed level: wires its `FurnitureSession` (items, Sections, history,
@@ -688,6 +688,7 @@ function createFurniturePanel() {
 export function clearProjectHistories(projectId: string) {
   sessions.forgetProject(projectId);
   forgetPlanHistory(projectId);
+  forgetEditOrder(projectId);
 }
 
 /** The floating bar over the selected piece, and the guard against closing with unsaved work. */
