@@ -119,3 +119,14 @@ test('a phone keeps the plan readable: no tool column, no options band when shor
     left: 74,
   });
 });
+
+test('phone bars name their icons even when all of them fit', () => {
+  const document = render();
+  Object.defineProperty(document.defaultView, 'innerWidth', { value: 700 });
+  for (const bar of document.querySelectorAll<HTMLElement>('#plan-edit-bar, #site-edit-bar')) {
+    bar.hidden = false;
+    fitEditBar(bar);
+    for (const button of bar.querySelectorAll('button'))
+      assert.ok(button.getAttribute('aria-label'), button.id);
+  }
+});

@@ -78,13 +78,14 @@ export class PointTool {
     return this.pressed?.draggingId === id && this.dragPos ? this.dragPos : position;
   }
 
-  edit(change: (project: HouseProject) => HouseProject, success?: string) {
+  edit(change: (project: HouseProject) => HouseProject, success?: string, selectId?: string) {
     const project = this.project();
     if (!project) return;
     const errorBox = el(this.spec.panel).querySelector('[role=alert]');
     if (errorBox) errorBox.textContent = '';
     try {
       applyPlanEdit(project, change(project));
+      if (selectId) this.selected = selectId;
       if (success) planNotice(success);
     } catch (error) {
       const message = userMessage(error, this.spec.notices.failed);
@@ -148,10 +149,10 @@ export class PointTool {
     } else {
       const { place } = this.spec;
       const id = crypto.randomUUID();
-      this.selected = id;
       this.edit(
         (current) => place(current, level.id, snapPoint(at, event.shiftKey), id),
         this.spec.notices.placed,
+        id,
       );
     }
     return true;
@@ -163,7 +164,11 @@ export class PointTool {
       setPlanTool('select');
       return true;
     }
-    if ((event.key === 'Delete' || event.key === 'Backspace') && this.selected) {
+    if (
+      (event.key === 'Delete' || event.key === 'Backspace') &&
+      this.selected &&
+      !el(this.spec.panel).hidden
+    ) {
       this.remove(this.selected);
       return true;
     }

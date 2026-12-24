@@ -252,8 +252,7 @@
     font-size: 13.5px;
   }
   .furniture-add.btn,
-  .walk-start .primary-button.btn,
-  .plan-inspector-sticky .primary-button.btn {
+  .walk-start .primary-button.btn {
     width: 100%;
   }
   .dressing-add-run.btn {

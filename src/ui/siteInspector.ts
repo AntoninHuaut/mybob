@@ -28,7 +28,15 @@ export interface SiteInspectorHost {
   onDelete(): void;
 }
 
-import { centimetresValue, cmField, fold, options, putAway, pair } from './inspectorFields';
+import {
+  centimetresValue,
+  fieldWriter,
+  cmField,
+  fold,
+  options,
+  putAway,
+  pair,
+} from './inspectorFields';
 const SURFACE_OPTIONS = Object.entries(SURFACE_KINDS);
 const TERRACE_FINISHES: [string, string][] = [
   ['slabs', 'Dalles'],
@@ -90,11 +98,8 @@ export class SiteInspector {
     this.refresh(target);
   }
 
-  private refresh(target: Target) {
-    const set = (name: string, value: string) => {
-      const field = this.root.querySelector<HTMLInputElement>(`[name="${name}"]`);
-      if (field && field !== document.activeElement && field.value !== value) field.value = value;
-    };
+  private refresh(target: Target, force = false) {
+    const set = fieldWriter(this.root, force);
     const write = (name: string, text: string) => {
       const node = this.root.querySelector(`[data-value="${name}"]`);
       if (node && node.textContent !== text) node.textContent = text;
@@ -148,6 +153,7 @@ export class SiteInspector {
     try {
       action();
     } catch (failure) {
+      if (this.target) this.refresh(this.target, true);
       if (error) error.textContent = userMessage(failure, 'Modification impossible.');
     }
   }

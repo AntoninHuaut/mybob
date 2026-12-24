@@ -36,6 +36,7 @@ import { captureFocus, restoreFocus } from './focusKeeper';
 import { area, centimetresLabel, escapeHtml } from './format';
 import {
   centimetresValue,
+  fieldWriter,
   cmField as cmFieldBase,
   fold,
   options,
@@ -296,12 +297,7 @@ export class PlanInspector {
         )}</select></label>${colorField('joineryColor', 'Menuiseries', finishes.joineryColor ?? '#f3f2ec')}${colorField('garageColor', 'Sol du garage', finishes.garageColor ?? '#bcbdb6')}`,
       )}<p role="alert" class="plan-inspector-error"></p><button type="button" class="btn text-button plan-inspector-danger" data-variant="destructive-ghost" data-size="sm" data-action="delete-level">Supprimer ce niveau</button></form>`;
     }
-    const set = (name: string, value: string) => {
-      const field = this.root.querySelector<HTMLInputElement | HTMLSelectElement>(
-        `[name="${name}"]`,
-      );
-      if (field && field !== document.activeElement && field.value !== value) field.value = value;
-    };
+    const set = fieldWriter(this.root);
     set('levelName', level.name);
     set('ceilingHeight', centimetresValue(level.ceilingHeight));
     set('elevation', centimetresValue(level.elevation));
@@ -342,7 +338,7 @@ export class PlanInspector {
     if (rebuilt) {
       const unfolded = same && this.root.querySelector('details')?.open;
       this.key = key;
-      this.reference = 'start';
+      if (!same) this.reference = 'start';
       this.root.innerHTML = this.html(target);
       const details = this.root.querySelector('details');
       if (details && unfolded) details.open = true;
@@ -530,7 +526,7 @@ export class PlanInspector {
               ['start', 'Le début du mur'],
               ['end', 'La fin du mur'],
             ],
-            'start',
+            this.reference,
           )}</select></label>` +
             cmField('distance', 'Distance au jambage', this.distance(target.wall, opening)),
         );
@@ -545,13 +541,7 @@ export class PlanInspector {
 
   /** Writes current values into the fields the visitor is not editing. */
   private refresh(target: NonNullable<ReturnType<PlanInspector['find']>>, force = false) {
-    const set = (name: string, value: string) => {
-      const field = this.root.querySelector<HTMLInputElement | HTMLSelectElement>(
-        `[name="${name}"]`,
-      );
-      if (field && (force || field !== document.activeElement) && field.value !== value)
-        field.value = value;
-    };
+    const set = fieldWriter(this.root, force);
     if (target.kind === 'wall') {
       const ext = this.root.querySelector<HTMLInputElement>('[name="exterior"]');
       if (ext && (force || ext !== document.activeElement))
@@ -622,10 +612,12 @@ export class PlanInspector {
       set('height', centimetresValue(opening.height));
       set('sill', centimetresValue(opening.sill ?? 0));
       set('distance', centimetresValue(this.distance(target.wall, opening)));
-      const noShutter = this.root.querySelector<HTMLInputElement>('[name="noShutter"]');
-      if (noShutter) noShutter.checked = !!opening.noShutter;
-      const shutter = this.root.querySelector<HTMLInputElement>('[name="shutter"]');
-      if (shutter) shutter.checked = !!opening.shutter;
+      set('openingColor', opening.color ?? HOUSE_JOINERY_COLOR);
+      set('leafDesign', opening.leafDesign ?? '');
+      for (const name of ['noShutter', 'shutter', 'frosted'] as const) {
+        const box = this.root.querySelector<HTMLInputElement>(`[name="${name}"]`);
+        if (box) box.checked = !!opening[name];
+      }
     }
   }
 
@@ -718,6 +710,7 @@ export class PlanInspector {
           field.name === 'hatchWidth' ? { width: value } : { depth: value },
         );
       } catch (failure) {
+        this.refresh(target, true);
         error.textContent = userMessage(failure, 'Modification impossible.');
       }
       return;

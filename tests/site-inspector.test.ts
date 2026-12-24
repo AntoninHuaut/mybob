@@ -39,7 +39,7 @@ const site: ProjectSite = {
   ],
 };
 
-function setup(t: TestContext) {
+function setup(t: TestContext, refuse = false) {
   const window = new Window({ url: 'http://localhost' });
   const prior = Object.getOwnPropertyDescriptor(globalThis, 'document');
   t.after(() => {
@@ -56,7 +56,11 @@ function setup(t: TestContext) {
     (...args: unknown[]) =>
       calls.push([name, ...args]);
   const inspector = new SiteInspector(root as unknown as HTMLElement, {
-    onPlot: record('plot'),
+    onPlot: refuse
+      ? () => {
+          throw new Error('Dimension impossible.');
+        }
+      : record('plot'),
     onSurface: record('surface'),
     onBoundary: record('boundary'),
     onDelete: record('delete'),
@@ -138,4 +142,13 @@ test('a terrace shows its height; a limit its type, length and default thickness
   ]);
   inspector.show(site, { kind: 'surface', id: 'gone' });
   assert.equal(root.hidden, true);
+});
+
+test('a refused dimension restores the saved value in the focused field', (t) => {
+  const { inspector, field, change, root } = setup(t, true);
+  inspector.show(site, { kind: 'plot' });
+  field('width').focus();
+  change('width', '99999');
+  assert.equal(root.querySelector('[role=alert]')!.textContent, 'Dimension impossible.');
+  assert.equal(field('width').value, '2000');
 });

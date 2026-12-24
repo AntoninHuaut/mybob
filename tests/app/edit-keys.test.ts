@@ -87,7 +87,10 @@ test('a selected wall borrows the left panel, which « Revenir au départ » and
     thickness.dispatchEvent(new Event('change', { bubbles: true }));
   };
   change('99999');
-  assert.equal(thickness.closest('label')!.nextElementSibling!.getAttribute('role'), 'alert');
+  assert.equal(
+    thickness.closest('.plan-inspector-pair')!.nextElementSibling!.getAttribute('role'),
+    'alert',
+  );
   change('12');
   await settled();
   const now = () => house.app.viewer.level.walls.find(({ id }) => id === partition.id)!.thickness;

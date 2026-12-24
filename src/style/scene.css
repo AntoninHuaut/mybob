@@ -448,9 +448,6 @@
   height: var(--control-height-sm);
   padding: 3px;
 }
-.plan-inspector-sticky {
-  display: grid;
-}
 .plan-wall-end-label {
   fill: #2f5a3a;
   stroke: #fcfff5;
