@@ -4,6 +4,7 @@ const LABELS: Record<FurnitureSurface, string> = {
   wood: 'Bois',
   stone: 'Pierre ou ardoise',
   gloss: 'Brillant ou laqué',
+  mirror: 'Miroir',
 };
 
 /** A select of the furniture materials; the empty value is plain matte. */

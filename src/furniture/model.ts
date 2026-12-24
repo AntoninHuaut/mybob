@@ -156,7 +156,7 @@ export interface KitchenIsland {
   legs: boolean;
 }
 /** Material effect on a finish colour; absent is plain matte. */
-export type FurnitureSurface = 'wood' | 'stone' | 'gloss';
+export type FurnitureSurface = 'wood' | 'stone' | 'gloss' | 'mirror';
 export interface KitchenConfiguration extends RunChain {
   worktopHeight: number;
   worktopColor: string;

@@ -77,7 +77,7 @@ test('collapsible furniture sections work end-to-end on studio-demo', async ({ p
   const material = settings.locator('[name=surface]');
   const sample = settings.locator('[data-sample=surface]');
   const colors = new Set<string>();
-  for (const value of ['wood', 'stone', 'gloss', '']) {
+  for (const value of ['wood', 'stone', 'gloss', 'mirror', '']) {
     await material.focus();
     await material.selectOption(value);
     await expect(material).toBeFocused();
@@ -88,7 +88,7 @@ test('collapsible furniture sections work end-to-end on studio-demo', async ({ p
       }),
     );
   }
-  expect(colors.size).toBe(4);
+  expect(colors.size).toBe(5);
 
   // « + Nouvelle section… » waits for a name, then creates the section and moves the piece.
   await settings.getByRole('button', { name: 'Avancé', exact: true }).click();

@@ -419,7 +419,7 @@ test('a furniture surface and a kitchen worktop surface accept only known materi
     params: { ...paramsFor(kitchen, 'kitchen')!, worktopSurface: 'wood' },
   };
   assert.deepEqual(validateFurnitureList([valid])[0], valid);
-  for (const surface of ['wood', 'stone', 'gloss'])
+  for (const surface of ['wood', 'stone', 'gloss', 'mirror'])
     assert.equal(validateFurnitureList([{ ...kitchen, surface }])[0].surface, surface);
   assert.throws(() => validateFurnitureList([{ ...kitchen, surface: 'marble' }]), /matière/i);
   assert.throws(
