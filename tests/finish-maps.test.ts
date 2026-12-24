@@ -17,6 +17,7 @@ import {
   type PieceFinish,
 } from '../src/scene/finishMaps';
 import { validateProject } from '../src/model/validate';
+import { redChannel } from '../src/scene/surfaceTextures';
 import { furnitureFinishes, piecesMaterial } from '../src/scene/materials';
 import { createFurniture } from '../src/furniture/model';
 
@@ -86,7 +87,7 @@ test('a material waits for its maps as pending scene data, then receives them', 
     uploads.length = 0;
     await pending;
     await Promise.resolve();
-    assert.deepEqual(uploads, [maps.albedo.data, maps.normal.data, maps.roughness.data]);
+    assert.deepEqual(uploads, [maps.albedo.data, maps.normal.data, redChannel(maps.roughness)]);
     assert.equal(scene.getWaitingItemsCount(), 0);
   } finally {
     scene.dispose();

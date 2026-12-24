@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { Constants } from '@babylonjs/core/Engines/constants';
+import { createRoughnessTexture, redChannel } from '../src/scene/surfaceTextures';
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import { Scene } from '@babylonjs/core/scene';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
@@ -406,4 +408,21 @@ test('room planks tile seamlessly with longitudinal grain, subtle tone and matte
     const mean = sum / (detail.size * detail.size);
     assert.ok(Math.abs(mean - 128) < 6, `planksDetail channel ${c} stays neutral, got ${mean}`);
   }
+});
+
+test('a roughness map takes one byte per texel, holding the channel Babylon reads', () => {
+  const engine = new NullEngine();
+  const scene = new Scene(engine);
+  const map = {
+    size: 2,
+    data: new Uint8Array([10, 1, 2, 3, 20, 1, 2, 3, 30, 1, 2, 3, 40, 1, 2, 3]),
+  };
+  assert.deepEqual([...redChannel(map)], [10, 20, 30, 40]);
+  assert.equal(createRoughnessTexture(scene, 2, map).textureFormat, Constants.TEXTUREFORMAT_R);
+  assert.equal(
+    createSurfaceTextures(scene).plasterRoughness.textureFormat,
+    Constants.TEXTUREFORMAT_R,
+  );
+  scene.dispose();
+  engine.dispose();
 });
