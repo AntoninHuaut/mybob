@@ -887,6 +887,7 @@ test('a furniture surface gives its finish grain, relief or gloss, and the workt
       createFurniture({ id: 'wood', position: [4, 2], surface: 'wood' }),
       createFurniture({ id: 'stone', position: [6, 2], surface: 'stone' }),
       createFurniture({ id: 'gloss', position: [8, 2], surface: 'gloss' }),
+      createFurniture({ id: 'mirror', position: [9, 2], surface: 'mirror', color: '#202020' }),
       kitchen,
     ]);
     const plain = finishOf('plain');
@@ -899,6 +900,8 @@ test('a furniture surface gives its finish grain, relief or gloss, and the workt
     const stone = finishOf('stone');
     assert.ok(stone.bumpTexture, 'stone has relief');
     assert.ok(finishOf('gloss').roughness! < plain.roughness! / 2, 'gloss is shinier');
+    assert.equal(finishOf('mirror').metallic, 1);
+    assert.ok(finishOf('mirror').albedoColor.r > 0.8, 'a dark mirror still reflects');
     const worktop = scene.materials.find((m) => m.name === 'furniture:k:worktop') as PBRMaterial;
     assert.ok(worktop.albedoTexture, 'the worktop carries its own wood grain');
     assert.notEqual(worktop, stone);

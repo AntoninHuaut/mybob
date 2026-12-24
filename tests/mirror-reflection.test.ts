@@ -5,6 +5,7 @@ import { Plane } from '@babylonjs/core/Maths/math.plane';
 import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
 import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
+import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Scene } from '@babylonjs/core/scene';
 import {
   MirrorReflection,
@@ -134,5 +135,9 @@ test('the nearest mirror in sight reflects, and a wall in between stops it', asy
     wall.computeWorldMatrix(true);
     await look();
     assert.equal(glass()!.isEnabled(), false, 'hidden by the wall');
+    wall.material = new StandardMaterial('pane', scene);
+    wall.material.alpha = 0.3;
+    await look();
+    assert.equal(glass()!.isEnabled(), true, 'seen through glazing');
   });
 });

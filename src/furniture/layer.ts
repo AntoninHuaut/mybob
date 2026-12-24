@@ -599,6 +599,7 @@ export class FurnitureLayer {
     if (surface === 'mirror') {
       // Silvered glass: the colour only tints the reflection, or a dark piece would reflect nothing.
       mat.metallic = 1;
+      mat.metadata = { planColor: mat.albedoColor.clone() };
       mat.albedoColor = Color3.Lerp(Color3.White(), mat.albedoColor, 0.15);
     }
     owned.push(mat);
@@ -1195,7 +1196,8 @@ export class FurnitureLayer {
         let flat = this.planMaterials.get(finish);
         if (!flat) {
           flat = new StandardMaterial(`${finish.name}:plan`, this.scene);
-          flat.diffuseColor = finish.albedoColor.toGammaSpace(true);
+          const color: Color3 = finish.metadata?.planColor ?? finish.albedoColor;
+          flat.diffuseColor = color.toGammaSpace(true);
           flat.specularColor = finish.name.endsWith(':screen')
             ? new Color3(0.25, 0.28, 0.3)
             : new Color3(0.08, 0.08, 0.08);

@@ -593,13 +593,13 @@ export class HouseViewer {
   }
 
   /**
-   * The camera a mirror reflects for: the visit's, at the full effect tier. Never a headset's,
-   * where drawing the room again for each eye is out of a Quest 2's reach.
+   * The camera a mirror reflects for: the visit's, on a dedicated GPU at the full effect tier.
+   * Elsewhere, and in a headset, drawing part of the room again would cost quality or frames.
    */
   private get mirrorEye() {
     return this.mode === 'walk' &&
       !this.immersive &&
-      this.hardwareRenderer &&
+      this.discreteGpu &&
       this.currentEffectTier < OCCLUSION_TIER
       ? this.walk
       : undefined;
@@ -1752,6 +1752,8 @@ export class HouseViewer {
     horizon?.diffuseColor.copyFrom(tint);
     this.walkHorizon?.setEnabled(this.mode === 'walk');
     this.modelShadow?.setEnabled(this.mode === 'overview');
+    // The next view is prepared before its first image: the glass must not be part of it.
+    if (!this.mirrorEye) this.mirrorReflection?.step();
     if (this.scene) {
       this.scene.clearColor =
         this.mode === 'plan' && !this.currentPlanColors
@@ -1945,6 +1947,8 @@ export class HouseViewer {
         }
         // Freeze camera input and animations for this extra render: exporting is not navigation.
         const render = () => this.scene.render(false, true);
+        // The export may have levelled the camera since the last image.
+        this.mirrorReflection?.step(this.mirrorEye);
         if (this.viewEffects) this.viewEffects.renderCapture(render);
         else render();
         context.drawImage(this.canvas, 0, 0);

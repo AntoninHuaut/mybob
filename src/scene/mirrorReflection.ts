@@ -208,7 +208,7 @@ export class MirrorReflection {
       .find(({ face }) => this.inSight(face, from));
   }
 
-  /** Walls, floors and closed doors hide a mirror; furniture too seldom does to be worth it. */
+  /** Walls and closed doors hide a mirror, glazing never; furniture too seldom does to be worth it. */
   private inSight(face: MirrorFace, eye: Vector3): boolean {
     return [face.centre, ...corners(face, 0.9)].some((point) => {
       const way = point.subtract(eye);
@@ -218,7 +218,8 @@ export class MirrorReflection {
         mesh.isPickable &&
         mesh.isEnabled() &&
         mesh.isVisible &&
-        mesh.metadata?.kind !== 'furniture';
+        mesh.metadata?.kind !== 'furniture' &&
+        !mesh.material?.needAlphaBlending();
       return !this.scene.pickWithRay(ray, blocks, true)?.hit;
     });
   }
@@ -251,7 +252,9 @@ export class MirrorReflection {
     texture.onBeforeRenderObservable.add(() => {
       scene.clipPlane = null;
       const view = scene.getViewMatrix();
-      const plane = this.volume[4].transform(view);
+      const plane = texture.mirrorPlane.transform(view);
+      plane.normal.scaleInPlace(-1);
+      plane.d = -plane.d;
       const halfZ = scene.getEngine().isNDCHalfZRange;
       scene.setTransformMatrix(view, obliqueProjection(scene.getProjectionMatrix(), plane, halfZ));
       const { width, height } = texture.getSize();
