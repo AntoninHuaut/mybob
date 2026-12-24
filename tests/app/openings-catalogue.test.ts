@@ -204,6 +204,34 @@ test('a ceiling light is listed with its room, and opens in the plan from Vue 3D
   assert.equal(document.querySelectorAll('[data-light-edit]').length, lights.length - 1);
 });
 
+test('dragging a ceiling light holds the camera until the release', async (t) => {
+  await house.install({ ...house.demo(), id: 'light-drag', name: 'Plafonniers' });
+  const { viewer } = house.app;
+  const [light] = viewer.level.lights;
+  document.querySelector<HTMLElement>(`[data-light-edit="${light.id}"]`)!.click();
+  await settled();
+  let held = 0;
+  t.mock.method(viewer, 'beginGesture', () => {
+    held++;
+    return () => held--;
+  });
+  const [x, z] = light.position;
+  const send = (type: 'down' | 'move' | 'up', at: Point2) =>
+    viewer.planPointer!(type, at, {
+      button: 0,
+      clientX: at[0] * 100,
+      clientY: at[1] * 100,
+      shiftKey: true,
+    } as PointerEvent);
+  send('down', [x, z]);
+  send('move', [x + 0.3, z]);
+  assert.equal(held, 1);
+  send('up', [x + 0.3, z]);
+  assert.equal(held, 0);
+  const moved = viewer.level.lights.find(({ id }) => id === light.id)!;
+  assert.ok(Math.abs(moved.position[0] - x - 0.3) < 1e-3);
+});
+
 test('without a wall, a door is refused and the catalogue stays usable', async () => {
   const empty = emptyHouse('Vide');
   await house.install({ ...empty, id: 'vide' });
