@@ -4,6 +4,7 @@ import { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import type { Scene } from '@babylonjs/core/scene';
+import { drawOver } from './depthOffset';
 import type { HouseProject, RoomFloorFinish } from '../model/types';
 import type { FurnitureItem } from '../furniture/model';
 import { CATEGORY_MODELS } from '../furniture/categories/models';
@@ -155,7 +156,7 @@ export function createMaterials(scene: Scene, finishes: HouseProject['finishes']
       material.maxSimultaneousLights = plaster.maxSimultaneousLights;
       material.albedoColor = linearHex(color);
       // Two millimetres off the plaster, and drawn in front of it at equal depth.
-      material.zOffset = -1;
+      drawOver(material);
       material.backFaceCulling = false;
       paints.set(color, material);
     }

@@ -1,5 +1,6 @@
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
+import { drawOver } from '../../../scene/depthOffset';
 import { dressingBounds, dressingPlacements } from '../../model';
 import type { KitchenFront } from '../../model';
 import type { PieceBuilder } from '../geometryContext';
@@ -88,12 +89,12 @@ export const kitchen: PieceBuilder = (c) => {
   const top = material('worktop', Color3.FromHexString(k.worktopColor), k.worktopSurface);
   const appliance = () => {
     const finish = material('appliance', new Color3(0.12, 0.13, 0.14));
-    finish.zOffset = -1;
+    drawOver(finish);
     return finish;
   };
   const vitro = () => {
     const finish = material('vitro', new Color3(0.035, 0.037, 0.04));
-    finish.zOffset = -1;
+    drawOver(finish);
     return finish;
   };
   dressingPlacements(k.runDepth, k.runs).forEach((placement, index) => {
@@ -438,7 +439,7 @@ export const kitchen: PieceBuilder = (c) => {
         );
         if (h - surface < 0.001) continue;
         const marking = material('marking', new Color3(0.13, 0.135, 0.14));
-        marking.zOffset = -4;
+        drawOver(marking, 2);
         const large = Math.min(wide * 0.2, deep * 0.24);
         for (const [sx, sz, r] of [
           [-1, -1, large * 0.8],

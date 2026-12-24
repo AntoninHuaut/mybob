@@ -475,7 +475,7 @@ test('elevated furniture omits floor contact shadows and toggles cleanly with el
     assert.equal(scene.getMeshByName('furniture-contact:flush-shower'), null);
     const showerFloor = scene.getMeshByName('furniture:flush-shower:shower-floor');
     assert.ok(showerFloor?.material);
-    assert.ok(showerFloor.material.zOffset < 0);
+    assert.ok(showerFloor.material.zOffsetUnits < 0);
   } finally {
     cleanup();
   }

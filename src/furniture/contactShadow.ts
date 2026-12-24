@@ -6,6 +6,7 @@ import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import type { Scene } from '@babylonjs/core/scene';
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
+import { drawOver } from '../scene/depthOffset';
 import { pointInPolygon, siteSurfaceHeightAt, SURFACE_LIFT } from '../model/geometry';
 import type { ProjectSite } from '../model/types';
 import type { PlacementLevel } from './checks';
@@ -73,7 +74,7 @@ export function contactMaterial(scene: Scene, alpha = CONTACT_ALPHA_WITH_AO): St
   material.disableLighting = true;
   material.alpha = alpha;
   material.backFaceCulling = false;
-  material.zOffset = -1;
+  drawOver(material);
   return material;
 }
 
