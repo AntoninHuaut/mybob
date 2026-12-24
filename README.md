@@ -26,7 +26,7 @@ The interface is in French. Code and documentation are in English.
 
 **Draw the plan.** Start from « Nouvelle maison » and click the corners of your walls. Add
 doors, windows, stairs, a flue, floors and a roof, or trace over the picture of an existing plan. Every length is in centimetres, and every
-change can be undone.
+change can be undone. In Plan, use **Passage 2D** to check a route even in the demonstration or a shared house.
 
 ![Plan editing with the roof panel open](docs/images/plan-editing.jpg)
 

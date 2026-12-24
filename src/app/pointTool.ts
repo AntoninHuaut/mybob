@@ -43,6 +43,7 @@ export class PointTool {
   active = false;
   selected: string | undefined;
   private pressed: { x: number; y: number; draggingId?: string } | undefined;
+  private release?: () => void;
   private dragPos: Point2 | undefined;
 
   constructor(private spec: PointToolSpec) {
@@ -56,6 +57,8 @@ export class PointTool {
   setActive(enabled: boolean) {
     this.active = enabled;
     if (enabled) return;
+    this.release?.();
+    this.release = undefined;
     this.selected = this.pressed = this.dragPos = undefined;
   }
 
@@ -100,6 +103,10 @@ export class PointTool {
   }
 
   pointer(type: PlanPointerKind, at: Point2, event: PointerEvent): boolean {
+    if (type === 'up' || type === 'down') {
+      this.release?.();
+      this.release = undefined;
+    }
     const project = this.project();
     if (!project) return false;
     if (type === 'tap') return true;
@@ -122,6 +129,7 @@ export class PointTool {
         y: event.clientY,
         draggingId: hit && hit.id === this.selected ? hit.id : undefined,
       };
+      if (this.pressed.draggingId) this.release = app.viewer.beginGesture();
       return Boolean(this.pressed.draggingId);
     }
     if (type !== 'up') return false;

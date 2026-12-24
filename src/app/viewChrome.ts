@@ -271,7 +271,8 @@ export function syncDisplayControls() {
       mode: viewer.mode,
       exterior: viewer.exteriorView,
       readOnly: app.readOnlyLink,
-      measuring: measuring || wallToolLive() || placingFurniture() || linkingPlate(),
+      measuring:
+        measuring || passageToolActive() || wallToolLive() || placingFurniture() || linkingPlate(),
       pickingDestination: viewer.goToMode,
       occlusionActive: viewer.ambience.occlusion === 'active',
       planColors: viewer.planColors,

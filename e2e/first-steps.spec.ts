@@ -97,3 +97,15 @@ test('compact first steps leave the house clear and reopen from the keyboard', a
   await page.keyboard.press('Escape');
   await expect(help).toBeFocused();
 });
+
+test('passage accepts points on the demonstration without covering the plan with help', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await startupDone(page);
+  await page.locator('[data-view=plan]').click();
+  await page.locator('#tool-passage').click();
+  await expect(page.locator('#start-card')).toBeHidden();
+  await page.locator('#scene').click({ position: { x: 650, y: 310 } });
+  await expect(page.locator('#clear-passage')).toBeVisible();
+});

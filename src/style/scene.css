@@ -56,6 +56,8 @@
     display: none;
   }
 }
+.viewport.plan-editing .start-card,
+.viewport:has(#passage-bar:not([hidden])) .start-card,
 .viewport.walking .start-card {
   display: none;
 }
