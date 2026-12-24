@@ -6,7 +6,7 @@ import { polygonSignedArea } from '../../../model/geometry';
 import type { PieceBuilder } from '../geometryContext';
 import { bolsterData, ringAt, softBoxData, type Point3 } from '../shapes';
 import { windsWithNormal } from '../../../scene/beveledBox';
-import { cushionData, type PackedMesh } from './cushion';
+import { cushionData, type PackedMesh } from '../packedMesh';
 import { BACK_CUSHION, SEAT_CUSHION } from './cushionMeshes';
 
 /** A closed solid of any outline: flat-shaded sides, smooth over the rounded top edge. */
@@ -205,33 +205,25 @@ export const sofa: PieceBuilder = (c) => {
       for (const { from, to, front } of segments) {
         const [a, b] = [from + gap / 2, to - gap / 2];
         block(a, b, [foot, baseTop - gap], [back + shell, front - 0.015]);
-        const nose = seatPad * 0.45;
-        bolster(
-          a,
-          b,
-          [
-            [lumbar - 0.08, baseTop],
-            [front - 0.02, baseTop],
-            [front, baseTop + nose],
-            [front - 0.04, u.seatHeight - 0.012],
-            [front - 0.2, u.seatHeight],
-            [lumbar - 0.08, u.seatHeight - 0.015],
-          ],
-          0.035,
-          0.05,
-        );
-        bolster(
-          a,
-          b,
-          [
-            [back + shell, baseTop + 0.02],
-            [lumbar, baseTop + 0.02],
-            [lumbar + 0.015, u.seatHeight + 0.08],
-            [lumbar - 0.07, u.backHeight],
-            [back + shell, u.backHeight],
-          ],
-          0.03,
-          0.05,
+        const puffed = (
+          mesh: PackedMesh,
+          facing: 'up' | 'front',
+          y: [number, number],
+          z: [number, number],
+        ) =>
+          place(
+            cushionData(mesh, facing, b - a, y[1] - y[0], z[1] - z[0]),
+            cloth,
+            (sideSign * (a + b)) / 2,
+            (y[0] + y[1]) / 2,
+            (z[0] + z[1]) / 2,
+          );
+        puffed(SEAT_CUSHION, 'up', [baseTop, u.seatHeight], [lumbar - 0.08, front]);
+        puffed(
+          BACK_CUSHION,
+          'front',
+          [u.seatHeight - 0.03, u.backHeight],
+          [back + shell, lumbar + 0.015],
         );
         // Adjustable headrests share one pose, so their row stays closed from end to end.
         const rise = h - u.backHeight;

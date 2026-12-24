@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { cushionData } from '../src/furniture/categories/sofa/cushion';
+import { cushionData } from '../src/furniture/categories/packedMesh';
 import { BACK_CUSHION, SEAT_CUSHION } from '../src/furniture/categories/sofa/cushionMeshes';
 import type { Point3 } from '../src/furniture/categories/shapes';
 

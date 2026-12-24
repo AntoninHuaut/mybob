@@ -1257,12 +1257,41 @@ test('furniture pieces avoid overlapping coplanar faces across the demo house an
         position: [3, 3],
         params: { panels: ['front', 'right'] },
       }),
+      createFurniture({ id: 'wood', kind: 'wood-stove', position: [3, 3] }),
+      createFurniture({ id: 'pellet', kind: 'pellet-stove', position: [3, 3] }),
+      createFurniture({ id: 'hearth', kind: 'fireplace', position: [3, 3] }),
     ];
     for (const piece of extraPieces) {
       layer.setItems([piece]);
       const area = coplanarOverlapArea(scene);
       assert.ok(area < 0.001, `${piece.id} (${piece.kind}) coplanar overlap ${area.toFixed(4)} m²`);
     }
+  } finally {
+    cleanup();
+  }
+});
+
+test('stoves and fireplaces fill their box without leaving it', () => {
+  const { scene, layer, cleanup } = setup();
+  try {
+    for (const kind of ['wood-stove', 'pellet-stove', 'fireplace'] as const)
+      for (const scale of [0.6, 1, 2]) {
+        const { width, depth, height } = createFurniture({ kind });
+        const size = { width: width * scale, depth: depth * scale, height: height * scale };
+        layer.setItems([createFurniture({ id: 'fire', kind, position: [6, 6], ...size })]);
+        const boxes = scene.meshes
+          .filter((mesh) => mesh.metadata?.kind === 'furniture' && mesh.metadata.id === 'fire')
+          .map((mesh) => {
+            mesh.computeWorldMatrix(true);
+            return mesh.getBoundingInfo().boundingBox;
+          });
+        const low = boxes.map((box) => box.minimumWorld).reduce((a, b) => Vector3.Minimize(a, b));
+        const high = boxes.map((box) => box.maximumWorld).reduce((a, b) => Vector3.Maximize(a, b));
+        const reach = high.subtract(low).asArray();
+        [size.width, size.height, size.depth].forEach((length, axis) =>
+          assert.ok(Math.abs(reach[axis] - length) < 1e-3, `${kind} ${axis}: ${reach[axis]}`),
+        );
+      }
   } finally {
     cleanup();
   }

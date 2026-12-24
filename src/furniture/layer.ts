@@ -3,6 +3,7 @@ import { CreateLines } from '@babylonjs/core/Meshes/Builders/linesBuilder';
 import { CreateLineSystem } from '@babylonjs/core/Meshes/Builders/linesBuilder';
 import type { LinesMesh } from '@babylonjs/core/Meshes/linesMesh';
 import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder';
+import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture';
 import {
@@ -631,6 +632,14 @@ export class FurnitureLayer {
       if (group.length < 2) continue;
       const name = group.find((mesh) => mesh.name.includes(':continuous-'))?.name ?? group[0].name;
       const { metadata } = group[0];
+      // Merging wants the same attributes everywhere: parts without fold shades get white ones.
+      if (group.some((mesh) => mesh.isVerticesDataPresent(VertexBuffer.ColorKind)))
+        for (const mesh of group)
+          if (!mesh.isVerticesDataPresent(VertexBuffer.ColorKind))
+            mesh.setVerticesData(
+              VertexBuffer.ColorKind,
+              new Float32Array(mesh.getTotalVertices() * 4).fill(1),
+            );
       const merged = Mesh.MergeMeshes(group, true, true);
       if (!merged) throw new Error('Furniture part merge failed');
       merged.parent = root;
