@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createFurniture } from '../src/furniture/model';
-import { distinctNames, groupAlike, piecesByRoom } from '../src/furniture/roomList';
+import { distinctNames, groupAlike, byRoom } from '../src/furniture/roomList';
 
 const chair = (id: string, name: string, x = 1, width = 0.45) =>
   createFurniture({ id, name, kind: 'chair', position: [x, 1], width });
@@ -30,7 +30,7 @@ test('only shared names get a number, one that no other piece has', () => {
   assert.deepEqual(distinctNames(chairs, 'Chaise'), ['Chaise 2', 'Chaise 1', 'Chaise 3']);
 });
 
-test('rooms keep the order of the level, empty ones are left out, pieces in none come last', () => {
+test('rooms keep the order of the level, empty ones are left out, lights included, and what is in none comes last', () => {
   const room = (id: string, x0: number, x1: number) => ({
     id,
     name: id,
@@ -45,15 +45,21 @@ test('rooms keep the order of the level, empty ones are left out, pieces in none
     viewpoint: [x0, 0] as [number, number],
   });
   const rooms = [room('Salon', 0, 2), room('Entrée', 2, 4), room('Chambre', 4, 6)];
-  const listed = piecesByRoom([chair('x', 'A', 20), chair('y', 'B', 5), chair('z', 'C', 1)], {
-    rooms,
-  });
+  const listed = byRoom(
+    [chair('x', 'A', 20), chair('y', 'B', 5), chair('z', 'C', 1)],
+    [
+      { id: 'lamp', position: [3, 1] },
+      { id: 'porch', position: [20, 1] },
+    ],
+    { rooms },
+  );
   assert.deepEqual(
-    listed.map(({ name, items }) => [name, items[0].id]),
+    listed.map(({ name, items, lights }) => [name, ...[...items, ...lights].map(({ id }) => id)]),
     [
       ['Salon', 'z'],
+      ['Entrée', 'lamp'],
       ['Chambre', 'y'],
-      ['Hors des pièces', 'x'],
+      ['Hors des pièces', 'x', 'porch'],
     ],
   );
 });

@@ -5,6 +5,7 @@ import type { PlanPointerKind } from '../scene/viewer';
 import type { PlanTool } from '../ui/planHint';
 import { el } from './dom';
 import {
+  armTool,
   editableProject,
   planEditBarOpen,
   planNotice,
@@ -58,9 +59,9 @@ export class PointTool {
     this.selected = this.pressed = this.dragPos = undefined;
   }
 
-  /** Opens the tool on an element picked from Sélection. */
+  /** Opens the tool on an element picked from Sélection or a list. */
   select(id: string) {
-    setPlanTool(this.spec.tool);
+    armTool(this.spec.tool);
     this.selected = id;
     this.spec.sync();
   }

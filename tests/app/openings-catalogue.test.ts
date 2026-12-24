@@ -186,6 +186,24 @@ test('from Vue 3D, a door opens the plan to be placed', async () => {
   assert.equal(house.$('#select-tool').getAttribute('aria-pressed'), 'true');
 });
 
+test('a ceiling light is listed with its room, and opens in the plan from Vue 3D', async () => {
+  await house.install({ ...house.demo(), id: 'lights', name: 'Plafonniers' });
+  house.app.viewer.setMode('overview');
+  const { lights } = house.app.viewer.level;
+  const listed = [...document.querySelectorAll<HTMLElement>('.furniture-room [data-light-edit]')];
+  assert.deepEqual(
+    listed.map(({ dataset }) => dataset.lightEdit).sort(),
+    lights.map(({ id }) => id).sort(),
+  );
+  listed[0].click();
+  await settled();
+  assert.equal(house.app.viewer.mode, 'plan');
+  assert.equal(house.$('#plan-settings-title').textContent, 'Plafonnier');
+  house.press('Delete');
+  assert.equal(house.app.viewer.level.lights.length, lights.length - 1);
+  assert.equal(document.querySelectorAll('[data-light-edit]').length, lights.length - 1);
+});
+
 test('without a wall, a door is refused and the catalogue stays usable', async () => {
   const empty = emptyHouse('Vide');
   await house.install({ ...empty, id: 'vide' });

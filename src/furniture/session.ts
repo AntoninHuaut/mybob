@@ -2,12 +2,7 @@ import { pointInPolygon } from '../model/geometry';
 import type { Level, Room } from '../model/types';
 import { userMessage } from '../errorMessage';
 import { FurnitureClipboard } from './clipboard';
-import {
-  applyFurnitureTransform,
-  linkFurniture,
-  removeFurnitureItem,
-  unlinkFurniture,
-} from './groups';
+import { applyFurnitureTransform, removeFurnitureItem } from './groups';
 import {
   FurnitureHistory,
   sameShape,
@@ -199,22 +194,6 @@ export class FurnitureSession {
       return result.ok ? { ...result, ids: [placed.id] } : result;
     } catch (error) {
       return refuse('invalid', userMessage(error, 'Ajout impossible.'));
-    }
-  }
-
-  link(id: string, other: string): Result {
-    try {
-      return this.commit(linkFurniture(this.history.items, id, other));
-    } catch (error) {
-      return refuse('invalid', userMessage(error, 'Liaison impossible.'));
-    }
-  }
-
-  unlink(id: string): Result {
-    try {
-      return this.commit(unlinkFurniture(this.history.items, id));
-    } catch (error) {
-      return refuse('invalid', userMessage(error, 'Modification invalide.'));
     }
   }
 

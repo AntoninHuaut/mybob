@@ -219,7 +219,8 @@
     background: transparent;
     color: inherit;
   }
-  .furniture-item-picture {
+  .furniture-item-picture,
+  .furniture-item-select > svg {
     flex: 0 0 44px;
     width: 44px;
     height: 32px;

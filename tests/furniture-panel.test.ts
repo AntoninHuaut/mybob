@@ -129,11 +129,6 @@ function setup(initialEditing = true, initial: FurnitureItem['kind'] | Furniture
       waiting = undefined;
       panel.syncCatalogue();
     },
-    onUpdate: (item) => {
-      if (rejectUpdates) return false;
-      items = items.map((old) => (old.id === item.id ? item : old));
-      return undefined;
-    },
     onApplyDraft: (snapshot, id, nextSections) => {
       if (rejectUpdates) return false;
       applied.push(structuredClone(snapshot));
@@ -149,8 +144,6 @@ function setup(initialEditing = true, initial: FurnitureItem['kind'] | Furniture
       sections = structuredClone(nextSections);
       return true;
     },
-    onDelete: () => {},
-    onDuplicate: () => {},
     onChoose: (ids) => {
       chosen = ids.every((id) => chosen.includes(id))
         ? chosen.filter((id) => !ids.includes(id))
@@ -174,8 +167,8 @@ function setup(initialEditing = true, initial: FurnitureItem['kind'] | Furniture
     getChosenIds: () => chosen,
     getChecks: () => checks,
     onToast: () => {},
-    onLink: () => {},
-    onUnlink: () => {},
+    getLights: () => [],
+    onEditLight: () => {},
   });
   if (initialEditing) panel.openEdit('sofa');
   const editor = window.document.querySelector<DOMElement>('.furniture-inspector')!;

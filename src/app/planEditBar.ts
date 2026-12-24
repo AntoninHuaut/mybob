@@ -126,7 +126,8 @@ export function choosePlanTool(tool: PlanTool) {
   setPlanTool(tool);
 }
 
-function armTool(tool: PlanTool) {
+/** Whatever the view: the switch to Plan may take a moment. */
+export function armTool(tool: PlanTool) {
   notice = undefined;
   setStairTool(false);
   flueTool.setActive(tool === 'flue');
@@ -144,19 +145,24 @@ function armTool(tool: PlanTool) {
   syncPlanEditBar();
 }
 
-/** A card of the catalogue: its tool takes the Plan clicks, « Modifier le plan » opening first. */
+/** « Modifier le plan » from any view, whatever held the pointer. */
+export function enterPlanEdit() {
+  if (placingFurniture()) stopPlacing();
+  if (app.viewer.measureMode) app.viewer.setMeasureMode(false);
+  if (app.viewer.goToMode) app.viewer.setGoToMode(false);
+  setPassageTool(false);
+  openPlanEditBar();
+  if (app.viewer.mode !== 'plan') setMode('plan');
+}
+
+/** A card of the catalogue: its tool takes the Plan clicks. */
 export function armPlanPart(part: PlanPart) {
   if (placingFurniture()) stopPlacing();
   if (!app.viewer.level.walls.length) {
     toast('Dessinez d’abord des murs, avec Modifier le plan.');
     return;
   }
-  if (app.viewer.measureMode) app.viewer.setMeasureMode(false);
-  if (app.viewer.goToMode) app.viewer.setGoToMode(false);
-  setPassageTool(false);
-  openPlanEditBar();
-  if (app.viewer.mode !== 'plan') setMode('plan');
-  // Not `setPlanTool`: the switch to Plan may take a moment.
+  enterPlanEdit();
   if ('stair' in part) {
     setStairShape(part.stair);
     armTool('stair');
