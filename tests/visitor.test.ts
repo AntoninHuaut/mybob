@@ -4,6 +4,7 @@ import {
   HEAD_CLEARANCE,
   headroomAt,
   headroomStep,
+  leadIntoFlight,
   onFlight,
   stairStep,
   VISITOR_RADIUS,
@@ -212,4 +213,28 @@ test('a flight arriving under a sloping ceiling stays reachable to walk back dow
     [0, 0],
     'away from the stair, the low slope still blocks',
   );
+});
+
+test('along a wall beside the flight, a slanted step still walks down under the slope', () => {
+  const level = atticLevel();
+  const below: Stair = { id: 's', start: [0.1, 4], end: [0.8, 4], width: 0.8, rise: 3, steps: 14 };
+  // The body's leading edge passes the side of the flight, not its centre.
+  const from: [number, number] = [limitX + VISITOR_RADIUS - 0.02, 4.3];
+  const step: [number, number] = [-0.04, 0.03];
+  assert.deepEqual(headroomStep(level, undefined, from, step, EYE, 0, [below]), step);
+});
+
+test('heading down beside the clear lane of a flight leads into it', () => {
+  const below: Stair = { id: 's', start: [0.1, 4], end: [0.8, 4], width: 0.8, rise: 3, steps: 14 };
+  const [x, z] = leadIntoFlight([1, 4.4], [-0.03, 0], [below]);
+  assert.ok(Math.abs(x + 0.03) < 1e-9, 'as fast towards the flight');
+  assert.ok(z < 0, 'and towards its middle');
+  for (const [from, step, why] of [
+    [[1, 4.1], [-0.03, 0], 'already in the lane'],
+    [[1, 4.4], [0.03, 0], 'walking away'],
+    [[1, 4.4], [0, 0.03], 'walking past'],
+    [[1, 5.2], [-0.03, 0], 'too far aside'],
+    [[2, 4.4], [-0.03, 0], 'too far before'],
+  ] as [[number, number], [number, number], string][])
+    assert.deepEqual(leadIntoFlight(from, step, [below]), step, why);
 });

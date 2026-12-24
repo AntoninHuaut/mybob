@@ -51,7 +51,11 @@ function inDescentPassage(
 ): boolean {
   for (const stair of flightsBelow) {
     const { line, footprint } = stairLayout(stair);
-    if (pointInPolygon(point, footprint)) return true;
+    if (
+      pointInPolygon(point, footprint) ||
+      distanceToPolygonBoundary(point, footprint) <= VISITOR_RADIUS
+    )
+      return true;
     const [beforeTop, top] = line.slice(-2);
     const run = Math.hypot(top[0] - beforeTop[0], top[1] - beforeTop[1]);
     if (run <= 1e-6 || headroomAt(level, site, top) >= needed) continue;
@@ -59,7 +63,7 @@ function inDescentPassage(
     const [x, z] = [point[0] - top[0], point[1] - top[1]];
     const along = x * out[0] + z * out[1];
     const across = Math.abs(x * out[1] - z * out[0]);
-    if (along < 0 || across > stair.width / 2) continue;
+    if (along < 0 || across > stair.width / 2 + VISITOR_RADIUS) continue;
     let reach = 0;
     for (let d = APPROACH_STEP; d <= APPROACH_MAX; d += APPROACH_STEP) {
       reach = d;
@@ -129,6 +133,34 @@ export function headroomStep(
     return boards >= Math.max(needed, BODY_CLEARANCE) || boards >= underFlights([from]);
   };
   return slide(step, allowed);
+}
+
+/** How far before a flight's top edge, and beside its clear lane, a visitor is led into it. */
+const LEAD_IN = 0.7;
+const LEAD_ASIDE = 0.35;
+
+/**
+ * A step heading down a flight from beside its clear lane, turned towards that lane: the end
+ * of a wall or a newel post at the top edge would otherwise hold the visitor there.
+ */
+export function leadIntoFlight(from: Point2, step: Point2, flightsBelow: Stair[]): Point2 {
+  const length = Math.hypot(step[0], step[1]);
+  for (const stair of flightsBelow) {
+    const [beforeTop, top] = stairLayout(stair).line.slice(-2);
+    const run = Math.hypot(top[0] - beforeTop[0], top[1] - beforeTop[1]);
+    if (run <= 1e-6) continue;
+    const down: Point2 = [(beforeTop[0] - top[0]) / run, (beforeTop[1] - top[1]) / run];
+    const [x, z] = [from[0] - top[0], from[1] - top[1]];
+    const before = -(x * down[0] + z * down[1]);
+    const across = x * down[1] - z * down[0];
+    const aside = Math.abs(across) - Math.max(0, stair.width / 2 - VISITOR_CLEARANCE);
+    const ahead = step[0] * down[0] + step[1] * down[1];
+    if (before < -LEAD_IN || before > LEAD_IN || aside <= 0 || aside > LEAD_ASIDE) continue;
+    if (ahead < length / 2) continue;
+    const back = -Math.sign(across) * Math.min(aside, length);
+    return [down[0] * ahead + down[1] * back, down[1] * ahead - down[0] * back];
+  }
+  return step;
 }
 
 /** The whole step if allowed, else the one of its axes that is: along an edge, not into it. */
