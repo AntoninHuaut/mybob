@@ -12,14 +12,8 @@ import { smoothstep } from './surfaceMaps';
 import { triangulateRings } from './triangulate';
 
 /**
- * The sky behind Vue 3D (coupe and maison fermée) and the windows of Visite, drawn inside the
- * canvas as a background layer. It is a screen-space gradient, so it stays out
- * of a headset, where it would turn with the head, and out of the plan. It cannot be a CSS background: the canvas clears to a light grey with a
- * zero alpha, which the browser composites as premultiplied, so it adds that
- * grey to whatever is behind it and washes it out. Inside the canvas, the PNG
- * export captures it like the rest of the scene. Every stop stays at or below
- * 0.9, under the orbit bloom threshold, so the sky never blooms. Layers skip the
- * materials' tone mapping, so the stops are the sRGB colours shown.
+ * The sky behind the windows of Visite, drawn inside the canvas (why: docs/EXTERIOR.md).
+ * Layers skip the materials' tone mapping: the stops are the sRGB colours shown.
  */
 export const SKY_STOPS: ReadonlyArray<readonly [offset: number, color: string]> = [
   [0, '#b9cddd'],
@@ -28,6 +22,14 @@ export const SKY_STOPS: ReadonlyArray<readonly [offset: number, color: string]> 
 ];
 
 type SkyStops = typeof SKY_STOPS;
+
+/** Vue 3D by day shows the house as a model on a table: a warm studio backdrop, no sky. */
+export const BACKDROP_STOPS: SkyStops = [
+  [0, '#e9ece6'],
+  [0.55, '#f3f2ec'],
+  [1, '#f7f6f1'],
+];
+
 const GOLDEN_STOPS: SkyStops = [
   [0, '#8ea6c4'],
   [0.55, '#dcc3ae'],
@@ -39,12 +41,12 @@ const NIGHT_STOPS: SkyStops = [
   [1, '#2e4068'],
 ];
 
-/** The sky around a sun at this altitude: blue by day, warm near the horizon, deep blue at night. */
-export function skyStops(altitudeDeg?: number): SkyStops {
-  if (altitudeDeg === undefined) return SKY_STOPS;
+/** The background around a sun at this altitude: `high` by day, warm near the horizon, deep blue at night. */
+export function skyStops(altitudeDeg?: number, high: SkyStops = SKY_STOPS): SkyStops {
+  if (altitudeDeg === undefined) return high;
   const golden = 1 - smoothstep(8, 17, altitudeDeg);
   const day = twilight(altitudeDeg);
-  return SKY_STOPS.map(([offset, color], i) => {
+  return high.map(([offset, color], i) => {
     const near = mixHex(color, GOLDEN_STOPS[i][1], golden);
     return [offset, mixHex(NIGHT_STOPS[i][1], near, day)] as const;
   });
@@ -129,9 +131,9 @@ export function createSkyLayer(scene: Scene): Layer {
   return layer;
 }
 
-/** Repaints the gradient for a sun at this altitude; the standard sky without one. */
-export function paintSky(layer: Layer, altitudeDeg?: number): void {
-  (layer.texture as RawTexture | null)?.update(skyPixels(SKY_ROWS, skyStops(altitudeDeg)));
+/** Repaints the gradient for a sun at this altitude; plain `high` without one. */
+export function paintSky(layer: Layer, altitudeDeg?: number, high = SKY_STOPS): void {
+  (layer.texture as RawTexture | null)?.update(skyPixels(SKY_ROWS, skyStops(altitudeDeg, high)));
 }
 
 const HORIZON_SIZE = 64;
