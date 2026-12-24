@@ -21,7 +21,8 @@ import {
 import { CONTACT_ALPHA_WITHOUT_AO, CONTACT_ALPHA_WITH_AO } from '../src/furniture/contactShadow';
 import { furnitureViewState } from '../src/furniture/viewState';
 import { createFurniture, validateFurnitureList, type FurnitureItem } from '../src/furniture/model';
-import type { Level } from '../src/model/types';
+import { placementLevel } from '../src/furniture/placement';
+import type { HouseProject, Level } from '../src/model/types';
 
 const level: Level = {
   id: 'test',
@@ -402,6 +403,44 @@ test('contact darkening follows the finished floor and disappears in Plan', () =
   assert.ok(Math.abs(contact.getAbsolutePosition().y - 2.002) < 1e-6);
   assert.equal(contact.getAbsolutePosition().x, 7);
   cleanup();
+});
+
+test('contact darkening in the garden lies over the terrace, not under its boards', () => {
+  const engine = new NullEngine();
+  const scene = new Scene(engine);
+  const square = (from: number, to: number): [number, number][] => [
+    [from, from],
+    [to, from],
+    [to, to],
+    [from, to],
+  ];
+  const ground = { ...level, elevation: 0, outline: square(0, 10) };
+  const site: NonNullable<HouseProject['site']> = {
+    boundary: square(-20, 30),
+    elevation: 0,
+    notes: [],
+    roofs: [],
+    surfaces: [
+      { id: 'flat', kind: 'terrace', polygon: square(12, 16) },
+      { id: 'raised', kind: 'terrace', polygon: square(18, 22), height: 0.04 },
+    ],
+  };
+  const layer = new FurnitureLayer(scene, placementLevel({ levels: [ground], site }, ground), site);
+  const heightAt = (at: number, elevation = 0) => {
+    layer.setItems([{ ...item(), elevation, position: [at, at] }]);
+    const contact = scene.getMeshByName('furniture-contact:f')!;
+    contact.computeWorldMatrix(true);
+    return contact.getAbsolutePosition().y;
+  };
+  try {
+    assert.ok(heightAt(14) > 0.012, 'over a terrace level with the ground');
+    assert.ok(heightAt(20, 0.04) > 0.04, 'over a raised terrace');
+    assert.ok(Math.abs(heightAt(8) - 0.002) < 1e-6, 'indoors, on the floor');
+  } finally {
+    layer.dispose();
+    scene.dispose();
+    engine.dispose();
+  }
 });
 
 test('elevated furniture omits floor contact shadows and toggles cleanly with elevation changes', () => {

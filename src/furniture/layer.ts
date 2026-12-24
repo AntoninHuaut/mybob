@@ -17,6 +17,7 @@ import {
   CONTACT_ALPHA_WITHOUT_AO,
   CONTACT_ALPHA_WITH_AO,
   contactMaterial,
+  contactHeight,
   contactShadow,
   hasContactShadow,
 } from './contactShadow';
@@ -33,7 +34,7 @@ import type { PickingInfo } from '@babylonjs/core/Collisions/pickingInfo';
 import { PointerEventTypes, type PointerInfo } from '@babylonjs/core/Events/pointerEvents';
 import type { Observer } from '@babylonjs/core/Misc/observable';
 import { floorElevationAt, pointInPolygon } from '../model/geometry';
-import type { Level, Point2, Room } from '../model/types';
+import type { Point2, ProjectSite, Room } from '../model/types';
 import {
   footprintParts,
   visualSignature,
@@ -43,7 +44,7 @@ import {
 } from './model';
 import { wallLamps } from './categories/wall-light/model';
 import type { RoomLight } from '../scene/roomLights';
-import { furnitureDistances, type SnapGuide, type SnapResult } from './checks';
+import { furnitureDistances, type PlacementLevel, type SnapGuide, type SnapResult } from './checks';
 import { planSymbolLines, planSymbolRects } from './planSymbols';
 import { circulationBands, CIRCULATION_TIGHT } from './circulation';
 import { constrainGroupDrag, groupMembers } from './groups';
@@ -188,7 +189,8 @@ export class FurnitureLayer {
 
   constructor(
     private scene: Scene,
-    private level: Level,
+    private level: PlacementLevel,
+    private site?: ProjectSite,
   ) {
     this.observer = scene.onPointerObservable.add((event) => this.pointer(event));
     this.labelObserver = scene.onBeforeRenderObservable.add(() => this.scalePlanLabels());
@@ -225,7 +227,7 @@ export class FurnitureLayer {
           this.contactOwners++;
         }
         if (visual.contact) {
-          visual.contact.position.y = 0.002 - (item.elevation ?? 0);
+          visual.contact.position.y = contactHeight(item, this.level, this.site);
           visual.contact.setEnabled(this.mode !== 'plan');
         }
       } else if (visual.contact) {
