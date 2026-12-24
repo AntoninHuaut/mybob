@@ -44,7 +44,7 @@ import {
 import { wallLamps } from './categories/wall-light/model';
 import type { RoomLight } from '../scene/roomLights';
 import { furnitureDistances, type PlacementLevel, type SnapGuide, type SnapResult } from './checks';
-import { FurnitureBatches } from './furnitureBatches';
+import { FurnitureBatches, setDrawn } from './furnitureBatches';
 import { PlanSymbolSheet } from './planSymbolSheet';
 import { circulationBands, CIRCULATION_TIGHT } from './circulation';
 import { constrainGroupDrag, groupMembers } from './groups';
@@ -100,7 +100,7 @@ interface Drag {
 const DRAWING_SIZE = 512;
 
 /** Milliseconds without an edit before the pieces are drawn together: it takes a long image. */
-const EDIT_PAUSE = 300;
+const EDIT_PAUSE = 150;
 
 /** How far the pointer moves before a pending drop searches its landing again. */
 const DROP_RESEARCH = 0.05;
@@ -1179,7 +1179,7 @@ export class FurnitureLayer {
   private drawTogether(): void {
     if (this.batches.drawn || this.mode !== 'overview' || this.drag?.moved) return;
     if (this.isOrthographic() || performance.now() - this.editedAt < EDIT_PAUSE) return;
-    const visuals = [...this.visuals.values()].filter(({ signature }) => signature !== 'ghost');
+    const visuals = [...this.visuals.values()];
     this.batches.draw(
       visuals.flatMap(({ finishes }) => [...finishes.keys()]),
       visuals.flatMap(({ contact }) => contact ?? []),
@@ -1193,17 +1193,17 @@ export class FurnitureLayer {
 
   private drawPlanSymbols(): void {
     // A piece its symbol covers whole is not drawn; it still answers a press.
-    const show = (visibility: number) => {
+    const show = (drawn: boolean) => {
       for (const { finishes } of this.visuals.values())
-        for (const mesh of finishes.keys()) mesh.visibility = visibility;
+        for (const mesh of finishes.keys()) setDrawn(mesh, drawn);
     };
     if (!this.showPlanSymbols() || this.disposed) {
-      if (this.planSymbols) show(1);
+      if (this.planSymbols) show(true);
       this.planSymbols?.dispose();
       this.planSymbols = undefined;
       return;
     }
-    show(0);
+    show(false);
     this.planSymbols ??= new PlanSymbolSheet(this.scene);
     this.planSymbols.draw(
       this.items.flatMap((item) => {

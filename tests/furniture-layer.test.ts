@@ -227,7 +227,7 @@ test('Vue 3D draws still pieces of one material together and takes them apart fo
       scene.meshes.filter((mesh) => mesh.metadata?.kind === 'furniture-batch' && mesh.isEnabled());
     const undrawn = () =>
       scene.meshes.filter(
-        (mesh) => mesh.metadata?.kind.startsWith('furniture') && mesh.visibility === 0,
+        (mesh) => mesh.metadata?.kind.startsWith('furniture') && mesh.layerMask === 0,
       );
     const draw = () => scene.onBeforeRenderObservable.notifyObservers(scene);
     layer.setItems([item(), twin]);
@@ -241,6 +241,10 @@ test('Vue 3D draws still pieces of one material together and takes them apart fo
     draw();
     assert.ok(batches().length > 1);
     assert.ok(batches().every((mesh) => !mesh.isPickable && !mesh.checkCollisions));
+    assert.ok(
+      undrawn().every((mesh) => mesh.visibility === 1),
+      'the shadow map leaves out see-through pieces',
+    );
     assert.ok(undrawn().some((mesh) => mesh.isPickable && mesh.metadata.id === 'g'));
 
     layer.setItems([item(), { ...twin, position: [6, 6] }]);
@@ -606,7 +610,7 @@ test('Plan draws the pieces as two meshes of symbols, which follow a move and le
     layer.setView({ mode: 'plan', interactive: true });
     assert.equal(symbols().length, 2);
     assert.ok(symbols().every((mesh) => !mesh.isPickable && !mesh.checkCollisions));
-    assert.ok(pieces().every((mesh) => mesh.visibility === 0 && mesh.isPickable));
+    assert.ok(pieces().every((mesh) => mesh.layerMask === 0 && mesh.isPickable));
 
     const kept = symbols();
     layer.setItems([{ ...bed, position: [5, 4], rotation: Math.PI / 2 }, other]);
@@ -624,7 +628,7 @@ test('Plan draws the pieces as two meshes of symbols, which follow a move and le
       layer.setView(view);
       assert.equal(symbols().length, 0);
       assert.equal(scene.getMaterialByName('furniture-plan-symbol-fill'), null);
-      assert.ok(pieces().every((mesh) => mesh.visibility === 1));
+      assert.ok(pieces().every((mesh) => mesh.layerMask !== 0));
     }
   } finally {
     cleanup();

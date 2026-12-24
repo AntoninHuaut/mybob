@@ -1,6 +1,16 @@
 import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 
+const DRAWN_LAYERS = 0x0fffffff;
+
+/**
+ * Leaves a piece out of the image: it still answers the pointer and casts its shadow. At
+ * `visibility` 0 Babylon would drop it from the shadow map too.
+ */
+export function setDrawn(mesh: Mesh, drawn: boolean): void {
+  mesh.layerMask = drawn ? DRAWN_LAYERS : 0;
+}
+
 /**
  * Draws still pieces together, one mesh per material and world-space geometry. The pieces stay
  * in the scene undrawn: they answer the pointer and cast the shadows.
@@ -52,7 +62,7 @@ export class FurnitureBatches {
     this.waiting = this.waiting.filter(({ batch, group }) => {
       if (!batch.isReady(true)) return true;
       batch.setEnabled(true);
-      for (const mesh of group) mesh.visibility = 0;
+      for (const mesh of group) setDrawn(mesh, false);
       this.batched.push(...group);
       return false;
     });
@@ -61,7 +71,7 @@ export class FurnitureBatches {
   /** Every piece draws itself again. */
   clear(): void {
     for (const batch of this.batches) batch.dispose();
-    for (const mesh of this.batched) if (!mesh.isDisposed()) mesh.visibility = 1;
+    for (const mesh of this.batched) if (!mesh.isDisposed()) setDrawn(mesh, true);
     this.drawn = false;
     this.batches = [];
     this.batched = [];
