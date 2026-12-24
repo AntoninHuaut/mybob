@@ -118,6 +118,28 @@ export function outsideVisit(
   );
 }
 
+/**
+ * Gravity tests the visitor against every nearby triangle, each image. Once an image with
+ * gravity has left them in place, it rests until they or their surroundings move.
+ */
+export class WalkRest {
+  private last: number[] = [];
+
+  /** A door, the furniture or the level changed: what holds the visitor is tested again. */
+  forget() {
+    this.last = [];
+  }
+
+  /** Before Babylon moves the camera. */
+  step(walk: UniversalCamera) {
+    const { position, ellipsoidOffset, cameraDirection } = walk;
+    const now = [position.x, position.y, position.z, ellipsoidOffset.y];
+    const still = now.every((value, index) => value === this.last[index]);
+    this.last = now;
+    walk.needMoveForGravity = !still || cameraDirection.lengthSquared() > 0;
+  }
+}
+
 /** One frame of walking: no axes means standing still, which still lets gravity act. */
 export function stepWalk(
   walk: UniversalCamera,

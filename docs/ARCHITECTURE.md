@@ -467,6 +467,8 @@ false`) gate off `orbitTaa`, `orbitOcclusion` and `orbitFxaa`, relying on canvas
   and the plot stays whole in the background without dictating the framing; 3D view shows the
   house open; Plan hides terrain and roof. Selecting a room or adding furniture from the
   exterior returns to the interior view.
+- At rest, the visit runs no gravity nor collision (`WalkRest`): anything that moves the visitor or what
+  holds them (door, furniture, level) must call its `forget`.
 - The walk leaves the house: the limit is the plot (`site.boundary`), not the level footprint.
   Without `site`, the footprint stays the limit. The `beforeFrame` guard only sends the visitor
   back to the start when outside the plot, below the floor or above the ceiling (a flight may

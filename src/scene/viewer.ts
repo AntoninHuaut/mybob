@@ -97,6 +97,7 @@ import {
   outsideVisit,
   stepSwings,
   stepWalk,
+  WalkRest,
   WALK_REACH,
   WalkAim,
 } from './frameMotion';
@@ -319,6 +320,7 @@ export class HouseViewer {
   private shadowRefresh?: ShadowRefresh;
   private furnitureRevision = -1;
   private readonly aim = new WalkAim();
+  private readonly walkRest = new WalkRest();
   /** How long the last `load` spent on each part of the scene, for the start-up report. */
   loadTimings?: { materialsMs: number; levelsMs: number; exteriorMs: number; totalMs: number };
   /**
@@ -638,6 +640,7 @@ export class HouseViewer {
     this.keys.clear();
     this.measureMode = false;
     this.measureTool?.forget();
+    this.walkRest?.forget();
     this.dimensions = [];
   }
 
@@ -1292,6 +1295,7 @@ export class HouseViewer {
     this.buildLevelOverlays();
     this.cutawaySelection = '';
     this.aim.forget();
+    this.walkRest.forget();
     // The host mounts the new level's furniture before a landing is checked against it.
     this.onLevelChange?.(next.id, byStair);
     return preloaded;
@@ -2339,6 +2343,7 @@ export class HouseViewer {
     if (revision !== this.furnitureRevision) {
       this.furnitureRevision = revision;
       this.aim.invalidate();
+      this.walkRest.forget();
       const map = this.shadow?.getShadowMap();
       if (map?.renderList) {
         map.renderList = map.renderList.filter(
@@ -2370,6 +2375,7 @@ export class HouseViewer {
       this.exterior?.shutters,
     );
     if (doorsMoved) {
+      this.walkRest.forget();
       this.shadowRefresh?.invalidate();
       this.updateLamps();
     }
@@ -2393,6 +2399,7 @@ export class HouseViewer {
       // Where this frame's step leads: Babylon applies it after this.
       const step = this.walk.cameraDirection;
       bendWalk(this.walk, this.bendAt([p.x + step.x, p.z + step.z], p.y), dt);
+      this.walkRest.step(this.walk);
       if (!this.paused) this.walkedOntoStair();
       const room = this.level.rooms.find((r) => pointInPolygon([p.x, p.z], r.polygon));
       const aim = this.aim.update(this.scene, this.walk, cameraMoved || doorsMoved);

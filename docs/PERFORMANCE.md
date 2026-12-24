@@ -117,6 +117,21 @@ rebuilt:
 A stair walked in the visit holds one image for 75 to 120 ms there: walls 26 to 45 ms, furniture
 14 to 17 ms. Not measured on a tablet.
 
+## Draw submission on a real house
+
+Measured 2026-12-24 on the RX 9060 XT (headless Chromium, 2300 × 1300, dev server, larger private
+house, every effect), batches of 25 to 50 images ended by a `readPixels`, because the GPU timer returned
+a single sample there. The demo hides this: it has a quarter of the draw calls.
+
+| View                  | Whole image | Main thread | Without occlusion | Half the pixels |
+| --------------------- | ----------- | ----------- | ----------------- | --------------- |
+| Visite, heaviest room | 5.1–6.0 ms  | 2.0–2.9 ms  | −0.95 ms          | −1.4 ms         |
+| Vue 3D                | 5.2 ms      | 1.8 ms      | −1.4 ms           | −1.6 ms         |
+| maison fermée         | 4.3 ms      | 1.6 ms      | −1.2 ms           | −1.3 ms         |
+
+- Gravity at rest: 0.3 ms per image of the visit went into testing a visitor who does not move
+  (`WalkRest` now skips it).
+
 ## Tried and rejected
 
 Each was measured and gave a visual regression or no gain; retry only with new evidence:
@@ -125,7 +140,7 @@ Each was measured and gave a visual regression or no gain; retry only with new e
 - FSR1 upscaling, WebGPU, clustered lights, Frame Graph.
 - Front-to-back sorting, disabling canvas MSAA, texture decoding in a Worker: no gain. (Texture
   _generation_ does run in a worker since #321: it costs far more than decoding.)
-- Walk collisions and picking: already under 0.2 ms.
+- Picking in the visit: already under 0.2 ms.
 - Hiding the rooms behind walls in Visite (2026-12-24, RX 9060 XT, private house, 1366 × 900, two
   rooms, upper bound: every opaque mesh no ray reaches): draw calls 306 → 62 and 382 → 73, CPU
   1.9 → 0.7 and 2.5 → 1.0 ms, but GPU only about 10 % less. The CPU is not what limits a tablet
