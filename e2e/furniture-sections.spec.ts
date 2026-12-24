@@ -109,18 +109,18 @@ test('collapsible furniture sections work end-to-end on studio-demo', async ({ p
     panel.locator('.furniture-section').nth(2).locator('.furniture-section-count'),
   ).toHaveText('1');
 
-  // Placement précis bulk assign moves two ticked pieces into "Coin lecture" in 1 undo step.
-  const arrangement = page.locator('#arrangement-panel .arrangement-panel');
-  await arrangement.locator('> summary').click();
-  const checkboxes = arrangement.locator('[data-arrangement-select]');
-  await checkboxes.nth(0).check();
-  await checkboxes.nth(1).check();
+  // Two pieces picked with Maj + clic move into "Coin lecture" in 1 undo step.
+  const arrangement = page.locator('.arrangement-panel');
+  await expect(arrangement).toBeHidden();
+  const row = (name: string) => panel.getByRole('button', { name, exact: true });
+  await row('Cuisine').click();
+  await row('Canapé').click({ modifiers: ['Shift'] });
+  await expect(arrangement).toContainText('2 meubles sélectionnés');
   const readingId = await panel
     .locator('.furniture-section')
     .nth(1)
     .getAttribute('data-section-id');
   await arrangement.locator('[data-arrangement-section]').selectOption(readingId!);
-  await arrangement.locator('[data-assign-section]').click();
   await expect(
     panel.locator('.furniture-section').nth(1).locator('.furniture-section-count'),
   ).toHaveText('2');
@@ -130,4 +130,11 @@ test('collapsible furniture sections work end-to-end on studio-demo', async ({ p
   await expect(
     panel.locator('.furniture-section').nth(1).locator('.furniture-section-count'),
   ).toHaveText('0');
+
+  // The same list goes by room, alike pieces under one row.
+  await row('Pièces').click();
+  await expect(panel.locator('.furniture-section')).toHaveCount(0);
+  await expect(panel.locator('[data-furniture-group]').filter({ hasText: 'Chaise' })).toContainText(
+    '×4',
+  );
 });

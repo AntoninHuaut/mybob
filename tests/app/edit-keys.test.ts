@@ -43,6 +43,33 @@ test('Delete removes the furniture just selected, not the wall selected before i
   assert.equal(pieces().length, count - 1);
 });
 
+test('Maj + clic gathers pieces, a plain choice or Échap lets them go', () => {
+  const pane = house.$('#arrangement-panel .arrangement-panel');
+  house.furniture.selectFurniture('demo-chaise-2');
+  assert.equal(pane.hidden, true);
+  house.furniture.selectFurniture('demo-canape', true);
+  assert.equal(pane.hidden, false);
+  assert.match(pane.textContent!, /meubles sélectionnés/);
+  house.press('Escape');
+  assert.equal(pane.hidden, true);
+  house.furniture.selectFurniture('demo-chaise-2', true);
+  assert.equal(pane.hidden, true, 'one piece is a plain selection');
+
+  // A press on the row of alike pieces takes them all, the one already selected included.
+  const row = () =>
+    [...house.$('#furniture-panel').querySelectorAll<HTMLElement>('[data-furniture-group]')].find(
+      (button) => /Chaise/.test(button.textContent!),
+    )!;
+  const chosen = () =>
+    house.$('#furniture-panel').querySelectorAll('.furniture-item.selected').length;
+  house.$('[data-furniture-action=choose]').click();
+  row().click();
+  assert.equal(chosen(), JSON.parse(row().dataset.groupIds!).length);
+  house.press('Escape');
+  assert.equal(chosen(), 0);
+  assert.equal(house.$('[data-furniture-action=choose]').getAttribute('aria-pressed'), 'false');
+});
+
 test('undo takes back the last edit, plan or furniture, while the plan bar is open', () => {
   const count = pieces().length;
   house.press('z', { ctrlKey: true });

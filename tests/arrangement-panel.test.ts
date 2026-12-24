@@ -3,13 +3,11 @@ import test from 'node:test';
 import { registerHooks } from 'node:module';
 import {
   Window,
-  HTMLButtonElement as DOMButton,
   HTMLElement as DOMElement,
   HTMLInputElement as DOMInput,
   HTMLSelectElement as DOMSelect,
 } from 'happy-dom';
 import { createFurniture, type FurnitureItem, type FurnitureSection } from '../src/furniture/model';
-import type { SnapSettings } from '../src/furniture/arrangement';
 
 registerHooks({
   load(url, context, next) {
@@ -20,7 +18,7 @@ registerHooks({
 });
 const { ArrangementPanel } = await import('../src/ui/arrangementPanel');
 
-test('precise placement selects several items, preserves active controls and applies one snapshot', () => {
+test('actions show from two pieces on, and aligning is one step', () => {
   const window = new Window({ url: 'http://localhost' });
   const prior = Object.getOwnPropertyDescriptor(globalThis, 'document');
   Object.defineProperty(globalThis, 'document', { configurable: true, value: window.document });
@@ -33,7 +31,6 @@ test('precise placement selects several items, preserves active controls and app
   ];
   let sections: FurnitureSection[] = [];
   const applied: FurnitureItem[][] = [];
-  const settings: SnapSettings[] = [];
   const panel = new ArrangementPanel(host as unknown as HTMLElement, {
     getItems: () => items,
     getSections: () => sections,
@@ -63,39 +60,30 @@ test('precise placement selects several items, preserves active controls and app
       if (nextSections) sections = nextSections;
       return true;
     },
-    onSnapSettings: (next) => {
-      settings.push(next);
-    },
   });
   try {
-    for (const input of host.querySelectorAll<DOMInput>('[data-arrangement-select]')) {
-      input.checked = true;
-      input.dispatchEvent(new window.Event('change', { bubbles: true }));
-    }
-    assert.deepEqual(ids, ['a', 'b']);
-    const axis = host.querySelector<DOMSelect>('[data-arrangement-axis]')!;
-    axis.value = 'z';
+    const pane = host.querySelector<DOMElement>('.arrangement-panel')!;
+    assert.equal(pane.hidden, true);
+    ids = ['a', 'b'];
     panel.render();
-    assert.equal(host.querySelector('[data-arrangement-axis]'), axis);
-    assert.equal(axis.value, 'z');
+    assert.equal(pane.hidden, false);
+    assert.match(pane.textContent!, /2 meubles sélectionnés/);
     host
-      .querySelector('[data-align]')!
+      .querySelector('[data-align="z:center"]')!
       .dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
     assert.equal(applied.length, 1);
-    assert.equal(items[0].position[1], items[1].position[1]);
-    assert.deepEqual(panel.snapSettings, { grid: false, gridSize: 0.1 });
-    const grid = host.querySelector<DOMInput>('[data-snap-grid]')!;
-    grid.checked = true;
-    grid.dispatchEvent(new window.Event('change', { bubbles: true }));
-    assert.deepEqual(settings.at(-1), { grid: true, gridSize: 0.1 });
-    host.querySelector<DOMInput>('[data-grid-size]')!.value = '';
-    grid.checked = false;
-    grid.dispatchEvent(new window.Event('change', { bubbles: true }));
-    assert.deepEqual(settings.at(-1), { grid: false, gridSize: 0.1 });
+    assert.deepEqual(
+      items.map((item) => item.position),
+      [
+        [2, 2],
+        [5, 2],
+      ],
+    );
     host
       .querySelector('[data-clear-selection]')!
       .dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
     assert.deepEqual(ids, []);
+    assert.equal(pane.hidden, true);
   } finally {
     panel.dispose();
     window.close();
@@ -104,7 +92,7 @@ test('precise placement selects several items, preserves active controls and app
   }
 });
 
-test('precise placement bulk-assigns ticked items (including locked) and creates a new section in one step', () => {
+test('choosing a section moves every chosen piece at once, locked ones too, and a new one waits for its name', () => {
   const window = new Window({ url: 'http://localhost' });
   const prior = Object.getOwnPropertyDescriptor(globalThis, 'document');
   Object.defineProperty(globalThis, 'document', { configurable: true, value: window.document });
@@ -146,42 +134,36 @@ test('precise placement bulk-assigns ticked items (including locked) and creates
       if (nextSections) sections = nextSections;
       return true;
     },
-    onSnapSettings: () => {},
   });
   try {
-    const applyBtn = host.querySelector<DOMButton>('[data-assign-section]')!;
-    assert.equal(applyBtn.disabled, true);
-
-    // Tick only 1 locked item -> Appliquer becomes enabled.
-    const firstBox = host.querySelector<DOMInput>('[data-arrangement-select="a"]')!;
-    firstBox.checked = true;
-    firstBox.dispatchEvent(new window.Event('change', { bubbles: true }));
-    assert.equal(applyBtn.disabled, false);
-
-    // Assign to existing section s1.
-    const sectionSelect = host.querySelector<DOMSelect>('[data-arrangement-section]')!;
-    sectionSelect.value = 's1';
-    sectionSelect.dispatchEvent(new window.Event('change', { bubbles: true }));
-    applyBtn.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+    ids = ['a', 'b'];
+    panel.render();
+    const select = host.querySelector<DOMSelect>('[data-arrangement-section]')!;
+    const pick = (value: string) => {
+      select.value = value;
+      select.dispatchEvent(new window.Event('change', { bubbles: true }));
+    };
+    pick('s1');
     assert.equal(commits.length, 1);
-    assert.equal(items[0].sectionId, 's1');
-    assert.equal(items[1].sectionId, undefined);
+    assert.deepEqual(
+      items.map((item) => item.sectionId),
+      ['s1', 's1'],
+    );
 
-    // Create "+ Nouvelle section…" and apply to both items in 1 commit.
-    const secondBox = host.querySelector<DOMInput>('[data-arrangement-select="b"]')!;
-    secondBox.checked = true;
-    secondBox.dispatchEvent(new window.Event('change', { bubbles: true }));
-    sectionSelect.value = '__new__';
-    sectionSelect.dispatchEvent(new window.Event('change', { bubbles: true }));
-    const newInput = host.querySelector<DOMInput>('[data-arrangement-new-section]')!;
-    assert.equal((newInput.closest('label') as unknown as DOMElement).hidden, false);
-    newInput.value = 'Coin TV';
-    applyBtn.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+    pick('__new__');
+    assert.equal(commits.length, 1);
+    const name = host.querySelector<DOMInput>('[data-arrangement-new-section]')!;
+    const form = name.closest('form') as unknown as DOMElement;
+    assert.equal(form.hidden, false);
+    name.value = 'Coin TV';
+    form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
     assert.equal(commits.length, 2);
-    assert.equal(sections.length, 2);
     const created = sections.find((s) => s.name === 'Coin TV')!;
-    assert.equal(items[0].sectionId, created.id);
-    assert.equal(items[1].sectionId, created.id);
+    assert.deepEqual(
+      items.map((item) => item.sectionId),
+      [created.id, created.id],
+    );
+    assert.equal(form.hidden, true);
   } finally {
     panel.dispose();
     window.close();

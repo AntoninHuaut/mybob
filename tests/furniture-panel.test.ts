@@ -78,6 +78,8 @@ function setup(initialEditing = true, initial: FurnitureItem['kind'] | Furniture
   ];
   let sections: FurnitureSection[] = [];
   let selected: string | undefined = 'sofa';
+  let chosen: string[] = [];
+  let choosing = false;
   const placing: Placeable[] = [];
   const linking: (number | undefined)[] = [];
   let waiting: string | undefined;
@@ -149,8 +151,18 @@ function setup(initialEditing = true, initial: FurnitureItem['kind'] | Furniture
     },
     onDelete: () => {},
     onDuplicate: () => {},
+    onChoose: (ids) => {
+      chosen = ids.every((id) => chosen.includes(id))
+        ? chosen.filter((id) => !ids.includes(id))
+        : [...new Set([...chosen, ...ids])];
+    },
+    isChoosing: () => choosing,
+    onChoosing: (on) => {
+      choosing = on;
+      if (!on) chosen = [];
+    },
     onSelect: (id) => {
-      selected = id;
+      [selected, chosen] = [id, []];
     },
     onUndo: () => steps.push('undo'),
     onRedo: () => steps.push('redo'),
@@ -159,7 +171,7 @@ function setup(initialEditing = true, initial: FurnitureItem['kind'] | Furniture
     canUndo: () => false,
     canRedo: () => false,
     onEdit: (id) => panel.openEdit(id),
-    onOverlays: () => {},
+    getChosenIds: () => chosen,
     getChecks: () => checks,
     onToast: () => {},
     onLink: () => {},
@@ -185,6 +197,7 @@ function setup(initialEditing = true, initial: FurnitureItem['kind'] | Furniture
     applied,
     appliedSections,
     getSelectedId: () => selected,
+    getChosenIds: () => chosen,
     setChecks: (next: typeof checks) => {
       checks = next;
     },
@@ -1275,22 +1288,39 @@ test('all diagnostics are available in one collapsed section and only errors mar
 
 // Keyboard focus: the panel rebuilds its HTML, which used to drop focus on <body> (WCAG 2.4.3).
 const focusedKey = (window: Window) =>
-  window.document.activeElement?.getAttribute('data-furniture-overlay') ??
   window.document.activeElement?.getAttribute('data-furniture-select') ??
   window.document.activeElement?.getAttribute('data-furniture-edit-id') ??
   window.document.activeElement?.getAttribute('data-furniture-action') ??
   window.document.activeElement?.tagName;
 
-test('ticking a Repères checkbox keeps focus on that checkbox after the panel rebuilds', () => {
-  const { window, container, panel, cleanup } = setup(false);
+test('the list goes by room, alike pieces share a row that opens on each of them', () => {
+  const { window, container, panel, setItems, getChosenIds, cleanup } = setup(false);
+  const chair = (id: string, name: string, x: number) =>
+    createFurniture({ id, name, kind: 'chair', position: [x, 2] });
   try {
-    const box = container.querySelector<DOMInput>('[data-furniture-overlay=clearances]')!;
-    box.focus();
-    box.checked = true;
-    box.dispatchEvent(new window.Event('change', { bubbles: true }));
-    panel.render(); // main.ts re-renders the panel from onOverlays
-    assert.equal(focusedKey(window), 'clearances');
-    assert.ok(window.document.activeElement?.isConnected);
+    setItems([
+      chair('c1', 'Chaise 1', 2),
+      chair('c2', 'Chaise 2', 3),
+      chair('out', 'Tabouret', 99),
+    ]);
+    panel.render();
+    const titles = [...container.querySelectorAll('.furniture-room h3')].map((h) => h.textContent);
+    assert.deepEqual(titles, ['Hors des pièces3']);
+    assert.match(container.querySelector('[data-furniture-group]')!.textContent!, /Chaise.*×2/);
+    const members = () => container.querySelector<DOMElement>('.furniture-group-items')!.hidden;
+    assert.equal(members(), true);
+    press(window, container, '[data-furniture-group]');
+    assert.equal(members(), false);
+    press(window, container, '[data-furniture-group]');
+    assert.equal(members(), true);
+
+    press(window, container, '[data-furniture-action=choose]');
+    press(window, container, '[data-furniture-group]');
+    press(window, container, '[data-furniture-select=out]');
+    assert.deepEqual(getChosenIds(), ['c1', 'c2', 'out']);
+    assert.equal(container.querySelectorAll('.furniture-item.selected').length, 3);
+    press(window, container, '[data-furniture-action=choose]');
+    assert.deepEqual(getChosenIds(), []);
   } finally {
     cleanup();
   }

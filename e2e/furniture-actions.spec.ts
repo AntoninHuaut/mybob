@@ -150,6 +150,7 @@ test('eight chairs, independent copy and history without intercepting fields', a
   await page.getByRole('button', { name: 'Plan', exact: true }).click();
   await page.screenshot({ path: info.outputPath('eight-chairs.png') });
   await furnishings(page);
+  await page.locator('[data-furniture-group]').filter({ hasText: 'Chaise' }).click();
   await page.locator('[data-furniture-select]').filter({ hasText: 'Chaise 1' }).click();
   await closePanel(page);
   await page.keyboard.press('ControlOrMeta+c');

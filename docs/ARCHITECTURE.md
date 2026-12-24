@@ -127,7 +127,7 @@ One line per area: **area** — files — role.
 - **Furniture — placement** — `src/furniture/placement.ts` — Building constraints, free-spot search
 - **Furniture — groups** — `src/furniture/groups.ts` — Linking, transforms, constrained dragging
 - **Furniture — editing** — `src/furniture/editorDraft.ts` — One candidate layout (items and sections), validated before a change reaches the session
-- **Furniture — panel** — `src/furniture/panel.ts` — List (flat or collapsible sections); owns the catalogue and the settings that cover it
+- **Furniture — panel** — `src/furniture/panel.ts`, `roomList.ts`, `pictures.ts` — List by room (`roomList.ts`, which also groups alike pieces) or by section, with pictures drawn as they come into view (`pictures.ts`, shared with the catalogue); owns the catalogue and the settings that cover it
 - **Furniture — settings** — `src/furniture/inspector.ts`, `formFields.ts`, `ui/morph.ts` — `FurnitureInspector`: the selected piece's pages in place of the list. Each change is staged in a fresh draft, then `onApplyDraft`; the form is rebuilt off screen and `morph` brings the live one to it, so controls and focus survive. A family's long fields go through `CategoryForm.pages`
 - **Furniture — layouts** — `src/furniture/layouts.ts` — The furnishing of one sub-project; `LayoutSession` loads and writes items and sections per sub-project and level, and reads older variant books (active variant only)
 - **Furniture — v1 upgrade** — `src/furniture/upgradeV1.ts` — Flat v1 category fields to `params` on read; delete with its calls in `layouts.ts` and `validateFurnitureList` when no v1 data is left
@@ -142,7 +142,7 @@ One line per area: **area** — files — role.
 - **Frame-rate counter** — `src/ui/frameRate.ts` — fps display, written at most four times per second
 - **Panels** — `src/ui/roomPanels.ts`, `minimap.ts` — Room list, room card, mini-map; areas: a room's shown figure (`roomArea`), its card lines (`surfaceRows`, shared with the Plan panel) and the level and house totals (`areaTotals`)
 - **Focus keeper** — `src/ui/focusKeeper.ts` — Keeps keyboard focus on the same control when a panel rebuilds its HTML
-- **Arrangement panel** — `src/ui/arrangementPanel.ts` — Align/distribute actions, bulk section assignment, grid snapping
+- **Arrangement panel** — `src/ui/arrangementPanel.ts` — Shown from two chosen pieces on: align/distribute, bulk section assignment
 - **Sun panel** — `src/ui/solarPanel.ts`, `solarTimeline.ts`, `solarDay.ts` — Location (Open-Meteo only on an explicit search), timeline, day bounds
 - **Measure bar** — `src/ui/measureBar.ts` — Measure instructions and floating label; no geometry
 - **Plan labels** — `src/ui/labelLayout.ts` — Non-overlapping label placement, confined to the room

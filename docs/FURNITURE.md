@@ -6,9 +6,9 @@ Interface labels are quoted in French, as the user sees them.
 
 To compare arrangements, duplicate the [sub-project](USAGE.md#sub-projects): each keeps its own furniture, and an Annuler/Rétablir (undo/redo) history per level during the session.
 
-The Placement précis pane has a multiple selection distinct from the edited piece. Tick pieces, choose X (horizontal) or Z (vertical) and align their edges or centres on the first ticked one. Espacements égaux distributes at least three pieces/sets between the two extremes, which stay in place. Every member of a linked set must be ticked; a lock or a collision with the building refuses the whole operation. One operation is a single Annuler action. The same pane also offers a bulk Section selector (including "+ Nouvelle section…") to assign or create a section for all ticked pieces in one Annuler step, including locked pieces.
+Shift+click pieces in the list or in the house, or tap them after **Choisir plusieurs**: a piece joins with its whole linked set, and a second press takes it out. From two pieces on, the panel under the list aligns their edges or centres on the first one chosen, as seen in Plan, and **Espacer également** distributes at least three pieces/sets between the two extremes, which stay in place. A lock or a collision with the building refuses the whole operation, and one operation is a single Annuler action. The same panel moves the chosen pieces to a section, new or existing, locked ones included. A press without Shift, or Escape, lets them go.
 
-The Grille and Murs proches checkboxes separately enable snapping while dragging. The grid step is entered in centimetres. Both are off at start and stay optional aids; they never allow crossing walls and never change furniture measurements.
+A dragged piece is attracted by walls and by its neighbours' edges and centres; Alt suspends it. **Affichage et réglages** adds an optional grid, off at start, with its step in centimetres, and the marks shown around the selected piece. None of these cross walls or change measurements.
 
 In the **Meubles** tab, add a piece from the catalogue, then set its dimensions in centimetres. Custom pieces (`Meuble personnalisé`) accept dimensions down to 0.5 cm (5 mm) so thin panels, fronts or mats can sit flush without penetrating neighbours; typed presets keep the 5 cm minimum, except the wall plate (0.5 cm). The old Photo and merchant-link tabs have been removed: they generated no geometry.
 
@@ -24,7 +24,7 @@ Linking is on the Ensemble page, with the members' names. No piece is preselecte
 
 ## Furniture sections
 
-Each level may define up to 30 ordered, named sections (`{ id, name }`, 1 to 60 characters, unique case-insensitively on the level). Sections organize the furniture list visually and do not affect 3D geometry, collisions, or `Ensemble` links (linked members may belong to the same section, different sections, or remain ungrouped). Locked pieces can still be assigned or moved between sections.
+Each level may define up to 30 ordered, named sections (`{ id, name }`, 1 to 60 characters, unique case-insensitively on the level). The list goes by room (from each piece's position) until **Sections** is chosen above it; that choice only shows when the level has sections. Sections organize the furniture list visually and do not affect 3D geometry, collisions, or `Ensemble` links (linked members may belong to the same section, different sections, or remain ungrouped). Locked pieces can still be assigned or moved between sections.
 
 Deleting a section ungroups its pieces (`sectionId` cleared) without deleting any furniture, and every section create, rename, reorder, delete, or assignment is undoable as one Annuler action. `Dupliquer`, `Ctrl+C`/`Ctrl+V`, `Chaises`, and `Ajouter une TV dessus` inherit the source piece's section when it exists on the target level. `Déplacer vers…` keeps the section on same-level moves; across levels it matches an existing section on the destination level by case-insensitive name, or leaves the piece ungrouped if none matches.
 

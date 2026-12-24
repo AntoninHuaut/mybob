@@ -2,19 +2,6 @@
   .furniture-panel {
     padding: 12px 14px 16px;
   }
-  .furniture-heading {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    margin-bottom: 8px;
-  }
-  .furniture-heading .eyebrow {
-    flex: 1;
-    font-size: 13px;
-    font-weight: 600;
-    letter-spacing: 0;
-  }
   .furniture-history {
     display: flex;
     gap: 4px;
@@ -34,10 +21,6 @@
     flex: 1;
     width: auto;
     min-width: 0;
-  }
-  .furniture-add-section.btn {
-    flex: 0 0 auto;
-    white-space: nowrap;
   }
   .furniture-section-form {
     display: grid;
@@ -236,12 +219,10 @@
     background: transparent;
     color: inherit;
   }
-  .furniture-item-swatch {
-    flex: 0 0 16px;
-    width: 16px;
-    height: 16px;
-    border: 1px solid rgb(var(--ink-rgb) / 18%);
-    border-radius: var(--radius-xs);
+  .furniture-item-picture {
+    flex: 0 0 44px;
+    width: 44px;
+    height: 32px;
   }
   .furniture-item-copy {
     flex: 1;
@@ -270,13 +251,74 @@
     background: var(--surface-hover);
     color: var(--green);
   }
-  .furniture-item small {
-    display: block;
-    margin-top: 1px;
+  .furniture-views {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 3px;
+    margin-top: 10px;
+    padding: 3px;
+    border-radius: 9px;
+    background: rgb(32 49 46 / 5%);
+  }
+  .furniture-views > button {
+    min-height: 30px;
+    border-radius: 7px;
     color: var(--muted-foreground);
-    font-size: 11.5px;
-    font-weight: 400;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+  }
+  .furniture-views > button[aria-pressed='true'] {
+    background: var(--surface);
+    box-shadow: var(--shadow-sm);
+    color: var(--ink);
+  }
+  .furniture-room > h3 {
+    display: flex;
+    justify-content: space-between;
+    margin: 14px 2px 0;
+    color: var(--muted-foreground);
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .furniture-room > h3 > span,
+  .furniture-group-count {
+    color: var(--muted-foreground);
+    font-size: 12px;
     font-variant-numeric: tabular-nums;
+  }
+  .furniture-room .furniture-items {
+    margin-top: 3px;
+  }
+  .furniture-group-row [aria-expanded='true'] .furniture-group-count {
+    color: var(--green);
+  }
+  .furniture-group-row .furniture-group-count::after {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    margin-left: 5px;
+    background-color: currentColor;
+    content: '';
+    -webkit-mask: var(--chevron-down-icon) center / contain no-repeat;
+    mask: var(--chevron-down-icon) center / contain no-repeat;
+    transform: rotate(-90deg);
+  }
+  .furniture-group-row [aria-expanded='true'] .furniture-group-count::after {
+    transform: none;
+  }
+  .furniture-group-items {
+    margin-left: 14px;
+    border-left: 1px solid var(--line);
+    padding-left: 6px;
+  }
+  .furniture-list-tools {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 12px;
+  }
+  .furniture-list-tools > [aria-pressed='true'] {
+    color: var(--green);
   }
   .furniture-item-state {
     display: inline-flex;
@@ -528,29 +570,6 @@
     align-items: center;
     gap: 8px;
     min-height: 36px;
-    color: var(--ink);
-    font-size: 13px;
-  }
-  .furniture-overlays {
-    display: flex;
-    flex-direction: column;
-    gap: 7px;
-    margin: 18px 0 0;
-    padding: 13px 0 0;
-    border: 0;
-    border-top: 1px solid var(--line);
-  }
-  .furniture-overlays legend {
-    padding: 0 6px 0 0;
-    color: var(--ink);
-    font-size: 13px;
-    font-weight: 600;
-  }
-  .furniture-overlays label {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    min-height: 30px;
     color: var(--ink);
     font-size: 13px;
   }
