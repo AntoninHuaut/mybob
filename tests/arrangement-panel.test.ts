@@ -155,6 +155,12 @@ test('choosing a section moves every chosen piece at once, locked ones too, and 
     const name = host.querySelector<DOMInput>('[data-arrangement-new-section]')!;
     const form = name.closest('form') as unknown as DOMElement;
     assert.equal(form.hidden, false);
+    name.value = 'Salon';
+    form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
+    assert.equal(commits.length, 1, 'duplicate section name is refused');
+    assert.equal(form.hidden, false);
+    assert.equal(window.document.activeElement, name);
+    assert.ok(host.querySelector('[data-arrangement-status]')!.textContent!.length > 0);
     name.value = 'Coin TV';
     form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
     assert.equal(commits.length, 2);
@@ -164,6 +170,7 @@ test('choosing a section moves every chosen piece at once, locked ones too, and 
       [created.id, created.id],
     );
     assert.equal(form.hidden, true);
+    assert.equal(window.document.activeElement, select);
   } finally {
     panel.dispose();
     window.close();
