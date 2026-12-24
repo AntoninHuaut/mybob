@@ -222,8 +222,9 @@ dropped with a level, room or wall, and gives it back when undo or redo returns 
   headset session, or shown by a plan edit, goes through `viewer.load`. `releaseLevels` disposes
   every level house and the level overlays (plan openings, cutaway, dimensions), keeping the
   shared materials, sun, exterior, sky and cameras; `buildLevels` rebuilds them around the
-  arrival level, then `onLevelChange` lets `handleLevelChange` re-mount the furniture and the level
-  chrome before the landing (`stairPassage`, checked by `findVisitDestination`) is chosen. A
+  arrival level, then `onLevelChange` lets `handleLevelChange` swap the furniture and the level
+  chrome (`restFurniture` hides the layer of the level left and keeps it built, the last one only,
+  so that coming back does not build it again; loading a project disposes both) before the landing (`stairPassage`, checked by `findVisitDestination`) is chosen. A
   flight walked on screen (`takeStair(…, walked)`) keeps the visitor's place, heading and held
   keys instead of landing. Otherwise, on screen the walk is prepared again behind the overlay, the mouse staying captured (`setMode`
   releases it only on leaving the visit); in a headset the loading veil comes back

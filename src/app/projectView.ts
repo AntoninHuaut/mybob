@@ -18,7 +18,7 @@ import {
 import { activeButton, el, toast } from './dom';
 import { app } from './state';
 import { openWithFeedback } from './projectOpening';
-import { mountFurniture, unmountFurniture } from './furnitureController';
+import { mountFurniture, restFurniture, unmountFurniture } from './furnitureController';
 import {
   bundledFurnishing,
   displayedSubprojects,
@@ -192,7 +192,7 @@ export function loadLevel(levelId: string) {
 
 /** The displayed level changed inside the same scene: by a stair of the visit, or by its name. */
 export function handleLevelChange(_levelId: string, byStair: boolean) {
-  unmountFurniture();
+  restFurniture();
   app.selectedRoom = undefined;
   mountFurniture();
   // A stair of the visit changes no view: the new furniture is told which one it stands in.

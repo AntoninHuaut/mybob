@@ -174,6 +174,43 @@ test('overlays are non-pickable, do not allocate a canvas headlessly, and dispos
   cleanup();
 });
 
+test('a layer at rest hides its pieces and answers nothing, then wakes without building them again', () => {
+  const { scene, layer, cleanup } = setup();
+  const lamps: number[] = [];
+  const selected: (string | undefined)[] = [];
+  layer.onLamps = (now) => lamps.push(now.length);
+  layer.onSelect = (id) => selected.push(id);
+  layer.setItems([item()]);
+  layer.setOverlays({ distances: true, clearances: true, openings: true });
+  layer.select('f');
+  const pieces = scene.meshes.filter((mesh) => mesh.metadata?.kind === 'furniture');
+  const press = () =>
+    scene.onPointerObservable.notifyObservers(
+      new PointerInfo(
+        PointerEventTypes.POINTERDOWN,
+        { button: 0, shiftKey: false } as PointerEvent,
+        new PickingInfo(),
+      ),
+    );
+  layer.rest();
+  press();
+  assert.deepEqual(selected, []);
+  assert.equal(lamps.at(-1), 0);
+  assert.ok(pieces.every((mesh) => !mesh.isEnabled()));
+  assert.ok(!scene.meshes.some((mesh) => mesh.metadata?.kind === 'furniture-overlay'));
+
+  layer.wake(level);
+  layer.setItems([item()]);
+  press();
+  assert.deepEqual(selected, [undefined]);
+  assert.ok(pieces.every((mesh) => mesh.isEnabled() && !mesh.isDisposed()));
+  assert.equal(
+    scene.meshes.filter((mesh) => mesh.metadata?.kind === 'furniture').length,
+    pieces.length,
+  );
+  cleanup();
+});
+
 test('clicking outside furniture clears the selected footprint without changing furniture', () => {
   const { scene, layer, cleanup } = setup();
   layer.setItems([item()]);

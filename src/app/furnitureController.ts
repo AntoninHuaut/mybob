@@ -91,6 +91,9 @@ let arrangedIds: string[] = [];
 let snapSettings = { ...defaultSnapSettings };
 let magnetSuspended = false;
 let furnitureLayer: FurnitureLayer | undefined;
+let furnishedLevel = '';
+/** Levels left in the present scene, still built; only the last one is kept. */
+const restingLayers = new Map<string, FurnitureLayer>();
 let furniturePanel: FurniturePanel | undefined;
 let selectedFurnitureId: string | undefined;
 let furnitureContextItem: FurnitureItem | undefined;
@@ -582,8 +585,31 @@ export function openFurnitureEditor(id: string) {
 
 /** Releases the scene layer before the level or the project it belongs to goes away. */
 export function unmountFurniture() {
-  furnitureLayer?.dispose();
+  for (const layer of [furnitureLayer, ...restingLayers.values()]) layer?.dispose();
+  restingLayers.clear();
   furnitureLayer = undefined;
+}
+
+/** Before another level's furniture is mounted in the same scene. */
+export function restFurniture() {
+  if (!furnitureLayer) return;
+  furnitureLayer.rest();
+  restingLayers.set(furnishedLevel, furnitureLayer);
+  furnitureLayer = undefined;
+}
+
+/** The level's own layer when it was left built, else a new one. */
+function layerOfLevel(): FurnitureLayer {
+  const { viewer, current } = app;
+  furnishedLevel = viewer.level.id;
+  const kept = restingLayers.get(furnishedLevel);
+  restingLayers.delete(furnishedLevel);
+  for (const [id, layer] of [...restingLayers].slice(0, -1)) {
+    layer.dispose();
+    restingLayers.delete(id);
+  }
+  kept?.wake(furnitureLevel());
+  return kept ?? new FurnitureLayer(viewer.scene, furnitureLevel(), current.site);
 }
 
 /** How long the last `mountFurniture` spent building the pieces, for the start-up report. */
@@ -614,7 +640,7 @@ export function mountFurniture() {
   const buildStarted = performance.now();
   const finishes = furnitureFinishes(items);
   if (finishes.length) void app.prepareFinishes?.(finishes).then(() => viewer.requestRender());
-  furnitureLayer = new FurnitureLayer(viewer.scene, furnitureLevel(), current.site);
+  furnitureLayer = layerOfLevel();
   furnitureLayer.onLamps = (lamps) => viewer.setWallLamps(lamps);
   furnitureLayer.setItems(items);
   furnitureBuildMs = performance.now() - buildStarted;

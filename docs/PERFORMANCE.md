@@ -143,6 +143,9 @@ a single sample there. The demo hides this: it has a quarter of the draw calls.
   2.74 → 2.56 ms), 0.1 ms more in the two that hide little (2.59 → 2.75, 3.97 → 4.09 ms), all of it
   on the main thread. Images with and without it, from 160 random viewpoints on two levels, doors
   open, ajar and shut: identical to the byte.
+- Coming back to a furnished level (stair or level menu): the longest image went from 290–340 ms to
+  97–129 ms. 200 ms of it built the furniture again, which now stays built (`FurnitureLayer.rest`).
+  The first arrival on a level still builds its furniture once.
 
 ## Tried and rejected
 
@@ -153,3 +156,6 @@ Each was measured and gave a visual regression or no gain; retry only with new e
 - Front-to-back sorting, disabling canvas MSAA, texture decoding in a Worker: no gain. (Texture
   _generation_ does run in a worker since #321: it costs far more than decoding.)
 - Picking in the visit: already under 0.2 ms.
+- Merging meshes inside a room (2026-12-24, RX 9060 XT, private house, three rooms): without any
+  contact shadow at all, the most that merging them could give, 0 to 0.2 ms. Pieces of furniture
+  rarely share a material (154 meshes, 57 materials), and a merged group can no longer be hidden piece by piece.
