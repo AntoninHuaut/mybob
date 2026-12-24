@@ -49,7 +49,7 @@ import type { PlanPointerKind } from '../scene/viewer';
 import { centimetresLabel, escapeHtml } from '../ui/format';
 import { planToolForKey, type PlanTool } from '../ui/planHint';
 import { PlanInspector } from '../ui/planInspector';
-import { closeDialog, el, openDialog } from './dom';
+import { activeButton, closeDialog, el, openDialog } from './dom';
 import { endDrag, holdDragPreview, moveDrag, renderDrag, showDrag, startDrag } from './planDrag';
 import {
   addToPlan,
@@ -184,7 +184,7 @@ export function showLevelPanel() {
   levelPanel = !wasOpen;
   syncPlanEditBar();
 }
-export const levelPanelOpen = () => levelPanel && planSelectionLive();
+const levelPanelOpen = () => levelPanel && planSelectionLive();
 
 /** Arms an opening type; the edit bar stops the wall tool first. */
 export function setPlacing(type: OpeningType | undefined) {
@@ -678,6 +678,7 @@ export function syncPlanSelection() {
   }
   const armed = !!placing || placingStair;
   if (armed) levelPanel = false;
+  activeButton('#level-panel', levelPanelOpen());
   const live = planSelectionLive();
   if (live && levelPanel && !selection)
     inspector.showLevel(app.viewer.level, editableProject()?.finishes);

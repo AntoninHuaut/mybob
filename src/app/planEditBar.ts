@@ -24,7 +24,6 @@ import {
   placingStairOn,
   placingStairShape,
   placingType,
-  levelPanelOpen,
   planSelectionLive,
   selectedKind,
   setPlacing,
@@ -380,6 +379,8 @@ export function syncPlanEditBar() {
   setHidden(el('#plan-edit-bar'), !project || !open);
   el('#viewport').classList.toggle('plan-editing', !!project && (open || siteEditOpen()));
   const tool = planTool();
+  dropAbandonedPiece();
+  dropAbandonedLinking();
   const onPointer = placingEntry() ?? armedPart();
   if (onPointer !== marked) {
     marked = onPointer;
@@ -388,7 +389,6 @@ export function syncPlanEditBar() {
   activeButton('#plan-add', !!onPointer);
   activeButton('#select-tool', (tool === 'select' || tool === 'light') && !onPointer);
   activeButton('#wall-tool', tool === 'wall');
-  activeButton('#level-panel', levelPanelOpen());
   activeButton('#flue-tool', tool === 'flue');
   activeButton('#roof-tool', tool === 'roof');
   activeButton('#trace-tool', tool === 'trace');
@@ -402,8 +402,6 @@ export function syncPlanEditBar() {
     });
   }
   activeButton('#wall-grid', wallGridOn());
-  dropAbandonedPiece();
-  dropAbandonedLinking();
   const inHouse = placingFurniture() || linkingPlate();
   app.viewer.planPointer = project || inHouse ? planTools.pointer() : undefined;
   app.viewer.pointerIn3d = inHouse;

@@ -199,3 +199,17 @@ test('without a wall, a door is refused and the catalogue stays usable', async (
   assert.deepEqual(armed(), []);
   assert.match(house.$('#toast').textContent!, /murs/);
 });
+
+test('the bar releases Niveau on Escape and Ajouter when Calque takes the pointer', async () => {
+  await install('bar-state');
+  const pressed = (id: string) => house.$(id).getAttribute('aria-pressed');
+  house.$('#level-panel').click();
+  assert.equal(pressed('#level-panel'), 'true');
+  house.press('Escape');
+  assert.equal(pressed('#level-panel'), 'false');
+  house.press('l');
+  assert.equal(pressed('#plan-add'), 'true');
+  house.$('#trace-tool').click();
+  assert.equal(pressed('#trace-tool'), 'true');
+  assert.equal(pressed('#plan-add'), 'false');
+});
