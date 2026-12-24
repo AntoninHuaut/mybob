@@ -88,7 +88,7 @@ test('collapsible furniture sections work end-to-end on studio-demo', async ({ p
       }),
     );
   }
-  expect(colors.size).toBe(4);
+  expect(colors.size).toBe(5);
 
   // « + Nouvelle section… » waits for a name, then creates the section and moves the piece.
   await settings.getByRole('button', { name: 'Avancé', exact: true }).click();
