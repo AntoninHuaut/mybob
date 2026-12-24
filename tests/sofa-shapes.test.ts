@@ -351,3 +351,59 @@ test('an upholstered sofa stands on a plinth instead of wooden legs', () => {
   scene.dispose();
   engine.dispose();
 });
+
+test('an upholstered sofa stays inside its size at the narrowest accepted returns and seats', () => {
+  const project = validateProject(
+    JSON.parse(readFileSync('public/projects/maison-atelier.json', 'utf8')),
+  );
+  const engine = new NullEngine();
+  const scene = new Scene(engine);
+  const layer = new FurnitureLayer(scene, project.levels[0]);
+  const smallest: SofaUpholstery = {
+    ...upholstery,
+    seatHeight: 0.2,
+    armHeight: 0.3,
+    backHeight: 0.4,
+  };
+  try {
+    for (const shape of ['chaise', 'corner'] as const)
+      for (const side of ['left', 'right'] as const)
+        for (const [returnWidth, seatDepth, armWidth] of [
+          [0.2, 1.08, 0.3],
+          [0.95, 0.2, 0.24],
+          [0.2, 0.2, 1],
+          [0.4, 0.5, 0.05],
+        ])
+          for (const cushions of [upholstery, smallest]) {
+            const item = chaise({
+              ...upholsteredChaise,
+              shape,
+              side,
+              returnWidth,
+              seatDepth,
+              upholstery: { ...cushions, armWidth },
+            });
+            layer.setItems([item]);
+            const meshes = scene.meshes.filter(
+              (mesh) => mesh.metadata?.kind === 'furniture' && mesh.metadata.id === item.id,
+            );
+            assert.ok(meshes.length);
+            const half = [item.width / 2, item.depth / 2];
+            for (const mesh of meshes) {
+              const points = mesh.getVerticesData('position')!;
+              for (let i = 0; i < points.length; i += 3)
+                for (const [axis, limit] of [
+                  [0, half[0]],
+                  [2, half[1]],
+                ])
+                  assert.ok(
+                    Math.abs(points[i + axis]) <= limit + 0.001,
+                    `${shape} ${side} ${returnWidth}/${seatDepth}/${armWidth}: ${points[i + axis]}`,
+                  );
+            }
+          }
+  } finally {
+    scene.dispose();
+    engine.dispose();
+  }
+});
