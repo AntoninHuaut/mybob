@@ -11,6 +11,7 @@ import { Color3 } from '@babylonjs/core/Maths/math.color';
 import type { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Scene } from '@babylonjs/core/scene';
 import {
+  litZones,
   OUTSIDE_ZONE,
   roomZones,
   WALL_ZONE,
@@ -88,10 +89,10 @@ export class RoomLights {
     installed.set(scene, this);
     this.zones = roomZones(level);
     this.portals = lightPortals(level, this.zones);
-    const { data, width, height } = this.zones;
+    const { width, height } = this.zones;
     const nearest = Constants.TEXTURE_NEAREST_SAMPLINGMODE;
     this.plan = RawTexture.CreateRTexture(
-      data,
+      litZones(this.zones),
       width,
       height,
       scene,
@@ -124,14 +125,12 @@ export class RoomLights {
       .filter((light) => light.intensity > 0)
       .map((light): LampEntry => {
         const zone = zoneAt(this.zones, [light.position.x, light.position.z]);
-        // A lamp drawn inside a wall would otherwise light every room.
+        // A lamp drawn inside a wall lights no room.
         return { light, zone: zone === WALL_ZONE ? OUTSIDE_ZONE : zone };
       });
-    const byZone = [...own, ...this.throughOpenings(own, progressOf)].sort(
+    const entries = [...own, ...this.throughOpenings(own, progressOf)].sort(
       (a, b) => a.zone - b.zone,
     );
-    // The wall zone's entries first: it takes every lamp once, and none through an opening.
-    const entries = [...own, ...byZone];
     if (entries.length * ROWS * 4 > this.data.length) {
       this.table.dispose();
       this.table = this.createTable(entries.length);
@@ -146,10 +145,9 @@ export class RoomLights {
       this.data.set([...gap.a, ...gap.b], 2 * row + index * 4);
       this.data.set([gap.bottom, gap.top, 0, 1], 3 * row + index * 4);
     });
-    this.data.set([0, own.length], (ROWS - 1) * row);
-    byZone.forEach(({ zone }, index) => {
+    entries.forEach(({ zone }, index) => {
       const range = (ROWS - 1) * row + zone * 4;
-      if (!this.data[range + 1]) this.data[range] = own.length + index;
+      if (!this.data[range + 1]) this.data[range] = index;
       this.data[range + 1]++;
     });
     this.table.update(this.data);

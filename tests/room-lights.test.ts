@@ -59,14 +59,14 @@ function withLights(
   }
 }
 
-test('each zone is given the lit lamps of its room, a wall is given them all', () => {
+test('each zone is given the lit lamps of its room, a wall none of its own', () => {
   withLights(level, (lights, scene, lampsOf) => {
     const lamps = [lamp('west', 1), lamp('wall', 3), lamp('east', 5)];
     const [west, east] = [1, 5].map((x) => zoneAt(lights.zones, [x, 2]));
     updateRoomLights(scene, lamps);
     assert.deepEqual([west, east].map(lampsOf), [[1], [5]]);
     assert.deepEqual(lampsOf(OUTSIDE_ZONE), [3], 'a lamp inside a wall lights no room');
-    assert.deepEqual(lampsOf(WALL_ZONE), [1, 3, 5]);
+    assert.deepEqual(lampsOf(WALL_ZONE), []);
     lamps[0].intensity = 0;
     updateRoomLights(scene, lamps);
     assert.deepEqual([west, east].map(lampsOf), [[], [5]]);
@@ -89,7 +89,6 @@ test('an open door gives each room the lamps of the other, once', () => {
           [1, 5],
         ],
       );
-      assert.deepEqual(lampsOf(WALL_ZONE), [1, 5]);
       updateRoomLights(scene, lamps, () => ({ door: 0, shutter: 0 }));
       assert.deepEqual(zones.map(lampsOf), [[1], [5]]);
     },

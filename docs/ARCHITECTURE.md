@@ -497,7 +497,8 @@ furniture nor an open leaf stops it; the frosted strip of a solid door lets none
 
 A pixel takes its zone a few centimetres in front of its surface, then adds the lamps of that
 zone through Babylon's own point-light code. For a lamp behind an opening, it first checks that
-the line to the lamp crosses the gap. A square inside a wall takes every lamp once. Lamps
+the line to the lamp crosses the gap. A square inside a wall takes the
+zone of the nearest space (`litZones`): each half of a door frame is lit from its side. Lamps
 are therefore not counted against `maxSimultaneousLights`, and switching one only rewrites
 the table: no material is recompiled. Lamps cast no shadow.
 

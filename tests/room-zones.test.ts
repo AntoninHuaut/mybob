@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { OUTSIDE_ZONE, roomZones, WALL_ZONE, zoneAt } from '../src/model/roomZones';
+import { litZones, OUTSIDE_ZONE, roomZones, WALL_ZONE, zoneAt } from '../src/model/roomZones';
 import type { Level, Point2, Room, Wall } from '../src/model/types';
 
 const rect = (x0: number, z0: number, x1: number, z1: number): Point2[] => [
@@ -51,6 +51,17 @@ test('a wall separates two rooms, a room boundary does not', () => {
   assert.notEqual(a, b);
   assert.equal(b, c);
   assert.equal(zoneAt(zones, [3, 2]), WALL_ZONE);
+});
+
+test('each half of a wall takes the light of the space on its side', () => {
+  const zones = roomZones(level());
+  const lit = { ...zones, data: litZones(zones) };
+  const at = (x: number) => zoneAt(lit, [x, 2]);
+  assert.equal(at(2.96), at(1));
+  assert.equal(at(3.04), at(4));
+  assert.equal(at(7.94), at(6));
+  assert.equal(at(8.06), OUTSIDE_ZONE);
+  assert.ok(!lit.data.includes(WALL_ZONE));
 });
 
 test('the garden and an unroomed recess of the outline are outside', () => {
