@@ -1,7 +1,7 @@
 import { alongWall, bounds, pointInPolygon, wallLength } from './geometry';
 import type { Level, Point2 } from './types';
 
-/** Inside a wall, a door frame or a threshold: every light may reach it. */
+/** Inside a wall, a door frame or a threshold: `litZones` shares it between its two sides. */
 export const WALL_ZONE = 0;
 export const OUTSIDE_ZONE = 1;
 const FIRST_ROOM_ZONE = 2;
@@ -34,6 +34,34 @@ export function zoneAt({ origin, step, width, height, data }: RoomZones, [x, z]:
   return column < 0 || row < 0 || column >= width || row >= height
     ? OUTSIDE_ZONE
     : data[row * width + column];
+}
+
+/**
+ * The squares of the plan with each wall one given to the nearest space: a door frame, or the
+ * edge of a wall that a square overlaps, is lit from its own side only.
+ */
+export function litZones({ width, height, data }: RoomZones): Uint8Array {
+  const lit = data.slice();
+  let front: number[] = [];
+  lit.forEach((zone, at) => zone !== WALL_ZONE && front.push(at));
+  while (front.length) {
+    const next: number[] = [];
+    for (const at of front) {
+      const column = at % width;
+      for (const [inside, beside] of [
+        [column > 0, at - 1],
+        [column < width - 1, at + 1],
+        [at >= width, at - width],
+        [at < width * (height - 1), at + width],
+      ] as const)
+        if (inside && lit[beside] === WALL_ZONE) {
+          lit[beside] = lit[at];
+          next.push(beside);
+        }
+    }
+    front = next;
+  }
+  return lit;
 }
 
 /** Rooms that no wall separates share a zone; `lightPortals` finds the openings between two of them. */
