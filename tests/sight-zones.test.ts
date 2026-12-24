@@ -107,6 +107,19 @@ test('an opening leads through the lining wall that stands against its own', () 
   assert.deepEqual(new Set(found.zones), new Set([west, east]));
 });
 
+test('two rooms parted by a wall that ends against a door see each other round its frame', () => {
+  const across: Wall = { id: 'across', start: [3.05, 1.6], end: [5.8, 1.6], thickness: 0.1 };
+  const { zones, links } = sightZones(level({ openings: [door] }, [across]));
+  const pair = [zoneAt(zones, [5, 1]), zoneAt(zones, [5, 3])].sort();
+  const around = links.filter(
+    (l) => l.id === 'door' && l.zones.slice().sort().join() === pair.join(),
+  );
+  assert.deepEqual(
+    around.map((link) => link.closable),
+    [false],
+  );
+});
+
 test('a box stands in the spaces it covers or nearly touches', () => {
   const { zones, west, east } = sides(level());
   assert.deepEqual([...zonesUnder(zones, [1, 1], [2, 2])], [west]);

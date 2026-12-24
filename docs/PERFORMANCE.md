@@ -138,10 +138,11 @@ a single sample there. The demo hides this: it has a quarter of the draw calls.
   a tile-based GPU, short of bandwidth, is the target and is not measured.
 - Textures: 253 → 214 MiB. Roughness maps hold one channel (`createRoughnessTexture`), and a drive and a
   path share their gravel. Same image comparison, same result; no time gained on this GPU.
-- Rooms out of sight in the visit (`roomSight.ts`), 1600 × 900, five rooms, doors as the visit opens
-  them: 0.1 to 0.9 ms less per image (3.82 → 2.93, 4.19 → 4.09, 3.59 → 3.19, 2.70 → 2.23,
-  2.99 → 2.46 ms), nearly all of it on the main thread. Images with and without it, from 195 random
-  viewpoints on two levels, doors open, ajar and shut: identical to the byte.
+- Rooms out of sight in the visit (`roomSight.ts`), 1600 × 900, six rooms, doors as the visit opens
+  them: 0.2 to 0.65 ms less per image in four rooms (3.60 → 2.97, 3.83 → 3.19, 2.63 → 2.30,
+  2.74 → 2.56 ms), 0.1 ms more in the two that hide little (2.59 → 2.75, 3.97 → 4.09 ms), all of it
+  on the main thread. Images with and without it, from 160 random viewpoints on two levels, doors
+  open, ajar and shut: identical to the byte.
 
 ## Tried and rejected
 

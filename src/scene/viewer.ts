@@ -613,16 +613,16 @@ export class HouseViewer {
   }
 
   /**
-   * What hides the rooms from the visit's camera. A headset draws both eyes from one list, and
-   * a view under preparation links the shaders of the whole house.
+   * What hides the rooms from the visit's camera. A headset draws both eyes from one list.
    */
   private get sightHost(): SightHost | undefined {
-    if (this.mode !== 'walk' || this.immersive || this.transitions?.isPreparing) return undefined;
+    if (this.mode !== 'walk' || this.immersive) return undefined;
     const { level, house } = this;
     return {
       level,
       root: house.root,
       isShut: (id) => house.doors.some((door) => door.id === id && door.progress === 0),
+      preparing: Boolean(this.transitions?.isPreparing),
     };
   }
 

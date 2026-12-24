@@ -132,22 +132,27 @@ function sightLinks(wall: Wall, level: Level, zones: RoomZones): SightLink[] {
       }
       return [...found];
     };
-    const backs = side(-1);
-    return side(1).flatMap((front) =>
-      backs
-        .filter((back) => back !== front)
-        .map((back): SightLink => ({
-          id: opening.id,
-          zones: [front, back],
-          corners: [half, -half].flatMap((normal) => [
-            alongWall(wall, offset, normal),
-            alongWall(wall, offset + width, normal),
-          ]),
-          bottom: base + (opening.sill ?? 0),
-          top: base + (opening.sill ?? 0) + opening.height,
-          closable: isClosable(opening),
-        })),
+    const [fronts, backs] = [side(1), side(-1)];
+    // A partition that ends against the leaf leaves a way round it, inside the frame.
+    const around = [fronts, backs].flatMap((spaces) =>
+      spaces.slice(1).map((space) => ({ zones: [spaces[0], space], leaf: false })),
     );
+    const across = fronts.flatMap((front) =>
+      backs.map((back) => ({ zones: [front, back], leaf: isClosable(opening) })),
+    );
+    return [...around, ...across]
+      .filter(({ zones: [from, to] }) => from !== to)
+      .map(({ zones, leaf }): SightLink => ({
+        id: opening.id,
+        zones: zones as [number, number],
+        corners: [half, -half].flatMap((normal) => [
+          alongWall(wall, offset, normal),
+          alongWall(wall, offset + width, normal),
+        ]),
+        bottom: base + (opening.sill ?? 0),
+        top: base + (opening.sill ?? 0) + opening.height,
+        closable: leaf,
+      }));
   });
 }
 

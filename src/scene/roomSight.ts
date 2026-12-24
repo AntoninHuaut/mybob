@@ -15,6 +15,8 @@ type View = [left: number, bottom: number, right: number, top: number];
 const WHOLE: View = [-1, -1, 1, 1];
 /** A temporal effect shifts each image by less than a pixel. */
 const SPILL = 0.01;
+/** How far a mesh may pass the floor or the ceiling and still belong to its storey. */
+const TOUCH = 0.05;
 /** Meshes a room's walls can hide; anything else outside the built level is always drawn. */
 const ROOM_KINDS = new Set(['furniture', 'furniture-contact']);
 
@@ -108,6 +110,8 @@ export interface SightHost {
   /** Holds the walls, floors and openings of the level. */
   root: TransformNode;
   isShut(openingId: string): boolean;
+  /** A view under preparation links the shaders of the whole house. */
+  preparing: boolean;
 }
 
 /**
@@ -116,11 +120,11 @@ export interface SightHost {
  */
 export class RoomSight {
   private level?: Level;
-  private plan?: SightZones;
   private readonly plans = new WeakMap<Level, SightZones>();
   private placed = new WeakMap<AbstractMesh, Placed>();
-  /** Drawn at least once: a door that opens must not wait for the shaders behind it. */
+  /** Drawn with its shaders: a door that opens must not wait for what stands behind it. */
   private readonly linked = new WeakSet<AbstractMesh>();
+  private checked = 0;
   private readonly list: { data: AbstractMesh[]; length: number } = { data: [], length: 0 };
 
   /** `host` gives the visit's level, or nothing where the whole scene must be drawn. */
@@ -137,18 +141,18 @@ export class RoomSight {
   }
 
   private planOf(level: Level): SightZones {
-    if (level !== this.level) {
-      this.level = level;
-      this.plan = this.plans.get(level) ?? sightZones(level);
-      this.plans.set(level, this.plan);
-      this.placed = new WeakMap();
-    }
-    return this.plan!;
+    if (level !== this.level) this.placed = new WeakMap();
+    this.level = level;
+    let plan = this.plans.get(level);
+    if (!plan) this.plans.set(level, (plan = sightZones(level)));
+    return plan;
   }
 
   private cut(host: SightHost, camera: Camera, all: ReturnType<Scene['getActiveMeshCandidates']>) {
     const { level } = host;
-    const { zones, links } = this.planOf(level);
+    const plan = this.planOf(level);
+    const { zones, links } = plan;
+    if (host.preparing) return all;
     const eye = camera.globalPosition;
     const eyeZone = zoneAt(zones, [eye.x, eye.z]);
     const [floor] = storey(level);
@@ -157,54 +161,65 @@ export class RoomSight {
     if (eyeZone === WALL_ZONE || eye.y < floor || eye.y > top) return all;
     const transform = this.scene.getTransformMatrix();
     const seen = seenViews(links, eyeZone, transform, host.isShut);
+    const whole = this.scene.frustumPlanes;
     const planes = new Map<number, Plane[]>();
     for (const [zone, view] of seen)
-      planes.set(zone, view === WHOLE ? this.scene.frustumPlanes : viewPlanes(view, transform));
+      planes.set(zone, view === WHOLE ? whole : viewPlanes(view, transform));
+    const hidden: AbstractMesh[] = [];
     let length = 0;
     for (let i = 0; i < all.length; i++) {
       const mesh = all.data[i];
-      const spaces = this.spacesOf(mesh, host);
-      const hidden =
+      const spaces = this.spacesOf(mesh, host, plan);
+      const unseen =
         spaces &&
         !spaces.some((zone) => {
           const volume = planes.get(zone);
-          return volume && mesh.isInFrustum(volume);
+          // Babylon tests the whole view itself.
+          return volume && (volume === whole || mesh.isInFrustum(volume));
         });
-      if (!hidden || !this.isLinked(mesh)) this.list.data[length++] = mesh;
+      if (unseen && this.canLeaveOut(mesh)) hidden.push(mesh);
+      else this.list.data[length++] = mesh;
     }
+    // One per image: an effect that comes or goes changes the shaders of the whole house.
+    const next = hidden[this.checked++ % hidden.length];
+    if (next?.isEnabled() && !next.isReady(true)) this.linked.delete(next);
     this.list.data.length = this.list.length = length;
     return this.list;
   }
 
-  private isLinked(mesh: AbstractMesh): boolean {
+  private canLeaveOut(mesh: AbstractMesh): boolean {
     if (this.linked.has(mesh) || !mesh.isInFrustum(this.scene.frustumPlanes)) return true;
     if (mesh.isEnabled() && mesh.isReady(true)) this.linked.add(mesh);
     return false;
   }
 
-  private spacesOf(mesh: AbstractMesh, host: SightHost): number[] | undefined {
+  private spacesOf(mesh: AbstractMesh, host: SightHost, plan: SightZones): number[] | undefined {
     const version = mesh.computeWorldMatrix().updateFlag;
     const known = this.placed.get(mesh);
     if (known?.version === version) return known.zones;
-    const zones = this.read(mesh, host);
+    const zones = readSpaces(mesh, host, plan);
     this.placed.set(mesh, { version, zones });
     return zones;
   }
+}
 
-  private read(mesh: AbstractMesh, { level, root }: SightHost): number[] | undefined {
-    if (mesh.renderingGroupId || mesh.alwaysSelectAsActiveMesh) return undefined;
-    if (!ROOM_KINDS.has(mesh.metadata?.kind) && !mesh.isDescendantOf(root)) return undefined;
-    const { minimumWorld: min, maximumWorld: max } = mesh.getBoundingInfo().boundingBox;
-    const [floor, ceiling] = storey(level);
-    // Through a stairwell, the eye sees over the walls.
-    if (min.y < floor - 0.5 || max.y > ceiling + 0.05) return undefined;
-    const { zones, links } = this.plan!;
-    const found = zonesUnder(zones, [min.x, min.z], [max.x, max.z]);
-    if (mesh.metadata?.kind === 'door')
-      for (const link of links)
-        if (link.id === mesh.metadata.id) for (const zone of link.zones) found.add(zone);
-    return found.size && !found.has(OUTSIDE_ZONE) ? [...found] : undefined;
-  }
+/** The spaces a mesh is seen from; nothing when no wall can hide it. */
+function readSpaces(
+  mesh: AbstractMesh,
+  { level, root }: SightHost,
+  { zones }: SightZones,
+): number[] | undefined {
+  if (mesh.renderingGroupId || mesh.alwaysSelectAsActiveMesh) return undefined;
+  const loose = ROOM_KINDS.has(mesh.metadata?.kind);
+  if (!loose && !mesh.isDescendantOf(root)) return undefined;
+  const { minimumWorld: min, maximumWorld: max } = mesh.getBoundingInfo().boundingBox;
+  const [floor, ceiling] = storey(level);
+  // Through a stairwell, the eye sees over and under the walls.
+  if (min.y < floor - TOUCH || max.y > ceiling + TOUCH) return undefined;
+  // A frame deep inside its wall is seen from both sides of it.
+  const reach = loose ? 0 : Math.max(0, ...level.walls.map((wall) => wall.thickness));
+  const found = zonesUnder(zones, [min.x - reach, min.z - reach], [max.x + reach, max.z + reach]);
+  return found.size && !found.has(OUTSIDE_ZONE) ? [...found] : undefined;
 }
 
 const storey = ({ elevation, ceilingHeight, rooms }: Level): [number, number] => [

@@ -20,7 +20,7 @@ const walls: Wall[] = [
     id: 'partition',
     start: [3, 0.2],
     end: [3, 3.8],
-    thickness: 0.1,
+    thickness: 0.3,
     openings: [{ id: 'door', kind: 'door', offset: 1.4, width: 0.8, height: 2 }],
   },
 ];
@@ -57,7 +57,7 @@ async function visit(run: (set: Visit) => Promise<void>) {
     const root = new TransformNode('house', scene);
     const state = { shut: false, visiting: true };
     new RoomSight(scene, () =>
-      state.visiting ? { level, root, isShut: () => state.shut } : undefined,
+      state.visiting ? { level, root, isShut: () => state.shut, preparing: false } : undefined,
     );
     const piece = (name: string, x: number, z: number, y = 1.4) => {
       const mesh = CreateBox(name, { size: 0.4 }, scene);
@@ -132,6 +132,20 @@ test('a doorway and a place over the ceiling hide nothing', async () => {
       camera.setTarget(new Vector3(5, 1.4, 2));
       assert.deepEqual(await drawn(), ['beyond']);
     }
+  });
+});
+
+test('a frame deep inside a thick wall is drawn from both sides of its shut door', async () => {
+  await visit(async ({ scene, camera, state, piece, drawn }) => {
+    state.shut = true;
+    const trim = piece('trim', 3.1, 2);
+    trim.scaling.x = 0.02;
+    trim.metadata = null;
+    trim.parent = scene.getTransformNodeByName('house');
+    assert.deepEqual(await drawn(), ['trim']);
+    camera.position.x = 5;
+    camera.setTarget(new Vector3(1, 1.6, 2));
+    assert.deepEqual(await drawn(), ['trim']);
   });
 });
 
