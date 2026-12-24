@@ -232,7 +232,9 @@ dropped with a level, room or wall, and gives it back when undo or redo returns 
   smoothly, and the feet reaching the top tread (`viewer.walkedOntoStair`) takes the flight up, once the image is drawn (the rebuild never runs inside a frame);
   upstairs, `stairStep` stops the visitor at the stairwell's edge except onto a flight going
   down, walked down until half way (`stairTrigger`), where the level below takes over in place;
-  `outsideVisit` counts its treads as ground. `stairStep` also keeps a visitor raised more than
+  `outsideVisit` counts its treads as ground. On screen, `leadIntoFlight` turns a step heading
+  down beside the flight's clear lane towards it, so a wall end at the top edge never holds the
+  visitor. `stairStep` also keeps a visitor raised more than
   25 cm on a flight, or lowered more than 25 cm on one going down, inside its footprint. In a headset the body stays on the floor, so the trigger is the first tread
   stepped on, or the same strip upstairs (`ImmersiveWalk.stepOntoStair`, edge-triggered so an
   arrival never retakes the stair), both behind the loading veil; the teleport aimed at a tread
