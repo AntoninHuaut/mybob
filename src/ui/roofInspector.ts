@@ -10,7 +10,7 @@ import {
 } from '../model/roofGenerate';
 import type { RoofVent, RoofWindow } from '../model/types';
 import { setHidden } from './domWrites';
-import { centimetresValue, fold, options } from './inspectorFields';
+import { centimetresValue, fold, options, putAway } from './inspectorFields';
 
 export interface RoofInspectorHost {
   /** Builds the roof, or rebuilds it with the changed setting. */
@@ -97,10 +97,8 @@ export class RoofInspector {
   show(panel: RoofPanel | undefined) {
     this.panel = panel;
     if (!panel) {
-      setHidden(this.root, true);
-      this.key = '';
+      putAway(this.root, () => (this.key = ''));
       this.draft = undefined;
-      this.root.innerHTML = '';
       return;
     }
     setHidden(this.root, false);

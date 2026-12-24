@@ -14,7 +14,7 @@ import {
 import { pointInOrOnPolygon } from '../model/geometry';
 import type { HouseProject, Level, Point2 } from '../model/types';
 import { setHidden } from '../ui/domWrites';
-import { optionalColor, syncOptionalColor } from '../ui/inspectorFields';
+import { optionalColor, putAway, syncOptionalColor } from '../ui/inspectorFields';
 import { el } from './dom';
 import { editableProject } from './planEditBar';
 import { PointTool } from './pointTool';
@@ -59,42 +59,37 @@ export function syncFlueEditing() {
   const flue =
     project &&
     fluesThrough(project, app.viewer.level).find((item) => item.id === flueTool.selected);
-  setHidden(panel, !flue);
-  if (flue?.id !== panelId) {
-    panelId = flue?.id;
-    panel.innerHTML = flue
-      ? `<div class="plan-inspector-form"><h2>Conduit</h2><div class="plan-inspector-card"><p class="plan-inspector-value">Glissez le conduit sur le plan pour le déplacer.</p>${Object.entries(
-          FLUE_FIELDS,
-        )
-          .map(
-            ([field, { label, min, max }]) =>
-              `<label>${label}<span class="plan-inspector-unit"><input class="input" type="number" name="${field}" min="${min * 100}" max="${max * 100}" step="0.1" value="${cm(flue[field as FlueField])}"><span>cm</span></span></label>`,
-          )
-          .join('')}${optionalColor(
-          'stackColor',
-          'Souche d’une autre couleur',
-          flue.stackColor,
-          DEFAULT_STACK_COLOR,
-        )}</div><p role="alert" class="plan-inspector-error"></p><button type="button" class="btn text-button plan-inspector-danger" data-variant="destructive-ghost" data-size="sm">Supprimer le conduit (Suppr)</button></div>`
-      : '';
-    if (flue) {
-      for (const input of panel.querySelectorAll<HTMLInputElement>('input[type=number]'))
-        input.onchange = () => {
-          const field = input.name as FlueField;
-          flueTool.edit((current) =>
-            updateFlue(current, flue.id, field, input.valueAsNumber / 100),
-          );
-          const saved = flueTool.project()?.flues?.find((item) => item.id === flue.id);
-          if (saved && input.isConnected) input.value = cm(saved[field]);
-        };
-      const own = panel.querySelector<HTMLInputElement>('[name="stackColor:own"]')!;
-      const color = panel.querySelector<HTMLInputElement>('[name="stackColor"]')!;
-      own.onchange = color.onchange = () =>
-        flueTool.edit((current) =>
-          setStackColor(current, flue.id, own.checked ? color.value : undefined),
-        );
-      panel.querySelector('button')!.onclick = () => flueTool.remove(flue.id);
-    }
+  if (!flue) putAway(panel, () => (panelId = undefined));
+  else setHidden(panel, false);
+  if (flue && flue.id !== panelId) {
+    panelId = flue.id;
+    panel.innerHTML = `<div class="plan-inspector-form"><h2>Conduit</h2><div class="plan-inspector-card"><p class="plan-inspector-value">Glissez le conduit sur le plan pour le déplacer.</p>${Object.entries(
+      FLUE_FIELDS,
+    )
+      .map(
+        ([field, { label, min, max }]) =>
+          `<label>${label}<span class="plan-inspector-unit"><input class="input" type="number" name="${field}" min="${min * 100}" max="${max * 100}" step="0.1" value="${cm(flue[field as FlueField])}"><span>cm</span></span></label>`,
+      )
+      .join('')}${optionalColor(
+      'stackColor',
+      'Souche d’une autre couleur',
+      flue.stackColor,
+      DEFAULT_STACK_COLOR,
+    )}</div><p role="alert" class="plan-inspector-error"></p><button type="button" class="btn text-button plan-inspector-danger" data-variant="destructive-ghost" data-size="sm">Supprimer le conduit (Suppr)</button></div>`;
+    for (const input of panel.querySelectorAll<HTMLInputElement>('input[type=number]'))
+      input.onchange = () => {
+        const field = input.name as FlueField;
+        flueTool.edit((current) => updateFlue(current, flue.id, field, input.valueAsNumber / 100));
+        const saved = flueTool.project()?.flues?.find((item) => item.id === flue.id);
+        if (saved && input.isConnected) input.value = cm(saved[field]);
+      };
+    const own = panel.querySelector<HTMLInputElement>('[name="stackColor:own"]')!;
+    const color = panel.querySelector<HTMLInputElement>('[name="stackColor"]')!;
+    own.onchange = color.onchange = () =>
+      flueTool.edit((current) =>
+        setStackColor(current, flue.id, own.checked ? color.value : undefined),
+      );
+    panel.querySelector('button')!.onclick = () => flueTool.remove(flue.id);
   }
   if (flue) {
     for (const input of panel.querySelectorAll<HTMLInputElement>('input[type=number]'))

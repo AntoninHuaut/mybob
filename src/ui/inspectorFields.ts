@@ -20,6 +20,19 @@ export const options = (entries: [string, string][], current: string) =>
     )
     .join('');
 
+/**
+ * Hides a form, and empties it once the current change is over: an edit reloads the house, which
+ * hides the form and shows it again at once, with the control and the focus the visitor is using.
+ */
+export function putAway(root: HTMLElement, forget: () => void) {
+  setHidden(root, true);
+  queueMicrotask(() => {
+    if (!root.hidden) return;
+    root.innerHTML = '';
+    forget();
+  });
+}
+
 /** Folds left open, by title: the next element of the same type opens on them too. */
 const openFolds = new Set<string>();
 

@@ -39,6 +39,7 @@ import {
   cmField as cmFieldBase,
   fold,
   options,
+  putAway,
   pair,
   syncTileLook,
   tileLookFields,
@@ -318,9 +319,7 @@ export class PlanInspector {
     this.selection = selection;
     const target = level && selection && this.find(level, selection);
     if (!target) {
-      setHidden(this.root, true);
-      this.key = '';
-      this.root.innerHTML = '';
+      putAway(this.root, () => (this.key = ''));
       return;
     }
     setHidden(this.root, false);

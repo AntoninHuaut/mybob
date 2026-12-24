@@ -106,6 +106,7 @@ test('a selected wall borrows the left panel, which « Revenir au départ » and
   again.value = '11';
   again.dispatchEvent(new Event('change', { bubbles: true }));
   await settled();
+  assert.ok(again.isConnected, 'the form is not rebuilt');
   again.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
   await settled();
   assert.equal(now(), 0.11);

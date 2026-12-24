@@ -28,7 +28,7 @@ export interface SiteInspectorHost {
   onDelete(): void;
 }
 
-import { centimetresValue, cmField, fold, options, pair } from './inspectorFields';
+import { centimetresValue, cmField, fold, options, putAway, pair } from './inspectorFields';
 const SURFACE_OPTIONS = Object.entries(SURFACE_KINDS);
 const TERRACE_FINISHES: [string, string][] = [
   ['slabs', 'Dalles'],
@@ -71,9 +71,7 @@ export class SiteInspector {
     const target = site && selection && find(site, selection);
     this.target = target;
     if (!target) {
-      setHidden(this.root, true);
-      this.key = '';
-      this.root.innerHTML = '';
+      putAway(this.root, () => (this.key = ''));
       return;
     }
     setHidden(this.root, false);
