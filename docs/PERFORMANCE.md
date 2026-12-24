@@ -143,9 +143,10 @@ a single sample there. The demo hides this: it has a quarter of the draw calls.
   2.74 → 2.56 ms), 0.1 ms more in the two that hide little (2.59 → 2.75, 3.97 → 4.09 ms), all of it
   on the main thread. Images with and without it, from 160 random viewpoints on two levels, doors
   open, ajar and shut: identical to the byte.
-- Coming back to a furnished level (stair or level menu): the longest image went from 290–340 ms to
-  97–129 ms. 200 ms of it built the furniture again, which now stays built (`FurnitureLayer.rest`).
-  The first arrival on a level still builds its furniture once.
+- Coming back to a furnished level, longest image: 300–348 → 122–140 ms down a staircase, 132–141 →
+  97–110 ms up it, 288–340 → 97–129 ms by the level menu. Most of it built the furniture again, which
+  now stays built (`FurnitureLayer.rest`). The first arrival on a level still builds its furniture
+  once, and the walls of both levels are still rebuilt each time (about 60 ms).
 
 ## Tried and rejected
 
