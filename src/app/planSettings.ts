@@ -131,7 +131,8 @@ export function wirePlanSettings() {
     setTimeout(() => (answering = false));
     const by = event.type === 'change' ? target.closest('label') : target.closest('[data-action]');
     const alert = target.closest('.plan-inspector')?.querySelector('[role=alert]');
-    if (by && alert) (by.closest('.plan-inspector-actions') ?? by).after(alert);
+    if (by && alert)
+      (by.closest('.plan-inspector-actions, .plan-inspector-pair') ?? by).after(alert);
   };
   panel.addEventListener('change', putAlertBy, true);
   panel.addEventListener('click', putAlertBy, true);
