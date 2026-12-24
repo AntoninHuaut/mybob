@@ -75,7 +75,9 @@ requests reduced motion.
 - **Sofa**: a corner or chaise sofa can carry detailed cushions, headrests and padded arms on a plinth ([Types and configurations](FURNITURE.md#types-and-configurations)); the values travel in exports and share links.
 - **À sauvegarder** lists projects whose furniture changes could not be written locally. Select **Exporter** beside a name to download its current in-memory arrangements without changing projects. Exporting leaves the warning in place until the project saves successfully.
 - **Repeating furniture**: Ctrl C then Ctrl V copies the selected piece; each copy is independent and undoable. On a table, **Chaises** distributes the requested number around the top, with adjustable dimensions and optional linking.
-- **Precise placement**: select several pieces to align them or distribute their spacing; separately enable snapping to an adjustable grid or to walls while dragging.
+- **Furniture list**: pieces are listed by room. Alike pieces share one row (« Chaise ×4 ») that opens on each of them. When the level has sections, **Pièces** / **Sections** switches between the two orders.
+- **Several pieces**: Shift+click, in the list or in the house, or **Choisir plusieurs** on a touch screen. From two pieces on, a panel under the list aligns them, spaces them evenly or moves them to a section; Escape lets them go.
+- **Marks and grid**: **Affichage et réglages** holds the distances, clearances and openings shown around the selected piece, and an optional grid for dragging. Walls and neighbours always attract a dragged piece; Alt suspends that.
 
 ## Sun and images
 

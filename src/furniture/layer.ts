@@ -134,7 +134,8 @@ const LAMP_GLOW = Color3.FromHexString('#f4dec0').toLinearSpace(true);
 
 /** Metres throughout. Furniture front is local +Z; yaw follows Babylon rotation.y. */
 export class FurnitureLayer {
-  onSelect?: (id: string | undefined) => void;
+  /** `more`: Maj was held, the piece joins those already chosen. */
+  onSelect?: (id: string | undefined, more?: boolean) => void;
   onEdit?: (id: string) => void;
   onChange?: (items: FurnitureItem[], final: boolean) => void;
   onDragState?: (dragging: boolean) => void;
@@ -149,6 +150,9 @@ export class FurnitureLayer {
   /** The wall lights now standing, each time a piece changes or moves. */
   onLamps?: (lamps: readonly RoomLight[]) => void;
   private items: FurnitureItem[] = [];
+  private chosen: readonly string[] = [];
+  /** Each press adds a piece to those chosen together, as with Maj. */
+  choosing = false;
   private visuals = new Map<string, Visual>();
   private planMaterials = new Map<PBRMaterial, StandardMaterial>();
   private contactMaterial?: StandardMaterial;
@@ -267,6 +271,12 @@ export class FurnitureLayer {
 
   select(id: string | undefined): void {
     this.selected = this.items.some((item) => item.id === id) ? id : undefined;
+    this.drawOverlays();
+  }
+
+  /** Outlines the pieces chosen together. */
+  choose(ids: readonly string[]): void {
+    this.chosen = ids;
     this.drawOverlays();
   }
 
@@ -654,7 +664,7 @@ export class FurnitureLayer {
       return;
     if (event.type === PointerEventTypes.POINTERDOUBLETAP) {
       const mesh = event.pickInfo?.pickedMesh;
-      if (mesh?.metadata?.kind === 'furniture') this.onEdit?.(mesh.metadata.id);
+      if (mesh?.metadata?.kind === 'furniture' && !this.choosing) this.onEdit?.(mesh.metadata.id);
       return;
     }
     if (event.type === PointerEventTypes.POINTERUP) {
@@ -668,9 +678,14 @@ export class FurnitureLayer {
       const id =
         picked?.metadata?.kind === 'furniture' ? (picked.metadata.id as string) : undefined;
       const item = this.items.find((candidate) => candidate.id === id);
+      if (this.choosing && !item) return;
       if (!item) {
         this.select(undefined);
         this.onSelect?.(undefined);
+        return;
+      }
+      if (event.event.shiftKey || this.choosing) {
+        this.onSelect?.(item.id, true);
         return;
       }
       this.select(item.id);
@@ -894,12 +909,14 @@ export class FurnitureLayer {
   }
 
   private drawOverlays(): void {
-    const item = this.items.find((candidate) => candidate.id === this.selected);
+    const chosen = this.items.filter(({ id }) => this.chosen.includes(id));
+    const item = this.items.find((candidate) => candidate.id === this.selected) ?? chosen[0];
     if (!item || !this.interactive) {
       if (this.overlayRoot) overlaysChanged(this.scene);
       this.clearOverlays();
       return;
     }
+    const marks: Partial<FurnitureOverlays> = chosen.length ? {} : this.overlays;
     const lines: OverlayLine[] = [];
     const y = floorElevationAt(this.level, item.position) + 0.035;
     const c = Math.cos(item.rotation),
@@ -941,7 +958,8 @@ export class FurnitureLayer {
     const hw = item.width / 2,
       hd = item.depth / 2;
     rectangle('furniture:selection', -hw, hw, -hd, hd);
-    for (const member of groupMembers(this.items, item.id)) {
+    const members = chosen.length ? chosen : groupMembers(this.items, item.id);
+    for (const member of members) {
       if (member.id === item.id) continue;
       const memberY = floorElevationAt(this.level, member.position) + 0.04;
       for (const footprint of footprintParts(member)) {
@@ -952,7 +970,7 @@ export class FurnitureLayer {
         );
       }
     }
-    if (this.overlays.clearances && item.clearances) {
+    if (marks.clearances && item.clearances) {
       const gap = item.clearances;
       rectangle(
         'furniture:clearance',
@@ -963,13 +981,13 @@ export class FurnitureLayer {
         new Color3(0.2, 0.6, 0.82),
       );
     }
-    if (this.overlays.openings && item.opening) {
+    if (marks.openings && item.opening) {
       const reach = item.opening.reach;
       const color = new Color3(0.91, 0.56, 0.15);
       // A conservative envelope covers the whole frontage, matching placement warnings.
       rectangle('furniture:opening', -hw, hw, hd, hd + reach, color);
     }
-    if (this.overlays.distances)
+    if (marks.distances)
       for (const distance of furnitureDistances(item, this.level, this.items)) {
         if (distance.distance <= 0.02) continue;
         line(

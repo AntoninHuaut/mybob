@@ -58,14 +58,14 @@ function setup(items: FurnitureItem[], selectedId: string, withWall = false, wit
   const states: boolean[] = [];
   layer.onChange = (items, final) => changes.push({ items, final });
   layer.onDragState = (state) => states.push(state);
-  const emit = (type: number) => {
+  const emit = (type: number, shiftKey = false) => {
     const picked = new PickingInfo();
     picked.hit = true;
     picked.pickedMesh = scene.meshes.find(
       (mesh) => mesh.metadata?.id === selectedId && mesh.metadata.kind === 'furniture',
     )!;
     scene.onPointerObservable.notifyObservers(
-      new PointerInfo(type, { button: 0 } as PointerEvent, picked),
+      new PointerInfo(type, { button: 0, shiftKey } as PointerEvent, picked),
     );
   };
   return {
@@ -73,7 +73,7 @@ function setup(items: FurnitureItem[], selectedId: string, withWall = false, wit
     layer,
     changes,
     states,
-    down: () => emit(PointerEventTypes.POINTERDOWN),
+    down: (shiftKey?: boolean) => emit(PointerEventTypes.POINTERDOWN, shiftKey),
     move: (x: number, z: number) => {
       pointer = [x, z];
       emit(PointerEventTypes.POINTERMOVE);
@@ -330,5 +330,22 @@ test('a pointer back in the reachable room drops the ghost, and an interrupted d
   layer.setView({ mode: 'overview', interactive: true }); // an interruption, like a blur or a cancelled pointer
   assert.equal(scene.getTransformNodeByName('furniture-ghost:sofa'), null);
   assert.ok(changes.at(-1)!.items[0].position[0] < 6);
+  cleanup();
+});
+
+test('Maj + click chooses a piece without dragging it, and chosen pieces are outlined', () => {
+  const { scene, layer, changes, down, move, up, cleanup } = setup(assembly(), 'other');
+  const asked: unknown[] = [];
+  layer.onSelect = (id, more) => asked.push([id, more]);
+  down(true);
+  move(4, 7);
+  up();
+  assert.deepEqual(asked, [['other', true]]);
+  assert.equal(changes.length, 0);
+  layer.choose(['stand', 'other']);
+  assert.ok(scene.getMeshByName('furniture:selection'));
+  assert.ok(scene.getMeshByName('furniture:group-selection:other'));
+  layer.choose([]);
+  assert.equal(scene.getMeshByName('furniture:selection'), null);
   cleanup();
 });

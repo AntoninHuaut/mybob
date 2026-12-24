@@ -35,8 +35,8 @@ import {
   moveFurnitureToRoom,
   partitionBehind,
 } from '../furniture/roomMove';
-import { constrainGroupDrag } from '../furniture/groups';
-import { closeDialog, el, holdWalk, openDialog, toast } from './dom';
+import { constrainGroupDrag, groupMembers } from '../furniture/groups';
+import { activeButton, closeDialog, el, holdWalk, openDialog, toast } from './dom';
 import {
   placingEntry,
   placingFurniture,
@@ -174,16 +174,18 @@ function syncFurniture() {
   previewFurniture = undefined;
   if (!session.items.some((item) => item.id === selectedFurnitureId))
     selectedFurnitureId = undefined;
+  const left = arrangedIds.filter((id) => session.items.some((item) => item.id === id));
+  if (left.length === 1) selectedFurnitureId = left[0];
+  if (session.items.length < 2) setChoosing(false);
   furnitureLayer?.setItems(session.items);
   furnitureLayer?.select(selectedFurnitureId);
   furnitureContextItem = session.items.find((item) => item.id === selectedFurnitureId);
   furnitureContextMembers = furnitureContextItem?.groupId
     ? session.items.filter((item) => item.groupId === furnitureContextItem!.groupId)
     : [];
+  showChosen(left);
   furniturePanel?.render();
   syncFurnitureTabCount(session.items.length);
-  arrangedIds = arrangedIds.filter((id) => session.items.some((item) => item.id === id));
-  arrangementPanel?.render();
   refreshLayoutStatus();
   scheduleLinkHashUpdate();
   if (linkingPlate()) syncDisplayControls();
@@ -475,13 +477,58 @@ export function updateFurnitureContext() {
 
 /** Clears the current furniture selection; returns true if a piece was selected. */
 export function clearSelectedFurniture(): boolean {
-  if (!selectedFurnitureId) return false;
+  if (!selectedFurnitureId && !arrangedIds.length && !choosing) return false;
+  setChoosing(false);
   selectFurniture(undefined);
   return true;
 }
 
-export function selectFurniture(id: string | undefined) {
+/** Two pieces or more chosen together; one is a plain selection. */
+function showChosen(ids: string[]) {
+  arrangedIds = ids.length > 1 ? ids : [];
+  furnitureLayer?.choose(arrangedIds);
+  const pane = document.querySelector('#arrangement-panel');
+  const focused = pane?.contains(document.activeElement);
+  arrangementPanel?.render();
+  if (focused && !arrangedIds.length)
+    document.querySelector<HTMLElement>('[data-furniture-action=choose]')?.focus();
+}
+
+/** On a touch screen, each press adds a piece as Maj + clic would. */
+let choosing = false;
+function setChoosing(on: boolean) {
+  choosing = on;
+  if (furnitureLayer) furnitureLayer.choosing = on;
+}
+
+/** Adds pieces, with their linked sets, to those chosen together; takes them out if all are in. */
+function chooseMore(ids: string[]) {
+  const items = currentFurniture();
+  const sets = (of: string[]) =>
+    new Set(of.flatMap((id) => groupMembers(items, id).map((member) => member.id)));
+  const before = arrangedIds.length
+    ? new Set(arrangedIds)
+    : sets(selectedFurnitureId ? [selectedFurnitureId] : []);
+  const pressed = sets(ids);
+  const next = ids.every((id) => before.has(id))
+    ? [...before].filter((id) => !pressed.has(id))
+    : [...new Set([...before, ...pressed])];
+  if (next.length > 1) {
+    clearPlanSelection();
+    clearSiteSelection();
+  }
+  selectFurniture(next.length === 1 ? next[0] : undefined);
+  showChosen(next);
+  furniturePanel?.render();
+}
+
+export function selectFurniture(id: string | undefined, more = false) {
+  if (id && more) {
+    chooseMore([id]);
+    return;
+  }
   if (id && app.viewer.exteriorView) setMode('overview');
+  showChosen([]);
   selectedFurnitureId = id;
   if (id) {
     clearPlanSelection();
@@ -564,7 +611,6 @@ export function mountFurniture() {
     furnitureLevel,
   );
   session.onChange(syncFurniture);
-  arrangedIds = [];
   selectedFurnitureId = undefined;
   previewFurniture = undefined;
   const buildStarted = performance.now();
@@ -575,6 +621,8 @@ export function mountFurniture() {
   furnitureLayer.setItems(items);
   furnitureBuildMs = performance.now() - buildStarted;
   furnitureLayer.setOverlays(overlays);
+  showChosen([]);
+  setChoosing(false);
   furnitureLayer.setCirculation(app.display.circulation);
   furnitureLayer.onSelect = selectFurniture;
   furnitureLayer.onEdit = openFurnitureEditor;
@@ -604,10 +652,9 @@ export function mountFurniture() {
     getLevel: furnitureLevel,
     onApply: commitFurniture,
     onSelection: (ids) => {
-      arrangedIds = ids;
-    },
-    onSnapSettings: (settings) => {
-      snapSettings = settings;
+      setChoosing(false);
+      showChosen(ids);
+      furniturePanel?.render();
     },
   });
   arrangementPanel.render();
@@ -662,14 +709,17 @@ function createFurniturePanel() {
     onDelete: (id) => report(session.remove(id)),
     onDuplicate: duplicateFurniture,
     onSelect: selectFurniture,
+    getChosenIds: () => arrangedIds,
+    onChoose: chooseMore,
+    isChoosing: () => choosing,
+    onChoosing: (on) => {
+      if (on) setChoosing(true);
+      else clearSelectedFurniture();
+      furniturePanel?.render();
+    },
     onEdit: openFurnitureEditor,
     onUndo: undoFurniture,
     onRedo: redoFurniture,
-    onOverlays: (options) => {
-      overlays = options;
-      furnitureLayer?.setOverlays(options);
-      furniturePanel?.render();
-    },
     getChecks: () =>
       checkFurniture(currentFurniture(), furnitureLevel()).filter(
         (issue) =>
@@ -689,6 +739,28 @@ export function clearProjectHistories(projectId: string) {
   sessions.forgetProject(projectId);
   forgetPlanHistory(projectId);
   forgetEditOrder(projectId);
+}
+
+/** « Affichage et réglages »: the marks around the selected piece, and the grid it is dragged on. */
+function wireFurnitureAids() {
+  for (const chip of document.querySelectorAll<HTMLElement>('[data-furniture-overlay]'))
+    chip.addEventListener('click', () => {
+      const name = chip.dataset.furnitureOverlay as keyof FurnitureOverlays;
+      overlays = { ...overlays, [name]: !overlays[name] };
+      activeButton(`[data-furniture-overlay=${name}]`, overlays[name]);
+      furnitureLayer?.setOverlays(overlays);
+      furniturePanel?.render();
+    });
+  const [grid, size] = [
+    el<HTMLInputElement>('#snap-grid'),
+    el<HTMLInputElement>('#snap-grid-size'),
+  ];
+  const apply = () => {
+    if (!size.reportValidity()) return;
+    snapSettings = { grid: grid.checked, gridSize: size.valueAsNumber / 100 };
+  };
+  grid.addEventListener('change', apply);
+  size.addEventListener('change', apply);
 }
 
 /** The floating bar over the selected piece, and the guard against closing with unsaved work. */
@@ -720,6 +792,7 @@ export function wireFurnitureToolbar() {
     update: updateFurniture,
     onChange: () => furniturePanel?.syncLinking(),
   });
+  wireFurnitureAids();
   const groupCount = document.createElement('span');
   groupCount.id = 'furniture-group-count';
   groupCount.className =
