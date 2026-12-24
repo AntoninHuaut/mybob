@@ -134,6 +134,7 @@ The 3D finishes use PBR: finish roughness 0.6, fabric 0.95 with a shared 512² p
 counterpart with the previous diffuse/specular palette, alpha and face-culling policy. Counterparts are released on return
 to 3D. Box parts have a 4 mm chamfer, reduced to one fifth of the thinnest dimension for
 small parts; curved parts come from `categories/shapes.ts`; L-shaped upholstery keeps its closed continuous polygonal solids.
+The straight sofa's cushions are cloth simulated in Blender (`categories/sofa/cushionMeshes.ts`, 460 and 420 triangles): `cushionData` fits them to the exact box, keeping the seams' width and stretching only the middle. `node scripts/blender/build-cushions.mjs` rebuilds them; it needs Baku's `ba` command (headless Blender), which neither the build nor CI uses.
 Details a few millimetres wide on a flat front (the outdoor unit's guard and fins, the electrical panel's breakers)
 are drawn with `c.drawing` rather than modelled: seen from the garden they are thinner than a pixel, and
 geometry that thin shimmers when the view turns while a mipmapped texture averages out.
