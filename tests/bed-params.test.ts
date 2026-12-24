@@ -224,3 +224,9 @@ test('a made bed stays inside its box at every size, its duvet hanging to the bo
   layer.dispose();
   scene.dispose();
 });
+test('catalogue bed controls show the bedding rendered in the main colour', () => {
+  const bed = createFurniture({ kind: 'bed', color: '#123456' });
+  const html = bedForm.fields!(bed, { targets: [] });
+  assert.match(html, /name="bedHasBedding" checked/);
+  assert.match(html, /name="bedBeddingColor"[^>]+value="#123456"/);
+});
