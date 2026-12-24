@@ -97,8 +97,10 @@ export class RoofInspector {
   show(panel: RoofPanel | undefined) {
     this.panel = panel;
     if (!panel) {
-      putAway(this.root, () => (this.key = ''));
-      this.draft = undefined;
+      putAway(this.root, () => {
+        this.key = '';
+        this.draft = undefined;
+      });
       return;
     }
     setHidden(this.root, false);
