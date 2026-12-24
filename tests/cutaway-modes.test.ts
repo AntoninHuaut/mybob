@@ -19,7 +19,7 @@ import { createMaterials, type Materials } from '../src/scene/materials';
 import { buildPlanOpenings } from '../src/scene/planOpenings';
 import { buildWallCutaway } from '../src/scene/wallCutaway';
 import { HouseViewer } from '../src/scene/viewer';
-import { HeldKeys, WalkAim } from '../src/scene/frameMotion';
+import { HeldKeys, WalkAim, WalkRest } from '../src/scene/frameMotion';
 import { SceneLighting } from '../src/scene/sceneLighting';
 
 const level: Level = {
@@ -327,6 +327,7 @@ test('settle frames skip cutaway application and movement applies it on that fra
     bendAt: () => 0,
     furnitureRevision: 0,
     aim: new WalkAim(),
+    walkRest: new WalkRest(),
   });
   const apply = t.mock.method(cutaway, 'apply');
   const hold = t.mock.method(cutaway, 'holdForSection');
@@ -437,6 +438,7 @@ test('walk aim reuses still hits and furniture changes refresh aim and shadow ca
     canvas: {},
     keys: new HeldKeys(),
     aim: new WalkAim(),
+    walkRest: new WalkRest(),
     planUpDegrees: () => 0,
     walk: new UniversalCamera('walk', new Vector3(1, 4.45, 1), scene),
     bendAt: () => 0,
@@ -502,6 +504,7 @@ test('the plan orientation is measured only when the camera moved, and the heads
     currentMode: 'plan',
     keys: new HeldKeys(),
     aim: new WalkAim(),
+    walkRest: new WalkRest(),
     walk: new UniversalCamera('walk', new Vector3(1, 1.65, 1), scene),
   });
   t.mock.method(engine, 'getDeltaTime', () => 16);

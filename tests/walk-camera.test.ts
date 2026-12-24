@@ -14,6 +14,7 @@ import { validateProject } from '../src/model/validate';
 import { addWallChain, emptyHouse } from '../src/model/wallDraft';
 import type { HouseProject, Point2 } from '../src/model/types';
 import type { HouseScene } from '../src/scene/buildHouse';
+import { FurnitureLayer } from '../src/furniture/layer';
 import type { HouseViewer } from '../src/scene/viewer';
 import { bendWalk, createWalkCamera, EYE_HEIGHT } from '../src/scene/walkCamera';
 
@@ -286,6 +287,30 @@ for (const [level, name] of [
     // Never below the ground floor: nothing is there to land on.
     assert.ok(Math.min(...lowest) > 1.5, `eyes went down to ${Math.min(...lowest)} m`);
   });
+
+test('a visitor standing still costs no collision until something moves', async (t) => {
+  const { viewer, stand, where } = await visit(t, 0);
+  stand([6, 1]);
+  const collide = t.mock.method(
+    viewer.walk as unknown as { _collideWithWorld(step: Vector3): void },
+    '_collideWithWorld',
+  );
+  const images = (count: number) => {
+    for (let image = 0; image < count; image++) viewer.scene.render();
+    const calls = collide.mock.callCount();
+    collide.mock.resetCalls();
+    return calls;
+  };
+  images(5);
+  const eyes = where()[1];
+  assert.equal(images(20), 0, 'at rest, nothing is tested');
+  viewer.walk.position.y += 0.5;
+  images(60);
+  assert.ok(Math.abs(where()[1] - eyes) < 0.01, 'moved by something else, gravity acts again');
+  assert.equal(images(20), 0);
+  new FurnitureLayer(viewer.scene, viewer.level).setItems([]);
+  assert.ok(images(5) > 0, 'furniture changed: what holds the visitor is tested again');
+});
 
 test('walking up to the top of the flight changes floor with no key and no reset', async (t) => {
   const { viewer, resets, stand, walkTo, where, settle } = await visit(t, 0);
