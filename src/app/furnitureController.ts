@@ -47,7 +47,7 @@ import {
 } from './furniturePlacing';
 import { setDisabled, setHidden, setText, setTitle } from '../ui/domWrites';
 import { app, READ_ONLY_TOAST } from './state';
-import { setMode, setSidebar, setSidebarTab, syncDisplayControls } from './viewChrome';
+import { setMode, setSidebarTab, syncDisplayControls } from './viewChrome';
 import { loadLevel } from './projectView';
 import { scheduleLinkHashUpdate } from './shareLinkSync';
 import { forgetPlanHistory } from './planHistory';
@@ -62,7 +62,9 @@ import {
 } from './plateLinking';
 import { promptDuplicateDemo } from './projectLibrary';
 import { clearPlanSelection, planSelectionKey } from './planSelection';
+import { closePlanSettings } from './planSettings';
 import { clearSiteSelection } from './siteEditing';
+import { borrowSidebar, returnSidebar } from './sidebarLoan';
 import { forgetEditOrder, furnitureStepsFirst, recordEdit, recordStep } from './editOrder';
 
 /*
@@ -542,31 +544,19 @@ export function selectFurniture(id: string | undefined, more = false) {
   furniturePanel?.render();
 }
 
-/** The sidebar as it was before the settings of a piece borrowed it. */
-let borrowed: { open: boolean; tab: 'house' | 'furniture' } | undefined;
 let openedInWalk = false;
 
 function showInspector(open: boolean) {
-  el('.workspace').classList.toggle('inspecting', open);
   if (open) {
-    borrowed ??= {
-      open: el('#toggle-sidebar').getAttribute('aria-expanded') === 'true',
-      tab: el('#house-panel').hidden ? 'furniture' : 'house',
-    };
     openedInWalk = app.viewer.mode === 'walk';
     if (openedInWalk) holdWalk(true);
-    setSidebar(true, false);
+    borrowSidebar('furniture');
     setSidebarTab('furniture');
     return;
   }
-  const before = borrowed;
-  borrowed = undefined;
   if (openedInWalk) holdWalk(false);
   openedInWalk = false;
-  if (before?.tab === 'house') setSidebarTab('house');
-  if (before?.open) return;
-  setSidebar(false, false);
-  if (document.activeElement === document.body) app.viewer.canvas.focus({ preventScroll: true });
+  returnSidebar('furniture');
 }
 
 export function closeFurnitureEditor() {
@@ -669,6 +659,7 @@ const plateTargetsHere = () =>
 
 /** « Plafonnier », ready to hang, from the plan bar or its key. */
 export function addCeilingLight() {
+  closePlanSettings();
   furniturePanel?.openAdd(undefined, CEILING_LIGHT);
 }
 

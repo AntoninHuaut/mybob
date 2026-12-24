@@ -44,6 +44,7 @@ import {
   syncPlanEditBar,
 } from './planEditBar';
 import { applyPlanEdit } from './planHistory';
+import { addPlanSettings } from './planSettings';
 import { app } from './state';
 import { wallGridOn } from './wallDrawing';
 
@@ -118,6 +119,17 @@ function rebuild(settings: RoofSettings) {
 }
 
 export function wireRoofEditing() {
+  addPlanSettings({
+    panel: '#roof-inspector',
+    key: () => selected,
+    close: () => setPlanTool('select'),
+    // From a roof window or a dormer, back to the roof.
+    back: () => {
+      if (!selected) setPlanTool('select');
+      selected = undefined;
+      syncPlanEditBar();
+    },
+  });
   inspector = new RoofInspector(el('#roof-inspector'), {
     onSettings: rebuild,
     onDeleteRoof: () => {

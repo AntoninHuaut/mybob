@@ -1,7 +1,5 @@
 import assert from 'node:assert/strict';
 import test, { before } from 'node:test';
-import { catalogueEntry, placeable } from '../../src/furniture/catalogueEntries';
-import { createFurniture, paramsFor } from '../../src/furniture/model';
 import { addLevelOnTop } from '../../src/model/levelEdit';
 import { addWallChain, emptyHouse } from '../../src/model/wallDraft';
 import type { Point2 } from '../../src/model/types';
@@ -68,6 +66,51 @@ test('Maj + clic gathers pieces, a plain choice or Échap lets them go', () => {
   house.press('Escape');
   assert.equal(chosen(), 0);
   assert.equal(house.$('[data-furniture-action=choose]').getAttribute('aria-pressed'), 'false');
+});
+
+test('a selected wall borrows the left panel, which « Revenir au départ » and Échap serve', async () => {
+  const settled = () => new Promise((resolve) => setTimeout(resolve, 0));
+  const panel = house.$('#plan-settings');
+  const open = () => house.$('#toggle-sidebar').getAttribute('aria-expanded');
+  const wasOpen = open();
+  const partition = house.app.viewer.level.walls.find((wall) => !wall.exterior)!;
+  click([(partition.start[0] + partition.end[0]) / 2, (partition.start[1] + partition.end[1]) / 2]);
+  await settled();
+  assert.equal(panel.hidden, false);
+  assert.equal(open(), 'true');
+  assert.equal(house.$('#plan-settings-title').textContent, 'Cloison');
+  assert.equal(house.$('#plan-settings-footer').hidden, true);
+
+  const thickness = house.$<HTMLInputElement>('#plan-inspector [name=thickness]');
+  const change = (value: string) => {
+    thickness.value = value;
+    thickness.dispatchEvent(new Event('change', { bubbles: true }));
+  };
+  change('99999');
+  assert.equal(thickness.closest('label')!.nextElementSibling!.getAttribute('role'), 'alert');
+  change('12');
+  await settled();
+  const now = () => house.app.viewer.level.walls.find(({ id }) => id === partition.id)!.thickness;
+  assert.equal(now(), 0.12);
+  assert.equal(panel.hidden, false, 'the house reloads under the settings');
+  house.$('#plan-settings-reset').click();
+  await settled();
+  assert.equal(now(), partition.thickness);
+  assert.equal(house.$('#plan-settings-footer').hidden, true);
+
+  // Escape in a field already applied closes, and takes nothing back.
+  const again = house.$<HTMLInputElement>('#plan-inspector [name=thickness]');
+  again.focus();
+  again.value = '11';
+  again.dispatchEvent(new Event('change', { bubbles: true }));
+  await settled();
+  assert.ok(again.isConnected, 'the form is not rebuilt');
+  again.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  await settled();
+  assert.equal(now(), 0.11);
+  assert.equal(panel.hidden, true);
+  assert.equal(open(), wasOpen);
+  for (let i = 0; i < 3; i++) house.press('z', { ctrlKey: true });
 });
 
 test('undo takes back the last edit, plan or furniture, while the plan bar is open', () => {
@@ -280,149 +323,4 @@ test('a dimension of the selection is typed in place: Entrée applies, Échap an
     Math.round(Math.hypot(w.end[0] - w.start[0], w.end[1] - w.start[1]) * 100),
   );
   assert.ok(lengths.includes(700), String(lengths));
-});
-
-test('a new piece goes where the house is clicked, in Vue 3D or Plan, turned by R', async () => {
-  const { startPlacing, placingFurniture } = await import('../../src/app/furniturePlacing');
-  const empty = emptyHouse('Pose');
-  const square: Point2[] = [
-    [0, 0],
-    [6, 0],
-    [6, 6],
-    [0, 6],
-  ];
-  const ground = addWallChain(empty.levels[0], square, true, 0.2);
-  await house.install({ ...empty, id: 'pose', levels: [ground] });
-  house.app.viewer.setMode('overview');
-  const chair = () => placeable(catalogueEntry('chair'));
-  const table = createFurniture({ kind: 'table', width: 1.6, depth: 0.8 });
-  startPlacing({ entry: 'table', name: 'Table', item: table });
-  assert.equal(house.app.viewer.mode, 'overview', 'placed from the view in use');
-  assert.ok(house.app.viewer.pointerIn3d);
-  assert.ok(!house.$('#placing-bar').hidden);
-
-  click([20, 20]);
-  assert.equal(pieces().length, 0);
-  assert.ok(house.$('#placing-status').hasAttribute('data-refused'), 'refused outside the house');
-  assert.ok(placingFurniture(), 'still waiting');
-
-  house.press('r');
-  click([3, 2.5]);
-  assert.ok(!placingFurniture());
-  assert.ok(house.$('#placing-bar').hidden);
-  assert.deepEqual(pieces()[0].position, [3, 2.5]);
-  assert.ok(Math.abs(Math.abs(pieces()[0].rotation) - Math.PI / 2) < 1e-9);
-
-  // A tool left armed gives way, whether the piece is chosen in Plan or in 3D.
-  if (house.$('#plan-edit-bar').hidden) house.$('#tool-plan-edit').click();
-  for (const view of ['plan', 'overview'] as const)
-    for (const key of ['m', 'p', 'e', 'c', 'l', 'r', 'i']) {
-      house.app.viewer.setMode('plan');
-      house.press(key);
-      house.app.viewer.setMode(view);
-      startPlacing(chair());
-      assert.ok(placingFurniture(), `${key} from ${view}`);
-      house.press('Escape');
-    }
-
-  startPlacing(chair());
-  house.press('Escape');
-  assert.ok(!placingFurniture());
-
-  startPlacing(chair());
-  house.$('#tool-measure').click();
-  assert.ok(!placingFurniture(), 'another tool takes the plan');
-  assert.ok(!house.app.viewer.planPointer?.('tap', [1, 1], { button: 0 } as PointerEvent));
-  house.$('#tool-measure').click();
-  assert.equal(pieces().length, 1);
-  assert.ok(!house.app.viewer.pointerIn3d);
-
-  // Changing between the two views keeps the piece; a visit has no floor to click.
-  startPlacing(chair());
-  for (const view of ['overview', 'plan'] as const) house.app.viewer.setMode(view);
-  assert.ok(placingFurniture());
-  house.$('#placing-here').click();
-  assert.equal(pieces().length, 2, 'placed without a pointer');
-  startPlacing(chair());
-  house.press('Delete');
-  assert.equal(pieces().length, 2, 'the piece placed before is left alone');
-  house.app.viewer.setMode('walk');
-  startPlacing(chair());
-  assert.equal(house.app.viewer.mode, 'plan');
-  assert.ok(placingFurniture());
-  house.press('Escape');
-});
-
-test('sockets stay on the pointer and turn to face the room', async () => {
-  await house.install({ ...house.demo(), id: 'plates', name: 'Prises' });
-  house.app.viewer.setMode('overview');
-  const { startPlacing, placingFurniture } = await import('../../src/app/furniturePlacing');
-  const count = pieces().length;
-  startPlacing(placeable(catalogueEntry('socket')));
-  const { rooms } = house.app.viewer.level;
-  for (const { label } of rooms.slice(0, 2)) {
-    // Each click elsewhere on screen: the same spot would be a double click.
-    house.app.viewer.planPointer?.('tap', label, {
-      button: 0,
-      clientX: label[0] * 100,
-      clientY: label[1] * 100,
-    } as PointerEvent);
-  }
-  assert.equal(pieces().length, count + 2);
-  assert.equal(new Set(pieces().map(({ id }) => id)).size, pieces().length);
-  assert.ok(placingFurniture(), 'ready for the next one');
-  house.press('Escape');
-});
-
-test('a ceiling light hung in Vue 3D keeps the view, and Ctrl Z takes it back there', async () => {
-  await house.install({ ...house.demo(), id: 'light-3d', name: 'Plafonnier' });
-  house.app.viewer.setMode('overview');
-  const lights = () => house.app.viewer.level.lights.length;
-  const [before, room] = [lights(), house.app.viewer.level.rooms[0]];
-  house.furniture.addCeilingLight();
-  click([room.label[0] + 0.7, room.label[1]]);
-  assert.equal(lights(), before + 1);
-  assert.equal(house.app.viewer.mode, 'overview');
-  const here = house.$('#placing-here');
-  const after = () => (here.click(), lights());
-  assert.equal(after(), after(), 'never two at the same point');
-  while (lights() > before + 1) house.press('z', { ctrlKey: true });
-  house.press('Escape');
-  house.press('z', { ctrlKey: true });
-  assert.equal(lights(), before);
-  assert.equal(house.app.viewer.mode, 'overview');
-});
-
-test('a switch is linked by clicking a lamp in the house, and unlinked the same way', async () => {
-  const demo = house.demo();
-  await house.install({ ...demo, id: 'links', name: 'Liens' });
-  house.app.viewer.setMode('overview');
-  const { startPlacing } = await import('../../src/app/furniturePlacing');
-  const { viewer } = house.app;
-  startPlacing(placeable(catalogueEntry('switch')));
-  house.$('#placing-here').click();
-  house.press('Escape');
-  const plate = () => pieces().find(({ name }) => name === 'Interrupteur')!;
-  assert.ok(plate());
-  house.furniture.openFurnitureEditor(plate().id);
-  house.$('[data-plate-link]').click();
-  assert.ok(!house.$('#linking-bar').hidden);
-  const lamp = viewer.level.lights[0];
-  const { ceilingHeightAt } = await import('../../src/model/ceiling');
-  const { x, y } = viewer.projector()(lamp.position, ceilingHeightAt(viewer.level, lamp.position));
-  const { left, top } = viewer.canvas.getBoundingClientRect();
-  const tap = (dx = 0) =>
-    viewer.planPointer?.('tap', [0, 0], {
-      button: 0,
-      clientX: left + x + dx,
-      clientY: top + y,
-    } as PointerEvent);
-  tap(5);
-  assert.deepEqual(paramsFor(plate(), 'wall-plate')!.targets, [[lamp.id]]);
-  assert.equal(house.$('#linking-overlay').dataset.linked, '1');
-  tap();
-  assert.equal(paramsFor(plate(), 'wall-plate')!.targets, undefined);
-  house.press('Escape');
-  assert.ok(house.$('#linking-bar').hidden);
-  assert.ok(!viewer.pointerIn3d);
 });

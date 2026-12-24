@@ -15,7 +15,7 @@ export function frameInsets(width: number, height: number) {
 
 /**
  * Canvas pixels an open interface covers on each side. Plan editing reserves the toolbar and
- * hint band at the top and the side panel column on the right.
+ * hint band at the top and the left panel's column.
  */
 export interface PlanReserve {
   top?: number;

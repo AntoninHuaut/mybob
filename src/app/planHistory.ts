@@ -67,6 +67,23 @@ export function applyPlanEdit(current: HouseProject, edited: HouseProject, level
   changed();
 }
 
+/** One undoable edit back to `start`, with what the steps since then dropped. */
+export function returnToPlan(current: HouseProject, start: HouseProject) {
+  const { undo } = planHistory(current);
+  const since = undo.includes(start) ? undo.slice(undo.indexOf(start)) : [];
+  const lost = since.flatMap((step) => kept.get(step) ?? []).reverse();
+  for (const { paint } of lost) restorePaintForProject(current, paint);
+  const { name, subproject } = current;
+  const { subproject: _, ...plan } = start;
+  applyPlanEdit(current, { ...plan, name, ...(subproject ? { subproject } : {}) });
+  try {
+    for (const { layouts } of lost)
+      if (layouts) app.layoutSession.restoreLevels(current.id, layouts);
+  } catch (error) {
+    toast(userMessage(error, 'Aménagement non sauvegardé.'));
+  }
+}
+
 export function restorePlanEdit(current: HouseProject, direction: keyof PlanHistory) {
   const step = stepPlanHistory(planHistory(current), direction, current);
   if (!step) return;

@@ -45,8 +45,6 @@ export function fitEditBar(bar: HTMLElement) {
   if (bar.scrollWidth > bar.clientWidth) setEditBarCompact(bar, true);
 }
 
-/** Width of a side panel, `.plan-inspector` in `scene.css`: the column the plan keeps clear. */
-const PANEL_WIDTH = 260;
 /** Room for a two-line hint, measured at opening while the hint may still be one line. */
 const HINT_BAND = 60;
 export const EDIT_CLEARANCE = 12;
@@ -58,27 +56,31 @@ const OPTIONS_ROW_MIN = 52;
 /**
  * Edges of the canvas the plan keeps clear while editing. The tallest options row is reserved
  * whatever the tool, so that switching tools or bars never reframes the plan. A phone cannot
- * spare every band: panels open over the plan and, on a short screen, so do the options.
+ * spare every band: settings open over the plan and, on a short screen, so do the options.
  */
 export function editReserve(layout: {
   barBottom: number;
   /** Distance from the right edge of the canvas to the edit stack. */
   stackRight: number;
-  stackWidth: number;
   optionsHeight: number;
   hintHeight: number;
   left: number;
   narrow: boolean;
   short: boolean;
+  /** Height taken at the bottom by the settings on a phone, which hide the hint. */
+  covered?: number;
 }) {
-  const { barBottom, stackRight, stackWidth, hintHeight, left, narrow, short } = layout;
+  const { barBottom, stackRight, hintHeight, left, narrow, short, covered } = layout;
   const options = STACK_GAP + Math.max(layout.optionsHeight, OPTIONS_ROW_MIN);
   const hint = STACK_GAP + Math.max(hintHeight, HINT_BAND);
-  const panel = stackRight + Math.min(PANEL_WIDTH, stackWidth);
   return {
-    top: Math.round(barBottom + (short ? 0 : options + hint) + EDIT_CLEARANCE),
-    right: Math.round((narrow || short ? 0 : panel) + EDIT_CLEARANCE),
-    ...(short ? { bottom: Math.round(hintHeight + 2 * EDIT_CLEARANCE) } : {}),
+    top: Math.round(barBottom + (short || covered ? 0 : options + hint) + EDIT_CLEARANCE),
+    right: Math.round((narrow || short ? 0 : stackRight) + EDIT_CLEARANCE),
+    ...(covered
+      ? { bottom: covered + EDIT_CLEARANCE }
+      : short
+        ? { bottom: Math.round(hintHeight + 2 * EDIT_CLEARANCE) }
+        : {}),
     ...(left > 0 ? { left } : {}),
   };
 }

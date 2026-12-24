@@ -1,4 +1,5 @@
 import { refitEditBars, syncPlanEditBar } from './planEditBar';
+import { closePlanSettings } from './planSettings';
 import { placingFurniture } from './furniturePlacing';
 import { linkingPlate } from './plateLinking';
 import { passageToolActive, syncPassageTool } from './passageTool';
@@ -79,7 +80,10 @@ export function setSidebarCollapsedStyle(
 }
 
 export function setSidebar(open: boolean, persist = true) {
-  if (!open) closeFurnitureEditor();
+  if (!open) {
+    closeFurnitureEditor();
+    closePlanSettings();
+  }
   const desktop = matchMedia('(min-width: 761px)').matches;
   const label = open ? 'Masquer le panneau du projet' : 'Afficher le panneau du projet';
   el('.workspace').classList.toggle('sidebar-open', !desktop && open);

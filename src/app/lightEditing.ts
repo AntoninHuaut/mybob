@@ -34,7 +34,7 @@ export function syncLightEditing() {
   setHidden(panel, !light);
   if (light && !panel.innerHTML) {
     panel.innerHTML =
-      '<div class="plan-inspector-form"><h2>Plafonnier</h2><p class="plan-inspector-value">Glissez-le sur le plan pour le déplacer.</p><p role="alert" class="plan-inspector-error"></p><button type="button" class="btn text-button plan-inspector-danger" data-variant="destructive-ghost" data-size="sm">Supprimer le plafonnier (Suppr)</button></div>';
+      '<div class="plan-inspector-form"><h2>Plafonnier</h2><div class="plan-inspector-card"><p class="plan-inspector-value">Glissez-le sur le plan pour le déplacer.</p></div><p role="alert" class="plan-inspector-error"></p><button type="button" class="btn text-button plan-inspector-danger" data-variant="destructive-ghost" data-size="sm">Supprimer le plafonnier (Suppr)</button></div>';
     panel.querySelector('button')!.onclick = () => lightTool.remove(lightTool.selected!);
   }
   renderLightEditing();

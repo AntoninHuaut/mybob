@@ -12,4 +12,4 @@ Settings of a selected object now open in the left panel and apply as soon as a 
 - « Revenir au départ » replaces Annuler: it restores the layout found when the settings of the piece opened, itself undoable.
 - Switching an option off (an island, wall units, upholstery) drops its details at once; Ctrl Z brings them back.
 - The form follows the saved piece after each change, so what was not touched keeps its exact metres and undo shows in the open panel.
-- The plan and exterior panels still sit on the right until they move into the same panel.
+- The plan and exterior settings share that panel, with the same « Revenir au départ ».
