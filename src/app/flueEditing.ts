@@ -63,7 +63,7 @@ export function syncFlueEditing() {
   if (flue?.id !== panelId) {
     panelId = flue?.id;
     panel.innerHTML = flue
-      ? `<div class="plan-inspector-form"><h2>Conduit</h2><p class="plan-inspector-value">Glissez le conduit sur le plan pour le déplacer.</p>${Object.entries(
+      ? `<div class="plan-inspector-form"><h2>Conduit</h2><div class="plan-inspector-card"><p class="plan-inspector-value">Glissez le conduit sur le plan pour le déplacer.</p>${Object.entries(
           FLUE_FIELDS,
         )
           .map(
@@ -75,7 +75,7 @@ export function syncFlueEditing() {
           'Souche d’une autre couleur',
           flue.stackColor,
           DEFAULT_STACK_COLOR,
-        )}<p role="alert" class="plan-inspector-error"></p><button type="button" class="btn text-button plan-inspector-danger" data-variant="destructive-ghost" data-size="sm">Supprimer le conduit (Suppr)</button></div>`
+        )}</div><p role="alert" class="plan-inspector-error"></p><button type="button" class="btn text-button plan-inspector-danger" data-variant="destructive-ghost" data-size="sm">Supprimer le conduit (Suppr)</button></div>`
       : '';
     if (flue) {
       for (const input of panel.querySelectorAll<HTMLInputElement>('input[type=number]'))

@@ -95,19 +95,23 @@ test('the bar turns compact only when its labels overflow the room it has', () =
   assert.equal(bar.classList.contains('compact'), false, 'labels come back once they fit');
 });
 
-test('a phone keeps the plan readable: no panel column, no options band when short', () => {
+test('a phone keeps the plan readable: no tool column, no options band when short', () => {
   const layout = {
     barBottom: 200,
     stackRight: 64,
-    stackWidth: 310,
     optionsHeight: 40,
     hintHeight: 36,
     left: 0,
     narrow: false,
     short: false,
   };
-  assert.deepEqual(editReserve(layout), { top: 336, right: 336 });
+  assert.deepEqual(editReserve(layout), { top: 336, right: 76 });
   assert.deepEqual(editReserve({ ...layout, narrow: true }), { top: 336, right: 12 });
+  assert.deepEqual(editReserve({ ...layout, narrow: true, covered: 400 }), {
+    top: 212,
+    right: 12,
+    bottom: 412,
+  });
   assert.deepEqual(editReserve({ ...layout, left: 74, short: true }), {
     top: 212,
     right: 12,

@@ -12,6 +12,7 @@ import {
   setPlanTool,
 } from './planEditBar';
 import { applyPlanEdit } from './planHistory';
+import { addPlanSettings } from './planSettings';
 import { planTools } from './planTools';
 import { app } from './state';
 import { wallGridOn } from './wallDrawing';
@@ -43,7 +44,13 @@ export class PointTool {
   private pressed: { x: number; y: number; draggingId?: string } | undefined;
   private dragPos: Point2 | undefined;
 
-  constructor(private spec: PointToolSpec) {}
+  constructor(private spec: PointToolSpec) {
+    addPlanSettings({
+      panel: spec.panel,
+      key: () => this.selected,
+      close: () => setPlanTool('select'),
+    });
+  }
 
   setActive(enabled: boolean) {
     this.active = enabled;

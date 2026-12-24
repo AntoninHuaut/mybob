@@ -25,6 +25,7 @@ import {
   togglePlanEditBar,
 } from './planEditBar';
 import { watchPlanHistory } from './planHistory';
+import { wirePlanSettings } from './planSettings';
 import { setStairShape, showLevelPanel, wirePlanSelection } from './planSelection';
 import { wireTracing } from './planTracing';
 import { registerPlanTools } from './planToolSet';
@@ -352,6 +353,7 @@ export function wireProjectControls() {
   watchPlanHistory(syncPlanEditBar);
   el('#tool-plan-edit').addEventListener('click', togglePlanEditBar);
   wireSiteEditing();
+  wirePlanSettings();
   el('#tool-site-edit').addEventListener('click', toggleSiteEdit);
   for (const tool of ['select', 'plot', 'surface', 'boundary'] as const)
     el(`#site-${tool}`).addEventListener('click', () => setSiteTool(tool));

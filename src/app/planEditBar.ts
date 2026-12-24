@@ -26,6 +26,7 @@ import { roofHintState, hasRoof, roofPlace, roofToolActive, setRoofTool } from '
 import { closeSiteEdit, siteEditOpen, siteHintState, siteTool } from './siteEditing';
 import { dropAbandonedPiece, placingEntry, placingFurniture } from './furniturePlacing';
 import { dropAbandonedLinking, linkingPlate } from './plateLinking';
+import { syncPlanSettings } from './planSettings';
 import { planTools } from './planTools';
 import { setTracingTool, tracingStep, tracingToolActive } from './planTracing';
 import { app } from './state';
@@ -222,12 +223,11 @@ function fitEditBars() {
     barWidthWatch.observe(viewport);
   }
   const width = viewport.clientWidth;
-  const collapsed = el('.workspace').classList.contains('sidebar-collapsed') ? 1 : 0;
   for (const bar of [el('#plan-edit-bar'), el('#site-edit-bar')]) {
     const shown = [...bar.querySelectorAll<HTMLElement>('button, .plan-edit-options')]
       .map((item) => (item.hidden ? 0 : 1))
       .join('');
-    const key = `${width}|${collapsed}|${bar.hidden}|${shown}`;
+    const key = `${width}|${bar.hidden}|${shown}`;
     if (fittedBars.get(bar) === key) continue;
     fittedBars.set(bar, key);
     fitEditBar(bar);
@@ -248,17 +248,21 @@ let planReserveKey = 'off';
 
 /**
  * The plan is framed clear of the edit stack and floating left panel/pill when an edit bar
- * opens, closes, or the sidebar toggles: never when a panel opens or a tool changes, so the
- * camera does not jump on every selection.
+ * opens or closes. The left panel's column is kept whether it is open or not: settings open there
+ * on every selection, and the camera must not jump.
  */
 function syncPlanReserve(editing: boolean) {
   const desktop = matchMedia('(min-width: 761px)').matches;
   // Same limit as the short edit stack in `feedback.css`, which moves the hint to the bottom.
   const short = matchMedia('(max-height: 500px)').matches;
-  const collapsed = el('.workspace').classList.contains('sidebar-collapsed');
   const sceneRect = el('#scene').getBoundingClientRect();
+  // On a phone, settings take the bottom of the screen: the plan goes above them.
+  const covered =
+    !desktop && el('.workspace').classList.contains('inspecting')
+      ? el('#project-sidebar').offsetHeight
+      : 0;
   const nextKey = editing
-    ? `${short}|${desktop ? (collapsed ? 'pill' : 'open') : 'mobile'}|${Math.round(sceneRect.width)}x${Math.round(sceneRect.height)}`
+    ? `${short}|${desktop ? 'wide' : `mobile ${covered}`}|${Math.round(sceneRect.width)}x${Math.round(sceneRect.height)}`
     : 'off';
   if (nextKey === planReserveKey) return;
   planReserveKey = nextKey;
@@ -271,26 +275,17 @@ function syncPlanReserve(editing: boolean) {
   const bar = el(siteEditOpen() ? '#site-edit-bar' : '#plan-edit-bar').getBoundingClientRect();
   const hint = el('#plan-hint');
   const hintHeight = hint.hidden ? 0 : hint.getBoundingClientRect().height;
-  const sidebar = el('#project-sidebar');
-  const left = desktop
-    ? collapsed
-      ? 74
-      : Math.max(
-          74,
-          14 + sidebar.offsetWidth + EDIT_CLEARANCE,
-          Math.round(sidebar.getBoundingClientRect().right - canvas.left + EDIT_CLEARANCE),
-        )
-    : 0;
+  const left = desktop ? 14 + el('#project-sidebar').offsetWidth + EDIT_CLEARANCE : 0;
   app.viewer.setPlanReserve(
     editReserve({
       barBottom: bar.bottom - canvas.top,
       stackRight: canvas.right - stack.right,
-      stackWidth: stack.width,
       optionsHeight: tallestToolOptions(document),
       hintHeight,
       left,
       narrow: !desktop,
       short,
+      covered,
     }),
   );
 }
@@ -331,6 +326,7 @@ export function syncPlanEditBar() {
   app.viewer.pointerIn3d = inHouse;
   if (!inHouse && (!project || (!open && !siteEditOpen()))) setPlanCursor('');
   planTools.sync();
+  syncPlanSettings();
   fitEditBars();
   renderPlanHint();
   syncPlanReserve(!!project && (open || siteEditOpen()));

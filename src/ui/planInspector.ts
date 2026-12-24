@@ -37,7 +37,9 @@ import { area, centimetresLabel, escapeHtml } from './format';
 import {
   centimetresValue,
   cmField as cmFieldBase,
+  fold,
   options,
+  pair,
   syncTileLook,
   tileLookFields,
   withTileLook,
@@ -175,7 +177,7 @@ function faceOptions(faces: WallFace[]): [string, string][] {
   });
 }
 
-/** « Avancé » of a wall: its tiled zones, folded until it has one. */
+/** « Faïence » of a wall: its tiled zones, folded until it has one. */
 function wallTilesHtml(level: Level, wall: Wall): string {
   const faces = faceOptions(wallFacesOf(level, wall.id));
   const placed = tilesOnWall(level, wall.id);
@@ -199,7 +201,7 @@ function wallTilesHtml(level: Level, wall: Wall): string {
     );
   });
   return (
-    `<details data-advanced${placed.length ? ' open' : ''}><summary>Avancé</summary>${zones.join('')}` +
+    `<details data-advanced${placed.length ? ' open' : ''}><summary>Faïence</summary>${zones.join('')}` +
     (placed.length
       ? '<p class="plan-inspector-value">Début et fin se mesurent depuis le début du mur, bas et haut depuis le sol de la pièce.</p>'
       : '') +
@@ -213,7 +215,7 @@ function wallTilesHtml(level: Level, wall: Wall): string {
 /** The one-button side changes an opening offers: where it swings, hangs or slides from. */
 function sideButtons(opening: Opening) {
   const button = (action: string, label: string) =>
-    `<button type="button" class="btn text-button" data-variant="ghost" data-size="sm" data-action="${action}">${label}</button>`;
+    `<button type="button" class="btn" data-variant="outline" data-size="sm" data-action="${action}">${label}</button>`;
   const buttons =
     opening.kind === 'door'
       ? button('swing', 'Ouvrir de l’autre côté du mur') +
@@ -282,13 +284,16 @@ export class PlanInspector {
     const key = `level:${level.id}`;
     if (key !== this.key) {
       this.key = key;
-      this.root.innerHTML = `<form class="plan-inspector-form"><h2>Niveau</h2><label>Nom<input name="levelName" class="input" type="text" maxlength="80" value="${escapeHtml(level.name)}"></label>${cmField('ceilingHeight', 'Hauteur sous plafond', level.ceilingHeight)}${cmField('elevation', 'Hauteur du sol', level.elevation, -1000)}<button type="button" class="btn plan-inspector-action" data-variant="outline" data-size="sm" data-action="add-level">Ajouter un étage au-dessus de la maison</button>${this.host.onAddBasement ? '<button type="button" class="btn plan-inspector-action" data-variant="outline" data-size="sm" data-action="add-basement">Ajouter un sous-sol</button>' : ''}<p role="alert" class="plan-inspector-error"></p><button type="button" class="btn text-button plan-inspector-danger" data-variant="destructive-ghost" data-size="sm" data-action="delete-level">Supprimer ce niveau</button><h3>Finitions de toute la maison</h3>${colorField('wallColor', 'Murs intérieurs', finishes.wallColor ?? DEFAULT_PLASTER_COLOR)}${colorField('floorTint', 'Teinte du parquet', finishes.floorTint ?? '#ffffff')}<label>Parquet<select name="floorFinish" class="select" data-size="sm">${options(
-        [
-          ['', 'Chêne naturel'],
-          ['blond-parquet', 'Parquet blond'],
-        ],
-        finishes.floorFinish ?? '',
-      )}</select></label>${colorField('joineryColor', 'Menuiseries', finishes.joineryColor ?? '#f3f2ec')}${colorField('garageColor', 'Sol du garage', finishes.garageColor ?? '#bcbdb6')}</form>`;
+      this.root.innerHTML = `<form class="plan-inspector-form"><h2>Niveau</h2><div class="plan-inspector-card"><label>Nom<input name="levelName" class="input" type="text" maxlength="80" value="${escapeHtml(level.name)}"></label>${pair(cmField('ceilingHeight', 'Hauteur sous plafond', level.ceilingHeight), cmField('elevation', 'Hauteur du sol', level.elevation, -1000))}</div><button type="button" class="btn plan-inspector-action" data-variant="outline" data-size="sm" data-action="add-level">Ajouter un étage au-dessus de la maison</button>${this.host.onAddBasement ? '<button type="button" class="btn plan-inspector-action" data-variant="outline" data-size="sm" data-action="add-basement">Ajouter un sous-sol</button>' : ''}${fold(
+        'Finitions de toute la maison',
+        `${colorField('wallColor', 'Murs intérieurs', finishes.wallColor ?? DEFAULT_PLASTER_COLOR)}${colorField('floorTint', 'Teinte du parquet', finishes.floorTint ?? '#ffffff')}<label>Parquet<select name="floorFinish" class="select" data-size="sm">${options(
+          [
+            ['', 'Chêne naturel'],
+            ['blond-parquet', 'Parquet blond'],
+          ],
+          finishes.floorFinish ?? '',
+        )}</select></label>${colorField('joineryColor', 'Menuiseries', finishes.joineryColor ?? '#f3f2ec')}${colorField('garageColor', 'Sol du garage', finishes.garageColor ?? '#bcbdb6')}`,
+      )}<p role="alert" class="plan-inspector-error"></p><button type="button" class="btn text-button plan-inspector-danger" data-variant="destructive-ghost" data-size="sm" data-action="delete-level">Supprimer ce niveau</button></form>`;
     }
     const set = (name: string, value: string) => {
       const field = this.root.querySelector<HTMLInputElement | HTMLSelectElement>(
@@ -384,14 +389,19 @@ export class PlanInspector {
       const neighbor = this.level ? joinableNeighbor(this.level, target.wall) : undefined;
       title = target.wall.exterior ? 'Mur extérieur' : 'Cloison';
       body =
+        '<div class="plan-inspector-card">' +
         `<label class="plan-inspector-check"><input name="exterior" class="input" type="checkbox"${target.wall.exterior ? ' checked' : ''}> Mur extérieur (façade)</label>` +
-        cmField('length', 'Longueur', wallLength(target.wall)) +
-        cmField('thickness', 'Épaisseur', target.wall.thickness) +
+        pair(
+          cmField('length', 'Longueur', wallLength(target.wall)),
+          cmField('thickness', 'Épaisseur', target.wall.thickness),
+        ) +
         `<label>Hauteur<span class="plan-inspector-unit"><input name="wallHeight" class="input" type="number" min="50" max="${centimetresValue(this.level?.ceilingHeight ?? 2.5)}" step="1" placeholder="${centimetresValue(this.level?.ceilingHeight ?? 2.5)}" value="${target.wall.height === undefined ? '' : centimetresValue(target.wall.height)}"><span>cm</span></span></label>` +
-        `<button type="button" class="btn text-button" data-variant="ghost" data-size="sm" data-action="split" title="Coupe le mur en deux au trait marqué sur le plan, pour en déplacer une partie.">Couper le mur au trait marqué</button>` +
+        '</div>' +
+        `<div class="plan-inspector-actions"><button type="button" class="btn" data-variant="outline" data-size="sm" data-action="split" title="Coupe le mur en deux au trait marqué sur le plan, pour en déplacer une partie.">Couper le mur au trait marqué</button>` +
         (neighbor && this.host.onJoin
-          ? `<button type="button" class="btn text-button" data-variant="ghost" data-size="sm" data-action="join" data-neighbor="${escapeHtml(neighbor.id)}" title="Réunit ce mur avec son prolongement aligné.">Réunir avec le mur voisin</button>`
+          ? `<button type="button" class="btn" data-variant="outline" data-size="sm" data-action="join" data-neighbor="${escapeHtml(neighbor.id)}" title="Réunit ce mur avec son prolongement aligné.">Réunir avec le mur voisin</button>`
           : '') +
+        '</div>' +
         wallTilesHtml(this.level!, target.wall);
       remove = 'Supprimer le mur (Suppr)';
     } else if (target.kind === 'hatch') {
@@ -416,12 +426,17 @@ export class PlanInspector {
       const turn = stair.quarterTurn;
       title = 'Escalier';
       body =
+        '<div class="plan-inspector-card">' +
         `<label>Forme<select name="stairShape" class="select" data-size="sm">${options(STAIR_SHAPES, turn?.kind ?? '')}</select></label>` +
         (turn
           ? `<label>Sens<select name="stairSide" class="select" data-size="sm">${options(STAIR_SIDES, turn.side)}</select></label>` +
             `<label>Tournant<select name="stairTurnAt" class="select" data-size="sm">${options(STAIR_TURN_AT, turn.at)}</select></label>`
           : '') +
         cmField('stairWidth', 'Largeur', stair.width) +
+        '</div>' +
+        '<p class="plan-inspector-value" data-stair-status hidden>Arrive sous le plancher : agrandissez la trémie ou déplacez l’escalier.</p>' +
+        `<div class="plan-inspector-actions"><button type="button" class="btn" data-variant="outline" data-size="sm" data-action="quarter">Tourner d’un quart de tour</button><button type="button" class="btn" data-variant="outline" data-size="sm" data-action="reverse">Monter dans l’autre sens</button></div>` +
+        '<div class="plan-inspector-card"><h3>Montée</h3>' +
         `<label class="plan-inspector-check"><input name="open" class="input" type="checkbox"${stair.open ? ' checked' : ''}> Ouvert, en bois</label>` +
         `<label>Marches<input name="steps" class="input" type="number" min="2" max="40" step="1" value="${stair.steps}"></label>` +
         `<p class="plan-inspector-value">Hauteur de marche <strong data-value="riser"></strong></p>` +
@@ -429,15 +444,21 @@ export class PlanInspector {
         (turn
           ? `<p class="plan-inspector-value">Longueur <strong data-value="run"></strong></p>`
           : cmField('stairLength', 'Longueur', stairWalkLength(stair))) +
-        '<p class="plan-inspector-value" data-stair-status hidden>Arrive sous le plancher : agrandissez la trémie ou déplacez l’escalier.</p>' +
-        `<div class="plan-inspector-actions"><button type="button" class="btn text-button" data-variant="ghost" data-size="sm" data-action="quarter">Tourner d’un quart de tour</button><button type="button" class="btn text-button" data-variant="ghost" data-size="sm" data-action="reverse">Monter dans l’autre sens</button></div>`;
+        '</div>';
       remove = 'Supprimer l’escalier (Suppr)';
     } else if (target.kind === 'room') {
       const { room } = target;
       title = 'Pièce';
       body =
+        '<div class="plan-inspector-card">' +
         `<label>Nom<input name="name" class="input" type="text" maxlength="80" value="${escapeHtml(room.name)}"></label>` +
+        // `refresh` fills the areas: the lines change with the room's type and its ceiling.
         `<label>Type<select name="kind" class="select" data-size="sm">${options(Object.entries(ROOM_KINDS), room.kind)}</select></label>` +
+        '<div class="plan-inspector-areas" data-areas></div>' +
+        (room.planArea !== undefined
+          ? `<p class="plan-inspector-value">Surface au sol sur le plan <strong data-value="plan-area"></strong></p>`
+          : '') +
+        '</div><div class="plan-inspector-card"><h3>Sol</h3>' +
         `<label>Niveau du sol<span class="plan-inspector-unit"><input name="floorOffset" class="input" type="number" min="-100" max="0" step="1" value="${centimetresValue(room.floorOffset ?? 0)}"><span>cm</span></span></label>` +
         `<label>Revêtement de sol<select name="floorPattern" class="select" data-size="sm">${options(FLOOR_PATTERN_OPTIONS, room.floorFinish?.pattern ?? '')}</select></label>` +
         (room.floorFinish
@@ -458,16 +479,13 @@ export class PlanInspector {
               ? tileLookFields(FLOOR_LOOK, room.floorFinish)
               : '')
           : '') +
-        // Filled by `refresh`: the lines change with the room's type and its ceiling.
-        '<div class="plan-inspector-areas" data-areas></div>' +
-        (room.planArea !== undefined
-          ? `<p class="plan-inspector-value">Surface au sol sur le plan <strong data-value="plan-area"></strong></p>`
-          : '');
+        '</div>';
     } else {
       const { opening } = target;
       const type = openingType(opening);
       title = OPENING_CATALOGUE[type].label;
       body =
+        '<div class="plan-inspector-card">' +
         `<label>Type<select name="type" class="select" data-size="sm">${options(TYPE_OPTIONS, type)}</select></label>` +
         (type === 'french-window'
           ? `<label>Vantaux<select name="leaves" class="select" data-size="sm">${options(
@@ -478,20 +496,12 @@ export class PlanInspector {
               String(opening.leaves ?? 1),
             )}</select></label>`
           : '') +
-        cmField('width', 'Largeur', opening.width) +
-        cmField('height', 'Hauteur', opening.height) +
+        pair(
+          cmField('width', 'Largeur', opening.width),
+          cmField('height', 'Hauteur', opening.height),
+        ) +
         (opening.kind === 'window' || opening.kind === 'sliding'
           ? cmField('sill', 'Hauteur d’allège', opening.sill ?? 0)
-          : '') +
-        colorField('openingColor', 'Couleur', opening.color ?? HOUSE_JOINERY_COLOR) +
-        (opening.color
-          ? `<button type="button" class="btn text-button" data-variant="ghost" data-size="sm" data-action="opening-color-reset">Couleur de la maison</button>`
-          : '') +
-        (opening.kind === 'door' && !opening.glazed
-          ? `<label>Modèle<select name="leafDesign" class="select" data-size="sm">${options(LEAF_DESIGN_OPTIONS, opening.leafDesign ?? '')}</select></label>`
-          : '') +
-        (hasGlass(opening)
-          ? `<label class="plan-inspector-check"><input name="frosted" class="input" type="checkbox"${opening.frosted ? ' checked' : ''}> Vitrage dépoli</label>`
           : '') +
         (target.wall.exterior && isWindowOrBay(opening)
           ? `<label class="plan-inspector-check"><input name="noShutter" class="input" type="checkbox"${opening.noShutter ? ' checked' : ''}> Sans volet roulant</label>`
@@ -499,15 +509,32 @@ export class PlanInspector {
         (target.wall.exterior && isFrenchWindow(opening)
           ? `<label class="plan-inspector-check"><input name="shutter" class="input" type="checkbox"${opening.shutter ? ' checked' : ''}> Volet roulant</label>`
           : '') +
+        '</div>' +
         sideButtons(opening) +
-        `<label>Mesurer depuis<select name="reference" class="select" data-size="sm">${options(
-          [
-            ['start', 'Le début du mur'],
-            ['end', 'La fin du mur'],
-          ],
-          'start',
-        )}</select></label>` +
-        cmField('distance', 'Distance au jambage', this.distance(target.wall, opening));
+        fold(
+          'Apparence',
+          (opening.kind === 'door' && !opening.glazed
+            ? `<label>Modèle<select name="leafDesign" class="select" data-size="sm">${options(LEAF_DESIGN_OPTIONS, opening.leafDesign ?? '')}</select></label>`
+            : '') +
+            (hasGlass(opening)
+              ? `<label class="plan-inspector-check"><input name="frosted" class="input" type="checkbox"${opening.frosted ? ' checked' : ''}> Vitrage dépoli</label>`
+              : '') +
+            colorField('openingColor', 'Couleur', opening.color ?? HOUSE_JOINERY_COLOR) +
+            (opening.color
+              ? `<button type="button" class="btn text-button" data-variant="ghost" data-size="sm" data-action="opening-color-reset">Couleur de la maison</button>`
+              : ''),
+        ) +
+        fold(
+          'Placement',
+          `<label>Mesurer depuis<select name="reference" class="select" data-size="sm">${options(
+            [
+              ['start', 'Le début du mur'],
+              ['end', 'La fin du mur'],
+            ],
+            'start',
+          )}</select></label>` +
+            cmField('distance', 'Distance au jambage', this.distance(target.wall, opening)),
+        );
       remove = 'Supprimer l’ouverture (Suppr)';
     }
     return `<form class="plan-inspector-form"><h2>${escapeHtml(title)}</h2>${body}<p role="alert" class="plan-inspector-error"></p>${

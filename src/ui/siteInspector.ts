@@ -28,7 +28,7 @@ export interface SiteInspectorHost {
   onDelete(): void;
 }
 
-import { centimetresValue, cmField, options } from './inspectorFields';
+import { centimetresValue, cmField, fold, options, pair } from './inspectorFields';
 const SURFACE_OPTIONS = Object.entries(SURFACE_KINDS);
 const TERRACE_FINISHES: [string, string][] = [
   ['slabs', 'Dalles'],
@@ -202,39 +202,46 @@ function html(target: Target) {
   let title: string;
   let body: string;
   let remove = '';
-  const size =
-    cmField('width', 'Largeur', undefined, ' min="10"') +
-    cmField('depth', 'Profondeur', undefined, ' min="10"');
+  const size = pair(
+    cmField('width', 'Largeur', undefined, ' min="10"'),
+    cmField('depth', 'Profondeur', undefined, ' min="10"'),
+  );
   if (target.kind === 'plot') {
     title = 'Terrain';
     body =
+      '<div class="plan-inspector-card">' +
       size +
       `<p class="plan-inspector-value">Surface <strong data-value="area"></strong></p>` +
       `<label>Surface déclarée<span class="plan-inspector-unit"><input name="declaredArea" class="input" type="number" min="0.01" step="0.01" placeholder="Non renseignée"><span>m²</span></span></label>` +
       cmField('elevation', 'Hauteur du terrain', undefined, ' min="-1000" max="500"') +
-      `<h3>Couleurs de la maison</h3>` +
-      `<label>Façade<input name="facadeColor" type="color" value="${DEFAULT_FACADE_COLOR}"></label>` +
-      `<label>Toit<input name="roofColor" type="color" value="${DEFAULT_ROOF_COLOR}"></label>` +
-      `<label>Gouttières<input name="gutterColor" type="color" value="${DEFAULT_GUTTER_COLOR}"></label>` +
-      OPTIONAL_COLORS.map(
-        ([name, label, initial]) =>
-          `<label class="plan-inspector-check"><input class="input" type="checkbox" data-optional="${name}"> ${label}</label>` +
-          `<label data-color="${name}" hidden>Couleur<input name="${name}" type="color" value="${initial}" aria-label="${label} : couleur"></label>`,
-      ).join('');
+      '</div>' +
+      fold(
+        'Couleurs de la maison',
+        `<label>Façade<input name="facadeColor" type="color" value="${DEFAULT_FACADE_COLOR}"></label>` +
+          `<label>Toit<input name="roofColor" type="color" value="${DEFAULT_ROOF_COLOR}"></label>` +
+          `<label>Gouttières<input name="gutterColor" type="color" value="${DEFAULT_GUTTER_COLOR}"></label>` +
+          OPTIONAL_COLORS.map(
+            ([name, label, initial]) =>
+              `<label class="plan-inspector-check"><input class="input" type="checkbox" data-optional="${name}"> ${label}</label>` +
+              `<label data-color="${name}" hidden>Couleur<input name="${name}" type="color" value="${initial}" aria-label="${label} : couleur"></label>`,
+          ).join(''),
+      );
   } else if (target.kind === 'surface') {
     title = SURFACE_KINDS[target.surface.kind];
     body =
+      '<div class="plan-inspector-card">' +
       `<label>Type<select name="kind" class="select" data-size="sm">${options(SURFACE_OPTIONS, target.surface.kind)}</select></label>` +
       (target.surface.kind === 'terrace'
         ? `<label>Revêtement<select name="finish" class="select" data-size="sm">${options(TERRACE_FINISHES, target.surface.finish ?? 'slabs')}</select></label>` +
           cmField('surfaceHeight', 'Hauteur', undefined, ' min="0" max="150"')
         : '') +
       size +
-      `<p class="plan-inspector-value">Surface <strong data-value="area"></strong></p>`;
+      `<p class="plan-inspector-value">Surface <strong data-value="area"></strong></p></div>`;
     remove = 'Supprimer la surface (Suppr)';
   } else {
     title = BOUNDARY_TYPES[boundaryType(target.line)].label;
     body =
+      '<div class="plan-inspector-card">' +
       `<label>Type<select name="type" class="select" data-size="sm">${options(BOUNDARY_OPTIONS, boundaryType(target.line))}</select></label>` +
       cmField('height', 'Hauteur', undefined, ' min="10" max="400"') +
       `<label>Épaisseur<span class="plan-inspector-unit"><input name="thickness" class="input" type="number" min="2" max="200" step="1" placeholder="${centimetresValue(boundaryThickness({ ...target.line, thickness: undefined }))}"><span>cm</span></span></label>` +
@@ -242,7 +249,7 @@ function html(target: Target) {
         ? `<label>Couleur<input name="color" type="color" value="${boundaryColor(target.line)}"></label>`
         : '') +
       size +
-      `<p class="plan-inspector-value">Longueur <strong data-value="length"></strong></p>`;
+      `<p class="plan-inspector-value">Longueur <strong data-value="length"></strong></p></div>`;
     remove = 'Supprimer la limite (Suppr)';
   }
   return `<form class="plan-inspector-form"><h2>${escapeHtml(title)}</h2>${body}<p role="alert" class="plan-inspector-error"></p>${

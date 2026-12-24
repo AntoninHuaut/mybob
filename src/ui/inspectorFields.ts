@@ -20,6 +20,24 @@ export const options = (entries: [string, string][], current: string) =>
     )
     .join('');
 
+/** Folds left open, by title: the next element of the same type opens on them too. */
+const openFolds = new Set<string>();
+
+export function rememberFold(details: HTMLElement) {
+  const title = details.dataset.fold;
+  if (!title) return;
+  if ((details as HTMLDetailsElement).open) openFolds.add(title);
+  else openFolds.delete(title);
+}
+
+/** Settings that are rarely needed, one press away. */
+export const fold = (title: string, body: string) =>
+  body &&
+  `<details data-fold="${title}"${openFolds.has(title) ? ' open' : ''}><summary>${title}</summary>${body}</details>`;
+
+export const pair = (...fields: string[]) =>
+  `<div class="plan-inspector-pair">${fields.join('')}</div>`;
+
 export const cmField = (name: string, label: string, metres: number | undefined, extra = '') =>
   `<label>${label}<span class="plan-inspector-unit"><input name="${name}" class="input" type="number" step="1"${extra} value="${metres === undefined ? '' : centimetresValue(metres)}"><span>cm</span></span></label>`;
 

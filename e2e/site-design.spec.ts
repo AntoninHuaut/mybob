@@ -126,6 +126,7 @@ test('« Modifier l’extérieur » draws a plot, gravel, a hedge and a gate, th
   await page.keyboard.press('Escape');
   await clickPlan(page, plot[0]);
   await expect(inspector.getByRole('heading', { level: 2 })).toHaveText('Terrain');
+  await inspector.getByText('Couleurs de la maison').click();
   await inspector.getByLabel('Façade').fill('#aabbcc');
   await expect(inspector.getByLabel('Façade')).toHaveValue('#aabbcc');
   await page.locator('#undo-site').click();

@@ -27,6 +27,7 @@ const GLOBALS = [
   'HTMLInputElement',
   'HTMLSelectElement',
   'Element',
+  'MutationObserver',
   'Node',
   'Event',
   'KeyboardEvent',

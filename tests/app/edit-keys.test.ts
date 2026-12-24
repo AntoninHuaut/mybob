@@ -70,6 +70,43 @@ test('Maj + clic gathers pieces, a plain choice or Échap lets them go', () => {
   assert.equal(house.$('[data-furniture-action=choose]').getAttribute('aria-pressed'), 'false');
 });
 
+test('a selected wall borrows the left panel, which « Revenir au départ » and the arrow serve', async () => {
+  const settled = () => new Promise((resolve) => setTimeout(resolve, 0));
+  const panel = house.$('#plan-settings');
+  const open = () => house.$('#toggle-sidebar').getAttribute('aria-expanded');
+  const wasOpen = open();
+  const partition = house.app.viewer.level.walls.find((wall) => !wall.exterior)!;
+  click([(partition.start[0] + partition.end[0]) / 2, (partition.start[1] + partition.end[1]) / 2]);
+  await settled();
+  assert.equal(panel.hidden, false);
+  assert.equal(open(), 'true');
+  assert.equal(house.$('#plan-settings-title').textContent, 'Cloison');
+  assert.equal(house.$('#plan-settings-footer').hidden, true);
+
+  const thickness = house.$<HTMLInputElement>('#plan-inspector [name=thickness]');
+  const change = (value: string) => {
+    thickness.value = value;
+    thickness.dispatchEvent(new Event('change', { bubbles: true }));
+  };
+  change('99999');
+  assert.equal(thickness.closest('label')!.nextElementSibling!.getAttribute('role'), 'alert');
+  change('12');
+  await settled();
+  const now = () => house.app.viewer.level.walls.find(({ id }) => id === partition.id)!.thickness;
+  assert.equal(now(), 0.12);
+  assert.equal(panel.hidden, false, 'the house reloads under the settings');
+  house.$('#plan-settings-reset').click();
+  await settled();
+  assert.equal(now(), partition.thickness);
+  assert.equal(house.$('#plan-settings-footer').hidden, true);
+
+  house.$('#plan-settings-back').click();
+  await settled();
+  assert.equal(panel.hidden, true);
+  assert.equal(open(), wasOpen);
+  for (let i = 0; i < 2; i++) house.press('z', { ctrlKey: true });
+});
+
 test('undo takes back the last edit, plan or furniture, while the plan bar is open', () => {
   const count = pieces().length;
   house.press('z', { ctrlKey: true });

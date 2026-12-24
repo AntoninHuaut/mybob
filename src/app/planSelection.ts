@@ -66,6 +66,7 @@ import { applyPlanEdit } from './planHistory';
 import { addCeilingLight, clearSelectedFurniture } from './furnitureController';
 import { flueTool, pickFlueAt } from './flueEditing';
 import { lightTool, pickLightAt } from './lightEditing';
+import { addPlanSettings } from './planSettings';
 import { planTools } from './planTools';
 import { forgetTracing, tracingKey } from './planTracing';
 import { droppedNote, roofKey } from './roofEditing';
@@ -321,6 +322,14 @@ export const planSelectionLive = () =>
   !!editableProject() && planEditBarOpen() && !planTools.drawingActive() && !app.viewer.measureMode;
 
 export function wirePlanSelection() {
+  addPlanSettings({
+    panel: '#plan-inspector',
+    key: () => (selection ? JSON.stringify(selection) : `level ${app.viewer.level.id}`),
+    close: () => {
+      clearPlanSelection();
+      syncPlanEditBar();
+    },
+  });
   inspector = new PlanInspector(el('#plan-inspector'), {
     onWall: (id, change) =>
       edit((level) =>

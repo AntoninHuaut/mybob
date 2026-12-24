@@ -40,6 +40,7 @@ import {
 } from './planEditBar';
 import { clearSelectedFurniture } from './furnitureController';
 import { applyPlanEdit } from './planHistory';
+import { addPlanSettings } from './planSettings';
 import { app } from './state';
 import { ARROWS, screenDirection } from './wallDrawing';
 
@@ -131,6 +132,11 @@ export function clearSiteSelection() {
 }
 
 export function wireSiteEditing() {
+  addPlanSettings({
+    panel: '#site-inspector',
+    key: () => JSON.stringify(selection),
+    close: clearSiteSelection,
+  });
   inspector = new SiteInspector(el('#site-inspector'), {
     onPlot: (change) => edit((p) => updatePlot(p, change)),
     onSurface: (id, change) => edit((p) => updateSurface(p, id, change)),
