@@ -178,7 +178,10 @@ export const sofa: PieceBuilder = (c) => {
       const lumbar = back + backDepth;
       const gap = 0.004;
       const left = -w / 2 + u.armWidth;
-      const right = w / 2 - (corner ? backDepth : u.armWidth);
+      // A return narrower than its arm or back still keeps half its width to sit on.
+      const returnSide = Math.min(corner ? backDepth : u.armWidth, returnWidth / 2);
+      const returnShell = Math.min(shell, returnSide * 0.35);
+      const right = w / 2 - returnSide;
       const returnLeft = w / 2 - returnWidth;
       // Recessed feet, under the run and under the return's own seat.
       const plinth = (from: number, to: number, z0: number, z1: number) =>
@@ -192,7 +195,8 @@ export const sofa: PieceBuilder = (c) => {
           cloth,
         );
       plinth(-w / 2 + 0.06, w / 2 - 0.06, back + 0.06, runFront - 0.08);
-      plinth(returnLeft + 0.06, right - 0.06, runFront - 0.08, d / 2 - 0.08);
+      const returnInset = Math.min(0.06, (right - returnLeft) / 4);
+      plinth(returnLeft + returnInset, right - returnInset, runFront - 0.08, d / 2 - 0.08);
       block(left, corner ? w / 2 - 0.03 : right, [foot, u.backHeight - 0.03], [back, back + shell]);
       // One segment per seat, then the return's own: base, seat, back and headrest each.
       const seatWidth = (returnLeft - left) / u.seats;
@@ -218,7 +222,12 @@ export const sofa: PieceBuilder = (c) => {
             (y[0] + y[1]) / 2,
             (z[0] + z[1]) / 2,
           );
-        puffed(SEAT_CUSHION, 'up', [baseTop, u.seatHeight], [lumbar - 0.08, front]);
+        puffed(
+          SEAT_CUSHION,
+          'up',
+          [baseTop, u.seatHeight],
+          [Math.max(back + shell, lumbar - 0.08), front],
+        );
         puffed(
           BACK_CUSHION,
           'front',
@@ -230,7 +239,7 @@ export const sofa: PieceBuilder = (c) => {
         if (u.headrests && rise > 0.02) {
           const lean = Math.min(rise * 0.3, backDepth * 0.25);
           const thick = Math.min(0.13, backDepth * 0.4);
-          const face = lumbar - 0.075;
+          const face = lumbar - Math.min(0.075, backDepth * 0.25);
           bolster(
             a,
             b,
@@ -248,21 +257,21 @@ export const sofa: PieceBuilder = (c) => {
       if (corner) {
         // The corner return keeps a backrest along its outer side.
         const z: [number, number] = [back + shell, d / 2];
-        block(w / 2 - shell, w / 2, [foot, u.backHeight - 0.03], z);
-        block(right, w / 2 - shell, [baseTop, u.backHeight], [lumbar, d / 2]);
+        block(w / 2 - returnShell, w / 2, [foot, u.backHeight - 0.03], z);
+        block(right, w / 2 - returnShell, [baseTop, u.backHeight], [lumbar, d / 2]);
       }
       // Arms: a slab under a pad that overhangs the seat and dips towards the front.
       const pad = Math.min(0.14, (u.armHeight - baseTop) * 0.6);
       const dip = Math.min(0.2, seatDepth * 0.25);
       const drop = Math.min(pad * 0.75, u.armHeight - pad - baseTop + 0.05);
       const under = u.armHeight - pad;
-      const arm = (outer: number, inward: 1 | -1) => {
+      const arm = (outer: number, inward: 1 | -1, width: number) => {
         const span = (reach: number, inset: number): [number, number] => {
           const ends = [outer + inward * inset, outer + inward * reach];
           return [Math.min(...ends), Math.max(...ends)];
         };
         bolster(
-          ...span(u.armWidth - gap, 0.032),
+          ...span(width - gap, Math.min(0.032, width / 4)),
           [
             [back + 0.01, foot],
             [runFront - 0.025, foot],
@@ -274,7 +283,7 @@ export const sofa: PieceBuilder = (c) => {
           0.03,
         );
         bolster(
-          ...span(u.armWidth + 0.045, 0),
+          ...span(width + 0.045, 0),
           [
             [back, under],
             [runFront - dip, under],
@@ -287,8 +296,8 @@ export const sofa: PieceBuilder = (c) => {
           0.055,
         );
       };
-      arm(-w / 2, 1);
-      if (!corner) arm(w / 2, -1);
+      arm(-w / 2, 1, u.armWidth);
+      if (!corner) arm(w / 2, -1, returnSide);
       return;
     }
     regionalLegs(w, seatDepth, 0, rowZ);
