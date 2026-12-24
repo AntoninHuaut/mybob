@@ -430,3 +430,22 @@ test('uneven timestamps at a steady 60 fps neither hold the scale back nor lower
     resolution.update(1000 / 60 + (image % 2 ? 4 : -4), 60);
   assert.equal(resolution.scale, 2);
 });
+
+test('automatic on a tablet starts sharp, drops effects under 40 fps and never the resolution', () => {
+  const tablet = new ViewResolutions(2);
+  // A start saved under 100 % by an earlier version is raised to the floor.
+  tablet.configure('auto', { walk: { scale: 0.67, tier: 0 } }, qualitySeed('integrated'), 1);
+  for (const view of ['walk', 'overview', 'plan']) assert.equal(tablet.for(view).scale, 1, view);
+  feed(tablet.for('walk'), SERIES * 20, 45);
+  assert.equal(tablet.for('walk').scale, 1);
+  assert.equal(tablet.for('walk').effectTier, EFFECT_TIERS);
+  assert.equal(feedOn(tablet.for('overview'), SERIES * 20, 1000 / 60, 60), 2, 'still sharpens');
+});
+
+test('a chosen « Moyenne » or « Basse » stays at 67 % on a tablet', () => {
+  for (const quality of ['medium', 'low'] as const) {
+    const tablet = new ViewResolutions(2);
+    tablet.configure(quality, {}, undefined, 1);
+    assert.equal(tablet.for('walk').scale, SCALE_FLOOR);
+  }
+});

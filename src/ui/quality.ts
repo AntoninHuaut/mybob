@@ -2,6 +2,7 @@ import {
   EFFECT_TIERS,
   QUALITIES,
   RENDER_SCALES,
+  SCALE_FLOOR,
   screenCap,
   upscales,
   type Quality,
@@ -95,7 +96,11 @@ const TIER_NOTES = [
 ];
 
 /** The line under the field: what the choice does, and what automatic found on this machine. */
-export function qualityNote(settings: QualitySettings, cap = screenCap()): string {
+export function qualityNote(
+  settings: QualitySettings,
+  cap = screenCap(),
+  floor = SCALE_FLOOR,
+): string {
   const sharper =
     cap > 1 ? `, plus nette jusqu’à ${percent(cap)} sur cet écran tant que l’image suit` : '';
   if (settings.quality === 'high')
@@ -108,7 +113,11 @@ export function qualityNote(settings: QualitySettings, cap = screenCap()): strin
     .filter(([view]) => VIEW_LABELS[view])
     .map(
       ([view, start]) =>
-        `${VIEW_LABELS[view]} ${percent(start.scale)}${TIER_NOTES[start.tier] ?? ''}`,
+        `${VIEW_LABELS[view]} ${percent(Math.max(floor, start.scale))}${TIER_NOTES[start.tier] ?? ''}`,
     );
-  return `Automatique : sous 40 images/s, baisse d’abord la résolution, jusqu’à 67 %, puis les ombres des angles, les ombres douces et le lissage des contours${sharper}.${found.length ? ` Sur cet ordinateur : ${found.join(', ')}.` : ''}`;
+  const slow =
+    floor >= 1
+      ? 'jamais sous 100 % ; sous 40 images/s, retire'
+      : 'sous 40 images/s, baisse d’abord la résolution, jusqu’à 67 %, puis';
+  return `Automatique : ${slow} les ombres des angles, les ombres douces et le lissage des contours${sharper}.${found.length ? ` Sur cet appareil : ${found.join(', ')}.` : ''}`;
 }

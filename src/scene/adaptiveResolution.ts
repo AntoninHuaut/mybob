@@ -1,4 +1,4 @@
-import { REFRESH_RATES_HZ, type GpuClass } from './deviceProfile';
+import { PHONE_SIDE, REFRESH_RATES_HZ, type GpuClass } from './deviceProfile';
 
 /**
  * Full resolution is one rendered pixel per CSS pixel, never the screen's own ratio: on a
@@ -13,6 +13,8 @@ export const MAX_PIXEL_RATIO = 1;
  */
 export const RENDER_SCALES = [1, 0.9, 0.8, 0.67] as const;
 export const SCALE_FLOOR = 0.67;
+/** A tablet's automatic stays sharp and gives up effects instead (owner, 2026-12-24). */
+export const TABLET_FLOOR = 1;
 
 /** Effect tiers, dropped in this order once the resolution is at its floor; each is whole or gone. */
 export const OCCLUSION_TIER = 1;
@@ -41,8 +43,6 @@ export function qualitySeed(gpu: GpuClass): QualityStart | undefined {
   return undefined;
 }
 
-/** A phone's short side, in CSS pixels, stays under this. */
-const PHONE_SIDE = 600;
 /** One image pixel per CSS pixel is visibly blurry on the dense screen of a phone or tablet. */
 const HANDHELD_CAP = 2;
 
@@ -126,6 +126,8 @@ export interface ScalePolicy {
   start?: QualityStart;
   /** The sharpest scale this screen allows (`upscaleCap`); 1 means no up-scaling. */
   cap?: number;
+  /** Automatic never renders under this scale: effects go first (`TABLET_FLOOR`). */
+  floor?: number;
 }
 
 /** Images measured before each decision: one slow image is not a slow machine. */
@@ -173,7 +175,8 @@ export class AdaptiveResolution {
   constructor(tiers = 0, policy: ScalePolicy = {}) {
     const quality = policy.quality ?? 'auto';
     const all = ladder(policy.cap ?? 1);
-    this.ladder = quality === 'high' ? all.filter((scale) => scale >= 1) : all;
+    const floor = quality === 'high' ? 1 : quality === 'auto' ? (policy.floor ?? 0) : 0;
+    this.ladder = all.filter((scale) => scale >= floor);
     this.pinned = quality === 'medium' || quality === 'low';
     this.droppable = quality === 'auto' ? tiers : 0;
     const wanted = this.pinned ? SCALE_FLOOR : (policy.start?.scale ?? 1);
@@ -300,6 +303,7 @@ export class ViewResolutions {
   private quality: Quality = 'auto';
   private starts: Record<string, QualityStart> = {};
   private seed?: QualityStart;
+  private floor?: number;
 
   /** `cap`: the sharpest scale this screen allows (`upscaleCap`). */
   constructor(private cap = 1) {}
@@ -318,12 +322,19 @@ export class ViewResolutions {
 
   /**
    * The « Qualité » for every view; automatic views start where this machine left them, or
-   * at `seed` (`qualitySeed`). Views already measured start over under the new policy.
+   * at `seed` (`qualitySeed`), never under `floor`. Views already measured start over under
+   * the new policy.
    */
-  configure(quality: Quality, starts: Record<string, QualityStart>, seed?: QualityStart): void {
+  configure(
+    quality: Quality,
+    starts: Record<string, QualityStart>,
+    seed?: QualityStart,
+    floor?: number,
+  ): void {
     this.quality = quality;
     this.starts = { ...starts };
     this.seed = seed;
+    this.floor = floor;
     this.views.clear();
     this.current = undefined;
   }
@@ -337,6 +348,7 @@ export class ViewResolutions {
         quality: this.quality,
         start: this.starts[view] ?? this.seed,
         cap: this.cap,
+        floor: this.floor,
       });
       resolution.force(this.forcedTier);
       this.views.set(view, resolution);
