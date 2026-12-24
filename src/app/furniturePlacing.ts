@@ -261,7 +261,7 @@ export function syncPlacing() {
     setTitle(el('#placing-end'), `${end} (Échap)`);
     const room = host.hereName();
     setHidden(el('#placing-here'), !room);
-    setText(el('#placing-here'), `Poser dans « ${room} »`);
+    if (room) setText(el('#placing-here'), `Poser dans « ${room} »`);
   }
   // In Vue 3D the piece itself shows where it would stand; the outline, that it does not fit.
   const solid = app.viewer.mode === 'overview' ? landing : undefined;
