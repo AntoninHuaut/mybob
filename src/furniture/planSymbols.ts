@@ -724,6 +724,28 @@ export function planSymbolLines(item: FurnitureItem): Point2[][] {
       ];
     }
 
+    case 'fiat-500e':
+    case 'ford-fiesta': {
+      // Seen from above, nose towards +z: the body, the windscreen, the rear window.
+      const [front, rear] = [hd * 0.5, -hd * 0.82];
+      return [
+        roundedRectLines(-hw, -hd, hw, hd, w * 0.24),
+        roundedRectLines(-hw * 0.72, rear, hw * 0.72, front * 0.45, w * 0.1),
+        [
+          [-hw * 0.86, front],
+          [hw * 0.86, front],
+        ],
+        [
+          [-hw * 0.86, front],
+          [-hw * 0.72, front * 0.45],
+        ],
+        [
+          [hw * 0.86, front],
+          [hw * 0.72, front * 0.45],
+        ],
+      ];
+    }
+
     case 'hood':
       return [rectLines(-hw, -hd, hw, hd), rectLines(-hw * 0.26, -hd, hw * 0.26, -hd * 0.12)];
 

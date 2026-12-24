@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
+import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Scene } from '@babylonjs/core/scene';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
@@ -559,7 +560,7 @@ test('blueprint Plan enables dark wall poche, white window breaks and dashed doo
   assert.equal(capMat.emissiveColor.toHexString().toLowerCase(), CUTAWAY_CAP_COLOR);
   assert.equal(fill.isEnabled(), false);
   // Unlit, the cut faces of the 3D view dim with the night sky, and stay dimmed when re-cut.
-  markers.setCutawayGain(0.1);
+  markers.setCutawayTint(new Color3(0.1, 0.1, 0.1));
   markers.setVisible(true, 1.2, { markers: false, continuous: true });
   assert.ok(capMat.emissiveColor.g < 0.1);
   markers.setVisible(true, 1.2);

@@ -10,6 +10,8 @@ import { SolarTimeline } from './solarTimeline';
 interface SolarCallbacks {
   onApply(settings: SolarSettings | undefined, instant: Date): void;
   onDialogState(open: boolean): void;
+  /** The visitor set the sun, unlike a project loading its own. */
+  onChosen?(): void;
 }
 export const solarStorageKey = (id: string) => `maison-atelier:solar:${id}`;
 
@@ -109,12 +111,16 @@ export class SolarPanel {
     );
     this.timeline.update(this.settings, this.instant);
   }
+  stopAnimation() {
+    this.timeline?.stopAnimation();
+  }
   private commit(settings: SolarSettings, instant: Date) {
     const next = { ...settings, instant: instant.toISOString() };
     if (!this.readOnly)
       localStorage.setItem(solarStorageKey(this.project!.id), JSON.stringify(next));
     this.value = next;
     this.instant = instant;
+    this.callbacks.onChosen?.();
     this.callbacks.onApply(this.settings, instant);
     this.timeline?.update(this.settings, instant);
   }
@@ -248,6 +254,7 @@ export class SolarPanel {
       // A null preference explicitly overrides a solar setting carried in an imported file.
       if (!this.readOnly) localStorage.setItem(solarStorageKey(this.project!.id), 'null');
       this.value = undefined;
+      this.callbacks.onChosen?.();
       this.callbacks.onApply(undefined, this.instant);
       this.timeline?.update(undefined, this.instant);
       this.dialog.close();

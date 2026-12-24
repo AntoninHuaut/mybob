@@ -25,6 +25,10 @@ const paths: Record<string, string> = {
   play: '<path d="M8 5v14l11-7Z" fill="currentColor"/>',
   pause: '<path d="M8 5v14M16 5v14" stroke-width="3.5"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>',
+  // `sun` is the solar study: here, the day behind the house.
+  day: '<circle cx="12" cy="8" r="3.5"/><path d="M12 1.5v.5M5.5 8H5m14 0h-.5M7.4 3.4 7 3m10 0-.4.4M3 20v-4l5-3 5 3v4m-10 0h18m-8-3 4-2 4 2v3"/>',
+  sunset: '<path d="M12 3v3M4.6 9.6 6.4 11m13-1.4L17.6 11M7 17a5 5 0 0 1 10 0M2 17h20M6 21h12"/>',
+  moon: '<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5Z"/>',
   bulb: '<path d="M9 18h6m-5 3h4M8 14a6 6 0 1 1 8 0c-1.5 1.2-1 3-1 4H9c0-1 .5-2.8-1-4Z"/>',
   flue: '<path d="M9 21V8h6v13M8 8h8M10 5c0-1.5 2-1.5 2-3m2 3c0-1.5 2-1.5 2-3M4 21h16"/>',
   roof: '<path d="m3 12 9-8 9 8M5 10v9h14v-9M9 15h6"/>',

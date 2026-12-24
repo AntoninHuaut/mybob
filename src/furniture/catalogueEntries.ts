@@ -65,6 +65,22 @@ const VARIANTS: Partial<Record<FurnitureKind, CatalogueEntry[]>> = {
       piece: { kind: 'wall-light' },
     },
   ],
+  'fiat-500e': [
+    {
+      id: 'fiat-500e',
+      label: 'Fiat 500 électrique',
+      words: 'voiture auto véhicule garage',
+      piece: { kind: 'fiat-500e' },
+    },
+  ],
+  'ford-fiesta': [
+    {
+      id: 'ford-fiesta',
+      label: 'Ford Fiesta 2018',
+      words: 'voiture auto véhicule garage',
+      piece: { kind: 'ford-fiesta' },
+    },
+  ],
 };
 
 const entriesOf = (kind: FurnitureKind): CatalogueEntry[] =>

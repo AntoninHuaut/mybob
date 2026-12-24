@@ -217,6 +217,7 @@ test('the viewer suppresses sun shadows in the plan and behind lowered walls onl
   const ceiling = MeshBuilder.CreateBox('ceiling', {}, scene);
   Object.assign(viewer, {
     lighting: new SceneLighting(scene, sky, sun),
+    ambienceChoice: 'day',
     lightOn: true,
     switched: new Set(),
     wallLamps: [],

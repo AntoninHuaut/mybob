@@ -240,7 +240,7 @@
     flex: 0 0 16px;
     width: 16px;
     height: 16px;
-    border: 1px solid rgb(32 49 46 / 18%);
+    border: 1px solid rgb(var(--ink-rgb) / 18%);
     border-radius: var(--radius-xs);
   }
   .furniture-item-copy {

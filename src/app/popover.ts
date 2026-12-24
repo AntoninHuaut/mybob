@@ -2,8 +2,8 @@ import { setHidden } from '../ui/domWrites';
 import { el } from './dom';
 
 /*
- * One system for every floating panel a button opens — the navigation panel and the two
- * header menus: hidden toggle, aria-expanded sync, focus into the panel on open and back
+ * One system for every floating panel a button opens — the navigation panel, the
+ * Ambiance menu and the two header menus: hidden toggle, aria-expanded sync, focus into the panel on open and back
  * to its trigger on close, arrow-key navigation over the panel's buttons, and dismissal
  * on an outside press. A panel's form controls (input, select) keep their own arrow keys.
  */
