@@ -232,9 +232,9 @@ export class LayoutSession {
       active.sections && Object.hasOwn(active.sections, levelId) ? active.sections[levelId] : [];
     const nextSections = sections !== undefined ? validateSectionList(sections) : currentSections;
     const nextItems = validateFurnitureList(items, nextSections);
-    const other = transfer && this.transferred(active, levelIds, levelId, transfer);
+    const others = transfer && this.transferred(active, levelIds, levelId, transfer);
     active.levels[levelId] = nextItems;
-    for (const change of other ?? []) active.levels[change.levelId] = change.items;
+    for (const change of others ?? []) active.levels[change.levelId] = change.items;
     if (nextSections.length) {
       active.sections ??= {};
       active.sections[levelId] = nextSections;
@@ -244,7 +244,7 @@ export class LayoutSession {
     }
     this.persist(projectId);
   }
-  /** The other level of a move: the pieces join it, or leave the level they are on when undone. */
+  /** The other levels of a move: the pieces join one, or leave every level they are on when undone. */
   private transferred(
     active: Furnishing,
     levelIds: string[],

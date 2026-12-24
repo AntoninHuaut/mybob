@@ -144,7 +144,7 @@ const visitButton = (room: Room, icon: PanelIcon) =>
 
 export function roomDetailHtml(room: Room, level: Level, icon: PanelIcon): string {
   if (isUnused(room))
-    return `<div class="eyebrow">Pièce sélectionnée <button id="clear-room" aria-label="Désélectionner la pièce">${icon('close', 14)}</button></div><h2 class="mt-2 text-lg">${UNUSED_SPACE}</h2><p>Hors des surfaces comptabilisées.</p><span id="room-paint-anchor" hidden></span>`;
+    return `<div class="eyebrow">Pièce sélectionnée <button id="clear-room" class="grid size-[30px] place-items-center rounded-[var(--radius-xs)] text-[var(--muted-foreground)] hover:bg-[var(--surface-soft)] hover:text-[var(--green)]" aria-label="Désélectionner la pièce">${icon('close', 14)}</button></div><h2 class="mt-2 text-lg">${UNUSED_SPACE}</h2><p>Hors des surfaces comptabilisées.</p><span id="room-paint-anchor" hidden></span>`;
   const computed = computedFromCeiling(room, level);
   const source = computed ? 'habitables' : room.planArea !== undefined ? 'au plan' : 'calculés';
   const surfaces = surfaceRows(room, level)
