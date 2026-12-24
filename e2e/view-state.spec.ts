@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { startupDone } from './startup';
-import { importProject, projectReady, selectProject } from './importProject';
+import { importProject, projectReady, projectShown, selectProject } from './importProject';
 
 async function importHouse(page: Page) {
   const project = JSON.parse(await readFile('public/projects/maison-atelier.json', 'utf8'));
@@ -20,7 +20,7 @@ async function importHouse(page: Page) {
     mimeType: 'application/json',
     buffer: Buffer.from(JSON.stringify(project)),
   });
-  await expect(page.locator('#project-select')).toHaveValue(project.id);
+  await projectShown(page, project.name);
 }
 
 test.beforeEach(async ({ page }) => {

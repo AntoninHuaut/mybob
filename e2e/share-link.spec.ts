@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { createFurniture } from '../src/furniture/model';
 import { decodeShareLinkHash } from '../src/model/shareLink';
 import { startupDone } from './startup';
-import { importProject, projectReady } from './importProject';
+import { importProject, projectReady, projectShown } from './importProject';
 import { addFurniture, openFurnishings } from './furniture';
 
 // The link carries the project state: check the emission (#p4:), the recipient's
@@ -85,10 +85,7 @@ async function importLinkProject(
     mimeType: 'application/json',
     buffer: Buffer.from(JSON.stringify(project)),
   });
-  // Loading the house can block a slow CI runner's page for several seconds.
-  await expect(page.locator('#project-select option:checked')).toHaveText('Maison du lien', {
-    timeout: 30_000,
-  });
+  await projectShown(page, 'Maison du lien');
   await projectReady(page);
 }
 

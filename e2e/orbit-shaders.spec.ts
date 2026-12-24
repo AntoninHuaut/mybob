@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { startupDone } from './startup';
-import { importProject } from './importProject';
+import { importProject, projectShown } from './importProject';
 
 test('repeated automatic cutaways reuse shader programs while orbiting', async ({ page }) => {
   // Linking every cutaway variant in software on CI can exceed the 90 s default.
@@ -59,7 +59,7 @@ test('repeated automatic cutaways reuse shader programs while orbiting', async (
     mimeType: 'application/json',
     buffer: Buffer.from(JSON.stringify(demo)),
   });
-  await expect(page.locator('#project-select option:checked')).toHaveText('Shader cache test');
+  await projectShown(page, 'Shader cache test');
   await expect
     .poll(() => page.evaluate(() => (window as unknown as { shaderDeletes: number }).shaderDeletes))
     .toBeGreaterThan(deletes);
