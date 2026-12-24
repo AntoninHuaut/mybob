@@ -1,5 +1,7 @@
-// Psychoscript for Baku, run by build-cushions.mjs: simulates one box cushion in Blender.
+// Psychoscript for Baku, run by build-meshes.mjs: simulates one box cushion in Blender.
 // Its fabric is cut larger than its seams, inflated so that it puckers, then decimated.
+import { jitter, lighten, mesh, object, settle } from './lib.js';
+
 const {
   name,
   size: [width, length, height],
@@ -8,23 +10,12 @@ const {
   pressure,
   crown,
   triangles,
+  shading,
 } = params;
 const CORNER = 0.045;
 const FRAMES = 60;
 
 await ba.session.reset({ width: 640, height: 480, fps: 24 });
-
-function mesh(meshName, vertices, faces) {
-  const data = bpy.data.meshes.new(meshName);
-  data.from_pydata(vertices, [], faces);
-  data.update();
-  return data;
-}
-function object(objectName, data) {
-  const created = bpy.data.objects.new(objectName, data);
-  C.scene.collection.objects.link(created);
-  return created;
-}
 
 const nx = Math.round(width / cell);
 const ny = Math.round(length / cell);
@@ -72,12 +63,10 @@ for (let k = 0; k < nz; k++) {
   }
 }
 
-// A slight, repeatable irregularity, so the puckers do not mirror each other.
-let seed = 7;
-const jitter = () => ((seed = (seed * 16807) % 2147483647) / 2147483647 - 0.5) * 0.002;
-const uneven = vertices.map((point, i) => (pinned.has(i) ? point : point.map((v) => v + jitter())));
+const uneven = jitter(0.002);
+const start = vertices.map((point, i) => (pinned.has(i) ? point : point.map((v) => v + uneven())));
 
-const fabric = object(name, mesh(name, uneven, faces));
+const fabric = object(name, mesh(name, start, faces));
 fabric.vertex_groups.new({ name: 'seams' }).add([...pinned], 1, 'REPLACE');
 const cloth = fabric.modifiers.new('cloth', 'CLOTH');
 const settings = cloth.settings;
@@ -93,15 +82,8 @@ settings.uniform_pressure_force = pressure;
 settings.air_damping = 2;
 settings.effector_weights.gravity = 0;
 cloth.collision_settings.use_collision = false;
-C.scene.frame_start = 1;
-C.scene.frame_end = cloth.point_cache.frame_end = FRAMES;
-for (let frame = 1; frame <= FRAMES; frame++) C.scene.frame_set(frame);
-
-const evaluated = (source) =>
-  bpy.data.meshes.new_from_object(source.evaluated_get(C.evaluated_depsgraph_get()));
-const inflated = evaluated(fabric);
+const inflated = settle(fabric, cloth, FRAMES);
 const settled = [...inflated.vertices].map(({ co }) => [co.x, co.y, co.z]);
-bpy.data.objects.remove(fabric, { do_unlink: true });
 
 // The flat face against the frame only needs its outline: a fan closes it for few triangles.
 const kept = new Map();
@@ -130,42 +112,6 @@ for (const polygon of inflated.polygons) {
 }
 const middle = shellVertices.push([0, 0, -height / 2]) - 1;
 for (const [from, to] of rim.values()) shellFaces.push([kept.get(from), kept.get(to), middle]);
-const detailed = object(`${name}-detailed`, mesh(`${name}-detailed`, shellVertices, shellFaces));
-for (const polygon of detailed.data.polygons) polygon.use_smooth = true;
-const smooth = detailed.modifiers.new('smooth', 'SMOOTH');
-smooth.factor = 0.5;
-smooth.iterations = 2;
-
-const light = detailed.copy();
-light.data = detailed.data.copy();
-C.scene.collection.objects.link(light);
-const decimate = light.modifiers.new('decimate', 'DECIMATE');
-decimate.ratio = triangles / (shellFaces.length * 2);
-decimate.use_collapse_triangulate = true;
-// The folds the light mesh lost stay in its shading, through the detailed mesh's normals.
-const shading = light.modifiers.new('normals', 'DATA_TRANSFER');
-shading.object = detailed;
-shading.use_object_transform = false;
-shading.use_loop_data = true;
-shading.data_types_loops = ['CUSTOM_NORMAL'];
-shading.loop_mapping = 'POLYINTERP_NEAREST';
-C.view_layer.update();
-
-const result = evaluated(light);
-const sums = Array.from({ length: result.vertices.length }, () => [0, 0, 0]);
-for (const loop of result.loops) {
-  const normal = result.corner_normals[loop.index].vector;
-  for (let axis = 0; axis < 3; axis++) sums[loop.vertex_index][axis] += normal[axis];
-}
-const unit = (v) => v.map((value) => value / (Math.hypot(...v) || 1));
-fs.write(
-  `${name}.json`,
-  JSON.stringify({
-    positions: [...result.vertices].flatMap(({ co }) =>
-      [co.x, co.y, co.z].map((v) => Math.round(v * 1e4)),
-    ),
-    normals: sums.flatMap((sum) => unit(sum).map((v) => Math.round(v * 127))),
-    indices: [...result.polygons].flatMap((polygon) => [...polygon.vertices]),
-  }),
-);
-return { triangles: result.polygons.length, vertices: result.vertices.length };
+const result = lighten(name, shellVertices, shellFaces, triangles, shading);
+fs.write(`${name}.json`, JSON.stringify(result));
+return { triangles: result.indices.length / 3 };

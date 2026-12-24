@@ -180,3 +180,47 @@ test('a parametric bed with round legs and bedding builds its 3D meshes cleanly'
   scene.dispose();
   engine.dispose();
 });
+
+test('a made bed stays inside its box at every size, its duvet hanging to the box spring', () => {
+  const project = readPlan('public/projects/maison-atelier.json');
+  const scene = new Scene(new NullEngine());
+  const layer = new FurnitureLayer(scene, project.levels[0]);
+  const sizes = [
+    { width: 0.9, depth: 1.9, height: 0.7 },
+    { width: 1.6, depth: 2, height: 0.75 },
+    { width: 2, depth: 2.2, height: 1.1 },
+    // No headroom above the mattress, then far smaller than any real bed.
+    { width: 1.6, depth: 2, height: 0.625 },
+    { width: 0.3, depth: 0.2, height: 0.7 },
+    { width: 0.1, depth: 0.1, height: 0.7 },
+  ];
+  for (const [i, size] of sizes.entries())
+    for (const params of [tediber, undefined]) {
+      const bed = createFurniture({ id: `bed-${i}`, kind: 'bed', position: [0, 0], ...size });
+      layer.setItems([params ? { ...bed, params } : bed] as FurnitureItem[]);
+      const meshes = scene.meshes.filter(
+        (mesh) => mesh.metadata?.kind === 'furniture' && mesh.metadata.id === bed.id,
+      );
+      const inside = (values: number[], low: number, high: number) =>
+        values.every((value) => value > low - 1e-4 && value < high + 1e-4);
+      let duvetFoot = -Infinity;
+      for (const mesh of meshes) {
+        const points = mesh.getVerticesData('position')!;
+        assert.ok(mesh.getVerticesData('normal')!.every(Number.isFinite));
+        const along = (axis: number) =>
+          Array.from(points)
+            .filter((_, index) => index % 3 === axis)
+            .map((value) => value + mesh.position.asArray()[axis]);
+        assert.ok(inside(along(0), -size.width / 2, size.width / 2), mesh.name);
+        assert.ok(inside(along(1), 0, size.height), mesh.name);
+        assert.ok(inside(along(2), -size.depth / 2, size.depth / 2), mesh.name);
+        if (!mesh.isVerticesDataPresent('color')) continue;
+        duvetFoot = Math.max(...along(2));
+        const { legHeight, baseHeight } = params ?? defaultBedParams(size.height);
+        assert.ok(Math.abs(Math.min(...along(1)) - legHeight - baseHeight) < 1e-3);
+      }
+      assert.ok(duvetFoot > size.depth / 2 - 0.006);
+    }
+  layer.dispose();
+  scene.dispose();
+});
