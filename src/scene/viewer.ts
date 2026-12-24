@@ -38,6 +38,7 @@ import type { Layer } from '@babylonjs/core/Layers/layer';
 import { installCanonicalDefineOrder } from './canonicalDefines';
 import { installSunShadowSkip } from './sunShadowSkip';
 import { installSharpTemporal } from './sharpTemporal';
+import { installLeanPrePass } from './leanPrePass';
 import { ArcRotateCamera } from '@babylonjs/core/Cameras/arcRotateCamera';
 
 import { HouseOrbitPointersInput } from './orbitPointerInput';
@@ -533,6 +534,7 @@ export class HouseViewer {
     installSunShadowSkip();
     installRoomLights();
     installSharpTemporal();
+    installLeanPrePass();
     this.engine = engine;
     this.mouseLook = new MouseLook(canvas, () => this.walk);
     shaderLog.attach(engine);

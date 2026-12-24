@@ -994,3 +994,37 @@ test('a material created later joins the jitter manager in use, even when it rep
     engine.dispose();
   }
 });
+
+test('leaving Vue 3D frees the images its refinement accumulated', (t) => {
+  const engine = new NullEngine();
+  const scene = new Scene(engine);
+  const camera = new UniversalCamera('orbit', Vector3.Zero(), scene);
+  t.mock.method(scene, 'getFrameId', () => 1);
+  const freed: Camera[] = [];
+  const orbitTaa = {
+    samples: 16,
+    factor: 0.05,
+    isEnabled: true,
+    disableOnCameraMove: true,
+    dispose() {},
+    _disposeHistoriesOf: (owner: Camera) => freed.push(owner),
+  };
+  const effects = new ViewEffects(scene, {
+    environment: () => undefined,
+    taa: () => undefined,
+    occlusion: () => undefined,
+    bloom: () => undefined,
+    orbitBloom: () => undefined,
+    orbitTaa: () => orbitTaa,
+  });
+  try {
+    effects.updateOrbit(true, camera);
+    assert.deepEqual(freed, []);
+    effects.updateOrbit(false, camera);
+    assert.deepEqual(freed, [camera]);
+  } finally {
+    effects.dispose();
+    scene.dispose();
+    engine.dispose();
+  }
+});
