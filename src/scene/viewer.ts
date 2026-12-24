@@ -20,7 +20,16 @@ import {
   postAction,
   type PostAction,
 } from '../furniture/categories/wall-plate/controls';
-import { createSkyLayer, createWalkHorizon, nightTint, paintSky, WALK_SKY_GAIN } from './sky';
+import {
+  BACKDROP_STOPS,
+  createSkyLayer,
+  createWalkHorizon,
+  nightTint,
+  paintSky,
+  SKY_STOPS,
+  WALK_SKY_GAIN,
+} from './sky';
+import { createModelShadow } from './modelShadow';
 import { ambienceSun, type Ambience } from './ambience';
 import { LampHalos } from './lampHalos';
 import type { Layer } from '@babylonjs/core/Layers/layer';
@@ -344,6 +353,7 @@ export class HouseViewer {
   private viewEffects?: ViewEffects;
   private sky?: Layer;
   private walkHorizon?: Mesh;
+  private modelShadow?: Mesh;
   private solarPreview?: SolarPosition;
   private ambienceChoice: Ambience = 'day';
   private lampHalos?: LampHalos;
@@ -600,6 +610,7 @@ export class HouseViewer {
     }
     this.exterior = undefined;
     this.walkHorizon = undefined;
+    this.modelShadow = undefined;
     this.exteriorFrame = undefined;
     this.parcelInView = undefined;
     this.exteriorSubject = [];
@@ -692,6 +703,12 @@ export class HouseViewer {
       bounds(ground.outline).center,
       horizonY,
       ground.outline,
+    );
+    this.modelShadow = createModelShadow(
+      scene,
+      project.site?.boundary ?? ground.outline,
+      ground.outline,
+      ground.elevation + (project.site?.elevation ?? 0) - 0.08,
     );
     const exteriorScene = this.exterior;
     if (project.site && exteriorScene) {
@@ -1705,9 +1722,9 @@ export class HouseViewer {
   }
 
   /**
-   * The sky everywhere but the plan, which keeps its flat background, and a
-   * headset, where a screen-space gradient would turn with the head. Slightly brighter
-   * in Visite, seen from a room.
+   * What lies behind and under the house: the sky in Visite, a studio backdrop and the model's
+   * shadow in Vue 3D. None in the plan, which stays flat, nor in a headset, where a
+   * screen-space gradient would turn with the head.
    */
   private updateSky() {
     const tint = nightTint(this.sunAltitude);
@@ -1716,6 +1733,7 @@ export class HouseViewer {
     horizon?.emissiveColor.copyFrom(tint);
     horizon?.diffuseColor.copyFrom(tint);
     this.walkHorizon?.setEnabled(this.mode === 'walk');
+    this.modelShadow?.setEnabled(this.mode === 'overview');
     if (this.scene) {
       this.scene.clearColor =
         this.mode === 'plan' && !this.currentPlanColors
@@ -1726,7 +1744,7 @@ export class HouseViewer {
     }
     if (!this.sky) return;
     this.sky.isEnabled = this.mode !== 'plan' && !this.immersive;
-    paintSky(this.sky, this.sunAltitude);
+    paintSky(this.sky, this.sunAltitude, this.mode === 'walk' ? SKY_STOPS : BACKDROP_STOPS);
     const gain = this.mode === 'walk' ? WALK_SKY_GAIN : 1;
     this.sky.color.set(gain, gain, gain, 1);
   }
@@ -1894,10 +1912,11 @@ export class HouseViewer {
       let skyWasEnabled = false;
       try {
         this.capturing = true;
-        // A transparent export leaves the sky out, as it leaves out the page behind it.
+        // A transparent export leaves the background and the model's shadow out, as it leaves out the page behind it.
         skyWasEnabled = this.sky?.isEnabled ?? false;
         if (this.sky && !background) this.sky.isEnabled = false;
         if (this.walkHorizon && !background) set(this.walkHorizon, false);
+        if (this.modelShadow && !background) set(this.modelShadow, false);
         for (const mesh of this.dimensions) set(mesh, dimensions && this.mode !== 'walk');
         if (!dimensions) for (const mesh of this.measureTool?.meshes ?? []) set(mesh, false);
         for (const mesh of this.house?.highlights.values() ?? []) set(mesh, false);

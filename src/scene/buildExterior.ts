@@ -668,7 +668,8 @@ export function buildExterior(project: HouseProject, level: Level, scene: Scene)
     texture.uScale = texture.vScale = 1 / metres;
     return texture;
   };
-  const grass = material('lawn', '#91a374');
+  // The green lives in the generated map; a green factor too would square it into near black.
+  const grass = material('lawn', '#f4f5e6');
   // Patches over 16 m in the colour, grain and relief over 0.73 m in the detail
   // map: two scales that never line up, so neither repeat shows. The lawn's UVs
   // are in metres. Generated locally; no third-party requests.
@@ -744,8 +745,9 @@ export function buildExterior(project: HouseProject, level: Level, scene: Scene)
         );
   };
   const hedge = once(() => {
-    // The colour lives in the generated leaves; the factor stays white.
+    // The colour lives in the generated leaves, dark and vivid ones: the factor lifts and warms them.
     const m = material('hedge', '#ffffff');
+    m.albedoColor.set(2.1, 1.65, 1.8);
     const maps = createHedgeTextures(scene);
     m.albedoTexture = tiled(maps.albedo, HEDGE_TILE);
     m.detailMap.texture = tiled(maps.detail, HEDGE_DETAIL_TILE);

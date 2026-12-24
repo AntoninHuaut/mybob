@@ -67,8 +67,8 @@ export const NIGHT_OVERVIEW_FIXTURE_INTENSITY = 4.5;
 export const ORBIT_BLOOM_WEIGHT = 0.2;
 
 /**
- * Orbit bloom: the sky background of the 3D view and the Exterior is flat at ~0.92, so a
- * lower threshold would bloom the whole sky and veil the scene.
+ * Orbit bloom, off today: Vue 3D's backdrop reaches 0.97, so bringing the bloom back needs a
+ * threshold above it, or the whole background would glow.
  */
 export const ORBIT_BLOOM_THRESHOLD = 0.95;
 
@@ -539,8 +539,8 @@ export function createInteriorFxaa(
 }
 
 /**
- * Bloom of the orbit camera, hence of the 3D view and the Exterior. Threshold above
- * the flat sky (`ORBIT_BLOOM_THRESHOLD`). Plan reuses the same camera in orthographic mode:
+ * Bloom of the orbit camera, hence of the 3D view and the Exterior. Its threshold is
+ * `ORBIT_BLOOM_THRESHOLD`. Plan reuses the same camera in orthographic mode:
  * `ViewEffects` detaches the pipeline in that mode and reattaches it in overview,
  * preserving its post-processes across switches.
  */

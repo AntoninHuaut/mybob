@@ -7,6 +7,7 @@ import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import { Scene } from '@babylonjs/core/scene';
 import {
+  BACKDROP_STOPS,
   createSkyLayer,
   createWalkHorizon,
   horizonPixels,
@@ -167,13 +168,17 @@ test('the sky shows everywhere but the plan, brighter in Visite, and a transpare
     );
     const sky = () => viewer.scene.layers.find((layer) => layer.name === 'sky')!;
     const horizon = () => viewer.scene.getMeshByName('walk-horizon')!;
-    assert.equal(sky().isEnabled, true, 'the landing Vue 3D shows the sky');
+    const shadow = () => viewer.scene.getMeshByName('model-shadow')!;
+    assert.equal(sky().isEnabled, true, 'the landing Vue 3D shows its backdrop');
+    assert.equal(shadow().isEnabled(false), true, 'the model stands on its shadow');
     assert.equal(horizon().isEnabled(false), false, 'overview stays floating without horizon');
     viewer.setMode('plan');
     assert.equal(sky().isEnabled, false, 'the plan keeps its flat background');
     assert.equal(horizon().isEnabled(false), false, 'plan keeps horizon hidden');
+    assert.equal(shadow().isEnabled(false), false, 'no shadow in the plan');
     assert.ok(viewer.setMode('walk'), 'the demo has a visit destination');
     assert.equal(sky().isEnabled, true, 'Visite shows the sky through the windows');
+    assert.equal(shadow().isEnabled(false), false, 'no shadow in Visite');
     assert.equal(sky().color.r, WALK_SKY_GAIN, 'slightly brighter in Visite');
     assert.equal(horizon().isEnabled(false), true, 'Visite shows the distant ground horizon');
 
@@ -197,7 +202,7 @@ test('the sky shows everywhere but the plan, brighter in Visite, and a transpare
     window.document.createElement = create;
 
     viewer.setMode('overview', true);
-    assert.equal(sky().isEnabled, true, 'the maison fermée state shows the sky');
+    assert.equal(sky().isEnabled, true, 'the maison fermée state shows the backdrop');
     assert.equal(sky().color.r, 1, 'the overview shows the stops as they are');
     assert.equal(horizon().isEnabled(false), false, 'maison fermée hides the Visite horizon disc');
 
@@ -205,6 +210,7 @@ test('the sky shows everywhere but the plan, brighter in Visite, and a transpare
     const seen: boolean[] = [];
     const render = viewer.scene.render.bind(viewer.scene);
     viewer.scene.render = (...args: Parameters<typeof render>) => {
+      assert.equal(shadow().isEnabled(false), sky().isEnabled, 'the shadow goes with it');
       seen.push(sky().isEnabled);
       return render(...args);
     };
@@ -214,11 +220,14 @@ test('the sky shows everywhere but the plan, brighter in Visite, and a transpare
         ? { width: 0, height: 0, getContext: () => ({ drawImage }) }
         : create2(tag)) as typeof window.document.createElement;
     viewer.captureCanvas(false, false);
-    assert.ok(seen.length > 0 && seen.every((on) => !on), 'transparent: no sky in the image');
+    assert.ok(
+      seen.length > 0 && seen.every((on) => !on),
+      'transparent: no background in the image',
+    );
     assert.equal(sky().isEnabled, true, 'restored after the capture');
     seen.length = 0;
     viewer.captureCanvas(false, true);
-    assert.ok(seen.length > 0 && seen.every((on) => on), 'opaque: the sky is in the image');
+    assert.ok(seen.length > 0 && seen.every((on) => on), 'opaque: the background is in the image');
     window.document.createElement = create2;
 
     // A lowered garage room stays clear of the horizon ground and pushes horizonY below it.
@@ -255,6 +264,8 @@ test('the sky follows the sun: standard high up, warm near the horizon, dark blu
     );
   assert.deepEqual(skyStops(), SKY_STOPS);
   assert.deepEqual(skyStops(45), SKY_STOPS);
+  assert.deepEqual(skyStops(45, BACKDROP_STOPS), BACKDROP_STOPS, 'Vue 3D has its own day');
+  assert.deepEqual(skyStops(-12, BACKDROP_STOPS), skyStops(-12), 'and shares the night');
   assert.deepEqual(skyStops(17.7), SKY_STOPS, 'a winter noon is not golden');
   const [goldenRed, , goldenBlue] = channels(8).at(-1)!;
   assert.ok(goldenRed > goldenBlue + 40, 'the horizon glows');

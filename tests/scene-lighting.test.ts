@@ -65,7 +65,7 @@ test('plan lighting is neutral, then the 3D view and the visit get their own fil
   const diffuse = sky.diffuse.asArray(),
     ground = sky.groundColor.asArray();
   lighting.apply('overview', level);
-  assert.equal(sun.intensity, 1.1);
+  assert.equal(sun.intensity, 1.35);
   assert.equal(sky.intensity, 0.58, 'overview uses reduced hemispheric fill alongside sky IBL');
   lighting.apply('plan', level);
   assert.equal(sun.intensity, 0);
@@ -73,7 +73,7 @@ test('plan lighting is neutral, then the 3D view and the visit get their own fil
   assert.deepEqual(sky.diffuse.asArray(), [1, 1, 1]);
   assert.deepEqual(sky.groundColor.asArray(), [1, 1, 1]);
   lighting.apply('overview', level);
-  assert.equal(sun.intensity, 1.1);
+  assert.equal(sun.intensity, 1.35);
   assert.deepEqual(sky.diffuse.asArray(), diffuse);
   assert.deepEqual(sky.groundColor.asArray(), ground);
   lighting.apply('walk', level);
@@ -138,7 +138,7 @@ test('solar previews drive the sun, keep the plan neutral and restore the initia
   lighting.apply('walk', level, { ...solar, sunlight: { intensity: 3.2, color: '#ff8000' } });
   assert.equal(sun.intensity, 1.5, 'the visit keeps the strength of its own sun');
   lighting.apply('overview', level);
-  assert.equal(sun.intensity, 1.1);
+  assert.equal(sun.intensity, 1.35);
   assert.equal(sky.intensity, 0.58);
   assert.ok(Vector3.Distance(sun.direction, initialDirection) < 1e-8);
   assert.ok(Vector3.Distance(sun.position, initialPosition) < 1e-8);
