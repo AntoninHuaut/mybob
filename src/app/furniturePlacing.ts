@@ -15,6 +15,7 @@ import { el, toast } from './dom';
 import { passageToolActive, setPassageTool } from './passageTool';
 import { drawingToolArmed, ownedProject, setPlanTool } from './planEditBar';
 import { applyPlanEdit } from './planHistory';
+import { clearPlanSelection } from './planSelection';
 import { snapPoint } from './pointTool';
 import { selectRoom } from './projectView';
 import { setSiteTool, siteEditOpen } from './siteEditing';
@@ -77,6 +78,7 @@ export function startPlacing(chosen: Placeable) {
   if (app.viewer.measureMode) app.viewer.setMeasureMode(false);
   if (app.viewer.goToMode) app.viewer.setGoToMode(false);
   setPassageTool(false);
+  clearPlanSelection();
   waiting = { ...chosen, shownIn: shownLevel() };
   at = landing = dropped = undefined;
   refusal = '';

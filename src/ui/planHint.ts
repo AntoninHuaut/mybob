@@ -190,7 +190,7 @@ export function planHint(state: PlanHintState): PlanHint {
   }
   if (state.tool === 'door' || state.tool === 'window')
     return {
-      text: `Cliquez sur un mur pour y placer ${state.openingNoun ?? (state.tool === 'door' ? 'la porte' : 'la fenêtre')}. Placez-en plusieurs à la suite ; le type se choisit dans la barre.`,
+      text: `Cliquez sur un mur pour y placer ${state.openingNoun ?? (state.tool === 'door' ? 'la porte' : 'la fenêtre')}. Placez-en plusieurs à la suite.`,
       keys: [['Échap', 'Sélection']],
     };
   if (!state.walls)
@@ -237,7 +237,7 @@ export function planHint(state: PlanHintState): PlanHint {
       keys: [ESCAPE_SELECTION],
     };
   return {
-    text: 'Cliquez un mur, une pièce, une porte ou une fenêtre pour le modifier. Glissez un angle pour le déplacer.',
+    text: 'Cliquez un objet du plan pour le régler, glissez un angle pour le déplacer, ou choisissez Ajouter.',
     keys: [
       ['M', 'Murs'],
       ['P', 'Porte'],

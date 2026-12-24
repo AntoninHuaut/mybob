@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
-import { clickPlan, drawClearRoom, pagePoint, startDrawing } from './planDrawing';
+import { addToPlan, clickPlan, drawClearRoom, pagePoint, startDrawing } from './planDrawing';
 import { startupDone } from './startup';
 import { clickHeaderMenuAction } from './headerMenu';
 import { addFurniture } from './furniture';
@@ -122,19 +122,19 @@ test('design two rooms in Plan, then walk through their door in Visite', async (
   const layer = page.locator('#plan-selection');
 
   // A door placed by click, centred 1.2 m along the partition, then dragged to 1.65 m.
-  await page.locator('#place-door').click();
+  await addToPlan(page, 'opening-door');
   await expect(page.locator('#plan-hint')).toContainText('placer la porte');
   // The door shows under the pointer, with its distances, before the click places it.
   await page.mouse.move(...doorClick, { steps: 4 });
   await expect(layer.locator('.plan-ghost')).toHaveCount(1);
   await clickPlan(page, doorClick);
-  await expect(inspector.getByLabel('Largeur')).toHaveValue('90');
-  await expect(inspector.getByLabel('Distance au jambage')).toHaveValue('75');
   // « Porte » stays armed for the next door; Échap goes back to Sélection, door still selected.
-  await expect(page.locator('#place-door')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#plan-add')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('#plan-hint')).toContainText('Porte placée');
   await page.keyboard.press('Escape');
   await expect(page.locator('#select-tool')).toHaveAttribute('aria-pressed', 'true');
+  await expect(inspector.getByLabel('Largeur')).toHaveValue('90');
+  await expect(inspector.getByLabel('Distance au jambage')).toHaveValue('75');
   const sizes = layer.locator('.plan-dimension-label');
   await expect(sizes.nth(0)).toHaveText('75 cm');
   await expect(sizes.nth(1)).toHaveText('90 cm');
@@ -211,15 +211,13 @@ test('design two rooms in Plan, then walk through their door in Visite', async (
   expect(renamed.rooms[0].name).toBe('Entrée');
 
   // A window dragged onto the door turns red and goes back to where it was placed.
-  // « Fenêtre » offers its types; the last one chosen is what the next click places.
-  await page.locator('#place-window').click();
-  await page.locator('[data-opening-type="bay"]').click();
+  // The last card chosen is what the next click places.
+  await addToPlan(page, 'opening-bay');
   await expect(page.locator('#plan-hint')).toContainText('placer la baie vitrée');
-  await expect(page.locator('[data-opening-type="door"]')).toBeHidden();
-  await page.locator('[data-opening-type="window"]').click();
+  await page.locator('[data-catalogue-entry="opening-window"]').click();
   await clickPlan(page, onPartition);
-  await expect(inspector.getByLabel('Hauteur d’allège')).toHaveValue('90');
   await page.keyboard.press('Escape');
+  await expect(inspector.getByLabel('Hauteur d’allège')).toHaveValue('90');
   // Retyped from its panel, in place, then undone.
   await inspector.getByLabel('Type').selectOption('bay');
   await expect(inspector.getByRole('heading', { level: 2 })).toHaveText('Baie vitrée');
@@ -411,13 +409,8 @@ test('« Escalier » climbs to the floor above and opens its stairwell there', a
   const stairMiddle = await pagePoint(page, [x0 + 1.1, z0 + 1.6]);
   const stairShift = await pagePoint(page, [x0 + 1.1, z0 + 1.8]);
   const outside = await pagePoint(page, [x0 + 1.1, z0 + 2.95]);
-  await page.locator('#place-stair').click();
+  await addToPlan(page, 'stair-straight');
   await expect(page.locator('#plan-hint')).toContainText('première marche');
-  // Its shape is chosen in the row under the bar; a straight flight is the default.
-  await expect(page.locator('#plan-tool-options [data-stair-shape="straight"]')).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  );
   await clickPlan(page, foot);
   await expect(inspector.getByRole('heading', { level: 2 })).toHaveText('Escalier');
   await expect(inspector.getByLabel('Marches')).toHaveValue('15');
@@ -571,25 +564,25 @@ for (const width of [1280, 1440])
       await page.locator('#wall-tool').click();
       await expect(page.locator('#wall-options')).toBeVisible();
       await expectBarFits(page, '#plan-edit-bar');
-      await page.locator('#place-door').click();
+      await page.locator('#plan-add').click();
       await expectBarFits(page, '#plan-edit-bar');
       await page.locator('#select-tool').click();
       await expectBarFits(page, '#plan-edit-bar');
       const labels = page.locator('#plan-edit-bar #select-tool .plan-edit-label');
+      await expect(labels).toBeVisible();
       if (width === 1440 && !sidebar) {
-        await expect(labels).toBeVisible();
-        await page.locator('#place-stair').click();
+        await page.locator('#trace-tool').click();
         const barBox = (await page.locator('#plan-edit-bar').boundingBox())!;
-        const stairBox = (await page.locator('#place-stair').boundingBox())!;
+        const traceBox = (await page.locator('#trace-tool').boundingBox())!;
         const optionsRow = page.locator('#plan-tool-options');
         await expect(optionsRow).toBeVisible();
         const rowBox = (await optionsRow.boundingBox())!;
         expect(rowBox.width).toBeLessThan(barBox.width * 0.6);
         expect(rowBox.x).toBeGreaterThanOrEqual(barBox.x - 1);
         expect(rowBox.x + rowBox.width).toBeLessThanOrEqual(barBox.x + barBox.width + 1);
-        const stairCenter = stairBox.x + stairBox.width / 2;
+        const traceCenter = traceBox.x + traceBox.width / 2;
         const rowCenter = rowBox.x + rowBox.width / 2;
-        expect(Math.abs(rowCenter - stairCenter)).toBeLessThanOrEqual(4);
+        expect(Math.abs(rowCenter - traceCenter)).toBeLessThanOrEqual(4);
 
         await page.locator('#wall-tool').click();
         const wallRowBox = (await optionsRow.boundingBox())!;
@@ -680,7 +673,7 @@ test('a flight goes where typed from a corner, and its length sets the going', a
   await expect(page.locator('#header-level')).toHaveText('Rez-de-chaussée');
   await page.locator('#wall-tool').click();
   const corner = await pagePoint(page, [x0, z0]);
-  await page.locator('#place-stair').click();
+  await addToPlan(page, 'stair-straight');
   await page.mouse.move(...corner, { steps: 4 });
   // Off the 5 cm grid on both axes: the foot is typed, never clicked.
   for (const [length, arrow] of [
@@ -712,8 +705,7 @@ test('a hatch opens the upper floor without a flight, sized in its panel, then g
   await expect(page.locator('#header-level')).toHaveText('Étage 1');
   await page.locator('#wall-tool').click();
   const corner = await pagePoint(page, [x0, z0]);
-  await page.locator('#place-stair').click();
-  await page.locator('[data-stair-shape="hatch"]').click();
+  await addToPlan(page, 'stair-hatch');
   await page.mouse.move(...corner, { steps: 4 });
   for (const [length, arrow] of [
     ['200', 'ArrowRight'],
@@ -763,7 +755,7 @@ test('the click that captures the mouse on a tread stays on its floor', async ({
   // A flight across the room, ahead of the visit's start, which faces +z.
   await page.locator('#wall-tool').click();
   const foot = await pagePoint(page, [x0 + 0.3, z0 + 2.4]);
-  await page.locator('#place-stair').click();
+  await addToPlan(page, 'stair-straight');
   await clickPlan(page, foot);
   await expect(inspector.getByRole('heading', { level: 2 })).toHaveText('Escalier');
 

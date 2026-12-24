@@ -126,7 +126,7 @@ test('a ceiling light hung in Vue 3D keeps the view, and Ctrl Z takes it back th
   house.app.viewer.setMode('overview');
   const lights = () => house.app.viewer.level.lights.length;
   const [before, room] = [lights(), house.app.viewer.level.rooms[0]];
-  house.furniture.addCeilingLight();
+  house.furniture.openCatalogue('ceiling-light');
   click([room.label[0] + 0.7, room.label[1]]);
   assert.equal(lights(), before + 1);
   assert.equal(house.app.viewer.mode, 'overview');

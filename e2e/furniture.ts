@@ -11,7 +11,7 @@ export async function openFurnishings(page: Page) {
 export async function addFurniture(page: Page, card: string, name?: string) {
   await openFurnishings(page);
   await page.getByRole('button', { name: 'Ajouter un meuble', exact: true }).click();
-  const catalogue = page.getByRole('region', { name: 'Ajouter un meuble' });
+  const catalogue = page.getByRole('region', { name: 'Ajouter', exact: true });
   await catalogue.getByRole('button', { name: card, exact: true }).click();
   await page.locator('#placing-here').click();
   await catalogue.getByRole('button', { name: 'Retour à la liste' }).click();

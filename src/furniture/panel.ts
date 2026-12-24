@@ -459,11 +459,12 @@ export class FurniturePanel {
   };
 
   /** Opens the catalogue in place of the list; what it adds goes in `sectionId`. */
-  openAdd(sectionId?: string, chosen?: string) {
+  openAdd(sectionId?: string, chosen?: string, family?: string) {
     this.inspector.close();
     this.catalogue.open(
       this.adapter.getSections().find((section) => section.id === sectionId),
       chosen,
+      family,
     );
   }
 

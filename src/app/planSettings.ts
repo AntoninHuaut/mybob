@@ -3,6 +3,7 @@ import type { HouseProject } from '../model/types';
 import { setHidden } from '../ui/domWrites';
 import { rememberFold } from '../ui/inspectorFields';
 import { el } from './dom';
+import { closeFurnitureEditor } from './furnitureController';
 import { editableProject, planNotice, restorePlan } from './planEditBar';
 import { planHistory, returnToPlan } from './planHistory';
 import { borrowSidebar, returnSidebar } from './sidebarLoan';
@@ -67,9 +68,14 @@ function showPlanSettings() {
     compared = undefined;
     panel.scrollTop = 0;
   }
-  if (!shown) borrowSidebar('plan');
+  const opening = !shown;
+  if (opening) borrowSidebar('plan');
   shown = next;
   setHidden(panel, false);
+  if (opening) {
+    closeFurnitureEditor();
+    if (document.activeElement === document.body) app.viewer.canvas.focus({ preventScroll: true });
+  }
   el('#plan-settings-title').textContent = el(next.panel).querySelector('h2')?.textContent ?? '';
   const focused = document.activeElement;
   const history = planHistory(project);

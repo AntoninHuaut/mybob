@@ -52,6 +52,8 @@ import { PlanInspector } from '../ui/planInspector';
 import { closeDialog, el, openDialog } from './dom';
 import { endDrag, holdDragPreview, moveDrag, renderDrag, showDrag, startDrag } from './planDrag';
 import {
+  addToPlan,
+  choosePlanTool,
   clearPlanNotice,
   editableProject,
   planEditBarOpen,
@@ -63,7 +65,7 @@ import {
   syncPlanEditBar,
 } from './planEditBar';
 import { applyPlanEdit } from './planHistory';
-import { addCeilingLight, clearSelectedFurniture } from './furnitureController';
+import { clearSelectedFurniture } from './furnitureController';
 import { flueTool, pickFlueAt } from './flueEditing';
 import { lightTool, pickLightAt } from './lightEditing';
 import { addPlanSettings } from './planSettings';
@@ -96,14 +98,12 @@ let hoverPoint: Point2 | undefined;
 
 /** « Escalier » armed: the next click places a flight's foot there. */
 let placingStair = false;
-/** The shape « Escalier » places, chosen in the row under the bar; kept between uses. */
+/** The shape « Escalier » places, chosen in the catalogue; kept between uses. */
 let stairShape: StairTool = 'straight';
 export const placingStairOn = () => placingStair;
 export const placingStairShape = () => stairShape;
 export function setStairShape(shape: StairTool) {
   stairShape = shape;
-  syncPlanEditBar();
-  renderPlanSelection();
 }
 /** The way the next flight climbs, chosen with R; the first that fits otherwise. */
 let stairHeading: number | undefined;
@@ -179,7 +179,7 @@ export const selectedKind = () =>
 /** « Niveau »: the panel shows the displayed level; a click on the plan leaves it. */
 export function showLevelPanel() {
   const wasOpen = levelPanelOpen();
-  setPlanTool('select');
+  choosePlanTool('select');
   selection = undefined;
   levelPanel = !wasOpen;
   syncPlanEditBar();
@@ -595,20 +595,9 @@ export function selectionPointer(type: PlanPointerKind, at: Point2, event: Point
   return !!selection;
 }
 
-const TOOL_BUTTONS: Partial<Record<PlanTool, string>> = {
-  door: '#place-door',
-  window: '#place-window',
-  stair: '#place-stair',
-  flue: '#flue-tool',
-  light: '#light-tool',
-  roof: '#roof-tool',
-};
-
-/** A key does not arm a tool its button refuses, such as a door on a level without walls. */
-const toolDisabled = (tool: PlanTool) => {
-  const id = TOOL_BUTTONS[tool];
-  return !!id && el<HTMLButtonElement>(id).disabled;
-};
+const NEED_WALLS: PlanTool[] = ['door', 'window', 'stair', 'flue', 'light', 'roof'];
+const toolDisabled = (tool: PlanTool) =>
+  NEED_WALLS.includes(tool) && !app.viewer.level.walls.length;
 
 /** Tool keys, Delete, Esc and plan undo/redo while the edit bar is open; true when used. */
 export function planSelectionKey(event: KeyboardEvent): boolean {
@@ -631,8 +620,9 @@ export function planSelectionKey(event: KeyboardEvent): boolean {
   const tool = planToolForKey(event);
   if (tool && !app.viewer.measureMode && !toolDisabled(tool)) {
     if (event.repeat) return true;
-    if (tool === 'light') addCeilingLight();
-    else setPlanTool(tool);
+    if (tool === 'door' || tool === 'window' || tool === 'stair' || tool === 'light')
+      addToPlan(tool);
+    else choosePlanTool(tool);
     return true;
   }
   if (tracingKey(event) || roofKey(event) || flueTool.key(event) || lightTool.key(event))
@@ -672,7 +662,8 @@ export function syncPlanSelection() {
     placing = undefined;
     placingStair = false;
   }
-  if (!planEditBarOpen() || planTools.isActive('wall') || planTools.isActive('roof') || placing)
+  const armed = !!placing || placingStair;
+  if (!planEditBarOpen() || planTools.isActive('wall') || planTools.isActive('roof') || armed)
     levelPanel = false;
   scope = current;
   const live = planSelectionLive();
@@ -681,11 +672,17 @@ export function syncPlanSelection() {
   else
     inspector.show(
       live ? app.viewer.level : undefined,
-      live ? selection : undefined,
+      // While something is on the pointer, the left panel is the catalogue's.
+      live && !armed ? selection : undefined,
       levelAbove(app.current, app.viewer.level),
     );
   // The selected element may have gone with an undo.
-  if (live && selection && el('#plan-inspector').hidden) selection = undefined;
+  if (
+    live &&
+    selection &&
+    (armed ? !selectionOutline(app.viewer.level, selection) : el('#plan-inspector').hidden)
+  )
+    selection = undefined;
   renderPlanSelection();
   renderPlanHint();
 }
