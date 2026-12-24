@@ -239,7 +239,8 @@ export const sofa: PieceBuilder = (c) => {
         if (u.headrests && rise > 0.02) {
           const lean = Math.min(rise * 0.3, backDepth * 0.25);
           const thick = Math.min(0.13, backDepth * 0.4);
-          const face = lumbar - Math.min(0.075, backDepth * 0.25);
+          // On a very shallow seat the headrest would lean out behind the sofa.
+          const face = Math.max(lumbar - 0.075, back + lean + thick * 0.85);
           bolster(
             a,
             b,
