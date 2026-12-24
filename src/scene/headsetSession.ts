@@ -1,6 +1,6 @@
 import type { AbstractEngine } from '@babylonjs/core/Engines/abstractEngine';
 import type { Scene } from '@babylonjs/core/scene';
-import type { Level, Point2, ProjectSite } from '../model/types';
+import type { Level, Point2, ProjectSite, Stair } from '../model/types';
 import type { StairDirection } from '../model/stairs';
 import type { AimedPost } from './plateAim';
 import type { ImmersiveWalk } from './xrWalk';
@@ -44,6 +44,7 @@ export interface HeadsetHost {
   engine: AbstractEngine;
   /** Read live: a stair changes the displayed level during the session. */
   readonly level: Level;
+  readonly flightsBelow?: Stair[];
   site?: ProjectSite;
   eyeHeight: number;
   start: { point: Point2; yaw: number };
@@ -83,6 +84,9 @@ export class HeadsetSession {
         scene: host.scene,
         get level() {
           return host.level;
+        },
+        get flightsBelow() {
+          return host.flightsBelow;
         },
         site: host.site,
         eyeHeight: host.eyeHeight,
