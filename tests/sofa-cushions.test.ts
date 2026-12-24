@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { windsWithNormal } from '../src/scene/beveledBox';
 import { cushionData } from '../src/furniture/categories/sofa/cushion';
 import { BACK_CUSHION, SEAT_CUSHION } from '../src/furniture/categories/sofa/cushionMeshes';
 import type { Point3 } from '../src/furniture/categories/shapes';
@@ -16,7 +15,7 @@ for (const [name, mesh, facing] of [
   ['seat', SEAT_CUSHION, 'up'],
   ['back', BACK_CUSHION, 'front'],
 ] as const)
-  test(`the ${name} cushion fills its box exactly at any size, wound with its normals`, () => {
+  test(`the ${name} cushion fills its box exactly at any size, closed on every side`, () => {
     for (const size of [
       [0.8, 0.16, 0.7],
       [1.3, 0.4, 0.13],
@@ -31,20 +30,30 @@ for (const [name, mesh, facing] of [
         assert.ok(Math.abs(Math.max(...along) - length / 2) < 1e-6);
       });
       for (const normal of normals) assert.ok(Math.abs(Math.hypot(...normal) - 1) < 1e-6);
+      // Closed and wound one way: every edge is walked once in each direction.
+      const place = (k: number) => vertices[k].map((v) => v.toFixed(7)).join();
+      const edges = new Set<string>();
       const indices = Array.from(data.indices!);
+      let volume = 0;
       for (let i = 0; i < indices.length; i += 3) {
-        const corners = indices.slice(i, i + 3);
-        const sum = [0, 1, 2].map((axis) =>
-          corners.reduce((total, k) => total + normals[k][axis], 0),
-        ) as Point3;
-        assert.equal(
-          windsWithNormal(
-            corners.map((k) => vertices[k]),
-            sum,
-          ),
-          false,
-        );
+        const [a, b, c] = indices.slice(i, i + 3);
+        for (const [from, to] of [
+          [a, b],
+          [b, c],
+          [c, a],
+        ])
+          edges.add(`${place(from)}>${place(to)}`);
+        const [p, q, r] = [a, b, c].map((k) => vertices[k]);
+        volume +=
+          (p[0] * (q[1] * r[2] - q[2] * r[1]) +
+            p[1] * (q[2] * r[0] - q[0] * r[2]) +
+            p[2] * (q[0] * r[1] - q[1] * r[0])) /
+          6;
       }
+      assert.equal(edges.size, indices.length);
+      for (const edge of edges) assert.ok(edges.has(edge.split('>').reverse().join('>')));
+      const box = size[0] * size[1] * size[2];
+      assert.ok(-volume > 0.6 * box && -volume < box, 'solid, its faces turned outwards');
     }
   });
 

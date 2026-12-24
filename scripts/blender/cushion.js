@@ -103,13 +103,20 @@ const inflated = evaluated(fabric);
 const settled = [...inflated.vertices].map(({ co }) => [co.x, co.y, co.z]);
 bpy.data.objects.remove(fabric, { do_unlink: true });
 
-// The face against the frame is never seen: it was pinned flat, and is dropped here.
+// The flat face against the frame only needs its outline: a fan closes it for few triangles.
 const kept = new Map();
 const shellVertices = [];
 const shellFaces = [];
+const rim = new Map();
 for (const polygon of inflated.polygons) {
   const corners = [...polygon.vertices];
-  if (corners.every((i) => settled[i][2] < -height / 2 + 1e-4)) continue;
+  if (corners.every((i) => settled[i][2] < -height / 2 + 1e-4)) {
+    corners.forEach((from, i) => {
+      const to = corners[(i + 1) % corners.length];
+      if (!rim.delete(`${to},${from}`)) rim.set(`${from},${to}`, [from, to]);
+    });
+    continue;
+  }
   shellFaces.push(
     corners.map((i) => {
       if (!kept.has(i)) {
@@ -121,6 +128,8 @@ for (const polygon of inflated.polygons) {
     }),
   );
 }
+const middle = shellVertices.push([0, 0, -height / 2]) - 1;
+for (const [from, to] of rim.values()) shellFaces.push([kept.get(from), kept.get(to), middle]);
 const detailed = object(`${name}-detailed`, mesh(`${name}-detailed`, shellVertices, shellFaces));
 for (const polygon of detailed.data.polygons) polygon.use_smooth = true;
 const smooth = detailed.modifiers.new('smooth', 'SMOOTH');

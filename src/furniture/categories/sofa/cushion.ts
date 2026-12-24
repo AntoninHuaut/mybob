@@ -1,5 +1,4 @@
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
-import { windsWithNormal } from '../../../scene/beveledBox';
 import type { Point3 } from '../shapes';
 
 /**
@@ -68,8 +67,7 @@ function stretch(min: number, max: number, size: number) {
 
 /**
  * The cushion fitted exactly into a box centred on the origin, its puffed face up (a seat) or
- * towards +Z (a back). The face against the frame is left open. UVs are in metres, laid flat
- * along each triangle's main axis like the other upholstery.
+ * towards +Z (a back). UVs are in metres, laid flat along each triangle's main axis like the other upholstery.
  */
 export function cushionData(
   packed: PackedMesh,
@@ -101,19 +99,13 @@ export function cushionData(
   // A vertex is shared by the triangles that lay their cloth along the same axis.
   const emitted = new Map<number, number>();
   for (let i = 0; i < indices.length; i += 3) {
-    const corners = [indices[i], indices[i + 1], indices[i + 2]];
+    // Blender winds its faces the other way round.
+    const corners = [indices[i + 2], indices[i + 1], indices[i]];
     const facingSum = [0, 1, 2].map((axis) =>
       corners.reduce((sum, k) => sum + directions[k][axis], 0),
     ) as Point3;
     const sizes = facingSum.map(Math.abs);
     const axis = sizes.indexOf(Math.max(...sizes));
-    if (
-      windsWithNormal(
-        corners.map((k) => points[k]),
-        facingSum,
-      )
-    )
-      corners.reverse();
     for (const k of corners) {
       const key = k * 3 + axis;
       let vertex = emitted.get(key);
