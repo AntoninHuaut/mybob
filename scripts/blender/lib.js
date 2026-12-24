@@ -60,10 +60,10 @@ function hollows(points, normals, faces, rings) {
 
 /**
  * Smooths and decimates a detailed shell. The folds the light mesh loses stay in its shading,
- * through the detailed mesh's normals. With `shading`, it also keeps how much of the light
+ * through the detailed mesh's normals. It also keeps how much of the light
  * reaches the bottom of each fold: 1 on a crest, less by `shading` per metre of depth.
  */
-export function lighten(name, vertices, faces, triangles, shading = 0) {
+export function lighten(name, vertices, faces, triangles, shading) {
   const detailed = object(`${name}-detailed`, mesh(`${name}-detailed`, vertices, faces));
   for (const polygon of detailed.data.polygons) polygon.use_smooth = true;
   const smooth = detailed.modifiers.new('smooth', 'SMOOTH');
@@ -106,7 +106,7 @@ export function lighten(name, vertices, faces, triangles, shading = 0) {
     });
   };
   return {
-    ...(shading && { shades: shade() }),
+    shades: shade(),
     positions: [...result.vertices].flatMap(({ co }) =>
       [co.x, co.y, co.z].map((v) => Math.round(v * 1e4)),
     ),

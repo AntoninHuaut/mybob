@@ -51,11 +51,11 @@ export const bed: PieceBuilder = (c) => {
   const mattressBottom = legHeight + baseHeight;
   const mattressTop = mattressBottom + mattressHeight;
 
-  const mattress = (margin: number, from: number, to: number) => {
-    const size = [Math.max(0.1, w - margin * 2), mattressHeight, Math.max(0.1, to - from)] as const;
-    const soft = { radius: Math.min(0.04, mattressHeight / 4), crown: 0, steps: 2 };
-    const y = mattressBottom + mattressHeight / 2;
-    shape(softBoxData(...size, soft), roles.pale, 0, y, (from + to) / 2);
+  const mattress = (margin: number, from: number, to: number, top = mattressTop) => {
+    const height = top - mattressBottom;
+    const soft = { radius: Math.min(0.04, height / 4), crown: 0, steps: 2 };
+    const data = softBoxData(w - margin * 2, height, to - from, soft);
+    shape(data, roles.pale, 0, mattressBottom + height / 2, (from + to) / 2);
   };
   const [head, foot] = [bodyZ - bodyD / 2, bodyZ + bodyD / 2];
   // A bed never set up is shown made, in its own colour.
@@ -71,21 +71,26 @@ export const bed: PieceBuilder = (c) => {
     bedding.roughness = 0.94;
     bedding.metallic = 0;
   }
-  const headroom = Math.max(0.02, h - mattressTop);
+  const headroom = h - mattressTop;
+  const loft = Math.max(0.02, Math.min(0.1, headroom));
+  // Without room above the mattress, the duvet sinks into it rather than rise over the bed's height.
+  const bedTop = Math.min(mattressTop, h - loft);
+  const margin = Math.min(DUVET_MARGIN, w / 6, bodyD / 6);
   const pillowDepth = Math.min(0.48, bodyD * 0.24);
   const duvetHead = head + pillowDepth * 0.92;
   // Two blocks end to end: the bare head at its full width, the rest drawn in under the duvet.
-  const covered = duvetHead + 0.05;
-  mattress(0.04, head, covered);
-  mattress(DUVET_MARGIN, covered, foot - DUVET_MARGIN);
+  const covered = duvetHead + Math.min(0.05, bodyD * 0.05);
+  mattress(margin * 0.6, head, covered, bedTop);
+  mattress(margin, covered, foot - margin, bedTop);
+  const gap = Math.min(0.005, margin / 4);
   const duvet = duvetData(DUVET, {
-    width: w - 0.01,
-    length: foot - 0.005 - duvetHead,
-    drop: mattressHeight,
-    loft: Math.min(0.1, headroom),
-    margin: DUVET_MARGIN - 0.005,
+    width: w - 2 * gap,
+    length: foot - gap - duvetHead,
+    drop: bedTop - mattressBottom,
+    loft,
+    margin: margin - gap,
   });
-  shape(duvet, bedding, 0, mattressTop, duvetHead);
+  shape(duvet, bedding, 0, bedTop, duvetHead);
 
   const pillowHeight = Math.min(0.17, headroom);
   if (pillowHeight < 0.03) return;
@@ -97,6 +102,6 @@ export const bed: PieceBuilder = (c) => {
       bedding,
       side * w * 0.24,
       mattressTop + pillowHeight / 2,
-      head + pillowDepth / 2 + 0.01,
+      head + pillowDepth / 2 + Math.min(0.01, pillowDepth * 0.02),
     );
 };

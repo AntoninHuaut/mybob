@@ -1275,9 +1275,14 @@ test('stoves and fireplaces fill their box without leaving it', () => {
   const { scene, layer, cleanup } = setup();
   try {
     for (const kind of ['wood-stove', 'pellet-stove', 'fireplace'] as const)
-      for (const scale of [0.6, 1, 2]) {
-        const { width, depth, height } = createFurniture({ kind });
-        const size = { width: width * scale, depth: depth * scale, height: height * scale };
+      for (const [width, depth, height] of [
+        [0.55, 0.48, 0.92],
+        [0.55, 0.15, 0.92],
+        [0.15, 0.48, 0.92],
+        [0.55, 0.48, 0.05],
+        [5, 1, 5],
+      ]) {
+        const size = { width, depth, height };
         layer.setItems([createFurniture({ id: 'fire', kind, position: [6, 6], ...size })]);
         const boxes = scene.meshes
           .filter((mesh) => mesh.metadata?.kind === 'furniture' && mesh.metadata.id === 'fire')
@@ -1291,6 +1296,8 @@ test('stoves and fireplaces fill their box without leaving it', () => {
         [size.width, size.height, size.depth].forEach((length, axis) =>
           assert.ok(Math.abs(reach[axis] - length) < 1e-3, `${kind} ${axis}: ${reach[axis]}`),
         );
+        const vertices = scene.meshes.reduce((sum, mesh) => sum + mesh.getTotalVertices(), 0);
+        assert.ok(vertices < 5000, `${kind}: ${vertices} vertices`);
       }
   } finally {
     cleanup();

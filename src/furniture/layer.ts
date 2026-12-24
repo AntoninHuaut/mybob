@@ -1202,6 +1202,8 @@ export class FurnitureLayer {
       }
       material.clipPlane = plan ? new Plane(0, 1, 0, -10000) : null;
       mesh.material = material;
+      // The plan stays flat: no shade in the folds of a duvet or a cushion.
+      mesh.useVertexColors = !plan;
     }
   }
 

@@ -10,14 +10,14 @@ export interface PackedMesh {
   positions: string;
   normals: string;
   indices: string;
-  shades?: string;
+  shades: string;
 }
 
 interface UnpackedMesh {
   positions: Point3[];
   normals: Point3[];
   indices: Uint16Array;
-  shades?: Uint8Array;
+  shades: Uint8Array;
   min: Point3;
   max: Point3;
 }
@@ -41,7 +41,7 @@ function unpack(packed: PackedMesh): UnpackedMesh {
     positions,
     normals: points(new Int8Array(bytes(packed.normals)), 127),
     indices: new Uint16Array(bytes(packed.indices)),
-    ...(packed.shades && { shades: new Uint8Array(bytes(packed.shades)) }),
+    shades: new Uint8Array(bytes(packed.shades)),
     min: reach(Math.min),
     max: reach(Math.max),
   };
@@ -105,7 +105,7 @@ function fitted(
         const [x, y, z] = points[k];
         out.positions.push(x, y, z);
         out.normals.push(...directions[k]);
-        if (shades) out.colors.push(...Array(3).fill(shades[k] / 255), 1);
+        out.colors.push(...Array(3).fill(shades[k] / 255), 1);
         out.uvs.push(...(axis === 0 ? [z, y] : axis === 1 ? [x, z] : [x, y]));
       }
       triangles.push(vertex);
@@ -114,7 +114,7 @@ function fitted(
   data.positions = out.positions;
   data.normals = out.normals;
   data.uvs = out.uvs;
-  if (shades) data.colors = out.colors;
+  data.colors = out.colors;
   data.indices = triangles;
   return data;
 }
@@ -163,7 +163,7 @@ export function cushionData(
   return fitted(mesh, warps, up ? lying : (point) => point);
 }
 
-/** The mattress the duvet was dropped on, across and along, its top at z = 0. */
+/** The mattress the duvet was dropped on (`mattress` in build-meshes.mjs), its top at z = 0. */
 const DRAPED = { across: 1.46 / 2, foot: -1.42 / 2 };
 
 /**
@@ -187,19 +187,23 @@ export function duvetData(
   const fold = 0.1;
   const { across, foot } = DRAPED;
   const side = width / 2 - margin;
+  // On a tiny bed the folds shrink instead of crossing over.
+  const [foldAcross, foldFoot] = [side / 2, (length - margin) / 2].map((room) =>
+    Math.min(fold, room),
+  );
   const warps = [
     [
       [min[0], -width / 2],
       [-across, -side],
-      [fold - across, fold - side],
-      [across - fold, side - fold],
+      [fold - across, foldAcross - side],
+      [across - fold, side - foldAcross],
       [across, side],
       [max[0], width / 2],
     ],
     [
       [min[1], -length],
       [foot, margin - length],
-      [foot + fold, margin + fold - length],
+      [foot + fold, margin + foldFoot - length],
       [max[1], 0],
     ],
     [

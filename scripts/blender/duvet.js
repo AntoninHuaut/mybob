@@ -140,8 +140,4 @@ const outside = seen.map((face) =>
 );
 const result = lighten(name, shell, outside, triangles, shading);
 fs.write(`${name}.json`, JSON.stringify(result));
-const reach = [0, 1, 2].map((axis) => {
-  const values = shell.map((p) => p[axis]);
-  return [Math.min(...values), Math.max(...values)];
-});
-return { triangles: result.indices.length / 3, reach };
+return { triangles: result.indices.length / 3 };

@@ -189,10 +189,13 @@ test('a made bed stays inside its box at every size, its duvet hanging to the bo
     { width: 0.9, depth: 1.9, height: 0.7 },
     { width: 1.6, depth: 2, height: 0.75 },
     { width: 2, depth: 2.2, height: 1.1 },
+    // No headroom above the mattress, then far smaller than any real bed.
+    { width: 1.6, depth: 2, height: 0.625 },
+    { width: 0.3, depth: 0.2, height: 0.7 },
+    { width: 0.1, depth: 0.1, height: 0.7 },
   ];
   for (const [i, size] of sizes.entries())
     for (const params of [tediber, undefined]) {
-      if (params && size.height < 0.7) continue;
       const bed = createFurniture({ id: `bed-${i}`, kind: 'bed', position: [0, 0], ...size });
       layer.setItems([params ? { ...bed, params } : bed] as FurnitureItem[]);
       const meshes = scene.meshes.filter(
@@ -203,6 +206,7 @@ test('a made bed stays inside its box at every size, its duvet hanging to the bo
       let duvetFoot = -Infinity;
       for (const mesh of meshes) {
         const points = mesh.getVerticesData('position')!;
+        assert.ok(mesh.getVerticesData('normal')!.every(Number.isFinite));
         const along = (axis: number) =>
           Array.from(points)
             .filter((_, index) => index % 3 === axis)
@@ -215,7 +219,7 @@ test('a made bed stays inside its box at every size, its duvet hanging to the bo
         const { legHeight, baseHeight } = params ?? defaultBedParams(size.height);
         assert.ok(Math.abs(Math.min(...along(1)) - legHeight - baseHeight) < 1e-3);
       }
-      assert.ok(Math.abs(duvetFoot - size.depth / 2 + 0.005) < 1e-3);
+      assert.ok(duvetFoot > size.depth / 2 - 0.006);
     }
   layer.dispose();
   scene.dispose();

@@ -86,7 +86,8 @@ async function simulate({ script, ...params }, work) {
   return `export const ${params.name}: PackedMesh = {
   positions: '${base64(Int16Array.from(mesh.positions))}',
   normals: '${base64(Int8Array.from(mesh.normals))}',
-  indices: '${base64(Uint16Array.from(mesh.indices))}',${mesh.shades ? `\n  shades: '${base64(Uint8Array.from(mesh.shades))}',` : ''}
+  indices: '${base64(Uint16Array.from(mesh.indices))}',
+  shades: '${base64(Uint8Array.from(mesh.shades))}',
 };
 `;
 }
