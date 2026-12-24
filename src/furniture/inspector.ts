@@ -390,7 +390,7 @@ export class FurnitureInspector {
         return true;
       }
       if (!this.adapter.onApplyDraft(next.items, draft.selectedId, next.sections)) {
-        this.previewing = false;
+        this.endPreview();
         this.refuse('Modification refusée.', field);
         return false;
       }
@@ -532,8 +532,10 @@ export class FurnitureInspector {
       event.stopPropagation();
       if (this.adapter.getLinkingPost?.() !== undefined)
         this.adapter.onLinkPost?.(this.id!, undefined);
-      else if (typing) this.refresh();
-      else this.back();
+      else if (typing) {
+        this.endPreview();
+        this.refresh();
+      } else this.back();
       return;
     }
     const key = event.key.toLowerCase();
@@ -587,9 +589,14 @@ export class FurnitureInspector {
 
   private reset() {
     const { items, sections } = this.start;
+    this.endPreview();
     this.applying = true;
-    const done = this.adapter.onApplyDraft(items, this.id, sections);
-    this.applying = false;
+    let done = false;
+    try {
+      done = this.adapter.onApplyDraft(items, this.id, sections);
+    } finally {
+      this.applying = false;
+    }
     if (!done) return;
     this.read();
     this.refresh();

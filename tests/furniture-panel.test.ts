@@ -1940,3 +1940,20 @@ test('closing the catalogue falls back to Ajouter when its outside opener is hid
     cleanup();
   }
 });
+
+test('Escape while previewing a colour ends the preview and restores the saved colour', () => {
+  const { window, editor, previews, getItems, cleanup } = setup(true);
+  try {
+    const color = editor.querySelector<DOMInput>('input[name="color"]')!;
+    const saved = color.value;
+    color.value = '#123456';
+    color.dispatchEvent(new window.Event('input', { bubbles: true }));
+    assert.equal(previews.at(-1)?.[0].color, '#123456');
+    color.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    assert.equal(previews.at(-1), undefined);
+    assert.equal(color.value, saved);
+    assert.equal(getItems()[0].color.toLowerCase(), saved);
+  } finally {
+    cleanup();
+  }
+});
