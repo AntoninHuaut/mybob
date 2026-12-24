@@ -493,6 +493,39 @@ test('walk aim reuses still hits and furniture changes refresh aim and shadow ca
   engine.dispose();
 });
 
+test('the furniture of the next house casts shadows even after as many changes as the last one', () => {
+  const { engine, scene, viewer } = fixture();
+  const frame = viewer as unknown as { beforeFrame(): void; releaseScene(): void };
+  const casters = (current: Scene) => {
+    const map = { renderList: [] as import('@babylonjs/core/Meshes/abstractMesh').AbstractMesh[] };
+    Object.assign(viewer, {
+      scene: current,
+      shadow: { getShadowMap: () => map },
+      shadowRefresh: { invalidate() {}, step() {} },
+    });
+    const layer = new FurnitureLayer(current, level);
+    layer.setItems([createFurniture({ kind: 'table', position: [1, 1] })]);
+    frame.beforeFrame();
+    layer.dispose();
+    return map.renderList.length;
+  };
+  Object.assign(viewer, {
+    engine,
+    renderScheduler: { cameraMoved: false, request() {} },
+    house: { doors: [], roomLights: [] },
+    headset: { walk: { step() {} }, dispose() {} },
+    paused: true,
+    keys: new HeldKeys(),
+    aim: new WalkAim(),
+    walkRest: new WalkRest(),
+  });
+  const first = casters(scene);
+  assert.ok(first > 0);
+  frame.releaseScene();
+  assert.equal(casters(new Scene(engine)), first);
+  engine.dispose();
+});
+
 test('the plan orientation is measured only when the camera moved, and the headset emits no 2D frame', (t) => {
   const { engine, scene, viewer } = fixture();
   const scheduler = { cameraMoved: true, request() {} };
