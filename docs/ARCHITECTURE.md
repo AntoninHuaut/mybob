@@ -214,9 +214,10 @@ dropped with a level, room or wall, and gives it back when undo or redo returns 
   only its displayed level.
 - Changing level by its name keeps the view and the scene (`loadLevel` in `app/projectView.ts`,
   `viewer.showLevel`, through the same `replaceLevel` as a stair): maison fermée, Plan, or a
-  visit restarted from the new level's start; changing project starts in Vue 3D. A manual switch or a confirmed installation shows a modal guard before the rebuild. The previous picture stays until two complete frames have drawn with textures and programs ready, subject to the held-frame timeout.
-- Every change of level happens **inside the same scene** (`replaceLevel`). For a stair taken in
-  the visit (`viewer.takeStair`), it means that a headset session, which belongs to the scene, survives it: `releaseLevels` disposes
+  visit restarted from the new level's start; changing project starts in Vue 3D. A manual switch or a confirmed installation shows a modal guard before the change. The previous picture stays until two complete frames have drawn with textures and programs ready, subject to the held-frame timeout.
+- A stair or a level chosen by its name changes level **inside the same scene** (`replaceLevel`), so a
+  headset session, which belongs to the scene, survives a stair. A level chosen on the computer during a
+  headset session, or shown by a plan edit, goes through `viewer.load`. `releaseLevels` disposes
   every level house and the level overlays (plan openings, cutaway, dimensions), keeping the
   shared materials, sun, exterior, sky and cameras; `buildLevels` rebuilds them around the
   arrival level, then `onLevelChange` lets `handleLevelChange` re-mount the furniture and the level

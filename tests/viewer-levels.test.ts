@@ -6,6 +6,7 @@ import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import { addLevelBelow } from '../src/model/levelEdit';
 import { validateProject } from '../src/model/validate';
 import type { HouseProject } from '../src/model/types';
+import type { MeasureTool } from '../src/scene/measureTool';
 
 /** maison-atelier (it has a plot) stacked three times: a fictitious house with a level below and above. */
 async function stackedHouse(): Promise<HouseProject> {
@@ -229,6 +230,25 @@ test('showing another level keeps the scene, the view and the exterior, and star
       ) < 1,
       'the visit starts over from the level start',
     );
+    viewer.setMode('overview');
+    const { measureTool } = viewer as unknown as { measureTool: MeasureTool };
+    measureTool.add([1, 1]);
+    measureTool.add([2, 1]);
+    assert.equal(measureTool.hasPinned, true);
+    viewer.setEyeHeight(1.8);
+    project.levels[1].ceilingHeight = 1.8;
+    viewer.showLevel('etage');
+    assert.equal(
+      measureTool.hasPinned,
+      false,
+      'measurements belong to the level they were taken on',
+    );
+    assert.equal(scene.getMeshByName('measure-point'), null);
+    assert.ok(
+      Math.abs(viewer.displaySettings.eyeHeight - 1.7) < 1e-9,
+      'eyes stay under the ceiling',
+    );
+    viewer.showLevel('rdc');
     assert.equal(viewer.showLevel('missing'), false);
     assert.equal(viewer.level.id, 'rdc');
   } finally {

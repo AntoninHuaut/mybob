@@ -663,18 +663,9 @@ export class HouseViewer {
       ImageProcessingConfiguration.TONEMAPPING_ACES;
     scene.imageProcessingConfiguration.exposure = 1.15;
     scene.imageProcessingConfiguration.contrast = 1.02;
-    const extent = bounds(level.outline);
-    const center = new Vector3(extent.center[0], level.elevation + 0.35, extent.center[1]);
-    this.orbit = new ArcRotateCamera(
-      'overview',
-      Math.PI * 0.66,
-      0.66,
-      Math.max(extent.width, extent.depth) * 1.9,
-      center,
-      scene,
-    );
+    this.orbit = new ArcRotateCamera('overview', 0, 0, 1, Vector3.Zero(), scene);
+    this.standOrbitOver(level);
     this.orbit.lowerRadiusLimit = 2;
-    this.orbit.upperRadiusLimit = Math.max(extent.width, extent.depth) * 6;
     this.orbit.lowerBetaLimit = 0.03;
     this.orbit.upperBetaLimit = Math.PI * 0.48;
     this.orbit.wheelPrecision = 12;
@@ -1275,6 +1266,7 @@ export class HouseViewer {
     this.hasRenderedFrame = false;
     if (!this.replaceLevel(project, next, false)) this.transitions.resetWarmth();
     this.standOrbitOver(next);
+    this.eyeHeight = applyEyeHeight(this.walk, next, this.eyeHeight);
     this.placeWalk(next.spawn.position);
     if (!this.setMode(mode, exteriorView)) this.setMode('overview');
     this.requestRender();
@@ -1287,6 +1279,8 @@ export class HouseViewer {
    */
   private replaceLevel(project: HouseProject, next: Level, byStair: boolean): boolean {
     const preloaded = this.otherLevels.some((built) => built.level.id === next.id);
+    this.measureTool?.cancel();
+    this.measureTool?.clearPinned();
     this.releaseLevels();
     this.level = next;
     this.buildLevels(project, next);
