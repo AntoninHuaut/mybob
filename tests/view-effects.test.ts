@@ -967,3 +967,30 @@ test('a Vue 3D <-> maison fermée switch resets the TAA history even when occlus
     engine.dispose();
   }
 });
+
+test('a material created later joins the jitter manager in use, even when it replaces another', () => {
+  const engine = new NullEngine();
+  const scene = new Scene(engine);
+  scene.activeCamera = new UniversalCamera('walk', Vector3.Zero(), scene);
+  const old = new PBRMaterial('old level', scene);
+  const effects = new ViewEffects(scene);
+  const manager = (material: PBRMaterial) =>
+    (material.pluginManager?.getPlugin('TAAJitter') as { manager?: unknown } | null)?.manager;
+  let walk: TAAMaterialManager | undefined;
+  try {
+    scene.render();
+    old.dispose();
+    const next = new PBRMaterial('new level', scene);
+    scene.render();
+    assert.ok(manager(next), 'as many materials as before, and still armed');
+    walk = new TAAMaterialManager(scene);
+    const furniture = new PBRMaterial('furniture', scene);
+    scene.render();
+    assert.equal(manager(furniture), walk, 'the visit smooths what was built during it');
+  } finally {
+    effects.dispose();
+    walk?.dispose();
+    scene.dispose();
+    engine.dispose();
+  }
+});

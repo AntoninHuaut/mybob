@@ -3,6 +3,7 @@ import { createExteriorEnvironment } from './exteriorAmbience';
 import type { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Scene } from '@babylonjs/core/scene';
 import type { Camera } from '@babylonjs/core/Cameras/camera';
+import type { Material } from '@babylonjs/core/Materials/material';
 import type { BaseTexture } from '@babylonjs/core/Materials/Textures/baseTexture';
 import type { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import type { DefaultRenderingPipeline } from '@babylonjs/core/PostProcesses/RenderPipeline/Pipelines/defaultRenderingPipeline';
@@ -61,6 +62,11 @@ const factories: EffectFactories = {
   orbitFxaa: createOrbitFxaa,
 };
 
+/** Babylon has no public way to add one material to a manager. */
+interface JitterManager {
+  _getPlugin(material: Material): unknown;
+}
+
 /** What the overview asks of `updateOrbit` besides being on screen. */
 export interface OrbitOptions {
   /** Vue 3D on a hardware renderer, coupe or maison fermée: never a software rasteriser. */
@@ -108,7 +114,8 @@ export class ViewEffects {
   private disposed = false;
   private occlusionStrength = STANDARD_RENDER_PROFILE.occlusionStrength;
   private idleJitter?: TAAMaterialManager;
-  private armedMaterials = 0;
+  /** The materials already under the jitter manager in use. */
+  private armed = new WeakSet<Material>();
 
   constructor(
     private readonly scene: Scene,
@@ -121,10 +128,16 @@ export class ViewEffects {
   ) {
     scene.onDisposeObservable.addOnce(() => this.dispose());
     this.armJitter();
-    // Babylon attaches the plugin only to the materials present (cutaway clones come later);
-    // during the walk, its own manager holds them.
+    // Babylon attaches the plugin only to the materials present: a level or furniture built later
+    // joins the manager in use, the walk's or the idle one.
+    // (`onNewMaterialAddedObservable` fires too late, after the image that links them.)
     scene.onBeforeRenderObservable.add(() => {
-      if (!this.taa && scene.materials.length !== this.armedMaterials) this.armJitter();
+      const manager = scene._taaMaterialManager as unknown as JitterManager | null;
+      for (const material of scene.materials) {
+        if (this.armed.has(material)) continue;
+        this.armed.add(material);
+        manager?._getPlugin(material);
+      }
     });
   }
 
@@ -137,7 +150,7 @@ export class ViewEffects {
     this.idleJitter?.dispose();
     this.idleJitter = new TAAMaterialManager(this.scene);
     this.idleJitter.isEnabled = false;
-    this.armedMaterials = this.scene.materials.length;
+    this.armed = new WeakSet(this.scene.materials);
   }
 
   updateWalk(state: {

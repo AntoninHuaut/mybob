@@ -7,6 +7,7 @@ import { addLevelBelow } from '../src/model/levelEdit';
 import { validateProject } from '../src/model/validate';
 import type { HouseProject } from '../src/model/types';
 import type { MeasureTool } from '../src/scene/measureTool';
+import type { ModeTransitionCoordinator } from '../src/scene/modeTransitionCoordinator';
 
 /** maison-atelier (it has a plot) stacked three times: a fictitious house with a level below and above. */
 async function stackedHouse(): Promise<HouseProject> {
@@ -231,6 +232,24 @@ test('showing another level keeps the scene, the view and the exterior, and star
       'the visit starts over from the level start',
     );
     viewer.setMode('overview');
+    const { transitions } = viewer as unknown as { transitions: ModeTransitionCoordinator };
+    const frame = Object.getOwnPropertyDescriptor(globalThis, 'requestAnimationFrame');
+    define('requestAnimationFrame', (run: () => void) => setTimeout(run, 1));
+    try {
+      const outdated = transitions.prepareView();
+      viewer.showLevel('etage');
+      await outdated;
+      assert.ok(
+        transitions.isCold('overview'),
+        'the level that left does not vouch for the new one',
+      );
+      await transitions.prepareView();
+      assert.equal(transitions.isCold('overview'), false);
+    } finally {
+      if (frame) Object.defineProperty(globalThis, 'requestAnimationFrame', frame);
+      else Reflect.deleteProperty(globalThis, 'requestAnimationFrame');
+    }
+    viewer.showLevel('rdc');
     const { measureTool } = viewer as unknown as { measureTool: MeasureTool };
     measureTool.add([1, 1]);
     measureTool.add([2, 1]);

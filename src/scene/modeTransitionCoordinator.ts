@@ -624,6 +624,7 @@ export class ModeTransitionCoordinator {
     if (!scene) return;
     const key = this.host.currentViewKey();
     const first = this.warmth.untouched;
+    const { generation } = this.warmth;
     const preparedToken = this.modeSwitchToken;
     this.preparing = true;
     shaderLog.markView(key, 'start', pluginSummary(scene.materials));
@@ -651,7 +652,10 @@ export class ModeTransitionCoordinator {
         ._compiledEffects ?? {};
     const before = new Set(Object.keys(effects()));
     const current = () =>
-      scene === this.host.getScene() && !scene.isDisposed && key === this.host.currentViewKey();
+      scene === this.host.getScene() &&
+      !scene.isDisposed &&
+      key === this.host.currentViewKey() &&
+      generation === this.warmth.generation;
     try {
       await nextPaint();
       if (!current()) return;
@@ -732,18 +736,12 @@ export class ModeTransitionCoordinator {
         // Not only the effects: a receiver relinks once the sun shadow map is ready,
         // which only happens after its own settling frames.
         effectsReady: () =>
-          scene !== this.host.getScene() ||
-          scene.isDisposed ||
+          !current() ||
           (this.host.engine.areAllEffectsReady() &&
             (this.host.getShadowRefresh()?.settled ?? true) &&
             scene.getWaitingItemsCount() === 0),
         nextVariant: () => {
-          if (
-            scene !== this.host.getScene() ||
-            scene.isDisposed ||
-            key !== this.host.currentViewKey() ||
-            ++variant >= variants.length
-          ) {
+          if (!current() || ++variant >= variants.length) {
             return false;
           }
           selectVariant();
@@ -761,7 +759,7 @@ export class ModeTransitionCoordinator {
         this.host.updateCutaway();
         // The temporal pass blended the preparation's empty frames: they would tint the view.
         scene.activeCamera?.resetViewHistory?.();
-        if (key === this.host.currentViewKey()) this.warmth.markWarm(key);
+        if (current()) this.warmth.markWarm(key);
       }
       shaderLog.markView(key, 'end', pluginSummary(scene.materials));
       this.preparing = false;

@@ -31,7 +31,14 @@ import {
 import { applyNavigationPreferences, applyQuality } from './preferences';
 import { scheduleLinkHashUpdate } from './shareLinkSync';
 import { endWallBrush, mountRoomPaint, paintedProject } from './roomPaint';
-import { renderSectionRange, setLevelMenu, setMode, setSidebar, setSidebarTab } from './viewChrome';
+import {
+  renderSectionRange,
+  setLevelMenu,
+  setMode,
+  setSidebar,
+  setSidebarTab,
+  syncDisplayControls,
+} from './viewChrome';
 
 /*
  * The displayed project and level: loading them into the viewer, and the room panels (list,
@@ -188,6 +195,8 @@ export function handleLevelChange(_levelId: string, byStair: boolean) {
   unmountFurniture();
   app.selectedRoom = undefined;
   mountFurniture();
+  // A stair of the visit changes no view: the new furniture is told which one it stands in.
+  syncDisplayControls();
   renderLevelChrome();
   syncSelection();
   if (!app.readOnlyLink) scheduleLinkHashUpdate();

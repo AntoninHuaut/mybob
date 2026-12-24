@@ -131,7 +131,7 @@ export interface ScalePolicy {
 }
 
 /** Images measured before each decision: one slow image is not a slow machine. */
-export const FRAME_SAMPLES = 6;
+export const FRAME_SAMPLES = 12;
 
 /**
  * Images ignored at the start and after each change of scale. Shaders compile and the
@@ -210,6 +210,11 @@ export class AdaptiveResolution {
         sorted[Math.floor(sorted.length / 2)],
         sorted.reduce((sum, ms) => sum + ms, 0) / sorted.length,
       );
+      // Missed refreshes hide from the median: 48 fps on a 60 Hz screen is mostly 16.7 ms images.
+      // The worst image is left out and the others capped, so that a hitch is not a slow machine.
+      const typical = sorted[Math.floor(sorted.length / 2)];
+      const kept = sorted.slice(0, -1).map((ms) => Math.min(ms, typical * 2));
+      const steady = Math.max(pace, kept.reduce((sum, ms) => sum + ms, 0) / kept.length);
       this.samples = [];
       // A measured screen rate wins over guessing it: 60 fps sits on a 60 Hz interval, but on
       // a 120 Hz screen it is half the rate, not keeping up. A phone may draw faster than the
@@ -217,8 +222,8 @@ export class AdaptiveResolution {
       const measured = displayHz && displayHz > 0 ? 1000 / displayHz : undefined;
       const vsync =
         measured === undefined
-          ? refreshIntervalOf(pace)
-          : pace <= measured * (1 + VSYNC_TOLERANCE)
+          ? refreshIntervalOf(steady)
+          : steady <= measured * (1 + VSYNC_TOLERANCE)
             ? measured
             : undefined;
       if (measured !== undefined) this.refreshMs = measured;
@@ -229,7 +234,7 @@ export class AdaptiveResolution {
         scale > 1 &&
         (this.refreshMs === undefined
           ? vsync === undefined
-          : pace > this.refreshMs * (1 + UPSCALE_SLIP))
+          : steady > this.refreshMs * (1 + UPSCALE_SLIP))
       ) {
         // Behind the screen at an up-scale (or, started there from a saved scale, not yet
         // seen keeping up with any refresh rate): back one step, and no more climbing.

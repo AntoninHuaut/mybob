@@ -1269,6 +1269,8 @@ export class HouseViewer {
     this.eyeHeight = applyEyeHeight(this.walk, next, this.eyeHeight);
     this.placeWalk(next.spawn.position);
     if (!this.setMode(mode, exteriorView)) this.setMode('overview');
+    // The temporal passes would blend the old level into the first images.
+    this.scene.activeCamera?.resetViewHistory?.();
     this.requestRender();
     return true;
   }
@@ -1278,7 +1280,10 @@ export class HouseViewer {
    * its shaders came along, there is no preparation to wait for.
    */
   private replaceLevel(project: HouseProject, next: Level, byStair: boolean): boolean {
-    const preloaded = this.otherLevels.some((built) => built.level.id === next.id);
+    // A preparation under way draws the meshes that leave: it starts over.
+    const preloaded =
+      !this.transitions?.isPreparing &&
+      this.otherLevels.some((built) => built.level.id === next.id);
     this.measureTool?.cancel();
     this.measureTool?.clearPinned();
     this.releaseLevels();
