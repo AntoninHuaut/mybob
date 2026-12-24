@@ -169,3 +169,12 @@ Each was measured and gave a visual regression or no gain; retry only with new e
 - Merging meshes inside a room (2026-12-24, RX 9060 XT, private house, three rooms): without any
   contact shadow at all, the most that merging them could give, 0 to 0.2 ms. Pieces of furniture
   rarely share a material (154 meshes, 57 materials), and a merged group can no longer be hidden piece by piece.
+- For a slow GPU (2026-12-24, AMD Radeon integrated in a Ryzen 7 9800X3D, private house, 1029 × 489; whole
+  image about 13 ms in Visite, 6 to 8 ms in Vue 3D). Chromium draws on a second chip with
+  `--use-adapter-luid=<high>,<low>`, the `AdapterLuid` under `HKLM\SOFTWARE\Microsoft\DirectX`.
+  - Skipping Babylon's two full-size copies (`TAAPass`, `SSAOOriginalSceneColor`): 0.1 ms in Visite, within
+    the noise, and 0.2 to 0.3 ms in Vue 3D, for a chain rewired through private fields.
+  - Opaque meshes nearest first, smallest first or furniture first: from 2 ms faster to 2.5 ms slower
+    depending on the view, slower in most.
+  - A depth pass before the opaque meshes (`needDepthPrePass`): up to 2.7 ms faster in Visite, but 1.6 ms slower
+    in one view of four and 5 ms slower in Vue 3D; main thread 3 to 6 ms longer everywhere.
