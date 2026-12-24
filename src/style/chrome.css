@@ -414,10 +414,10 @@ button svg {
   .workspace:not(.sidebar-collapsed) .view-heading {
     display: none;
   }
-  /* Beside the open sidebar, the furniture actions reach the map. */
+  /* Beside the open sidebar, the furniture actions reach the map and the compass. */
   .workspace:not(.sidebar-collapsed)
     .viewport:has(.furniture-context-toolbar:not([hidden]))
-    .mini-card {
+    :is(.mini-card, .orientation) {
     display: none;
   }
 }
