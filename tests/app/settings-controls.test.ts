@@ -49,6 +49,17 @@ test('a refused flue placement keeps the selected flue and its settings', () => 
   assert.equal(house.$('#flue-inspector [name="diameter"]'), field);
 });
 
+test('a second Delete after removing a flue leaves undo one step away', () => {
+  house.$('#flue-tool').click();
+  const [flue] = house.app.current.flues!;
+  click(flue.position);
+  house.press('Delete');
+  assert.ok(house.$('#flue-inspector').hidden);
+  house.press('Delete');
+  house.press('z', { ctrlKey: true });
+  assert.equal(house.app.current.flues?.[0]?.id, flue.id);
+});
+
 test('a click on a slope places the chosen vent, and Delete removes it', () => {
   house.$('#roof-tool').click();
   const vents = () => house.app.current.site!.roofs!.flatMap((roof) => roof.vents ?? []);
