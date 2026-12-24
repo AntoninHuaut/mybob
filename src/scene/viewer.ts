@@ -9,13 +9,20 @@ import {
 } from './cameraTransition';
 import { smoothstep } from './surfaceMaps';
 import { aimedPost, type AimedPost } from './plateAim';
-import { installRoomLights, type OpeningProgressOf, type RoomLight } from './roomLights';
+import {
+  installRoomLights,
+  LAMP_NIGHT_COLOR,
+  type OpeningProgressOf,
+  type RoomLight,
+} from './roomLights';
 import {
   plateTargets,
   postAction,
   type PostAction,
 } from '../furniture/categories/wall-plate/controls';
-import { createSkyLayer, createWalkHorizon, WALK_SKY_GAIN } from './sky';
+import { createSkyLayer, createWalkHorizon, nightTint, paintSky, WALK_SKY_GAIN } from './sky';
+import { ambienceSun, type Ambience } from './ambience';
+import { LampHalos } from './lampHalos';
 import type { Layer } from '@babylonjs/core/Layers/layer';
 import { installCanonicalDefineOrder } from './canonicalDefines';
 import { installSunShadowSkip } from './sunShadowSkip';
@@ -186,6 +193,10 @@ export function findEditableFurniture(camera: UniversalCamera, scene: Scene, dis
   return editableFurnitureId(scene.pickWithRay(camera.getForwardRay(distance)));
 }
 
+/** The panes are nearly clear, which divides their own light by as much. */
+const LIT_PANE_GLOW = 2.5;
+const LIT_FROSTED_GLOW = 0.6;
+
 export class HouseViewer {
   readonly engine: AbstractEngine;
   scene!: Scene;
@@ -333,7 +344,9 @@ export class HouseViewer {
   private viewEffects?: ViewEffects;
   private sky?: Layer;
   private walkHorizon?: Mesh;
-  private solarPosition?: SolarPosition;
+  private solarPreview?: SolarPosition;
+  private ambienceChoice: Ambience = 'day';
+  private lampHalos?: LampHalos;
   private lightOn = true;
   /** Lights a switch has set apart from `lightOn`. */
   private readonly switched = new Set<string>();
@@ -665,6 +678,7 @@ export class HouseViewer {
     mergeStillExterior(this.exterior);
     const exteriorAt = performance.now();
     this.sky = createSkyLayer(scene);
+    this.lampHalos = new LampHalos(scene);
     const lowestGroundFloor =
       ground.elevation + Math.min(0, ...ground.rooms.map((room) => room.floorOffset ?? 0));
     const horizonY =
@@ -742,7 +756,7 @@ export class HouseViewer {
   private buildLevelOverlays() {
     const below = this.loadedProject && levelBelow(this.loadedProject, this.level);
     this.planOpenings = buildPlanOpenings(this.scene, this.level, hatchIndices(this.level, below));
-    this.planOpenings.setCutawayGain(this.skyGain);
+    this.planOpenings.setCutawayTint(nightTint(this.sunAltitude));
     this.wallCutaway = buildWallCutaway(this.scene, this.level);
     this.buildDimensions();
   }
@@ -1642,20 +1656,52 @@ export class HouseViewer {
 
   setSolar(position?: SolarPosition) {
     this.requestRender();
-    this.solarPosition = position;
+    this.solarPreview = position;
+    this.refreshSun();
+  }
+
+  get lightAmbience() {
+    return this.ambienceChoice;
+  }
+
+  /** A ready-made light, shown over the solar preview until « Jour » gives it back. */
+  setLightAmbience(ambience: Ambience) {
+    if (this.ambienceChoice === ambience) return;
+    this.requestRender();
+    this.ambienceChoice = ambience;
+    this.refreshSun();
+  }
+
+  private refreshSun() {
+    if (!this.scene) return;
     this.updateSky();
     this.updateLighting();
   }
 
-  private get skyGain() {
-    return this.solarPosition && this.mode !== 'plan'
-      ? 0.08 + 0.92 * twilight(this.solarPosition.altitudeDeg)
-      : 1;
+  private get solarPosition(): SolarPosition | undefined {
+    return ambienceSun(this.ambienceChoice) ?? this.solarPreview;
   }
 
-  /** The background is too dark for the page's ink: the texts laid straight on it turn light. */
+  /** None in the plan, whose light is neutral, nor under the standard light. */
+  private get sunAltitude() {
+    return this.mode === 'plan' ? undefined : this.solarPosition?.altitudeDeg;
+  }
+
+  /** Where the sky's light comes from: at night the scene's sun is the moon, not the real one. */
+  private get skyDirection() {
+    const direction = this.solarPosition?.lightDirection;
+    return direction
+      ? new Vector3(direction.x, direction.y, direction.z)
+      : this.lighting.sun.direction;
+  }
+
+  private get nightShare() {
+    return this.sunAltitude === undefined ? 0 : 1 - twilight(this.sunAltitude);
+  }
+
+  /** The background is dark: the interface takes its night colours. */
   get darkSky() {
-    return this.skyGain < 0.45;
+    return this.nightShare > 0.6;
   }
 
   /**
@@ -1664,21 +1710,24 @@ export class HouseViewer {
    * in Visite, seen from a room.
    */
   private updateSky() {
-    const gainFactor = this.skyGain;
-    this.planOpenings?.setCutawayGain(gainFactor);
+    const tint = nightTint(this.sunAltitude);
+    this.planOpenings?.setCutawayTint(tint);
     const horizon = this.walkHorizon?.material as StandardMaterial | undefined;
-    horizon?.emissiveColor.set(gainFactor, gainFactor, gainFactor);
-    horizon?.diffuseColor.set(gainFactor, gainFactor, gainFactor);
+    horizon?.emissiveColor.copyFrom(tint);
+    horizon?.diffuseColor.copyFrom(tint);
     this.walkHorizon?.setEnabled(this.mode === 'walk');
     if (this.scene) {
       this.scene.clearColor =
         this.mode === 'plan' && !this.currentPlanColors
           ? new Color4(0.957, 0.957, 0.941, 0)
           : new Color4(0.918, 0.925, 0.906, 0);
+      // The headset has no sky layer: its plain background takes the night itself.
+      if (this.immersive) this.scene.clearColor.multiplyInPlace(tint.toColor4(1));
     }
     if (!this.sky) return;
     this.sky.isEnabled = this.mode !== 'plan' && !this.immersive;
-    const gain = gainFactor * (this.mode === 'walk' ? WALK_SKY_GAIN : 1);
+    paintSky(this.sky, this.sunAltitude);
+    const gain = this.mode === 'walk' ? WALK_SKY_GAIN : 1;
     this.sky.color.set(gain, gain, gain, 1);
   }
 
@@ -1874,14 +1923,22 @@ export class HouseViewer {
   }
 
   private updateLamps() {
+    const lamps = [...this.house.roomLights, ...this.wallLamps];
     applyFixtureLights(
       this.scene,
-      [...this.house.roomLights, ...this.wallLamps],
+      lamps,
       this.mode,
       (id) => this.isLit(id),
       this.solarPosition?.altitudeDeg,
       this.openingProgress(),
     );
+    const night = this.mode === 'overview' ? this.nightShare : 0;
+    this.lampHalos?.update(lamps, night);
+    // From outside, a lit house shows by its windows; the panes let too little of a room through.
+    const lit = this.exteriorView && lamps.some(({ intensity }) => intensity > 0) ? night : 0;
+    const glow = (strength: number) => LAMP_NIGHT_COLOR.scale(strength * lit);
+    this.materials?.glass.emissiveColor.copyFrom(glow(LIT_PANE_GLOW));
+    this.materials?.frosted?.emissiveColor.copyFrom(glow(LIT_FROSTED_GLOW));
   }
 
   private openingProgress(): OpeningProgressOf {
@@ -1918,7 +1975,7 @@ export class HouseViewer {
       ]);
     this.viewEffects.updateEnvironment(
       this.mode,
-      this.lighting.sun.direction,
+      this.skyDirection,
       this.solarPosition?.altitudeDeg,
     );
     if (interior) this.house.highlights.forEach((m) => m.setEnabled(false));
@@ -1953,7 +2010,7 @@ export class HouseViewer {
     });
     this.viewEffects.updateEnvironment(
       this.mode,
-      this.lighting.sun.direction,
+      this.skyDirection,
       this.solarPosition?.altitudeDeg,
     );
     this.notifyAmbienceChange();

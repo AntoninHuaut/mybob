@@ -72,6 +72,10 @@ The « Plans et précision » button opens on the areas, not on the document not
 
 Every frosted surface — the floating navbar, the sidebar and its rail, the right tool column, the view pills and the navigation panel — shares the two classes `glass` and `glass-strong` (`src/style/chrome.css`): hairline border, translucent veil, `blur(18px) saturate(1.15)` and a soft shadow, with the strong variant the opaque one menus and banners sit on. A surface that needs to diverge overrides a single token on top of the class, never re-spells the recipe.
 
+## The interface at night
+
+When the sky is dark (Ambiance « Nuit », or a night set in Soleil), `:root.night` in `src/style/basecoat-theme.css` replaces the tokens: dark, more translucent panels, light ink, a brighter green. A rule must take its colours from tokens (`--ink-rgb`, `--panel-rgb`, `--paper-rgb` for translucent ones, `--primary-foreground` on green), never from a literal white or ink. Plan is always in the light theme.
+
 ## One dropdown design
 
-Every dropdown follows the header level menu (`#header-level-menu`): a `glass` card on `--glass-bg-strong`, 34 px rows, a green-tinted checked row with the green checkmark on its right edge, and the teal `--ring` on the trigger while it is open. The native selects join it through the `appearance: base-select` rules in `src/style/basecoat-theme.css`, which theme `::picker(select)`, `option::checkmark` and `select:open` the same way; browsers without `base-select` keep their native popup.
+Every dropdown follows the header level menu (`#header-level-menu`): a `glass` card on `--glass-bg-strong`, 34 px rows, a green-tinted checked row with the green checkmark on its right edge, and the teal `--ring` on the trigger while it is open. The Ambiance menu shares its rows; its trigger fills with green like the other buttons of the tool column. The native selects join it through the `appearance: base-select` rules in `src/style/basecoat-theme.css`, which theme `::picker(select)`, `option::checkmark` and `select:open` the same way; browsers without `base-select` keep their native popup.

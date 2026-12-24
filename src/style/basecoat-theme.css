@@ -37,23 +37,27 @@
   --chevron-down-icon-50: var(--chevron-down-icon);
   --check-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5 10 17.5 19 7'/%3E%3C/svg%3E");
 
+  /* Channels of the ink and of the panels, for the translucent mixes of both. */
+  --ink-rgb: 32 49 46;
+  --panel-rgb: 252 252 249;
+  --paper-rgb: 247 246 241;
+  --glass-edge: rgb(255 255 255 / 72%);
+
   /* App aliases referencing Basecoat tokens as single source of truth */
   --ink: var(--foreground);
   --chalk: var(--background);
   --paper: var(--background);
   --surface: var(--card);
-  --surface-floating: rgb(252 252 249 / 88%);
-  --glass-bg: rgb(252 252 249 / 88%);
-  --glass-bg-strong: rgb(252 252 249 / 94%);
-  --glass-border: rgb(32 49 46 / 10%);
-  --glass-track: rgb(32 49 46 / 5%);
-  --glass-hover: rgb(32 49 46 / 8%);
+  --surface-floating: rgb(var(--panel-rgb) / 88%);
+  --glass-bg: rgb(var(--panel-rgb) / 88%);
+  --glass-bg-strong: rgb(var(--panel-rgb) / 94%);
+  --glass-border: rgb(var(--ink-rgb) / 10%);
+  --glass-track: rgb(var(--ink-rgb) / 5%);
+  --glass-hover: rgb(var(--ink-rgb) / 8%);
   --glass-shadow:
-    0 10px 30px rgb(32 49 46 / 10%), 0 2px 6px rgb(32 49 46 / 4%),
-    inset 0 1px 0 rgb(255 255 255 / 72%);
+    0 10px 30px rgb(32 49 46 / 10%), 0 2px 6px rgb(32 49 46 / 4%), inset 0 1px 0 var(--glass-edge);
   --glass-shadow-lg:
-    0 14px 40px rgb(32 49 46 / 12%), 0 2px 6px rgb(32 49 46 / 5%),
-    inset 0 1px 0 rgb(255 255 255 / 72%);
+    0 14px 40px rgb(32 49 46 / 12%), 0 2px 6px rgb(32 49 46 / 5%), inset 0 1px 0 var(--glass-edge);
   --surface-subtle: #f4f6f4;
   --surface-soft: var(--muted);
   --surface-hover: var(--accent);
@@ -61,6 +65,7 @@
   --green-dark: #23493f;
   --green-soft: #dce8e2;
   --green-tint: rgb(47 94 82 / 12%);
+  --green-edge: rgb(47 94 82 / 28%);
   --coral: #c85a3e;
   --danger: var(--destructive);
   --danger-dark: #7d291c;
@@ -98,6 +103,66 @@
   font-size: 14px;
   color: var(--foreground);
   background: var(--background);
+}
+
+/*
+ * The interface at night (`syncDarkSky`): dark, more translucent panels, so that the lit house
+ * stays the brightest thing on screen. Only tokens change; Plan keeps the light theme.
+ */
+:root.night {
+  color-scheme: dark;
+  --background: #131d2b;
+  --foreground: #e6ecf0;
+  --card: #1a2636;
+  --card-foreground: #e6ecf0;
+  --popover: #1a2636;
+  --popover-foreground: #e6ecf0;
+  --primary: #7fcbb4;
+  --primary-foreground: #0d1c1a;
+  --chevron-down-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23a9b8c6' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  --check-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%230d1c1a' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5 10 17.5 19 7'/%3E%3C/svg%3E");
+  --secondary: #243246;
+  --secondary-foreground: #e6ecf0;
+  --muted: #243246;
+  --muted-foreground: #a9b8c6;
+  --accent: #2a3d4d;
+  --accent-foreground: #9adbc7;
+  --destructive: #ef9a88;
+  --border: #324256;
+  --input: #42546a;
+  --ring: #7fcbb4;
+  --sidebar: #131d2b;
+  --sidebar-foreground: #e6ecf0;
+  --sidebar-primary: #7fcbb4;
+  --sidebar-primary-foreground: #0d1c1a;
+  --sidebar-accent: #2a3d4d;
+  --sidebar-accent-foreground: #9adbc7;
+  --sidebar-border: #324256;
+  --sidebar-ring: #7fcbb4;
+
+  --ink-rgb: 230 236 240;
+  --panel-rgb: 24 35 51;
+  --paper-rgb: 19 29 43;
+  --glass-edge: rgb(255 255 255 / 9%);
+  --glass-bg: rgb(var(--panel-rgb) / 62%);
+  --glass-bg-strong: rgb(var(--panel-rgb) / 90%);
+  --glass-border: rgb(var(--ink-rgb) / 14%);
+  --surface-floating: rgb(var(--panel-rgb) / 72%);
+  --surface-subtle: #202d3f;
+  --green-dark: #a5e0ce;
+  --green-soft: #28504a;
+  --green-tint: rgb(127 203 180 / 20%);
+  --green-edge: rgb(127 203 180 / 38%);
+  --danger-dark: #f6b5a7;
+  --danger-soft: #45282a;
+  --danger-border: #7a4640;
+  --warning: #e6bd7c;
+  --warning-soft: #3e3524;
+  --warning-border: #6e5c37;
+  --success-soft: #234039;
+  --success-border: #3f6e62;
+  --field-border-hover: #6a8296;
+  --focus-ring-soft: rgb(127 203 180 / 25%);
 }
 
 @layer components {
@@ -400,7 +465,7 @@
   /* Project header select sits inside .header-select-wrap which owns border, house icon & focus ring. */
   .header-select-wrap {
     /* Opaque: the picker icon's gradient fades a long name out before the chevron. */
-    --select-bg: #f1f2ee;
+    --select-bg: var(--surface-subtle);
   }
   .header-select-wrap:is(:hover, :focus-within, :has(select:open)) {
     --select-bg: var(--surface);

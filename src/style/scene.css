@@ -184,10 +184,6 @@
   color: var(--green);
   font-weight: 600;
 }
-/* Laid straight on the sky; in a walk, a light panel sits behind them. */
-.viewport.dark-sky:not(.walking) :is(#view-title, #view-subtitle) {
-  color: #e8ece6 !important;
-}
 .stair-navigation {
   position: absolute;
   inset: 0;
@@ -284,6 +280,10 @@
 .plan-editing .mini-card {
   display: none;
 }
+/* Its paper would be the brightest thing beside the house at night. */
+.night .minimap-svg {
+  filter: brightness(0.72);
+}
 .plan-edit-stack {
   position: absolute;
   z-index: 4;
@@ -325,7 +325,7 @@
 .plan-edit-bar button[aria-pressed='true'],
 .plan-edit-bar button[aria-pressed='true']:hover:not(:disabled) {
   background: var(--green);
-  color: white;
+  color: var(--primary-foreground);
 }
 .plan-edit-bar button kbd {
   padding: 0 4px;

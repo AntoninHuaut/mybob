@@ -2,6 +2,7 @@ import type { FurnitureKind } from '../model';
 import type { CategoryAction, CategoryModel, FurniturePreset } from './categoryModel';
 import { bathroomModel } from './bathroom/model';
 import { bedModel } from './bed/model';
+import { carModel } from './car/model';
 import { customModel } from './custom/model';
 import { hoodModel } from './hood/model';
 import { kitchenModel } from './kitchen/model';
@@ -57,6 +58,8 @@ export const CATEGORY_MODELS: Record<FurnitureKind, CategoryModel> = {
   'cube-shelf': cubeShelfModel,
   turntable: turntableModel,
   hood: hoodModel,
+  'fiat-500e': carModel,
+  'ford-fiesta': carModel,
   custom: customModel,
 };
 

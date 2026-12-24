@@ -49,7 +49,8 @@ dimensions and click where they go. Pieces
 cannot go through walls. Preview furniture proportions and finishes in the form. Organize pieces into collapsible sections and duplicate
 the plan as a sub-project of the same house to compare versions.
 
-**Check the light.** Soleil shows the approximate sunlight for a place, a date and a time.
+**Check the light.** Soleil shows the approximate sunlight for a place, a date and a time. Ambiance
+switches between day, golden hour and night.
 
 **Share it.** [Project links](docs/PROJECT-FORMAT.md#sharing-by-link) include all sub-projects,
 levels and any solar location. Choose an image to share only the current view.

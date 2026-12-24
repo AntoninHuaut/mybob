@@ -23,6 +23,8 @@ import {
   type SidebarCollapsedStyle,
 } from '../ui/sidebarState';
 import { activeButton, el } from './dom';
+import { AMBIENCE_STORAGE, parseAmbience, type Ambience } from '../scene/ambience';
+import { AMBIENCE_CHOICES } from '../ui/ambienceMenu';
 import { popoverMenu } from './popover';
 import { app } from './state';
 import { closeFurnitureEditor, setFurnitureView } from './furnitureController';
@@ -126,6 +128,12 @@ export const setNavigationPanel = popoverMenu({
   button: '#tool-navigation',
 });
 
+export const setAmbienceMenu = popoverMenu({
+  menu: '#ambience-menu',
+  button: '#tool-ambience',
+  firstItem: '[aria-checked=true]',
+});
+
 export const setHeaderMenu = setHeaderMenuState;
 
 export function setLevelMenu(open: boolean, restoreFocus = true) {
@@ -149,6 +157,31 @@ export function readPlanColorsPreference(): boolean {
     return parsePlanColors(localStorage.getItem(PLAN_COLORS_STORAGE));
   } catch {
     return false;
+  }
+}
+
+export function setAmbience(ambience: Ambience, persist = true) {
+  app.viewer.setLightAmbience(ambience);
+  syncDarkSky();
+  const { label, icon: name } = AMBIENCE_CHOICES[ambience];
+  const button = el('#tool-ambience');
+  button.title = `Ambiance : ${label}`;
+  button.querySelector('svg')!.outerHTML = icon(name);
+  for (const choice of document.querySelectorAll<HTMLElement>('[data-ambience]'))
+    choice.setAttribute('aria-checked', String(choice.dataset.ambience === ambience));
+  if (!persist) return;
+  try {
+    localStorage.setItem(AMBIENCE_STORAGE, ambience);
+  } catch {
+    /* optional persistence */
+  }
+}
+
+export function readAmbiencePreference(): Ambience {
+  try {
+    return parseAmbience(localStorage.getItem(AMBIENCE_STORAGE));
+  } catch {
+    return 'day';
   }
 }
 
@@ -222,7 +255,7 @@ export function syncDisplayControls() {
   setHidden(el<HTMLButtonElement>('#tool-passage'), viewer.mode !== 'plan');
   syncPassageTool();
   activeButton('#tool-passage', passageToolActive());
-  setHidden(el<HTMLButtonElement>('#tool-solar'), viewer.mode === 'plan');
+  for (const id of ['#tool-solar', '#tool-ambience']) setHidden(el(id), viewer.mode === 'plan');
   const lightsBtn = el<HTMLButtonElement>('#tool-lights');
   lightsBtn.disabled = viewer.mode === 'plan';
   lightsBtn.title =
@@ -296,7 +329,9 @@ export function syncWalkStartOverlay() {
   }
 }
 
-export const syncDarkSky = () => el('#viewport').classList.toggle('dark-sky', app.viewer.darkSky);
+/** A dark sky turns the interface dark with it (`:root.night`). */
+export const syncDarkSky = () =>
+  document.documentElement.classList.toggle('night', app.viewer.darkSky);
 
 /** Called only after the viewer has accepted and applied a transition. */
 export function syncViewChrome() {

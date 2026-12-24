@@ -11,7 +11,11 @@ import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import type { Level } from '../src/model/types';
 import { buildHouse, FIXTURE_LIGHT_INTENSITY } from '../src/scene/buildHouse';
 import type { Materials } from '../src/scene/materials';
-import { INTERIOR_FIXTURE_INTENSITY, NIGHT_FIXTURE_INTENSITY } from '../src/scene/interiorAmbience';
+import {
+  INTERIOR_FIXTURE_INTENSITY,
+  NIGHT_FIXTURE_INTENSITY,
+  NIGHT_OVERVIEW_FIXTURE_INTENSITY,
+} from '../src/scene/interiorAmbience';
 import {
   applyFixtureLights,
   applyShadowTier,
@@ -117,8 +121,22 @@ test('solar previews drive the sun, keep the plan neutral and restore the initia
   assert.equal(sun.intensity, 0);
   assert.equal(sky.intensity, 0.9);
   lighting.apply('overview', level, { ...solar, altitudeDeg: -12, daylight: false });
-  assert.equal(sun.intensity, 0);
-  assert.equal(sky.intensity, 0.1);
+  assert.equal(sun.intensity, 0.7, 'the moon lights Vue 3D');
+  assert.equal(sky.intensity, 0.34);
+  lighting.apply('overview', level, { ...solar, altitudeDeg: -3, daylight: false });
+  assert.equal(sun.intensity, 0, 'dusk does not brighten again once the sun is down');
+  lighting.apply('overview', level, { ...solar, altitudeDeg: -12, daylight: false });
+  assert.ok(sun.diffuse.b > sun.diffuse.r && sky.diffuse.b > sky.diffuse.r, 'both are cold');
+  lighting.apply('walk', level, { ...solar, altitudeDeg: -12, daylight: false });
+  assert.equal(sun.intensity, 0, 'the visit keeps its dark night');
+  lighting.apply('overview', level, {
+    ...solar,
+    sunlight: { intensity: 3.2, color: '#ff8000' },
+  });
+  assert.equal(sun.intensity, 3.2, 'an ambience sets its own sunlight');
+  assert.equal(sun.diffuse.toHexString(), '#FF8000');
+  lighting.apply('walk', level, { ...solar, sunlight: { intensity: 3.2, color: '#ff8000' } });
+  assert.equal(sun.intensity, 1.5, 'the visit keeps the strength of its own sun');
   lighting.apply('overview', level);
   assert.equal(sun.intensity, 1.1);
   assert.equal(sky.intensity, 0.58);
@@ -156,6 +174,8 @@ test('ceiling fixtures are dark in the plan, off when switched off, brighter in 
   assert.equal(lamp.intensity, INTERIOR_FIXTURE_INTENSITY, 'daylight leaves the fixtures alone');
   applyFixtureLights(scene, [lamp], 'walk', () => true, -12);
   assert.equal(lamp.intensity, NIGHT_FIXTURE_INTENSITY, 'at night they light the room');
+  applyFixtureLights(scene, [lamp], 'overview', () => true, -12);
+  assert.equal(lamp.intensity, NIGHT_OVERVIEW_FIXTURE_INTENSITY);
   applyFixtureLights(scene, [lamp], 'walk', () => false);
   assert.equal(lamp.intensity, 0);
   done();

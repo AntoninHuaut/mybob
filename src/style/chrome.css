@@ -126,7 +126,7 @@ button svg {
   padding: 2px;
   height: var(--control-height-sm);
   flex-shrink: 0;
-  border: 1px solid rgb(32 49 46 / 9%);
+  border: 1px solid rgb(var(--ink-rgb) / 9%);
   border-radius: 9px;
   background: var(--glass-track);
   box-shadow: none;
@@ -142,7 +142,7 @@ button svg {
   color: var(--ink);
 }
 .app-header .floor-level-button:hover:not(:disabled) {
-  background: rgb(255 255 255 / 80%);
+  background: rgb(var(--panel-rgb) / 80%);
   color: var(--green);
 }
 
@@ -165,7 +165,7 @@ button svg {
     height: 40px !important;
   }
   .app-header :is(.header-level-wrap, #header-more) {
-    background: #f1f2ee !important;
+    background: var(--surface-subtle) !important;
   }
   /* `text-overflow` does not reach the text of a `base-select`: a long name fades out instead. */
   .app-header .header-select-wrap select.select::picker-icon {
@@ -309,7 +309,7 @@ button svg {
   padding: 0 3px;
   border-radius: 999px;
   background: var(--green);
-  color: #ffffff;
+  color: var(--primary-foreground);
   font-size: 9.5px;
   font-weight: 650;
   line-height: 15px;
@@ -520,7 +520,7 @@ canvas.painting {
   padding: 0 9px;
   border: 1px solid var(--glass-border);
   border-radius: 9px;
-  background: rgb(255 255 255 / 55%);
+  background: rgb(var(--panel-rgb) / 55%);
   color: var(--ink);
   font-size: 12px;
   font-weight: 500;
@@ -540,7 +540,7 @@ canvas.painting {
 }
 .nav-toggle-chip.active,
 .nav-toggle-chip[aria-pressed='true'] {
-  border-color: rgb(47 94 82 / 28%);
+  border-color: var(--green-edge);
   background: var(--green-tint);
   color: var(--green);
   font-weight: 600;
@@ -649,5 +649,35 @@ html.immersive {
     bottom: 12px !important;
     /* A stray tap would open the Plan, with no button left to come back to the visit. */
     pointer-events: none;
+  }
+}
+
+/* « Ambiance »: beside its button, like the navigation panel. */
+.ambience-menu {
+  position: absolute;
+  z-index: 8;
+  top: 218px;
+  right: 72px;
+  width: 172px;
+  padding: 5px;
+  border-radius: 12px;
+}
+.ambience-menu .header-menu-item {
+  min-height: 34px;
+}
+.ambience-menu [aria-checked='true'] {
+  background: var(--green-tint);
+  color: var(--green);
+  font-weight: 600;
+}
+.ambience-menu .breadcrumb-level-check {
+  margin-left: auto;
+}
+.ambience-menu [aria-checked='false'] .breadcrumb-level-check {
+  visibility: hidden;
+}
+@media (max-width: 760px), (max-height: 600px) {
+  .ambience-menu {
+    top: 130px;
   }
 }

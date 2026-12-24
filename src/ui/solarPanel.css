@@ -63,7 +63,7 @@
     height: var(--solar-control);
     padding: 2px;
     border-radius: 7px;
-    background: rgb(32 49 46 / 7%);
+    background: rgb(var(--ink-rgb) / 7%);
   }
   .solar-seasons button,
   .solar-icon-button {
@@ -101,7 +101,7 @@
   @media (hover: hover) {
     .solar-timeline-date:hover,
     .solar-icon-button:hover {
-      background: rgb(32 49 46 / 6%);
+      background: rgb(var(--ink-rgb) / 6%);
     }
     .solar-seasons button:hover,
     .solar-icon-button:hover {

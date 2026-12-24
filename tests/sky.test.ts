@@ -10,8 +10,10 @@ import {
   createSkyLayer,
   createWalkHorizon,
   horizonPixels,
+  nightTint,
   SKY_STOPS,
   skyPixels,
+  skyStops,
   WALK_SKY_GAIN,
 } from '../src/scene/sky';
 import type { Point2 } from '../src/model/types';
@@ -244,4 +246,20 @@ test('the sky shows everywhere but the plan, brighter in Visite, and a transpare
       else Reflect.deleteProperty(globalThis, name);
     });
   }
+});
+
+test('the sky follows the sun: standard high up, warm near the horizon, dark blue at night', () => {
+  const channels = (altitude?: number) =>
+    skyStops(altitude).map(([, color]) =>
+      [1, 3, 5].map((offset) => parseInt(color.slice(offset, offset + 2), 16)),
+    );
+  assert.deepEqual(skyStops(), SKY_STOPS);
+  assert.deepEqual(skyStops(45), SKY_STOPS);
+  assert.deepEqual(skyStops(17.7), SKY_STOPS, 'a winter noon is not golden');
+  const [goldenRed, , goldenBlue] = channels(8).at(-1)!;
+  assert.ok(goldenRed > goldenBlue + 40, 'the horizon glows');
+  for (const [red, , blue] of channels(-12)) assert.ok(blue > red && blue < 128);
+  assert.deepEqual(nightTint().asArray(), [1, 1, 1]);
+  const night = nightTint(-12);
+  assert.ok(night.r > 0 && night.r < night.b && night.b < 0.6);
 });
