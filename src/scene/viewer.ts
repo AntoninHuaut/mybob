@@ -2071,6 +2071,9 @@ export class HouseViewer {
       get level() {
         return viewer.level;
       },
+      get flightsBelow() {
+        return viewer.flightsBelow;
+      },
       site: this.site,
       eyeHeight: this.eyeHeight,
       start: { point: [this.walk.position.x, this.walk.position.z], yaw: this.walk.rotation.y },

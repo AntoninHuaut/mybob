@@ -24,7 +24,7 @@ import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import type { Scene } from '@babylonjs/core/scene';
-import type { Level, Point2, ProjectSite } from '../model/types';
+import type { Level, Point2, ProjectSite, Stair } from '../model/types';
 import type { StairDirection } from '../model/stairs';
 import { groundElevationAt } from '../model/geometry';
 import { isVisitArea } from './navigation';
@@ -418,6 +418,8 @@ export interface ImmersiveHost {
   scene: Scene;
   /** The displayed level, read each frame: taking a stair changes it. */
   readonly level: Level;
+  /** Flights of the level below arriving on the displayed one, for descent under slopes. */
+  readonly flightsBelow?: Stair[];
   site?: ProjectSite;
   /** The walk's eye height, given to the visitor in seated mode. */
   eyeHeight: number;
@@ -899,6 +901,8 @@ export class ImmersiveWalk {
       [head.x, head.z],
       [moved.x, moved.z],
       this.host.eyeHeight,
+      0,
+      this.host.flightsBelow,
     );
     // The open edge of the ground stops the stick too: walking out would be sent back.
     if (this.inVisitArea([head.x, head.z]) && !this.inVisitArea([head.x + dx, head.z + dz])) return;

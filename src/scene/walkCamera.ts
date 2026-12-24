@@ -125,7 +125,7 @@ export function prepareWalkStep(
   const [dx, dz] = stairStep(
     level,
     from,
-    headroomStep(level, site, from, [movement.x, movement.z], eye, feet),
+    headroomStep(level, site, from, [movement.x, movement.z], eye, feet, flightsBelow),
     feet,
     flightsBelow,
   );

@@ -34,13 +34,52 @@ function treadOverhead(stair: Stair, from: Point2, point: Point2, feet: number) 
   return next && next.top - feet > STEP_UP ? next : undefined;
 }
 
+/** Max distance ahead of a flight's top edge cleared as a bent approach under a slope. */
+const APPROACH_MAX = 3;
+const APPROACH_STEP = 0.05;
+
+/**
+ * Whether `point` lies on a flight going down from `level`, or in the bent approach strip
+ * linking its top edge to standing headroom when the flight arrives under a sloping ceiling.
+ */
+function inDescentPassage(
+  level: Level,
+  site: ProjectSite | undefined,
+  flightsBelow: Stair[],
+  needed: number,
+  point: Point2,
+): boolean {
+  for (const stair of flightsBelow) {
+    const { line, footprint } = stairLayout(stair);
+    if (pointInPolygon(point, footprint)) return true;
+    const [beforeTop, top] = line.slice(-2);
+    const run = Math.hypot(top[0] - beforeTop[0], top[1] - beforeTop[1]);
+    if (run <= 1e-6 || headroomAt(level, site, top) >= needed) continue;
+    const out: Point2 = [(top[0] - beforeTop[0]) / run, (top[1] - beforeTop[1]) / run];
+    const [x, z] = [point[0] - top[0], point[1] - top[1]];
+    const along = x * out[0] + z * out[1];
+    const across = Math.abs(x * out[1] - z * out[0]);
+    if (along < 0 || across > stair.width / 2) continue;
+    let reach = 0;
+    for (let d = APPROACH_STEP; d <= APPROACH_MAX; d += APPROACH_STEP) {
+      reach = d;
+      const sample: Point2 = [top[0] + out[0] * d, top[1] + out[1] * d];
+      if (!pointInPolygon(sample, level.outline) || headroomAt(level, site, sample) >= needed)
+        break;
+    }
+    if (along <= reach + VISITOR_RADIUS) return true;
+  }
+  return false;
+}
+
 /**
  * The part of a horizontal step a visitor of `eyeHeight` may take under sloping ceilings
  * and open flights. `feet` is their height above the floor.
  * The body's leading edge (`VISITOR_RADIUS` ahead) is sampled, not only its centre. A move
  * that would lower the headroom below the eyes is refused; a diagonal one keeps the axis
  * that does not, so the visitor slides along the eave. Moving towards more headroom always
- * passes, so a visitor already too low can leave.
+ * passes, so a visitor already too low can leave. Flights in `flightsBelow` arriving under a
+ * slope keep their footprint and approach strip passable so the visitor can bend and walk down.
  */
 export function headroomStep(
   level: Level,
@@ -49,6 +88,7 @@ export function headroomStep(
   step: Point2,
   eyeHeight: number,
   feet = 0,
+  flightsBelow: Stair[] = [],
 ): Point2 {
   const flights = (level.stairs ?? []).filter((stair) => stair.open);
   if (!level.ceilingSlopes?.length && !flights.length) return step;
@@ -74,7 +114,12 @@ export function headroomStep(
         from[0] + (dx / length) * VISITOR_RADIUS,
         from[1] + (dz / length) * VISITOR_RADIUS,
       ]);
-    if (clearance < needed && clearance < here() - CLEARANCE_EPSILON) return false;
+    if (
+      clearance < needed &&
+      clearance < here() - CLEARANCE_EPSILON &&
+      !inDescentPassage(level, site, flightsBelow, needed, target)
+    )
+      return false;
     // Boards may be low on one side only: the body's width is sampled too.
     const shoulders = [-VISITOR_RADIUS, 0, VISITOR_RADIUS].map((r): Point2 => [
       target[0] - (dz / length) * r,
