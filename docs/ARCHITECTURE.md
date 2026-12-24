@@ -212,13 +212,15 @@ dropped with a level, room or wall, and gives it back when undo or redo returns 
   time a view shows it, at the start of that view's next image (`buildPendingLevels`, behind
   the preparation overlay when the view is cold), so a house opened in Plan or Visite builds
   only its displayed level.
-- Changing level keeps the view (`loadLevel` in `app/projectView.ts`): maison fermée, Plan, or a
-  visit restarted from the new level's start; changing project starts in Vue 3D. A manual switch or a confirmed installation shows a modal guard before the rebuild. The previous picture stays until two complete frames have drawn with textures and programs ready, subject to the held-frame timeout.
-- Taking a stair in the visit changes level **inside the same scene** (`viewer.takeStair`), so
-  that a headset session, which belongs to the scene, survives it: `releaseLevels` disposes
+- Changing level by its name keeps the view and the scene (`loadLevel` in `app/projectView.ts`,
+  `viewer.showLevel`, through the same `replaceLevel` as a stair): maison fermée, Plan, or a
+  visit restarted from the new level's start; changing project starts in Vue 3D. A manual switch or a confirmed installation shows a modal guard before the change. The previous picture stays until two complete frames have drawn with textures and programs ready, subject to the held-frame timeout.
+- A stair or a level chosen by its name changes level **inside the same scene** (`replaceLevel`), so a
+  headset session, which belongs to the scene, survives a stair. A level chosen on the computer during a
+  headset session, or shown by a plan edit, goes through `viewer.load`. `releaseLevels` disposes
   every level house and the level overlays (plan openings, cutaway, dimensions), keeping the
   shared materials, sun, exterior, sky and cameras; `buildLevels` rebuilds them around the
-  arrival level, then `onLevelChange` lets `handleStairLevelChange` re-mount the furniture and the level
+  arrival level, then `onLevelChange` lets `handleLevelChange` re-mount the furniture and the level
   chrome before the landing (`stairPassage`, checked by `findVisitDestination`) is chosen. A
   flight walked on screen (`takeStair(…, walked)`) keeps the visitor's place, heading and held
   keys instead of landing. Otherwise, on screen the walk is prepared again behind the overlay, the mouse staying captured (`setMode`
@@ -801,7 +803,8 @@ last call, and read back at start-up.
   busy immediately. CSS reveals the destination after 100 ms. At 1200 ms the loading overlay replaces that cue.
   Completion, cancellation and scene disposal clear pending feedback.
   The start-up is the same path with the landing view, so nothing else needs to call it. A new
-  scene (project or level change) releases the cached effects and makes every view cold again.
+  scene (another project, a plan edit) releases the cached effects and makes every view cold again. A
+  level not yet drawn beside the old one also makes every view cold, but its programs are kept.
   `mybob.shaders()` lists every link with its duration and the preparation marks. Its first
   lines summarise what to check: whether the engine has `KHR_parallel_shader_compile`, each
   view's overlay time (from its `préparation` mark to its `prête` mark) with its program count,

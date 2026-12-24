@@ -42,12 +42,12 @@ export function loadProject(
   id: string,
   levelId?: string,
   override?: HouseProject,
-  /** The view to keep across a level change; a project change starts in Vue 3D. */
+  /** The view to keep across a sub-project change; a project change starts in Vue 3D. */
   keep?: { mode: ViewMode; exterior: boolean; camera?: CameraView },
 ) {
   const { viewer } = app;
   // A project received by link is not in the project list: reloading it by its identifier
-  // (level or sub-project change) must keep its document and its read-only state, instead of falling back
+  // (sub-project change) must keep its document and its read-only state, instead of falling back
   // to the demonstration.
   const received =
     override ??
@@ -118,7 +118,7 @@ export function loadProject(
       : 'Les projets fournis ne peuvent pas être supprimés';
   renderLevelChrome();
   setMode('overview');
-  // Changing level keeps the view: maison fermée, Plan, or a visit from the new level's
+  // Changing sub-project keeps the view: maison fermée, Plan, or a visit from the level's
   // start (Vue 3D if no free point is found there).
   if (keep?.exterior) viewer.setExteriorView(true);
   else if (keep && keep.mode !== 'overview') setMode(keep.mode);
@@ -172,25 +172,26 @@ export function openSubproject(id: string) {
 
 /** Changes the displayed level of the current project, keeping the view. */
 export function loadLevel(levelId: string) {
-  return openWithFeedback(
-    () =>
-      loadProject(app.current.id, levelId, undefined, {
-        mode: app.viewer.mode,
-        exterior: app.viewer.exteriorView,
-      }),
-    'Changement de niveau…',
-  );
+  return openWithFeedback(() => {
+    const { viewer } = app;
+    if (viewer.showLevel(levelId)) return;
+    // Chosen on the computer during a headset session: a full load ends the session.
+    loadProject(app.current.id, levelId, undefined, {
+      mode: viewer.mode,
+      exterior: viewer.exteriorView,
+    });
+  }, 'Changement de niveau…');
 }
 
-/** A stair taken in the visit changed the displayed level inside the same scene. */
-export function handleStairLevelChange() {
+/** The displayed level changed inside the same scene: by a stair of the visit, or by its name. */
+export function handleLevelChange(_levelId: string, byStair: boolean) {
   unmountFurniture();
   app.selectedRoom = undefined;
   mountFurniture();
   renderLevelChrome();
   syncSelection();
   if (!app.readOnlyLink) scheduleLinkHashUpdate();
-  toast(`Niveau : ${app.viewer.level.name}`);
+  if (byStair) toast(`Niveau : ${app.viewer.level.name}`);
 }
 
 /** Everything in the chrome that describes the displayed level. */

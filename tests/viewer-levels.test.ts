@@ -6,6 +6,7 @@ import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import { addLevelBelow } from '../src/model/levelEdit';
 import { validateProject } from '../src/model/validate';
 import type { HouseProject } from '../src/model/types';
+import type { MeasureTool } from '../src/scene/measureTool';
 
 /** maison-atelier (it has a plot) stacked three times: a fictitious house with a level below and above. */
 async function stackedHouse(): Promise<HouseProject> {
@@ -154,6 +155,102 @@ test('eye height, wall display and section survive load() and a change of level'
       wallDisplay: 'low',
       sectionHeight: 1.4,
     });
+  } finally {
+    viewer.dispose();
+    names.forEach((name, index) => {
+      const descriptor = previous[index];
+      if (descriptor) Object.defineProperty(globalThis, name, descriptor);
+      else Reflect.deleteProperty(globalThis, name);
+    });
+  }
+});
+
+test('showing another level keeps the scene, the view and the exterior, and starts over on that level', async () => {
+  const window = new Window({ url: 'http://localhost' });
+  const names = ['window', 'document', 'ResizeObserver'] as const;
+  const previous = names.map((name) => Object.getOwnPropertyDescriptor(globalThis, name));
+  const define = (name: string, value: unknown) =>
+    Object.defineProperty(globalThis, name, { configurable: true, writable: true, value });
+  define('window', window);
+  define('document', window.document);
+  define(
+    'ResizeObserver',
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+  const engine = new NullEngine();
+  const context = new Proxy(
+    {},
+    { get: (_target, key) => (key === 'measureText' ? () => ({ width: 10 }) : () => {}) },
+  );
+  (engine as unknown as { createCanvas: unknown }).createCanvas = (
+    width: number,
+    height: number,
+  ) => ({ width, height, getContext: () => context });
+  const { HouseViewer } = await import('../src/scene/viewer');
+  const canvas = window.document.createElement('canvas');
+  window.document.body.append(canvas);
+  const viewer = new HouseViewer(canvas as unknown as HTMLCanvasElement, engine);
+  try {
+    const project = await stackedHouse();
+    viewer.load(project, 'rdc');
+    const { scene } = viewer;
+    const sameScene = scene.getMeshByName('parcel-lawn') ?? viewer.exterior;
+    const arrivals: string[] = [];
+    viewer.onLevelChange = (id) => arrivals.push(id);
+    const drawn = (id: string) => scene.getTransformNodeByName(`level:${id}`);
+    for (const [mode, exterior, from, to] of [
+      ['overview', false, 'rdc', 'etage'],
+      ['overview', true, 'etage', 'combles'],
+      ['plan', false, 'combles', 'etage'],
+      ['walk', false, 'etage', 'rdc'],
+    ] as const) {
+      assert.equal(viewer.level.id, from);
+      assert.ok(viewer.setMode(mode, exterior));
+      scene.render();
+      assert.equal(viewer.showLevel(to), true);
+      scene.render();
+      assert.equal(viewer.scene, scene);
+      assert.equal(scene.isDisposed, false);
+      assert.equal(viewer.level.id, to);
+      assert.deepEqual([viewer.mode, viewer.exteriorView], [mode, exterior]);
+      assert.ok(drawn(to));
+    }
+    assert.deepEqual(arrivals, ['etage', 'combles', 'etage', 'rdc']);
+    assert.equal(scene.getMeshByName('parcel-lawn') ?? viewer.exterior, sameScene);
+    const { spawn, elevation } = viewer.level;
+    assert.ok(Math.abs(viewer.walk.position.y - (elevation + 1.65)) < 0.1);
+    assert.ok(
+      Math.hypot(
+        viewer.walk.position.x - spawn.position[0],
+        viewer.walk.position.z - spawn.position[1],
+      ) < 1,
+      'the visit starts over from the level start',
+    );
+    viewer.setMode('overview');
+    const { measureTool } = viewer as unknown as { measureTool: MeasureTool };
+    measureTool.add([1, 1]);
+    measureTool.add([2, 1]);
+    assert.equal(measureTool.hasPinned, true);
+    viewer.setEyeHeight(1.8);
+    project.levels[1].ceilingHeight = 1.8;
+    viewer.showLevel('etage');
+    assert.equal(
+      measureTool.hasPinned,
+      false,
+      'measurements belong to the level they were taken on',
+    );
+    assert.equal(scene.getMeshByName('measure-point'), null);
+    assert.ok(
+      Math.abs(viewer.displaySettings.eyeHeight - 1.7) < 1e-9,
+      'eyes stay under the ceiling',
+    );
+    viewer.showLevel('rdc');
+    assert.equal(viewer.showLevel('missing'), false);
+    assert.equal(viewer.level.id, 'rdc');
   } finally {
     viewer.dispose();
     names.forEach((name, index) => {

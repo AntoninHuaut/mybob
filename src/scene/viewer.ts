@@ -284,10 +284,10 @@ export class HouseViewer {
   onDestinationRejected?: () => void;
   onEditFurniture?: (id: string) => void;
   /**
-   * The visit took a stair: the displayed level changed inside the same scene, so a headset
-   * session survives it. The host re-mounts what belongs to a level (furniture, room list).
+   * The displayed level changed inside the same scene, by a stair of the visit or by its name; a
+   * headset session survives it. The host re-mounts what belongs to a level (furniture, room list).
    */
-  onLevelChange?: (levelId: string) => void;
+  onLevelChange?: (levelId: string, byStair: boolean) => void;
   private loadedProject?: HouseProject;
   /** A stair reached on foot waits for the end of the image to be taken. */
   private stairPending = false;
@@ -663,18 +663,9 @@ export class HouseViewer {
       ImageProcessingConfiguration.TONEMAPPING_ACES;
     scene.imageProcessingConfiguration.exposure = 1.15;
     scene.imageProcessingConfiguration.contrast = 1.02;
-    const extent = bounds(level.outline);
-    const center = new Vector3(extent.center[0], level.elevation + 0.35, extent.center[1]);
-    this.orbit = new ArcRotateCamera(
-      'overview',
-      Math.PI * 0.66,
-      0.66,
-      Math.max(extent.width, extent.depth) * 1.9,
-      center,
-      scene,
-    );
+    this.orbit = new ArcRotateCamera('overview', 0, 0, 1, Vector3.Zero(), scene);
+    this.standOrbitOver(level);
     this.orbit.lowerRadiusLimit = 2;
-    this.orbit.upperRadiusLimit = Math.max(extent.width, extent.depth) * 6;
     this.orbit.lowerBetaLimit = 0.03;
     this.orbit.upperBetaLimit = Math.PI * 0.48;
     this.orbit.wheelPrecision = 12;
@@ -1238,16 +1229,7 @@ export class HouseViewer {
     if (!passage || !next) return false;
     this.cancelOrbitTour();
     if (!walked) this.clearKeys();
-    // A floor already drawn beside the visitor brings its shaders along: no preparation to wait for.
-    const preloaded = this.otherLevels.some((built) => built.level.id === next.id);
-    this.releaseLevels();
-    this.level = next;
-    this.buildLevels(project, next);
-    this.buildLevelOverlays();
-    this.cutawaySelection = '';
-    this.aim.forget();
-    // The host mounts the new level's furniture before the landing is checked against it.
-    this.onLevelChange?.(next.id);
+    const preloaded = this.replaceLevel(project, next, true);
     const arrival = findVisitDestination(this.scene, next, passage.arrival) ?? passage.arrival;
     const yaw = yawFromDirection(new Vector3(passage.heading[0], 0, passage.heading[1]));
     const immersive = this.immersive;
@@ -1266,6 +1248,64 @@ export class HouseViewer {
     }
     this.requestRender();
     return true;
+  }
+
+  /**
+   * Another level chosen by name: the same view, from that level's start, inside the same scene.
+   * False when the project has no such level, or in a headset.
+   */
+  showLevel(levelId: string): boolean {
+    const project = this.loadedProject;
+    const next = project?.levels.find((level) => level.id === levelId);
+    if (!project || !next || !this.scene || this.immersive) return false;
+    const { mode, exteriorView } = this;
+    this.cancelOrbitTour();
+    this.clearKeys();
+    this.transitions.cancelSceneTransitions();
+    // The outgoing level is not a picture to animate from.
+    this.hasRenderedFrame = false;
+    if (!this.replaceLevel(project, next, false)) this.transitions.resetWarmth();
+    this.standOrbitOver(next);
+    this.eyeHeight = applyEyeHeight(this.walk, next, this.eyeHeight);
+    this.placeWalk(next.spawn.position);
+    if (!this.setMode(mode, exteriorView)) this.setMode('overview');
+    this.requestRender();
+    return true;
+  }
+
+  /**
+   * Replaces the displayed level in the scene. True when it was already drawn beside the old one:
+   * its shaders came along, there is no preparation to wait for.
+   */
+  private replaceLevel(project: HouseProject, next: Level, byStair: boolean): boolean {
+    const preloaded = this.otherLevels.some((built) => built.level.id === next.id);
+    this.measureTool?.cancel();
+    this.measureTool?.clearPinned();
+    this.releaseLevels();
+    this.level = next;
+    this.buildLevels(project, next);
+    this.buildLevelOverlays();
+    this.cutawaySelection = '';
+    this.aim.forget();
+    // The host mounts the new level's furniture before a landing is checked against it.
+    this.onLevelChange?.(next.id, byStair);
+    return preloaded;
+  }
+
+  /** The orbit camera's default angle, distance and limits over a level. */
+  private standOrbitOver(level: Level) {
+    const extent = bounds(level.outline);
+    const reach = Math.max(extent.width, extent.depth);
+    this.orbit.setTarget(
+      new Vector3(extent.center[0], level.elevation + 0.35, extent.center[1]),
+      false,
+      true,
+      true,
+    );
+    this.orbit.upperRadiusLimit = reach * 6;
+    this.orbit.alpha = Math.PI * 0.66;
+    this.orbit.beta = 0.66;
+    this.orbit.radius = reach * 1.9;
   }
 
   /** Walking up to the top of a flight, or half way down one going down, takes it. */

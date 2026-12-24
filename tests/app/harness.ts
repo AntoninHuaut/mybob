@@ -132,6 +132,7 @@ export async function bootApp() {
   app.solarPanel = new SolarPanel({ onApply() {}, onDialogState: dom.pauseForDialog });
   app.solarPanel.mountTimeline($('#viewport'));
   app.viewer.onViewChange = chrome.syncViewChrome;
+  app.viewer.onLevelChange = view.handleLevelChange;
   app.viewer.onSelectRoom = (id: string) => view.selectRoom(id, false);
   view.loadProject('studio-demo');
   furniture.wireFurnitureToolbar();

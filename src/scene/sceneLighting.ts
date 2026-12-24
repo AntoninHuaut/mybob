@@ -36,7 +36,7 @@ export type LightingMode = 'overview' | 'plan' | 'walk';
 export class SceneLighting {
   private readonly baseSky: Color3;
   private readonly baseGround: Color3;
-  private readonly baseSun: { direction: Vector3; position: Vector3; diffuse: Color3 };
+  private readonly baseSun: { direction: Vector3; diffuse: Color3 };
   private shadowsBeforeSuppression?: boolean;
 
   constructor(
@@ -48,7 +48,6 @@ export class SceneLighting {
     this.baseGround = hemispheric.groundColor.clone();
     this.baseSun = {
       direction: sun.direction.clone(),
-      position: sun.position.clone(),
       diffuse: sun.diffuse.clone(),
     };
   }
@@ -112,14 +111,14 @@ export class SceneLighting {
         // The moon stands where the standard sun does, and rises late: dusk has neither.
         if (!daylight) {
           sun.direction = this.baseSun.direction.clone();
-          sun.position = this.baseSun.position.clone();
+          sun.position = standardSunPosition(level);
           sun.diffuse = MOON_COLOR.clone();
           sun.intensity = MOON_INTENSITY * (1 - smoothstep(-12, -4, solar.altitudeDeg));
         }
       }
     } else {
       sun.direction = this.baseSun.direction.clone();
-      sun.position = this.baseSun.position.clone();
+      sun.position = standardSunPosition(level);
       sun.diffuse = this.baseSun.diffuse.clone();
     }
   }
@@ -149,15 +148,20 @@ export function applyShadowTier(shadow: ShadowGenerator, tier: number): boolean 
   return true;
 }
 
+/** Above the displayed level, which may change inside the scene. */
+function standardSunPosition(level: Level) {
+  const { center } = bounds(level.outline);
+  return new Vector3(center[0] - 9, level.elevation + 16, center[1] + 12);
+}
+
 /** Builds the sky fill, the sun placed off the level's corner, and the sun's shadow map. */
 export function createSceneLighting(scene: Scene, level: Level) {
-  const extent = bounds(level.outline);
   const hemispheric = new HemisphericLight('sky', new Vector3(0.3, 1, -0.1), scene);
   hemispheric.intensity = 0.9;
   hemispheric.diffuse = Color3.FromHexString('#f7f9fc');
   hemispheric.groundColor = Color3.FromHexString('#bfb5a4');
   const sun = new DirectionalLight('sunlight', new Vector3(0.5, -1, -0.45), scene);
-  sun.position = new Vector3(extent.center[0] - 9, level.elevation + 16, extent.center[1] + 12);
+  sun.position = standardSunPosition(level);
   sun.intensity = 1.3;
   sun.diffuse = Color3.FromHexString('#fff4db');
   sun.shadowMinZ = 0.1;

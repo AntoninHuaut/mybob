@@ -65,6 +65,20 @@ test('undoing a level deletion gives back its furniture and its paint', async ()
   assert.deepEqual(pieces('undo-level', UPPER), upstairs);
 });
 
+test('choosing another level keeps the scene and mounts that level’s furniture', async () => {
+  await open('level-choice');
+  house.view.loadProject('level-choice', GROUND);
+  const { viewer } = house.app;
+  const { scene } = viewer;
+  const drawn = (id: string) =>
+    scene.meshes.some((mesh) => mesh.name.startsWith(`furniture:${id}`));
+  await house.view.loadLevel(UPPER);
+  assert.equal(viewer.scene, scene);
+  assert.equal(house.$('#header-level').textContent, viewer.level.name);
+  assert.ok(pieces('level-choice', UPPER).every(drawn));
+  assert.ok(!pieces('level-choice', GROUND).some(drawn));
+});
+
 test('undoing a move to another level takes the piece back, and redoing gives it again', async () => {
   await open('moved');
   house.view.loadProject('moved', GROUND);
