@@ -49,7 +49,7 @@ import type { PlanPointerKind } from '../scene/viewer';
 import { centimetresLabel, escapeHtml } from '../ui/format';
 import { planToolForKey, type PlanTool } from '../ui/planHint';
 import { PlanInspector } from '../ui/planInspector';
-import { closeDialog, el, openDialog } from './dom';
+import { activeButton, closeDialog, el, openDialog } from './dom';
 import { endDrag, holdDragPreview, moveDrag, renderDrag, showDrag, startDrag } from './planDrag';
 import {
   addToPlan,
@@ -184,7 +184,7 @@ export function showLevelPanel() {
   levelPanel = !wasOpen;
   syncPlanEditBar();
 }
-export const levelPanelOpen = () => levelPanel && planSelectionLive();
+const levelPanelOpen = () => levelPanel && planSelectionLive();
 
 /** Arms an opening type; the edit bar stops the wall tool first. */
 export function setPlacing(type: OpeningType | undefined) {
@@ -652,20 +652,33 @@ export function planSelectionKey(event: KeyboardEvent): boolean {
 
 let scope = '';
 
-export function syncPlanSelection() {
-  if (!inspector) return;
+export function syncSelectionScope() {
   // A plan edit reloads the project, passing through states where editing is off: the
   // selection and an armed « Porte » / « Fenêtre » survive as long as their level does.
   const current = `${app.current?.id}/${app.viewer.level.id}`;
-  if (current !== scope || !planEditBarOpen() || planTools.isActive('wall')) {
+  if (current !== scope) {
+    scope = current;
+    flueTool.setActive(false);
+    lightTool.setActive(false);
+    selection = undefined;
+    pressed = hover = hoverPoint = undefined;
+    endDrag();
+    setPlacing(undefined);
+    setStairTool(false);
+  }
+}
+
+export function syncPlanSelection() {
+  if (!inspector) return;
+  if (!planEditBarOpen() || planTools.drawingActive()) {
     selection = undefined;
     placing = undefined;
     placingStair = false;
+    levelPanel = false;
   }
   const armed = !!placing || placingStair;
-  if (!planEditBarOpen() || planTools.isActive('wall') || planTools.isActive('roof') || armed)
-    levelPanel = false;
-  scope = current;
+  if (armed) levelPanel = false;
+  activeButton('#level-panel', levelPanelOpen());
   const live = planSelectionLive();
   if (live && levelPanel && !selection)
     inspector.showLevel(app.viewer.level, editableProject()?.finishes);

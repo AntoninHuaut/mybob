@@ -4,7 +4,7 @@ import { createFurniture, type FurnitureItem } from '../src/furniture/model';
 import { furnitureDistances } from '../src/furniture/checks';
 import type { Level } from '../src/model/types';
 import { startupDone } from './startup';
-import { importProject } from './importProject';
+import { importProject, projectShown } from './importProject';
 import { clickHeaderMenuAction } from './headerMenu';
 
 async function furnishings(page: Page) {
@@ -99,7 +99,7 @@ async function importItems(page: Page, items: FurnitureItem[], twoRooms = false)
     mimeType: 'application/json',
     buffer: Buffer.from(JSON.stringify(project)),
   });
-  await expect(page.locator('#project-select option:checked')).toHaveText('Test meubles');
+  await projectShown(page, 'Test meubles');
   await furnishings(page);
   return level;
 }

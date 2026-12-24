@@ -9,6 +9,7 @@ import { el } from './dom';
 import { floorShown, placingFurniture, shownLevel } from './furniturePlacing';
 import { passageToolActive, setPassageTool } from './passageTool';
 import { drawingToolArmed, setPlanCursor, setPlanTool } from './planEditBar';
+import { setSiteTool, siteEditOpen } from './siteEditing';
 import { app } from './state';
 import { setMode, syncDisplayControls } from './viewChrome';
 
@@ -43,7 +44,8 @@ export function startLinking(id: string, post: number) {
   if (app.viewer.goToMode) app.viewer.setGoToMode(false);
   setPassageTool(false);
   if (!floorShown()) setMode('plan');
-  setPlanTool('select');
+  if (siteEditOpen()) setSiteTool('select');
+  else setPlanTool('select');
   linking = { id, post, shownIn: shownLevel() };
   syncDisplayControls();
   host.onChange();

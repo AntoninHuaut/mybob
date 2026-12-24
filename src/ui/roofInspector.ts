@@ -10,7 +10,7 @@ import {
 } from '../model/roofGenerate';
 import type { RoofVent, RoofWindow } from '../model/types';
 import { setHidden } from './domWrites';
-import { centimetresValue, fold, options, putAway } from './inspectorFields';
+import { centimetresValue, fieldWriter, fold, options, putAway } from './inspectorFields';
 
 export interface RoofInspectorHost {
   /** Builds the roof, or rebuilds it with the changed setting. */
@@ -117,10 +117,11 @@ export class RoofInspector {
       if (panel.kind === 'roof' && !panel.exists) this.draft = { ...panel.settings };
       this.root.innerHTML = html(panel);
     }
-    const set = (name: string, value: string) => {
-      const field = this.root.querySelector<HTMLInputElement>(`[name="${name}"]`);
-      if (field && field !== document.activeElement && field.value !== value) field.value = value;
-    };
+    this.refresh(panel);
+  }
+
+  private refresh(panel: RoofPanel, force = false) {
+    const set = fieldWriter(this.root, force);
     if (panel.kind === 'window') {
       set('width', centimetresValue(panel.window.width));
       set('height', centimetresValue(panel.window.height));
@@ -173,6 +174,7 @@ export class RoofInspector {
     try {
       action();
     } catch (failure) {
+      if (this.panel) this.refresh(this.panel, true);
       if (error) error.textContent = userMessage(failure, 'Modification impossible.');
     }
   }
@@ -202,12 +204,7 @@ export class RoofInspector {
         return;
       }
       if (panel.kind === 'vent') {
-        try {
-          this.host.onVent(panel.vent.id, value as RoofVent['kind']);
-        } catch (failure) {
-          field.value = panel.vent.kind;
-          throw failure;
-        }
+        this.host.onVent(panel.vent.id, value as RoofVent['kind']);
         return;
       }
       const current = panel.exists ? panel.settings : this.draft!;
@@ -272,9 +269,9 @@ function html(panel: RoofPanel) {
     : panel.wings > 1
       ? `<p class="plan-inspector-value">Toit en ${panel.wings} ailes, raccordées par des noues.</p>`
       : '';
-  return `<form class="plan-inspector-form"><h2>Toit</h2><div class="plan-inspector-card"><label>Type<select name="type" class="select" data-size="sm">${options(Object.entries(ROOF_TYPES), panel.settings.type)}</select></label><label data-roof-pitch>Pente<span class="plan-inspector-unit"><input name="pitch" class="input" type="number" min="5" max="60" step="1"><span>°</span></span></label><label data-roof-ridge>Faîtage<select name="ridge" class="select" data-size="sm">${options(RIDGES, panel.settings.ridge)}</select></label><button type="button" class="btn text-button" data-variant="ghost" data-size="sm" data-action="flip-shed" hidden>Inverser le sens de pente</button><label>Hauteur de l’égout (bas du toit)<span class="plan-inspector-unit"><input name="eave" class="input" type="number" min="50" step="1"><span>cm</span></span></label></div>${fold('Épaisseur et débords', `<label>Épaisseur de la toiture<span class="plan-inspector-unit"><input name="thickness" class="input" type="number" min="0" max="100" step="1"><span>cm</span></span></label><p class="plan-inspector-value">Du dessus de la couverture au plafond des combles, d’équerre à la pente.</p><p class="plan-inspector-value" data-no-slope>Pas de rampant intérieur : égout au niveau du plafond</p><label>Débord côté gouttière<span class="plan-inspector-unit"><input name="eaveOverhang" class="input" type="number" min="0" step="1"><span>cm</span></span></label><label>Débord sur pignons<span class="plan-inspector-unit"><input name="gableOverhang" class="input" type="number" min="0" step="1"><span>cm</span></span></label>`)}${endsHtml(panel)}${note}<p role="alert" class="plan-inspector-error"></p><div class="plan-inspector-sticky">${
+  return `<form class="plan-inspector-form"><h2>Toit</h2><div class="plan-inspector-card"><label>Type<select name="type" class="select" data-size="sm">${options(Object.entries(ROOF_TYPES), panel.settings.type)}</select></label><label data-roof-pitch>Pente<span class="plan-inspector-unit"><input name="pitch" class="input" type="number" min="5" max="60" step="1"><span>°</span></span></label><label data-roof-ridge>Faîtage<select name="ridge" class="select" data-size="sm">${options(RIDGES, panel.settings.ridge)}</select></label><button type="button" class="btn text-button" data-variant="ghost" data-size="sm" data-action="flip-shed" hidden>Inverser le sens de pente</button><label>Hauteur de l’égout (bas du toit)<span class="plan-inspector-unit"><input name="eave" class="input" type="number" min="50" step="1"><span>cm</span></span></label></div>${fold('Épaisseur et débords', `<label>Épaisseur de la toiture<span class="plan-inspector-unit"><input name="thickness" class="input" type="number" min="0" max="100" step="1"><span>cm</span></span></label><p class="plan-inspector-value">Du dessus de la couverture au plafond des combles, d’équerre à la pente.</p><p class="plan-inspector-value" data-no-slope>Pas de rampant intérieur : égout au niveau du plafond</p><label>Débord côté gouttière<span class="plan-inspector-unit"><input name="eaveOverhang" class="input" type="number" min="0" step="1"><span>cm</span></span></label><label>Débord sur pignons<span class="plan-inspector-unit"><input name="gableOverhang" class="input" type="number" min="0" step="1"><span>cm</span></span></label>`)}${endsHtml(panel)}${note}<p role="alert" class="plan-inspector-error"></p>${
     panel.exists
       ? `<button type="button" class="btn text-button plan-inspector-danger" data-variant="destructive-ghost" data-size="sm" data-action="delete-roof">Supprimer le toit</button>`
       : `<button type="button" class="btn primary-button" data-action="add-roof">Ajouter un toit</button>`
-  }</div></form>`;
+  }</form>`;
 }

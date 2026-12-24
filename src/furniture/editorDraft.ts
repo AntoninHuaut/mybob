@@ -2,7 +2,6 @@ import type { Level, Room } from '../model/types';
 import { pointInPolygon } from '../model/geometry';
 import {
   createFurniture,
-  createFurnitureSection,
   footprintParts,
   sameShape,
   validateFurnitureList,
@@ -85,12 +84,6 @@ export class FurnitureEditorDraft {
     this.currentSections = nextSections;
     this.current = next;
     this.selection = selectedId;
-  }
-
-  addSection(name: string): FurnitureSection {
-    const created = createFurnitureSection(name, this.currentSections);
-    this.stage(this.current, this.selection, [...this.currentSections, created]);
-    return structuredClone(created);
   }
 
   update(item: FurnitureItem, sections: FurnitureSection[] = this.currentSections): void {

@@ -78,6 +78,7 @@ export class ArrangementPanel {
     );
     select.value = held.size === 1 ? [...held][0] : '';
     setHidden(this.query('[data-arrangement-new-section-row]'), true);
+    this.query<HTMLInputElement>('[data-arrangement-new-section]').value = '';
   }
 
   private query<T extends HTMLElement = HTMLElement>(selector: string) {
@@ -88,15 +89,18 @@ export class ArrangementPanel {
   }
 
   /** One history step, or why nothing moved. */
-  private apply(change: () => Parameters<ArrangementAdapter['onApply']>, done: string) {
+  private apply(change: () => Parameters<ArrangementAdapter['onApply']>, done: string): boolean {
+    let ok = false;
     try {
       if (this.adapter.onApply(...change()) === false)
         throw new Error('Refusé : vérifiez les dimensions et les obstacles.');
       this.say(done);
+      ok = true;
     } catch (error) {
       this.say(error instanceof Error ? error.message : 'Placement impossible.');
     }
     this.render();
+    return ok;
   }
 
   private assign(sectionId: string | undefined, sections = this.adapter.getSections()) {
@@ -147,7 +151,7 @@ export class ArrangementPanel {
   private submit = (event: Event) => {
     event.preventDefault();
     const input = this.query<HTMLInputElement>('[data-arrangement-new-section]');
-    this.apply(() => {
+    const ok = this.apply(() => {
       const sections = this.adapter.getSections();
       const created = createFurnitureSection(input.value, sections);
       const change = this.assign(created.id, [...sections, created]);
@@ -155,7 +159,8 @@ export class ArrangementPanel {
       this.query<HTMLSelectElement>('[data-arrangement-section]').value = '';
       return change;
     }, 'Section créée. Ctrl Z annule.');
-    this.query('[data-arrangement-section]').focus();
+    if (ok) this.query('[data-arrangement-section]').focus();
+    else input.focus();
   };
 
   dispose() {

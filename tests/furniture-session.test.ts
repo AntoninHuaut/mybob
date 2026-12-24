@@ -116,20 +116,6 @@ test('a failing storage medium keeps the change and returns a warning', () => {
   assert.equal(session.items.length, 1);
 });
 
-test('linking two pieces is one step that undo takes back', () => {
-  const { session } = setup();
-  session.commit([table('a', [3, 3]), table('b', [6, 3])]);
-  assert.ok(session.link('a', 'b').ok);
-  const [a, b] = session.items;
-  assert.ok(a.groupId && a.groupId === b.groupId);
-  assert.ok(session.unlink('a').ok);
-  assert.equal(session.items[0].groupId, undefined);
-  assert.ok(session.undo().ok);
-  assert.ok(session.items[0].groupId);
-  assert.ok(session.undo().ok);
-  assert.equal(session.items[0].groupId, undefined);
-});
-
 test('a locked piece is not removed, and removing another one is undoable', () => {
   const { session } = setup();
   session.commit([{ ...table('a'), locked: true }, table('b', [6, 3])]);

@@ -172,4 +172,15 @@ test('a switch is linked by clicking a lamp in the house, and unlinked the same 
   house.press('Escape');
   assert.ok(house.$('#linking-bar').hidden);
   assert.ok(!viewer.pointerIn3d);
+
+  // Starting linking while an exterior drawing tool is armed disarms it instead of cancelling.
+  viewer.setMode('plan');
+  house.$('#tool-site-edit').click();
+  house.$('#site-surface').click();
+  house.furniture.openFurnitureEditor(plate().id);
+  house.$('[data-plate-link]').click();
+  assert.ok(!house.$('#linking-bar').hidden);
+  assert.ok(house.$('#plan-hint').hidden, 'one instruction at a time');
+  house.press('Escape');
+  assert.ok(house.$('#linking-bar').hidden);
 });

@@ -126,12 +126,19 @@ export class FurnitureCatalogue {
   close() {
     if (!this.shown) return;
     this.shown = false;
+    const doc = this.root.ownerDocument;
+    const hadFocus = this.root.contains(doc.activeElement);
     this.adapter.onStopPlacing(true);
     this.root.hidden = true;
     this.root.parentElement?.removeAttribute('data-catalogue');
+    if (hadFocus) {
+      if (this.outside?.isConnected && !this.outside.closest('[hidden]'))
+        this.outside.focus({ preventScroll: true });
+      else (doc.activeElement as HTMLElement | null)?.blur();
+    }
     this.adapter.onInspect?.(false);
-    if (this.outside) this.outside.focus({ preventScroll: true });
-    else restoreFocus(this.list, this.opener, '[data-furniture-action="add"]');
+    if (hadFocus && (!doc.activeElement || doc.activeElement === doc.body))
+      restoreFocus(this.list, this.opener, '[data-furniture-action="add"]');
     this.opener = this.outside = undefined;
   }
 

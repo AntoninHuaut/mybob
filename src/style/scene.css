@@ -89,6 +89,12 @@
       bottom: 58px !important;
     }
   }
+  /* Longer still with the notice about software rendering. */
+  @media (max-width: 1330px) and (pointer: fine) {
+    .viewport:has(#software-render:not([hidden])) .mini-card {
+      bottom: 58px !important;
+    }
+  }
 }
 /* Small screens: only the visit needs the map, a bare tile whose tap opens the Plan. */
 @media (max-width: 760px), (max-height: 600px) {
@@ -441,9 +447,6 @@
   width: 40px;
   height: var(--control-height-sm);
   padding: 3px;
-}
-.plan-inspector-sticky {
-  display: grid;
 }
 .plan-wall-end-label {
   fill: #2f5a3a;

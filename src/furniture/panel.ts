@@ -12,18 +12,16 @@ import {
   type FurnitureSection,
 } from './model';
 import { PictureShelf } from './pictures';
-import { distinctNames, groupAlike, piecesByRoom, type AlikePieces } from './roomList';
+import { PLAN_PICTURES } from './planPictures';
+import { CEILING_LIGHT } from './catalogueEntries';
+import { byRoom, distinctNames, groupAlike, type AlikePieces } from './roomList';
+import type { Level } from '../model/types';
 import { captureFocus, quote, restoreFocus } from '../ui/focusKeeper';
 import { escapeHtml as esc, number } from '../ui/format';
 import { icon } from '../ui/icons';
 
 export interface FurniturePanelAdapter extends FurnitureInspectorAdapter, CatalogueAdapter {
-  onUpdate(item: FurnitureItem): boolean | undefined;
   onCommitLayout(items: FurnitureItem[], sections: FurnitureSection[]): boolean;
-  onDelete(id: string): void;
-  onDuplicate(id: string): void;
-  onLink(id: string, otherId: string): void;
-  onUnlink(id: string): void;
   onSelect(id: string | undefined): void;
   /** The pieces chosen together; empty for a single selection. */
   getChosenIds(): string[];
@@ -33,6 +31,9 @@ export interface FurniturePanelAdapter extends FurnitureInspectorAdapter, Catalo
   isChoosing(): boolean;
   onChoosing(on: boolean): void;
   onEdit(id: string): void;
+  /** The ceiling lights of the level: parts of the plan, listed with the room they light. */
+  getLights(): Level['lights'];
+  onEditLight(id: string): void;
   getChecks(): { itemId: string; severity: 'warning' | 'error'; message: string }[];
 }
 
@@ -204,6 +205,14 @@ export class FurniturePanel {
       const names = distinctNames(alike, label);
       return `<div class="furniture-item furniture-group-row${holds ? ' holds' : ''}"><button type="button" class="furniture-item-select" data-furniture-group="${esc(id)}" data-group-ids="${esc(JSON.stringify(alike.map((item) => item.id)))}" aria-expanded="${open}">${picture(alike[0])}<span class="furniture-item-copy">${esc(label)}</span><span class="furniture-item-state">${alert(alike)}<span class="furniture-group-count">×${alike.length}</span></span></button></div><div class="furniture-group-items"${open ? '' : ' hidden'}>${alike.map((item, index) => itemRow(item, names[index])).join('')}</div>`;
     };
+    const lightRow = (id: string, name: string) =>
+      `<div class="furniture-item"><button type="button" class="furniture-item-select" data-light-edit="${esc(id)}" title="Régler dans le plan">${PLAN_PICTURES[CEILING_LIGHT]}<span class="furniture-item-copy">${name}</span></button></div>`;
+    const lightRows = (lights: Level['lights'], scope: string) => {
+      if (lights.length < 2) return lights.map(({ id }) => lightRow(id, 'Plafonnier')).join('');
+      const id = `${scope}/${CEILING_LIGHT}`;
+      const open = this.openGroups.has(id);
+      return `<div class="furniture-item furniture-group-row"><button type="button" class="furniture-item-select" data-furniture-group="${esc(id)}" aria-expanded="${open}">${PLAN_PICTURES[CEILING_LIGHT]}<span class="furniture-item-copy">Plafonnier</span><span class="furniture-item-state"><span class="furniture-group-count">×${lights.length}</span></span></button></div><div class="furniture-group-items"${open ? '' : ' hidden'}>${lights.map((light, index) => lightRow(light.id, `Plafonnier ${index + 1}`)).join('')}</div>`;
+    };
     const rows = (some: FurnitureItem[], scope: string) =>
       groupAlike(some)
         .map((group) => groupRow(group, scope))
@@ -216,16 +225,15 @@ export class FurniturePanel {
     const ungrouped = items.filter(
       (item) => !item.sectionId || !validSectionIds.has(item.sectionId),
     );
-    const roomsHtml = piecesByRoom(items, this.adapter.getLevel())
+    const roomsHtml = byRoom(items, this.adapter.getLights(), this.adapter.getLevel())
       .map(
         (room) =>
-          `<section class="furniture-room" aria-label="${esc(room.name)}"><h3>${esc(room.name)}<span>${room.items.length}</span></h3><div class="furniture-items">${rows(room.items, room.id)}</div></section>`,
+          `<section class="furniture-room" aria-label="${esc(room.name)}"><h3>${esc(room.name)}<span>${room.items.length + room.lights.length}</span></h3><div class="furniture-items">${rows(room.items, room.id)}${lightRows(room.lights, room.id)}</div></section>`,
       )
       .join('');
     const inSections = sections.length > 0 && this.view === 'sections';
     const listHtml = !inSections
-      ? roomsHtml ||
-        '<p class="furniture-empty">Ajoutez un premier meuble, puis déplacez-le dans la maison pour essayer votre idée.</p>'
+      ? `${roomsHtml}${items.length ? '' : '<p class="furniture-empty">Ajoutez un premier meuble, puis déplacez-le dans la maison pour essayer votre idée.</p>'}`
       : `${ungrouped.length ? `<div class="furniture-items" role="group" aria-label="Meubles sans section">${rows(ungrouped, '-')}</div>` : ''}${sections
           .map((section, index) => {
             const sectionItems = items.filter((item) => item.sectionId === section.id);
@@ -324,6 +332,11 @@ export class FurniturePanel {
       this.render();
       return;
     }
+    const light = target.closest<HTMLElement>('[data-light-edit]');
+    if (light) {
+      this.adapter.onEditLight(light.dataset.lightEdit!);
+      return;
+    }
     const group = target.closest<HTMLElement>('[data-furniture-group]');
     if (group) {
       this.pressGroup(group, event.shiftKey || this.adapter.isChoosing());
@@ -366,7 +379,7 @@ export class FurniturePanel {
 
   private pressGroup(row: HTMLElement, more: boolean) {
     const key = row.dataset.furnitureGroup!;
-    if (more) this.adapter.onChoose(JSON.parse(row.dataset.groupIds!));
+    if (more && row.dataset.groupIds) this.adapter.onChoose(JSON.parse(row.dataset.groupIds));
     else if (!this.openGroups.delete(key)) this.openGroups.add(key);
     this.render();
   }

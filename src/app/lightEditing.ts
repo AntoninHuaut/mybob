@@ -4,7 +4,7 @@ import { setHidden } from '../ui/domWrites';
 import { CEILING_LIGHT } from '../furniture/catalogueEntries';
 import { el } from './dom';
 import { placingEntry } from './furniturePlacing';
-import { editableProject, planEditBarOpen } from './planEditBar';
+import { editableProject, enterPlanEdit, planEditBarOpen } from './planEditBar';
 import { PointTool } from './pointTool';
 import { app } from './state';
 
@@ -26,6 +26,12 @@ export const lightTool = new PointTool({
 /** Picks a light of the displayed level from Sélection. */
 export const pickLightAt = (at: Point2) =>
   editableProject() && planEditBarOpen() ? lightAt(app.viewer.level, at) : undefined;
+
+/** From the list, in any view: its settings, in the plan. */
+export function editLight(id: string) {
+  enterPlanEdit();
+  lightTool.select(id);
+}
 
 export function syncLightEditing() {
   const panel = el('#light-inspector');

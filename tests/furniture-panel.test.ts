@@ -129,11 +129,6 @@ function setup(initialEditing = true, initial: FurnitureItem['kind'] | Furniture
       waiting = undefined;
       panel.syncCatalogue();
     },
-    onUpdate: (item) => {
-      if (rejectUpdates) return false;
-      items = items.map((old) => (old.id === item.id ? item : old));
-      return undefined;
-    },
     onApplyDraft: (snapshot, id, nextSections) => {
       if (rejectUpdates) return false;
       applied.push(structuredClone(snapshot));
@@ -149,8 +144,6 @@ function setup(initialEditing = true, initial: FurnitureItem['kind'] | Furniture
       sections = structuredClone(nextSections);
       return true;
     },
-    onDelete: () => {},
-    onDuplicate: () => {},
     onChoose: (ids) => {
       chosen = ids.every((id) => chosen.includes(id))
         ? chosen.filter((id) => !ids.includes(id))
@@ -174,8 +167,8 @@ function setup(initialEditing = true, initial: FurnitureItem['kind'] | Furniture
     getChosenIds: () => chosen,
     getChecks: () => checks,
     onToast: () => {},
-    onLink: () => {},
-    onUnlink: () => {},
+    getLights: () => [],
+    onEditLight: () => {},
   });
   if (initialEditing) panel.openEdit('sofa');
   const editor = window.document.querySelector<DOMElement>('.furniture-inspector')!;
@@ -1909,6 +1902,57 @@ test('a post the level has nothing for keeps the links it had', () => {
     const form = editor.querySelector<DOMForm>('form')!;
     form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
     assert.deepEqual(getItems()[0].params, params);
+  } finally {
+    cleanup();
+  }
+});
+
+test('closing settings over an open catalogue keeps focus in the catalogue', () => {
+  const { window, container, panel, editor, cleanup } = setup(false);
+  try {
+    press(window, container, '[data-furniture-action="add"]');
+    const catalogue = container.parentElement!.querySelector<DOMElement>('.furniture-catalogue')!;
+    panel.openEdit('sofa');
+    assert.ok(!editor.hasAttribute('hidden'));
+    press(window, editor, '[data-inspect-action="back"]');
+    assert.ok(editor.hasAttribute('hidden'));
+    assert.ok(catalogue.contains(window.document.activeElement));
+  } finally {
+    cleanup();
+  }
+});
+
+test('closing the catalogue falls back to Ajouter when its outside opener is hidden', () => {
+  const { window, container, panel, cleanup } = setup(false);
+  try {
+    const opener = window.document.createElement('button');
+    window.document.body.append(opener);
+    opener.focus();
+    panel.openAdd();
+    const catalogue = container.parentElement!.querySelector<DOMElement>('.furniture-catalogue')!;
+    opener.hidden = true;
+    press(window, catalogue, '[data-catalogue-close]');
+    assert.equal(
+      window.document.activeElement,
+      container.querySelector('[data-furniture-action="add"]'),
+    );
+  } finally {
+    cleanup();
+  }
+});
+
+test('Escape while previewing a colour ends the preview and restores the saved colour', () => {
+  const { window, editor, previews, getItems, cleanup } = setup(true);
+  try {
+    const color = editor.querySelector<DOMInput>('input[name="color"]')!;
+    const saved = color.value;
+    color.value = '#123456';
+    color.dispatchEvent(new window.Event('input', { bubbles: true }));
+    assert.equal(previews.at(-1)?.[0].color, '#123456');
+    color.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    assert.equal(previews.at(-1), undefined);
+    assert.equal(color.value, saved);
+    assert.equal(getItems()[0].color.toLowerCase(), saved);
   } finally {
     cleanup();
   }

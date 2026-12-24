@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { paramsFor } from '../src/furniture/model';
 import test from 'node:test';
-import { createFurniture, FurnitureHistory } from '../src/furniture/model';
+import { createFurniture, createFurnitureSection, FurnitureHistory } from '../src/furniture/model';
 import { FurnitureEditorDraft } from '../src/furniture/editorDraft';
 import { linkFurniture } from '../src/furniture/groups';
 import { pointInPolygon } from '../src/model/geometry';
@@ -206,8 +206,8 @@ test('draft stages new sections and section assignments atomically, inherits sec
 
   // Locked item can still change section or create a new section inside the draft.
   const lockedDraft = new FurnitureEditorDraft(source, level, 'stand', sections);
-  const created = lockedDraft.addSection('Coin multimédia');
-  lockedDraft.update({ ...lockedDraft.selected!, sectionId: created.id });
+  const created = createFurnitureSection('Coin multimédia', sections);
+  lockedDraft.update({ ...lockedDraft.selected!, sectionId: created.id }, [...sections, created]);
   assert.equal(lockedDraft.selected!.sectionId, created.id);
   assert.equal(lockedDraft.sections.length, 2);
 

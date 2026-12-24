@@ -24,13 +24,13 @@ import {
   placingStairOn,
   placingStairShape,
   placingType,
-  levelPanelOpen,
   planSelectionLive,
   selectedKind,
   setPlacing,
   setStairShape,
   setStairTool,
   stairFootState,
+  syncSelectionScope,
 } from './planSelection';
 import { roofHintState, hasRoof, roofPlace, roofToolActive, setRoofTool } from './roofEditing';
 import { closeSiteEdit, siteEditOpen, siteHintState, siteTool } from './siteEditing';
@@ -126,7 +126,8 @@ export function choosePlanTool(tool: PlanTool) {
   setPlanTool(tool);
 }
 
-function armTool(tool: PlanTool) {
+/** Whatever the view: the switch to Plan may take a moment. */
+export function armTool(tool: PlanTool) {
   notice = undefined;
   setStairTool(false);
   flueTool.setActive(tool === 'flue');
@@ -144,19 +145,24 @@ function armTool(tool: PlanTool) {
   syncPlanEditBar();
 }
 
-/** A card of the catalogue: its tool takes the Plan clicks, « Modifier le plan » opening first. */
+/** « Modifier le plan » from any view, whatever held the pointer. */
+export function enterPlanEdit() {
+  if (placingFurniture()) stopPlacing();
+  if (app.viewer.measureMode) app.viewer.setMeasureMode(false);
+  if (app.viewer.goToMode) app.viewer.setGoToMode(false);
+  setPassageTool(false);
+  openPlanEditBar();
+  if (app.viewer.mode !== 'plan') setMode('plan');
+}
+
+/** A card of the catalogue: its tool takes the Plan clicks. */
 export function armPlanPart(part: PlanPart) {
   if (placingFurniture()) stopPlacing();
   if (!app.viewer.level.walls.length) {
     toast('Dessinez d’abord des murs, avec Modifier le plan.');
     return;
   }
-  if (app.viewer.measureMode) app.viewer.setMeasureMode(false);
-  if (app.viewer.goToMode) app.viewer.setGoToMode(false);
-  setPassageTool(false);
-  openPlanEditBar();
-  if (app.viewer.mode !== 'plan') setMode('plan');
-  // Not `setPlanTool`: the switch to Plan may take a moment.
+  enterPlanEdit();
   if ('stair' in part) {
     setStairShape(part.stair);
     armTool('stair');
@@ -249,7 +255,11 @@ export function restorePlan(direction: 'undo' | 'redo') {
 }
 
 const planHintLive = () =>
-  !!editableProject() && (open || siteEditOpen()) && !app.viewer.measureMode && !placingFurniture();
+  !!editableProject() &&
+  (open || siteEditOpen()) &&
+  !app.viewer.measureMode &&
+  !placingFurniture() &&
+  !linkingPlate();
 
 const hintState = (): PlanHintState => ({
   tool: planTool(),
@@ -284,13 +294,10 @@ export function renderPlanHint() {
   hint.setAttribute('role', notice?.tone === 'error' ? 'alert' : 'status');
 }
 
-const fittedBars = new WeakMap<HTMLElement, string>();
+const fittedBars = new WeakMap<HTMLElement, number>();
 let barWidthWatch: ResizeObserver | undefined;
 
-/**
- * Labels or icons, from the room each open bar has: refitted when the viewport resizes (the
- * window, the sidebar) or when a tool shows or hides its options, not on every sync.
- */
+/** The first row has fixed tools. Only its available width changes while it is open. */
 function fitEditBars() {
   const viewport = el('#viewport');
   if (!barWidthWatch && typeof ResizeObserver !== 'undefined') {
@@ -303,12 +310,12 @@ function fitEditBars() {
   }
   const width = viewport.clientWidth;
   for (const bar of [el('#plan-edit-bar'), el('#site-edit-bar')]) {
-    const shown = [...bar.querySelectorAll<HTMLElement>('button, .plan-edit-options')]
-      .map((item) => (item.hidden ? 0 : 1))
-      .join('');
-    const key = `${width}|${bar.hidden}|${shown}`;
-    if (fittedBars.get(bar) === key) continue;
-    fittedBars.set(bar, key);
+    if (bar.hidden) {
+      fittedBars.delete(bar);
+      continue;
+    }
+    if (fittedBars.get(bar) === width) continue;
+    fittedBars.set(bar, width);
     fitEditBar(bar);
   }
   alignToolOptions(
@@ -349,7 +356,6 @@ function syncPlanReserve(editing: boolean) {
     app.viewer.setPlanReserve(undefined);
     return;
   }
-  const canvas = el('#scene').getBoundingClientRect();
   const stack = el('.plan-edit-stack').getBoundingClientRect();
   const bar = el(siteEditOpen() ? '#site-edit-bar' : '#plan-edit-bar').getBoundingClientRect();
   const hint = el('#plan-hint');
@@ -357,8 +363,8 @@ function syncPlanReserve(editing: boolean) {
   const left = desktop ? 14 + el('#project-sidebar').offsetWidth + EDIT_CLEARANCE : 0;
   app.viewer.setPlanReserve(
     editReserve({
-      barBottom: bar.bottom - canvas.top,
-      stackRight: canvas.right - stack.right,
+      barBottom: bar.bottom - sceneRect.top,
+      stackRight: sceneRect.right - stack.right,
       optionsHeight: tallestToolOptions(document),
       hintHeight,
       left,
@@ -372,12 +378,15 @@ function syncPlanReserve(editing: boolean) {
 let marked: string | undefined;
 
 export function syncPlanEditBar() {
+  syncSelectionScope();
   const project = editableProject();
   setHidden(el('#tool-plan-edit'), app.viewer.mode === 'walk');
   activeButton('#tool-plan-edit', !!project && open);
   setHidden(el('#plan-edit-bar'), !project || !open);
   el('#viewport').classList.toggle('plan-editing', !!project && (open || siteEditOpen()));
   const tool = planTool();
+  dropAbandonedPiece();
+  dropAbandonedLinking();
   const onPointer = placingEntry() ?? armedPart();
   if (onPointer !== marked) {
     marked = onPointer;
@@ -386,7 +395,6 @@ export function syncPlanEditBar() {
   activeButton('#plan-add', !!onPointer);
   activeButton('#select-tool', (tool === 'select' || tool === 'light') && !onPointer);
   activeButton('#wall-tool', tool === 'wall');
-  activeButton('#level-panel', levelPanelOpen());
   activeButton('#flue-tool', tool === 'flue');
   activeButton('#roof-tool', tool === 'roof');
   activeButton('#trace-tool', tool === 'trace');
@@ -400,8 +408,6 @@ export function syncPlanEditBar() {
     });
   }
   activeButton('#wall-grid', wallGridOn());
-  dropAbandonedPiece();
-  dropAbandonedLinking();
   const inHouse = placingFurniture() || linkingPlate();
   app.viewer.planPointer = project || inHouse ? planTools.pointer() : undefined;
   app.viewer.pointerIn3d = inHouse;

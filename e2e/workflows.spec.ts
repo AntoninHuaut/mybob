@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { createFurniture } from '../src/furniture/model';
 import { drawClearRoom } from './planDrawing';
 import { startupDone } from './startup';
-import { importProject, selectProject } from './importProject';
+import { importProject, projectShown, selectProject } from './importProject';
 import { clickHeaderMenuAction } from './headerMenu';
 import { addFurniture, openFurnishings } from './furniture';
 
@@ -67,7 +67,7 @@ test('enlarging a sofa against a wall keeps the blocked edge and stays undoable'
     mimeType: 'application/json',
     buffer: Buffer.from(JSON.stringify(project)),
   });
-  await expect(page.locator('#project-select option:checked')).toHaveText('Test redimensionnement');
+  await projectShown(page, 'Test redimensionnement');
   await openFurnishings(page);
   const edit = page.getByRole('button', { name: 'Modifier Canapé au mur', exact: true });
   await edit.click();
@@ -305,7 +305,7 @@ test('an imported house is named on import and renamed later', async ({ page }) 
     { name: 'demo.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(demo)) },
     'Maison importée',
   );
-  await expect(page.locator('#project-select option:checked')).toHaveText('Maison importée');
+  await projectShown(page, 'Maison importée');
   await page.locator('#rename-project').click();
   const dialog = page.getByRole('dialog', { name: 'Renommer le projet' });
   await expect(dialog.getByLabel('Nom du projet')).toHaveValue('Maison importée');

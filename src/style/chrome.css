@@ -403,8 +403,8 @@ button svg {
     max-width: calc(100% - var(--sidebar-panel-width) - 108px);
   }
 }
-/* On a tablet the open sidebar reaches the middle: the furniture actions centre beside it. */
-@media (min-width: 761px) and (max-width: 1050px) {
+/* The furniture actions centre beside the open sidebar, clear of the compass. */
+@media (min-width: 761px) {
   .workspace:not(.sidebar-collapsed) :is(.furniture-context-toolbar, #placing-bar, #linking-bar) {
     left: calc(50% + (var(--sidebar-panel-width) + 14px) / 2) !important;
     max-width: calc(100% - var(--sidebar-panel-width) - 38px) !important;
@@ -412,6 +412,12 @@ button svg {
 }
 @media (min-width: 761px) and (max-width: 1200px) {
   .workspace:not(.sidebar-collapsed) .view-heading {
+    display: none;
+  }
+  /* Beside the open sidebar, the furniture actions reach the map and the compass. */
+  .workspace:not(.sidebar-collapsed)
+    .viewport:has(.furniture-context-toolbar:not([hidden]))
+    :is(.mini-card, .orientation) {
     display: none;
   }
 }

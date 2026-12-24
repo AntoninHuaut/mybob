@@ -191,12 +191,15 @@ test('an opening is retyped from its panel, and a French window chooses its leav
   inspector.show(level, { kind: 'opening', wallId: 'wall-5', id: 'door' });
   assert.equal(root.querySelector('h2')!.textContent, 'Porte');
   assert.equal(field('type').value, 'door');
+  change('reference', 'end');
   change('type', 'french-window');
   const french = structuredClone(level);
   Object.assign(french.walls[0].openings![0], { glazed: true, leaves: 2 });
   inspector.show(french, { kind: 'opening', wallId: 'wall-5', id: 'door' });
   assert.equal(root.querySelector('h2')!.textContent, 'Porte-fenÃªtre');
   assert.equal(field('leaves').value, '2');
+  assert.equal(field('reference').value, 'end');
+  assert.equal(field('distance').value, '110');
   assert.equal(root.querySelector('[data-action=hinge]'), null);
   change('leaves', '1');
   assert.deepEqual(calls, [
@@ -365,7 +368,9 @@ test('only a window or a bay of an exterior wall can go without a roller shutter
   assert.equal(field('noShutter').checked, false);
   check('noShutter', true);
   assert.deepEqual(calls, [['opening-finish', 'wall-5', 'door', { noShutter: true }]]);
+  check('frosted', true);
   show('window', true);
+  assert.equal(field('frosted').checked, false);
   assert.equal(field('noShutter').checked, false, 'an undone edit unchecks the box');
 });
 
@@ -399,6 +404,10 @@ test('an opening takes its own colour and a door its leaf design, or the houseâ€
   Object.assign(painted.walls[0].openings![0], { color: '#263038', leafDesign: 'grooves' });
   inspector.show(painted, { kind: 'opening', wallId: 'wall-5', id: 'door' });
   assert.equal(field('openingColor').value, '#263038');
+  Object.assign(painted.walls[0].openings![0], { color: '#123456', leafDesign: undefined });
+  inspector.show(painted, { kind: 'opening', wallId: 'wall-5', id: 'door' });
+  assert.equal(field('openingColor').value, '#123456');
+  assert.equal(field('leafDesign').value, '');
   (reset() as unknown as HTMLButtonElement).click();
   change('leafDesign', '');
   assert.deepEqual(calls, [
@@ -521,4 +530,27 @@ test('a zone moved to another room keeps each row on its own zone, and the keybo
   assert.equal(root.ownerDocument.activeElement, field('tiles0:face') as unknown);
   (root.querySelector('[data-action=delete-tiles]') as unknown as HTMLButtonElement).click();
   assert.deepEqual(calls, [['delete-tiles', { roomId: 'room-1', index: 0 }]]);
+});
+
+test('a refused dimension restores the saved value in the focused field', (t) => {
+  const { inspector, field, change, root, failWith } = setup(t);
+  failWith('Dimension impossible.');
+  inspector.show(
+    {
+      ...level,
+      floorVoids: [
+        [
+          [0, 0],
+          [1, 0],
+          [1, 2],
+          [0, 2],
+        ],
+      ],
+    },
+    { kind: 'hatch', index: 0 },
+  );
+  field('hatchWidth').focus();
+  change('hatchWidth', '99999');
+  assert.equal(root.querySelector('[role=alert]')!.textContent, 'Dimension impossible.');
+  assert.equal(field('hatchWidth').value, '100');
 });

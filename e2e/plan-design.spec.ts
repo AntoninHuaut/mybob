@@ -626,6 +626,7 @@ test('a room boundary splits an open room without a wall, and its deletion joins
   await expect(page.locator('#wall-thickness')).toBeDisabled();
   // From the north wall to the south wall: no wall drawn, two rooms.
   await clickPlan(page, await pagePoint(page, [x0 + 1.5, z0]));
+  await expect(page.locator('#wall-draft .wall-draft-corner')).toHaveCount(1);
   await clickPlan(page, await pagePoint(page, [x0 + 1.5, z0 + 3.2]));
   await expect(page.locator('#plan-hint')).toContainText('Séparation ajoutée');
   const split = await exportedLevel(page);

@@ -219,7 +219,8 @@
     background: transparent;
     color: inherit;
   }
-  .furniture-item-picture {
+  .furniture-item-picture,
+  .furniture-item-select > svg {
     flex: 0 0 44px;
     width: 44px;
     height: 32px;
@@ -258,7 +259,7 @@
     margin-top: 10px;
     padding: 3px;
     border-radius: 9px;
-    background: rgb(32 49 46 / 5%);
+    background: var(--glass-track);
   }
   .furniture-views > button {
     min-height: 30px;
@@ -605,7 +606,7 @@
     color: var(--danger);
   }
   .furniture-checks.has-errors > summary:hover {
-    background: rgb(155 55 39 / 8%);
+    background: color-mix(in srgb, var(--danger) 12%, transparent);
     color: var(--danger-dark);
   }
   .furniture-checks-list {
@@ -760,7 +761,7 @@
   }
   .plate-types > button:hover,
   .plate-drawing > button:hover {
-    border-color: var(--line-strong, #a9b1a9);
+    border-color: var(--field-border-hover);
   }
   .plate-types > button[aria-pressed='true'],
   .plate-drawing > button[aria-pressed='true'] {

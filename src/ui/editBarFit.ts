@@ -41,6 +41,10 @@ export function setEditBarCompact(bar: HTMLElement, compact: boolean) {
  */
 export function fitEditBar(bar: HTMLElement) {
   if (bar.hidden) return;
+  if (bar.ownerDocument.defaultView?.matchMedia('(max-width: 760px)').matches) {
+    setEditBarCompact(bar, true);
+    return;
+  }
   setEditBarCompact(bar, false);
   if (bar.scrollWidth > bar.clientWidth) setEditBarCompact(bar, true);
 }

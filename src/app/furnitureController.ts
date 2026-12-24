@@ -68,6 +68,7 @@ import {
   wirePlateLinking,
 } from './plateLinking';
 import { promptDuplicateDemo } from './projectLibrary';
+import { editLight } from './lightEditing';
 import { clearPlanSelection, planSelectionKey } from './planSelection';
 import { closePlanSettings } from './planSettings';
 import { clearSiteSelection } from './siteEditing';
@@ -700,22 +701,12 @@ function createFurniturePanel() {
     },
     onStopPlacing: (closing) => (placingFurniture() ? stopPlacing() : putDownPart(closing)),
     drawPicture: (item, width, height) => furniturePicture(app.viewer.engine, item, width, height),
-    onUpdate: updateFurniture,
     onApplyDraft: (items, selectedId, sections) => {
       if (!report(session.applyDraft(items, sections))) return false;
       if (selectedId !== selectedFurnitureId) selectFurniture(selectedId);
       return true;
     },
     onCommitLayout: commitFurniture,
-    onLink: (id, other) => {
-      if (report(session.link(id, other)))
-        toast('Meubles liés : déplacez ou tournez l’un pour déplacer l’ensemble.');
-    },
-    onUnlink: (id) => {
-      if (report(session.unlink(id))) toast('Les meubles sont maintenant indépendants.');
-    },
-    onDelete: (id) => report(session.remove(id)),
-    onDuplicate: duplicateFurniture,
     onSelect: selectFurniture,
     getChosenIds: () => arrangedIds,
     onChoose: chooseMore,
@@ -726,6 +717,12 @@ function createFurniturePanel() {
       furniturePanel?.render();
     },
     onEdit: openFurnitureEditor,
+    getLights: () => app.viewer.level.lights,
+    onEditLight: (id) => {
+      if (app.readOnlyLink) toast(READ_ONLY_TOAST);
+      else if (ownedProject()) editLight(id);
+      else promptDuplicateDemo('plan', () => editLight(id));
+    },
     onUndo: undoFurniture,
     onRedo: redoFurniture,
     getChecks: () =>

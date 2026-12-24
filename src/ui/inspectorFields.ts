@@ -12,6 +12,15 @@ import { escapeHtml } from './format';
 /** Centimetres to the millimetre for an editable field; the stored metres stay exact until edited. */
 export const centimetresValue = (metres: number) => String(Number((metres * 100).toFixed(1)));
 
+/** Leave typing alone during a refresh, but restore even the focused field after a refusal. */
+export function fieldWriter(root: HTMLElement, force = false) {
+  return (name: string, value: string) => {
+    const field = root.querySelector<HTMLInputElement | HTMLSelectElement>(`[name="${name}"]`);
+    if (field && (force || field !== document.activeElement) && field.value !== value)
+      field.value = value;
+  };
+}
+
 export const options = (entries: [string, string][], current: string) =>
   entries
     .map(

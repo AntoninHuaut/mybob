@@ -66,6 +66,8 @@ export class PictureShelf {
     this.frame = requestAnimationFrame(() => {
       this.frame = 0;
       const [canvas] = this.seen;
+      // Scrolled away since the frame was asked for.
+      if (!canvas) return;
       this.seen.delete(canvas);
       this.observer!.unobserve(canvas);
       const item = this.waiting.get(canvas);
