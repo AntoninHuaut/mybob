@@ -131,7 +131,7 @@
     background: var(--glass-bg-strong);
     backdrop-filter: blur(10px);
     -webkit-backdrop-filter: blur(10px);
-    box-shadow: 0 2px 8px rgb(var(--ink-rgb) / 10%);
+    box-shadow: 0 2px 8px rgb(20 34 30 / 10%);
     opacity: 0;
     pointer-events: none;
     transition: opacity 0.12s ease;
