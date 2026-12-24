@@ -20,7 +20,7 @@ async function importHouse(page: Page) {
     mimeType: 'application/json',
     buffer: Buffer.from(JSON.stringify(project)),
   });
-  await projectShown(page, project.name);
+  await projectShown(page, 'view-state');
 }
 
 test.beforeEach(async ({ page }) => {
