@@ -377,12 +377,14 @@ false`) gate off `orbitTaa`, `orbitOcclusion` and `orbitFxaa`, relying on canvas
   any other finish, tinted by `finishes.floorTint`. Pixel data is computed once per session and cached:
   switching project rebuilds the scene, not the noise. The generators (`surfaceMaps.ts`
   and, for the ground, roof and render, `exteriorMaps.ts`, free of Babylon) run in three workers started at page load (`surfaceMapsInWorker.ts`), inlined as
-  `blob:` workers so no request can stall them; the start-up awaits them once the library is
-  read (`attente des textures` in the `démarrage` line, given up after 2 s) and adopts their
-  buffers as that cache. Without an answer, the maps are generated on first use. The floor and
+  `blob:` workers so no request can stall them. The scene is built without waiting for their pixels
+  (`MapSet`). It only waits, 200 ms at most, for the workers to confirm their jobs (`workerStarted`,
+  `démarrage des workers` in the `démarrage` line): a worker loads its script and receives its
+  messages through the main thread, which the build then holds for about a second. Without an answer
+  after 10 s, the maps are generated on the main thread. The floor and
   tile finishes of each loaded project (`projectFinishes`, including the base floor of an empty
   level) and the displayed shower tiles (`furnitureFinishes`) go through
-  `app.prepareFinishes`. Each batch uses up to three workers while the scene is built and its shaders link. Textures are allocated
+  `app.prepareFinishes`, except the first project's, started before the scene. Each batch uses up to three workers while the scene is built and its shaders link. All these textures are allocated
   empty, held as pending scene data so the view stays behind its overlay, and filled in place.
   Planks keep their relief at half the albedo's resolution (`PLANKS_RELIEF_SIZE`), a quarter of
   the memory. The cache keeps the finishes of the current and previous scene, so a plan edit does not

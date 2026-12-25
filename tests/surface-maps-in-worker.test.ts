@@ -1,7 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { FinishMapCache, type FinishMaps, type PieceFinish } from '../src/scene/finishMaps';
-import { generateFinishesInWorkers, generateMapsInWorker } from '../src/scene/surfaceMapsInWorker';
+import { MapSet } from '../src/scene/mapSet';
+import type { SurfaceMapData } from '../src/scene/surfaceMaps';
+import {
+  WORKER_STARTED,
+  generateFinishesInWorkers,
+  generateMapsInWorker,
+  workerStarted,
+} from '../src/scene/surfaceMapsInWorker';
 
 class FakeWorker {
   onmessage: ((event: { data: unknown }) => void) | null = null;
@@ -12,7 +19,11 @@ class FakeWorker {
   constructor(private readonly answer?: (job: unknown) => unknown) {}
   postMessage(job: unknown) {
     this.jobs.push(job);
-    if (this.answer) queueMicrotask(() => this.onmessage?.({ data: this.answer!(job) }));
+    if (!this.answer) return;
+    queueMicrotask(() => {
+      this.onmessage?.({ data: WORKER_STARTED });
+      this.onmessage?.({ data: this.answer!(job) });
+    });
   }
   terminate() {
     this.terminated = true;
@@ -29,41 +40,60 @@ function pool(answer?: (job: unknown) => unknown) {
   return { workers, create };
 }
 
+/** Three sets of maps that count what is generated on the main thread. */
+function mapSets() {
+  const here: string[] = [];
+  const set = (job: string) =>
+    new MapSet<{ map: SurfaceMapData }>(
+      () => {
+        here.push(job);
+        return { map: { size: 1, data: new Uint8Array(4) } };
+      },
+      { map: 1 },
+    );
+  return {
+    here,
+    sets: { surface: set('surface'), furniture: set('furniture'), exterior: set('exterior') },
+  };
+}
+
 test('the three sets of maps are generated side by side, adopted, and the workers closed', async () => {
-  const { workers, create } = pool((job) => ({ job }));
-  const adopted: unknown[] = [];
-  await generateMapsInWorker(create, (maps) => adopted.push(maps));
-  assert.deepEqual(adopted, [
-    { surface: { job: 'surface' }, furniture: { job: 'furniture' }, exterior: { job: 'exterior' } },
-  ]);
+  const { workers, create } = pool((job) => ({ map: { size: 1, data: job } }));
+  const { here, sets } = mapSets();
+  const all = generateMapsInWorker(create, sets);
+  const late = sets.furniture.source('map');
+  assert.ok('pending' in late && late.size === 1, 'a texture knows its size before its pixels');
+  await all;
+  assert.equal((await late.pending).data as unknown, 'furniture');
+  assert.equal(sets.exterior.get().map.data as unknown, 'exterior');
+  assert.deepEqual(here, []);
   assert.equal(workers.length, 3);
   assert.ok(workers.every((worker) => worker.terminated));
 });
 
 test('a failing or missing worker leaves the generation to the main thread', async () => {
-  const nothing = { surface: undefined, furniture: undefined, exterior: undefined };
-  const adopted: unknown[] = [];
+  const jobs = ['surface', 'furniture', 'exterior'];
   const { workers, create } = pool();
-  const failed = generateMapsInWorker(create, (maps) => adopted.push(maps));
+  const failing = mapSets();
+  const failed = generateMapsInWorker(create, failing.sets);
   for (const worker of workers) worker.onerror?.();
   await failed;
   assert.ok(workers.every((worker) => worker.terminated));
-  await generateMapsInWorker(
-    () => {
-      throw new Error('no workers here');
-    },
-    (maps) => adopted.push(maps),
-  );
-  assert.deepEqual(adopted, [nothing, nothing]);
+  assert.deepEqual(failing.here, jobs);
+  const missing = mapSets();
+  await generateMapsInWorker(() => {
+    throw new Error('no workers here');
+  }, missing.sets);
+  assert.deepEqual(missing.here, jobs);
 });
 
 test('a worker that never answers is given up after the timeout, a late answer ignored', async () => {
   const { workers, create } = pool();
-  const adopted: unknown[] = [];
-  await generateMapsInWorker(create, (maps) => adopted.push(maps), 10);
+  const { here, sets } = mapSets();
+  await generateMapsInWorker(create, sets, 10);
   assert.ok(workers.every((worker) => worker.terminated));
   workers[0].onmessage?.({ data: {} });
-  assert.deepEqual(adopted, [{ surface: undefined, furniture: undefined, exterior: undefined }]);
+  assert.equal(here.length, 3);
 });
 
 test('every finish of a project reaches the cache, floors first, over a few workers', async () => {
@@ -88,4 +118,15 @@ test('every finish of a project reaches the cache, floors first, over a few work
   await generateFinishesInWorkers(finishes, create, cache);
   cache.startScene();
   assert.ok(cache.has(finishes[0]), 'the next scene keeps the maps the workers skipped');
+});
+
+test('the start-up goes on once a worker has its jobs, fails or takes too long', async () => {
+  const never = 60_000;
+  for (const event of ['message', 'error']) {
+    const worker = new EventTarget();
+    const started = workerStarted(worker as Worker, never);
+    worker.dispatchEvent(new Event(event));
+    await started;
+  }
+  await workerStarted(new EventTarget() as Worker, 5);
 });

@@ -7,7 +7,11 @@ import { appTemplate } from './ui/appTemplate';
 import { solarPosition } from './scene/solar';
 import { HouseViewer } from './scene/viewer';
 import { projectFinishes } from './scene/finishMaps';
-import { generateFinishesInWorkers, generateMapsInWorker } from './scene/surfaceMapsInWorker';
+import {
+  generateFinishesInWorkers,
+  generateMapsInWorker,
+  workerStarted,
+} from './scene/surfaceMapsInWorker';
 // Inlined: a blob worker needs no request, so a slow or intercepted fetch cannot stall it.
 import SurfaceMapsWorker from './scene/surfaceMaps.worker?worker&inline';
 import { createEngine } from './scene/engine';
@@ -258,8 +262,14 @@ async function start() {
   setSidebar(matchMedia('(min-width: 761px)').matches ? sidebarPrefs.open : false, false);
   // Before loading: a visitor who switches browser doesn't wait for a load they'll leave.
   await adviseChromium(navigator.userAgent, globalThis.localStorage);
-  // The procedural maps are generated meanwhile, while the projects download and the engine starts.
-  const maps = generateMapsInWorker(() => new SurfaceMapsWorker());
+  // Generated while the projects download and the scene is built, then uploaded in place.
+  const starts: Promise<void>[] = [];
+  const createMapsWorker = () => {
+    const worker = new SurfaceMapsWorker();
+    starts.push(workerStarted(worker));
+    return worker;
+  };
+  const maps = generateMapsInWorker(createMapsWorker);
   try {
     const projectPaths = __PUBLIC_BUILD__
       ? ['/projects/studio-demo.json']
@@ -281,10 +291,11 @@ async function start() {
     // Generated while the scene is built and its shaders link, then uploaded in place.
     app.prepareFinishes = (finishes) =>
       generateFinishesInWorkers(finishes, () => new SurfaceMapsWorker());
-    const finishes = app.prepareFinishes(projectFinishes(initialProject));
+    const finishes = generateFinishesInWorkers(projectFinishes(initialProject), createMapsWorker);
     const libraryAt = performance.now();
-    await maps;
-    const mapsAt = performance.now();
+    // The scene is built in one go: a worker not running yet would only start after it.
+    await Promise.all(starts);
+    const workersAt = performance.now();
     const sceneEngine = createEngine(el<HTMLCanvasElement>('#scene'));
     const viewer = new HouseViewer(el<HTMLCanvasElement>('#scene'), sceneEngine);
     const engineAt = performance.now();
@@ -364,8 +375,8 @@ async function start() {
     // the page. The other views do the same over the viewport only, with a shorter
     // message, the first time they are opened.
     await viewer.whenReady();
-    // A software renderer prepares no view: its floors may still be on their way.
-    await finishes;
+    // A software renderer prepares no view: its textures may still be on their way.
+    await Promise.all([maps, finishes]);
     viewer.requestRender();
     const scene = viewer.loadTimings;
     if (scene) {
@@ -376,8 +387,8 @@ async function start() {
         phases: [
           { label: 'projets', ms: projectsAt },
           { label: 'bibliothèque', ms: libraryAt - projectsAt },
-          { label: 'attente des textures', ms: mapsAt - libraryAt },
-          { label: 'moteur', ms: engineAt - mapsAt },
+          { label: 'démarrage des workers', ms: workersAt - libraryAt },
+          { label: 'moteur', ms: engineAt - workersAt },
           { label: 'matériaux', ms: scene.materialsMs },
           { label: 'niveaux', ms: scene.levelsMs },
           { label: 'extérieur', ms: scene.exteriorMs },

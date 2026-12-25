@@ -614,10 +614,13 @@ canvas.painting {
     display: grid !important;
   }
 }
-/* With the browser's bars, a phone held sideways is too short for the Plan's seven tools. */
-@media (max-height: 320px) {
+/* A phone held sideways is too short for every tool: the visible ones share the height left. */
+@media (max-height: 360px) {
+  .floating-tools {
+    max-height: calc(100vh - 66px);
+  }
   .floating-tools button {
-    height: 26px !important;
+    flex-shrink: 1 !important;
     min-height: 0 !important;
   }
 }
