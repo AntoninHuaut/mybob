@@ -102,7 +102,7 @@ test('view controls derive chrome from the accepted view', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test('a level change keeps the view', async ({ page }) => {
+test('a level change keeps the visit', async ({ page }) => {
   test.slow();
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
@@ -118,9 +118,17 @@ test('a level change keeps the view', async ({ page }) => {
     await expect(page.locator('#viewport')).toHaveClass(/walking/);
     await expect(page.locator('[data-view=walk]')).toHaveAttribute('aria-pressed', 'true');
   }
-  // The toggle only shows in Vue 3D: leave Visite first.
   await page.locator('[data-view=overview]').click();
   await expect(page.locator('#view-title')).toHaveText('Vue 3D');
+  expect(errors).toEqual([]);
+});
+
+test('a level change keeps the closed house', async ({ page }) => {
+  test.slow();
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.locator('[data-floor-direction=up]').click();
+  await expect(page.locator('#header-level')).toHaveText('Combles aménagés');
   await page.locator('#house-closed').click();
   await expect(page.locator('#view-title')).toHaveText('Vue 3D');
   await page.locator('[data-floor-direction=down]').click();
