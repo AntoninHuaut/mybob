@@ -44,7 +44,7 @@ jobs:
   unit:
     name: Tests unitaires ${{ matrix.part }}
     # Free for a public repository, and a third faster than x64 on these tests.
-    runs-on: ubuntu-24.04-arm
+    runs-on: ubuntu-26.04-arm
     timeout-minutes: 10
     strategy:
       fail-fast: false
