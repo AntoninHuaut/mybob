@@ -328,5 +328,7 @@ export function createClearGlass(scene: Scene) {
   glass.metallic = 0.12;
   glass.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
   glass.backFaceCulling = false;
+  // Kept out of the prepass: the occlusion then shades what is seen through the pane.
+  glass.disableDepthWrite = true;
   return glass;
 }
