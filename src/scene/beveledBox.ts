@@ -236,6 +236,28 @@ export function facetsData(facets: Facet[], uvOrigin: [number, number, number] =
   return data;
 }
 
+/**
+ * Carries one or both ends of a box along X straight on by `reach` metres, without their chamfer:
+ * an end standing against another box shows no groove. `undefined` leaves an end as it is.
+ */
+export function carryEnds(
+  facets: Facet[],
+  width: number,
+  bevel: number,
+  reach: readonly [start: number | undefined, end: number | undefined],
+): Facet[] {
+  const inner = width / 2 - Math.min(bevel, (width / 2) * 0.49) - 1e-9;
+  return facets.map((facet) => ({
+    ...facet,
+    points: facet.points.map(([x, y, z]) => {
+      const past = reach[x < 0 ? 0 : 1];
+      return past === undefined || Math.abs(x) < inner
+        ? [x, y, z]
+        : [Math.sign(x) * (width / 2 + past), y, z];
+    }),
+  }));
+}
+
 /** The mesh data of a chamfered box, ready for `VertexData.applyToMesh`. */
 export function beveledBoxData(
   width: number,
