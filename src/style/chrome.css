@@ -414,6 +414,10 @@ button svg {
   .workspace:not(.sidebar-collapsed) .view-heading {
     display: none;
   }
+  /* The view buttons wrap beside the open sidebar instead of sliding under it. */
+  .workspace:not(.sidebar-collapsed) .viewport-top {
+    left: calc(var(--sidebar-panel-width) + 26px) !important;
+  }
   /* Beside the open sidebar, the furniture actions reach the map and the compass. */
   .workspace:not(.sidebar-collapsed)
     .viewport:has(.furniture-context-toolbar:not([hidden]))
