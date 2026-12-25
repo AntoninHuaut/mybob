@@ -34,12 +34,12 @@ and `startDrawing` helpers already do this.
 
 [AGENTS.md: Local browser verification policy](../AGENTS.md#local-browser-verification-policy)
 is the single source of truth for local runs and permitted evidence. CI runs the browser
-workflows in ten shards; the same commands work locally:
+workflows in fourteen shards; the same commands work locally:
 
 ```sh
 pnpm run build
 pnpm run check:public
-node scripts/e2e-shard.mjs n/10
+node scripts/e2e-shard.mjs n/14
 ```
 
 To run a single test on an already-built `dist/`:
@@ -86,7 +86,7 @@ timings vary up to 2× per test on the shared runners, hence the median. Refresh
 `node scripts/e2e-shard.mjs --refresh`, which reads the last six successful `main` runs through
 `gh`; give run ids instead (`--refresh <run-id>...`) for tests that only a branch has played.
 The unit test job fails once more than ten tests have no record (`--check`).
-`node scripts/e2e-shard.mjs n/10 --list` checks membership without running browsers.
+`node scripts/e2e-shard.mjs n/14 --list` checks membership without running browsers.
 
 A shard skips its tests when they already passed with the same inputs, on `main` or earlier in
 the same PR. The shards' sparse checkout (`ci.yml`) leaves the documentation, unit tests
