@@ -15,13 +15,24 @@ const run = (...args) =>
     child.once('close', (code) => resolve({ code, output: Buffer.concat(output) }));
   });
 
-const shards = await Promise.all([
-  // The application's modules keep their document: one process per file.
-  run('--test-force-exit', 'tests/app/*.test.ts'),
-  ...Array.from({ length: count }, (_, i) =>
+// The application's modules keep their document: one process per file.
+const app = (...args) => [run('--test-force-exit', ...args, 'tests/app/*.test.ts')];
+const others = () =>
+  Array.from({ length: count }, (_, i) =>
     run('--test-isolation=none', `--test-shard=${i + 1}/${count}`, 'tests/*.test.ts'),
-  ),
-]);
+  );
+// CI gives each part its own runner; without an argument every test runs here.
+const PARTS = {
+  all: () => [...app(), ...others()],
+  'app-1': () => app('--test-shard=1/2'),
+  'app-2': () => app('--test-shard=2/2'),
+  others,
+};
+const part = process.argv[2] ?? 'all';
+if (!Object.hasOwn(PARTS, part))
+  throw new Error(`Unknown part "${part}": ${Object.keys(PARTS).join(', ')}`);
+
+const shards = await Promise.all(PARTS[part]());
 // Failing shards last, where a log is read first.
 for (const { output } of shards.sort((a, b) => Number(a.code !== 0) - Number(b.code !== 0)))
   process.stdout.write(output);

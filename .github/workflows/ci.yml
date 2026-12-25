@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   checks:
-    name: Format et tests unitaires
+    name: Format
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -38,10 +38,37 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Verify formatting
         run: npm run format:check
-      - name: Test geometry, navigation, furniture and imports
-        run: npm test
       - name: Ensure browser test durations are recorded
         run: node scripts/e2e-shard.mjs --check
+
+  unit:
+    name: Tests unitaires ${{ matrix.part }}
+    # Free for a public repository, and a third faster than x64 on these tests.
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [app-1, app-2, others]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      # pnpm first, so setup-node finds it and caches its store.
+      - name: pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+      - name: Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        env:
+          RUNNER_TOOL_CACHE: ${{ runner.temp }}/tool-cache
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - name: Show pnpm version
+        run: pnpm --version
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Test geometry, navigation, furniture and imports
+        run: node scripts/unit-tests.mjs ${{ matrix.part }}
 
   build:
     name: Build public
@@ -178,13 +205,14 @@ jobs:
     # Preserve the exact branch-protection check name; every shard must succeed.
     name: Tests, types, build et confidentialité
     if: ${{ always() }}
-    needs: [checks, build, e2e]
+    needs: [checks, unit, build, e2e]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
-      - name: Require checks, build and all E2E shards
+      - name: Require checks, unit tests, build and all E2E shards
         env:
           CHECKS_RESULT: ${{ needs.checks.result }}
+          UNIT_RESULT: ${{ needs.unit.result }}
           BUILD_RESULT: ${{ needs.build.result }}
           E2E_RESULT: ${{ needs.e2e.result }}
-        run: test "$CHECKS_RESULT" = success && test "$BUILD_RESULT" = success && test "$E2E_RESULT" = success
+        run: test "$CHECKS_RESULT" = success && test "$UNIT_RESULT" = success && test "$BUILD_RESULT" = success && test "$E2E_RESULT" = success
