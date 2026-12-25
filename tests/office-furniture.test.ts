@@ -84,6 +84,8 @@ test('the new pieces and desk settings survive a share link, and an old desk sta
     createFurniture({ kind: 'tree' }),
     createFurniture({ kind: 'conifer' }),
     createFurniture({ kind: 'shrub' }),
+    createFurniture({ kind: 'vegetable-bed' }),
+    createFurniture({ kind: 'garden-shed' }),
   ];
   const levels = Object.fromEntries(project.levels.map(({ id }) => [id, []]));
   const packed = packShareDocument({
@@ -105,6 +107,8 @@ test('the new pieces and desk settings survive a share link, and an old desk sta
       ['tree', undefined],
       ['conifer', undefined],
       ['shrub', undefined],
+      ['vegetable-bed', undefined],
+      ['garden-shed', undefined],
     ],
   );
 });

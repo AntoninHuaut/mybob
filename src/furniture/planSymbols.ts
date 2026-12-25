@@ -762,6 +762,30 @@ export function planSymbolLines(item: FurnitureItem): Point2[][] {
       return [crown, ovalLines(0, 0, hw * TRUNK, hd * TRUNK, 10)];
     }
 
+    case 'vegetable-bed': {
+      const rows = Math.max(1, Math.round(d / 0.44));
+      return [
+        rectLines(-hw, -hd, hw, hd),
+        ...Array.from({ length: rows }, (_, i): Point2[] => {
+          const z = ((i + 0.5) / rows - 0.5) * d * 0.9;
+          return [
+            [-hw * 0.88, z],
+            [hw * 0.88, z],
+          ];
+        }),
+      ];
+    }
+
+    case 'garden-shed':
+      // The roof from above, its ridge running to the door's gable.
+      return [
+        rectLines(-hw, -hd, hw, hd),
+        [
+          [0, -hd],
+          [0, hd],
+        ],
+      ];
+
     case 'custom': {
       const inset = Math.min(0.04, Math.min(w, d) * 0.1);
       return [

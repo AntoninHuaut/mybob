@@ -97,6 +97,22 @@ const VARIANTS: Partial<Record<FurnitureKind, CatalogueEntry[]>> = {
       piece: { kind: 'shrub' },
     },
   ],
+  'vegetable-bed': [
+    {
+      id: 'vegetable-bed',
+      label: 'Potager',
+      words: 'jardin légumes carré bac tomates salades',
+      piece: { kind: 'vegetable-bed' },
+    },
+  ],
+  'garden-shed': [
+    {
+      id: 'garden-shed',
+      label: 'Cabanon de jardin',
+      words: 'abri remise outils',
+      piece: { kind: 'garden-shed' },
+    },
+  ],
   'fiat-500e': [
     {
       id: 'fiat-500e',

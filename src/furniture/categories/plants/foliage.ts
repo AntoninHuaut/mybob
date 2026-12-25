@@ -7,8 +7,8 @@ export interface Clump {
   radii: Point3;
 }
 
-const AROUND = 14;
-const UP = 9;
+/** Facets around and up a clump: small plants, drawn by the dozen, take fewer. */
+const DETAIL = [14, 9] as const;
 
 /** Uneven by about a tenth, so that no clump reads as a ball. */
 const billow = ([x, y, z]: Point3, seed: number) =>
@@ -55,15 +55,16 @@ export function crownData(
   d: number,
   bottom: number,
   top: number,
+  [around, up]: readonly [number, number] = DETAIL,
 ): VertexData {
   const positions: number[] = [];
   const indices: number[] = [];
   clumps.forEach(({ at, radii }, n) => {
     const base = positions.length / 3;
-    for (let row = 0; row <= UP; row++) {
-      const polar = (row / UP) * Math.PI;
-      for (let i = 0; i < AROUND; i++) {
-        const angle = (i / AROUND) * Math.PI * 2;
+    for (let row = 0; row <= up; row++) {
+      const polar = (row / up) * Math.PI;
+      for (let i = 0; i < around; i++) {
+        const angle = (i / around) * Math.PI * 2;
         const unit: Point3 = [
           Math.sin(polar) * Math.cos(angle),
           Math.cos(polar),
@@ -71,9 +72,9 @@ export function crownData(
         ];
         const reach = billow(unit, n * 1.9);
         unit.forEach((value, axis) => positions.push(at[axis] + value * radii[axis] * reach));
-        if (row === UP) continue;
-        const [a, b] = [base + row * AROUND + i, base + row * AROUND + ((i + 1) % AROUND)];
-        indices.push(a, a + AROUND, b, b, a + AROUND, b + AROUND);
+        if (row === up) continue;
+        const [a, b] = [base + row * around + i, base + row * around + ((i + 1) % around)];
+        indices.push(a, a + around, b, b, a + around, b + around);
       }
     }
   });

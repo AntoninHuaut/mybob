@@ -10,6 +10,7 @@ import { equipmentModel } from './equipment/model';
 import { dressingModel } from './runs/model';
 import { chairModel, officeChairModel, ottomanModel, stoolModel } from './seating/model';
 import { cubeShelfModel } from './cube-shelf/model';
+import { gardenShedModel, vegetableBedModel } from './garden/model';
 import { shrubModel, treeModel } from './plants/model';
 import { showerModel } from './shower/model';
 import { sofaModel } from './sofa/model';
@@ -64,6 +65,8 @@ export const CATEGORY_MODELS: Record<FurnitureKind, CategoryModel> = {
   tree: treeModel,
   conifer: treeModel,
   shrub: shrubModel,
+  'vegetable-bed': vegetableBedModel,
+  'garden-shed': gardenShedModel,
   custom: customModel,
 };
 

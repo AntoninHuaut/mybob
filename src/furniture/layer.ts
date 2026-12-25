@@ -654,6 +654,7 @@ export class FurnitureLayer {
           screen: 0.2,
           casing: 0.5,
           foliage: 0.95,
+          matte: 0.95,
         } as Record<string, number>
       )[name] ?? 0.35;
     if (surface) mat.roughness = { wood: 0.72, stone: 0.78, gloss: 0.12, mirror: 0.05 }[surface];

@@ -11,6 +11,7 @@ import { dressing } from './runs/geometry';
 import { kitchen } from './kitchen/geometry';
 import { chair, officeChair, ottoman, stool } from './seating/geometry';
 import { conifer, shrub, tree } from './plants/geometry';
+import { gardenShed, vegetableBed } from './garden/geometry';
 import { shower } from './shower/geometry';
 import { sofa } from './sofa/geometry';
 import { stove } from './stoves/geometry';
@@ -64,4 +65,6 @@ export const PIECE_BUILDERS: Record<FurnitureKind, PieceBuilder> = {
   tree,
   conifer,
   shrub,
+  'vegetable-bed': vegetableBed,
+  'garden-shed': gardenShed,
 };
