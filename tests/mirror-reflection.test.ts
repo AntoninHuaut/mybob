@@ -6,6 +6,7 @@ import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
 import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
+import { MirrorTexture } from '@babylonjs/core/Materials/Textures/mirrorTexture';
 import { Scene } from '@babylonjs/core/scene';
 import {
   MirrorReflection,
@@ -128,6 +129,19 @@ test('the nearest mirror in sight reflects, and a wall in between stops it', asy
     await look();
     assert.equal(glass()!.isEnabled(), true);
     assert.ok(Math.abs(glass()!.position.z - 0.012) < 1e-6, 'the nearest one');
+    const box = (name: string) => {
+      const mesh = CreateBox(name, { size: 0.5 }, scene);
+      mesh.position.set(0, 1.4, 3);
+      mesh.computeWorldMatrix(true);
+      return mesh;
+    };
+    box('seen');
+    box('shade').layerMask = 0;
+    const texture = scene.textures.find((t) => t instanceof MirrorTexture) as MirrorTexture;
+    const reflected = texture.getCustomRenderList!(0, null, 0)!.map(({ name }) => name);
+    assert.ok(reflected.includes('seen') && !reflected.includes('shade'), 'only drawn meshes');
+    scene.getMeshByName('seen')!.dispose();
+    scene.getMeshByName('shade')!.dispose();
     reflection.step(undefined);
     assert.equal(glass()!.isEnabled(), false, 'off outside the visit');
     const wall = CreateBox('wall', { width: 5, height: 5, depth: 0.1 }, scene);

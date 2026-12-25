@@ -237,6 +237,7 @@ export class MirrorReflection {
           mesh !== this.glass &&
           mesh.isEnabled() &&
           mesh.isVisible &&
+          mesh.layerMask !== 0 &&
           mesh.metadata?.kind !== 'furniture-overlay' &&
           mesh.isInFrustum(this.volume),
       ));
