@@ -25,7 +25,7 @@ export function haloPixels(size = SIZE): Uint8Array {
 }
 
 /**
- * The glow around the lit lamps of Vue 3D at night. Added light drawn on squares facing the
+ * The glow around the lit lamps seen in Vue 3D at night. Added light drawn on squares facing the
  * camera: a bloom would cost a full-screen pass and need a surface brighter than white.
  */
 export class LampHalos {
@@ -36,14 +36,14 @@ export class LampHalos {
 
   /** `night` from 0 (none) to 1. */
   update(lights: readonly RoomLight[], night: number): void {
-    const lit = night > 0 ? lights.filter((light) => light.intensity > 0) : [];
+    const lit = night > 0 ? lights.filter(({ intensity, seenAt }) => intensity > 0 && seenAt) : [];
     while (this.halos.length > lit.length) this.halos.pop()!.dispose();
     if (!lit.length) return;
     this.material ??= this.createMaterial();
     this.material.alpha = STRENGTH * night;
     lit.forEach((light, index) => {
       const halo = (this.halos[index] ??= this.createHalo());
-      halo.position.copyFrom(light.position);
+      halo.position.copyFrom(light.seenAt!);
       halo.scaling.setAll(DIAMETER * Math.sqrt(light.strength ?? 1));
     });
   }

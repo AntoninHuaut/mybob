@@ -526,8 +526,8 @@ which lights them with the ceiling lamps.
 
 At night (`twilight` of the sun's altitude, from an ambience or the solar preview) the lamps turn
 warm (`LAMP_NIGHT_COLOR`), and Vue 3D is lit by a cold moon standing where the standard sun does.
-Visite has no moon: an unlit room stays dark. `LampHalos` draws the glow as added light on squares
-facing the camera, because a bloom costs a full-screen pass and needs surfaces brighter than
+Visite has no moon: an unlit room stays dark. `LampHalos` draws the glow of the wall
+lights (a ceiling light's would float in the room) as added light on squares facing the camera, because a bloom costs a full-screen pass and needs surfaces brighter than
 white. In maison fermée the panes glow when a lamp of the displayed level is lit: they share their
 materials, so all of them do, whichever room is lit. `syncDarkSky` sets the class `night` on
 the page, which switches the interface tokens.

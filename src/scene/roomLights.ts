@@ -71,6 +71,8 @@ export interface RoomLight {
   intensity: number;
   /** Next to a ceiling light's: a wall light is weaker. */
   strength?: number;
+  /** Where the lamp itself is seen in Vue 3D; none for a ceiling light, whose ceiling is not drawn. */
+  seenAt?: Vector3;
   /** Lights or puts out what is seen of the lamp itself. */
   setGlow(lit: boolean): void;
 }
