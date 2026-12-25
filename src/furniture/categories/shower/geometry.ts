@@ -31,6 +31,8 @@ export const shower: PieceBuilder = (c) => {
   const glass = material('glass', new Color3(0.72, 0.84, 0.88));
   glass.alpha = 0.32;
   glass.backFaceCulling = false;
+  // Kept out of the prepass: the occlusion then shades what is seen through the screen.
+  glass.disableDepthWrite = true;
   if (finish) {
     // The tray's sides stay plain, 2 mm under the tiles so they never z-fight; a flush floor has
     // none, as a part is at least 5 mm tall.
