@@ -42,6 +42,7 @@ import type { Layer } from '@babylonjs/core/Layers/layer';
 import { installCanonicalDefineOrder } from './canonicalDefines';
 import { installSunShadowSkip } from './sunShadowSkip';
 import { installSharpTemporal } from './sharpTemporal';
+import { installDiffuseModel } from './diffuseModel';
 import { installLeanPrePass } from './leanPrePass';
 import { ArcRotateCamera } from '@babylonjs/core/Cameras/arcRotateCamera';
 
@@ -544,6 +545,7 @@ export class HouseViewer {
     installRoomLights();
     installSharpTemporal();
     installLeanPrePass();
+    installDiffuseModel();
     this.engine = engine;
     this.mouseLook = new MouseLook(canvas, () => this.walk);
     shaderLog.attach(engine);
@@ -2094,6 +2096,9 @@ export class HouseViewer {
     this.updateShadowPolicy();
     this.house.ceiling.setEnabled(interior);
     this.house.fixtures.forEach((f) => f.setEnabled(interior));
+    // In a room, walls hide walls: their depth first spares lighting the hidden ones.
+    // From outside few are hidden, and the extra pass costs more than it saves.
+    if (this.materials) this.materials.plaster.needDepthPrePass = interior && !this.immersiveActive;
     this.updateLamps();
     this.lighting.apply(
       this.mode,
