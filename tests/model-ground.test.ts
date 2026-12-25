@@ -62,6 +62,8 @@ test('the meadow, unlit for speed, follows the light its lawn receives', () => {
     const evening = groundLight(sky, sun, up, 0);
     assert.ok(evening.r < noon.r && evening.r > 0.5, 'a low sun gives less');
     assert.ok(groundLight(sky, sun, up, 0.3).b > evening.b, 'the surroundings add theirs');
+    const under = (x: number) => groundLight(sky, sun, new Vector3(x, -1, 0), 1).r;
+    assert.ok(Math.abs(under(0) - under(0.001)) < 0.01, 'no jump with the sun at the zenith');
     lightModelGround(ground, lawn, evening);
     const dim = material.albedoColor.clone();
     assert.ok(Math.abs(dim.g - 2 * dim.r) < 1e-6, 'the lawn keeps its hue');

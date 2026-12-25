@@ -64,8 +64,9 @@ export function groundLight(
   sun.diffuse.scaleAndAddToRef((sun.intensity * Math.max(0, down)) / Math.PI, light);
   const { x, y, z } = skyLight.normalizeToNew();
   // The mean of the sky above, weighted as level ground sees it, away from the sun's own lobe.
-  const across = Math.hypot(x, z) || 1;
-  const [r, g, b] = exteriorRadiance(x / across, 0.9, z / across, { x: -x, y: -y, z: -z });
+  const across = Math.hypot(x, z);
+  const [dx, dz] = across > 1e-6 ? [x / across, z / across] : [1, 0];
+  const [r, g, b] = exteriorRadiance(dx, 0.9, dz, { x: -x, y: -y, z: -z });
   return light.add(new Color3(r, g, b).scale(environment));
 }
 

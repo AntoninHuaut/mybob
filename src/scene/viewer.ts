@@ -2119,7 +2119,7 @@ export class HouseViewer {
         hemispheric,
         sun,
         this.skyDirection,
-        this.scene.environmentIntensity,
+        this.scene.environmentTexture ? this.scene.environmentIntensity : 0,
       );
       lightModelGround(this.modelGround, this.exterior.lawn, light);
     }
