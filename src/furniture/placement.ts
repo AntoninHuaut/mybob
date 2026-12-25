@@ -10,6 +10,7 @@ import { footprint, footprintParts, sameShape, type FurnitureItem } from './mode
 import {
   blocksStairs,
   outsideMessage,
+  passesCeiling,
   overFloorVoid,
   polygonsOverlap,
   solidVolumes,
@@ -17,7 +18,6 @@ import {
   type FurnitureIssue,
   type PlacementLevel,
 } from './checks';
-import { lowestCeiling } from '../model/ceiling';
 
 const EPS = 0.002;
 const PARAM_EPS = 1e-10;
@@ -47,7 +47,7 @@ export function buildingChecker(level: Level) {
       floor = floorElevationAt(level, item.position) - level.elevation + (item.elevation ?? 0);
     if (!parts.every((part) => polygonInsidePolygon(part, level.outline)))
       add(outsideMessage(level));
-    if (solidVolumes(item).some((v) => floor + v.top > lowestCeiling(level, v.polygon) + EPS))
+    if (passesCeiling({ volumes: solidVolumes(item), floor }, level))
       add('Dépasse la hauteur du plafond.');
     if (
       solids.some(

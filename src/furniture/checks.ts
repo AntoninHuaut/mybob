@@ -240,8 +240,20 @@ const pieceOf = (item: FurnitureItem, level: Level): Piece => ({
 });
 const leavesOutline = ({ parts }: Piece, level: Level) =>
   !parts.every((part) => polygonInsidePolygon(part, level.outline));
-const passesCeiling = ({ volumes, floor }: Piece, level: Level) =>
-  volumes.some((v) => floor + v.top > lowestCeiling(level, v.polygon) + EPS);
+/** Whether a solid part goes through the ceiling; in the garden there is none. */
+export const passesCeiling = (
+  { volumes, floor }: Pick<Piece, 'volumes' | 'floor'>,
+  level: PlacementLevel,
+) =>
+  volumes.some(
+    ({ polygon, top }) =>
+      floor + top > lowestCeiling(level, polygon) + EPS &&
+      !(
+        level.houseOutline &&
+        polygon.every((corner) => !pointInPolygon(corner, level.houseOutline!)) &&
+        level.houseOutline.every((corner) => !pointInPolygon(corner, polygon))
+      ),
+  );
 const hitsSolid = ({ volumes, floor }: Piece, solids: SolidVolume[]) =>
   volumesOverlap(volumes, floor, solids, 0);
 const piecesOverlap = (a: Piece, b: Piece) =>

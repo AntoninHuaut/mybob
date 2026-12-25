@@ -10,6 +10,7 @@ import { hood } from './hood/geometry';
 import { dressing } from './runs/geometry';
 import { kitchen } from './kitchen/geometry';
 import { chair, officeChair, ottoman, stool } from './seating/geometry';
+import { conifer, shrub, tree } from './plants/geometry';
 import { shower } from './shower/geometry';
 import { sofa } from './sofa/geometry';
 import { stove } from './stoves/geometry';
@@ -60,4 +61,7 @@ export const PIECE_BUILDERS: Record<FurnitureKind, PieceBuilder> = {
   hood,
   'fiat-500e': fiat500e,
   'ford-fiesta': fordFiesta,
+  tree,
+  conifer,
+  shrub,
 };

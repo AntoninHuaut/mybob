@@ -125,6 +125,9 @@ const FURNITURE_KIND_ORDER: FurnitureKind[] = [
   'hood',
   'fiat-500e',
   'ford-fiesta',
+  'tree',
+  'conifer',
+  'shrub',
 ];
 
 const enumInt = <T extends string>(list: readonly T[], value: T): number => {

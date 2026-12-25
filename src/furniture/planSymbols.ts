@@ -749,6 +749,18 @@ export function planSymbolLines(item: FurnitureItem): Point2[][] {
     case 'hood':
       return [rectLines(-hw, -hd, hw, hd), rectLines(-hw * 0.26, -hd, hw * 0.26, -hd * 0.12)];
 
+    case 'tree':
+    case 'conifer':
+    case 'shrub': {
+      // A scalloped crown around its trunk, as on a garden plan.
+      const crown = Array.from({ length: 73 }, (_, i): Point2 => {
+        const angle = (i / 72) * Math.PI * 2;
+        const reach = 0.93 + 0.07 * Math.cos(angle * 9);
+        return [Math.cos(angle) * hw * reach, Math.sin(angle) * hd * reach];
+      });
+      return [crown, ovalLines(0, 0, hw * 0.09, hd * 0.09, 10)];
+    }
+
     case 'custom': {
       const inset = Math.min(0.04, Math.min(w, d) * 0.1);
       return [

@@ -76,6 +76,27 @@ const VARIANTS: Partial<Record<FurnitureKind, CatalogueEntry[]>> = {
       piece: { kind: 'wall-light' },
     },
   ],
+  tree: [
+    { id: 'tree', label: 'Arbre', words: 'jardin feuillu', stays: true, piece: { kind: 'tree' } },
+  ],
+  conifer: [
+    {
+      id: 'conifer',
+      label: 'Conifère',
+      words: 'jardin arbre sapin',
+      stays: true,
+      piece: { kind: 'conifer' },
+    },
+  ],
+  shrub: [
+    {
+      id: 'shrub',
+      label: 'Arbuste',
+      words: 'jardin buisson massif plante',
+      stays: true,
+      piece: { kind: 'shrub' },
+    },
+  ],
   'fiat-500e': [
     {
       id: 'fiat-500e',
