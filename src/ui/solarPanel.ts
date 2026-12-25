@@ -114,6 +114,10 @@ export class SolarPanel {
   stopAnimation() {
     this.timeline?.stopAnimation();
   }
+  /** Shows the sun bar where the sun lights the view. */
+  offerTimeline(offered: boolean) {
+    this.timeline?.offer(offered);
+  }
   private commit(settings: SolarSettings, instant: Date) {
     const next = { ...settings, instant: instant.toISOString() };
     if (!this.readOnly)

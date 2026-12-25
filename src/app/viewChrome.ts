@@ -260,6 +260,7 @@ export function syncDisplayControls() {
   syncPassageTool();
   activeButton('#tool-passage', passageToolActive());
   for (const id of ['#tool-solar', '#tool-ambience']) setHidden(el(id), viewer.mode === 'plan');
+  app.solarPanel?.offerTimeline(viewer.mode !== 'plan');
   const lightsBtn = el<HTMLButtonElement>('#tool-lights');
   lightsBtn.disabled = viewer.mode === 'plan';
   lightsBtn.title =

@@ -457,6 +457,28 @@ test('scene timeline stays hidden without an explicit location and tracks real D
   }
 });
 
+test('Plan, whose light is neutral, puts the sun bar away and stops its day', () => {
+  const ctx = setup();
+  try {
+    const host = document.createElement('div');
+    document.body.append(host);
+    ctx.panel.mountTimeline(host);
+    ctx.panel.load({ ...structuredClone(fixture), solar: { ...location } });
+    const bar = host.querySelector<HTMLElement>('.solar-timeline')!;
+    const play = host.querySelector<HTMLButtonElement>('[data-solar-timeline-play]')!;
+    play.click();
+    ctx.panel.offerTimeline(false);
+    assert.equal(bar.hidden, true);
+    assert.equal(play.getAttribute('aria-pressed'), 'false');
+    ctx.panel.load({ ...structuredClone(fixture), id: 'other', solar: { ...location } });
+    assert.equal(bar.hidden, true, 'a project opened in Plan leaves it away');
+    ctx.panel.offerTimeline(true);
+    assert.equal(bar.hidden, false);
+  } finally {
+    ctx.cleanup();
+  }
+});
+
 test('day animation button toggles and any manual slider input stops it', () => {
   const ctx = setup();
   try {

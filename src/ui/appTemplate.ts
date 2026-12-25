@@ -25,7 +25,7 @@ const promptPillClass =
 
 const tooltipBase =
   'pointer-events-none invisible absolute rounded-[var(--radius-sm)] bg-[var(--ink)] px-2.5 py-1.5 text-[12px] whitespace-nowrap text-[var(--surface)] opacity-0 shadow-[var(--shadow-sm)]';
-const toolTipClass = `${tooltipBase} right-[47px] group-hover/tool:visible group-hover/tool:opacity-100 group-focus-visible/tool:visible group-focus-visible/tool:opacity-100`;
+const toolTipClass = `${tooltipBase} right-[47px] group-hover/tool:visible group-hover/tool:opacity-100 group-focus-visible/tool:visible group-focus-visible/tool:opacity-100 group-aria-expanded/tool:hidden group-aria-pressed/tool:hidden`;
 
 /**
  * Buttons of the selected piece's floating bar: flat, revealed on hover; the trash button

@@ -9,6 +9,7 @@ import { solarDay, solarLocalDate, solarLocalTime, type SolarDay } from './solar
 export class SolarTimeline {
   readonly element = document.createElement('div');
   private settings?: SolarSettings;
+  private offered = true;
   private instant = new Date();
   private day?: SolarDay;
   private dayKey = '';
@@ -73,10 +74,17 @@ export class SolarTimeline {
   private timeZone() {
     return this.settings?.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
   }
+  /** Away in Plan, whose light is neutral. */
+  offer(offered: boolean) {
+    if (this.offered === offered) return;
+    this.offered = offered;
+    if (!offered) this.stopAnimation();
+    setHidden(this.element, !this.settings || !offered);
+  }
   update(settings: SolarSettings | undefined, instant: Date) {
     this.settings = settings;
     this.instant = instant;
-    setHidden(this.element, !settings);
+    setHidden(this.element, !settings || !this.offered);
     if (!settings) {
       this.stopAnimation();
       return;
