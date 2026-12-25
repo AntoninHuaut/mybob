@@ -120,8 +120,8 @@ test('solar previews drive the sun, keep the plan neutral and restore the initia
   assert.equal(sun.intensity, 0);
   assert.equal(sky.intensity, 0.9);
   lighting.apply('overview', level, { ...solar, altitudeDeg: -12, daylight: false });
-  assert.equal(sun.intensity, 0.7, 'the moon lights Vue 3D');
-  assert.equal(sky.intensity, 0.34);
+  assert.equal(sun.intensity, 0.8, 'the moon lights Vue 3D');
+  assert.equal(sky.intensity, 0.24);
   lighting.apply('overview', level, { ...solar, altitudeDeg: -3, daylight: false });
   assert.equal(sun.intensity, 0, 'dusk does not brighten again once the sun is down');
   lighting.apply('overview', level, { ...solar, altitudeDeg: -12, daylight: false });
@@ -134,6 +134,7 @@ test('solar previews drive the sun, keep the plan neutral and restore the initia
   });
   assert.equal(sun.intensity, 3.2, 'an ambience sets its own sunlight');
   assert.equal(sun.diffuse.toHexString(), '#FF8000');
+  assert.ok(sky.diffuse.b > sky.diffuse.r, 'against a cool fill');
   lighting.apply('walk', level, { ...solar, sunlight: { intensity: 3.2, color: '#ff8000' } });
   assert.equal(sun.intensity, 1.5, 'the visit keeps the strength of its own sun');
   lighting.apply('overview', level);

@@ -1,4 +1,5 @@
 import type { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
+import type { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import { createScreenLines } from './screenLines';
 import { OVERALL_DIMENSION_COLOR, overallDimensionPolylines } from './dimensions';
 import {
@@ -32,7 +33,9 @@ import {
 import { MirrorReflection } from './mirrorReflection';
 import { RoomSight, type SightHost } from './roomSight';
 import { createModelPlinth, plinthThickness } from './modelPlinth';
+import { createModelGround } from './modelGround';
 import { createModelShadow } from './modelShadow';
+import { createStars } from './stars';
 import { ambienceSun, type Ambience } from './ambience';
 import { LampHalos } from './lampHalos';
 import type { Layer } from '@babylonjs/core/Layers/layer';
@@ -360,7 +363,9 @@ export class HouseViewer {
   private sky?: Layer;
   private walkHorizon?: Mesh;
   private modelPlinth?: Mesh;
+  private modelGround?: Mesh;
   private modelShadow?: Mesh;
+  private stars?: Mesh;
   private mirrorReflection?: MirrorReflection;
   private solarPreview?: SolarPosition;
   private ambienceChoice: Ambience = 'day';
@@ -650,7 +655,9 @@ export class HouseViewer {
     this.exterior = undefined;
     this.walkHorizon = undefined;
     this.modelPlinth = undefined;
+    this.modelGround = undefined;
     this.modelShadow = undefined;
+    this.stars = undefined;
     this.mirrorReflection = undefined;
     this.exteriorFrame = undefined;
     this.parcelInView = undefined;
@@ -742,13 +749,15 @@ export class HouseViewer {
     const plot = project.site?.boundary;
     const plotTop = ground.elevation + (project.site?.elevation ?? 0);
     const modelFoot = plotTop - (plot ? plinthThickness(plot) : 0);
-    if (plot) this.modelPlinth = createModelPlinth(scene, plot, plotTop);
-    this.modelShadow = createModelShadow(
-      scene,
-      plot ?? ground.outline,
-      ground.outline,
-      modelFoot - (plot ? 0.005 : 0.08),
-    );
+    const lawn = this.exterior?.materials.find(({ name }) => name === 'lawn');
+    if (plot && lawn) {
+      this.modelPlinth = createModelPlinth(scene, plot, plotTop);
+      this.modelGround = createModelGround(scene, plot, plotTop, lawn);
+      // Lit by the sky like the rest of the garden.
+      this.exterior!.materials.push(this.modelGround.material as PBRMaterial);
+    } else
+      this.modelShadow = createModelShadow(scene, ground.outline, ground.outline, modelFoot - 0.08);
+    this.stars = createStars(scene);
     const exteriorScene = this.exterior;
     if (project.site && exteriorScene) {
       const site = project.site;
@@ -1831,7 +1840,9 @@ export class HouseViewer {
     horizon?.diffuseColor.copyFrom(tint);
     this.walkHorizon?.setEnabled(this.mode === 'walk');
     this.modelPlinth?.setEnabled(this.mode === 'overview');
+    this.modelGround?.setEnabled(this.mode === 'overview');
     this.modelShadow?.setEnabled(this.mode === 'overview');
+    this.stars?.setEnabled(this.mode === 'overview' && this.darkSky);
     // The next view is prepared before its first image: the glass must not be part of it.
     if (!this.mirrorEye) this.mirrorReflection?.step();
     if (this.scene) {
@@ -2016,7 +2027,8 @@ export class HouseViewer {
         skyWasEnabled = this.sky?.isEnabled ?? false;
         if (this.sky && !background) this.sky.isEnabled = false;
         if (this.walkHorizon && !background) set(this.walkHorizon, false);
-        if (this.modelShadow && !background) set(this.modelShadow, false);
+        for (const mesh of [this.modelGround, this.modelShadow, this.stars])
+          if (mesh && !background) set(mesh, false);
         for (const mesh of this.dimensions) set(mesh, dimensions && this.mode !== 'walk');
         if (!dimensions) for (const mesh of this.measureTool?.meshes ?? []) set(mesh, false);
         for (const mesh of this.house?.highlights.values() ?? []) set(mesh, false);

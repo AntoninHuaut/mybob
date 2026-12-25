@@ -20,11 +20,15 @@ import { SHADOW_TIER } from './adaptiveResolution';
 import { activeRenderProfile } from './architecturalMode';
 
 /** Vue 3D at night: a cold moon and sky, so that the lamps read as warm. */
-const MOON_COLOR = Color3.FromHexString('#9db8ff');
-const MOON_INTENSITY = 0.7;
-const NIGHT_SKY_COLOR = Color3.FromHexString('#7f9ce6');
-const NIGHT_GROUND_COLOR = Color3.FromHexString('#2b3658');
-const NIGHT_OVERVIEW_HEMISPHERIC = 0.34;
+const MOON_COLOR = Color3.FromHexString('#7f9fff');
+const MOON_INTENSITY = 0.8;
+const NIGHT_SKY_COLOR = Color3.FromHexString('#5f82e0');
+const NIGHT_GROUND_COLOR = Color3.FromHexString('#1c2750');
+const NIGHT_OVERVIEW_HEMISPHERIC = 0.24;
+
+/** Vue 3D under an ambience's own low sun: a cool fill, so that the lit sides read as warm. */
+const GOLDEN_SKY_COLOR = Color3.FromHexString('#a9b6ea');
+const GOLDEN_GROUND_COLOR = Color3.FromHexString('#c98f6a');
 
 export type LightingMode = 'overview' | 'plan' | 'walk';
 
@@ -108,6 +112,10 @@ export class SceneLighting {
       if (!interior) {
         hemispheric.diffuse = Color3.Lerp(this.baseSky, NIGHT_SKY_COLOR, night);
         hemispheric.groundColor = Color3.Lerp(this.baseGround, NIGHT_GROUND_COLOR, night);
+        if (solar.sunlight) {
+          hemispheric.diffuse = GOLDEN_SKY_COLOR.clone();
+          hemispheric.groundColor = GOLDEN_GROUND_COLOR.clone();
+        }
         // The moon stands where the standard sun does, and rises late: dusk has neither.
         if (!daylight) {
           sun.direction = this.baseSun.direction.clone();

@@ -168,17 +168,24 @@ test('the sky shows everywhere but the plan, brighter in Visite, and a transpare
     );
     const sky = () => viewer.scene.layers.find((layer) => layer.name === 'sky')!;
     const horizon = () => viewer.scene.getMeshByName('walk-horizon')!;
-    const shadow = () => viewer.scene.getMeshByName('model-shadow')!;
+    const surround = () => viewer.scene.getMeshByName('model-ground')!;
+    const stars = () => viewer.scene.getMeshByName('stars')!;
     assert.equal(sky().isEnabled, true, 'the landing Vue 3D shows its backdrop');
-    assert.equal(shadow().isEnabled(false), true, 'the model stands on its shadow');
+    assert.equal(surround().isEnabled(false), true, 'the plot fades into a meadow');
+    assert.equal(viewer.scene.getMeshByName('model-shadow'), null, 'which replaces the shadow');
+    assert.equal(stars().isEnabled(false), false, 'no stars by day');
+    viewer.setLightAmbience('night');
+    assert.equal(stars().isEnabled(false), true, 'stars at night');
     assert.equal(horizon().isEnabled(false), false, 'overview stays floating without horizon');
     viewer.setMode('plan');
     assert.equal(sky().isEnabled, false, 'the plan keeps its flat background');
     assert.equal(horizon().isEnabled(false), false, 'plan keeps horizon hidden');
-    assert.equal(shadow().isEnabled(false), false, 'no shadow in the plan');
+    assert.equal(surround().isEnabled(false), false, 'no meadow in the plan');
+    assert.equal(stars().isEnabled(false), false, 'nor stars');
     assert.ok(viewer.setMode('walk'), 'the demo has a visit destination');
     assert.equal(sky().isEnabled, true, 'Visite shows the sky through the windows');
-    assert.equal(shadow().isEnabled(false), false, 'no shadow in Visite');
+    assert.equal(surround().isEnabled(false), false, 'Visite has its own horizon');
+    assert.equal(stars().isEnabled(false), false, 'and no stars');
     assert.equal(sky().color.r, WALK_SKY_GAIN, 'slightly brighter in Visite');
     assert.equal(horizon().isEnabled(false), true, 'Visite shows the distant ground horizon');
 
@@ -210,7 +217,8 @@ test('the sky shows everywhere but the plan, brighter in Visite, and a transpare
     const seen: boolean[] = [];
     const render = viewer.scene.render.bind(viewer.scene);
     viewer.scene.render = (...args: Parameters<typeof render>) => {
-      assert.equal(shadow().isEnabled(false), sky().isEnabled, 'the shadow goes with it');
+      assert.equal(surround().isEnabled(false), sky().isEnabled, 'the meadow goes with it');
+      assert.equal(stars().isEnabled(false), sky().isEnabled, 'and so do the stars');
       seen.push(sky().isEnabled);
       return render(...args);
     };
