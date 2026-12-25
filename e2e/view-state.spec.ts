@@ -102,17 +102,17 @@ test('view controls derive chrome from the accepted view', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test('a level change keeps the view, a project change resets it', async ({ page }) => {
+test('a level change keeps the view', async ({ page }) => {
   test.slow();
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
-  await importHouse(page);
+  // On the demonstration: each level of the larger house freezes CI's renderer for 20 to 46 s.
   await page.locator('[data-view=walk]').click();
   await expect(page.locator('#view-title')).toHaveText('Visite intérieure');
   for (const direction of ['up', 'down', 'up']) {
     await page.locator(`[data-floor-direction=${direction}]`).click();
     await expect(page.locator('#header-level')).toHaveText(
-      direction === 'up' ? 'Upper test level' : 'Rez-de-chaussée',
+      direction === 'up' ? 'Combles aménagés' : 'Rez-de-chaussée',
     );
     await expect(page.locator('#view-title')).toHaveText('Visite intérieure');
     await expect(page.locator('#viewport')).toHaveClass(/walking/);
@@ -125,6 +125,16 @@ test('a level change keeps the view, a project change resets it', async ({ page 
   await expect(page.locator('#view-title')).toHaveText('Vue 3D');
   await page.locator('[data-floor-direction=down]').click();
   await expect(page.locator('#view-title')).toHaveText('Vue 3D');
+  await expect(page.locator('#house-closed')).toHaveAttribute('aria-pressed', 'true');
+  expect(errors).toEqual([]);
+});
+
+test('a project change resets the view', async ({ page }) => {
+  test.slow();
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await importHouse(page);
+  await page.locator('#house-closed').click();
   await expect(page.locator('#house-closed')).toHaveAttribute('aria-pressed', 'true');
   await selectProject(page, 'studio-demo');
   await expect(page.locator('#view-title')).toHaveText('Vue 3D');
