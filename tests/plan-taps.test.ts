@@ -22,7 +22,7 @@ test('two Plan clicks are two taps, whatever time separates them', (t) => {
     },
   });
   viewer.attachSceneInput(scene);
-  scene.attachControl(true, true, true, {} as HTMLElement);
+  scene.attachControl();
   // NullEngine has no input device: press and release reach Babylon's own handlers directly.
   const input = (
     scene as unknown as {
