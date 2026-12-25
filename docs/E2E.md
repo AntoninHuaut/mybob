@@ -88,8 +88,9 @@ timings vary up to 2× per test on the shared runners, hence the median. Refresh
 The unit test job fails once more than ten tests have no record (`--check`).
 `node scripts/e2e-shard.mjs n/10 --list` checks membership without running browsers.
 
-A shard skips its tests when they already passed with the same inputs, on `main` or earlier in
-the same PR. The shards' sparse checkout (`ci.yml`) leaves the documentation, unit tests
+A shard skips its tests when they already passed with the same inputs, on `main`, earlier in
+the same PR or, for a push to `main`, on the PR it merges. A merge result no run has tested has
+another fingerprint, so it is tested in full. The shards' sparse checkout (`ci.yml`) leaves the documentation, unit tests
 and skills off the runner, and `scripts/e2e-fingerprint.mjs` hashes every file present: what
 is not hashed cannot be read. The built `dist/` is not compared: Tailwind's optimiser drops one
 unused rule in about one build out of twelve, from the same sources.

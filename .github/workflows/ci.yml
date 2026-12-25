@@ -98,6 +98,10 @@ jobs:
 
   e2e:
     name: E2E shard ${{ matrix.shard }}/10
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
     runs-on: ubuntu-latest
     timeout-minutes: 10
     strategy:
@@ -131,9 +135,28 @@ jobs:
         with:
           path: .e2e-passed
           key: e2e-passed-${{ runner.os }}-${{ runner.arch }}-${{ matrix.shard }}-${{ steps.inputs.outputs.fingerprint }}
+      # A branch cannot restore a pull request's caches, but it can list them: the marker of the
+      # pull request this commit merged proves that the same files passed this shard.
+      - name: Decide whether this shard has anything new to test
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MARKER: ${{ steps.passed.outputs.cache-primary-key }}
+          RESTORED: ${{ steps.passed.outputs.cache-hit }}
+        run: |
+          passed=$RESTORED
+          if [ "$passed" != true ] && [ "$GITHUB_EVENT_NAME" = push ]; then
+            pull=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" \
+              --jq 'map(select(.merge_commit_sha == env.GITHUB_SHA))[0].number // empty') || pull=
+            if [ -n "$pull" ]; then
+              passed=$(gh api "repos/$GITHUB_REPOSITORY/actions/caches?key=$MARKER&ref=refs/pull/$pull/merge" \
+                --jq 'any(.actions_caches[]; .key == env.MARKER)') || passed=
+            fi
+            if [ "$passed" = true ]; then echo "passed on #$pull" | tee .e2e-passed; fi
+          fi
+          echo "ALREADY_PASSED=$passed" >> "$GITHUB_ENV"
       # Runs while Node.js, the packages and the build are prepared; awaited before Chromium.
       - name: Start installing the Mesa software renderer
-        if: steps.passed.outputs.cache-hit != 'true'
+        if: env.ALREADY_PASSED != 'true'
         run: |
           (
             set +e
@@ -143,51 +166,51 @@ jobs:
           ) > "$RUNNER_TEMP/mesa.log" 2>&1 < /dev/null &
       # pnpm first, so setup-node finds it and caches its store.
       - name: pnpm
-        if: steps.passed.outputs.cache-hit != 'true'
+        if: env.ALREADY_PASSED != 'true'
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
       - name: Node.js
-        if: steps.passed.outputs.cache-hit != 'true'
+        if: env.ALREADY_PASSED != 'true'
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version-file: .node-version
           cache: pnpm
       - name: Show pnpm version
-        if: steps.passed.outputs.cache-hit != 'true'
+        if: env.ALREADY_PASSED != 'true'
         run: pnpm --version
       - name: Install dependencies
-        if: steps.passed.outputs.cache-hit != 'true'
+        if: env.ALREADY_PASSED != 'true'
         run: pnpm install --frozen-lockfile
       # Built here in two seconds: waiting for another job's artifact cost forty.
       - name: Build public application
-        if: steps.passed.outputs.cache-hit != 'true'
+        if: env.ALREADY_PASSED != 'true'
         run: pnpm exec vite build
       - name: Ensure personal house data is absent from publication
-        if: steps.passed.outputs.cache-hit != 'true'
+        if: env.ALREADY_PASSED != 'true'
         run: npm run check:public
       - name: Read Playwright version
-        if: steps.passed.outputs.cache-hit != 'true'
+        if: env.ALREADY_PASSED != 'true'
         id: playwright
         run: |
           version=$(node -p "require('@playwright/test/package.json').version")
           echo "version=$version" >> "$GITHUB_OUTPUT"
       - name: Cache Chromium headless shell
-        if: steps.passed.outputs.cache-hit != 'true'
+        if: env.ALREADY_PASSED != 'true'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: ~/.cache/ms-playwright
           key: ${{ runner.os }}-${{ runner.arch }}-playwright-shell-${{ steps.playwright.outputs.version }}
       - name: Install Chromium headless shell
-        if: steps.passed.outputs.cache-hit != 'true'
+        if: env.ALREADY_PASSED != 'true'
         run: pnpm exec playwright install --only-shell chromium
       - name: Wait for the Mesa software renderer
-        if: steps.passed.outputs.cache-hit != 'true'
+        if: env.ALREADY_PASSED != 'true'
         timeout-minutes: 3
         run: |
           until [ -f "$RUNNER_TEMP/mesa-status" ]; do sleep 0.2; done
           status=$(cat "$RUNNER_TEMP/mesa-status")
           [ "$status" = 0 ] || { cat "$RUNNER_TEMP/mesa.log"; exit 1; }
       - name: Install missing Linux browser dependencies
-        if: steps.passed.outputs.cache-hit != 'true'
+        if: env.ALREADY_PASSED != 'true'
         timeout-minutes: 5
         run: |
           case "${{ runner.arch }}" in
@@ -207,7 +230,7 @@ jobs:
             echo "Chromium system libraries are already available"
           fi
       - name: Test public build in desktop Chromium
-        if: steps.passed.outputs.cache-hit != 'true'
+        if: env.ALREADY_PASSED != 'true'
         run: |
           node scripts/e2e-shard.mjs ${{ matrix.shard }}/10
           echo "run $GITHUB_RUN_ID" > .e2e-passed
