@@ -137,6 +137,11 @@ test('solar previews drive the sun, keep the plan neutral and restore the initia
   assert.ok(sky.diffuse.b > sky.diffuse.r, 'against a cool fill');
   lighting.apply('walk', level, { ...solar, sunlight: { intensity: 3.2, color: '#ff8000' } });
   assert.equal(sun.intensity, 1.5, 'the visit keeps the strength of its own sun');
+  assert.ok(sky.diffuse.r > sky.diffuse.b, 'and its rooms fill with a warm light');
+  assert.ok(sky.groundColor.r > sky.groundColor.b);
+  const evening = sky.diffuse.r / sky.diffuse.b;
+  lighting.apply('walk', level, solar);
+  assert.ok(sky.diffuse.r / sky.diffuse.b < evening, 'which leaves with the evening');
   lighting.apply('overview', level);
   assert.equal(sun.intensity, 1.35);
   assert.equal(sky.intensity, 0.58);
