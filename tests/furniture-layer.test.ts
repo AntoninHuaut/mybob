@@ -193,7 +193,12 @@ test('a layer at rest hides its pieces and answers nothing, then wakes without b
         new PickingInfo(),
       ),
     );
+  layer.setWaiting({ ...item(), id: 'waiting' });
+  const ghosts = () =>
+    scene.transformNodes.filter((node) => node.name.startsWith('furniture-ghost'));
+  assert.ok(ghosts().length);
   layer.rest();
+  assert.equal(ghosts().length, 0, 'a piece being placed does not stay behind');
   press();
   assert.deepEqual(selected, []);
   assert.equal(lamps.at(-1), 0);
@@ -301,6 +306,8 @@ test('drag emits live positions and exactly one final commit, respecting lock an
   const states: boolean[] = [];
   layer.onChange = (items, final) => changes.push({ position: items[0].position, final });
   layer.onDragState = (state) => states.push(state);
+  let lampUpdates = 0;
+  layer.onLamps = () => lampUpdates++;
   emit(PointerEventTypes.POINTERDOWN);
   const geometryBeforeMove = furnitureRevision(scene);
   const obstaclesBeforeMove = furnitureObstaclesRevision(scene);
@@ -326,6 +333,7 @@ test('drag emits live positions and exactly one final commit, respecting lock an
   );
   assert.deepEqual(changes[2].position, [4, 4]);
   assert.deepEqual(states, [true, false]);
+  assert.equal(lampUpdates, 0, 'a piece without a lamp leaves the lighting alone');
   layer.setItems([{ ...item(), locked: true }]);
   emit(PointerEventTypes.POINTERDOWN);
   emit(PointerEventTypes.POINTERMOVE);
