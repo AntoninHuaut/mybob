@@ -48,6 +48,7 @@ import { buildWallPaint, type WallPiece } from './wallPaint';
 import {
   beveledBox,
   beveledBoxFacets,
+  boxBevel,
   carryEnds,
   facetsData,
   prismFacets,
@@ -72,18 +73,23 @@ import {
  */
 export const WALL_BEVEL = 0.004;
 
-/** Whether another wall goes straight on from this end, as thick and as high: one wall to the eye. */
-export function continuesAt(wall: Wall, end: 'start' | 'end', walls: readonly Wall[]): boolean {
+/**
+ * Whether another wall goes straight on from this end, whole, as thick and as high: one wall to the
+ * eye. Where a façade goes on into a partition, the cutaway shows that end square, without chamfer.
+ */
+export function continuesAt(wall: Wall, end: 'start' | 'end', level: Level): boolean {
+  const height = (other: Wall) => other.height ?? level.ceilingHeight;
+  const near = (a: Point2, b: Point2) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 1e-3;
   const direction = ({ start, end }: Wall) => Math.atan2(end[1] - start[1], end[0] - start[0]);
-  return walls.some(
+  return level.walls.some(
     (other) =>
       other.id !== wall.id &&
       other.thickness === wall.thickness &&
-      other.height === wall.height &&
+      height(other) === height(wall) &&
       Math.abs(Math.sin(direction(other) - direction(wall))) < 1e-3 &&
-      [other.start, other.end].some(
-        ([x, z]) => Math.hypot(x - wall[end][0], z - wall[end][1]) < 1e-3,
-      ),
+      ((near(other.start, wall[end]) && !(other.openings ?? []).some((o) => o.offset < 1e-3)) ||
+        (near(other.end, wall[end]) &&
+          !(other.openings ?? []).some((o) => o.offset + o.width > wallLength(other) - 1e-3))),
   );
 }
 
@@ -96,6 +102,7 @@ export function joinedEnd(
   piece: WallPiece,
   end: 'start' | 'end',
   pieces: readonly WallPiece[],
+  thickness: number,
 ): number | undefined {
   const [at, facing, top] =
     end === 'start' ? (['end', 'to', piece.from] as const) : (['start', 'from', piece.to] as const);
@@ -110,7 +117,8 @@ export function joinedEnd(
   const equal =
     Math.abs(beside.bottom - piece.bottom) < 1e-4 && Math.abs(beside[facing] - top) < 1e-4;
   // A piece under a slope has no chamfer to cover.
-  return equal || beside.from !== beside.to ? 0 : WALL_BEVEL;
+  if (equal || beside.from !== beside.to) return 0;
+  return boxBevel(beside.end - beside.start, beside.from - beside.bottom, thickness, WALL_BEVEL);
 }
 
 /**
@@ -772,13 +780,9 @@ export function buildHouse(
         slopedPiece(name, start, end, bottom, from, to, wall.thickness, group);
       }
     }
-    const [first, last] = [
-      Math.min(...pieces.map((piece) => piece.start)),
-      Math.max(...pieces.map((piece) => piece.end)),
-    ];
     const continued = {
-      start: continuesAt(wall, 'start', level.walls),
-      end: continuesAt(wall, 'end', level.walls),
+      start: continuesAt(wall, 'start', level),
+      end: continuesAt(wall, 'end', level),
     };
     for (const { name, piece } of flats) {
       const [width, height] = [piece.end - piece.start, piece.from - piece.bottom];
@@ -796,8 +800,12 @@ export function buildHouse(
         WALL_BEVEL,
       );
       const reach = [
-        piece.start === first && continued.start ? 0 : joinedEnd(piece, 'start', pieces),
-        piece.end === last && continued.end ? 0 : joinedEnd(piece, 'end', pieces),
+        piece.start < 1e-4 && continued.start
+          ? 0
+          : joinedEnd(piece, 'start', pieces, wall.thickness),
+        piece.end > wallLength(wall) - 1e-4 && continued.end
+          ? 0
+          : joinedEnd(piece, 'end', pieces, wall.thickness),
       ] as const;
       if (reach.some((end) => end !== undefined))
         facetsData(
