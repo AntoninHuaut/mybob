@@ -329,7 +329,6 @@ export class FurniturePanel {
       const id = select.dataset.furnitureSelect!;
       if (event.shiftKey || this.adapter.isChoosing()) this.adapter.onChoose([id]);
       else this.adapter.onSelect(id);
-      this.render();
       return;
     }
     const light = target.closest<HTMLElement>('[data-light-edit]');
@@ -373,14 +372,16 @@ export class FurniturePanel {
       this.render();
     } else if (action === 'choose') {
       this.adapter.onChoosing(!this.adapter.isChoosing());
-      this.render();
     }
   };
 
   private pressGroup(row: HTMLElement, more: boolean) {
     const key = row.dataset.furnitureGroup!;
-    if (more && row.dataset.groupIds) this.adapter.onChoose(JSON.parse(row.dataset.groupIds));
-    else if (!this.openGroups.delete(key)) this.openGroups.add(key);
+    if (more && row.dataset.groupIds) {
+      this.adapter.onChoose(JSON.parse(row.dataset.groupIds));
+      return;
+    }
+    if (!this.openGroups.delete(key)) this.openGroups.add(key);
     this.render();
   }
 

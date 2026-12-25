@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { Window } from 'happy-dom';
 import {
   IDLE_REFRESH_MS,
   RENDER_SETTLE_FRAMES,
@@ -122,6 +123,27 @@ test('only pointer moves and wheel turns that can change the scene wake it', () 
   // Clicks, keys and form edits are how panels change the scene: always global.
   for (const type of ['pointerdown', 'pointerup', 'click', 'keydown', 'keyup', 'input', 'change'])
     assert.equal(wakesScene(event(type, panel), canvas), true, type);
+});
+
+test('a character typed in a field leaves the scene at rest until its value applies', () => {
+  const { document } = new Window();
+  const canvas = new EventTarget();
+  const wakes = (html: string, type: string, keys?: object) => {
+    document.body.innerHTML = html;
+    const target = document.body.firstElementChild;
+    return wakesScene({ type, target, ...keys } as unknown as Event, canvas);
+  };
+  for (const field of ['<input type="number">', '<input type="search">', '<textarea></textarea>']) {
+    for (const type of ['keydown', 'keyup']) assert.equal(wakes(field, type, { key: '2' }), false);
+    assert.equal(wakes(field, 'input'), false);
+    assert.equal(wakes(field, 'change'), true);
+    assert.equal(wakes(field, 'keydown', { key: 'Enter' }), true);
+    assert.equal(wakes(field, 'keydown', { key: 'z', ctrlKey: true }), true);
+  }
+  // These show their value live, and a key outside a field is a command.
+  assert.equal(wakes('<input type="range">', 'input'), true);
+  assert.equal(wakes('<input type="color">', 'input'), true);
+  assert.equal(wakes('<button></button>', 'keydown', { key: 'v' }), true);
 });
 
 test('the camera signature is compared as numbers, rounded under visibility, in a buffer reused by the caller', () => {

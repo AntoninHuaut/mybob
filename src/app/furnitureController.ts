@@ -530,9 +530,7 @@ function chooseMore(ids: string[]) {
     clearPlanSelection();
     clearSiteSelection();
   }
-  selectFurniture(next.length === 1 ? next[0] : undefined);
-  showChosen(next);
-  furniturePanel?.render();
+  showSelection(next.length === 1 ? next[0] : undefined, next);
 }
 
 export function selectFurniture(id: string | undefined, more = false) {
@@ -540,6 +538,10 @@ export function selectFurniture(id: string | undefined, more = false) {
     chooseMore([id]);
     return;
   }
+  showSelection(id);
+}
+
+function showSelection(id: string | undefined, chosen: string[] = []) {
   if (id && app.viewer.exteriorView) setMode('overview');
   showChosen([]);
   selectedFurnitureId = id;
@@ -552,6 +554,7 @@ export function selectFurniture(id: string | undefined, more = false) {
     ? currentFurniture().filter((item) => item.groupId === furnitureContextItem!.groupId)
     : [];
   furnitureLayer?.select(id);
+  if (chosen.length) showChosen(chosen);
   furniturePanel?.render();
 }
 
