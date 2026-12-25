@@ -13,8 +13,8 @@ import { validateProject } from '../src/model/validate';
 // Count objects, not frame times: NullEngine cannot measure GPU performance.
 // Baselines include real materials, exterior, and one default piece of every kind.
 const budgets = {
-  'maison-atelier': { meshes: 354, materials: 69, vertices: 84200 },
-  'studio-demo': { meshes: 280, materials: 78, vertices: 80400 },
+  'maison-atelier': { meshes: 358, materials: 72, vertices: 84500 },
+  'studio-demo': { meshes: 284, materials: 81, vertices: 80700 },
 };
 
 for (const name of ['maison-atelier', 'studio-demo'] as const) {
@@ -64,8 +64,8 @@ for (const name of ['maison-atelier', 'studio-demo'] as const) {
         ),
       );
       const bodies = scene.meshes.filter((mesh) => mesh.metadata?.kind === 'furniture');
-      assert.equal(bodies.length, 130);
-      assert.equal(new Set(bodies.map((mesh) => mesh.material)).size, 50);
+      assert.equal(bodies.length, 133);
+      assert.equal(new Set(bodies.map((mesh) => mesh.material)).size, 53);
       for (const item of new Set(bodies.map((mesh) => mesh.metadata.id))) {
         const parts = bodies.filter((mesh) => mesh.metadata.id === item);
         assert.equal(parts.length, new Set(parts.map((mesh) => mesh.material)).size);

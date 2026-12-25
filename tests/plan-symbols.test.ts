@@ -45,6 +45,7 @@ const ALL_KINDS: FurnitureKind[] = [
   'shrub',
   'vegetable-bed',
   'garden-shed',
+  'flower-bed',
 ];
 
 test('every furniture kind generates a non-empty architectural 2D plan symbol and fill rects', () => {

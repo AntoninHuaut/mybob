@@ -97,6 +97,15 @@ const VARIANTS: Partial<Record<FurnitureKind, CatalogueEntry[]>> = {
       piece: { kind: 'shrub' },
     },
   ],
+  'flower-bed': [
+    {
+      id: 'flower-bed',
+      label: 'Massif de fleurs',
+      words: 'jardin plante bordure',
+      stays: true,
+      piece: { kind: 'flower-bed' },
+    },
+  ],
   'vegetable-bed': [
     {
       id: 'vegetable-bed',

@@ -54,3 +54,38 @@ const BUSH: Clump[] = [
 export const shrub: PieceBuilder = (c) => {
   c.shape(crownData(BUSH, c.w, c.d, 0, c.h), foliage(c));
 };
+
+const TUFT: Clump[] = [{ at: [0, 0, 0], radii: [1, 1, 1] }];
+
+/** Low tufts in a row, dotted with flowers of the chosen colour, some of them white. */
+export const flowerBed: PieceBuilder = (c) => {
+  const { w, d, h } = c;
+  const leaves = c.material('foliage', new Color3(0.36, 0.52, 0.26));
+  const petals = [Color3.FromHexString(c.color), new Color3(0.95, 0.93, 0.86)].map((color) =>
+    c.material('foliage', color),
+  );
+  // A long bed takes wider tufts rather than ever more of them.
+  const count = Math.min(16, Math.max(1, Math.round(w / d)));
+  const step = w / count;
+  const bloom = Math.min(0.11, step * 0.2, d * 0.2, h * 0.25);
+  for (let i = 0; i < count; i++) {
+    const x = (i + 0.5) * step - w / 2;
+    const top = h * (0.88 + 0.12 * Math.cos(i * 2.3));
+    c.shape(crownData(TUFT, step, d - bloom * 0.4, 0, top - bloom * 0.6, [10, 6]), leaves, x);
+    const flowers = 13;
+    for (let n = 0; n < flowers; n++) {
+      // A spiral over the upper half of the tuft spreads them evenly.
+      const up = 1 - (n / flowers) * 0.85;
+      const out = Math.sqrt(1 - up * up);
+      const angle = n * 2.4 + i;
+      const middle = (top - bloom * 0.6) / 2;
+      c.shape(
+        crownData(TUFT, bloom, bloom, 0, bloom * 0.7, [6, 4]),
+        petals[(n + i) % 4 === 0 ? 1 : 0],
+        x + (Math.cos(angle) * out * (step - bloom)) / 2,
+        middle + up * middle - bloom * 0.1,
+        (Math.sin(angle) * out * (d - bloom)) / 2,
+      );
+    }
+  }
+};

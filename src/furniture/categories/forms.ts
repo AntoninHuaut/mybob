@@ -61,6 +61,7 @@ export const CATEGORY_FORMS: Record<FurnitureKind, readonly CategoryForm[]> = {
   shrub: [],
   'vegetable-bed': [],
   'garden-shed': [],
+  'flower-bed': [],
   custom: [],
 };
 

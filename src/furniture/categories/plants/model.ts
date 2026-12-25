@@ -55,3 +55,16 @@ export const shrubModel: CategoryModel = {
     },
   },
 };
+
+export const flowerBedModel: CategoryModel = {
+  presets: {
+    'flower-bed': {
+      name: 'Massif de fleurs',
+      label: 'Massif de fleurs',
+      width: 2.4,
+      depth: 0.6,
+      height: 0.5,
+      color: '#d9688c',
+    },
+  },
+};

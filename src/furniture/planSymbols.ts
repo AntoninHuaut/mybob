@@ -776,6 +776,14 @@ export function planSymbolLines(item: FurnitureItem): Point2[][] {
       ];
     }
 
+    case 'flower-bed': {
+      const count = Math.max(1, Math.round(w / d));
+      const step = w / count;
+      return Array.from({ length: count }, (_, i) =>
+        ovalLines((i + 0.5) * step - hw, 0, step / 2, hd, 16),
+      );
+    }
+
     case 'garden-shed':
       // The roof from above, its ridge running to the door's gable.
       return [
