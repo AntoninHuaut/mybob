@@ -7,6 +7,7 @@ import {
   bounds,
   distanceToPolygonBoundary,
   floorElevationAt,
+  groundElevationAt,
   groundLevel,
   pointInPolygon,
 } from '../model/geometry';
@@ -119,12 +120,18 @@ export const isHeadsetDestination = (
   point: Point2,
 ) =>
   isSceneVisitDestination(scene, level, point) ||
-  (level.id === groundLevel(project).id && isParcelDestination(level, project.site, point));
+  (level.id === groundLevel(project).id &&
+    isParcelDestination(level, project.site, point) &&
+    !furnitureInTheWay(scene, point, groundElevationAt(level, project.site, point)));
 
 export function isSceneVisitDestination(scene: Scene, level: Level, point: Point2) {
   if (!isVisitDestination(level, point)) return false;
-  const floor = floorElevationAt(level, point);
-  return !scene.meshes.some((mesh) => {
+  return !furnitureInTheWay(scene, point, floorElevationAt(level, point));
+}
+
+/** Whether a piece stands where a visitor would, their feet at the height `floor`. */
+function furnitureInTheWay(scene: Scene, point: Point2, floor: number) {
+  return scene.meshes.some((mesh) => {
     if (mesh.metadata?.kind !== 'furniture' || !mesh.checkCollisions || !mesh.isEnabled())
       return false;
     mesh.computeWorldMatrix(true);

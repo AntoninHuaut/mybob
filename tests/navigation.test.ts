@@ -300,6 +300,11 @@ test('the headset teleports onto the plot from the ground floor only', () => {
   const lawn: [number, number] = [minX - 5, minZ - 5];
   assert.equal(isHeadsetDestination(scene, house, level, lawn), true);
   assert.equal(isHeadsetDestination(scene, house, upper, lawn), false);
+  const shed = MeshBuilder.CreateBox('shed', { size: 2 }, scene);
+  shed.position.set(lawn[0], level.elevation + 1, lawn[1]);
+  shed.checkCollisions = true;
+  shed.metadata = { kind: 'furniture' };
+  assert.equal(isHeadsetDestination(scene, house, level, lawn), false, 'not inside a shed');
   scene.dispose();
   engine.dispose();
 });

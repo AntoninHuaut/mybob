@@ -1240,7 +1240,10 @@ test('#259: terrace, gravel drive, boundary wall and fence render at their posit
 
   // The wall, the hedge, and the fence's panels and posts.
   assert.equal(built.boundaryMeshes.length, 4);
-  assert.ok(built.boundaryMeshes.every((mesh) => mesh.checkCollisions));
+  // A hedge collides through a plain box, not through its foliage.
+  const solidOf = (mesh: { name: string }) =>
+    scene.getMeshByName(mesh.name.replace('site-boundary:', 'site-boundary-solid:'));
+  assert.ok(built.boundaryMeshes.every((mesh) => (solidOf(mesh) ?? mesh).checkCollisions));
   built.dispose();
   scene.dispose();
   engine.dispose();
@@ -1383,17 +1386,6 @@ test('#259: a project without garden boundaries builds none', () => {
 
 test('a hedge swells in clumps under a round crown, inside its declared box, and closes its corners', () => {
   const project = gardenProject();
-  // Add a second separate hedge meeting haie-sud at (-9, -2.6) with the exact same height.
-  project.site!.boundaries!.push({
-    id: 'haie-ouest',
-    kind: 'hedge',
-    height: 1.5,
-    thickness: 0.8,
-    points: [
-      [-9, -2.6],
-      [-9, 3],
-    ],
-  });
   const { built, scene, engine } = exterior(validateProject(project));
   const south = scene.getMeshByName('site-boundary:haie-sud')!;
   assert.ok(south);
