@@ -87,8 +87,9 @@ CI collects the current test list before assigning every test to exactly one sha
 longest estimates first. `scripts/e2e-durations.json` records each test's median worker
 milliseconds over several CI runs; a test without a record counts as 30 seconds. Single-run
 timings vary up to 2× per test on the shared runners, hence the median. Refresh them with
-`node scripts/e2e-shard.mjs --refresh`, which reads the last six successful `main` runs through
-`gh`; give run ids instead (`--refresh <run-id>...`) for tests that only a branch has played.
+`node scripts/e2e-shard.mjs --refresh`, which reads the last six successful pull request runs
+through `gh` (runs on `main` skip the tests their PR already played); give run ids
+instead (`--refresh <run-id>...`) for tests that only a branch has played.
 The unit test job fails once more than ten tests have no record (`--check`).
 `node scripts/e2e-shard.mjs n/10 --list` checks membership without running browsers.
 
