@@ -3,9 +3,12 @@ import test from 'node:test';
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import { Ray } from '@babylonjs/core/Culling/ray';
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
+import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight';
+import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
+import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Scene } from '@babylonjs/core/scene';
-import { createModelGround } from '../src/scene/modelGround';
+import { createModelGround, groundLight, lightModelGround } from '../src/scene/modelGround';
 import { starField } from '../src/scene/stars';
 import type { Point2 } from '../src/model/types';
 
@@ -28,6 +31,42 @@ test('the meadow surrounds the plot, never covers it, and fades out', () => {
     assert.equal(covers(-2, 5), true);
     assert.equal(covers(10, 14), true);
     assert.ok((ground.material as PBRMaterial).needAlphaBlending());
+  } finally {
+    scene.dispose();
+    engine.dispose();
+  }
+});
+
+test('the meadow, unlit for speed, follows the light its lawn receives', () => {
+  const engine = new NullEngine();
+  const scene = new Scene(engine);
+  try {
+    const plot: Point2[] = [
+      [0, 0],
+      [20, 0],
+      [20, 10],
+    ];
+    const lawn = new PBRMaterial('lawn', scene);
+    lawn.albedoColor = new Color3(0.5, 1, 0.5);
+    const ground = createModelGround(scene, plot, 0, lawn);
+    const material = ground.material as PBRMaterial;
+    assert.ok(material.unlit);
+    const sky = new HemisphericLight('sky', Vector3.Up(), scene);
+    const sun = new DirectionalLight('sun', new Vector3(0, -1, 0), scene);
+    sky.intensity = 0.5;
+    sun.intensity = Math.PI;
+    const up = Vector3.Up();
+    const noon = groundLight(sky, sun, up, 0);
+    assert.ok(Math.abs(noon.r - 1.5) < 1e-6, 'half from the sky, one from a sun overhead');
+    sun.direction = new Vector3(1, -0.2, 0);
+    const evening = groundLight(sky, sun, up, 0);
+    assert.ok(evening.r < noon.r && evening.r > 0.5, 'a low sun gives less');
+    assert.ok(groundLight(sky, sun, up, 0.3).b > evening.b, 'the surroundings add theirs');
+    lightModelGround(ground, lawn, evening);
+    const dim = material.albedoColor.clone();
+    assert.ok(Math.abs(dim.g - 2 * dim.r) < 1e-6, 'the lawn keeps its hue');
+    lightModelGround(ground, lawn, noon);
+    assert.ok(material.albedoColor.g > dim.g);
   } finally {
     scene.dispose();
     engine.dispose();

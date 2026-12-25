@@ -1,21 +1,26 @@
+import type { DirectionalLight } from '@babylonjs/core/Lights/directionalLight';
+import type { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
+import { Color3 } from '@babylonjs/core/Maths/math.color';
+import type { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import type { Scene } from '@babylonjs/core/scene';
 import type { Point2 } from '../model/types';
 import { bounds } from '../model/geometry';
+import { exteriorRadiance } from './exteriorAmbience';
 import { shadowOpacity } from './modelShadow';
 import { triangulateRings } from './triangulate';
 
 const SIZE = 128;
 /** How far the meadow reaches before it is gone, as a share of the plot's larger side. */
-const SPREAD = 0.5;
+const SPREAD = 0.8;
 /** Below the lawn, so that a surface drawn up to the plot's edge never flickers with it. */
 const DROP = 0.02;
 /** Darker than the lawn: the plot must still read as the subject. */
-const SHADE = 0.72;
+const SHADE = 0.86;
 
 /** The plot's lawn material, faded out by an opacity map reaching `spread` metres past the plot. */
 function fadingLawn(scene: Scene, lawn: PBRMaterial, plot: Point2[], spread: number) {
@@ -39,10 +44,34 @@ function fadingLawn(scene: Scene, lawn: PBRMaterial, plot: Point2[], spread: num
   material.albedoColor = lawn.albedoColor.scale(SHADE);
   material.albedoTexture = lawn.albedoTexture;
   material.opacityTexture = fade;
-  material.roughness = lawn.roughness;
-  material.metallic = lawn.metallic;
-  material.maxSimultaneousLights = lawn.maxSimultaneousLights;
+  // Flat and without shadows: one colour lights it all (`lightModelGround`). Lit per pixel, this
+  // blended surface was the costliest of Vue 3D on an integrated GPU.
+  material.unlit = true;
   return material;
+}
+
+/** What the sky, the sun and the surroundings send onto level ground, as the lawn's shader adds it. */
+export function groundLight(
+  sky: HemisphericLight,
+  sun: DirectionalLight,
+  /** Where the surroundings' own light comes from: at night, not the moon's direction. */
+  skyLight: Vector3,
+  environment: number,
+) {
+  const up = sky.direction.normalizeToNew().y / 2 + 0.5;
+  const light = Color3.Lerp(sky.groundColor, sky.diffuse, up).scale(sky.intensity);
+  const down = -sun.direction.normalizeToNew().y;
+  sun.diffuse.scaleAndAddToRef((sun.intensity * Math.max(0, down)) / Math.PI, light);
+  const { x, y, z } = skyLight.normalizeToNew();
+  // The mean of the sky above, weighted as level ground sees it, away from the sun's own lobe.
+  const across = Math.hypot(x, z) || 1;
+  const [r, g, b] = exteriorRadiance(x / across, 0.9, z / across, { x: -x, y: -y, z: -z });
+  return light.add(new Color3(r, g, b).scale(environment));
+}
+
+/** Gives the meadow the light its lawn receives. */
+export function lightModelGround(ground: Mesh, lawn: PBRMaterial, light: Color3) {
+  lawn.albedoColor.scale(SHADE).multiplyToRef(light, (ground.material as PBRMaterial).albedoColor);
 }
 
 /**
