@@ -11,6 +11,7 @@ import {
   createSkyLayer,
   createWalkHorizon,
   horizonPixels,
+  cutTint,
   nightTint,
   SKY_STOPS,
   skyPixels,
@@ -281,4 +282,8 @@ test('the sky follows the sun: standard high up, warm near the horizon, dark blu
   assert.deepEqual(nightTint().asArray(), [1, 1, 1]);
   const night = nightTint(-12);
   assert.ok(night.r > 0 && night.r < night.b && night.b < 0.6);
+  // The cut faces of lowered walls stand beside moonlit tops: as cold as the sky, but lighter.
+  assert.deepEqual(cutTint().asArray(), [1, 1, 1]);
+  const cut = cutTint(-12);
+  assert.ok(cut.r < cut.b && cut.r > night.r + 0.3 && cut.b < 1);
 });

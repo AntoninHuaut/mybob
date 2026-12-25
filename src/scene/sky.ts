@@ -58,6 +58,12 @@ export function nightTint(altitudeDeg?: number): Color3 {
   return Color3.Lerp(new Color3(0.2, 0.28, 0.47), Color3.White(), day);
 }
 
+/** The same for the cut face of Vue 3D's lowered walls: as light as the tops the moon lights beside it. */
+export function cutTint(altitudeDeg?: number): Color3 {
+  const day = altitudeDeg === undefined ? 1 : twilight(altitudeDeg);
+  return Color3.Lerp(new Color3(0.6, 0.66, 0.84), Color3.White(), day);
+}
+
 /** Brightness of the sky seen through the windows in Visite: a pale daylight, short of white. */
 export const WALK_SKY_GAIN = 1.06;
 

@@ -25,6 +25,7 @@ import {
   BACKDROP_STOPS,
   createSkyLayer,
   createWalkHorizon,
+  cutTint,
   nightTint,
   paintSky,
   SKY_STOPS,
@@ -82,7 +83,7 @@ import {
 } from '../model/geometry';
 import { buildHouse, type HouseScene } from './buildHouse';
 import { createMaterials, type Materials } from './materials';
-import { buildExterior, type ExteriorScene } from './buildExterior';
+import { buildExterior, ROOF_PANE, type ExteriorScene } from './buildExterior';
 import { mergeStillExterior } from './exteriorDetails';
 import {
   applyLookSensitivity,
@@ -825,7 +826,7 @@ export class HouseViewer {
   private buildLevelOverlays() {
     const below = this.loadedProject && levelBelow(this.loadedProject, this.level);
     this.planOpenings = buildPlanOpenings(this.scene, this.level, hatchIndices(this.level, below));
-    this.planOpenings.setCutawayTint(nightTint(this.sunAltitude));
+    this.planOpenings.setCutawayTint(cutTint(this.sunAltitude));
     this.wallCutaway = buildWallCutaway(this.scene, this.level);
     this.buildDimensions();
   }
@@ -1836,7 +1837,7 @@ export class HouseViewer {
    */
   private updateSky() {
     const tint = nightTint(this.sunAltitude);
-    this.planOpenings?.setCutawayTint(tint);
+    this.planOpenings?.setCutawayTint(cutTint(this.sunAltitude));
     const horizon = this.walkHorizon?.material as StandardMaterial | undefined;
     horizon?.emissiveColor.copyFrom(tint);
     horizon?.diffuseColor.copyFrom(tint);
@@ -2075,7 +2076,9 @@ export class HouseViewer {
     // From outside, a lit house shows by its windows; the panes let too little of a room through.
     const lit = this.exteriorView && lamps.some(({ intensity }) => intensity > 0) ? night : 0;
     const glow = (strength: number) => LAMP_NIGHT_COLOR.scale(strength * lit);
-    this.materials?.glass.emissiveColor.copyFrom(glow(LIT_PANE_GLOW));
+    const roofPane = this.exterior?.materials.find(({ name }) => name === ROOF_PANE);
+    for (const pane of [this.materials?.glass, roofPane])
+      pane?.emissiveColor.copyFrom(glow(LIT_PANE_GLOW));
     this.materials?.frosted?.emissiveColor.copyFrom(glow(LIT_FROSTED_GLOW));
   }
 

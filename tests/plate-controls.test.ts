@@ -91,7 +91,7 @@ function setup(params: WallPlateParams) {
     walk,
     level,
     site: { shutterColor: '#ffffff' },
-    exterior: { shutters },
+    exterior: { shutters, materials: [] },
     lightOn: true,
     switched: new Set(),
     wallLamps: [],
