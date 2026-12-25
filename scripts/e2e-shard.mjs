@@ -1,9 +1,10 @@
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFile, spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { promisify } from 'node:util';
 
 const cli = createRequire(import.meta.url).resolve('@playwright/test/cli');
 
@@ -94,31 +95,23 @@ function collect() {
   return collectedTests(JSON.parse(collected.stdout));
 }
 
-/** Rewrite the durations from the given CI runs, or from the last six successful `main` runs. */
-function refresh(runs) {
-  const gh = (...args) =>
-    execFileSync('gh', args, {
-      encoding: 'utf8',
-      maxBuffer: 1e8,
-      stdio: ['ignore', 'pipe', 'inherit'],
-    });
-  const recent = () =>
-    JSON.parse(
-      gh(
-        'run',
-        'list',
-        '--workflow=ci.yml',
-        '--branch=main',
-        '--status=success',
-        '--limit=6',
-        '--json=databaseId',
-      ),
-    ).map((run) => String(run.databaseId));
-  const logs = (runs.length ? runs : recent()).flatMap((run) =>
-    JSON.parse(gh('run', 'view', run, '--json=jobs'))
-      .jobs.filter((job) => job.name.startsWith('E2E shard'))
-      .map((job) => gh('run', 'view', run, '--log', `--job=${job.databaseId}`)),
-  );
+async function gh(...args) {
+  const run = promisify(execFile)('gh', args, { maxBuffer: 1e8 });
+  run.child.stdin.end();
+  return (await run).stdout;
+}
+
+/** The last six successful pull request runs: a run on `main` skips what its pull request played. */
+async function recentRuns() {
+  const filters = ['--event=pull_request', '--status=success', '--limit=6'];
+  const runs = await gh('run', 'list', '--workflow=ci.yml', ...filters, '--json=databaseId');
+  return JSON.parse(runs).map((run) => String(run.databaseId));
+}
+
+/** Rewrite the durations from the given CI runs, or from the recent ones. */
+async function refresh(given) {
+  const runs = given.length ? given : await recentRuns();
+  const logs = await Promise.all(runs.map((run) => gh('run', 'view', run, '--log')));
   const measured = medianDurations(logs);
   if (!Object.keys(measured).length) throw new Error('No test result found in the logs');
   // A test those runs did not play keeps its record; a deleted or renamed one loses it.
@@ -130,7 +123,7 @@ function refresh(runs) {
       .map((test) => [test, merged[test]]),
   );
   writeFileSync(DURATIONS, `${JSON.stringify(durations, null, 2)}\n`);
-  console.log(`Recorded ${Object.keys(durations).length} tests from ${logs.length} shard logs`);
+  console.log(`Recorded ${Object.keys(durations).length} tests from ${logs.length} CI runs`);
 }
 
 function check() {
