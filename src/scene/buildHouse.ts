@@ -45,7 +45,15 @@ import {
 import { recessedDormerEaveWalls } from '../model/roofDormer';
 import type { Materials } from './materials';
 import { buildWallPaint, type WallPiece } from './wallPaint';
-import { beveledBox, facetsData, prismFacets, slopedPrismFacets } from './beveledBox';
+import {
+  beveledBox,
+  beveledBoxFacets,
+  boxBevel,
+  carryEnds,
+  facetsData,
+  prismFacets,
+  slopedPrismFacets,
+} from './beveledBox';
 import { stairLayout } from '../model/stairGeometry';
 import { squareFootprint, stairRailing, stairwellGuard } from '../model/stairRailing';
 import { guardMesh, stairBoard, stairFrame } from './stairFrame';
@@ -64,6 +72,54 @@ import {
  * highlight, and it is what stops the corner reading as a razor cut.
  */
 export const WALL_BEVEL = 0.004;
+
+/**
+ * Whether another wall goes straight on from this end, whole, as thick and as high: one wall to the
+ * eye. Where a façade goes on into a partition, the cutaway shows that end square, without chamfer.
+ */
+export function continuesAt(wall: Wall, end: 'start' | 'end', level: Level): boolean {
+  const height = (other: Wall) => other.height ?? level.ceilingHeight;
+  const near = (a: Point2, b: Point2) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 1e-3;
+  const direction = ({ start, end }: Wall) => Math.atan2(end[1] - start[1], end[0] - start[0]);
+  return level.walls.some(
+    (other) =>
+      other.id !== wall.id &&
+      other.thickness === wall.thickness &&
+      height(other) === height(wall) &&
+      Math.abs(Math.sin(direction(other) - direction(wall))) < 1e-3 &&
+      ((near(other.start, wall[end]) && !(other.openings ?? []).some((o) => o.offset < 1e-3)) ||
+        (near(other.end, wall[end]) &&
+          !(other.openings ?? []).some((o) => o.offset + o.width > wallLength(other) - 1e-3))),
+  );
+}
+
+/**
+ * How far a wall piece is carried on past one of its ends to close the groove its chamfer would
+ * draw across a flat wall: over the chamfer of a taller piece beside it, nowhere for an equal one.
+ * `undefined` when nothing covers that end, which then keeps its chamfer.
+ */
+export function joinedEnd(
+  piece: WallPiece,
+  end: 'start' | 'end',
+  pieces: readonly WallPiece[],
+  thickness: number,
+): number | undefined {
+  const [at, facing, top] =
+    end === 'start' ? (['end', 'to', piece.from] as const) : (['start', 'from', piece.to] as const);
+  const beside = pieces.find(
+    (other) =>
+      other !== piece &&
+      Math.abs(other[at] - piece[end]) < 1e-4 &&
+      other.bottom <= piece.bottom + 1e-4 &&
+      other[facing] >= top - 1e-4,
+  );
+  if (!beside) return undefined;
+  const equal =
+    Math.abs(beside.bottom - piece.bottom) < 1e-4 && Math.abs(beside[facing] - top) < 1e-4;
+  // A piece under a slope has no chamfer to cover.
+  if (equal || beside.from !== beside.to) return 0;
+  return boxBevel(beside.end - beside.start, beside.from - beside.bottom, thickness, WALL_BEVEL);
+}
 
 /**
  * The step under a door to a lower floor stops this far under the upper floor: the
@@ -682,6 +738,7 @@ export function buildHouse(
     // it): it crosses the covering, so no ceiling slope trims it.
     const trimmed = sloped && h <= level.ceilingHeight + 1e-6;
     const span = wallJunctionSpan(wall, level.walls);
+    const flats: { name: string; piece: WallPiece }[] = [];
     for (const [i, section] of wallSections(effectiveWall, h, span).entries()) {
       const bottom = section.bottom === 0 ? wallBottom : section.bottom;
       if (section.top - bottom <= 0.00001) continue;
@@ -703,20 +760,9 @@ export function buildHouse(
         const name = runs.length === 1 ? `wall:${wall.id}:${i}` : `wall:${wall.id}:${i}:${k}`;
         if (Math.abs(run.from - run.to) < 1e-6) {
           if (run.from - bottom <= 0.00001) continue;
-          pieces.push({ start: run.start, end: run.end, bottom, from: run.from, to: run.from });
-          box(
-            name,
-            run.end - run.start,
-            run.from - bottom,
-            wall.thickness,
-            (run.start + run.end) / 2,
-            (bottom + run.from) / 2,
-            0,
-            materials.plaster,
-            group,
-            true,
-            WALL_BEVEL,
-          );
+          const piece = { start: run.start, end: run.end, bottom, from: run.from, to: run.from };
+          pieces.push(piece);
+          flats.push({ name, piece });
           continue;
         }
         // Keep the part of the run above the wall's bottom.
@@ -733,6 +779,43 @@ export function buildHouse(
         pieces.push({ start, end, bottom, from, to });
         slopedPiece(name, start, end, bottom, from, to, wall.thickness, group);
       }
+    }
+    const continued = {
+      start: continuesAt(wall, 'start', level),
+      end: continuesAt(wall, 'end', level),
+    };
+    for (const { name, piece } of flats) {
+      const [width, height] = [piece.end - piece.start, piece.from - piece.bottom];
+      const mesh = box(
+        name,
+        width,
+        height,
+        wall.thickness,
+        (piece.start + piece.end) / 2,
+        (piece.bottom + piece.from) / 2,
+        0,
+        materials.plaster,
+        group,
+        true,
+        WALL_BEVEL,
+      );
+      const reach = [
+        piece.start < 1e-4 && continued.start
+          ? 0
+          : joinedEnd(piece, 'start', pieces, wall.thickness),
+        piece.end > wallLength(wall) - 1e-4 && continued.end
+          ? 0
+          : joinedEnd(piece, 'end', pieces, wall.thickness),
+      ] as const;
+      if (reach.some((end) => end !== undefined))
+        facetsData(
+          carryEnds(
+            beveledBoxFacets(width, height, wall.thickness, WALL_BEVEL),
+            width,
+            WALL_BEVEL,
+            reach,
+          ),
+        ).applyToMesh(mesh);
     }
     if (openingBase > wallBottom)
       for (const opening of wall.openings ?? []) {

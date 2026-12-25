@@ -29,10 +29,11 @@ function unit(x: number, y: number, z: number): [number, number, number] {
   return [x / length, y / length, z / length];
 }
 
-/**
- * The facets of a chamfered box centred on the origin. `bevel` is clamped so a
- * thin element — a 12 mm skirting — cannot invert its own geometry.
- */
+/** The chamfer a box can carry: a thin element, a 12 mm skirting, cannot invert its geometry. */
+export const boxBevel = (width: number, height: number, depth: number, bevel: number) =>
+  Math.max(0, Math.min(bevel, (width / 2) * 0.49, (height / 2) * 0.49, (depth / 2) * 0.49));
+
+/** The facets of a chamfered box centred on the origin, its `bevel` clamped by `boxBevel`. */
 export function beveledBoxFacets(
   width: number,
   height: number,
@@ -42,7 +43,7 @@ export function beveledBoxFacets(
   const hx = width / 2;
   const hy = height / 2;
   const hz = depth / 2;
-  const b = Math.max(0, Math.min(bevel, hx * 0.49, hy * 0.49, hz * 0.49));
+  const b = boxBevel(width, height, depth, bevel);
   const ix = hx - b;
   const iy = hy - b;
   const iz = hz - b;
@@ -234,6 +235,32 @@ export function facetsData(facets: Facet[], uvOrigin: [number, number, number] =
   data.uvs = uvs;
   data.indices = indices;
   return data;
+}
+
+/**
+ * Carries one or both ends of a box along X straight on by `reach` metres, without their chamfer:
+ * an end standing against another box shows no groove. `undefined` leaves an end as it is.
+ */
+export function carryEnds(
+  facets: Facet[],
+  width: number,
+  bevel: number,
+  reach: readonly [start: number | undefined, end: number | undefined],
+): Facet[] {
+  const inner = width / 2 - Math.min(bevel, (width / 2) * 0.49) - 1e-9;
+  const carried = (x: number) => (Math.abs(x) < inner ? undefined : reach[x < 0 ? 0 : 1]);
+  return facets.map((facet) => {
+    const [side] = facet.points.map(([x]) => Math.sign(x));
+    // The chamfers of the end itself now lie flat with it.
+    const flat = facet.points.every(([x]) => Math.sign(x) === side && carried(x) !== undefined);
+    return {
+      normal: flat ? [side, 0, 0] : facet.normal,
+      points: facet.points.map(([x, y, z]) => {
+        const past = carried(x);
+        return past === undefined ? [x, y, z] : [Math.sign(x) * (width / 2 + past), y, z];
+      }),
+    };
+  });
 }
 
 /** The mesh data of a chamfered box, ready for `VertexData.applyToMesh`. */

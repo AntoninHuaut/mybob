@@ -354,7 +354,9 @@ false`) gate off `orbitTaa`, `orbitOcclusion` and `orbitFxaa`, relying on canvas
   below in Room lights and exterior environment.
 - Walls are boxes with chamfered edges (`beveledBox.ts`, 4 mm): a sharp edge is the number-one
   marker of a computer-generated image, a chamfer catches the light. The wall/ceiling and
-  wall/floor junctions carry one.
+  wall/floor junctions carry one. Where two pieces of one flat wall meet, beside a lintel or
+  where a wall goes on into another, the end is carried on without its chamfer (`joinedEnd`,
+  `continuesAt` in `buildHouse.ts`): the groove would draw a vertical line across the wall.
 - **Vertical** corners between two walls carry none, and that is measured, not assumed. Such
   a corner is concave: its two inner faces intersect, there is no edge to chamfer. Mitring it
   would change nothing in the image — the mitre only moves the overlap hidden inside the wall,
