@@ -240,6 +240,9 @@ export class ViewEffects {
       this.exteriorEnvironment = next;
       this.exteriorKey = key;
       applySky();
+      // The visit keeps the sky when its own environment could not be made.
+      if (previous && this.scene.environmentTexture === previous)
+        this.scene.environmentTexture = next;
       previous?.dispose();
       this.invalidate();
     };

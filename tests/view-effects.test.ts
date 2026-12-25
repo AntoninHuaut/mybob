@@ -387,6 +387,10 @@ test('the garden seen from the visit follows a change of sun', (t) => {
     assert.ok(hedge.reflectionTexture && hedge.reflectionTexture !== day);
     assert.equal(scene.environmentTexture, rooms, 'the rooms keep their own light');
     assert.equal(scene.environmentIntensity, 0.7);
+    scene.environmentTexture = hedge.reflectionTexture;
+    effects.updateEnvironment('walk', new Vector3(0, -1, 0));
+    t.mock.timers.tick(1000);
+    assert.equal(scene.environmentTexture, hedge.reflectionTexture, 'never a disposed sky');
   } finally {
     scene.dispose();
     engine.dispose();
