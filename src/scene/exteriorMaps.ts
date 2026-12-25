@@ -46,11 +46,11 @@ function lawnAlbedo(size: number): Uint8Array {
       const patch = fbm(u, v, 3, 3, 4, 131);
       const dry = smoothstep(0.5, 0.75, fbm(u, v, 5, 5, 3, 137));
       const grain = fbm(u, v, 128, 128, 2, 139);
-      const shade = 1 + (patch - 0.5) * 0.3 + (grain - 0.5) * 0.26;
+      const shade = 1 + (patch - 0.5) * 0.3 + (grain - 0.5) * 0.1;
       const offset = (y * size + x) * 4;
-      data[offset] = byte(143 * shade + dry * 14);
-      data[offset + 1] = byte(160 * shade + dry * 4);
-      data[offset + 2] = byte(112 * shade - dry * 6);
+      data[offset] = byte(132 * shade + dry * 10);
+      data[offset + 1] = byte(164 * shade + dry * 3);
+      data[offset + 2] = byte(98 * shade - dry * 4);
       data[offset + 3] = 255;
     }
   }

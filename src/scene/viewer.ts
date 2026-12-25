@@ -1839,7 +1839,6 @@ export class HouseViewer {
     horizon?.emissiveColor.copyFrom(tint);
     horizon?.diffuseColor.copyFrom(tint);
     this.walkHorizon?.setEnabled(this.mode === 'walk');
-    this.modelPlinth?.setEnabled(this.mode === 'overview');
     this.modelGround?.setEnabled(this.mode === 'overview');
     this.modelShadow?.setEnabled(this.mode === 'overview');
     this.stars?.setEnabled(this.mode === 'overview' && this.darkSky);
@@ -2029,6 +2028,8 @@ export class HouseViewer {
         if (this.walkHorizon && !background) set(this.walkHorizon, false);
         for (const mesh of [this.modelGround, this.modelShadow, this.stars])
           if (mesh && !background) set(mesh, false);
+        // The meadow would let it show through; without it, the plinth gives the plot its edge.
+        if (this.modelPlinth && !background) set(this.modelPlinth, this.mode === 'overview');
         for (const mesh of this.dimensions) set(mesh, dimensions && this.mode !== 'walk');
         if (!dimensions) for (const mesh of this.measureTool?.meshes ?? []) set(mesh, false);
         for (const mesh of this.house?.highlights.values() ?? []) set(mesh, false);

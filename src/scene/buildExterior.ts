@@ -202,75 +202,86 @@ function fencePostSites(line: SiteBoundary): { at: Point2; angle: number; name: 
   return sites;
 }
 
+/** Points up each side of a hedge's section, and over its round crown. */
+const HEDGE_SIDE = 4;
+const HEDGE_CROWN = 9;
+const HEDGE_SECTION = 2 * HEDGE_SIDE + HEDGE_CROWN;
+/** Metres between two sections: fine enough to round the clumps, coarse enough to walk against. */
+const HEDGE_STEP = 0.2;
+
+/**
+ * A clipped but living hedge: a rounded section and round ends, over which clumps of foliage
+ * swell. It never leaves the box its height and thickness give it.
+ */
 function hedgeSegment(name: string, length: number, width: number, height: number, scene: Scene) {
-  const mesh = new Mesh(name, scene);
+  const seed = Array.from(name).reduce((s, c) => (Math.imul(s, 31) + c.charCodeAt(0)) | 0, 17);
+  const random = (a: number, b: number) => {
+    const n = Math.imul(a * 374761393 + b * 668265263 + seed, 1274126177);
+    return ((n ^ (n >>> 15)) >>> 0) / 2 ** 32;
+  };
+  const half = width / 2;
+  const cell = Math.min(0.9, Math.max(0.35, width));
+  const depth = Math.min(0.22, half * 0.5, height * 0.16);
+  /** 1 on top of a clump, 0 in the crease between two. */
+  const swell = (x: number, s: number) => {
+    const [cx, cs] = [Math.floor(x / cell), Math.floor(s / cell)];
+    let best = 0;
+    for (let i = cx - 1; i <= cx + 1; i++)
+      for (let j = cs - 1; j <= cs + 1; j++) {
+        const dx = x / cell - i - 0.2 - 0.6 * random(i, j);
+        const ds = s / cell - j - 0.2 - 0.6 * random(j + 97, i);
+        best = Math.max(best, 1 - (dx * dx + ds * ds));
+      }
+    return best;
+  };
+
+  const round = Math.min(half * 1.1, height / 2);
+  const section = Array.from({ length: HEDGE_SECTION }, (_, j): [side: number, y: number] => {
+    if (j < HEDGE_SIDE) return [-1, (j / HEDGE_SIDE) * (height - round)];
+    const last = HEDGE_SECTION - 1 - j;
+    if (last < HEDGE_SIDE) return [1, (last / HEDGE_SIDE) * (height - round)];
+    const angle = ((j - HEDGE_SIDE) / (HEDGE_CROWN - 1)) * Math.PI;
+    return [-Math.cos(angle), height - round * (1 - Math.sin(angle))];
+  });
+
+  const steps = Math.max(1, Math.ceil(length / HEDGE_STEP));
+  const xs = Array.from({ length: steps + 1 }, (_, i) => (i / steps) * length);
+  for (const share of [0.03, 0.12]) xs.push(share * width, length - share * width);
+  xs.sort((a, b) => a - b);
+
   const positions: number[] = [],
     indices: number[] = [],
     normals: number[] = [],
-    uvs: number[] = [];
-  const h = height / 2,
-    w = width / 2,
-    inset = Math.min(0.11, w * 0.42, h * 0.25);
-  const count = Math.max(1, Math.ceil(length / 0.6));
-  let seed = Array.from(name).reduce((s, c) => Math.imul(s, 31) + c.charCodeAt(0), 17);
-  const random = () => ((seed = Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
-  type Point = [number, number, number];
-  const phase = ((Math.imul(seed, 2654435761) >>> 0) / 4294967296) * HEDGE_TILE;
-  // Pre-compute each ring once so end caps share the exact end-ring coordinates.
-  // Interior rings dip inward along top and sides so the hedge billows organically
-  // without exceeding its bounding footprint or breaking corner joins.
-  const maxDrop = Math.min(h * 0.4, 0.048);
-  const maxPinch = Math.min(w * 0.28, 0.055);
-  const rings: Point[][] = [];
-  for (let i = 0; i <= count; i++) {
-    const x = length * (i / count - 0.5);
-    const end = i === 0 || i === count;
-    const top = end ? h : h - (0.004 + maxDrop * random());
-    const leftSide = end ? w : w - maxPinch * random();
-    const rightSide = end ? w : w - maxPinch * random();
-    const crownInset = Math.min(inset, leftSide * 0.6, rightSide * 0.6);
-    rings.push([
-      [x, -h, -leftSide],
-      [x, top - crownInset, -leftSide],
-      [x, top, crownInset - leftSide],
-      [x, top, rightSide - crownInset],
-      [x, top - crownInset, rightSide],
-      [x, -h, rightSide],
-    ]);
-  }
-  // Unwrap each section continuously from one foot over the crown to the other.
-  for (let i = 0; i <= count; i++) {
-    const section = rings[i];
-    const base = positions.length / 3;
+    uvs: number[] = [],
+    colors: number[] = [];
+  const phase = random(1, 2) * HEDGE_TILE;
+  xs.forEach((along, i) => {
+    const inward = Math.min(1, along / half, (length - along) / half);
+    const end = Math.sqrt(Math.max(0, 1 - (1 - inward) ** 2));
     let distance = 0;
-    section.forEach(([x, y, z], j) => {
-      if (j) distance += Math.hypot(y - section[j - 1][1], z - section[j - 1][2]);
-      positions.push(x, y, z);
-      uvs.push(x + phase, distance);
-      if (i) {
-        const a = base + j,
-          b = base + ((j + 1) % 6);
-        indices.push(a - 6, a, b, a - 6, b, b - 6);
+    let before = [0, 0];
+    for (let j = 0; j < HEDGE_SECTION; j++) {
+      const [side, rise] = section[j];
+      const clump = swell(along, (j / (HEDGE_SECTION - 1)) * (2 * height + width));
+      const dent = depth * (1 - clump);
+      const z = side * (half - dent) * end;
+      const y = (rise / height) * (height - dent) * (0.86 + 0.14 * end);
+      if (j) distance += Math.hypot(z - before[0], y - before[1]);
+      before = [z, y];
+      positions.push(along - length / 2, y - height / 2, z);
+      uvs.push(along + phase, distance);
+      const shade = (0.4 + 0.6 * clump) * (0.68 + 0.32 * (y / height));
+      colors.push(shade, shade, shade, 1);
+      if (i && j) {
+        const b = i * HEDGE_SECTION + j;
+        const a = b - 1;
+        const [c, d] = [a - HEDGE_SECTION, b - HEDGE_SECTION];
+        indices.push(c, a, b, c, b, d);
       }
-    });
-  }
-  for (const end of [0, count]) {
-    const base = positions.length / 3;
-    const section = [...rings[end]];
-    if (end) section.reverse();
-    for (const [x, y, z] of section) {
-      positions.push(x, y, z);
-      uvs.push(z, y);
     }
-    for (let j = 2; j < section.length; j++) indices.push(base, base + j - 1, base + j);
-  }
+  });
   VertexData.ComputeNormals(positions, indices, normals);
-  const colors: number[] = [];
-  for (let i = 1; i < positions.length; i += 3) {
-    const y = positions[i];
-    const shade = y === -h ? 0.74 : 0.92 + 0.08 * Math.min(1, Math.max(0, (y + h) / height));
-    colors.push(shade, shade, shade, 1);
-  }
+  const mesh = new Mesh(name, scene);
   Object.assign(new VertexData(), { positions, indices, normals, uvs, colors }).applyToMesh(mesh);
   return mesh;
 }
@@ -656,9 +667,9 @@ export function buildExterior(project: HouseProject, level: Level, scene: Scene)
   grass.albedoTexture = tiled(textures.lawnAlbedo, LAWN_TILE);
   grass.detailMap.texture = tiled(textures.lawnDetail, LAWN_DETAIL_TILE);
   grass.detailMap.isEnabled = true;
-  grass.detailMap.diffuseBlendLevel = 0.5;
+  grass.detailMap.diffuseBlendLevel = 0.3;
   grass.detailMap.roughnessBlendLevel = 0.4;
-  grass.detailMap.bumpLevel = 1;
+  grass.detailMap.bumpLevel = 0.6;
   // Garden materials are created on first use: a plot without them links no extra shader.
   const once = <T>(make: () => T) => {
     let value: T | undefined;
@@ -731,14 +742,14 @@ export function buildExterior(project: HouseProject, level: Level, scene: Scene)
   const hedge = once(() => {
     // The colour lives in the generated leaves, dark and vivid ones: the factor lifts and warms them.
     const m = material('hedge', '#ffffff');
-    m.albedoColor.set(2.1, 1.65, 1.8);
+    m.albedoColor.set(3.3, 2.5, 2.1);
     const maps = createHedgeTextures(scene);
     m.albedoTexture = tiled(maps.albedo, HEDGE_TILE);
     m.detailMap.texture = tiled(maps.detail, HEDGE_DETAIL_TILE);
     m.detailMap.isEnabled = true;
-    m.detailMap.diffuseBlendLevel = 0.85;
+    m.detailMap.diffuseBlendLevel = 0.22;
     m.detailMap.roughnessBlendLevel = 0.55;
-    m.detailMap.bumpLevel = 1.15;
+    m.detailMap.bumpLevel = 0.6;
     m.roughness = 0.8;
     return m;
   });

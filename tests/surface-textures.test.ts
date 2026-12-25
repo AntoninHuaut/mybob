@@ -242,7 +242,7 @@ test('the fence mesh is mostly open, with wires that meet across the tile seam',
   for (let x = 0; x < size; x++) assert.equal(data[x * 4 + 3], 255);
 });
 
-test('the hedge reads as foliage: varied greens, and leaf detail neutral on average', () => {
+test('the hedge reads as foliage: soft greens its shape can show through, and leaf detail neutral on average', () => {
   const { albedo, detail } = hedgeMapData();
   let low = 255,
     high = 0,
@@ -254,7 +254,7 @@ test('the hedge reads as foliage: varied greens, and leaf detail neutral on aver
     high = Math.max(high, g);
     if (g > r && g > b) green++;
   }
-  assert.ok(high - low > 60, `green spread ${low}..${high}`);
+  assert.ok(high - low > 15, `green spread ${low}..${high}`);
   assert.equal(green, texels, 'every texel stays green');
   // A detail map must not shift the hedge's mean colour, only modulate it.
   let sum = 0;

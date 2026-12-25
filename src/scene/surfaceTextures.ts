@@ -215,12 +215,12 @@ function hedgeAlbedo(size: number): Uint8Array {
       const broad = fbm(u, v, 3, 3, 2, 217);
       const speckle = smoothstep(0.32, 0.68, fbm(u, v, 72, 72, 2, 239));
       const light =
-        0.62 + 0.42 * smoothstep(0.22, 0.78, clumps * 0.65 + broad * 0.35) + 0.36 * (speckle - 0.5);
+        0.8 + 0.1 * smoothstep(0.22, 0.78, clumps * 0.65 + broad * 0.35) + 0.08 * (speckle - 0.5);
       const tint = fbm(u, v, 4, 4, 2, 229) - 0.5;
       const offset = (y * size + x) * 4;
-      data[offset] = Math.round(Math.min(255, Math.max(0, (68 + tint * 40) * light)));
-      data[offset + 1] = Math.round(Math.min(255, (112 + tint * 24) * light));
-      data[offset + 2] = Math.round(Math.min(255, Math.max(0, (46 - tint * 16) * light)));
+      data[offset] = Math.round(Math.min(255, Math.max(0, (68 + tint * 18) * light)));
+      data[offset + 1] = Math.round(Math.min(255, (112 + tint * 12) * light));
+      data[offset + 2] = Math.round(Math.min(255, Math.max(0, (46 - tint * 8) * light)));
       data[offset + 3] = 255;
     }
   return data;
