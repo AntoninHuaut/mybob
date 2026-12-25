@@ -97,7 +97,6 @@ export class ViewEffects {
   private exteriorMaterials: PBRMaterial[] = [];
   private exteriorKey = '';
   private exteriorTimer?: ReturnType<typeof setTimeout>;
-  private exteriorActive = false;
   private exteriorUnavailable = false;
   private environmentUnavailable = false;
   private taa?: Temporal;
@@ -170,7 +169,6 @@ export class ViewEffects {
       return;
     }
     this.cancelExteriorRebuild();
-    this.exteriorActive = false;
     if (!this.environmentUnavailable) {
       this.environment ??= this.create.environment(this.scene);
       this.environmentUnavailable = !this.environment;
@@ -204,7 +202,6 @@ export class ViewEffects {
     altitudeDeg?: number,
   ): void {
     if (this.disposed) return;
-    this.exteriorActive = mode === 'overview';
     this.cancelExteriorRebuild();
     if (mode === 'walk') {
       if (this.environment && this.scene.environmentTexture === this.environment) {
@@ -212,7 +209,8 @@ export class ViewEffects {
         const gain = NIGHT_ENVIRONMENT_SHARE + (1 - NIGHT_ENVIRONMENT_SHARE) * day;
         this.scene.environmentIntensity = INTERIOR_ENVIRONMENT_INTENSITY * gain;
       }
-      return;
+      // The garden seen through the windows still follows the sun.
+      if (!this.exteriorEnvironment || !this.exteriorMaterials.length) return;
     }
     if (mode === 'plan') {
       this.scene.environmentTexture = null;
@@ -224,11 +222,14 @@ export class ViewEffects {
     const applySky = () => {
       for (const material of this.exteriorMaterials)
         material.reflectionTexture = this.exteriorEnvironment ?? null;
+      if (mode === 'walk') return;
+      this.scene.environmentTexture = this.exteriorEnvironment ?? null;
+      this.scene.environmentIntensity = 0.55;
     };
     const snapshot = direction.clone();
     const key = snapshot.asArray().join(',');
     const rebuild = () => {
-      if (this.disposed || !this.exteriorActive) return;
+      if (this.disposed) return;
       this.exteriorTimer = undefined;
       const next = this.createExterior(this.scene, snapshot);
       if (!next) {
@@ -238,16 +239,15 @@ export class ViewEffects {
       const previous = this.exteriorEnvironment;
       this.exteriorEnvironment = next;
       this.exteriorKey = key;
-      this.scene.environmentTexture = next;
-      this.scene.environmentIntensity = 0.55;
       applySky();
+      // The visit keeps the sky when its own environment could not be made.
+      if (previous && this.scene.environmentTexture === previous)
+        this.scene.environmentTexture = next;
       previous?.dispose();
       this.invalidate();
     };
     if (!this.exteriorEnvironment) rebuild();
     else {
-      this.scene.environmentTexture = this.exteriorEnvironment;
-      this.scene.environmentIntensity = 0.55;
       applySky();
       if (key !== this.exteriorKey) this.exteriorTimer = setTimeout(rebuild, 150);
     }

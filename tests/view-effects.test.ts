@@ -361,6 +361,42 @@ test('solar rebuilds coalesce snapshots, invalidate rendering and dispose replac
   }
 });
 
+test('the garden seen from the visit follows a change of sun', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const engine = new NullEngine();
+  const scene = new Scene(engine);
+  let builds = 0;
+  const effects = new ViewEffects(scene, undefined, () => {
+    builds++;
+    return new Texture(null, scene);
+  });
+  try {
+    const hedge = new PBRMaterial('hedge', scene);
+    effects.setExteriorMaterials([hedge]);
+    effects.updateEnvironment('overview', new Vector3(0, -1, 0));
+    const day = hedge.reflectionTexture;
+    const rooms = new Texture(null, scene);
+    scene.environmentTexture = rooms;
+    scene.environmentIntensity = 0.7;
+    effects.updateEnvironment('walk', new Vector3(0, -1, 0));
+    t.mock.timers.tick(1000);
+    assert.equal(builds, 1, 'entering the visit builds nothing');
+    effects.updateEnvironment('walk', new Vector3(1, 1, 0), -12);
+    t.mock.timers.tick(1000);
+    assert.equal(builds, 2);
+    assert.ok(hedge.reflectionTexture && hedge.reflectionTexture !== day);
+    assert.equal(scene.environmentTexture, rooms, 'the rooms keep their own light');
+    assert.equal(scene.environmentIntensity, 0.7);
+    scene.environmentTexture = hedge.reflectionTexture;
+    effects.updateEnvironment('walk', new Vector3(0, -1, 0));
+    t.mock.timers.tick(1000);
+    assert.equal(scene.environmentTexture, hedge.reflectionTexture, 'never a disposed sky');
+  } finally {
+    scene.dispose();
+    engine.dispose();
+  }
+});
+
 test('Plan, walk and scene disposal cancel pending solar work', (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const engine = new NullEngine();
