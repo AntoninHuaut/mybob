@@ -257,6 +257,7 @@ export class FurnitureLayer {
   /** What a hidden layer and a disposed one no longer do. */
   private leave() {
     this.finishDrag(false);
+    this.clearGhosts();
     this.onLamps?.([]);
     this.stopListening();
     this.clearOverlays();
@@ -849,12 +850,13 @@ export class FurnitureLayer {
     this.editedAt = performance.now();
     this.drag!.moved = true;
     this.items = items;
-    for (const member of groupMembers(this.items, id)) {
+    const moved = groupMembers(this.items, id);
+    for (const member of moved) {
       const visual = this.visuals.get(member.id);
       if (visual) this.placeVisual(visual, member);
     }
     this.drawPlanSymbols();
-    this.tellLamps();
+    if (wallLamps(moved).length) this.tellLamps();
     this.drawOverlays();
     this.onChange?.(structuredClone(this.items), false);
   }
