@@ -1,6 +1,14 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
-import { addToPlan, clickPlan, drawClearRoom, pagePoint, startDrawing } from './planDrawing';
+import {
+  addToPlan,
+  clickPlan,
+  drawClearRoom,
+  pagePoint,
+  planNotice,
+  startDrawing,
+} from './planDrawing';
+import { projectShown } from './importProject';
 import { startupDone } from './startup';
 import { clickHeaderMenuAction } from './headerMenu';
 import { addFurniture } from './furniture';
@@ -50,7 +58,7 @@ test('open an editable demo in one named confirmation', async ({ page }) => {
   await name.fill('Mon atelier');
   await name.press('Enter');
   await expect(page.locator('#plan-edit-bar')).toBeVisible();
-  await expect(page.locator('#project-select option:checked')).toHaveText('Mon atelier');
+  await projectShown(page, 'Mon atelier');
 });
 
 test('place a flue and add a wood stove from the furniture catalogue', async ({ page }) => {
@@ -127,10 +135,9 @@ test('design two rooms in Plan, then walk through their door in Visite', async (
   // The door shows under the pointer, with its distances, before the click places it.
   await page.mouse.move(...doorClick, { steps: 4 });
   await expect(layer.locator('.plan-ghost')).toHaveCount(1);
-  await clickPlan(page, doorClick);
+  await planNotice(page, 'Porte placée', () => clickPlan(page, doorClick));
   // « Porte » stays armed for the next door; Échap goes back to Sélection, door still selected.
   await expect(page.locator('#plan-add')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('#plan-hint')).toContainText('Porte placée');
   await page.keyboard.press('Escape');
   await expect(page.locator('#select-tool')).toHaveAttribute('aria-pressed', 'true');
   await expect(inspector.getByLabel('Largeur')).toHaveValue('90');
@@ -232,11 +239,8 @@ test('design two rooms in Plan, then walk through their door in Visite', async (
   await expect(page.locator('#plan-drag-message')).toHaveText(
     'L’ouverture chevauche une autre ouverture.',
   );
-  await page.mouse.up();
-  await expect(page.locator('#plan-hint')).toContainText(
-    'L’ouverture chevauche une autre ouverture.',
-  );
-  await expect(page.locator('#plan-hint')).toHaveAttribute('role', 'alert');
+  const refused = 'L’ouverture chevauche une autre ouverture.';
+  expect(await planNotice(page, refused, () => page.mouse.up())).toBe('alert');
   expect(await exportedLevel(page)).toEqual(windowed);
 
   await page.reload();
@@ -315,13 +319,14 @@ test('a newcomer draws a room with the mouse, guided at each click, then undoes 
   await page.mouse.move(...corners[0], { steps: 4 });
   await expect(page.locator('#wall-draft-target')).toHaveText('Fermer la pièce');
   await expect(hint).toContainText('fermer la pièce');
-  await clickPlan(page, corners[0]);
-  await expect(hint).toContainText(/Pièce fermée.*Cloison 10 cm/);
+  await planNotice(page, 'Pièce fermée. Type de mur : Cloison 10 cm.', () =>
+    clickPlan(page, corners[0]),
+  );
   await expect(page.locator('#wall-partition')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('#room-list')).toContainText('Pièce 1');
 
-  await page.getByRole('button', { name: 'Annuler la modification du plan' }).click();
-  await expect(hint).toContainText('Modification annulée');
+  const undo = page.getByRole('button', { name: 'Annuler la modification du plan' });
+  await planNotice(page, 'Modification annulée', () => undo.click());
   await expect(page.locator('#room-list')).not.toContainText('Pièce 1');
 });
 
@@ -602,8 +607,7 @@ test('a double-click ends a chain of walls without closing it', async ({ page })
   const end = await pagePoint(page, [x0 + 3.2, z0 + 0.8]);
   await clickPlan(page, onWall);
   await page.mouse.move(...end, { steps: 4 });
-  await page.mouse.dblclick(...end);
-  await expect(page.locator('#plan-hint')).toContainText('Murs ajoutés');
+  await planNotice(page, 'Murs ajoutés', () => page.mouse.dblclick(...end));
   const level = await exportedLevel(page);
   expect(level.walls).toHaveLength(5);
   expect(level.rooms).toHaveLength(1);
@@ -627,8 +631,8 @@ test('a room boundary splits an open room without a wall, and its deletion joins
   // From the north wall to the south wall: no wall drawn, two rooms.
   await clickPlan(page, await pagePoint(page, [x0 + 1.5, z0]));
   await expect(page.locator('#wall-draft .wall-draft-corner')).toHaveCount(1);
-  await clickPlan(page, await pagePoint(page, [x0 + 1.5, z0 + 3.2]));
-  await expect(page.locator('#plan-hint')).toContainText('Séparation ajoutée');
+  const southWall = await pagePoint(page, [x0 + 1.5, z0 + 3.2]);
+  await planNotice(page, 'Séparation ajoutée', () => clickPlan(page, southWall));
   const split = await exportedLevel(page);
   expect(split.walls).toHaveLength(4);
   // Clear widths 1.40 + 2.60 m: a boundary takes no room.
@@ -642,8 +646,7 @@ test('a room boundary splits an open room without a wall, and its deletion joins
   await clickPlan(page, onBoundary);
   const inspector = page.locator('#plan-inspector');
   await expect(inspector.getByRole('heading', { level: 2 })).toHaveText('Séparation de pièces');
-  await page.keyboard.press('Delete');
-  await expect(page.locator('#plan-hint')).toContainText('Séparation supprimée');
+  await planNotice(page, 'Séparation supprimée', () => page.keyboard.press('Delete'));
   expect((await exportedLevel(page)).rooms).toHaveLength(1);
 });
 
@@ -657,8 +660,7 @@ test('a partition starts at a distance typed from the corner under the pointer',
   await expect(page.locator('#plan-hint')).toContainText('flèche');
   await page.keyboard.press('ArrowRight');
   await page.keyboard.type('320');
-  await page.keyboard.press('ArrowDown');
-  await expect(page.locator('#plan-hint')).toContainText('Murs ajoutés');
+  await planNotice(page, 'Murs ajoutés', () => page.keyboard.press('ArrowDown'));
   const wall = partition(await exportedLevel(page));
   expect(wall.start[0]).toBeCloseTo(x0 + 1.234, 9);
   expect(wall.start[1]).toBeCloseTo(z0, 9);
@@ -738,8 +740,7 @@ test('a hatch opens the upper floor without a flight, sized in its panel, then g
   await page.getByRole('button', { name: 'Sélection' }).click();
   await clickPlan(page, inside);
   await expect(inspector.getByRole('heading', { level: 2 })).toHaveText('Trémie');
-  await page.keyboard.press('Delete');
-  await expect(page.locator('#plan-hint')).toContainText('Trémie supprimée');
+  await planNotice(page, 'Trémie supprimée', () => page.keyboard.press('Delete'));
   expect((await exported()).floorVoids ?? []).toHaveLength(0);
 });
 

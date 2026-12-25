@@ -30,6 +30,10 @@ blocks input. Once the change has started, call `projectReady(page)` from `e2e/i
 before sending mouse coordinates, keyboard input or programmatic focus. The `selectProject`
 and `startDrawing` helpers already do this.
 
+A slow CI runner can block the page for several seconds. Read a passing Plan notice with
+`planNotice` (`e2e/planDrawing.ts`), and wait for a house to load with `projectShown` or
+`HOUSE_LOAD` (`e2e/importProject.ts`).
+
 ## Execution policy and CI recipes
 
 [AGENTS.md: Local browser verification policy](../AGENTS.md#local-browser-verification-policy)

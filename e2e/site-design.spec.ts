@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
-import { clickPlan, drawClearRoom, pagePoint } from './planDrawing';
+import { clickPlan, drawClearRoom, pagePoint, planNotice } from './planDrawing';
 import { startupDone } from './startup';
 import { clickHeaderMenuAction } from './headerMenu';
 
@@ -64,8 +64,7 @@ test('« Modifier l’extérieur » draws a plot, gravel, a hedge and a gate, th
   for (const p of plot) await clickPlan(page, p);
   await page.mouse.move(...plot[0], { steps: 4 });
   await expect(page.locator('#site-draft-target')).toHaveText('Fermer le contour');
-  await clickPlan(page, plot[0]);
-  await expect(hint).toContainText('Terrain dessiné');
+  await planNotice(page, 'Terrain dessiné', () => clickPlan(page, plot[0]));
   await expect(inspector.getByRole('heading', { level: 2 })).toHaveText('Terrain');
   await expect(inspector.getByLabel('Largeur')).toHaveValue('540');
   await expect(page.locator('#house-closed')).toBeHidden();
@@ -129,8 +128,7 @@ test('« Modifier l’extérieur » draws a plot, gravel, a hedge and a gate, th
   await inspector.getByText('Couleurs de la maison').click();
   await inspector.getByLabel('Façade').fill('#aabbcc');
   await expect(inspector.getByLabel('Façade')).toHaveValue('#aabbcc');
-  await page.locator('#undo-site').click();
-  await expect(hint).toContainText('Modification annulée');
+  await planNotice(page, 'Modification annulée', () => page.locator('#undo-site').click());
   await expect(inspector.getByLabel('Façade')).not.toHaveValue('#aabbcc');
   await page.locator('#undo-site').click();
   expect((await exportedSite(page)).boundaries).toHaveLength(1);
@@ -160,8 +158,7 @@ test('a plot is drawn from typed distances, its first corner typed from a house 
   await type('500', 'Shift+ArrowDown');
   await page.keyboard.press('Enter');
   await type('500', 'ArrowLeft');
-  await page.keyboard.press('Enter');
-  await expect(page.locator('#plan-hint')).toContainText('Terrain dessiné');
+  await planNotice(page, 'Terrain dessiné', () => page.keyboard.press('Enter'));
   const [first, , third] = (await exportedSite(page)).boundary as Point[];
   expect(first[0]).toBeCloseTo(x0 - 0.625, 9);
   expect(first[1]).toBeCloseTo(z0 - 0.712, 9);

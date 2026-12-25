@@ -23,7 +23,9 @@ export async function importProject(page: Page, files: Files, name?: string) {
 }
 
 /** Loading a house can block a slow CI runner's page for more than the default 10 s. */
+export const HOUSE_LOAD = { timeout: 30_000 };
+
 export async function projectShown(page: Page, name: string) {
   const shown = page.locator('#project-select option:checked');
-  await expect(shown).toHaveText(name, { timeout: 30_000 });
+  await expect(shown).toHaveText(name, HOUSE_LOAD);
 }

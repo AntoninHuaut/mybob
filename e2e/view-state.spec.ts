@@ -1,7 +1,13 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { startupDone } from './startup';
-import { importProject, projectReady, projectShown, selectProject } from './importProject';
+import {
+  HOUSE_LOAD,
+  importProject,
+  projectReady,
+  projectShown,
+  selectProject,
+} from './importProject';
 
 async function importHouse(page: Page) {
   const project = JSON.parse(await readFile('public/projects/maison-atelier.json', 'utf8'));
@@ -159,7 +165,7 @@ test('a project change resets the view', async ({ page }) => {
     mimeType: 'application/json',
     buffer: Buffer.from(JSON.stringify(bare)),
   });
-  await expect(page.locator('#project-select')).toHaveValue('bare-house');
+  await expect(page.locator('#project-select')).toHaveValue('bare-house', HOUSE_LOAD);
   // Maison fermée does not need a declared plot: the closed house frames on the building.
   await expect(page.locator('#house-closed')).toBeVisible();
   await page.locator('#house-closed').click();

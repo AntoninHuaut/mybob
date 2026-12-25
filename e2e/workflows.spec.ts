@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { createFurniture } from '../src/furniture/model';
 import { drawClearRoom } from './planDrawing';
 import { startupDone } from './startup';
-import { importProject, projectShown, selectProject } from './importProject';
+import { HOUSE_LOAD, importProject, projectShown, selectProject } from './importProject';
 import { clickHeaderMenuAction } from './headerMenu';
 import { addFurniture, openFurnishings } from './furniture';
 
@@ -208,7 +208,7 @@ async function twoSubprojects(page: Page) {
   await page.getByLabel('Nom du sous-projet', { exact: true }).fill('Option E2E');
   await page.getByRole('dialog').getByRole('button', { name: 'Dupliquer', exact: true }).click();
   const select = page.getByLabel('Choisir un sous-projet', { exact: true });
-  await expect(select.locator('option:checked')).toHaveText('Option E2E');
+  await expect(select.locator('option:checked')).toHaveText('Option E2E', HOUSE_LOAD);
   await openFurnishings(page);
   await page.getByRole('button', { name: 'Modifier Canapé E2E', exact: true }).click();
   const dialog = page.getByRole('region', { name: 'Modifier Canapé E2E', exact: true });
@@ -273,7 +273,7 @@ test('JSON export then import into a blank browser restore every sub-project', a
     await startupDone(imported);
     await importProject(imported, file);
     const select = imported.getByLabel('Choisir un sous-projet', { exact: true });
-    await expect(select.locator('option:checked')).toHaveText('Option E2E');
+    await expect(select.locator('option:checked')).toHaveText('Option E2E', HOUSE_LOAD);
     await openFurnishings(imported);
     await expect(imported.locator('[data-furniture-edit-id]')).toHaveCount(base);
     await select.selectOption({ label: 'Projet initial' });

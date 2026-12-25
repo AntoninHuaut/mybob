@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
-import { clickPlan, drawClearRoom, pagePoint } from './planDrawing';
+import { clickPlan, drawClearRoom, pagePoint, planNotice } from './planDrawing';
 import { startupDone } from './startup';
 import { clickHeaderMenuAction } from './headerMenu';
 
@@ -30,8 +30,8 @@ test('« Toit » adds a gabled roof and a roof window, then undoes both', async 
   await expect(panel.getByRole('heading', { level: 2 })).toHaveText('Toit');
   await expect(hint).toContainText('Ajouter un toit');
   await expect(panel.getByLabel('Hauteur de l’égout')).toHaveValue('250');
-  await panel.getByRole('button', { name: 'Ajouter un toit' }).click();
-  await expect(hint).toContainText('Toit ajouté');
+  const addRoof = panel.getByRole('button', { name: 'Ajouter un toit' });
+  await planNotice(page, 'Toit ajouté', () => addRoof.click());
   await expect(page.locator('#roof-draft .roof-face')).toHaveCount(2);
   await expect(panel.getByRole('button', { name: 'Supprimer le toit' })).toBeVisible();
   await expect(page.locator('#house-closed')).toBeHidden();
@@ -73,8 +73,8 @@ test('« Lucarne » places a dormer with its façade wall, window and flat ceili
   await panel.getByLabel('Pente').press('Tab');
   await panel.getByLabel('Hauteur de l’égout').fill('120');
   await panel.getByLabel('Hauteur de l’égout').press('Tab');
-  await panel.getByRole('button', { name: 'Ajouter un toit' }).click();
-  await expect(hint).toContainText('Toit ajouté');
+  const addRoof = panel.getByRole('button', { name: 'Ajouter un toit' });
+  await planNotice(page, 'Toit ajouté', () => addRoof.click());
   await dormerMode.click();
   await expect(dormerMode).toHaveAttribute('aria-pressed', 'true');
   await expect(hint).toContainText('placer une lucarne');

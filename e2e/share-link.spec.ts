@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { createFurniture } from '../src/furniture/model';
 import { decodeShareLinkHash } from '../src/model/shareLink';
 import { startupDone } from './startup';
-import { importProject, projectReady, projectShown } from './importProject';
+import { HOUSE_LOAD, importProject, projectReady, projectShown } from './importProject';
 import { addFurniture, openFurnishings } from './furniture';
 
 // The link carries the project state: check the emission (#p4:), the recipient's
@@ -201,7 +201,7 @@ test('a shared link opens read-only, then editable after adding it', async ({
 
     // « Ajouter à mes projets »: copy under a new identifier, now editable.
     await banner.getByRole('button', { name: 'Ajouter à mes projets' }).click();
-    await expect(received.locator('#toast')).toContainText('vos projets');
+    await expect(received.locator('#toast')).toContainText('vos projets', HOUSE_LOAD);
     await expect(banner).toBeHidden();
     await received.reload();
     await startupDone(received);
@@ -281,7 +281,7 @@ test('a link older than the local state offers to keep both', async ({ page }) =
   await expect(page.getByRole('dialog')).toHaveCount(0);
   // Adoption is asynchronous: counting before it has installed the copy would
   // suggest that the reload adds a project.
-  await expect(page.locator('#toast')).toContainText('vos projets');
+  await expect(page.locator('#toast')).toContainText('vos projets', HOUSE_LOAD);
   await expect(page.locator('#project-select option')).toHaveCount(before + 1);
   await page.reload();
   await startupDone(page);
@@ -342,7 +342,7 @@ test('at 50 projects, « Garder les deux » offers to replace a project from
   await reopened.getByRole('button', { name: 'Garder les deux' }).click();
   await reopened.getByLabel('Projet à remplacer').selectOption({ label: 'Remplissage 0' });
   await reopened.getByRole('button', { name: 'Remplacer ce projet' }).click();
-  await expect(reopened.locator('#toast')).toContainText('vos projets');
+  await expect(reopened.locator('#toast')).toContainText('vos projets', HOUSE_LOAD);
   await expect(reopened.locator('#fatal-error')).toBeHidden();
   await expect(reopened.locator('#project-select option')).toHaveCount(total);
   await expect(reopened.locator('#project-select')).not.toContainText('Remplissage 0');

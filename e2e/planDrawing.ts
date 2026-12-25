@@ -102,6 +102,27 @@ export async function drawClearRoom(
   return [Math.min(...corners.map((p) => p[0])), Math.min(...corners.map((p) => p[1]))];
 }
 
+/**
+ * Runs `action` and waits for the Plan notice it raises; returns the notice's role. The notice
+ * goes after 4 s, which a slow CI runner can spend blocked: it is caught as it is written.
+ */
+export async function planNotice(page: Page, text: string, action: () => Promise<unknown>) {
+  const seen = await page.evaluateHandle((expected) => {
+    const hint = document.getElementById('plan-hint')!;
+    const notice = { role: '' };
+    new MutationObserver((_, observer) => {
+      if (!hint.textContent!.includes(expected)) return;
+      notice.role = hint.getAttribute('role')!;
+      observer.disconnect();
+    }).observe(hint, { childList: true, subtree: true });
+    return notice;
+  }, text);
+  await action();
+  const role = () => seen.evaluate((notice) => notice.role);
+  await expect.poll(role, { message: `Plan notice « ${text} »` }).not.toBe('');
+  return role();
+}
+
 /** Arms a card of the catalogue from « Modifier le plan ». */
 export async function addToPlan(page: Page, entry: string) {
   await page.locator('#plan-add').click();
