@@ -1,5 +1,4 @@
 import type { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
-import type { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import { createScreenLines } from './screenLines';
 import { OVERALL_DIMENSION_COLOR, overallDimensionPolylines } from './dimensions';
 import {
@@ -34,7 +33,7 @@ import {
 import { MirrorReflection } from './mirrorReflection';
 import { RoomSight, type SightHost } from './roomSight';
 import { createModelPlinth, plinthThickness } from './modelPlinth';
-import { createModelGround } from './modelGround';
+import { createModelGround, groundLight, lightModelGround } from './modelGround';
 import { createModelShadow } from './modelShadow';
 import { createStars } from './stars';
 import { ambienceSun, type Ambience } from './ambience';
@@ -756,8 +755,6 @@ export class HouseViewer {
     if (plot && this.exterior) {
       this.modelPlinth = createModelPlinth(scene, plot, plotTop);
       this.modelGround = createModelGround(scene, plot, plotTop, this.exterior.lawn);
-      // Lit by the sky like the rest of the garden.
-      this.exterior.materials.push(this.modelGround.material as PBRMaterial);
     } else this.modelShadow = createModelShadow(scene, ground.outline, plotTop - 0.08);
     this.stars = createStars(scene);
     const exteriorScene = this.exterior;
@@ -2119,6 +2116,16 @@ export class HouseViewer {
       this.skyDirection,
       this.solarPosition?.altitudeDeg,
     );
+    if (this.modelGround && this.exterior) {
+      const { hemispheric, sun } = this.lighting;
+      const light = groundLight(
+        hemispheric,
+        sun,
+        this.skyDirection,
+        this.scene.environmentTexture ? this.scene.environmentIntensity : 0,
+      );
+      lightModelGround(this.modelGround, this.exterior.lawn, light);
+    }
     if (interior) this.house.highlights.forEach((m) => m.setEnabled(false));
   }
 
