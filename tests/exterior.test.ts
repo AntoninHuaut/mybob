@@ -1342,11 +1342,21 @@ test('a garden gate swings open and shut like a door, and bars the way when clos
   );
   assert.deepEqual(leaf.metadata, { kind: 'door', exteriorKind: 'boundary', id: 'gate:portillon' });
   assert.ok(leaf.isPickable && leaf.checkCollisions && posts.checkCollisions);
-  assert.ok([leaf, posts].every((mesh) => built.boundaryMeshes.includes(mesh as never)));
+  // The slits between slats are too fine for the sun's map: a solid copy casts the shadow.
+  const shade = scene.getMeshByName('site-boundary:portillon:shade')!;
+  assert.ok([shade, posts].every((mesh) => built.boundaryMeshes.includes(mesh as never)));
+  assert.ok(!built.boundaryMeshes.includes(leaf as never));
+  assert.ok(built.meshes.includes(shade as never), 'the viewer registers casters from `meshes`');
+  assert.ok(!shade.material!.needAlphaTesting() && shade.isVisible && shade.layerMask === 0);
+  assert.ok(!shade.isPickable && !shade.checkCollisions);
   const gate = built.gates.find((g) => g.id === 'gate:portillon')!;
   const centre = () => {
     leaf.computeWorldMatrix(true);
     return leaf.getBoundingInfo().boundingBox.centerWorld;
+  };
+  const shadeCentre = () => {
+    shade.computeWorldMatrix(true);
+    return shade.getBoundingInfo().boundingBox.centerWorld;
   };
   // Closed: the leaf spans the opening along +z, on x = -9.
   near(centre().x, -9);
@@ -1356,6 +1366,8 @@ test('a garden gate swings open and shut like a door, and bars the way when clos
   // Open: a quarter turn towards (-dz, dx) = -x, so the leaf lies along -x from the hinge.
   near(centre().z, 4.04);
   near(centre().x, -9 - 0.46);
+  near(shadeCentre().x, centre().x);
+  near(shadeCentre().z, centre().z);
   built.dispose();
   scene.dispose();
   engine.dispose();

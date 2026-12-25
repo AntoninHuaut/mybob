@@ -844,6 +844,22 @@ export function buildExterior(project: HouseProject, level: Level, scene: Scene)
     claimedPosts.push(at);
     return false;
   };
+  /**
+   * What shades the garden for a panel. The slits between slats are finer than a texel of the sun's
+   * map: under a low sun they drew stray bright lines across the lawn, so slats shade as a solid.
+   */
+  const shadeOf = (panel: Mesh, line: SiteBoundary) => {
+    if (line.infill !== 'slats') return panel;
+    const shade = panel.clone(`${panel.name}:shade`, panel.parent, true);
+    shade.material = postsOf(line);
+    // Never drawn, though still in the sun's map, which leaves out invisible meshes.
+    shade.layerMask = 0;
+    shade.isPickable = false;
+    shade.checkCollisions = false;
+    shade.metadata = null;
+    meshes.push(shade);
+    return shade;
+  };
   for (const [index, line] of boundaries.entries()) {
     if (line.kind === 'gate') {
       const [posts] = boundaryMesh(line, site.elevation, scene, postSkipFor(index, line));
@@ -859,7 +875,7 @@ export function buildExterior(project: HouseProject, level: Level, scene: Scene)
       gate.leaf.isPickable = true;
       gate.leaf.checkCollisions = true;
       gate.leaf.metadata = { ...gate.leaf.metadata, kind: 'door', id: gate.id };
-      boundaryMeshes.push(gate.leaf);
+      boundaryMeshes.push(shadeOf(gate.leaf, line));
       gates.push(gate);
       continue;
     }
@@ -931,7 +947,7 @@ export function buildExterior(project: HouseProject, level: Level, scene: Scene)
       solid.isPickable = false;
     }
     for (const mesh of posts ? [solid, posts] : [solid]) mesh.checkCollisions = true;
-    boundaryMeshes.push(body, ...(posts ? [posts] : []));
+    boundaryMeshes.push(shadeOf(body, line), ...(posts ? [posts] : []));
   }
   // Draw a discreet parcel edge, without inventing fences or hedge heights.
   const edge = CreateLines(
@@ -1678,6 +1694,7 @@ export function buildExterior(project: HouseProject, level: Level, scene: Scene)
   if (roofTrimMesh) roofMeshes.push(add(roofTrimMesh, trimMaterial(), 'roof'));
   roofMeshes.forEach((mesh) => mesh.setEnabled(false));
   for (const mesh of meshes) mesh.freezeWorldMatrix();
-  for (const gate of gates) gate.leaf.unfreezeWorldMatrix();
+  for (const { pivot } of gates)
+    pivot.getChildMeshes().forEach((mesh) => mesh.unfreezeWorldMatrix());
   return result;
 }
