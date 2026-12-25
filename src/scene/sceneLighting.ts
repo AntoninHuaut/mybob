@@ -30,6 +30,10 @@ const NIGHT_OVERVIEW_HEMISPHERIC = 0.24;
 const GOLDEN_SKY_COLOR = Color3.FromHexString('#a9b6ea');
 const GOLDEN_GROUND_COLOR = Color3.FromHexString('#c98f6a');
 
+/** The same evening indoors: what comes in by the bays is warm, and so is what the floor sends back. */
+const GOLDEN_ROOM_COLOR = Color3.FromHexString('#ffdcb4');
+const GOLDEN_BOUNCE_COLOR = Color3.FromHexString('#dcb48c');
+
 export type LightingMode = 'overview' | 'plan' | 'walk';
 
 /**
@@ -109,6 +113,10 @@ export class SceneLighting {
       const night = 1 - twilight(solar.altitudeDeg);
       const nightFill = interior ? NIGHT_HEMISPHERIC_INTENSITY : NIGHT_OVERVIEW_HEMISPHERIC;
       hemispheric.intensity = nightFill + (0.35 - nightFill) * twilight(solar.altitudeDeg);
+      if (interior && solar.sunlight) {
+        hemispheric.diffuse = GOLDEN_ROOM_COLOR.clone();
+        hemispheric.groundColor = GOLDEN_BOUNCE_COLOR.clone();
+      }
       if (!interior) {
         if (solar.sunlight) {
           hemispheric.diffuse = GOLDEN_SKY_COLOR.clone();
