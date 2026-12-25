@@ -932,12 +932,12 @@ is what Babylon's Frame Graph provides, not the pipelines this app uses.
   (`planAtDefault` false) keeps its target and scale. Panels opening on a selection never
   reframe: the reservation already holds their column.
 - Plan selection and « Porte » / « Fenêtre » placement read a click from press and release
-  (`selectionPointer`), not from Babylon's `POINTERTAP`, whose double-click and long-press
-  rules are suspected of losing a click on CI (#374). The « Murs » tool still uses taps: a
-  press within 300 ms of the previous one arrives as a double tap wherever it lands, and the
-  one after it may send no tap at all. Ending a chain by double-click therefore reads the
-  DOM's `dblclick`, and the last corner attracts the pointer so its second click adds
-  nothing.
+  (`selectionPointer`), not from Babylon's `POINTERTAP` (#374). The « Murs » tool still uses
+  taps: a press within 300 ms of the previous one arrives as a double tap wherever it lands.
+  Babylon sends no tap at exactly its double-click delay, hence the half millisecond in
+  `Scene.DoubleClickDelay` (`viewer.ts`, `tests/plan-taps.test.ts`). Ending a
+  chain by double-click therefore reads the DOM's `dblclick`, and the last corner attracts the
+  pointer so its second click adds nothing.
 - Shadows are turned off when walls are lowered: a truncated façade must not cast the shadow
   of its full volume.
 - The automatic cutaway is at 0.85 m, below the window sills (0.90 m): that is what makes them

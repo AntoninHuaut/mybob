@@ -151,6 +151,9 @@ import { HeadsetSession } from './headsetSession';
 import { roofWindowWells } from '../model/ceiling';
 import { visitBend } from '../model/bend';
 
+// Babylon sends no tap for a click exactly this long after the previous one: whole milliseconds never match it.
+Scene.DoubleClickDelay = 300.5;
+
 export type ViewMode = 'overview' | 'plan' | 'walk';
 /** Plan pointer events offered to an edit tool before the camera and the default click. */
 export type PlanPointerKind = 'down' | 'move' | 'up' | 'tap';

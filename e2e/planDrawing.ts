@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test';
-import { projectReady } from './importProject';
+import { projectReady, projectShown } from './importProject';
 
 type Point = [number, number];
 
@@ -69,6 +69,7 @@ export async function startDrawing(page: Page) {
   const menu = page.locator('#toggle-sidebar');
   if ((await menu.getAttribute('aria-expanded')) !== 'true') await menu.click();
   await page.getByRole('button', { name: 'Nouvelle maison' }).click();
+  await projectShown(page, 'Nouvelle maison');
   await expect(page.locator('#header-project')).toHaveText('Nouvelle maison');
   await expect(page.locator('#plan-hint')).toContainText('premier angle');
   await projectReady(page);
