@@ -234,10 +234,15 @@ test.describe('touch-only navigation', () => {
 
   test('a phone shows the scene alone, then comes back', async ({ page }) => {
     // Held sideways with the browser's bars, the mini-map leaves the button free.
-    await page.setViewportSize({ width: 800, height: 280 });
-    await page.locator('[data-view=plan]').tap();
-    const button = (await page.locator('#tool-fullscreen').boundingBox())!;
-    expect(button.y + button.height).toBeLessThanOrEqual(280);
+    for (const height of [345, 280]) {
+      await page.setViewportSize({ width: 850, height });
+      for (const view of ['plan', 'overview']) {
+        await page.locator(`[data-view=${view}]`).tap();
+        await expect(page.locator('#tool-lock')).toBeVisible({ visible: view === 'overview' });
+        const button = (await page.locator('#tool-fullscreen').boundingBox())!;
+        expect(button.y + button.height, `${view} at ${height} px`).toBeLessThanOrEqual(height);
+      }
+    }
     await page.locator('[data-view=walk]').tap();
     await page.locator('#capture-mouse').tap();
     await expect(page.locator('#mini-plan')).toBeVisible();
