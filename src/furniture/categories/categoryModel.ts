@@ -100,6 +100,8 @@ export interface CategoryModel {
   shelters?: boolean;
   /** Seen from above it is round: its contact shadow is too. */
   round?: boolean;
+  /** Foliage: « Matière » would change nothing, so it is not offered. */
+  fixedSurface?: boolean;
   /** Volumes that can block a window, when open parts of the piece cannot. */
   windowVolumes?(item: FurnitureItem): SolidVolume[];
 }

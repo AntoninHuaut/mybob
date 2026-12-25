@@ -286,7 +286,7 @@ export function linkedSetFits(
 /** Deterministic free placement; a requested room is never silently abandoned. */
 export function findFurniturePlacement(
   item: FurnitureItem,
-  level: Level,
+  level: PlacementLevel,
   existing: FurnitureItem[] = [],
   preferredRoom?: Room | string,
   /** Extra condition on a candidate, e.g. that the rest of a linked set also fits. */
@@ -298,8 +298,14 @@ export function findFurniturePlacement(
       : preferredRoom && level.rooms.find((r) => r.id === preferredRoom.id);
   if (preferredRoom && !requested) return undefined;
   const lands = landingChecker(level, existing);
+  const { houseOutline } = level;
+  const inGarden = (point: Point2) =>
+    !!houseOutline && !pointInPolygon(point, houseOutline) && pointInPolygon(point, level.outline);
+  // What stands in the garden stays there, as a piece stays in its requested room.
+  const outdoors = !requested && inGarden(item.position);
   const free = (position: Point2) => {
     if (requested && !pointInPolygon(position, requested.polygon)) return false;
+    if (outdoors && !inGarden(position)) return false;
     const candidate = { ...item, position };
     return lands(candidate) && (!accept || accept(candidate));
   };
@@ -307,9 +313,11 @@ export function findFurniturePlacement(
   const containingRoom = level.rooms.find((r) => pointInPolygon(item.position, r.polygon));
   const regions = requested
     ? [requested]
-    : containingRoom
-      ? [containingRoom, ...level.rooms.filter((r) => r.id !== containingRoom.id)]
-      : level.rooms;
+    : outdoors
+      ? []
+      : containingRoom
+        ? [containingRoom, ...level.rooms.filter((r) => r.id !== containingRoom.id)]
+        : level.rooms;
   const polygons = regions.length ? regions.map((r) => r.polygon) : [level.outline];
   let tested = 0;
   for (const polygon of polygons) {

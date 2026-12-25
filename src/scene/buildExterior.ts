@@ -911,10 +911,27 @@ export function buildExterior(project: HouseProject, level: Level, scene: Scene)
       'boundary',
     );
     if (posts) add(posts, postsOf(line), 'boundary');
-    for (const mesh of posts ? [body, posts] : [body]) {
-      mesh.checkCollisions = true;
-      boundaryMeshes.push(mesh);
+    // The visit collides with a hedge's plain box: its foliage has thousands of triangles.
+    const [solid] =
+      line.kind === 'hedge'
+        ? boundaryMesh(
+            {
+              ...resolvedLine,
+              kind: 'wall',
+              thickness: resolvedLine.thickness ?? BOUNDARY_THICKNESS.hedge,
+            },
+            site.elevation,
+            scene,
+          )
+        : [body];
+    if (solid !== body) {
+      solid.name = `site-boundary-solid:${line.id}`;
+      solid.parent = root;
+      solid.isVisible = false;
+      solid.isPickable = false;
     }
+    for (const mesh of posts ? [solid, posts] : [solid]) mesh.checkCollisions = true;
+    boundaryMeshes.push(body, ...(posts ? [posts] : []));
   }
   // Draw a discreet parcel edge, without inventing fences or hedge heights.
   const edge = CreateLines(

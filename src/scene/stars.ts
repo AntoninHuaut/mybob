@@ -1,4 +1,5 @@
 import { Color3 } from '@babylonjs/core/Maths/math.color';
+import { Plane } from '@babylonjs/core/Maths/math.plane';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
@@ -43,6 +44,8 @@ export function createStars(scene: Scene): Mesh {
   material.emissiveColor = Color3.White();
   material.pointsCloud = true;
   material.pointSize = 2;
+  // The section plane cuts the house, never the sky.
+  material.clipPlane = new Plane(0, 1, 0, -10000);
   const mesh = new Mesh('stars', scene);
   data.applyToMesh(mesh);
   mesh.material = material;

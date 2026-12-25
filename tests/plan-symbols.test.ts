@@ -53,7 +53,9 @@ test('every furniture kind generates a non-empty architectural 2D plan symbol an
     const piece = createFurniture({ id: `test-${kind}`, kind });
     const rects = planSymbolRects(piece);
     const lines = planSymbolLines(piece);
-    assert.ok(rects.length >= 1, `${kind}: missing fill rect`);
+    // Round plants have none: a square would hide what stands under them.
+    const round = ['tree', 'conifer', 'shrub', 'flower-bed'].includes(kind);
+    assert.equal(rects.length === 0, round, `${kind}: fill rects`);
     assert.ok(lines.length >= 2, `${kind}: expected detail lines in addition to outer contour`);
     // A wall plate is 1 cm deep: its symbols stand out from the wall to stay readable.
     const overhang = kind === 'wall-plate' ? 0.07 : 0.05;

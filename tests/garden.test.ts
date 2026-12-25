@@ -38,3 +38,20 @@ for (const kind of ['vegetable-bed', 'garden-shed', 'flower-bed'] as const)
       engine.dispose();
     }
   });
+
+test('a huge vegetable garden spaces its plants out instead of multiplying them', () => {
+  const engine = new NullEngine();
+  const scene = new Scene(engine);
+  const plain = () => new PBRMaterial('plain', scene);
+  const vertices = (width: number, depth: number) => {
+    const item = createFurniture({ id: 'bed', kind: 'vegetable-bed', width, depth });
+    const root = buildPieceParts(item, scene, plain, plain, plain);
+    const count = root.getChildMeshes().reduce((sum, mesh) => sum + mesh.getTotalVertices(), 0);
+    root.dispose();
+    return count;
+  };
+  const [usual, huge] = [vertices(4, 2.2), vertices(20, 20)];
+  assert.ok(huge < 15_000, `${huge} vertices, against ${usual} at the usual size`);
+  scene.dispose();
+  engine.dispose();
+});

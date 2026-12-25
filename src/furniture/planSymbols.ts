@@ -1,3 +1,4 @@
+import { CATEGORY_MODELS } from './categories/models';
 import { TRUNK } from './categories/plants/model';
 import type { Point2 } from '../model/types';
 import type { FurnitureItem, WallPlatePost } from './model';
@@ -103,6 +104,8 @@ export function planSymbolRects(item: FurnitureItem): LocalFootprintRect[] {
   if ((item.kind === 'dressing' || item.kind === 'kitchen') && item.params) {
     return runRects(item.params.runDepth, item.params.runs);
   }
+  // A square would hide what stands under a crown, and stick out of its round outline.
+  if (CATEGORY_MODELS[item.kind].round) return [];
   return [{ cx: 0, cz: 0, width: item.width, depth: item.depth }];
 }
 

@@ -31,6 +31,7 @@ import { updateFootprint, updateSamples } from './formPreview';
 import { groupMembers } from './groups';
 import { measurementsFromForm } from './measurements';
 import type { FurnitureItem, FurnitureSection } from './model';
+import { CATEGORY_MODELS } from './categories/models';
 import { surfaceField, surfaceFromForm } from './surfaceField';
 
 export interface FurnitureInspectorAdapter {
@@ -262,7 +263,7 @@ export class FurnitureInspector {
           ${category.lead}
           <section class="furniture-card-block" aria-label="Taille"><h3>Taille</h3>${category.size}${dimensionsFields(item)}</section>
           ${category.fields}
-          <section class="furniture-card-block" aria-label="Aspect"><h3>Aspect</h3><label class="furniture-field furniture-tone-field">Teinte<input name="color" type="color" value="${esc(item.color.toLowerCase())}"></label>${surfaceField('surface', 'Matière', item.surface)}</section>
+          <section class="furniture-card-block" aria-label="Aspect"><h3>Aspect</h3><label class="furniture-field furniture-tone-field">Teinte<input name="color" type="color" value="${esc(item.color.toLowerCase())}"></label>${CATEGORY_MODELS[item.kind].fixedSurface ? '' : surfaceField('surface', 'Matière', item.surface)}</section>
           <nav class="furniture-inspector-pages" aria-label="Autres réglages">${pages.map((page) => `<button type="button" data-inspect-page="${page.id}"><span>${page.title}</span>${icon('chevron', 16)}</button>`).join('')}</nav>
           <div class="furniture-inspector-actions">${offersAction(item.kind, 'add-tv') ? '<button type="button" class="btn" data-variant="outline" data-size="sm" data-furniture-action="add-tv">Ajouter une TV dessus</button>' : ''}<button type="button" class="btn" data-variant="outline" data-size="sm" data-furniture-action="duplicate">Dupliquer</button><button type="button" class="btn furniture-delete" data-variant="destructive-ghost" data-size="sm" data-furniture-action="delete">Retirer</button></div>
         </div>

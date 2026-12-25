@@ -230,14 +230,23 @@ const volumesOverlap = (
 interface Piece {
   parts: Point2[][];
   volumes: SolidVolume[];
+  /** What a wall must stay clear of: a crown hangs over other pieces, never through a wall. */
+  wallVolumes: SolidVolume[];
   /** Height of its base above the level. */
   floor: number;
 }
-const pieceOf = (item: FurnitureItem, level: Level): Piece => ({
-  parts: footprintParts(item),
-  volumes: solidVolumes(item),
-  floor: itemBase(item, level),
-});
+const pieceOf = (item: FurnitureItem, level: Level): Piece => {
+  const parts = footprintParts(item);
+  const volumes = solidVolumes(item);
+  return {
+    parts,
+    volumes,
+    wallVolumes: CATEGORY_MODELS[item.kind].shelters
+      ? parts.map((polygon) => ({ polygon, bottom: 0, top: item.height }))
+      : volumes,
+    floor: itemBase(item, level),
+  };
+};
 const leavesOutline = ({ parts }: Piece, level: Level) =>
   !parts.every((part) => polygonInsidePolygon(part, level.outline));
 /** Whether a solid part goes through the ceiling; in the garden there is none. */
@@ -248,14 +257,10 @@ export const passesCeiling = (
   volumes.some(
     ({ polygon, top }) =>
       floor + top > lowestCeiling(level, polygon) + EPS &&
-      !(
-        level.houseOutline &&
-        polygon.every((corner) => !pointInPolygon(corner, level.houseOutline!)) &&
-        level.houseOutline.every((corner) => !pointInPolygon(corner, polygon))
-      ),
+      (!level.houseOutline || polygonsOverlap(polygon, level.houseOutline)),
   );
-const hitsSolid = ({ volumes, floor }: Piece, solids: SolidVolume[]) =>
-  volumesOverlap(volumes, floor, solids, 0);
+const hitsSolid = ({ wallVolumes, floor }: Piece, solids: SolidVolume[]) =>
+  volumesOverlap(wallVolumes, floor, solids, 0);
 const piecesOverlap = (a: Piece, b: Piece) =>
   volumesOverlap(a.volumes, a.floor, b.volumes, b.floor);
 

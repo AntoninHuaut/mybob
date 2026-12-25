@@ -27,6 +27,26 @@ const norm3 = (x: number, y: number, z: number): Point3 => {
   return [x / l, y / l, z / l];
 };
 
+const cross = (a: Point3, b: Point3): Point3 => [
+  a[1] * b[2] - a[2] * b[1],
+  a[2] * b[0] - a[0] * b[2],
+  a[0] * b[1] - a[1] * b[0],
+];
+
+/** Two directions square to `axis` and to each other. */
+function frameAround(axis: Point3): [Point3, Point3] {
+  const u = norm3(...cross(axis, Math.abs(axis[0]) < 0.8 ? [1, 0, 0] : [0, 0, 1]));
+  return [u, cross(axis, u)];
+}
+
+/** Greener and lighter towards the top of the bed. */
+const leafShade =
+  (tint: Point3, heightScale: number) =>
+  (p: Point3, gain: number): Point3 => {
+    const s = (0.56 + 0.56 * Math.min(1, Math.max(0, p[1] / heightScale))) * gain;
+    return [tint[0] * s, tint[1] * s, tint[2] * s];
+  };
+
 const addVert = (buf: MeshBuf, p: Point3, n: Point3, r: number, g: number, b: number): number => {
   const index = buf.positions.length / 3;
   buf.positions.push(p[0], p[1], p[2]);
@@ -144,11 +164,7 @@ function addBroadLeaf(
     at(length, 0, -length * droop),
   ];
   const upHint = norm3(-dx * sp, cp + 0.4, -dz * sp);
-  const shadeAt = (p: Point3, gain: number): Point3 => {
-    const h = Math.min(1, Math.max(0, p[1] / heightScale));
-    const s = (0.56 + 0.56 * h) * gain;
-    return [tint[0] * s, tint[1] * s, tint[2] * s];
-  };
+  const shadeAt = leafShade(tint, heightScale);
   const cols: Point3[] = [
     shadeAt(pts[0], 0.68),
     shadeAt(pts[1], 1.04),
@@ -201,11 +217,7 @@ function addBlade(
     [root[0] + dx * tipOut, tipY, root[2] + dz * tipOut],
   ];
   const upHint = norm3(-dx * 0.35, 0.9, -dz * 0.35);
-  const shadeAt = (p: Point3, gain: number): Point3 => {
-    const h = Math.min(1, Math.max(0, p[1] / heightScale));
-    const s = (0.56 + 0.56 * h) * gain;
-    return [tint[0] * s, tint[1] * s, tint[2] * s];
-  };
+  const shadeAt = leafShade(tint, heightScale);
   const cols: Point3[] = [
     shadeAt(pts[0], 0.7),
     shadeAt(pts[1], 0.7),
@@ -250,18 +262,7 @@ function addStem(
     const prev = path[Math.max(0, r - 1)][0];
     const next = path[Math.min(path.length - 1, r + 1)][0];
     const t = norm3(next[0] - prev[0], next[1] - prev[1], next[2] - prev[2]);
-    // Tangent-orthogonal frame for the triangular cross-section.
-    const ref: Point3 = Math.abs(t[0]) < 0.8 ? [1, 0, 0] : [0, 0, 1];
-    const u = norm3(
-      t[1] * ref[2] - t[2] * ref[1],
-      t[2] * ref[0] - t[0] * ref[2],
-      t[0] * ref[1] - t[1] * ref[0],
-    );
-    const v: Point3 = [
-      t[1] * u[2] - t[2] * u[1],
-      t[2] * u[0] - t[0] * u[2],
-      t[0] * u[1] - t[1] * u[0],
-    ];
+    const [u, v] = frameAround(t);
     const h = Math.min(1, Math.max(0, pt[1] / heightScale));
     const s = 0.5 + 0.42 * h;
     const ring: number[] = [];
@@ -291,17 +292,7 @@ function addStem(
   }
   // Tiny flared calyx directly under the flower head.
   const tipDir = norm3(top[0] - mid[0], top[1] - mid[1], top[2] - mid[2]);
-  const ref: Point3 = Math.abs(tipDir[0]) < 0.8 ? [1, 0, 0] : [0, 0, 1];
-  const u = norm3(
-    tipDir[1] * ref[2] - tipDir[2] * ref[1],
-    tipDir[2] * ref[0] - tipDir[0] * ref[2],
-    tipDir[0] * ref[1] - tipDir[1] * ref[0],
-  );
-  const v: Point3 = [
-    tipDir[1] * u[2] - tipDir[2] * u[1],
-    tipDir[2] * u[0] - tipDir[0] * u[2],
-    tipDir[0] * u[1] - tipDir[1] * u[0],
-  ];
+  const [u, v] = frameAround(tipDir);
   const cupBase: Point3 = [
     top[0] - tipDir[0] * calyxR * 0.7,
     top[1] - tipDir[1] * calyxR * 0.7,
@@ -351,17 +342,7 @@ function addBlossom(
   bud = false,
 ) {
   const up = norm3(upAxis[0], upAxis[1], upAxis[2]);
-  const ref: Point3 = Math.abs(up[0]) < 0.8 ? [1, 0, 0] : [0, 0, 1];
-  const basisX = norm3(
-    up[1] * ref[2] - up[2] * ref[1],
-    up[2] * ref[0] - up[0] * ref[2],
-    up[0] * ref[1] - up[1] * ref[0],
-  );
-  const basisZ: Point3 = [
-    up[1] * basisX[2] - up[2] * basisX[1],
-    up[2] * basisX[0] - up[0] * basisX[2],
-    up[0] * basisX[1] - up[1] * basisX[0],
-  ];
+  const [basisX, basisZ] = frameAround(up);
   const bloomShade = 0.92 + 0.16 * scatter(seed, 19);
   const bloomWarm = (scatter(seed, 23) - 0.5) * 0.12;
   const ptColor = (gain: number): Point3 => [
