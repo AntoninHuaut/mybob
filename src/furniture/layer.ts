@@ -326,9 +326,12 @@ export class FurnitureLayer {
         const { position, elevation = 0, height } = items.get(id)!;
         const y = floorElevationAt(this.level, position) + elevation + height / 2;
         const glass = this.visuals.get(id)!.materials.find(({ name }) => name.includes(':lamp:'))!;
+        const light = new Vector3(x, y, z);
         return {
           id,
-          position: new Vector3(x, y, z),
+          position: light,
+          // Just off the lamp: centred on it, the wall would cut the glow in half.
+          seenAt: Vector3.Lerp(new Vector3(position[0], y, position[1]), light, 0.3),
           intensity: 0,
           strength: 0.5,
           setGlow: (lit) => void (glass.emissiveColor = lit ? LAMP_GLOW : Color3.Black()),

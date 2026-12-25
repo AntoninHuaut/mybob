@@ -48,23 +48,26 @@ test('an ambience covers the solar preview, and the day gives it back', () => {
   assert.equal(viewer.darkSky, false, 'the plan keeps its neutral light');
 });
 
-test('only lit lamps glow, at night, and a halo fades out before the edge of its square', () => {
+test('only lit lamps in sight glow, at night, and a halo fades out before the edge of its square', () => {
   const engine = new NullEngine();
   const scene = new Scene(engine);
-  const lamp = (id: string, intensity: number): RoomLight => ({
+  const lamp = (id: string, intensity: number, seenAt?: Vector3): RoomLight => ({
     id,
     position: new Vector3(1, 2, 3),
+    seenAt,
     intensity,
     setGlow() {},
   });
   const halos = () => scene.meshes.filter((mesh) => mesh.name === 'lamp-halo');
   try {
     const layer = new LampHalos(scene);
-    const lamps = [lamp('a', 1), lamp('b', 0), lamp('c', 1)];
+    const seen = new Vector3(1, 2, 2.8);
+    const lamps = [lamp('a', 1, seen), lamp('b', 0, seen), lamp('c', 1, seen), lamp('ceiling', 1)];
     layer.update(lamps, 0);
     assert.equal(halos().length, 0, 'none by day');
     layer.update(lamps, 1);
-    assert.equal(halos().length, 2);
+    assert.equal(halos().length, 2, 'none in mid-air for a ceiling light');
+    assert.ok(halos()[0].position.equals(seen));
     assert.ok(halos().every((mesh) => !mesh.isPickable));
     lamps[0].intensity = 0;
     layer.update(lamps, 1);
