@@ -11,6 +11,7 @@ import {
   findFurniturePlacement,
   placementLevel,
 } from '../src/furniture/placement';
+import { pointInPolygon } from '../src/model/geometry';
 import { validateProject } from '../src/model/validate';
 
 const project = validateProject(
@@ -55,6 +56,41 @@ test('the catalogue places a shrub under a crown, not in the trunk', () => {
     )?.position;
   assert.deepEqual(landing(1.2), [maxX + 3.2, maxZ + 2]);
   assert.notDeepEqual(landing(0.2), [maxX + 2.2, maxZ + 2]);
+});
+
+test('a copy of a garden piece lands in the garden, never in the house', () => {
+  for (const kind of ['tree', 'conifer', 'shrub', 'flower-bed', 'vegetable-bed'] as const) {
+    const source = createFurniture({ id: kind, kind, position: [maxX + 2.2, maxZ + 2.6] });
+    const [x, z] = source.position;
+    const copy = findFurniturePlacement(
+      { ...source, id: 'copy', position: [x + 0.2, z + 0.2] },
+      level,
+      [source],
+    );
+    assert.ok(copy, `${kind}: no place found`);
+    assert.ok(!pointInPolygon(copy.position, house.outline), `${kind} in the house`);
+  }
+});
+
+test('a crown may not go through a wall', () => {
+  const tree = createFurniture({ id: 'tree', kind: 'tree', position: [maxX + 0.5, maxZ - 3] });
+  assert.ok(
+    checkFurniture([tree], level).some(({ message }) => message.startsWith('Chevauche un mur')),
+  );
+});
+
+test('a tall piece lying across the house without a corner in it goes through its ceiling', () => {
+  const beam = createFurniture({
+    id: 'beam',
+    kind: 'custom',
+    width: maxX - minX + 2,
+    depth: 1,
+    height: 5,
+    position: [(minX + maxX) / 2, (minZ + maxZ) / 2],
+  });
+  assert.ok(
+    checkFurniture([beam], level).some(({ message }) => message.includes('hauteur du plafond')),
+  );
 });
 
 test('a crown fills its box exactly, darker underneath than on top', () => {

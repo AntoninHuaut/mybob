@@ -195,6 +195,10 @@ const blades = (x: number, y: number, z: number, size: number): Facet[] =>
     );
   });
 
+/** A larger bed spaces its rows and plants out rather than multiply their vertices. */
+const MOST_ROWS = 12;
+const MOST_PLANTS = 120;
+
 /** A kitchen garden in the ground: ridged rows behind a low edging, staked tomatoes at the back. */
 export const vegetableBed: PieceBuilder = (c) => {
   const { w, d, h } = c;
@@ -213,8 +217,9 @@ export const vegetableBed: PieceBuilder = (c) => {
     c.material('foliage', color),
   );
   const [width, depth] = [w - 4 * board, d - 4 * board];
-  const rows = spread(depth, 0.44);
+  const rows = spread(depth, Math.max(0.44, depth / MOST_ROWS));
   const pitch = depth / rows.length;
+  const mostPlaces = Math.min(20, Math.floor(MOST_PLANTS / rows.length));
   const ridge = Math.min(0.1, h * 0.15);
   const ground = soil + ridge;
   const fruits: Facet[] = [];
@@ -222,8 +227,7 @@ export const vegetableBed: PieceBuilder = (c) => {
   rows.forEach((z, row) => {
     const crop = rows.length === 1 ? 3 : row === 0 ? 0 : 1 + ((row - 1) % 3);
     c.shape(crownData(HEAD, width, pitch * 0.72, 0, ground, [12, 6]), earth, 0, 0, z);
-    // Long rows space their plants out rather than multiply their vertices.
-    const places = spread(width * 0.94, Math.max([0.5, 0.4, 0.22, 0.34][crop], width / 20));
+    const places = spread(width * 0.94, Math.max([0.5, 0.4, 0.22, 0.34][crop], width / mostPlaces));
     const reach = width / places.length;
     for (const [i, x] of places.entries()) {
       const size = Math.min(reach, pitch) * (0.8 + 0.1 * Math.sin(i * 2.4 + row));

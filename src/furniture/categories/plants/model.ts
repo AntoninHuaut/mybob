@@ -42,6 +42,7 @@ export const treeModel: CategoryModel = {
   solidVolumes: trunk,
   shelters: true,
   round: true,
+  fixedSurface: true,
 };
 
 export const shrubModel: CategoryModel = {
@@ -56,6 +57,7 @@ export const shrubModel: CategoryModel = {
     },
   },
   round: true,
+  fixedSurface: true,
 };
 
 export const flowerBedModel: CategoryModel = {
@@ -70,4 +72,5 @@ export const flowerBedModel: CategoryModel = {
     },
   },
   round: true,
+  fixedSurface: true,
 };
