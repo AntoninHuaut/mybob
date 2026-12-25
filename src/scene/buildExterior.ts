@@ -204,6 +204,9 @@ function fencePostSites(line: SiteBoundary): { at: Point2; angle: number; name: 
   return sites;
 }
 
+/** The glass of every roof window: it glows at night with the panes below it. */
+export const ROOF_PANE = 'roof-window-glass';
+
 /** Points up each side of a hedge's section, and over its round crown. */
 const HEDGE_SIDE = 4;
 const HEDGE_CROWN = 9;
@@ -953,7 +956,7 @@ export function buildExterior(project: HouseProject, level: Level, scene: Scene)
   let chasisMaterials: { glass: PBRMaterial; joinery: PBRMaterial } | undefined;
   const joineryMaterials = () => {
     if (chasisMaterials) return chasisMaterials;
-    const pane = material('roof-window-glass', '#bfd7d0');
+    const pane = material(ROOF_PANE, '#bfd7d0');
     pane.alpha = 0.18;
     pane.roughness = 0.14;
     pane.metallic = 0.12;
