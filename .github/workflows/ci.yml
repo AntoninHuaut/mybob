@@ -131,6 +131,16 @@ jobs:
         with:
           path: .e2e-passed
           key: e2e-passed-${{ runner.os }}-${{ runner.arch }}-${{ matrix.shard }}-${{ steps.inputs.outputs.fingerprint }}
+      # Runs while Node.js, the packages and the build are prepared; awaited before Chromium.
+      - name: Start installing the Mesa software renderer
+        if: steps.passed.outputs.cache-hit != 'true'
+        run: |
+          (
+            set +e
+            sudo apt-get update -qq &&
+              sudo apt-get install -y -qq --no-install-recommends libgl1-mesa-dri libegl1 libegl-mesa0 libgles2
+            echo "$?" > "$RUNNER_TEMP/mesa-status"
+          ) > "$RUNNER_TEMP/mesa.log" 2>&1 < /dev/null &
       # pnpm first, so setup-node finds it and caches its store.
       - name: pnpm
         if: steps.passed.outputs.cache-hit != 'true'
@@ -169,6 +179,13 @@ jobs:
       - name: Install Chromium headless shell
         if: steps.passed.outputs.cache-hit != 'true'
         run: pnpm exec playwright install --only-shell chromium
+      - name: Wait for the Mesa software renderer
+        if: steps.passed.outputs.cache-hit != 'true'
+        timeout-minutes: 3
+        run: |
+          until [ -f "$RUNNER_TEMP/mesa-status" ]; do sleep 0.2; done
+          status=$(cat "$RUNNER_TEMP/mesa-status")
+          [ "$status" = 0 ] || { cat "$RUNNER_TEMP/mesa.log"; exit 1; }
       - name: Install missing Linux browser dependencies
         if: steps.passed.outputs.cache-hit != 'true'
         timeout-minutes: 5
@@ -189,12 +206,6 @@ jobs:
           else
             echo "Chromium system libraries are already available"
           fi
-      - name: Install the Mesa software renderer
-        if: steps.passed.outputs.cache-hit != 'true'
-        timeout-minutes: 3
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq --no-install-recommends libgl1-mesa-dri libegl1 libegl-mesa0 libgles2 >/dev/null
       - name: Test public build in desktop Chromium
         if: steps.passed.outputs.cache-hit != 'true'
         run: |
