@@ -157,6 +157,22 @@ a single sample there. The demo hides this: it has a quarter of the draw calls.
   frozen, 14 viewpoints: at most 70 of 4 million channels differ by more than one level (24 at most), all at
   edges, sun shadows included. Copying the pieces takes 26 ms, at the first image and after an edit.
 
+## Lamps on an integrated GPU
+
+Measured 2026-12-25 (AMD Radeon integrated in a Ryzen 7 9800X3D, private house, 1600 × 900,
+« Haute », median whole image ended by a `readPixels`). Without any lamp, 13 ms in Vue 3D and 22 ms in Visite:
+the lamps were half the image, because the outside held 25 entries for every pixel of lawn, roof
+and meadow, and the living room 22.
+
+| View          | Before  | Tests first | With the grid | With a reach |
+| ------------- | ------- | ----------- | ------------- | ------------ |
+| Vue 3D        | 30 ms   | 27 ms       | 22 ms         | 16.4 ms      |
+| maison fermée | 28 ms   | 24.7 ms     | 21 ms         | 14 ms        |
+| Visite        | 32.5 ms | 29.8 ms     | 27.3 ms       | 25.2 ms      |
+
+Nine captures (three views, three ambiences) differ from the version before by no more than two captures of the
+same version do. Writing the table and the grid takes 1.2 ms, when a lamp, a door or a shutter moves.
+
 ## Tried and rejected
 
 Each was measured and gave a visual regression or no gain; retry only with new evidence:

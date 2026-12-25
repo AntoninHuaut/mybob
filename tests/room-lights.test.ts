@@ -5,7 +5,7 @@ import { ShaderStore } from '@babylonjs/core/Engines/shaderStore';
 import '@babylonjs/core/Shaders/pbr.fragment';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Scene } from '@babylonjs/core/scene';
-import { OUTSIDE_ZONE, WALL_ZONE, zoneAt } from '../src/model/roomZones';
+import { zoneAt } from '../src/model/roomZones';
 import type { Level, Point2 } from '../src/model/types';
 import { RoomLights, updateRoomLights } from '../src/scene/roomLights';
 
@@ -37,21 +37,27 @@ const lamp = (id: string, x: number) => ({
   setGlow() {},
 });
 
-/** Runs with the x of the lamps each zone is given, as the shader reads them. */
+/** Runs with the x of the lamps that can light a point, as the shader reads them. */
 function withLights(
   shown: Level,
-  run: (lights: RoomLights, scene: Scene, lampsOf: (zone: number) => number[]) => void,
+  run: (lights: RoomLights, scene: Scene, lampsAt: (point: Point2) => number[]) => void,
 ) {
   const engine = new NullEngine();
   const scene = new Scene(engine);
   try {
     const lights = new RoomLights(scene, shown);
-    let written: Float32Array = new Float32Array();
-    lights.table.update = (data) => void (written = data as Float32Array);
-    run(lights, scene, (zone) => {
-      const row = written.length / 5;
-      const [first, count] = written.slice(4 * row + zone * 4);
-      return Array.from({ length: count }, (_, index) => written[(first + index) * 4]);
+    let [table, grid]: Float32Array[] = [new Float32Array(), new Float32Array()];
+    lights.table.update = (data) => void (table = data as Float32Array);
+    lights.grid.update = (data) => void (grid = data as Float32Array);
+    run(lights, scene, (point) => {
+      const zone = zoneAt(lights.zones, point);
+      const { origin, size } = lights.cells;
+      const [column, row] = ([0, 1] as const).map((axis) =>
+        Math.max(0, Math.min(31, Math.floor((point[axis] - origin[axis]) / size[axis]))),
+      );
+      const at = ((zone >> 4) * 32 + row) * 512 + (zone % 16) * 32 + column;
+      const [first, count] = grid.slice(at * 4);
+      return Array.from({ length: count }, (_, index) => table[(first + index) * 4]);
     });
   } finally {
     scene.dispose();
@@ -59,40 +65,50 @@ function withLights(
   }
 }
 
-test('each zone is given the lit lamps of its room, a wall none of its own', () => {
-  withLights(level, (lights, scene, lampsOf) => {
+const [WEST, EAST, OUTSIDE]: Point2[] = [
+  [1, 2],
+  [5, 2],
+  [3, -1],
+];
+
+test('each room is given the lit lamps of its own, a wall none', () => {
+  withLights(level, (_, scene, lampsAt) => {
     const lamps = [lamp('west', 1), lamp('wall', 3), lamp('east', 5)];
-    const [west, east] = [1, 5].map((x) => zoneAt(lights.zones, [x, 2]));
     updateRoomLights(scene, lamps);
-    assert.deepEqual([west, east].map(lampsOf), [[1], [5]]);
-    assert.deepEqual(lampsOf(OUTSIDE_ZONE), [3], 'a lamp inside a wall lights no room');
-    assert.deepEqual(lampsOf(WALL_ZONE), []);
+    assert.deepEqual([WEST, EAST].map(lampsAt), [[1], [5]]);
+    assert.deepEqual(lampsAt(OUTSIDE), [3], 'a lamp inside a wall lights no room');
+    assert.deepEqual(lampsAt([3, 2]), []);
     lamps[0].intensity = 0;
     updateRoomLights(scene, lamps);
-    assert.deepEqual([west, east].map(lampsOf), [[], [5]]);
+    assert.deepEqual([WEST, EAST].map(lampsAt), [[], [5]]);
   });
 });
 
-test('an open door gives each room the lamps of the other, once', () => {
+test('an open door gives each room the lamps of the other, only where their light goes', () => {
   const [partition] = level.walls;
-  const door = { id: 'd', kind: 'door' as const, offset: 1, width: 0.9, height: 2 };
-  withLights(
-    { ...level, walls: [{ ...partition, openings: [door] }] },
-    (lights, scene, lampsOf) => {
-      const lamps = [lamp('west', 1), lamp('east', 5)];
-      const zones = [1, 5].map((x) => zoneAt(lights.zones, [x, 2]));
-      updateRoomLights(scene, lamps, () => ({ door: 1, shutter: 0 }));
-      assert.deepEqual(
-        zones.map((zone) => lampsOf(zone).sort()),
-        [
-          [1, 5],
-          [1, 5],
-        ],
-      );
-      updateRoomLights(scene, lamps, () => ({ door: 0, shutter: 0 }));
-      assert.deepEqual(zones.map(lampsOf), [[1], [5]]);
-    },
-  );
+  const door = { id: 'd', kind: 'door' as const, offset: 1.55, width: 0.9, height: 2 };
+  withLights({ ...level, walls: [{ ...partition, openings: [door] }] }, (_, scene, lampsAt) => {
+    const lamps = [lamp('west', 1), lamp('east', 5)];
+    updateRoomLights(scene, lamps, () => ({ door: 1, shutter: 0 }));
+    assert.deepEqual(
+      [WEST, EAST].map((point) => lampsAt(point).sort()),
+      [
+        [1, 5],
+        [1, 5],
+      ],
+    );
+    assert.deepEqual(lampsAt([3.3, 0.2]), [5], 'beside the door, out of its beam');
+    updateRoomLights(scene, lamps, () => ({ door: 0, shutter: 0 }));
+    assert.deepEqual([WEST, EAST].map(lampsAt), [[1], [5]]);
+  });
+});
+
+test('a lamp outside is left out where it adds nothing visible', () => {
+  withLights(level, (_, scene, lampsAt) => {
+    updateRoomLights(scene, [{ ...lamp('garden', 0), position: new Vector3(-1, 2, 2) }]);
+    assert.deepEqual(lampsAt([-2, 2]), [-1]);
+    assert.deepEqual(lampsAt([60, 2]), []);
+  });
 });
 
 // A Babylon update that renames it would leave every room dark without an error.
