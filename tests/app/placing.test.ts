@@ -8,9 +8,11 @@ import { fixSelects } from '../happyDomSelects';
 import { bootApp } from './harness';
 
 let house: Awaited<ReturnType<typeof bootApp>>;
+let siteButtonAtStart: boolean;
 before(async () => {
   fixSelects();
   house = await bootApp();
+  siteButtonAtStart = !house.$('#tool-site-edit').hidden;
   await house.install({ ...house.demo(), id: 'placing', name: 'Pose' });
   house.app.viewer.setMode('plan');
   house.$('#tool-plan-edit').click();
@@ -28,6 +30,10 @@ const click = (at: Point2) => {
       shiftKey: true,
     } as PointerEvent);
 };
+
+test('« Modifier l’extérieur » is offered as soon as the application starts', () => {
+  assert.ok(siteButtonAtStart);
+});
 
 test('« Verrouiller les meubles » is offered in the open Vue 3D and lets go of the selection', () => {
   const { viewer } = house.app;

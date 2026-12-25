@@ -371,6 +371,8 @@ export function wireProjectControls() {
   el('#duplicate-project').addEventListener('click', () => void duplicateProject());
   el('#remove-project').addEventListener('click', openRemoveProject);
   el('#rename-project').addEventListener('click', () => void renameProject());
+  // The first project is loaded before the Plan tools exist: bring their buttons up to date.
+  syncPlanEditBar();
 }
 
 /** Viewport toolbar, measurement, walk capture, help, welcome card and the info dialog. */
