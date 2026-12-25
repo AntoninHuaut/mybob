@@ -777,7 +777,7 @@ export class HouseViewer {
       for (const mesh of this.exterior.meshes) {
         mesh.receiveShadows = true;
         // Gutters are thinner than a shadow texel and would scallop the covering's clean edge.
-        if (mesh.name === 'roof-trim' || mesh.layerMask === 0) continue;
+        if (mesh.name === 'roof-trim') continue;
         if (this.exterior.roofMeshes.includes(mesh) || this.exterior.boundaryMeshes.includes(mesh))
           shadow.addShadowCaster(mesh);
       }
