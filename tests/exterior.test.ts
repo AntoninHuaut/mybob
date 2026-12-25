@@ -5,7 +5,7 @@ import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import { Scene } from '@babylonjs/core/scene';
 import { Ray } from '@babylonjs/core/Culling/ray';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
-import { buildExterior, planeUv, poseGate } from '../src/scene/buildExterior';
+import { buildExterior, planeUv, poseGate, ROOF_PANE } from '../src/scene/buildExterior';
 import { buildHouse } from '../src/scene/buildHouse';
 import { createMaterials } from '../src/scene/materials';
 import { roofWindowWells } from '../src/model/ceiling';
@@ -1046,6 +1046,8 @@ test('an attic window in the gable wall opens the band and the gable, a knee-wal
   assert.ok(fromWest(3.5, 1.5, 'gable:toiture:0'));
   assert.equal(fromWest(3.5, 2.8, 'gable:toiture:0'), false);
   for (const y of [2.9, 3.5]) assert.ok(fromWest(y, 2.8, 'level-window-vitrage:combles:g-fenetre'));
+  const pane = scene.meshes.find((mesh) => mesh.name.startsWith('level-window-vitrage:'))!;
+  assert.notEqual(pane.material!.name, ROOF_PANE, 'the level’s own pane behind it glows at night');
   // The knee wall stands under the north pan: nothing opens for its window.
   assert.equal(
     built.roofMeshes.some((mesh) => mesh.name.includes(':combles:k-fenetre')),

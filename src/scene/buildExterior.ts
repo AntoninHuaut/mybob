@@ -969,22 +969,26 @@ export function buildExterior(project: HouseProject, level: Level, scene: Scene)
 
   // The frame materials reuse those of the level's joinery
   // (`src/scene/materials.ts`) and are only created at the first frame.
-  let chasisMaterials: { glass: PBRMaterial; joinery: PBRMaterial } | undefined;
-  const joineryMaterials = () => {
-    if (chasisMaterials) return chasisMaterials;
-    const pane = material(ROOF_PANE, '#bfd7d0');
+  const paneMaterial = (name: string) => {
+    const pane = material(name, '#bfd7d0');
     pane.alpha = 0.18;
     pane.roughness = 0.14;
     pane.metallic = 0.12;
     pane.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
     pane.backFaceCulling = false;
     pane.twoSidedLighting = true;
+    return pane;
+  };
+  const roofPane = once(() => paneMaterial(ROOF_PANE));
+  // In front of the level's own pane, which glows at night: one glow is enough.
+  const facadePane = once(() => paneMaterial('level-window-glass'));
+  const chasisJoinery = once(() => {
     const joinery = material('roof-window-joinery', project.finishes?.joineryColor ?? '#f3f2ec');
     joinery.roughness = 0.42;
     joinery.backFaceCulling = false;
     joinery.twoSidedLighting = true;
-    return (chasisMaterials = { glass: pane, joinery });
-  };
+    return joinery;
+  });
   // A frame in its own plane: an outer ring, a glazing set back 6 mm, a mullion.
   // The profile keeps 4.5 cm like the level's joinery, except on a narrow opening
   // where it shrinks to leave some glazing: never a zero quadrilateral.
@@ -992,9 +996,10 @@ export function buildExterior(project: HouseProject, level: Level, scene: Scene)
     name: string,
     width: number,
     height: number,
+    glass: PBRMaterial,
     point: (across: number, up: number, depth: number) => [number, number, number],
   ) => {
-    const { glass, joinery } = joineryMaterials();
+    const joinery = chasisJoinery();
     const profile = Math.min(0.045, width / 4, height / 4);
     const ring = (halfAcross: number, halfUp: number, depth = 0) => [
       point(-halfAcross, -halfUp, depth),
@@ -1595,8 +1600,12 @@ export function buildExterior(project: HouseProject, level: Level, scene: Scene)
       // Frame, glazing and mullion are rectangles of the roof face plane:
       // the width stays horizontal, the height is measured along the rafter.
       // The glazing sits back under the covering, so the rafter hides it.
-      chasis(`roof-window-*:${r.id}:${window.id}`, window.width, window.height, (a, u, d) =>
-        roofWindowPoint(frame, a, u, d),
+      chasis(
+        `roof-window-*:${r.id}:${window.id}`,
+        window.width,
+        window.height,
+        roofPane(),
+        (a, u, d) => roofWindowPoint(frame, a, u, d),
       );
     }
     for (const vent of r.vents ?? []) {
@@ -1644,6 +1653,7 @@ export function buildExterior(project: HouseProject, level: Level, scene: Scene)
       `level-window-*:${upper.level.id}:${upper.opening.id}`,
       upper.end - upper.start,
       upper.top - upper.bottom,
+      facadePane(),
       (across, up, depth) => upper.point(middle + across, centre + up, depth - 0.03),
     );
     const trim: OpeningTrim = {
