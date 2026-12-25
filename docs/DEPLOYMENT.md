@@ -41,7 +41,7 @@ The `.github/workflows/ci.yml` workflow runs on pushes to `main`, pull requests 
 
 Checks: formatting, tests, TypeScript check, public build, then artefact check. The public check rejects files outside the allowlist and original documents. The files copied from `public/` (favicon, 404, headers, demonstration) must be identical to their source, byte for byte. In the pages, scripts and styles, base64 included, it looks for two things: the identifiers, outlines and title of every `public/projects/private-*.json` present on the machine, and the shape of an inlined project (`schemaVersion`, `"levels"` and `"outline"` together). The first only exists locally (after `build:private`): in CI no private file is present, the script says so in its output, and only the file allowlist and the project shape protect the deployment. This safeguard complements the explicit inclusion of the demonstration files only; it does not replace reviewing any new asset meant to be public.
 
-Actions only have `contents: read`, no Cloudflare secret, a 15-minute limit, and cancel runs made obsolete on the same branch.
+Actions only have `contents: read`, plus `actions: read` and `pull-requests: read` for the E2E shards, no Cloudflare secret, a 15-minute limit, and cancel runs made obsolete on the same branch.
 
 The E2E shards start at once: each builds the public application, runs the public check on it,
 then tests it in desktop Chromium. Chromium headless shell is cached per version. The required check
