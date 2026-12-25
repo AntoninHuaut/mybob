@@ -214,6 +214,7 @@ test('the viewer suppresses sun shadows in the plan and behind lowered walls onl
   const sky = new HemisphericLight('sky', Vector3.Up(), scene);
   const sun = new DirectionalLight('sun', new Vector3(0.5, -1, -0.45), scene);
   const lamp = { id: 'lamp', position: new Vector3(2, 2.5, 2), intensity: 1, setGlow() {} };
+  const plaster = { needDepthPrePass: false };
   const ceiling = MeshBuilder.CreateBox('ceiling', {}, scene);
   Object.assign(viewer, {
     lighting: new SceneLighting(scene, sky, sun),
@@ -221,6 +222,7 @@ test('the viewer suppresses sun shadows in the plan and behind lowered walls onl
     lightOn: true,
     switched: new Set(),
     wallLamps: [],
+    materials: { plaster },
     house: { ceiling, fixtures: [], doors: [], roomLights: [lamp], highlights: new Map() },
   });
   const update = () => (viewer as unknown as { updateLighting(): void }).updateLighting();
@@ -228,8 +230,12 @@ test('the viewer suppresses sun shadows in the plan and behind lowered walls onl
   update();
   assert.equal(scene.shadowsEnabled, true);
   assert.equal(sun.intensity, 1.35, 'the viewer drives its lighting with the current mode');
+  Object.assign(viewer, { currentMode: 'walk' });
+  update();
+  assert.equal(plaster.needDepthPrePass, true, 'in a room, walls hide walls');
   Object.assign(viewer, { currentMode: 'plan' });
   update();
+  assert.equal(plaster.needDepthPrePass, false);
   assert.equal(scene.shadowsEnabled, false);
   viewer.setLights(true);
   assert.equal(lamp.intensity, 0, 'plan keeps point-light hotspots dark');
