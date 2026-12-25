@@ -83,7 +83,7 @@ One line per area: **area** — files — role.
 - **Stair editing** — `model/stairEdit.ts`, `app/planSelection.ts`, `app/planDrag.ts` — A card of the catalogue arms a shape: `placeStair` from the clicked foot, `updateStair` (width, steps, turns, moves, quarter-turn shape, `open`; `fits` refuses an interior wall crossing a tread, and a refused rotation slides the flight to the nearest valid place within 1 m), `deleteStair`; `applyPlanEdit` keeps the stairwell of the level above in step (`withStairVoids`)
 - **Roof generation** — `model/roofGenerate.ts`, `app/roofEditing.ts`, `ui/roofInspector.ts` — « Toit »: `generateRoofs` splits the top outline into rectangles, one roof per wing, wings reaching into the bigger roof up to its ridge; `putRoofVent` places a vent; `buildRoof` rebuilds, re-homes roof windows and dormers, derives the attic slopes, one per wing face piece, and clears those of the levels below; `roofAfterLevels` takes the roof along when the top level is added or deleted; `inferRoofSettings` reads settings back; roof windows placed, dragged, edited (`placeRoofWindow`, `updateRoofWindow`)
 - **Flues** — `model/flue.ts`, `app/flueEditing.ts`, `scene/buildHouse.ts`, `scene/buildExterior.ts` — « Conduit » places and edits a project flue. The model derives its floor and ceiling openings and its stack height.
-- **Lights** — `model/light.ts`, `app/lightEditing.ts`, `model/roomZones.ts`, `model/lightPortals.ts`, `scene/roomLights.ts` — « Plafonnier » of the catalogue places a level's `lights` (`app/furniturePlacing.ts`), `lightTool` moves and deletes them; each needs a room under it and a ceiling over it, or outside an overhang whose underside `scene/overhang.ts` finds, and lights the rooms no wall separates from it, then what it reaches through one opening.
+- **Lights** — `model/light.ts`, `app/lightEditing.ts`, `model/roomZones.ts`, `model/lightPortals.ts`, `model/lampCells.ts`, `scene/roomLights.ts` — « Plafonnier » of the catalogue places a level's `lights` (`app/furniturePlacing.ts`), `lightTool` moves and deletes them; each needs a room under it and a ceiling over it, or outside an overhang whose underside `scene/overhang.ts` finds, and lights the rooms no wall separates from it, then what it reaches through one opening.
 - **Point tools** — `app/pointTool.ts` — `PointTool`: the clicks, drags and keys of an element that stands at a point, shared by « Conduit » and the ceiling lights.
 - **Dormers** — `model/roofDormer.ts` — « Lucarne »: `placeDormer` cuts the back wall out of the eave wall (`splitWall`), raises it with a window and opens the ceiling slope; `updateDormer` places it again; `removeDormer` closes the gap and joins the wall back (`joinWall`)
 - **Level editing** — `model/levelEdit.ts`, `app/planSelection.ts`, `ui/planInspector.ts` — « Niveau » panel: name and heights (`updateLevel`), house finishes (`updateFinishes`), « Ajouter un étage » (`addLevelOnTop`), delete (`deleteLevel`); flights follow the level above; `applyPlanEdit` keeps room and wall ids unique across levels (`withUnique*Ids`)
@@ -490,14 +490,19 @@ false`) gate off `orbitTaa`, `orbitOcclusion` and `orbitFxaa`, relying on canvas
 
 Ceiling lamps are not Babylon lights. `scene/roomLights.ts` adds them to every PBR material
 through a material plugin, installed by the viewer before any material exists. The plugin
-reads two textures of the displayed level:
+reads three textures of the displayed level:
 
 - the **plan**, which gives each 4 cm square its zone. `model/roomZones.ts` fills it: a
   room is a zone, rooms that no wall separates over 20 cm or more share one, the outside is
   another. A partition under 1.9 m lets the light over it;
-- the **lamp table**, sorted by zone, whose last row gives each zone its own part of it. A
-  lamp is written in its own zone, then once more in each zone an opening of its own leads
-  to, with the gap its light comes through.
+- the **lamp table**: a lamp is written for its own zone, then once more for each zone an
+  opening of its own leads to, with the gap its light comes through;
+- the **grid**, 32 × 32 cells of about a metre for each zone (`model/lampCells.ts`), which gives
+  a cell the part of the table that can light it: lamps within reach whose beam crosses it. The
+  outer cells go on without end, so the whole plot has its own.
+
+A lamp fades out where it would add about one level of 255 (`lampReach`); a wall light then stops
+after a few metres instead of being added to every pixel of the plot.
 
 `model/lightPortals.ts` finds the openings between two zones and what each leaves uncovered:
 all of a passage or of glass, closed or frosted; the part a solid leaf has left, as far as it is
@@ -506,8 +511,8 @@ shutter moves. Known limits: light goes through one opening, not two in a row, a
 only from a lamp within 8 m of it; neither
 furniture nor an open leaf stops it; the frosted strip of a solid door lets none through.
 
-A pixel takes its zone a few centimetres in front of its surface, then adds the lamps of that
-zone through Babylon's own point-light code. For a lamp behind an opening, it first checks that
+A pixel takes its zone and its cell a few centimetres in front of its surface, then adds the lamps
+of that cell through Babylon's own point-light code. For a lamp behind an opening, it first checks that
 the line to the lamp crosses the gap. A square inside a wall takes the
 zone of the nearest space (`litZones`): each half of a door frame is lit from its side. Lamps
 are therefore not counted against `maxSimultaneousLights`, and switching one only rewrites

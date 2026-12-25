@@ -15,7 +15,6 @@ import {
   OUTSIDE_ZONE,
   roomZones,
   WALL_ZONE,
-  ZONE_COUNT,
   zoneAt,
   type RoomZones,
 } from '../model/roomZones';
@@ -26,14 +25,40 @@ import {
   type LightPortal,
   type OpeningProgress,
 } from '../model/lightPortals';
-import type { Level } from '../model/types';
+import {
+  beamReaches,
+  BESIDE_SURFACE,
+  cellCorners,
+  LAMP_CELLS,
+  LAMP_RADIUS,
+  lampCells,
+  withinReach,
+  type LampCells,
+} from '../model/lampCells';
+import type { Level, Point2 } from '../model/types';
 
 const LAMP_COLOR = Color3.FromHexString('#ffefd6');
 /** Warmer once it is the only light: beside a blue night, the day's near-white reads as cold. */
 export const LAMP_NIGHT_COLOR = Color3.FromHexString('#ffb866');
 /** A lamp further than this from an opening adds nothing visible behind it. */
 const PORTAL_REACH = 8;
-const ROWS = 5;
+/**
+ * A lamp fades out where it adds less than this to a surface: about one level of 255, against
+ * daylight or against a dark room. Without an end, every lamp outside would light the whole plot.
+ */
+const FAINT = { day: 0.003, night: 0.001 };
+
+/** The distance at which a lamp of this intensity is gone. */
+export function lampReach(intensity: number, night: number): number {
+  const faint = FAINT.day + (FAINT.night - FAINT.day) * night;
+  return Math.sqrt(intensity / (Math.PI * faint));
+}
+
+/** Texels of an entry, one above the other. */
+const ENTRY_ROWS = 4;
+/** Entries side by side in the table, and zones side by side in the grid; powers of two. */
+const ENTRY_COLUMNS = 256;
+const ZONE_COLUMNS = 16;
 
 /** How far each opening of the level is open, by its id. */
 export type OpeningProgressOf = (id: string) => OpeningProgress;
@@ -69,17 +94,42 @@ interface LampEntry {
   gap?: LightGap;
 }
 
+/**
+ * A gap as the shader reads it: one end and the direction along it, then its width, its heights
+ * and the lamp's distance to it. The direction is chosen so that the lamp is on the positive side.
+ */
+export function gapTexels({ a, b, bottom, top }: LightGap, lamp: Point2) {
+  const width = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  const along: Point2 = [(b[0] - a[0]) / width, (b[1] - a[1]) / width];
+  const toLamp = (lamp[1] - a[1]) * along[0] - (lamp[0] - a[0]) * along[1];
+  return toLamp >= 0
+    ? [
+        [...a, ...along],
+        [width, bottom, top, toLamp],
+      ]
+    : [
+        [...b, -along[0], -along[1]],
+        [width, bottom, top, -toLamp],
+      ];
+}
+
 /** The displayed level's lamps and the plan of the rooms each one fills. */
 export class RoomLights {
   readonly zones: RoomZones;
   readonly plan: RawTexture;
   /**
-   * One column per lamp entry: its place, its colour, then the ends and the heights of the gap
-   * its light comes through, if any. Last row: first entry and number of entries of each zone.
+   * The lamp entries, `ENTRY_COLUMNS` side by side. Each stands on four texels: its place and
+   * 1 / reach², negative when its light comes through a gap; its colour; that gap (`gapTexels`).
    */
   table: RawTexture;
+  /** For each zone, a square of cells: the first entry of each and how many follow it. */
+  readonly grid: RawTexture;
+  readonly cells: LampCells;
+  /** The corners of each cell, row after row: they are read on every frame a door moves. */
+  private readonly corners: Point2[][];
   private readonly portals: LightPortal[];
   private data = new Float32Array(0);
+  private readonly ranges: Float32Array;
 
   constructor(
     private readonly scene: Scene,
@@ -89,10 +139,15 @@ export class RoomLights {
     installed.set(scene, this);
     this.zones = roomZones(level);
     this.portals = lightPortals(level, this.zones);
+    const lit = litZones(this.zones);
+    this.cells = lampCells(this.zones, lit);
+    this.corners = Array.from({ length: LAMP_CELLS ** 2 }, (_, at) =>
+      cellCorners(this.cells, at % LAMP_CELLS, Math.floor(at / LAMP_CELLS)),
+    );
     const { width, height } = this.zones;
     const nearest = Constants.TEXTURE_NEAREST_SAMPLINGMODE;
     this.plan = RawTexture.CreateRTexture(
-      litZones(this.zones),
+      lit,
       width,
       height,
       scene,
@@ -102,15 +157,23 @@ export class RoomLights {
       Constants.TEXTURETYPE_UNSIGNED_BYTE,
     );
     this.plan.wrapU = this.plan.wrapV = Constants.TEXTURE_CLAMP_ADDRESSMODE;
-    this.table = this.createTable(ZONE_COUNT);
+    this.table = this.createTable(1);
+    const bands = Math.floor(Math.max(...this.cells.spans.keys()) / ZONE_COLUMNS) + 1;
+    const [columns, rows] = [ZONE_COLUMNS * LAMP_CELLS, bands * LAMP_CELLS];
+    this.ranges = new Float32Array(columns * rows * 4);
+    this.grid = this.floatTexture(this.ranges, columns, rows);
   }
 
-  private createTable(columns: number) {
-    this.data = new Float32Array(columns * ROWS * 4);
+  private createTable(bands: number) {
+    this.data = new Float32Array(ENTRY_COLUMNS * ENTRY_ROWS * bands * 4);
+    return this.floatTexture(this.data, ENTRY_COLUMNS, ENTRY_ROWS * bands);
+  }
+
+  private floatTexture(data: Float32Array, width: number, height: number) {
     return RawTexture.CreateRGBATexture(
-      this.data,
-      columns,
-      ROWS,
+      data,
+      width,
+      height,
       this.scene,
       false,
       false,
@@ -128,29 +191,71 @@ export class RoomLights {
         // A lamp drawn inside a wall lights no room.
         return { light, zone: zone === WALL_ZONE ? OUTSIDE_ZONE : zone };
       });
-    const entries = [...own, ...this.throughOpenings(own, progressOf)].sort(
-      (a, b) => a.zone - b.zone,
-    );
-    if (entries.length * ROWS * 4 > this.data.length) {
-      this.table.dispose();
-      this.table = this.createTable(entries.length);
+    const zones = new Map<number, LampEntry[]>();
+    for (const entry of [...own, ...this.throughOpenings(own, progressOf)]) {
+      const entries = zones.get(entry.zone);
+      if (entries) entries.push(entry);
+      else zones.set(entry.zone, [entry]);
     }
-    const row = this.data.length / ROWS;
-    this.data.fill(0);
-    entries.forEach(({ light: { position, intensity }, gap }, index) => {
+    this.ranges.fill(0);
+    const written: LampEntry[] = [];
+    for (const [zone, entries] of zones) this.fillCells(zone, entries, written, night);
+    const bands = Math.ceil(written.length / ENTRY_COLUMNS);
+    const row = ENTRY_COLUMNS * 4;
+    if (bands * ENTRY_ROWS * row > this.data.length) {
+      this.table.dispose();
+      this.table = this.createTable(bands);
+    }
+    written.forEach(({ light: { position, intensity }, gap }, index) => {
       const { r, g, b } = color.scale(intensity);
-      this.data.set([position.x, position.y, position.z, 0], index * 4);
-      this.data.set([r, g, b, 0], row + index * 4);
+      const at = Math.floor(index / ENTRY_COLUMNS) * ENTRY_ROWS * row + (index % ENTRY_COLUMNS) * 4;
+      const fade = (gap ? -1 : 1) / lampReach(intensity, night) ** 2;
+      this.data.set([position.x, position.y, position.z, fade], at);
+      this.data.set([r, g, b, 0], at + row);
       if (!gap) return;
-      this.data.set([...gap.a, ...gap.b], 2 * row + index * 4);
-      this.data.set([gap.bottom, gap.top, 0, 1], 3 * row + index * 4);
-    });
-    entries.forEach(({ zone }, index) => {
-      const range = (ROWS - 1) * row + zone * 4;
-      if (!this.data[range + 1]) this.data[range] = index;
-      this.data[range + 1]++;
+      const [line, extent] = gapTexels(gap, [position.x, position.z]);
+      this.data.set(line, at + 2 * row);
+      this.data.set(extent, at + 3 * row);
     });
     this.table.update(this.data);
+    this.grid.update(this.ranges);
+  }
+
+  /** Gives each cell of a zone the entries that can light it; equal neighbours share them. */
+  private fillCells(
+    zone: number,
+    entries: readonly LampEntry[],
+    written: LampEntry[],
+    night: number,
+  ) {
+    const span = this.cells.spans.get(zone);
+    if (!span) return;
+    const reaches = entries.map(({ light: { position, intensity }, gap }) => {
+      const lamp: Point2 = [position.x, position.z];
+      const beam = gap && beamReaches(lamp, gap);
+      const reach = lampReach(intensity, night);
+      return (corners: Point2[]) => withinReach(lamp, reach, corners) && (beam?.(corners) ?? true);
+    });
+    const firsts = new Map<string, number>();
+    const [left, top] = [zone % ZONE_COLUMNS, Math.floor(zone / ZONE_COLUMNS)];
+    for (let row = span[1]; row <= span[3]; row++)
+      for (let column = span[0]; column <= span[2]; column++) {
+        const corners = this.corners[row * LAMP_CELLS + column];
+        const kept: number[] = [];
+        for (let index = 0; index < reaches.length; index++)
+          if (reaches[index](corners)) kept.push(index);
+        if (!kept.length) continue;
+        const key = kept.join();
+        let first = firsts.get(key);
+        if (first === undefined) {
+          firsts.set(key, (first = written.length));
+          written.push(...kept.map((index) => entries[index]));
+        }
+        const at =
+          (top * LAMP_CELLS + row) * ZONE_COLUMNS * LAMP_CELLS + left * LAMP_CELLS + column;
+        this.ranges[at * 4] = first;
+        this.ranges[at * 4 + 1] = kept.length;
+      }
   }
 
   /** Each lamp once more in every zone an opening of its own zone leads to. */
@@ -176,46 +281,51 @@ export class RoomLights {
   dispose(): void {
     this.plan.dispose();
     this.table.dispose();
+    this.grid.dispose();
   }
 }
 
 /** Past every index Babylon gives its own lights (`maxSimultaneousLights`). */
 const LAMP = 31;
 
-/** Radius of the lamp seen through a gap: it blurs the edge as the light gets further. */
-const LAMP_RADIUS = 0.13;
-
 /**
  * Lights a pixel with the lamps of its own zone, through Babylon's own point light code.
  * The pixel's zone is read a few centimetres in front of its surface, off the wall it covers.
+ * Each test comes before the reads and the light it can save. `highp int`: a phone's default
+ * integers stop at 32,767 entries. A lamp in the very plane of a gap shines on neither side.
  */
 const LAMP_LOOP = `#ifdef ROOMLIGHTS
 {
-float roomLightZone=floor(texture2D(roomPlanSampler,(vPositionW.xz+normalW.xz*0.06-vRoomPlan.xy)*vRoomPlan.zw).r*255.+.5);
-vec4 roomRange=texelFetch(roomLightSampler,ivec2(int(roomLightZone),${ROWS - 1}),0);
-for (int lamp=int(roomRange.x); lamp<int(roomRange.x+roomRange.y); lamp++) {
+vec2 roomPoint=vPositionW.xz+normalW.xz*${BESIDE_SURFACE};
+int roomZone=int(texture2D(roomPlanSampler,(roomPoint-vRoomPlan.xy)*vRoomPlan.zw).r*255.+.5);
+ivec2 roomCell=clamp(ivec2(floor((roomPoint-vRoomCells.xy)*vRoomCells.zw)),0,${LAMP_CELLS - 1});
+vec2 roomRange=texelFetch(roomGridSampler,roomCell+${LAMP_CELLS}*ivec2(roomZone%${ZONE_COLUMNS},roomZone/${ZONE_COLUMNS}),0).xy;
+for (highp int lamp=int(roomRange.x); lamp<int(roomRange.x+roomRange.y); lamp++) {
+highp ivec2 lampAt=ivec2(lamp%${ENTRY_COLUMNS},lamp/${ENTRY_COLUMNS}*${ENTRY_ROWS});
 RoomLamp light${LAMP};
-light${LAMP}.vLightData=texelFetch(roomLightSampler,ivec2(lamp,0),0);
-light${LAMP}.vLightDiffuse=texelFetch(roomLightSampler,ivec2(lamp,1),0);
-vec4 gapHeights=texelFetch(roomLightSampler,ivec2(lamp,3),0);
-if (gapHeights.w>0.5) {
-vec4 gap=texelFetch(roomLightSampler,ivec2(lamp,2),0);
-float gapWidth=length(gap.zw-gap.xy);
-vec2 gapAlong=(gap.zw-gap.xy)/gapWidth;
-vec2 gapNormal=vec2(-gapAlong.y,gapAlong.x);
-float gapToPixel=dot(vPositionW.xz-gap.xy,gapNormal);
-float gapToLamp=dot(light${LAMP}.vLightData.xz-gap.xy,gapNormal);
-if (gapToPixel*gapToLamp>=0.) continue;
-float gapAt=gapToPixel/(gapToPixel-gapToLamp);
+light${LAMP}.vLightData=texelFetch(roomLightSampler,lampAt,0);
+vec3 toLamp=light${LAMP}.vLightData.xyz-vPositionW;
+float lampFade=dot(toLamp,toLamp)*abs(light${LAMP}.vLightData.w);
+if (lampFade>=1.) continue;
+#if !defined(SS_TRANSLUCENCY) && !defined(CLEARCOAT) && !defined(SHEEN)
+if (dot(toLamp,normalW)<=0.) continue;
+#endif
+float lampSeen=(1.-lampFade*lampFade)*(1.-lampFade*lampFade);
+if (light${LAMP}.vLightData.w<0.) {
+vec4 gapLine=texelFetch(roomLightSampler,lampAt+ivec2(0,2),0);
+float gapToPixel=dot(vPositionW.xz-gapLine.xy,vec2(-gapLine.w,gapLine.z));
+if (gapToPixel>=0.) continue;
+vec4 gapExtent=texelFetch(roomLightSampler,lampAt+ivec2(0,3),0);
+if (gapExtent.w<=0.) continue;
+float gapAt=gapToPixel/(gapToPixel-gapExtent.w);
 vec3 gapHit=mix(vPositionW,light${LAMP}.vLightData.xyz,gapAt);
-float gapHitAlong=dot(gapHit.xz-gap.xy,gapAlong);
 float gapSoft=max(0.01,${LAMP_RADIUS}*gapAt);
-vec2 gapPoint=vec2(gapHitAlong,gapHit.y);
-vec2 gapOverlap=min(gapPoint+gapSoft,vec2(gapWidth,gapHeights.y))-max(gapPoint-gapSoft,vec2(0.,gapHeights.x));
-float gapSeen=max(gapOverlap.x,0.)*max(gapOverlap.y,0.)/(4.*gapSoft*gapSoft);
-if (gapSeen<=0.) continue;
-light${LAMP}.vLightDiffuse*=gapSeen;
+vec2 gapPoint=vec2(dot(gapHit.xz-gapLine.xy,gapLine.zw),gapHit.y);
+vec2 gapOverlap=min(gapPoint+gapSoft,gapExtent.xz)-max(gapPoint-gapSoft,vec2(0.,gapExtent.y));
+if (min(gapOverlap.x,gapOverlap.y)<=0.) continue;
+lampSeen*=gapOverlap.x*gapOverlap.y/(4.*gapSoft*gapSoft);
 }
+light${LAMP}.vLightDiffuse=texelFetch(roomLightSampler,lampAt+ivec2(0,1),0)*lampSeen;
 light${LAMP}.vLightSpecular=vec4(0.,0.,0.,0.00001);
 light${LAMP}.vLightFalloff=vec4(0.);
 #include<lightFragment>[${LAMP}..${LAMP + 1}]
@@ -243,11 +353,14 @@ class RoomLightsPlugin extends MaterialPluginBase {
     for (const name of ['ROOMLIGHTS', `LIGHT${LAMP}`, `POINTLIGHT${LAMP}`]) defines[name] = on;
   }
   override getSamplers(samplers: string[]) {
-    samplers.push('roomPlanSampler', 'roomLightSampler');
+    samplers.push('roomPlanSampler', 'roomGridSampler', 'roomLightSampler');
   }
   override getUniforms() {
     return {
-      ubo: [{ name: 'vRoomPlan', size: 4, type: 'vec4' }],
+      ubo: [
+        { name: 'vRoomPlan', size: 4, type: 'vec4' },
+        { name: 'vRoomCells', size: 4, type: 'vec4' },
+      ],
     };
   }
   override bindForSubMesh(uniforms: UniformBuffer, scene: Scene, _engine: AbstractEngine) {
@@ -261,7 +374,16 @@ class RoomLightsPlugin extends MaterialPluginBase {
       1 / (width * step),
       1 / (height * step),
     );
+    const { cells } = lights;
+    uniforms.updateFloat4(
+      'vRoomCells',
+      cells.origin[0],
+      cells.origin[1],
+      1 / cells.size[0],
+      1 / cells.size[1],
+    );
     uniforms.setTexture('roomPlanSampler', lights.plan);
+    uniforms.setTexture('roomGridSampler', lights.grid);
     uniforms.setTexture('roomLightSampler', lights.table);
   }
   override getCustomCode(shaderType: string) {
@@ -269,6 +391,7 @@ class RoomLightsPlugin extends MaterialPluginBase {
       ? {
           CUSTOM_FRAGMENT_DEFINITIONS: `#ifdef ROOMLIGHTS
 uniform sampler2D roomPlanSampler;
+uniform highp sampler2D roomGridSampler;
 uniform highp sampler2D roomLightSampler;
 struct RoomLamp { vec4 vLightData; vec4 vLightDiffuse; vec4 vLightSpecular; vec4 vLightFalloff; };
 #endif`,
