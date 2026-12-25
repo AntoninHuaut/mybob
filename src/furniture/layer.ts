@@ -180,6 +180,7 @@ export class FurnitureLayer {
   private selected?: string;
   private mode: 'overview' | 'plan' | 'walk' = 'overview';
   private interactive = true;
+  private pointerLocked = false;
   private occlusionActive = true;
   private planColors = false;
   private overlays: FurnitureOverlays = { distances: false, clearances: false, openings: false };
@@ -351,11 +352,18 @@ export class FurnitureLayer {
     this.drawOverlays();
   }
 
-  setView({ mode, interactive, occlusionActive, planColors }: FurnitureViewState): void {
+  setView({
+    mode,
+    interactive,
+    pointerLocked,
+    occlusionActive,
+    planColors,
+  }: FurnitureViewState): void {
     this.finishDrag(false);
     if (mode !== this.mode || this.isOrthographic()) this.batches.clear();
     this.mode = mode;
     this.interactive = interactive && mode !== 'walk';
+    this.pointerLocked = Boolean(pointerLocked);
     this.occlusionActive = occlusionActive ?? true;
     this.planColors = Boolean(planColors);
     if (this.contactMaterial) this.contactMaterial.alpha = this.contactAlpha();
@@ -738,6 +746,8 @@ export class FurnitureLayer {
 
   private pointer(event: PointerInfo): void {
     if (!this.interactive || this.disposed) return;
+    // « Choisir plusieurs » asks for presses, and never drags.
+    if (this.pointerLocked && !this.choosing) return;
     if (
       (event.type === PointerEventTypes.POINTERDOUBLETAP ||
         event.type === PointerEventTypes.POINTERDOWN) &&
