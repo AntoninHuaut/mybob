@@ -40,6 +40,7 @@ export const treeModel: CategoryModel = {
     },
   },
   solidVolumes: trunk,
+  shelters: true,
 };
 
 export const shrubModel: CategoryModel = {

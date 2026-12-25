@@ -749,14 +749,12 @@ export class HouseViewer {
     const plot = project.site?.boundary;
     const plotTop = ground.elevation + (project.site?.elevation ?? 0);
     const modelFoot = plotTop - (plot ? plinthThickness(plot) : 0);
-    const lawn = this.exterior?.materials.find(({ name }) => name === 'lawn');
-    if (plot && lawn) {
+    if (plot && this.exterior) {
       this.modelPlinth = createModelPlinth(scene, plot, plotTop);
-      this.modelGround = createModelGround(scene, plot, plotTop, lawn);
+      this.modelGround = createModelGround(scene, plot, plotTop, this.exterior.lawn);
       // Lit by the sky like the rest of the garden.
-      this.exterior!.materials.push(this.modelGround.material as PBRMaterial);
-    } else
-      this.modelShadow = createModelShadow(scene, ground.outline, ground.outline, modelFoot - 0.08);
+      this.exterior.materials.push(this.modelGround.material as PBRMaterial);
+    } else this.modelShadow = createModelShadow(scene, ground.outline, plotTop - 0.08);
     this.stars = createStars(scene);
     const exteriorScene = this.exterior;
     if (project.site && exteriorScene) {
@@ -1828,9 +1826,10 @@ export class HouseViewer {
   }
 
   /**
-   * What lies behind and under the house: the sky in Visite, a studio backdrop and the model's
-   * shadow in Vue 3D. None in the plan, which stays flat, nor in a headset, where a
-   * screen-space gradient would turn with the head.
+   * What lies behind and around the house: the sky in Visite; in Vue 3D a backdrop, stars at
+   * night, and the meadow around the plot or the shadow of a house without one. None in the
+   * plan, which stays flat, nor in a headset, where a screen-space gradient would turn with
+   * the head.
    */
   private updateSky() {
     const tint = nightTint(this.sunAltitude);
@@ -1994,12 +1993,14 @@ export class HouseViewer {
   }
 
   /**
-   * Links the dimension lines' shader: hidden on screen, they are first drawn by the capture,
-   * which skips a mesh whose shader is still compiling in the background.
+   * Links the shaders of the dimension lines and of a transparent export's plinth: hidden on
+   * screen, they are first drawn by the capture, which skips a mesh whose shader is still
+   * compiling in the background.
    */
-  async prepareCapture(dimensions: boolean): Promise<void> {
-    if (!dimensions || this.mode === 'walk') return;
-    await Promise.all(this.dimensions.map((mesh) => mesh.material?.forceCompilationAsync(mesh)));
+  async prepareCapture(dimensions: boolean, background = true): Promise<void> {
+    const drawn: Mesh[] = dimensions && this.mode !== 'walk' ? [...this.dimensions] : [];
+    if (!background && this.mode === 'overview' && this.modelPlinth) drawn.push(this.modelPlinth);
+    await Promise.all(drawn.map((mesh) => mesh.material?.forceCompilationAsync(mesh)));
   }
 
   /** Copy WebGL synchronously before the browser discards its drawing buffer. */
@@ -2022,7 +2023,7 @@ export class HouseViewer {
       let skyWasEnabled = false;
       try {
         this.capturing = true;
-        // A transparent export leaves the background and the model's shadow out, as it leaves out the page behind it.
+        // A transparent export leaves out the background and the model's surroundings, like the page behind it.
         skyWasEnabled = this.sky?.isEnabled ?? false;
         if (this.sky && !background) this.sky.isEnabled = false;
         if (this.walkHorizon && !background) set(this.walkHorizon, false);

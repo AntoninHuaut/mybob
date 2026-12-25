@@ -4,7 +4,11 @@ import test from 'node:test';
 import { crownData } from '../src/furniture/categories/plants/foliage';
 import { checkFurniture } from '../src/furniture/checks';
 import { createFurniture } from '../src/furniture/model';
-import { buildingChecker, placementLevel } from '../src/furniture/placement';
+import {
+  buildingChecker,
+  findFurniturePlacement,
+  placementLevel,
+} from '../src/furniture/placement';
 import { validateProject } from '../src/model/validate';
 
 const project = validateProject(
@@ -37,6 +41,18 @@ test('a crown may hang over a shrub, a trunk may not stand in it', () => {
     ).some(({ message }) => message.startsWith('Chevauche «'));
   assert.equal(overlaps(1.2), false);
   assert.equal(overlaps(0.2), true);
+});
+
+test('the catalogue places a shrub under a crown, not in the trunk', () => {
+  const tree = createFurniture({ id: 'tree', kind: 'tree', position: [maxX + 2, maxZ + 2] });
+  const landing = (x: number) =>
+    findFurniturePlacement(
+      createFurniture({ id: 'shrub', kind: 'shrub', position: [maxX + 2 + x, maxZ + 2] }),
+      level,
+      [tree],
+    )?.position;
+  assert.deepEqual(landing(1.2), [maxX + 3.2, maxZ + 2]);
+  assert.notDeepEqual(landing(0.2), [maxX + 2.2, maxZ + 2]);
 });
 
 test('a crown fills its box exactly, darker underneath than on top', () => {

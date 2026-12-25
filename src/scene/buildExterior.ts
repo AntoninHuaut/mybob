@@ -107,6 +107,8 @@ export interface ExteriorScene {
   shutters: ShutterInstance[];
   /** The exterior's own materials: they keep the sky environment in every view. */
   materials: PBRMaterial[];
+  /** The lawn's material, which Vue 3D carries on past the plot. */
+  lawn: PBRMaterial;
   bounds: ReturnType<typeof bounds>;
   /** Maximum height above the level datum, including the roof. */
   height: number;
@@ -634,6 +636,9 @@ export function buildExterior(project: HouseProject, level: Level, scene: Scene)
     gates,
     shutters,
     materials,
+    get lawn() {
+      return grass;
+    },
     bounds: bounds(site?.boundary ?? level.outline),
     height: Math.max(
       level.ceilingHeight,

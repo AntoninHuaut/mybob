@@ -57,7 +57,7 @@ export async function exportSceneImage(
   viewer: HouseViewer,
   options: SceneImageOptions,
 ): Promise<Blob> {
-  await viewer.prepareCapture(options.dimensions);
+  await viewer.prepareCapture(options.dimensions, !options.transparent);
   const captured = viewer.captureCanvas(
     options.dimensions,
     !options.transparent,

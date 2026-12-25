@@ -1,3 +1,4 @@
+import { TRUNK } from './categories/plants/model';
 import type { Point2 } from '../model/types';
 import type { FurnitureItem, WallPlatePost } from './model';
 import { islandUnits } from './categories/kitchen/model';
@@ -758,7 +759,7 @@ export function planSymbolLines(item: FurnitureItem): Point2[][] {
         const reach = 0.93 + 0.07 * Math.cos(angle * 9);
         return [Math.cos(angle) * hw * reach, Math.sin(angle) * hd * reach];
       });
-      return [crown, ovalLines(0, 0, hw * 0.09, hd * 0.09, 10)];
+      return [crown, ovalLines(0, 0, hw * TRUNK, hd * TRUNK, 10)];
     }
 
     case 'custom': {

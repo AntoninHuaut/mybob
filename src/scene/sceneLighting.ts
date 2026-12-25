@@ -110,11 +110,12 @@ export class SceneLighting {
       const nightFill = interior ? NIGHT_HEMISPHERIC_INTENSITY : NIGHT_OVERVIEW_HEMISPHERIC;
       hemispheric.intensity = nightFill + (0.35 - nightFill) * twilight(solar.altitudeDeg);
       if (!interior) {
-        hemispheric.diffuse = Color3.Lerp(this.baseSky, NIGHT_SKY_COLOR, night);
-        hemispheric.groundColor = Color3.Lerp(this.baseGround, NIGHT_GROUND_COLOR, night);
         if (solar.sunlight) {
           hemispheric.diffuse = GOLDEN_SKY_COLOR.clone();
           hemispheric.groundColor = GOLDEN_GROUND_COLOR.clone();
+        } else {
+          hemispheric.diffuse = Color3.Lerp(this.baseSky, NIGHT_SKY_COLOR, night);
+          hemispheric.groundColor = Color3.Lerp(this.baseGround, NIGHT_GROUND_COLOR, night);
         }
         // The moon stands where the standard sun does, and rises late: dusk has neither.
         if (!daylight) {

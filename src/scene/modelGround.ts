@@ -17,7 +17,7 @@ const DROP = 0.02;
 /** Darker than the lawn: the plot must still read as the subject. */
 const SHADE = 0.72;
 
-/** The plot's lawn material, faded out by an opacity map laid over `extent` metres. */
+/** The plot's lawn material, faded out by an opacity map reaching `spread` metres past the plot. */
 function fadingLawn(scene: Scene, lawn: PBRMaterial, plot: Point2[], spread: number) {
   const { center, width, depth } = bounds(plot);
   const [w, d] = [width + 2 * spread, depth + 2 * spread];

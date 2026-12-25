@@ -24,8 +24,9 @@ const CROWN: Clump[] = [
 ];
 
 export const tree: PieceBuilder = (c) => {
-  const foot = c.h * 0.3;
-  trunk(c, c.h * 0.5);
+  // High enough to walk under a tree of the usual size.
+  const foot = c.h * 0.42;
+  trunk(c, c.h * 0.6);
   c.shape(crownData(CROWN, c.w, c.d, foot, c.h), foliage(c));
 };
 

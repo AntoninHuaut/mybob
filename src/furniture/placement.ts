@@ -6,6 +6,7 @@ import {
   pointInPolygon,
   polygonInsidePolygon,
 } from '../model/geometry';
+import { CATEGORY_MODELS } from './categories/models';
 import { footprint, footprintParts, sameShape, type FurnitureItem } from './model';
 import {
   blocksStairs,
@@ -235,16 +236,20 @@ function landingChecker(level: Level, existing: FurnitureItem[]) {
     const floor = floorElevationAt(level, item.position) + (item.elevation ?? 0);
     return [floor, floor + item.height];
   };
+  const occupied = (item: FurnitureItem) =>
+    CATEGORY_MODELS[item.kind].shelters
+      ? solidVolumes(item).map(({ polygon }) => polygon)
+      : footprintParts(item);
   const obstacles = existing.map((item) => ({
     id: item.id,
     span: span(item),
-    parts: footprintParts(item),
+    parts: occupied(item),
   }));
   return (item: FurnitureItem): boolean => {
     if (validBuilding(item).length) return false;
     if (blocksStairs(item, level) || overFloorVoid(item, level)) return false;
     const [bottom, top] = span(item);
-    const parts = footprintParts(item);
+    const parts = occupied(item);
     return !obstacles.some(
       (other) =>
         other.id !== item.id &&
