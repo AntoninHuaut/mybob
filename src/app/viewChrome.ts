@@ -254,6 +254,12 @@ export function syncDisplayControls() {
     ? 'Indisponible en Visite ou quand la maison est fermée'
     : 'Couper les murs à la hauteur choisie';
   el<HTMLInputElement>('#section-height').disabled = walkOrExterior || !sectionEnable.checked;
+  const lockBtn = el<HTMLButtonElement>('#tool-lock');
+  setHidden(lockBtn, !overviewInterior || app.readOnlyLink);
+  activeButton('#tool-lock', display.furnitureLocked);
+  lockBtn.title = display.furnitureLocked
+    ? 'Déverrouiller les meubles'
+    : 'Verrouiller les meubles : les clics dans la vue ne les sélectionnent plus';
   const measureBtn = el<HTMLButtonElement>('#tool-measure');
   setHidden(measureBtn, viewer.mode === 'walk' || viewer.exteriorView);
   setHidden(el<HTMLButtonElement>('#tool-passage'), viewer.mode !== 'plan');
@@ -275,6 +281,7 @@ export function syncDisplayControls() {
       measuring:
         measuring || passageToolActive() || wallToolLive() || placingFurniture() || linkingPlate(),
       pickingDestination: viewer.goToMode,
+      pointerLocked: display.furnitureLocked,
       occlusionActive: viewer.ambience.occlusion === 'active',
       planColors: viewer.planColors,
     }),

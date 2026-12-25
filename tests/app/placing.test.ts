@@ -29,6 +29,25 @@ const click = (at: Point2) => {
     } as PointerEvent);
 };
 
+test('« Verrouiller les meubles » is offered in the open Vue 3D and lets go of the selection', () => {
+  const { viewer } = house.app;
+  const button = house.$('#tool-lock');
+  assert.ok(button.hidden, 'hidden in Plan');
+  viewer.setMode('overview');
+  assert.ok(!button.hidden);
+  house.furniture.selectFurniture(pieces()[0].id);
+  button.click();
+  assert.equal(button.getAttribute('aria-pressed'), 'true');
+  assert.equal(house.furniture.clearSelectedFurniture(), false, 'nothing left selected');
+  viewer.setExteriorView(true);
+  assert.ok(button.hidden, 'hidden when the house is closed');
+  viewer.setExteriorView(false);
+  assert.equal(button.getAttribute('aria-pressed'), 'true', 'kept from one view to the next');
+  button.click();
+  assert.equal(button.getAttribute('aria-pressed'), 'false');
+  viewer.setMode('plan');
+});
+
 test('a new piece goes where the house is clicked, in Vue 3D or Plan, turned by R', async () => {
   const { startPlacing, placingFurniture } = await import('../../src/app/furniturePlacing');
   const empty = emptyHouse('Pose');

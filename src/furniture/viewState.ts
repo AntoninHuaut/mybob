@@ -3,6 +3,8 @@ import type { ViewMode } from '../scene/viewer';
 export interface FurnitureViewState {
   mode: ViewMode;
   interactive: boolean;
+  /** The pointer leaves the pieces alone; the panel still selects and edits them. */
+  pointerLocked?: boolean;
   occlusionActive?: boolean;
   planColors?: boolean;
 }
@@ -14,6 +16,7 @@ export function furnitureViewState(state: {
   readOnly: boolean;
   measuring: boolean;
   pickingDestination: boolean;
+  pointerLocked?: boolean;
   occlusionActive?: boolean;
   planColors?: boolean;
 }): FurnitureViewState {
@@ -25,6 +28,7 @@ export function furnitureViewState(state: {
       !state.readOnly &&
       !state.measuring &&
       !state.pickingDestination,
+    pointerLocked: state.pointerLocked && state.mode === 'overview',
     occlusionActive: state.occlusionActive,
     planColors: state.planColors,
   };

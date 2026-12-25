@@ -482,6 +482,47 @@ test('editing restrictions block pointer actions while preserving the actual vie
   }
 });
 
+test('locked furniture ignores the pointer in Vue 3D only, and can still be shown selected', () => {
+  for (const mode of ['overview', 'plan'] as const) {
+    const { scene, layer, cleanup } = setup();
+    try {
+      layer.setItems([item()]);
+      const pick = new PickingInfo();
+      pick.pickedMesh = scene.meshes.find((mesh) => mesh.metadata?.kind === 'furniture')!;
+      const actions: string[] = [];
+      layer.onSelect = () => actions.push('select');
+      layer.onEdit = () => actions.push('edit');
+      layer.onDragState = () => actions.push('drag');
+      layer.setView(
+        furnitureViewState({
+          mode,
+          exterior: false,
+          readOnly: false,
+          measuring: false,
+          pickingDestination: false,
+          pointerLocked: true,
+        }),
+      );
+      for (const type of [PointerEventTypes.POINTERDOWN, PointerEventTypes.POINTERDOUBLETAP])
+        scene.onPointerObservable.notifyObservers(
+          new PointerInfo(type, { button: 0 } as PointerEvent, pick),
+        );
+      if (mode === 'overview') assert.deepEqual(actions, []);
+      else assert.ok(actions.includes('select') && actions.includes('edit'));
+      actions.length = 0;
+      layer.choosing = true;
+      scene.onPointerObservable.notifyObservers(
+        new PointerInfo(PointerEventTypes.POINTERDOWN, { button: 0 } as PointerEvent, pick),
+      );
+      assert.deepEqual(actions, ['select'], 'choosing several still answers, without a drag');
+      layer.select('f');
+      assert.ok(scene.getMeshByName('furniture:selection'));
+    } finally {
+      cleanup();
+    }
+  }
+});
+
 test('contact darkening follows the finished floor and disappears in Plan', () => {
   const { scene, layer, cleanup } = setup();
   const furniture = { ...item(), elevation: 0 };

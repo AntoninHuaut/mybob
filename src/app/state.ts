@@ -40,7 +40,13 @@ export const app = {
   /** The sub-projects of the received house; same writers as `receivedShare`. */
   receivedProjects: [] as HouseProject[],
   /** Toolbar toggles; written by the viewport controls (controls.ts). */
-  display: { labels: true, dimensions: false, circulation: false, lights: true },
+  display: {
+    labels: true,
+    dimensions: false,
+    circulation: false,
+    lights: true,
+    furnitureLocked: false,
+  },
   /** Written by preferences.ts and `syncViewChrome` (viewChrome.ts). */
   onboarding: parseOnboarding(null) as OnboardingState,
   measureBar: new MeasureBar(),

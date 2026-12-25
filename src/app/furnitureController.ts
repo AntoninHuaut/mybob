@@ -262,7 +262,9 @@ function placedToast(item: FurnitureItem, stays?: boolean) {
   toast(
     stays
       ? `« ${item.name} » : c’est posé. Échap pour finir, Ctrl Z pour enlever.`
-      : `« ${item.name} » posé. Glissez-le pour ajuster, Ctrl Z l’enlève.`,
+      : app.display.furnitureLocked && app.viewer.mode === 'overview'
+        ? `« ${item.name} » posé. Ctrl Z l’enlève.`
+        : `« ${item.name} » posé. Glissez-le pour ajuster, Ctrl Z l’enlève.`,
   );
 }
 

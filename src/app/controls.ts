@@ -384,6 +384,16 @@ export function wireViewportControls() {
     display.labels = !display.labels;
     syncDisplayControls();
   });
+  el('#tool-lock').addEventListener('click', () => {
+    display.furnitureLocked = !display.furnitureLocked;
+    if (display.furnitureLocked) clearSelectedFurniture();
+    syncDisplayControls();
+    toast(
+      display.furnitureLocked
+        ? 'Meubles verrouillés dans la vue. La liste permet toujours de les modifier.'
+        : 'Meubles déverrouillés.',
+    );
+  });
   el('#tool-dimensions').addEventListener('click', () => {
     display.dimensions = !display.dimensions;
     activeButton('#tool-dimensions', display.dimensions);

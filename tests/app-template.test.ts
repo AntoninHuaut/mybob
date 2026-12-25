@@ -35,6 +35,7 @@ test('tool buttons stay in the floating column', () => {
     [
       'tool-plan-edit',
       'tool-site-edit',
+      'tool-lock',
       'tool-measure',
       'tool-passage',
       'tool-solar',
