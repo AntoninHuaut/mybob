@@ -35,6 +35,19 @@ export const WAKE_EVENTS = [
   'focus',
 ] as const;
 
+const TEXT_FIELDS = 'textarea, input:is([type=text], [type=search], [type=number], :not([type]))';
+
+/**
+ * A character typed in a field. It changes nothing but the field: its value applies on
+ * `change`, which wakes the scene like any other edit.
+ */
+export function typesText(event: Event): boolean {
+  if (!['keydown', 'keyup', 'input'].includes(event.type)) return false;
+  if (!(event.target as Partial<Element>).matches?.(TEXT_FIELDS)) return false;
+  const { key, ctrlKey, metaKey } = event as KeyboardEvent;
+  return key === undefined || ((key.length === 1 || key === 'Backspace') && !ctrlKey && !metaKey);
+}
+
 /**
  * Pointer moves and wheel turns change the scene only through the canvas: Babylon, the
  * cameras and the furniture listen there (a drag keeps the canvas as target through
@@ -43,7 +56,8 @@ export const WAKE_EVENTS = [
  * scene at the screen's rate, every effect included, and a weak GPU starved the page it
  * was scrolling. Over the canvas, a move with no button held changes nothing either,
  * unless `hoverChangesScene`: the measure line follows the cursor, and a locked pointer
- * turns the walk camera. A camera dragged with a button is woken by the button. Every other wake event (clicks, keys, form edits)
+ * turns the walk camera. A camera dragged with a button is woken by the button. Every other
+ * wake event (clicks, keys, form edits), but for a character typed in a field (`typesText`),
  * stays global: those are how a panel changes what the scene shows.
  */
 export function wakesScene(
@@ -52,6 +66,7 @@ export function wakesScene(
   hoverChangesScene: boolean = false,
 ): boolean {
   if (event.type === 'wheel') return event.target === canvas;
+  if (typesText(event)) return false;
   if (event.type !== 'pointermove') return true;
   if (event.target !== canvas) return false;
   return hoverChangesScene || ((event as PointerEvent).buttons ?? 0) !== 0;

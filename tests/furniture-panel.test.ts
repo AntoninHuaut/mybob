@@ -148,14 +148,17 @@ function setup(initialEditing = true, initial: FurnitureItem['kind'] | Furniture
       chosen = ids.every((id) => chosen.includes(id))
         ? chosen.filter((id) => !ids.includes(id))
         : [...new Set([...chosen, ...ids])];
+      panel.render();
     },
     isChoosing: () => choosing,
     onChoosing: (on) => {
       choosing = on;
       if (!on) chosen = [];
+      panel.render();
     },
     onSelect: (id) => {
       [selected, chosen] = [id, []];
+      panel.render();
     },
     onUndo: () => steps.push('undo'),
     onRedo: () => steps.push('redo'),

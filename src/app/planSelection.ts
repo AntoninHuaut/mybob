@@ -314,7 +314,8 @@ function hoverAt(at: Point2, tolerance: number) {
     cursor = corner || onSelection ? 'move' : hit ? 'pointer' : '';
   }
   setPlanCursor(cursor);
-  renderPlanSelection();
+  // The outlines only follow the pointer while it carries something to place.
+  if (placing || placingStair) renderPlanSelection();
 }
 
 /** Selecting is on in Plan with the edit bar open, unless a drawing tool takes the clicks. */
@@ -551,7 +552,6 @@ export function selectionPointer(type: PlanPointerKind, at: Point2, event: Point
         tolerance,
       }).point;
       stairAim = snapped(at);
-      renderPlanSelection();
     }
     moveDrag(at, event, tolerance);
     if (planSelectionLive()) hoverAt(at, tolerance);

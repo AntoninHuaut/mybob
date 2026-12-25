@@ -2,6 +2,7 @@ import type { Level, Point2 } from '../model/types';
 import { bounds, floorElevationAt, polygonArea } from '../model/geometry';
 import type { HouseViewer, FrameInfo } from '../scene/viewer';
 import { stairMarker } from '../scene/planOpenings';
+import { typesText } from '../scene/renderScheduler';
 import { number } from './format';
 import {
   rectanglesOverlap,
@@ -53,8 +54,8 @@ export class ViewportProjection {
       'keyup',
       'pointercancel',
     ])
-      viewport.ownerDocument.addEventListener(event, () => {
-        this.labelsDirty = true;
+      viewport.ownerDocument.addEventListener(event, (cause) => {
+        if (!typesText(cause)) this.labelsDirty = true;
       });
     if (typeof ResizeObserver !== 'undefined')
       new ResizeObserver(() => {
