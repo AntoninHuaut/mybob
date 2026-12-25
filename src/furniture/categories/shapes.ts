@@ -90,23 +90,25 @@ export function loftData(rings: readonly Point3[][], creases: readonly number[] 
     normals: number[] = [],
     uvs: number[] = [],
     indices: number[] = [];
-  const emit = (ring: number, side: Point3[][], planar: boolean, travelled: number) => {
+  const emit = (ring: number, side: Point3[][], planar: boolean) => {
     const start = positions.length / 3;
     for (let i = 0; i <= count; i++) {
       const p = at(ring, i);
       positions.push(...p);
       normals.push(...unit(side[ring][i % count]));
-      uvs.push(...(planar ? [p[0], p[2]] : [around[i], travelled]));
+      uvs.push(...(planar ? [p[0], p[2]] : [around[i], travelled[i]]));
     }
     return start;
   };
-  let travelled = 0;
+  // Along each column of points: one length for all would stretch a fabric where a shell is deep.
+  const travelled = Array.from({ length: count + 1 }, () => 0);
   let previous = -1;
   for (let band = 0; band + 1 < rings.length; band++) {
     const shared = band > 0 && flat[band] === flat[band - 1] && !creases.includes(band);
-    const a = shared ? previous : emit(band, above, flat[band], travelled);
-    travelled += Math.hypot(...minus(at(band + 1, 0), at(band, 0)));
-    const b = emit(band + 1, below, flat[band], travelled);
+    const a = shared ? previous : emit(band, above, flat[band]);
+    for (let i = 0; i <= count; i++)
+      travelled[i] += Math.hypot(...minus(at(band + 1, i), at(band, i)));
+    const b = emit(band + 1, below, flat[band]);
     for (let i = 0; i < count; i++) {
       const corners = [
         [a + i, at(band, i)],
