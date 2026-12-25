@@ -1,12 +1,32 @@
-import { adoptExteriorMaps, type ExteriorMaps } from './exteriorMaps';
+import { exteriorMaps } from './exteriorMaps';
 import { finishMaps, type FinishMapCache, type FinishMaps, type PieceFinish } from './finishMaps';
-import { adoptMaps, type FurnitureMaps, type SurfaceMaps } from './surfaceMaps';
+import { furnitureMaps, surfaceMaps } from './surfaceMaps';
 
 /** What a worker is asked for: one of the three session-wide sets, or a floor or tile finish. */
 export type MapJob = 'surface' | 'furniture' | 'exterior' | PieceFinish;
 
+/** Sent on receiving a job, before its answer. */
+export const WORKER_STARTED = 'started';
+
 /**
- * Runs the jobs one after the other in one worker. A job without an answer resolves to
+ * Resolves once the worker has its jobs. Its script loads and its messages reach it only while
+ * the main thread is free: a scene built right after its creation would hold it back.
+ */
+export function workerStarted(worker: Worker, timeoutMs = 200): Promise<void> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(resolve, timeoutMs);
+    const started = () => {
+      clearTimeout(timer);
+      resolve();
+    };
+    worker.addEventListener('message', started, { once: true });
+    worker.addEventListener('error', started, { once: true });
+  });
+}
+
+/**
+ * Runs the jobs one after the other in one worker, all posted at once: the main thread may be
+ * too busy to post the next one. A job without an answer resolves to
  * undefined: no worker, an error, or a script that never loads (a stalled fetch).
  */
 function runLane(
@@ -24,54 +44,47 @@ function runLane(
     worker?.terminate();
     while (next < settle.length) settle[next++]();
   };
-  const post = () => {
+  const wait = () => {
     clearTimeout(timer);
     if (next >= jobs.length) return stop();
     timer = setTimeout(stop, timeoutMs);
-    worker!.postMessage(jobs[next]);
   };
   try {
     worker = createWorker();
     worker.onmessage = (event: MessageEvent<unknown>) => {
-      if (next >= jobs.length) return;
+      if (event.data === WORKER_STARTED || next >= jobs.length) return;
       settle[next++](event.data);
-      post();
+      wait();
     };
     worker.onerror = stop;
-    post();
+    for (const job of jobs) worker.postMessage(job);
+    wait();
   } catch {
     stop();
   }
   return answers;
 }
 
+const sessionMaps = { surface: surfaceMaps, furniture: furnitureMaps, exterior: exteriorMaps };
+
 /**
- * Generates the session's procedural maps off the main thread while the page starts, then
- * adopts them as its cache (#321). Resolves either way: maps without an answer are generated
- * on first use.
+ * Generates the session's procedural maps off the main thread (#321): the scene is built
+ * meanwhile and its textures are filled when the pixels arrive. Resolves once all are there.
  */
 export async function generateMapsInWorker(
   createWorker: () => Worker,
-  adopt: (maps: {
-    surface?: SurfaceMaps;
-    furniture?: FurnitureMaps;
-    exterior?: ExteriorMaps;
-  }) => void = (maps) => {
-    adoptMaps(maps);
-    adoptExteriorMaps(maps.exterior);
-  },
-  timeoutMs = 2000,
+  sets: Record<
+    'surface' | 'furniture' | 'exterior',
+    { expect(answer: Promise<undefined>): Promise<unknown> }
+  > = sessionMaps,
+  // Nothing waits for one set in particular, as for the finishes below.
+  timeoutMs = 10_000,
 ): Promise<void> {
-  const [surface, furniture, exterior] = await Promise.all([
-    ...runLane(createWorker, ['surface'], timeoutMs),
-    ...runLane(createWorker, ['furniture'], timeoutMs),
-    ...runLane(createWorker, ['exterior'], timeoutMs),
-  ]);
-  adopt({
-    surface: surface as SurfaceMaps | undefined,
-    furniture: furniture as FurnitureMaps | undefined,
-    exterior: exterior as ExteriorMaps | undefined,
-  });
+  await Promise.all(
+    (['surface', 'furniture', 'exterior'] as const).map((job) =>
+      sets[job].expect(runLane(createWorker, [job], timeoutMs)[0] as Promise<undefined>),
+    ),
+  );
 }
 
 /** Enough to finish within the first view's shader links, few enough to leave cores to them. */

@@ -1,3 +1,4 @@
+import { MapSet } from './mapSet';
 import {
   averageGain,
   fbm,
@@ -245,15 +246,15 @@ export interface ExteriorMaps {
   renderNormal: SurfaceMapData;
 }
 
-let cached: ExteriorMaps | undefined;
+/** `gain` of the slate and gravel albedos, known before their pixels are. */
+export const SLATE_GAIN = 1.732;
+export const GRAVEL_GAIN = 1.935;
 
-/** The pixel data, computed once per session. */
-export function exteriorMapData(): ExteriorMaps {
-  if (cached) return cached;
+function generateExteriorMaps(): ExteriorMaps {
   const tinted = (size: number, data: Uint8Array) => ({ size, data, gain: averageGain(data) });
   const slates = slate(SLATE_SIZE);
   const stones = gravel(GRAVEL_SIZE);
-  cached = {
+  return {
     lawnAlbedo: { size: LAWN_SIZE, data: lawnAlbedo(LAWN_SIZE) },
     lawnDetail: { size: LAWN_DETAIL_SIZE, data: lawnDetail(LAWN_DETAIL_SIZE) },
     slateAlbedo: tinted(SLATE_SIZE, slates.albedo),
@@ -265,10 +266,14 @@ export function exteriorMapData(): ExteriorMaps {
       data: normalFromHeight(renderHeight(RENDER_SIZE), RENDER_SIZE, 1.6),
     },
   };
-  return cached;
 }
 
-/** Maps generated in a worker, adopted as this session's cache. */
-export function adoptExteriorMaps(maps?: ExteriorMaps): void {
-  cached ??= maps;
-}
+export const exteriorMaps = new MapSet<ExteriorMaps>(generateExteriorMaps, {
+  lawnAlbedo: LAWN_SIZE,
+  lawnDetail: LAWN_DETAIL_SIZE,
+  slateAlbedo: SLATE_SIZE,
+  slateNormal: SLATE_SIZE,
+  gravelAlbedo: GRAVEL_SIZE,
+  gravelNormal: GRAVEL_SIZE,
+  renderNormal: RENDER_SIZE,
+});

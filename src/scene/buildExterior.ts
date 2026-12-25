@@ -68,7 +68,8 @@ import {
   createFenceMesh,
   createFenceSlats,
   createGravelTextures,
-  exteriorMapData,
+  GRAVEL_GAIN,
+  SLATE_GAIN,
   GRAVEL_TILE,
   RENDER_TILE,
   FENCE_SLATS_TILE,
@@ -691,7 +692,7 @@ export function buildExterior(project: HouseProject, level: Level, scene: Scene)
       ? { albedo: stoneMaps.albedo.clone()!, normal: stoneMaps.normal.clone()! }
       : (stoneMaps = createGravelTextures(scene));
     m.albedoTexture = tiled(maps.albedo, metres);
-    m.albedoColor.scaleInPlace(exteriorMapData().gravelAlbedo.gain!);
+    m.albedoColor.scaleInPlace(GRAVEL_GAIN);
     m.bumpTexture = tiled(maps.normal, metres);
     return m;
   };
@@ -777,7 +778,7 @@ export function buildExterior(project: HouseProject, level: Level, scene: Scene)
   roof.bumpTexture = tiled(textures.slateNormal, SLATE_TILE);
   roof.albedoTexture = tiled(textures.slateAlbedo, SLATE_TILE);
   // The chosen colour is the roof's average, not its brightest slate.
-  roof.albedoColor.scaleInPlace(exteriorMapData().slateAlbedo.gain!);
+  roof.albedoColor.scaleInPlace(SLATE_GAIN);
   roof.roughness = 0.8;
   roof.backFaceCulling = false;
   roof.twoSidedLighting = true;

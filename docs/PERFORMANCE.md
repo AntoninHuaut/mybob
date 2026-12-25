@@ -157,6 +157,14 @@ a single sample there. The demo hides this: it has a quarter of the draw calls.
   frozen, 14 viewpoints: at most 70 of 4 million channels differ by more than one level (24 at most), all at
   edges, sun shadows included. Copying the pieces takes 26 ms, at the first image and after an edit.
 
+## Start-up
+
+Measured 2026-12-25 (AMD Radeon integrated in a Ryzen 7 9800X3D, Chromium, D3D11, 1600 × 900, private
+house already saved, medians), once the scene no longer waits for its textures: page reloaded
+2.03 → 1.55 s, browser just launched 2.24 → 2.01 s, same with an empty shader cache 4.25 → 3.95 s.
+What is left of the empty-cache case is D3D11 compiling each material's shader again at its first
+draw, one after the other (Chrome trace: 24 × ~0.14 s), which the page cannot spread out.
+
 ## Lamps on an integrated GPU
 
 Measured 2026-12-25 (AMD Radeon integrated in a Ryzen 7 9800X3D, private house, 1600 × 900,

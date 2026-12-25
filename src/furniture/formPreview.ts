@@ -1,5 +1,5 @@
 import { createFurniture, footprintParts, type FurnitureItem } from './model';
-import { furnitureMapData } from '../scene/surfaceMaps';
+import { furnitureMaps } from '../scene/surfaceMaps';
 import { measurementsFromForm } from './measurements';
 
 export function updateFootprint(
@@ -39,7 +39,7 @@ const patterns = new Map<string, Float32Array>();
 function samplePattern(surface: 'wood' | 'stone') {
   const cached = patterns.get(surface);
   if (cached) return cached;
-  const map = furnitureMapData()[surface === 'wood' ? 'woodAlbedo' : 'stoneAlbedo'];
+  const map = furnitureMaps.get()[surface === 'wood' ? 'woodAlbedo' : 'stoneAlbedo'];
   const pattern = new Float32Array(48 * 32);
   for (let y = 0; y < 32; y++) {
     for (let x = 0; x < 48; x++) {

@@ -18,7 +18,7 @@ import {
   type FinishMaps,
   type PieceFinish,
 } from './finishMaps';
-import { furnitureMapData } from './surfaceMaps';
+import { WOOD_GAIN, furnitureMaps } from './surfaceMaps';
 import {
   createRoughnessTexture,
   createSurfaceTextures,
@@ -205,11 +205,18 @@ export function createMaterials(scene: Scene, finishes: HouseProject['finishes']
     /** Open flights: darker than the floors, to stand out from them seen from above. */
     get stairWood() {
       if (stairBoards) return stairBoards;
-      const { woodAlbedo, woodNormal } = furnitureMapData();
       stairBoards = new PBRMaterial('stair-wood', scene);
-      stairBoards.albedoColor = linearHex('#c39a68').scaleInPlace(woodAlbedo.gain ?? 1);
-      stairBoards.albedoTexture = uploadSurfaceMap(scene, 'stair-wood:albedo', woodAlbedo);
-      stairBoards.bumpTexture = uploadSurfaceMap(scene, 'stair-wood:normal', woodNormal);
+      stairBoards.albedoColor = linearHex('#c39a68').scaleInPlace(WOOD_GAIN);
+      stairBoards.albedoTexture = uploadSurfaceMap(
+        scene,
+        'stair-wood:albedo',
+        furnitureMaps.source('woodAlbedo'),
+      );
+      stairBoards.bumpTexture = uploadSurfaceMap(
+        scene,
+        'stair-wood:normal',
+        furnitureMaps.source('woodNormal'),
+      );
       stairBoards.bumpTexture.level = 0.35;
       stairBoards.roughness = 0.6;
       stairBoards.metallic = 0;

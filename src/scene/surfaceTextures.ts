@@ -2,14 +2,9 @@ import { Constants } from '@babylonjs/core/Engines/constants';
 import { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import type { Scene } from '@babylonjs/core/scene';
-import { exteriorMapData } from './exteriorMaps';
-import {
-  fbm,
-  normalFromHeight,
-  smoothstep,
-  surfaceMapData,
-  type SurfaceMapData,
-} from './surfaceMaps';
+import { exteriorMaps } from './exteriorMaps';
+import type { MapSource } from './mapSet';
+import { fbm, normalFromHeight, smoothstep, surfaceMaps, type SurfaceMapData } from './surfaceMaps';
 
 // The pixel generators live in `surfaceMaps.ts`, free of Babylon so a worker can run them.
 export * from './surfaceMaps';
@@ -40,21 +35,38 @@ export function createRoughnessTexture(
   );
 }
 
-/** A generated map on the GPU, tiling: every surface map wraps on world-scale UVs. */
+/**
+ * A generated map on the GPU, tiling: every surface map wraps on world-scale UVs. A late map is
+ * allocated at its size and filled when its pixels arrive; pending data keeps the view's
+ * preparation behind its overlay until then.
+ */
 export function uploadSurfaceMap(
   scene: Scene,
   name: string,
-  map: SurfaceMapData,
-  texture = RawTexture.CreateRGBATexture(
-    map.data,
-    map.size,
-    map.size,
-    scene,
-    true,
-    false,
-    Texture.TRILINEAR_SAMPLINGMODE,
-  ),
+  map: MapSource,
+  roughness = false,
 ): RawTexture {
+  const ready = 'data' in map ? map : undefined;
+  const texture = roughness
+    ? createRoughnessTexture(scene, map.size, ready)
+    : RawTexture.CreateRGBATexture(
+        ready?.data ?? null,
+        map.size,
+        map.size,
+        scene,
+        true,
+        false,
+        Texture.TRILINEAR_SAMPLINGMODE,
+      );
+  if ('pending' in map) {
+    scene.addPendingData(texture);
+    void map.pending.then((late) => {
+      if (scene.isDisposed) return;
+      // A texture released meanwhile has no internal texture left to fill.
+      if (texture.getInternalTexture()) texture.update(roughness ? redChannel(late) : late.data);
+      scene.removePendingData(texture);
+    });
+  }
   texture.name = name;
   texture.wrapU = Texture.WRAP_ADDRESSMODE;
   texture.wrapV = Texture.WRAP_ADDRESSMODE;
@@ -73,16 +85,15 @@ export interface SurfaceTextures {
 
 /** The GPU side of the maps, one set per scene. */
 export function createSurfaceTextures(scene: Scene): SurfaceTextures {
-  const maps = surfaceMapData();
-  const roughness = (name: string, map: SurfaceMapData) =>
-    uploadSurfaceMap(scene, name, map, createRoughnessTexture(scene, map.size, map));
+  const upload = (name: string, map: keyof SurfaceTextures) =>
+    uploadSurfaceMap(scene, name, surfaceMaps.source(map), map.endsWith('Roughness'));
   return {
-    plasterNormal: uploadSurfaceMap(scene, 'plaster-normal', maps.plasterNormal),
-    plasterRoughness: roughness('plaster-roughness', maps.plasterRoughness),
-    concreteNormal: uploadSurfaceMap(scene, 'concrete-normal', maps.concreteNormal),
-    concreteRoughness: roughness('concrete-roughness', maps.concreteRoughness),
-    metalNormal: uploadSurfaceMap(scene, 'metal-normal', maps.metalNormal),
-    metalRoughness: roughness('metal-roughness', maps.metalRoughness),
+    plasterNormal: upload('plaster-normal', 'plasterNormal'),
+    plasterRoughness: upload('plaster-roughness', 'plasterRoughness'),
+    concreteNormal: upload('concrete-normal', 'concreteNormal'),
+    concreteRoughness: upload('concrete-roughness', 'concreteRoughness'),
+    metalNormal: upload('metal-normal', 'metalNormal'),
+    metalRoughness: upload('metal-roughness', 'metalRoughness'),
   };
 }
 
@@ -99,22 +110,20 @@ export interface ExteriorTextures {
  * textures, so it must not share the interior's set.
  */
 export function createExteriorTextures(scene: Scene): ExteriorTextures {
-  const maps = exteriorMapData();
   return {
-    lawnAlbedo: uploadSurfaceMap(scene, 'lawn-albedo', maps.lawnAlbedo),
-    lawnDetail: uploadSurfaceMap(scene, 'lawn-detail', maps.lawnDetail),
-    slateAlbedo: uploadSurfaceMap(scene, 'slate-albedo', maps.slateAlbedo),
-    slateNormal: uploadSurfaceMap(scene, 'slate-normal', maps.slateNormal),
-    renderNormal: uploadSurfaceMap(scene, 'render-normal', maps.renderNormal),
+    lawnAlbedo: uploadSurfaceMap(scene, 'lawn-albedo', exteriorMaps.source('lawnAlbedo')),
+    lawnDetail: uploadSurfaceMap(scene, 'lawn-detail', exteriorMaps.source('lawnDetail')),
+    slateAlbedo: uploadSurfaceMap(scene, 'slate-albedo', exteriorMaps.source('slateAlbedo')),
+    slateNormal: uploadSurfaceMap(scene, 'slate-normal', exteriorMaps.source('slateNormal')),
+    renderNormal: uploadSurfaceMap(scene, 'render-normal', exteriorMaps.source('renderNormal')),
   };
 }
 
 /** The crushed stone maps, uploaded only for a plot with a drive or a path. */
 export function createGravelTextures(scene: Scene): { albedo: RawTexture; normal: RawTexture } {
-  const maps = exteriorMapData();
   return {
-    albedo: uploadSurfaceMap(scene, 'gravel-albedo', maps.gravelAlbedo),
-    normal: uploadSurfaceMap(scene, 'gravel-normal', maps.gravelNormal),
+    albedo: uploadSurfaceMap(scene, 'gravel-albedo', exteriorMaps.source('gravelAlbedo')),
+    normal: uploadSurfaceMap(scene, 'gravel-normal', exteriorMaps.source('gravelNormal')),
   };
 }
 

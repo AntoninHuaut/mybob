@@ -8,6 +8,8 @@
  * is the same, so only the GPU upload is repeated.
  */
 
+import { MapSet } from './mapSet';
+
 /** Plaster is a millimetre of relief, not a centimetre: 1 m per tile is plenty. */
 const PLASTER_SIZE = 256;
 const CONCRETE_SIZE = 256;
@@ -192,15 +194,8 @@ export interface SurfaceMaps {
   metalRoughness: SurfaceMapData;
 }
 
-let cached: SurfaceMaps | undefined;
-
-/**
- * The pixel data, computed once. Generating it costs a few hundred milliseconds
- * of noise, which a project switch must not pay again.
- */
-export function surfaceMapData(): SurfaceMaps {
-  if (cached) return cached;
-  cached = {
+function generateSurfaceMaps(): SurfaceMaps {
+  return {
     plasterNormal: {
       size: PLASTER_SIZE,
       data: normalFromHeight(plasterHeight(PLASTER_SIZE), PLASTER_SIZE, 1.2),
@@ -226,8 +221,17 @@ export function surfaceMapData(): SurfaceMaps {
       data: greyFromField(metalRoughness(METAL_SIZE), METAL_SIZE),
     },
   };
-  return cached;
 }
+
+/** Computed once: a project switch must not pay for the noise again. */
+export const surfaceMaps = new MapSet<SurfaceMaps>(generateSurfaceMaps, {
+  plasterNormal: PLASTER_SIZE,
+  plasterRoughness: PLASTER_SIZE,
+  concreteNormal: CONCRETE_SIZE,
+  concreteRoughness: CONCRETE_SIZE,
+  metalNormal: METAL_SIZE,
+  metalRoughness: METAL_SIZE,
+});
 
 /** Furniture maps tile once per metre, on the world-scale UVs of `beveledBox`. */
 const FURNITURE_SIZE = 512;
@@ -456,29 +460,29 @@ export interface FurnitureMaps {
   stoneNormal: SurfaceMapData;
 }
 
-let furnitureCached: FurnitureMaps | undefined;
+/** `gain` of the wood and stone albedos, known before their pixels are. */
+export const WOOD_GAIN = 1.248;
+export const STONE_GAIN = 1.179;
 
-/** Furniture surface maps, computed on first use only: most projects never pick a material. */
-export function furnitureMapData(): FurnitureMaps {
-  if (furnitureCached) return furnitureCached;
+function generateFurnitureMaps(): FurnitureMaps {
   const size = FURNITURE_SIZE;
   const woodSize = FURNITURE_WOOD_SIZE;
   const grain = furnitureGrain(woodSize);
   const stone = furnitureStone(size);
-  furnitureCached = {
+  return {
     woodAlbedo: tone(grain.albedo, woodSize),
     woodNormal: { size: woodSize / 2, data: normalFromHeight(grain.height, woodSize / 2, 0.5) },
     stoneAlbedo: tone(stone.albedo, size),
     stoneNormal: { size, data: normalFromHeight(stone.height, size, 20) },
   };
-  return furnitureCached;
 }
 
-/** Maps generated elsewhere (`surfaceMaps.worker.ts`), adopted as this session's cache. */
-export function adoptMaps(maps: { surface?: SurfaceMaps; furniture?: FurnitureMaps }): void {
-  cached ??= maps.surface;
-  furnitureCached ??= maps.furniture;
-}
+export const furnitureMaps = new MapSet<FurnitureMaps>(generateFurnitureMaps, {
+  woodAlbedo: FURNITURE_WOOD_SIZE,
+  woodNormal: FURNITURE_WOOD_SIZE / 2,
+  stoneAlbedo: FURNITURE_SIZE,
+  stoneNormal: FURNITURE_SIZE,
+});
 
 /**
  * Boards per tile, columns × rows, staggered by a third so rows wrap seamlessly. Short strips
