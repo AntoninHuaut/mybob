@@ -291,7 +291,8 @@ const LAMP = 31;
 /**
  * Lights a pixel with the lamps of its own zone, through Babylon's own point light code.
  * The pixel's zone is read a few centimetres in front of its surface, off the wall it covers.
- * Each test comes before the reads and the light it can save.
+ * Each test comes before the reads and the light it can save. `highp int`: a phone's default
+ * integers stop at 32,767 entries. A lamp in the very plane of a gap shines on neither side.
  */
 const LAMP_LOOP = `#ifdef ROOMLIGHTS
 {
@@ -299,8 +300,8 @@ vec2 roomPoint=vPositionW.xz+normalW.xz*${BESIDE_SURFACE};
 int roomZone=int(texture2D(roomPlanSampler,(roomPoint-vRoomPlan.xy)*vRoomPlan.zw).r*255.+.5);
 ivec2 roomCell=clamp(ivec2(floor((roomPoint-vRoomCells.xy)*vRoomCells.zw)),0,${LAMP_CELLS - 1});
 vec2 roomRange=texelFetch(roomGridSampler,roomCell+${LAMP_CELLS}*ivec2(roomZone%${ZONE_COLUMNS},roomZone/${ZONE_COLUMNS}),0).xy;
-for (int lamp=int(roomRange.x); lamp<int(roomRange.x+roomRange.y); lamp++) {
-ivec2 lampAt=ivec2(lamp%${ENTRY_COLUMNS},lamp/${ENTRY_COLUMNS}*${ENTRY_ROWS});
+for (highp int lamp=int(roomRange.x); lamp<int(roomRange.x+roomRange.y); lamp++) {
+highp ivec2 lampAt=ivec2(lamp%${ENTRY_COLUMNS},lamp/${ENTRY_COLUMNS}*${ENTRY_ROWS});
 RoomLamp light${LAMP};
 light${LAMP}.vLightData=texelFetch(roomLightSampler,lampAt,0);
 vec3 toLamp=light${LAMP}.vLightData.xyz-vPositionW;
@@ -315,6 +316,7 @@ vec4 gapLine=texelFetch(roomLightSampler,lampAt+ivec2(0,2),0);
 float gapToPixel=dot(vPositionW.xz-gapLine.xy,vec2(-gapLine.w,gapLine.z));
 if (gapToPixel>=0.) continue;
 vec4 gapExtent=texelFetch(roomLightSampler,lampAt+ivec2(0,3),0);
+if (gapExtent.w<=0.) continue;
 float gapAt=gapToPixel/(gapToPixel-gapExtent.w);
 vec3 gapHit=mix(vPositionW,light${LAMP}.vLightData.xyz,gapAt);
 float gapSoft=max(0.01,${LAMP_RADIUS}*gapAt);
