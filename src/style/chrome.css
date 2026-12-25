@@ -617,7 +617,7 @@ canvas.painting {
 /* A phone held sideways is too short for every tool: the visible ones share the height left. */
 @media (max-height: 360px) {
   .floating-tools {
-    max-height: calc(100vh - 66px);
+    max-height: calc(100dvh - 66px);
   }
   .floating-tools button {
     flex-shrink: 1 !important;
