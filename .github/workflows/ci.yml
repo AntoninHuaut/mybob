@@ -127,20 +127,20 @@ jobs:
         id: inputs
         run: |
           hash=$(node scripts/e2e-fingerprint.mjs)
-          echo "fingerprint=$hash" >> "$GITHUB_OUTPUT"
+          echo "marker=e2e-passed-$RUNNER_OS-$RUNNER_ARCH-${{ matrix.shard }}-$hash" >> "$GITHUB_OUTPUT"
       # The marker is saved at the end of the job, only when it succeeds.
       - name: Look for a run that passed with the same fingerprint
         id: passed
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: .e2e-passed
-          key: e2e-passed-${{ runner.os }}-${{ runner.arch }}-${{ matrix.shard }}-${{ steps.inputs.outputs.fingerprint }}
+          key: ${{ steps.inputs.outputs.marker }}
       # A branch cannot restore a pull request's caches, but it can list them: the marker of the
       # pull request this commit merged proves that the same files passed this shard.
       - name: Decide whether this shard has anything new to test
         env:
           GH_TOKEN: ${{ github.token }}
-          MARKER: ${{ steps.passed.outputs.cache-primary-key }}
+          MARKER: ${{ steps.inputs.outputs.marker }}
           RESTORED: ${{ steps.passed.outputs.cache-hit }}
         run: |
           passed=$RESTORED
