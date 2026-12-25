@@ -1,3 +1,4 @@
+import { TRUNK } from './categories/plants/model';
 import type { Point2 } from '../model/types';
 import type { FurnitureItem, WallPlatePost } from './model';
 import { islandUnits } from './categories/kitchen/model';
@@ -748,6 +749,49 @@ export function planSymbolLines(item: FurnitureItem): Point2[][] {
 
     case 'hood':
       return [rectLines(-hw, -hd, hw, hd), rectLines(-hw * 0.26, -hd, hw * 0.26, -hd * 0.12)];
+
+    case 'tree':
+    case 'conifer':
+    case 'shrub':
+    case 'flower-bed': {
+      // A scalloped crown around its trunk, as on a garden plan.
+      const crown = Array.from({ length: 73 }, (_, i): Point2 => {
+        const angle = (i / 72) * Math.PI * 2;
+        const reach = 0.93 + 0.07 * Math.cos(angle * 9);
+        return [Math.cos(angle) * hw * reach, Math.sin(angle) * hd * reach];
+      });
+      return item.kind === 'flower-bed'
+        ? [
+            crown,
+            ovalLines(-hw * 0.3, 0, hw * 0.1, hw * 0.1, 8),
+            ovalLines(hw * 0.3, 0, hw * 0.1, hw * 0.1, 8),
+          ]
+        : [crown, ovalLines(0, 0, hw * TRUNK, hd * TRUNK, 10)];
+    }
+
+    case 'vegetable-bed': {
+      const rows = Math.max(1, Math.round(d / 0.44));
+      return [
+        rectLines(-hw, -hd, hw, hd),
+        ...Array.from({ length: rows }, (_, i): Point2[] => {
+          const z = ((i + 0.5) / rows - 0.5) * d * 0.9;
+          return [
+            [-hw * 0.88, z],
+            [hw * 0.88, z],
+          ];
+        }),
+      ];
+    }
+
+    case 'garden-shed':
+      // The roof from above, its ridge running to the door's gable.
+      return [
+        rectLines(-hw, -hd, hw, hd),
+        [
+          [0, -hd],
+          [0, hd],
+        ],
+      ];
 
     case 'custom': {
       const inset = Math.min(0.04, Math.min(w, d) * 0.1);

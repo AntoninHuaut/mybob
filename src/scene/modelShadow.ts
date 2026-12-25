@@ -25,13 +25,11 @@ export function shadowOpacity(point: Point2, base: Point2[], spread: number): nu
 }
 
 /**
- * The soft shadow Vue 3D's model casts on the table it stands on: one blended quad around the
- * plot, or the house when there is none, drawn once and never lit. The house's footprint is cut
- * out so a basement or a lowered garage is never covered.
+ * The soft shadow a house without a plot casts in Vue 3D on the table it stands on: one blended
+ * quad around it, drawn once and never lit. The house's footprint is cut out so a basement or a lowered garage is never covered.
  */
-export function createModelShadow(scene: Scene, base: Point2[], house: Point2[], y: number): Mesh {
-  // A house may stand over the edge of its plot, and its hole must stay inside the quad.
-  const extent = bounds([...base, ...house]);
+export function createModelShadow(scene: Scene, house: Point2[], y: number): Mesh {
+  const extent = bounds(house);
   const spread = Math.max(extent.width, extent.depth) * SPREAD;
   const [cx, cz] = extent.center;
   const halfWidth = extent.width / 2 + spread;
@@ -42,7 +40,9 @@ export function createModelShadow(scene: Scene, base: Point2[], house: Point2[],
     for (let column = 0; column < SIZE; column++) {
       const x = cx + (((column + 0.5) / SIZE) * 2 - 1) * halfWidth;
       const z = cz + (((row + 0.5) / SIZE) * 2 - 1) * halfDepth;
-      pixels[(row * SIZE + column) * 4 + 3] = Math.round(255 * shadowOpacity([x, z], base, spread));
+      pixels[(row * SIZE + column) * 4 + 3] = Math.round(
+        255 * shadowOpacity([x, z], house, spread),
+      );
     }
   const texture = RawTexture.CreateRGBATexture(pixels, SIZE, SIZE, scene, false);
   texture.name = 'model-shadow';

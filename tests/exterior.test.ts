@@ -1234,7 +1234,7 @@ test('#259: terrace, gravel drive, boundary wall and fence render at their posit
   assert.equal(wire.transparencyMode, 1, 'the wire panel is alpha-tested');
   assert.ok(wire.useAlphaFromAlbedoTexture && wire.albedoTexture, 'cut out by the mesh texture');
   const hedge = box('site-boundary:haie-sud');
-  near(hedge.maximumWorld.y, 1.5);
+  assert.ok(hedge.maximumWorld.y <= 1.5 && hedge.maximumWorld.y > 1.4);
   near(hedge.minimumWorld.z, -3);
   near(hedge.maximumWorld.x, 5.4);
 
@@ -1381,7 +1381,7 @@ test('#259: a project without garden boundaries builds none', () => {
   engine.dispose();
 });
 
-test('hedge segment boxes stagger their corner tops and separate meeting hedges avoid coplanar z-fighting', () => {
+test('a hedge swells in clumps under a round crown, inside its declared box, and closes its corners', () => {
   const project = gardenProject();
   // Add a second separate hedge meeting haie-sud at (-9, -2.6) with the exact same height.
   project.site!.boundaries!.push({
@@ -1396,47 +1396,30 @@ test('hedge segment boxes stagger their corner tops and separate meeting hedges 
   });
   const { built, scene, engine } = exterior(validateProject(project));
   const south = scene.getMeshByName('site-boundary:haie-sud')!;
-  const west = scene.getMeshByName('site-boundary:haie-ouest')!;
-  assert.ok(south && west);
-  // haie-sud is an L of two segment boxes lengthened by half the thickness, so their top
-  // faces overlap at the corner: each later segment sits CORNER_TIE lower, so no two
-  // upward faces share a plane. Collect the distinct top heights.
+  assert.ok(south);
   const pos = south.getVerticesData('position')!;
   const shades = south.getVerticesData('color')!;
-  assert.ok(shades && shades.length === (pos.length / 3) * 4);
-  assert.ok(shades[0] < shades[8]);
-  assert.equal(shades[3], 1);
-  const nrm = south.getVerticesData('normal')!;
-  const idx = south.getIndices()!;
-  const topHeights = new Set<number>();
-  for (let i = 0; i < idx.length; i += 3) {
-    const [a, b, c] = [idx[i], idx[i + 1], idx[i + 2]];
-    if (nrm[a * 3 + 1] > 0.9 && nrm[b * 3 + 1] > 0.9 && nrm[c * 3 + 1] > 0.9) {
-      topHeights.add(Math.round(pos[a * 3 + 1] * 1e4) / 1e4);
-      topHeights.add(Math.round(pos[b * 3 + 1] * 1e4) / 1e4);
-      topHeights.add(Math.round(pos[c * 3 + 1] * 1e4) / 1e4);
-    }
-  }
-  const heights = [...topHeights].sort((x, y) => y - x);
-  assert.ok(heights.length >= 2, `corner segments must not share one top height: ${heights}`);
-  near(heights[0] - heights[1], 0.002, 0.0001);
-  assert.ok(heights.length > 10);
-  assert.ok(heights.at(-1)! >= heights[0] - 0.055);
-  // The boxes still cover the whole L footprint (14.8 m x 0.8 m plus the 1.6 m x 0.8 m bend).
+  assert.equal(shades.length, (pos.length / 3) * 4);
+  assert.ok(Math.min(...shades) < 0.6 && Math.max(...shades) > 0.85, 'dark creases, light clumps');
+  // Along the straight run, the crown rises and falls, and the sides close in above the foot.
+  const run = Array.from({ length: pos.length / 3 }, (_, i) => pos.slice(i * 3, i * 3 + 3)).filter(
+    ([x]) => x > -8 && x < 4,
+  );
+  const crown = run.filter(([, , z]) => Math.abs(z + 2.6) < 0.05).map(([, y]) => y);
+  assert.ok(Math.max(...crown) - Math.min(...crown.filter((y) => y > 1)) > 0.05);
+  const reach = (low: number, high: number) =>
+    Math.max(...run.filter(([, y]) => y >= low && y <= high).map(([, , z]) => -2.6 - z));
+  assert.ok(reach(1.38, 1.5) < reach(0.4, 1) - 0.05, 'the crown is rounded');
+  // No gap at the corner of the L, where two round ends share their centre.
+  const over = new Ray(new Vector3(5.1, 5, -2.7), Vector3.Down(), 10);
+  assert.ok(over.intersectsMesh(south).hit, 'the corner is closed');
+  // It still covers the whole L footprint (14.8 m x 0.8 m plus the 1.6 m x 0.8 m bend).
   south.computeWorldMatrix(true);
-  west.computeWorldMatrix(true);
   const bb = south.getBoundingInfo().boundingBox;
   near(bb.maximumWorld.x - bb.minimumWorld.x, 14.8, 0.01);
   // 1.6 m bend plus half the thickness (0.4 m) added at each open end.
   near(bb.maximumWorld.z - bb.minimumWorld.z, 2.4, 0.01);
-  near(bb.maximumWorld.y, 1.5, 0.0001);
-  // Two separate hedges of equal height meeting at a corner get the tier tie-breaker.
-  const southTop = south.getBoundingInfo().boundingBox.maximumWorld.y;
-  const westTop = west.getBoundingInfo().boundingBox.maximumWorld.y;
-  assert.ok(
-    Math.abs(southTop - westTop) >= 0.001,
-    `meeting hedges must not share coplanar top y (${southTop} vs ${westTop})`,
-  );
+  assert.ok(bb.maximumWorld.y <= 1.5 && bb.maximumWorld.y > 1.4);
   built.dispose();
   scene.dispose();
   engine.dispose();

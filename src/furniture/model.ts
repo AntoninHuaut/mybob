@@ -59,7 +59,13 @@ export type FurnitureKind =
   | 'turntable'
   | 'hood'
   | 'fiat-500e'
-  | 'ford-fiesta';
+  | 'ford-fiesta'
+  | 'tree'
+  | 'conifer'
+  | 'shrub'
+  | 'vegetable-bed'
+  | 'garden-shed'
+  | 'flower-bed';
 export interface SofaConfiguration {
   shape: 'corner' | 'chaise';
   /** Side viewed from the front: left is local negative X. */
@@ -427,6 +433,10 @@ export const FURNITURE_CATEGORIES: { title: string; kinds: FurnitureKind[] }[] =
       'washing-machine',
       'dryer',
     ],
+  },
+  {
+    title: 'Jardin',
+    kinds: ['tree', 'conifer', 'shrub', 'flower-bed', 'vegetable-bed', 'garden-shed'],
   },
   { title: 'Véhicules', kinds: ['fiat-500e', 'ford-fiesta'] },
   { title: 'Autre', kinds: ['custom'] },

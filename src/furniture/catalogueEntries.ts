@@ -76,6 +76,52 @@ const VARIANTS: Partial<Record<FurnitureKind, CatalogueEntry[]>> = {
       piece: { kind: 'wall-light' },
     },
   ],
+  tree: [
+    { id: 'tree', label: 'Arbre', words: 'jardin feuillu', stays: true, piece: { kind: 'tree' } },
+  ],
+  conifer: [
+    {
+      id: 'conifer',
+      label: 'Conifère',
+      words: 'jardin arbre sapin',
+      stays: true,
+      piece: { kind: 'conifer' },
+    },
+  ],
+  shrub: [
+    {
+      id: 'shrub',
+      label: 'Arbuste',
+      words: 'jardin buisson massif plante',
+      stays: true,
+      piece: { kind: 'shrub' },
+    },
+  ],
+  'flower-bed': [
+    {
+      id: 'flower-bed',
+      label: 'Massif de fleurs',
+      words: 'jardin plante bordure',
+      stays: true,
+      piece: { kind: 'flower-bed' },
+    },
+  ],
+  'vegetable-bed': [
+    {
+      id: 'vegetable-bed',
+      label: 'Potager',
+      words: 'jardin légumes carré bac tomates salades',
+      piece: { kind: 'vegetable-bed' },
+    },
+  ],
+  'garden-shed': [
+    {
+      id: 'garden-shed',
+      label: 'Cabanon de jardin',
+      words: 'abri remise outils',
+      piece: { kind: 'garden-shed' },
+    },
+  ],
   'fiat-500e': [
     {
       id: 'fiat-500e',

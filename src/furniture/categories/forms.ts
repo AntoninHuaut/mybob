@@ -56,6 +56,12 @@ export const CATEGORY_FORMS: Record<FurnitureKind, readonly CategoryForm[]> = {
   hood: [],
   'fiat-500e': [],
   'ford-fiesta': [],
+  tree: [],
+  conifer: [],
+  shrub: [],
+  'vegetable-bed': [],
+  'garden-shed': [],
+  'flower-bed': [],
   custom: [],
 };
 

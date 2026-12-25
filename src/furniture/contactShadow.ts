@@ -10,6 +10,7 @@ import { drawOver } from '../scene/depthOffset';
 import { pointInPolygon, siteSurfaceHeightAt, SURFACE_LIFT } from '../model/geometry';
 import type { ProjectSite } from '../model/types';
 import type { PlacementLevel } from './checks';
+import { CATEGORY_MODELS } from './categories/models';
 import { footprintParts, type FurnitureItem } from './model';
 
 /** Pieces mounted above this height above the floor cast no floor contact shadow. */
@@ -87,7 +88,25 @@ export function contactShadow(
   const positions: number[] = [],
     indices: number[] = [],
     uvs: number[] = [];
-  for (const polygon of footprintParts({ ...item, position: [0, 0], rotation: 0 })) {
+  const round = CATEGORY_MODELS[item.kind].round;
+  if (round) {
+    // A fan across the tile's middle row, from its centre to its edge: the same fade, all around.
+    const sides = 24;
+    positions.push(0, 0, 0);
+    uvs.push(0.5, 0.5);
+    for (let i = 0; i < sides; i++) {
+      const angle = (i / sides) * Math.PI * 2;
+      positions.push(
+        Math.cos(angle) * (item.width / 2 + 0.08),
+        0,
+        Math.sin(angle) * (item.depth / 2 + 0.08),
+      );
+      uvs.push(1, 0.5);
+      indices.push(0, i + 1, ((i + 1) % sides) + 1);
+    }
+  }
+  const parts = round ? [] : footprintParts({ ...item, position: [0, 0], rotation: 0 });
+  for (const polygon of parts) {
     const cx = polygon.reduce((sum, p) => sum + p[0], 0) / polygon.length;
     const cz = polygon.reduce((sum, p) => sum + p[1], 0) / polygon.length;
     const start = positions.length / 3;

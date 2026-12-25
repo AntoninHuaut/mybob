@@ -10,6 +10,8 @@ import { equipmentModel } from './equipment/model';
 import { dressingModel } from './runs/model';
 import { chairModel, officeChairModel, ottomanModel, stoolModel } from './seating/model';
 import { cubeShelfModel } from './cube-shelf/model';
+import { gardenShedModel, vegetableBedModel } from './garden/model';
+import { flowerBedModel, shrubModel, treeModel } from './plants/model';
 import { showerModel } from './shower/model';
 import { sofaModel } from './sofa/model';
 import { stovesModel } from './stoves/model';
@@ -60,6 +62,12 @@ export const CATEGORY_MODELS: Record<FurnitureKind, CategoryModel> = {
   hood: hoodModel,
   'fiat-500e': carModel,
   'ford-fiesta': carModel,
+  tree: treeModel,
+  conifer: treeModel,
+  shrub: shrubModel,
+  'vegetable-bed': vegetableBedModel,
+  'garden-shed': gardenShedModel,
+  'flower-bed': flowerBedModel,
   custom: customModel,
 };
 

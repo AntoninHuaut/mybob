@@ -6,10 +6,12 @@ import {
   pointInPolygon,
   polygonInsidePolygon,
 } from '../model/geometry';
+import { CATEGORY_MODELS } from './categories/models';
 import { footprint, footprintParts, sameShape, type FurnitureItem } from './model';
 import {
   blocksStairs,
   outsideMessage,
+  passesCeiling,
   overFloorVoid,
   polygonsOverlap,
   solidVolumes,
@@ -17,7 +19,6 @@ import {
   type FurnitureIssue,
   type PlacementLevel,
 } from './checks';
-import { lowestCeiling } from '../model/ceiling';
 
 const EPS = 0.002;
 const PARAM_EPS = 1e-10;
@@ -47,7 +48,7 @@ export function buildingChecker(level: Level) {
       floor = floorElevationAt(level, item.position) - level.elevation + (item.elevation ?? 0);
     if (!parts.every((part) => polygonInsidePolygon(part, level.outline)))
       add(outsideMessage(level));
-    if (solidVolumes(item).some((v) => floor + v.top > lowestCeiling(level, v.polygon) + EPS))
+    if (passesCeiling({ volumes: solidVolumes(item), floor }, level))
       add('Dépasse la hauteur du plafond.');
     if (
       solids.some(
@@ -235,16 +236,20 @@ function landingChecker(level: Level, existing: FurnitureItem[]) {
     const floor = floorElevationAt(level, item.position) + (item.elevation ?? 0);
     return [floor, floor + item.height];
   };
+  const occupied = (item: FurnitureItem) =>
+    CATEGORY_MODELS[item.kind].shelters
+      ? solidVolumes(item).map(({ polygon }) => polygon)
+      : footprintParts(item);
   const obstacles = existing.map((item) => ({
     id: item.id,
     span: span(item),
-    parts: footprintParts(item),
+    parts: occupied(item),
   }));
   return (item: FurnitureItem): boolean => {
     if (validBuilding(item).length) return false;
     if (blocksStairs(item, level) || overFloorVoid(item, level)) return false;
     const [bottom, top] = span(item);
-    const parts = footprintParts(item);
+    const parts = occupied(item);
     return !obstacles.some(
       (other) =>
         other.id !== item.id &&
