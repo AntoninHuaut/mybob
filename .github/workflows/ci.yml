@@ -154,6 +154,16 @@ jobs:
             if [ "$passed" = true ]; then echo "passed on #$pull" | tee .e2e-passed; fi
           fi
           echo "ALREADY_PASSED=$passed" >> "$GITHUB_ENV"
+      # Runs while Node.js, the packages and the build are prepared; awaited before Chromium.
+      - name: Start installing the Mesa software renderer
+        if: env.ALREADY_PASSED != 'true'
+        run: |
+          (
+            set +e
+            sudo apt-get update -qq &&
+              sudo apt-get install -y -qq --no-install-recommends libgl1-mesa-dri libegl1 libegl-mesa0 libgles2
+            echo "$?" > "$RUNNER_TEMP/mesa-status"
+          ) > "$RUNNER_TEMP/mesa.log" 2>&1 < /dev/null &
       # pnpm first, so setup-node finds it and caches its store.
       - name: pnpm
         if: env.ALREADY_PASSED != 'true'
@@ -192,6 +202,13 @@ jobs:
       - name: Install Chromium headless shell
         if: env.ALREADY_PASSED != 'true'
         run: pnpm exec playwright install --only-shell chromium
+      - name: Wait for the Mesa software renderer
+        if: env.ALREADY_PASSED != 'true'
+        timeout-minutes: 3
+        run: |
+          until [ -f "$RUNNER_TEMP/mesa-status" ]; do sleep 0.2; done
+          status=$(cat "$RUNNER_TEMP/mesa-status")
+          [ "$status" = 0 ] || { cat "$RUNNER_TEMP/mesa.log"; exit 1; }
       - name: Install missing Linux browser dependencies
         if: env.ALREADY_PASSED != 'true'
         timeout-minutes: 5
@@ -212,12 +229,6 @@ jobs:
           else
             echo "Chromium system libraries are already available"
           fi
-      - name: Install the Mesa software renderer
-        if: env.ALREADY_PASSED != 'true'
-        timeout-minutes: 3
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq --no-install-recommends libgl1-mesa-dri libegl1 libegl-mesa0 libgles2 >/dev/null
       - name: Test public build in desktop Chromium
         if: env.ALREADY_PASSED != 'true'
         run: |
