@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Constants } from '@babylonjs/core/Engines/constants';
-import { createRoughnessTexture, redChannel } from '../src/scene/surfaceTextures';
+import { createRoughnessTexture, redChannel, uploadSurfaceMap } from '../src/scene/surfaceTextures';
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import { Scene } from '@babylonjs/core/scene';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
@@ -10,16 +10,16 @@ import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { worldScaleUvs } from '../src/scene/buildHouse';
 import {
   fenceMeshData,
-  furnitureMapData,
+  furnitureMaps,
   hedgeMapData,
   greyFromField,
   normalFromHeight,
   createSurfaceTextures,
   planksDetailData,
   planksMapData,
-  exteriorMapData,
+  exteriorMaps,
   fabricMapData,
-  surfaceMapData,
+  surfaceMaps,
   type SurfaceMapData,
 } from '../src/scene/surfaceTextures';
 
@@ -92,12 +92,12 @@ function assertTiles(map: SurfaceMapData, name: string) {
 }
 
 test('every generated map tiles without a seam', () => {
-  const maps = { ...surfaceMapData(), ...exteriorMapData(), ...fabricMapData() };
+  const maps = { ...surfaceMaps.get(), ...exteriorMaps.get(), ...fabricMapData() };
   for (const [name, map] of Object.entries(maps)) assertTiles(map, name);
 });
 
 test('the relief maps carry relief and the roughness maps stay near one', () => {
-  const maps = surfaceMapData();
+  const maps = surfaceMaps.get();
   for (const name of ['plasterNormal', 'concreteNormal', 'metalNormal'] as const) {
     const map = maps[name];
     let min = 255;
@@ -172,7 +172,7 @@ test('the maps reach the GPU as tiling textures', () => {
 });
 
 test('slates step up at every course butt, are separated by a groove, and vary in tone', () => {
-  const { slateNormal: map, slateAlbedo } = exteriorMapData();
+  const { slateNormal: map, slateAlbedo } = exteriorMaps.get();
   /** Groups of strong tilts along a line, merging neighbours closer than 5 texels. */
   const clusters = (tilt: number[]) => {
     const strong = tilt.flatMap((value, index) => (Math.abs(value) > 40 ? [index] : []));
@@ -196,7 +196,7 @@ test('slates step up at every course butt, are separated by a groove, and vary i
 });
 
 test('roof, drive and fabric keep the chosen colour as their average', () => {
-  const { slateAlbedo, gravelAlbedo } = exteriorMapData();
+  const { slateAlbedo, gravelAlbedo } = exteriorMaps.get();
   for (const map of [slateAlbedo, gravelAlbedo, fabricMapData().albedo]) {
     let sum = 0;
     for (let i = 0; i < map.data.length; i += 4) {
@@ -209,7 +209,7 @@ test('roof, drive and fabric keep the chosen colour as their average', () => {
 });
 
 test('the lawn varies over metres and its detail map stays neutral on average', () => {
-  const { lawnAlbedo, lawnDetail } = exteriorMapData();
+  const { lawnAlbedo, lawnDetail } = exteriorMaps.get();
   // Mean green over 2 m squares: broad patches make them differ visibly.
   const square = lawnAlbedo.size / 8;
   const means: number[] = [];
@@ -277,7 +277,7 @@ test('the hedge reads as foliage: soft greens its shape can show through, and le
 });
 
 test('the furniture wood grain runs straight along U instead of curling into rings', () => {
-  const { size, data } = furnitureMapData().woodAlbedo;
+  const { size, data } = furnitureMaps.get().woodAlbedo;
   let along = 0,
     across = 0;
   for (let y = 0; y < size - 1; y++)
@@ -290,7 +290,7 @@ test('the furniture wood grain runs straight along U instead of curling into rin
 });
 
 test('furniture wood and stone keep the chosen colour as their average', () => {
-  const maps = furnitureMapData();
+  const maps = furnitureMaps.get();
   for (const [name, map] of [
     ['wood', maps.woodAlbedo],
     ['stone', maps.stoneAlbedo],
@@ -308,7 +308,7 @@ test('furniture wood and stone keep the chosen colour as their average', () => {
 });
 
 test('furniture wood grain is contrasted enough to read as a laminate decor', () => {
-  const { woodAlbedo: map } = furnitureMapData();
+  const { woodAlbedo: map } = furnitureMaps.get();
   const texels = map.size * map.size;
   let sum = 0,
     squares = 0;
@@ -323,11 +323,11 @@ test('furniture wood grain is contrasted enough to read as a laminate decor', ()
 });
 
 test('furniture wood and stone maps tile seamlessly', () => {
-  for (const [name, map] of Object.entries(furnitureMapData())) assertTiles(map, name);
+  for (const [name, map] of Object.entries(furnitureMaps.get())) assertTiles(map, name);
 });
 
 test('furniture stone keeps an even tone and shows its pattern as cleaved relief', () => {
-  const { stoneAlbedo, stoneNormal } = furnitureMapData();
+  const { stoneAlbedo, stoneNormal } = furnitureMaps.get();
   const texels = stoneAlbedo.size * stoneAlbedo.size;
   let sum = 0,
     squares = 0;
@@ -425,4 +425,31 @@ test('a roughness map takes one byte per texel, holding the channel Babylon read
   );
   scene.dispose();
   engine.dispose();
+});
+
+test('a late map holds the view back, then fills its texture unless it was released', async () => {
+  const engine = new NullEngine();
+  const scene = new Scene(engine);
+  try {
+    const map = { size: 2, data: new Uint8Array(16).fill(7) };
+    const pending = Promise.resolve(map);
+    const uploads: unknown[] = [];
+    const update = engine.updateRawTexture.bind(engine);
+    const late = { size: 2, pending };
+    uploadSurfaceMap(scene, 'colour', late);
+    uploadSurfaceMap(scene, 'roughness', late, true);
+    uploadSurfaceMap(scene, 'released', late).dispose();
+    engine.updateRawTexture = (...args: Parameters<typeof update>) => {
+      uploads.push(args[1]);
+      update(...args);
+    };
+    assert.equal(scene.getWaitingItemsCount(), 2);
+    await pending;
+    await Promise.resolve();
+    assert.deepEqual(uploads, [map.data, redChannel(map)]);
+    assert.equal(scene.getWaitingItemsCount(), 0);
+  } finally {
+    scene.dispose();
+    engine.dispose();
+  }
 });

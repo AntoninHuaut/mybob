@@ -5,12 +5,14 @@ import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture';
 import { drawOver } from '../scene/depthOffset';
+import type { MapSource } from '../scene/mapSet';
 import {
   FABRIC_TILE,
   fabricMapData,
-  furnitureMapData,
+  furnitureMaps,
+  STONE_GAIN,
+  WOOD_GAIN,
   uploadSurfaceMap,
-  type SurfaceMapData,
 } from '../scene/surfaceTextures';
 import {
   CONTACT_ALPHA_WITHOUT_AO,
@@ -623,7 +625,7 @@ export class FurnitureLayer {
     };
     // Wrapped, trilinear and anisotropic like the house surfaces: furniture UVs are world-scale,
     // so a clamped map would smear on every face past its first metre.
-    const upload = (key: string, map: SurfaceMapData, level = 1, scale = 1) =>
+    const upload = (key: string, map: MapSource, level = 1, scale = 1) =>
       shared(key, () => {
         const texture = uploadSurfaceMap(this.scene, `furniture:${key}`, map);
         texture.level = level;
@@ -638,14 +640,15 @@ export class FurnitureLayer {
     }
     if (name === 'feet') surface = 'wood';
     if (surface === 'wood' || surface === 'stone') {
-      const maps = furnitureMapData();
-      const albedo = surface === 'wood' ? maps.woodAlbedo : maps.stoneAlbedo;
-      mat.albedoTexture = upload(`${surface}:albedo`, albedo);
+      mat.albedoTexture = upload(
+        `${surface}:albedo`,
+        furnitureMaps.source(surface === 'wood' ? 'woodAlbedo' : 'stoneAlbedo'),
+      );
       // The chosen colour is the surface's average, not its brightest texel.
-      mat.albedoColor.scaleInPlace(albedo.gain ?? 1);
+      mat.albedoColor.scaleInPlace(surface === 'wood' ? WOOD_GAIN : STONE_GAIN);
       mat.bumpTexture = upload(
         `${surface}:normal`,
-        surface === 'wood' ? maps.woodNormal : maps.stoneNormal,
+        furnitureMaps.source(surface === 'wood' ? 'woodNormal' : 'stoneNormal'),
         surface === 'wood' ? 0.35 : 0.3,
       );
     }
