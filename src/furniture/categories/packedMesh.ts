@@ -49,6 +49,18 @@ function unpack(packed: PackedMesh): UnpackedMesh {
   return mesh;
 }
 
+/** The mesh as it was made, standing in the piece's frame, wound for Babylon. */
+export function standing(packed: PackedMesh) {
+  const { positions, normals, indices, shades } = unpack(packed);
+  return {
+    positions: positions.map(lying),
+    normals: normals.map(lying),
+    // Blender winds its faces the other way round.
+    indices: Array.from(indices).reverse(),
+    shades: Array.from(shades, (shade) => shade / 255),
+  };
+}
+
 /** One axis of a mesh fitted to a piece: where each of its coordinates lands, in rising order. */
 type Warp = readonly (readonly [from: number, to: number])[];
 
@@ -120,7 +132,9 @@ function fitted(
 }
 
 /** Blender's Z upwards: its -Y becomes the piece's front. */
-const lying = ([x, y, z]: Point3): Point3 => [x, z, -y];
+function lying([x, y, z]: Point3): Point3 {
+  return [x, z, -y];
+}
 
 /** Seams and their puckers keep their size within this distance of an edge, in metres. */
 const EDGE = 0.12;

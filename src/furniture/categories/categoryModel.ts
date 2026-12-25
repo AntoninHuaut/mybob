@@ -98,6 +98,8 @@ export interface CategoryModel {
   solidVolumes?(item: FurnitureItem): SolidVolume[] | undefined;
   /** Other pieces may be placed under its overhanging parts, clear of the solid ones. */
   shelters?: boolean;
+  /** Seen from above it is round: its contact shadow is too. */
+  round?: boolean;
   /** Volumes that can block a window, when open parts of the piece cannot. */
   windowVolumes?(item: FurnitureItem): SolidVolume[];
 }

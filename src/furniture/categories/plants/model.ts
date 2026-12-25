@@ -41,6 +41,7 @@ export const treeModel: CategoryModel = {
   },
   solidVolumes: trunk,
   shelters: true,
+  round: true,
 };
 
 export const shrubModel: CategoryModel = {
@@ -54,6 +55,7 @@ export const shrubModel: CategoryModel = {
       color: '#7a9c48',
     },
   },
+  round: true,
 };
 
 export const flowerBedModel: CategoryModel = {
@@ -61,10 +63,11 @@ export const flowerBedModel: CategoryModel = {
     'flower-bed': {
       name: 'Massif de fleurs',
       label: 'Massif de fleurs',
-      width: 2.4,
-      depth: 0.6,
-      height: 0.5,
-      color: '#d9688c',
+      width: 2.2,
+      depth: 1.2,
+      height: 0.55,
+      color: '#d98aa2',
     },
   },
+  round: true,
 };

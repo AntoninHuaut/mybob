@@ -752,14 +752,21 @@ export function planSymbolLines(item: FurnitureItem): Point2[][] {
 
     case 'tree':
     case 'conifer':
-    case 'shrub': {
+    case 'shrub':
+    case 'flower-bed': {
       // A scalloped crown around its trunk, as on a garden plan.
       const crown = Array.from({ length: 73 }, (_, i): Point2 => {
         const angle = (i / 72) * Math.PI * 2;
         const reach = 0.93 + 0.07 * Math.cos(angle * 9);
         return [Math.cos(angle) * hw * reach, Math.sin(angle) * hd * reach];
       });
-      return [crown, ovalLines(0, 0, hw * TRUNK, hd * TRUNK, 10)];
+      return item.kind === 'flower-bed'
+        ? [
+            crown,
+            ovalLines(-hw * 0.3, 0, hw * 0.1, hw * 0.1, 8),
+            ovalLines(hw * 0.3, 0, hw * 0.1, hw * 0.1, 8),
+          ]
+        : [crown, ovalLines(0, 0, hw * TRUNK, hd * TRUNK, 10)];
     }
 
     case 'vegetable-bed': {
@@ -774,14 +781,6 @@ export function planSymbolLines(item: FurnitureItem): Point2[][] {
           ];
         }),
       ];
-    }
-
-    case 'flower-bed': {
-      const count = Math.max(1, Math.round(w / d));
-      const step = w / count;
-      return Array.from({ length: count }, (_, i) =>
-        ovalLines((i + 0.5) * step - hw, 0, step / 2, hd, 16),
-      );
     }
 
     case 'garden-shed':

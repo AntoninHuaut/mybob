@@ -1,5 +1,5 @@
-// Rebuilds the meshes simulated in headless Blender, through Baku's `ba` CLI on the PATH.
-// Usage: node scripts/blender/build-meshes.mjs [sofa] [bed]
+// Rebuilds the meshes made in headless Blender, through Baku's `ba` CLI on the PATH.
+// Usage: node scripts/blender/build-meshes.mjs [sofa] [bed] [tree]
 import { execFile } from 'node:child_process';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -62,6 +62,20 @@ const files = {
         pressure: 1.5,
         triangles: 420,
         shading: 30,
+      },
+    ],
+  },
+  tree: {
+    output: 'plants/crownMesh.ts',
+    meshes: [
+      {
+        script: 'crown.js',
+        name: 'TREE_CROWN',
+        size: [3.2, 2.7],
+        lobes: 14,
+        cell: 0.055,
+        triangles: 1100,
+        shading: 7,
       },
     ],
   },

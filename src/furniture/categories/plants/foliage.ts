@@ -1,4 +1,5 @@
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
+import { standing, type PackedMesh } from '../packedMesh';
 import { closingRing, loftData, ringAt, type Point3 } from '../shapes';
 
 /** One rounded mass of leaves: its centre and its radii. */
@@ -90,6 +91,73 @@ export function crownData(
     positions[i * 3 + 2],
   ]).flat();
   return shaded(data, top);
+}
+
+/**
+ * A crown skinned in Blender, stretched to its box, with a leaf standing out of every triangle of
+ * its skin: they break the outline up without a transparent texture.
+ */
+export function leafyCrownData(
+  packed: PackedMesh,
+  w: number,
+  d: number,
+  bottom: number,
+  top: number,
+): VertexData {
+  const skin = standing(packed);
+  const positions = skin.positions.flat();
+  const normals = skin.normals.flat();
+  const indices = [...skin.indices];
+  // Under its leaves the skin only shows as the shade between them.
+  const shades = skin.shades.map((shade) => shade * 0.68);
+  const warmth = shades.map(() => 0);
+  const chance = (n: number) => {
+    const value = Math.sin(n * 127.1) * 43758.5453;
+    return value - Math.floor(value);
+  };
+  for (let i = 0; i < skin.indices.length; i += 3) {
+    const corners = skin.indices.slice(i, i + 3);
+    const mean = (points: Point3[]) =>
+      [0, 1, 2].map((axis) => corners.reduce((sum, k) => sum + points[k][axis], 0) / 3) as Point3;
+    const root = mean(skin.positions);
+    const n = mean(skin.normals);
+    const shade = corners.reduce((sum, k) => sum + skin.shades[k], 0) / 3;
+    // Leaves lie over the skin like tiles, each turned its own way but mostly drooping.
+    const turn = (chance(i) - 0.5) * 3;
+    const level = Math.hypot(n[0], n[2]) || 1;
+    const side: Point3 = [n[2] / level, 0, -n[0] / level];
+    const down: Point3 = [(n[0] * n[1]) / level, -level, (n[2] * n[1]) / level];
+    const mix = (a: number, b: number, c: number) =>
+      [0, 1, 2].map((axis) => down[axis] * a + side[axis] * b + n[axis] * c) as Point3;
+    const along = mix(Math.cos(turn), Math.sin(turn), 0.35 + 0.5 * chance(i + 0.75));
+    const across = mix(-Math.sin(turn), Math.cos(turn), 0);
+    const length = 0.13 + 0.1 * chance(i + 0.5);
+    const at = (far: number, wide: number) =>
+      root.map((value, axis) => value + (along[axis] * far + across[axis] * wide) * length);
+    const start = positions.length / 3;
+    positions.push(...at(-0.3, 0), ...at(0.35, 0.4), ...at(1, 0), ...at(0.35, -0.4));
+    const light = shade * (0.78 + 0.34 * chance(i + 0.25));
+    shades.push(light * 0.75, light, light * 1.12, light);
+    const warm = chance(i + 0.6) - 0.35;
+    for (let k = 0; k < 4; k++) {
+      normals.push(...n);
+      warmth.push(warm);
+    }
+    indices.push(start, start + 1, start + 2, start, start + 2, start + 3);
+  }
+  fill(positions, w, d, bottom, top);
+  const data = new VertexData();
+  data.positions = positions;
+  data.indices = indices;
+  data.normals = normals;
+  data.uvs = shades.flatMap((_, i) => [positions[i * 3], positions[i * 3 + 2]]);
+  // Lit from above: the visit lights every direction evenly.
+  data.colors = shades.flatMap((shade, i) => {
+    const height = (positions[i * 3 + 1] - bottom) / (top - bottom);
+    const light = shade * (0.6 + 0.4 * height) * (0.86 + 0.14 * normals[i * 3 + 1]) * 1.1;
+    return [light * (1 + 0.28 * warmth[i]), light, light * (1 - 0.3 * warmth[i]), 1];
+  });
+  return data;
 }
 
 /** One skirt of a conifer, from its scalloped rim up to its point. */
