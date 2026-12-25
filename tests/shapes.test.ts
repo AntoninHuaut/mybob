@@ -60,6 +60,31 @@ test('a loft closes into a solid whose faces and shading point outwards', () => 
   assert.ok(Math.abs(solidVolume(bowl) - expected) < 0.02);
 });
 
+test('a fabric keeps its scale where one side of a shell is deeper than the other', () => {
+  // A quarter turn of a wide band: the outer column travels much further than the inner one.
+  const rings = [0, 0.4, 0.8, 1.2].map((angle) =>
+    (
+      [
+        [1, -0.1],
+        [2, -0.1],
+        [2, 0.1],
+        [1, 0.1],
+      ] as const
+    ).map(([r, z]) => [r * Math.cos(angle), r * Math.sin(angle), z] as Point3),
+  );
+  const { positions, uvs } = loftData(rings);
+  const columns = new Map<string, number[]>();
+  for (let i = 0; i < uvs!.length / 2; i++) {
+    const [x, y] = point(positions!, i);
+    const radius = Math.hypot(x, y).toFixed(3);
+    columns.set(radius, [...(columns.get(radius) ?? []), uvs![i * 2 + 1]]);
+  }
+  for (const [radius, travelled] of columns) {
+    const chord = 3 * 2 * Number(radius) * Math.sin(0.2);
+    assert.ok(Math.abs(Math.max(...travelled) - chord) < 1e-6, `${radius}: ${travelled}`);
+  }
+});
+
 test('tubes follow any direction and soft boxes keep their outer size', () => {
   for (const end of [
     [0, 1, 0],
