@@ -10,6 +10,7 @@ import type { Level, Point2, Stair, Wall } from '../model/types';
 import { GRID_STEPS_PER_METRE, snapDraftPoint } from '../model/wallDraft';
 import { area, centimetresLabel, escapeHtml } from '../ui/format';
 import { committedFurniture } from './furnitureController';
+import { PlanGesture } from './planGesture';
 import { app } from './state';
 import { wallGridOn } from './wallDrawing';
 
@@ -32,70 +33,58 @@ interface Preview {
   furniture: { names: string[]; outlines: Point2[][] };
 }
 
-let drag: Drag | undefined;
-let preview: Preview | undefined;
+const gesture = new PlanGesture<{ drag: Drag; preview?: Preview }>();
 let pointer: Point2 | undefined;
 /** The released drag's preview, kept until the plan its edit rebuilt is on screen. */
 let held: string | undefined;
 
-export const dragging = () => !!drag;
-
-let releaseCamera: (() => void) | undefined;
-function grabCamera() {
-  releaseCamera?.();
-  releaseCamera = app.viewer.beginGesture();
-}
+export const dragging = () => !!gesture.held;
 
 /**
  * A press on the selected opening drags it along its wall, on a corner drags the corner, on
- * the selected wall drags it across its axis. The camera stops panning until release.
+ * the selected wall drags it across its axis.
  */
-export function startDrag(at: Point2, selection: PlanSelection | undefined, tolerance: number) {
+export function dragAt(
+  at: Point2,
+  selection: PlanSelection | undefined,
+  tolerance: number,
+): { drag: Drag } | undefined {
   const level = app.viewer.level;
   const hit = pickPlan(level, at, tolerance);
-  if (selection?.kind === 'stair' && hit?.kind === 'stair' && hit.id === selection.id) {
-    drag = { kind: 'stair', id: selection.id, origin: at };
-    preview = undefined;
-    grabCamera();
-    return true;
-  }
+  if (selection?.kind === 'stair' && hit?.kind === 'stair' && hit.id === selection.id)
+    return { drag: { kind: 'stair', id: selection.id, origin: at } };
   if (selection?.kind === 'opening' && hit?.kind === 'opening' && hit.id === selection.id) {
     const opening = level.walls
       .find((w) => w.id === selection.wallId)
       ?.openings?.find((o) => o.id === selection.id);
-    if (!opening) return false;
-    drag = {
-      kind: 'opening',
-      wallId: selection.wallId,
-      id: opening.id,
-      origin: at,
-      offset: opening.offset,
-    };
-    preview = undefined;
-    grabCamera();
-    return true;
+    if (!opening) return undefined;
+    const { id, offset } = opening;
+    return { drag: { kind: 'opening', wallId: selection.wallId, id, origin: at, offset } };
   }
   const corner = level.walls
     .flatMap((w) => [w.start, w.end])
     .find((p) => Math.hypot(p[0] - at[0], p[1] - at[1]) <= tolerance);
-  if (corner) drag = { kind: 'corner', from: corner };
-  else if (selection?.kind === 'wall') {
-    const wall = level.walls.find((w) => w.id === selection.id);
-    if (!wall || hit?.kind !== 'wall' || hit.id !== wall.id) return false;
-    const length = wallLength(wall);
-    const normal: Point2 = [
-      -(wall.end[1] - wall.start[1]) / length,
-      (wall.end[0] - wall.start[0]) / length,
-    ];
-    drag = { kind: 'wall', id: wall.id, origin: at, normal };
-  } else return false;
-  preview = undefined;
-  grabCamera();
-  return true;
+  if (corner) return { drag: { kind: 'corner', from: corner } };
+  if (selection?.kind !== 'wall') return undefined;
+  const wall = level.walls.find((w) => w.id === selection.id);
+  if (!wall || hit?.kind !== 'wall' || hit.id !== wall.id) return undefined;
+  const length = wallLength(wall);
+  const normal: Point2 = [
+    -(wall.end[1] - wall.start[1]) / length,
+    (wall.end[0] - wall.start[0]) / length,
+  ];
+  return { drag: { kind: 'wall', id: wall.id, origin: at, normal } };
 }
 
+/** A left press in Sélection; `pick` says what it would drag. The camera rests until release. */
+export const startDrag = (event: PointerEvent, pick: () => { drag: Drag } | undefined) =>
+  gesture.press(event, pick);
+
 export function moveDrag(at: Point2, event: PointerEvent, tolerance: number) {
-  if (!drag) return;
+  const { held: dragged } = gesture;
+  if (!dragged) return;
+  const { drag } = dragged;
+  let preview: Preview;
   pointer = at;
   const level = app.viewer.level;
   let apply: (level: Level) => Level;
@@ -162,6 +151,7 @@ export function moveDrag(at: Point2, event: PointerEvent, tolerance: number) {
     const message = userMessage(error, 'Déplacement impossible.');
     preview = { walls, opening, stair, error: message, furniture: none() };
   }
+  dragged.preview = preview;
   const svg = document.querySelector<SVGSVGElement>('#plan-selection');
   if (svg) {
     showDrag(svg, dragSvg());
@@ -176,7 +166,7 @@ export function moveDrag(at: Point2, event: PointerEvent, tolerance: number) {
  * preview with the overlay of the new plan, and the returned function does it at once.
  */
 export function holdDragPreview(redraw: () => void): () => void {
-  if (!preview?.apply) return () => {};
+  if (!gesture.held?.preview?.apply) return () => {};
   held = dragSvg();
   return app.viewer.holdImage(() => {
     held = undefined;
@@ -184,16 +174,14 @@ export function holdDragPreview(redraw: () => void): () => void {
   });
 }
 
-/** Ends the drag: the edit of the last preview, if it was valid, is the one to save. */
-export function endDrag(): Pick<Preview, 'apply' | 'error'> | undefined {
-  if (!drag) return;
-  const result = preview;
-  drag = undefined;
-  preview = undefined;
-  releaseCamera?.();
-  releaseCamera = undefined;
-  return result;
+/** The release: the last preview's edit to save or its refusal, and whether it was a click. */
+export function endDrag(event: PointerEvent) {
+  const { dragged, clicked } = gesture.release(event);
+  return { apply: dragged?.preview?.apply, error: dragged?.preview?.error, clicked };
 }
+
+/** Another level or tool: the drag is given up. */
+export const dropDrag = () => gesture.end();
 
 const none = () => ({ names: [], outlines: [] });
 
@@ -210,6 +198,7 @@ function blockedFurniture(next: Level): Preview['furniture'] {
 }
 
 function dragSvg() {
+  const preview = gesture.held?.preview;
   if (!preview) return '';
   const project = app.viewer.projector();
   const points = (polygon: Point2[]) =>
@@ -285,6 +274,6 @@ export function showDrag(svg: SVGSVGElement, markup: string) {
 
 /** What the overlay shows instead of the selection: the drag, or the one just released. */
 export function renderDrag() {
-  if (held !== undefined && !preview) return held;
-  return drag ? dragSvg() : undefined;
+  if (held !== undefined && !gesture.held?.preview) return held;
+  return gesture.held ? dragSvg() : undefined;
 }

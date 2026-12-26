@@ -12,6 +12,7 @@ import {
   setPlanCursor,
   setPlanTool,
 } from './planEditing';
+import { PlanGesture } from './planGesture';
 import { applyPlanEdit } from './planHistory';
 import { addPlanSettings } from './planSettings';
 import { planTools } from './planTools';
@@ -42,9 +43,7 @@ export function snapPoint(at: Point2, shiftKey: boolean): Point2 {
 export class PointTool {
   active = false;
   selected: string | undefined;
-  private pressed: { x: number; y: number; draggingId?: string } | undefined;
-  private release?: () => void;
-  private dragPos: Point2 | undefined;
+  private gesture = new PlanGesture<{ id: string; to?: Point2 }>();
 
   constructor(private spec: PointToolSpec) {
     addPlanSettings({
@@ -57,9 +56,8 @@ export class PointTool {
   setActive(enabled: boolean) {
     this.active = enabled;
     if (enabled) return;
-    this.release?.();
-    this.release = undefined;
-    this.selected = this.pressed = this.dragPos = undefined;
+    this.gesture.end();
+    this.selected = undefined;
   }
 
   /** Opens the tool on an element picked from Sélection or a list. */
@@ -78,7 +76,8 @@ export class PointTool {
 
   /** Where to draw an element: under the pointer while it is dragged. */
   drawnAt({ id, position }: { id: string; position: Point2 }): Point2 {
-    return this.pressed?.draggingId === id && this.dragPos ? this.dragPos : position;
+    const { held } = this.gesture;
+    return (held?.id === id && held.to) || position;
   }
 
   edit(change: (project: HouseProject) => HouseProject, success?: string, selectId?: string) {
@@ -103,18 +102,16 @@ export class PointTool {
   }
 
   pointer(type: PlanPointerKind, at: Point2, event: PointerEvent): boolean {
-    if (type === 'up' || type === 'down') {
-      this.release?.();
-      this.release = undefined;
-    }
+    const { gesture } = this;
+    const released = type === 'up' ? gesture.release(event) : undefined;
     const project = this.project();
     if (!project) return false;
     if (type === 'tap') return true;
     const { level } = app.viewer;
     const hit = this.spec.hit(project, level, at);
     if (type === 'move') {
-      if (this.pressed?.draggingId) {
-        this.dragPos = snapPoint(at, event.shiftKey);
+      if (gesture.held) {
+        gesture.held.to = snapPoint(at, event.shiftKey);
         setPlanCursor('move');
         this.spec.render();
         return true;
@@ -122,29 +119,17 @@ export class PointTool {
       setPlanCursor(hit ? 'move' : this.spec.place ? 'crosshair' : 'default');
       return false;
     }
-    if (type === 'down') {
-      if (event.button !== 0) return false;
-      this.pressed = {
-        x: event.clientX,
-        y: event.clientY,
-        draggingId: hit && hit.id === this.selected ? hit.id : undefined,
-      };
-      if (this.pressed.draggingId) this.release = app.viewer.beginGesture();
-      return Boolean(this.pressed.draggingId);
-    }
-    if (type !== 'up') return false;
-    const origin = this.pressed;
-    const moved = this.dragPos;
-    this.pressed = this.dragPos = undefined;
-    if (!origin || event.button !== 0) return false;
-    if (origin.draggingId && moved) {
-      this.edit(
-        (current) => this.spec.move(current, origin.draggingId!, moved),
-        this.spec.notices.moved,
+    if (type === 'down')
+      return gesture.press(event, () =>
+        hit && hit.id === this.selected ? { id: hit.id } : undefined,
       );
+    if (!released) return false;
+    const { id, to } = released.dragged ?? {};
+    if (id && to) {
+      this.edit((current) => this.spec.move(current, id, to), this.spec.notices.moved);
       return true;
     }
-    if (Math.hypot(event.clientX - origin.x, event.clientY - origin.y) > 10) return false;
+    if (!released.clicked) return false;
     if (hit) {
       this.selected = hit.id;
       this.spec.sync();

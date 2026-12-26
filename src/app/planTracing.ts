@@ -19,6 +19,7 @@ import {
   setPlanCursor,
   setPlanTool,
 } from './planEditing';
+import { PlanGesture } from './planGesture';
 import { planTools } from './planTools';
 import { app } from './state';
 import { deleteTracing, loadTracing, saveTracing, type StoredTracing } from './tracingStore';
@@ -40,7 +41,10 @@ let owner: { projectId: string; levelId: string } | undefined;
 /** « Mettre à l’échelle »: the ends of a dimension of known length. */
 let ends: Point2[] | undefined;
 let hover: Point2 | undefined;
-let drag: { from: Point2; origin: Point2; release: () => void } | undefined;
+/** The picture being dragged, and where it stood. */
+const gesture = new PlanGesture<{ from: Point2; origin: Point2 }>(({ origin }) => {
+  if (tracing) tracing.frame = { ...tracing.frame, origin };
+});
 
 export const tracingToolActive = () => active;
 export const tracingStep = (): TracingStep =>
@@ -174,14 +178,6 @@ function applyLength() {
   }
 }
 
-function endDrag(keep: boolean) {
-  if (!drag) return;
-  drag.release();
-  if (keep) save();
-  else if (tracing) tracing.frame = { ...tracing.frame, origin: drag.origin };
-  drag = undefined;
-}
-
 export function tracingPointer(type: PlanPointerKind, at: Point2, event: PointerEvent): boolean {
   if (!tracing || planTools.borrowed()) return false;
   if (ends) {
@@ -201,14 +197,14 @@ export function tracingPointer(type: PlanPointerKind, at: Point2, event: Pointer
     return type === 'tap';
   }
   const over = shown && insideTracing(tracing.frame, at);
-  if (type === 'down' && event.button === 0 && over) {
-    drag = { from: at, origin: tracing.frame.origin, release: app.viewer.beginGesture() };
-    return true;
+  if (type === 'down') {
+    const { origin } = tracing.frame;
+    return gesture.press(event, () => (over ? { from: at, origin } : undefined));
   }
   if (type === 'move') {
     setPlanCursor(over ? 'move' : '');
-    if (!drag) return false;
-    const { from, origin } = drag;
+    if (!gesture.held) return false;
+    const { from, origin } = gesture.held;
     tracing.frame = {
       ...tracing.frame,
       origin: [origin[0] + at[0] - from[0], origin[1] + at[1] - from[1]],
@@ -216,8 +212,8 @@ export function tracingPointer(type: PlanPointerKind, at: Point2, event: Pointer
     renderTracing();
     return true;
   }
-  if (type === 'up' && drag) {
-    endDrag(event.type !== 'pointercancel');
+  if (type === 'up' && gesture.release(event).dragged) {
+    save();
     renderTracing();
     return true;
   }
@@ -235,10 +231,10 @@ export function tracingKey(event: KeyboardEvent): boolean {
 }
 
 export function syncTracing() {
-  if (!active) endDrag(true);
+  if (!active && gesture.end()) save();
   const [projectId, levelId] = [app.current.id, app.viewer.level.id];
   if (owner && (owner.projectId !== projectId || owner.levelId !== levelId)) {
-    endDrag(true);
+    if (gesture.end()) save();
     owner = undefined;
     show(undefined);
   }

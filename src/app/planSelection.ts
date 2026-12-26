@@ -51,7 +51,16 @@ import { centimetresLabel, escapeHtml } from '../ui/format';
 import { planHint, planToolForKey, type PlanTool } from '../ui/planHint';
 import { PlanInspector } from '../ui/planInspector';
 import { activeButton, closeDialog, el, openDialog } from './dom';
-import { endDrag, holdDragPreview, moveDrag, renderDrag, showDrag, startDrag } from './planDrag';
+import {
+  dragAt,
+  dropDrag,
+  endDrag,
+  holdDragPreview,
+  moveDrag,
+  renderDrag,
+  showDrag,
+  startDrag,
+} from './planDrag';
 import {
   clearPlanNotice,
   editableProject,
@@ -80,7 +89,6 @@ import { ARROWS, dropWallDraft, screenDirection, wallGridOn } from './wallDrawin
 /** Pointer distance, in CSS pixels, within which a click still lands on a wall. */
 const PICK_PIXELS = 6;
 /** Pointer travel, in CSS pixels, beyond which a press is a pan: Babylon's own drag threshold. */
-const CLICK_PIXELS = 10;
 
 let selection: PlanSelection | undefined;
 /** Where the selected wall was clicked, in metres from its start: « Couper » cuts there. */
@@ -91,7 +99,6 @@ let levelPanel = false;
 /** The opening type armed by « Porte » or « Fenêtre »: the next click on a wall places one. */
 let placing: OpeningType | undefined;
 /** Where the left button went down, in client pixels. */
-let pressed: [number, number] | undefined;
 /** What « Porte » / « Fenêtre » would do at the pointer, drawn before the click. */
 let hover: OpeningPlacement | undefined;
 let hoverPoint: Point2 | undefined;
@@ -541,27 +548,25 @@ function removeSelection() {
   }
 }
 
-// A click is a left press released within CLICK_PIXELS, not Babylon's tap (see ARCHITECTURE).
+// A click is `PlanGesture`'s, not Babylon's tap (see ARCHITECTURE).
 export function selectionPointer(type: PlanPointerKind, at: Point2, event: PointerEvent) {
   const tolerance = PICK_PIXELS * app.viewer.planMetresPerPixel();
-  if (type === 'down') clearPlanNotice();
-  if (type === 'down') pressed = event.button === 0 ? [event.clientX, event.clientY] : undefined;
+  if (type === 'down') {
+    clearPlanNotice();
+    return startDrag(event, () =>
+      planSelectionLive() && !placing && !placingStair
+        ? dragAt(at, selection, tolerance)
+        : undefined,
+    );
+  }
   if (type === 'up') {
-    const from = pressed;
-    pressed = undefined;
     const release = holdDragPreview(renderPlanSelection);
-    const result = endDrag();
-    if (event.type === 'pointercancel') {
-      release();
+    const { apply, error, clicked } = endDrag(event);
+    if (error) {
+      planNotice(error, 'error');
       syncPlanSelection();
       return true;
     }
-    if (result?.error) {
-      planNotice(result.error, 'error');
-      syncPlanSelection();
-      return true;
-    }
-    const apply = result?.apply;
     if (apply) {
       try {
         edit(apply);
@@ -572,10 +577,6 @@ export function selectionPointer(type: PlanPointerKind, at: Point2, event: Point
       syncPlanSelection();
       return true;
     }
-    const clicked =
-      event.button === 0 &&
-      !!from &&
-      Math.hypot(event.clientX - from[0], event.clientY - from[1]) <= CLICK_PIXELS;
     if (!clicked) return false;
     if (planSelectionLive()) levelPanel = false;
   }
@@ -603,7 +604,6 @@ export function selectionPointer(type: PlanPointerKind, at: Point2, event: Point
     if (type === 'up') confirmStair(at);
     return type === 'up';
   }
-  if (type === 'down') return startDrag(at, selection, tolerance);
   selection = pickPlan(app.viewer.level, at, tolerance, hatches());
   if (selection) clearSelectedFurniture();
   if (!selection || selection.kind === 'room') {
@@ -696,8 +696,8 @@ export function syncSelectionScope() {
     lightTool.setActive(false);
     dropWallDraft();
     selection = undefined;
-    pressed = hover = hoverPoint = undefined;
-    endDrag();
+    hover = hoverPoint = undefined;
+    dropDrag();
     setPlacing(undefined);
     setStairTool(false);
   }
