@@ -13,6 +13,7 @@ import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
 import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight';
+import { LightSwitches } from '../src/model/lightSwitches';
 import type { Level } from '../src/model/types';
 import { buildHouse } from '../src/scene/buildHouse';
 import { createMaterials, type Materials } from '../src/scene/materials';
@@ -219,8 +220,7 @@ test('the viewer suppresses sun shadows in the plan and behind lowered walls onl
   Object.assign(viewer, {
     lighting: new SceneLighting(scene, sky, sun),
     ambienceChoice: 'day',
-    lightOn: true,
-    switched: new Set(),
+    lightSwitches: new LightSwitches(),
     wallLamps: [],
     materials: { plaster },
     house: { ceiling, fixtures: [], doors: [], roomLights: [lamp], highlights: new Map() },
