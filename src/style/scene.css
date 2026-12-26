@@ -149,6 +149,33 @@
     bottom: 12px !important;
   }
 }
+/* Narrower still, it also stands above the bottom hint. */
+@media (max-width: 760px) and (max-height: 500px) {
+  .mini-card {
+    bottom: 44px !important;
+  }
+}
+/* The frame rate: above the hint of a narrow screen, beside the tools of a short one. */
+@media (max-width: 760px) {
+  html:not(.immersive) {
+    #frame-rate {
+      bottom: 56px !important;
+    }
+    .viewport:has(#frame-rate.pinned) .mini-card {
+      bottom: 88px !important;
+    }
+  }
+}
+@media (max-height: 500px) {
+  html:not(.immersive) #frame-rate {
+    right: 72px !important;
+  }
+}
+@media (min-width: 761px) and (max-height: 500px) {
+  .viewport:has(#frame-rate.pinned) .mini-card {
+    bottom: 44px !important;
+  }
+}
 @media (max-width: 1050px) {
   .bottom-meta:has(#software-render[hidden]) {
     display: none !important;

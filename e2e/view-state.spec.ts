@@ -244,6 +244,43 @@ test.describe('touch-only navigation', () => {
     expect(map.x + map.width <= tools.x || tools.y + tools.height <= map.y).toBe(true);
   });
 
+  test('a phone keeps the frame rate clear of the tools, hint and map', async ({ page }) => {
+    await page.locator('#tool-navigation').tap();
+    await page.locator('#show-fps').check();
+    await page.locator('#close-navigation').tap();
+    const meter = page.locator('#frame-rate');
+    await expect(meter).toBeVisible();
+    for (const view of ['overview', 'plan', 'walk']) {
+      await page.locator(`[data-view=${view}]`).tap();
+      if (view === 'walk') await page.locator('#capture-mouse').tap();
+      for (const [width, height] of [
+        [390, 790],
+        [640, 340],
+        [860, 412],
+      ]) {
+        await page.setViewportSize({ width, height });
+        const overlaps = await page.evaluate(() => {
+          const names = ['#frame-rate', '.mini-card', '.floating-tools', '.bottom-controls'];
+          const boxes = names.map((name) => document.querySelector(name)!.getBoundingClientRect());
+          return names.flatMap((name, i) =>
+            names.slice(i + 1).flatMap((other, j) => {
+              const [a, b] = [boxes[i], boxes[i + 1 + j]];
+              const apart =
+                !a.width ||
+                !b.width ||
+                a.right <= b.left ||
+                b.right <= a.left ||
+                a.bottom <= b.top ||
+                b.bottom <= a.top;
+              return apart ? [] : [`${name} on ${other}`];
+            }),
+          );
+        });
+        expect(overlaps, `${view} at ${width} x ${height}`).toEqual([]);
+      }
+    }
+  });
+
   test('a phone shows the scene alone, then comes back', async ({ page }) => {
     // Held sideways with the browser's bars, the mini-map leaves the button free.
     for (const height of [345, 280]) {
@@ -262,6 +299,15 @@ test.describe('touch-only navigation', () => {
     await expect(page.locator('.app-header')).toBeHidden();
     await expect(page.locator('.floating-tools')).toBeHidden();
     await expect.poll(() => page.evaluate(() => !!document.fullscreenElement)).toBe(true);
+    // The pinned frame rate stands under the map, not over it.
+    await page.locator('#frame-rate').evaluate((meter) => {
+      meter.removeAttribute('hidden');
+      meter.classList.add('pinned');
+      meter.textContent = '60 fps';
+    });
+    const map = (await page.locator('.mini-card').boundingBox())!;
+    const meter = (await page.locator('#frame-rate').boundingBox())!;
+    expect(map.y + map.height).toBeLessThanOrEqual(meter.y);
     await page.locator('#exit-fullscreen').tap();
     await expect(page.locator('.app-header')).toBeVisible();
     await expect(page.locator('#exit-fullscreen')).toBeHidden();
