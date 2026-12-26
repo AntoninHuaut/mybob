@@ -20,8 +20,8 @@ test('a transparent export swaps the surroundings for the plinth, then gives the
     scene.dispose();
     engine.dispose();
   });
-  const lawn = new PBRMaterial('lawn', scene);
-  const backdrop = new Backdrop(scene, groundLevel(project), project.site, lawn);
+  const exterior = { lawn: new PBRMaterial('lawn', scene) };
+  const backdrop = new Backdrop(scene, groundLevel(project), project.site, exterior);
   const shown = () => [
     ...scene.layers.filter((layer) => layer.isEnabled).map(({ name }) => name),
     ...scene.meshes.filter((mesh) => mesh.isEnabled(false)).map(({ name }) => name),
@@ -43,4 +43,28 @@ test('a transparent export swaps the surroundings for the plinth, then gives the
   assert.deepEqual(backdrop.cutoutMeshes(), [], 'Visite has no model on a plinth');
   backdrop.cutOut();
   assert.deepEqual(shown(), []);
+});
+
+test('a house without a plot stands on its shadow and needs no lawn', async (t) => {
+  const project = validateProject(
+    JSON.parse(
+      await readFile(new URL('../public/projects/studio-demo.json', import.meta.url), 'utf8'),
+    ),
+  );
+  const engine = new NullEngine();
+  const scene = new Scene(engine);
+  t.after(() => {
+    scene.dispose();
+    engine.dispose();
+  });
+  const exterior = {
+    get lawn(): PBRMaterial {
+      throw new Error('no lawn without a plot');
+    },
+  };
+  const backdrop = new Backdrop(scene, groundLevel(project), undefined, exterior);
+  backdrop.show({ mode: 'overview', headset: false, planColors: false });
+  assert.equal(scene.getMeshByName('model-shadow')?.isEnabled(false), true);
+  assert.equal(scene.getMeshByName('model-ground'), null);
+  assert.deepEqual(backdrop.cutoutMeshes(), []);
 });

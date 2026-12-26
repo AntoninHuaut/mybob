@@ -57,7 +57,8 @@ export class Backdrop {
     private readonly scene: Scene,
     ground: Level,
     site: ProjectSite | undefined,
-    private readonly lawn: PBRMaterial,
+    /** `lawn` is only read with a plot: a house without one has none. */
+    private readonly exterior: { readonly lawn: PBRMaterial },
   ) {
     this.sky = createSkyLayer(scene);
     const plot = site?.boundary;
@@ -73,7 +74,7 @@ export class Backdrop {
     this.foot = plotTop - (plot ? plinthThickness(plot) : 0);
     if (plot) {
       this.plinth = createModelPlinth(scene, plot, plotTop);
-      this.meadow = createModelGround(scene, plot, plotTop, lawn);
+      this.meadow = createModelGround(scene, plot, plotTop, exterior.lawn);
     } else this.shadow = createModelShadow(scene, ground.outline, plotTop - 0.08);
     this.stars = createStars(scene);
   }
@@ -110,7 +111,7 @@ export class Backdrop {
       skyDirection,
       environmentTexture ? environmentIntensity : 0,
     );
-    lightModelGround(this.meadow, this.lawn, light);
+    lightModelGround(this.meadow, this.exterior.lawn, light);
   }
 
   /** The meshes only a transparent export draws, whose shaders it must link first. */

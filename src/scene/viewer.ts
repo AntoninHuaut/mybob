@@ -710,7 +710,7 @@ export class HouseViewer {
     this.exterior = buildExterior(project, ground, scene);
     mergeStillExterior(this.exterior);
     const exteriorAt = performance.now();
-    this.backdrop = new Backdrop(scene, ground, project.site, this.exterior.lawn);
+    this.backdrop = new Backdrop(scene, ground, project.site, this.exterior);
     const { foot, sky } = this.backdrop;
     this.mirrorReflection = new MirrorReflection(scene, sky);
     new RoomSight(scene, () => this.sightHost);
