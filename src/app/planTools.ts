@@ -99,8 +99,8 @@ export class PlanToolRegistry {
     const active = this.drivers.find((driver) => driver.hint && driver.isActive());
     return (active ?? this.drivers.find((driver) => driver.tools?.includes('select')))?.hint?.();
   }
-  /** A tool that keeps its own selection, and its keys, is active. */
-  holdsKeys() {
+  /** The active tool has a selection of its own: only such a tool has a `key`. */
+  keepsSelection() {
     return this.drivers.some((driver) => driver.key && driver.isActive());
   }
   key(event: KeyboardEvent): boolean {

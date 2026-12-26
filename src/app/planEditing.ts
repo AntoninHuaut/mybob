@@ -7,11 +7,7 @@ import { planTools } from './planTools';
 import { findProject, isImported } from './projectLibrary';
 import { app } from './state';
 
-/*
- * What a Plan or exterior tool needs around it: the project it may change, the bar it belongs to,
- * the armed tool, the pointer's cursor and the line of help. It imports no tool: they reach each
- * other through `planTools`.
- */
+// Imports no tool: they reach each other through `planTools`.
 
 type EditBar = 'plan' | 'site';
 
@@ -48,6 +44,7 @@ export const editableProject = () => (app.viewer?.mode === 'plan' ? ownedProject
 
 export const planEditBarOpen = () => bar === 'plan';
 export const siteEditOpen = () => bar === 'site';
+export const editBarOpen = () => !!bar;
 
 /** Opens a bar in place of the other, or closes both; the plan bar closes on Sélection. */
 export function openEditBar(next: EditBar | undefined) {

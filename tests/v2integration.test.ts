@@ -84,7 +84,6 @@ describe('viewer state transitions', () => {
       dimensions: [],
       sectionHeight: 1.2,
       cutaway: true,
-      lightOn: true,
       ceilingOn: false,
       eyeHeight: 1.65,
       house: { ceiling, fixtures: [], roomLights: [], highlights: new Map() },
