@@ -52,6 +52,14 @@ export function skyStops(altitudeDeg?: number, high: SkyStops = SKY_STOPS): SkyS
   });
 }
 
+/** How far the night has come, from 0 (day, or the standard light) to 1. */
+export function nightShare(altitudeDeg?: number): number {
+  return altitudeDeg === undefined ? 0 : 1 - twilight(altitudeDeg);
+}
+
+/** Dark enough for stars, and for the interface to take its night colours. */
+export const isDarkSky = (altitudeDeg?: number) => nightShare(altitudeDeg) > 0.6;
+
 /** What the night leaves of an unlit colour drawn against the sky: dim and blue, never black. */
 export function nightTint(altitudeDeg?: number): Color3 {
   const day = altitudeDeg === undefined ? 1 : twilight(altitudeDeg);

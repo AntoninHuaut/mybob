@@ -246,31 +246,55 @@ function assertProjectsUnchanged() {
   }
 }
 
-/** Saves a geometry edit while leaving independently stored layouts and finishes intact. */
-export function savePlanProject(before: HouseProject, after: HouseProject, showLevel?: string) {
+/**
+ * Saves a geometry edit and shows it. `moveLocalData` brings the furniture and paint stored apart
+ * in line with it: when it, the save or the display throws, everything is put back.
+ */
+export function savePlanProject(
+  before: HouseProject,
+  after: HouseProject,
+  moveLocalData: () => void,
+  showLevel?: string,
+) {
   assertProjectsUnchanged();
   if (app.readOnlyLink || before.id !== app.current.id || !imported.includes(before))
     throw new Error('Le projet a changé. Rouvrez le plan.');
   validateProject(after);
   const previous = imported;
   const next = imported.map((project) => (project === before ? after : project));
-  const levelId = showLevel ?? app.viewer.level.id;
+  const shownLevel = app.viewer.level.id;
+  const levelId = showLevel ?? shownLevel;
   const view = showLevel ? undefined : app.viewer.planView();
   const in3d = !showLevel && app.viewer.mode === 'overview';
   const keep = in3d
     ? { mode: 'overview' as const, exterior: false, camera: app.viewer.cameraView() }
     : { mode: 'plan' as const, exterior: false };
-  writeProjects(next);
+  const { layoutSession } = app;
+  const furniture = layoutSession.capture(before.id);
+  // The project list first: once the other two are removed, each old value fits again.
+  const saved = backup([STORAGE, furnishingStorageKey(before.id), paintStorageKey(before.id)]);
+  const putBack = () => {
+    restoreBackup(saved);
+    projectsRaw = localStorage.getItem(STORAGE);
+    layoutSession.restore(before.id, furniture);
+  };
+  try {
+    moveLocalData();
+    writeProjects(next);
+  } catch (error) {
+    putBack();
+    throw error;
+  }
   imported = next;
   try {
     renderProjectOptions();
     loadProject(after.id, levelId, undefined, keep);
     if (view) app.viewer.restorePlanView(view);
   } catch (error) {
-    writeProjects(previous);
+    putBack();
     imported = previous;
     renderProjectOptions();
-    loadProject(before.id, levelId, undefined, keep);
+    loadProject(before.id, shownLevel, undefined, keep);
     throw error;
   }
 }
@@ -446,7 +470,9 @@ function projectStorageKeys(project: HouseProject) {
 
 type Backup = [key: string, value: string | null][];
 const backup = (keys: string[]): Backup => keys.map((key) => [key, localStorage.getItem(key)]);
-function restoreBackup(entries: Backup) {
+function restoreBackup(saved: Backup) {
+  // An untouched key is not written again: another tab would take it for an edit.
+  const entries = saved.filter(([key, value]) => localStorage.getItem(key) !== value);
   // Near the quota, the old values only fit once the new ones are gone.
   for (const [key] of entries) if (key !== STORAGE) localStorage.removeItem(key);
   for (const [key, value] of entries) if (value !== null) localStorage.setItem(key, value);
