@@ -318,9 +318,10 @@ test('the slab of an upper floor reaches down to the ceiling below, stairwell si
   } as unknown as Level;
   const material = new StandardMaterial('m', scene);
   const materials = new Proxy({}, { get: () => material }) as Materials;
-  buildHouse(upper, scene, materials, undefined, [], undefined, [], false, {
-    levels: [ground, upper],
-  } as unknown as HouseProject);
+  buildHouse(upper, scene, materials, {
+    project: { levels: [ground, upper] } as unknown as HouseProject,
+    fixtureLights: false,
+  });
   scene.meshes.forEach((mesh) => mesh.computeWorldMatrix(true));
   near(scene.getMeshByName('slab-bottom')!.getBoundingInfo().boundingBox.minimumWorld.y, 2.5);
   const sides = scene.meshes.filter((mesh) => mesh.name.startsWith('slab-edge-'));

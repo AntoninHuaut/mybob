@@ -8,8 +8,6 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { buildExterior, planeUv, poseGate, ROOF_PANE } from '../src/scene/buildExterior';
 import { buildHouse } from '../src/scene/buildHouse';
 import { createMaterials } from '../src/scene/materials';
-import { roofWindowWells } from '../src/model/ceiling';
-import { levelAbove, stairsDown } from '../src/model/stairs';
 import type { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import type { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import {
@@ -1454,17 +1452,7 @@ test('the demo house leaves no upper wall, ceiling, paint, or flue mesh reaching
   try {
     const materials = createMaterials(scene, demo.finishes);
     const houses = demo.levels.map((level, i) =>
-      buildHouse(
-        level,
-        scene,
-        materials,
-        undefined,
-        levelAbove(demo, level)?.floorVoids ?? [],
-        roofWindowWells(demo, level),
-        stairsDown(demo, level),
-        i === 0,
-        demo,
-      ),
+      buildHouse(level, scene, materials, { project: demo, fixtureLights: i === 0 }),
     );
     const built = buildExterior(demo, demo.levels[0], scene);
     for (const house of houses) house.ceiling.setEnabled(true);

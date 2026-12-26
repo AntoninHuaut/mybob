@@ -198,9 +198,7 @@ test('treads name their stair; the flight going down hangs in the void, walked d
     assert.deepEqual(ground.stairsDown, []);
 
     const attic = project.levels[1];
-    const house = buildHouse(attic, scene, materials, undefined, [], undefined, [
-      ...stairsDown(project, attic),
-    ]);
+    const house = buildHouse(attic, scene, materials, { project });
     assert.equal(house.stairsDown.length, 15);
     for (const step of house.stairsDown) {
       assert.deepEqual({ ...step.metadata }, { kind: 'stair', id: 'flight', direction: 'down' });
