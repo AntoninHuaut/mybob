@@ -50,6 +50,7 @@ import type { GreasedLineMesh } from '@babylonjs/core/Meshes/GreasedLine/greased
 import '@babylonjs/core/Culling/ray';
 import '@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent';
 import '@babylonjs/core/Collisions/collisionCoordinator';
+import { LightSwitches } from '../model/lightSwitches';
 import { hatchIndices } from '../model/stairEdit';
 import type { HouseProject, Level, Point2, ProjectSite, Stair } from '../model/types';
 import {
@@ -355,9 +356,7 @@ export class HouseViewer {
   private solarPreview?: SolarPosition;
   private ambienceChoice: Ambience = 'day';
   private lampHalos?: LampHalos;
-  private lightOn = true;
-  /** Lights a switch has set apart from `lightOn`. */
-  private readonly switched = new Set<string>();
+  private readonly lightSwitches = new LightSwitches();
   /** The displayed level's wall lights, held by the furniture. */
   private wallLamps: readonly RoomLight[] = [];
   private dimensionOn = false;
@@ -1355,8 +1354,8 @@ export class HouseViewer {
           return [
             {
               ...target,
-              on: this.isLit(target.id),
-              set: (on: boolean) => this.switchLight(target.id, on),
+              on: this.lightSwitches.isLit(target.id),
+              set: (on: boolean) => this.lightSwitches.set(target.id, on),
             },
           ];
         const shutter = this.exterior?.shutters.find((s) => s.id === `shutter:${target.id}`);
@@ -1373,15 +1372,6 @@ export class HouseViewer {
     for (const target of targets) target.set(on);
     if (aimed.post === 'switch') this.updateLamps();
     this.requestRender();
-  }
-
-  private isLit(id: string) {
-    return this.lightOn !== this.switched.has(id);
-  }
-
-  private switchLight(id: string, on: boolean) {
-    if (on === this.lightOn) this.switched.delete(id);
-    else this.switched.add(id);
   }
 
   /** In Vue 3D, a click on a linked switch or shutter control operates it. */
@@ -1430,8 +1420,7 @@ export class HouseViewer {
 
   /** Sets every light; each switch is then free to change its own. */
   setLights(enabled: boolean) {
-    this.lightOn = enabled;
-    this.switched.clear();
+    this.lightSwitches.setAll(enabled);
     this.updateLamps();
     this.requestRender();
   }
@@ -1995,7 +1984,7 @@ export class HouseViewer {
       this.scene,
       lamps,
       this.mode,
-      (id) => this.isLit(id),
+      (id) => this.lightSwitches.isLit(id),
       this.solarPosition?.altitudeDeg,
       this.openingProgress(),
     );
