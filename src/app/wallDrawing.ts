@@ -24,6 +24,7 @@ import {
 import { applyPlanEdit } from './planHistory';
 import { dismissStartCard } from './preferences';
 import { installHouse } from './projectLibrary';
+import { planTools } from './planTools';
 import { app } from './state';
 import { setMode, setSidebar, syncDisplayControls } from './viewChrome';
 
@@ -58,8 +59,8 @@ let typed = '';
 const typedLength = () => Number(typed) / 100;
 
 export const wallToolActive = () => active;
-/** Armed and on screen: Plan, a local project, the edit bar open, « Mesurer » off. */
-export const wallToolLive = () => active && !el('#plan-edit-bar').hidden && !app.viewer.measureMode;
+/** Armed and on screen: Plan, a local project, the edit bar open, the clicks its own. */
+export const wallToolLive = () => active && !el('#plan-edit-bar').hidden && !planTools.borrowed();
 export const wallGridOn = () => grid;
 
 /** The thickness of the next walls, in metres; the field is in centimetres. */

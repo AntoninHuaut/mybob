@@ -159,16 +159,46 @@ test('starting any tool that takes the next click ends the one before', async ()
       assert.deepEqual(held(), ['select']);
     }
   // The bar's tool waits behind a measure, and « Aller à » gets its click with the bar open.
-  start.wall();
-  start.measure();
-  house.press('Escape');
-  assert.deepEqual(held(), ['wall']);
+  for (const waiting of ['measure', 'go-to', 'passage']) {
+    start.wall();
+    start[waiting]();
+    assert.ok(house.$('#plan-hint').hidden, `${waiting}: one instruction at a time`);
+    house.press('Escape');
+    assert.deepEqual(held(), ['wall'], waiting);
+    assert.ok(!house.$('#plan-hint').hidden);
+  }
   house.$('#select-tool').click();
   start['go-to']();
   assert.ok(!viewer.planPointer?.('tap', [1, 1], { button: 0 } as PointerEvent));
   house.press('Escape');
   assert.deepEqual(held(), ['select']);
   house.$('#tool-plan-edit').click();
+});
+
+test('walls begun in Plan survive a piece placed in Vue 3D', async () => {
+  const { startPlacing } = await import('../../src/app/furniturePlacing');
+  const { wallHint } = await import('../../src/app/wallDrawing');
+  await house.install({ ...emptyHouse('Brouillon'), id: 'draft' });
+  house.app.viewer.setMode('plan');
+  if (house.$('#plan-edit-bar').hidden) house.$('#tool-plan-edit').click();
+  house.$('#wall-tool').click();
+  click([1, 1]);
+  const begun = wallHint().text;
+  house.app.viewer.setMode('overview');
+  startPlacing(placeable(catalogueEntry('chair')));
+  house.press('Escape');
+  house.app.viewer.setMode('plan');
+  assert.equal(wallHint().text, begun);
+  house.press('Escape');
+  assert.notEqual(wallHint().text, begun);
+  house.$('#select-tool').click();
+});
+
+test('« Modifier l’extérieur » opens on « Terrain » from « Modifier le plan »', () => {
+  assert.ok(!house.app.current.site && !house.$('#plan-edit-bar').hidden);
+  house.$('#tool-site-edit').click();
+  assert.equal(house.$('#site-plot').getAttribute('aria-pressed'), 'true');
+  house.$('#tool-site-edit').click();
 });
 
 test('sockets stay on the pointer and turn to face the room', async () => {

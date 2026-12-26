@@ -59,7 +59,7 @@ export function openEditBar(next: EditBar | undefined) {
 /** A Plan or exterior tool other than Sélection is on: the keys are its own. */
 export const drawingToolArmed = () =>
   !!editableProject() &&
-  !app.viewer.measureMode &&
+  !planTools.borrowed() &&
   (bar === 'site' ? !planTools.isResting('site') : !!bar && planTools.current() !== 'select');
 
 /** One tool at a time takes the Plan clicks; Sélection is the resting one. */
@@ -132,12 +132,7 @@ export function restorePlan(direction: 'undo' | 'redo') {
   return true;
 }
 
-const planHintLive = () =>
-  !!editableProject() &&
-  !!bar &&
-  !app.viewer.measureMode &&
-  !planTools.isActive('placing') &&
-  !planTools.isActive('linking');
+const planHintLive = () => !!editableProject() && !!bar && !planTools.borrowed();
 
 /** Written only when its text changes: the wall tool calls it on every pointer move. */
 export function renderPlanHint() {

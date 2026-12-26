@@ -19,6 +19,7 @@ import {
   setPlanCursor,
   setPlanTool,
 } from './planEditing';
+import { planTools } from './planTools';
 import { app } from './state';
 import { deleteTracing, loadTracing, saveTracing, type StoredTracing } from './tracingStore';
 
@@ -182,7 +183,7 @@ function endDrag(keep: boolean) {
 }
 
 export function tracingPointer(type: PlanPointerKind, at: Point2, event: PointerEvent): boolean {
-  if (!tracing || app.viewer.measureMode) return false;
+  if (!tracing || planTools.borrowed()) return false;
   if (ends) {
     hover = at;
     if (type === 'tap' && event.button === 0 && ends.length < 2) {

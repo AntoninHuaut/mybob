@@ -43,6 +43,7 @@ import {
 import { clearSelectedFurniture } from './furnitureController';
 import { applyPlanEdit } from './planHistory';
 import { addPlanSettings } from './planSettings';
+import { planTools } from './planTools';
 import { app } from './state';
 import { ARROWS, screenDirection } from './wallDrawing';
 
@@ -74,7 +75,7 @@ let drag: { index: number; to?: Point2 } | undefined;
 let inspector: SiteInspector | undefined;
 
 export const siteTool = () => tool;
-const live = () => siteEditOpen() && !!editableProject() && !app.viewer.measureMode;
+const live = () => siteEditOpen() && !!editableProject() && !planTools.borrowed();
 
 /** Back to Sélection, the outline begun given up. */
 export function restSiteTool() {
@@ -86,16 +87,17 @@ export function toggleSiteEdit() {
   const enter = () => {
     points = [];
     selection = undefined;
-    tool = !findProject(app.current.id)?.site ? 'plot' : 'select';
     openEditBar('site');
+    tool = !findProject(app.current.id)?.site ? 'plot' : 'select';
     if (tool !== 'select') takeClicks();
   };
   if (!startEditSession('site', enter)) return;
   const open = !siteEditOpen();
   points = [];
   selection = undefined;
-  tool = open && !editableProject()!.site ? 'plot' : 'select';
+  // Leaving « Modifier le plan » puts every tool down, this bar's too.
   openEditBar(open ? 'site' : undefined);
+  tool = open && !editableProject()!.site ? 'plot' : 'select';
   if (tool !== 'select') takeClicks();
   syncPlanEditing();
 }
@@ -345,12 +347,13 @@ export function sitePointer(type: PlanPointerKind, at: Point2, event: PointerEve
 
 /** Tool keys, drawing keys, Delete, Esc and undo/redo while the exterior bar is open. */
 export function siteEditKey(event: KeyboardEvent): boolean {
-  if (!live()) return false;
+  if (!editableProject()) return false;
   const key = event.key.toLowerCase();
   if ((event.ctrlKey || event.metaKey) && !event.altKey && (key === 'z' || key === 'y')) {
     restorePlan(key === 'y' || event.shiftKey ? 'redo' : 'undo');
     return true;
   }
+  if (!live()) return false;
   if (tool !== 'select' && typedKey(event)) {
     syncPlanEditing();
     return true;

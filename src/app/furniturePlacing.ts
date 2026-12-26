@@ -12,10 +12,9 @@ import type { Level, Point2 } from '../model/types';
 import type { PlanPointerKind } from '../scene/viewer';
 import { setAttribute, setHidden, setText, setTitle } from '../ui/domWrites';
 import { el, toast } from './dom';
-import { ownedProject, takeClicks } from './planEditing';
+import { ownedProject, setPlanTool, takeClicks } from './planEditing';
 import { applyPlanEdit } from './planHistory';
 import { clearPlanSelection } from './planSelection';
-import { planTools } from './planTools';
 import { snapPoint } from './pointTool';
 import { selectRoom } from './projectView';
 import { app } from './state';
@@ -74,7 +73,7 @@ export function wireFurniturePlacing(placingHost: PlacingHost) {
 /** The piece follows the pointer, in Vue 3D or Plan, until a click sets it down. */
 export function startPlacing(chosen: Placeable) {
   takeClicks('placing');
-  planTools.arm('select');
+  setPlanTool('select');
   clearPlanSelection();
   waiting = { ...chosen, shownIn: shownLevel() };
   at = landing = dropped = undefined;

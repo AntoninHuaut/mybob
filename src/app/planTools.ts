@@ -84,6 +84,10 @@ export class PlanToolRegistry {
     for (const driver of ended) driver.end!();
     return ended.length > 0;
   }
+  /** True while a tool that `take` can end has the clicks: the edit bars' own waits behind it. */
+  borrowed() {
+    return this.drivers.some((driver) => driver.end && driver.isActive());
+  }
   /** Each tool's button on the bar, and whether it is pressed. */
   buttons(): { button: string; pressed: boolean }[] {
     return this.drivers.flatMap(({ button, armed }) =>

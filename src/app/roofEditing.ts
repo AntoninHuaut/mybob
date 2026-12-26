@@ -45,6 +45,7 @@ import {
 } from './planEditing';
 import { applyPlanEdit } from './planHistory';
 import { addPlanSettings } from './planSettings';
+import { planTools } from './planTools';
 import { app } from './state';
 import { wallGridOn } from './wallDrawing';
 
@@ -72,7 +73,7 @@ export function setRoofPlace(next: RoofPlace) {
   place = next;
   syncPlanEditing();
 }
-const live = () => active && planEditBarOpen() && !!editableProject() && !app.viewer.measureMode;
+const live = () => active && planEditBarOpen() && !!editableProject() && !planTools.borrowed();
 
 /** Called by `setPlanTool`: « Toit » takes the Plan clicks while it is on. */
 export function setRoofTool(on: boolean) {

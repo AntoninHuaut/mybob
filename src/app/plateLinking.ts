@@ -7,8 +7,7 @@ import type { Point2 } from '../model/types';
 import { setAttribute, setHidden, setText } from '../ui/domWrites';
 import { el } from './dom';
 import { floorShown, shownLevel } from './furniturePlacing';
-import { setPlanCursor, takeClicks } from './planEditing';
-import { planTools } from './planTools';
+import { setPlanCursor, setPlanTool, takeClicks } from './planEditing';
 import { app } from './state';
 import { setMode, syncDisplayControls } from './viewChrome';
 
@@ -40,7 +39,7 @@ export function wirePlateLinking(linkingHost: LinkingHost) {
 
 export function startLinking(id: string, post: number) {
   takeClicks('linking');
-  planTools.arm('select');
+  setPlanTool('select');
   if (!floorShown()) setMode('plan');
   linking = { id, post, shownIn: shownLevel() };
   syncDisplayControls();

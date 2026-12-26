@@ -71,7 +71,7 @@ export class PointTool {
 
   /** The project this tool may edit now. */
   project() {
-    return this.active && planEditBarOpen() && !app.viewer.measureMode
+    return this.active && planEditBarOpen() && !planTools.borrowed()
       ? editableProject()
       : undefined;
   }
