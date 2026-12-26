@@ -58,17 +58,9 @@ test('a light under an eave hangs from its soffit', () => {
       ],
       rooms: [],
     };
-    const { fixtures, roomLights } = buildHouse(
-      lit,
-      scene,
-      materials,
-      undefined,
-      [],
-      undefined,
-      [],
-      true,
-      { ...project, levels: [lit] },
-    );
+    const { fixtures, roomLights } = buildHouse(lit, scene, materials, {
+      project: { ...project, levels: [lit] },
+    });
     near(fixtures[0].position.y, soffit, 0.05);
     assert.ok(roomLights[0].position.y < soffit);
     near(fixtures[1].position.y, level.ceilingHeight, 0.05);

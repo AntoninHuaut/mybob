@@ -210,7 +210,7 @@ dropped with a level, room or wall, and gives it back when undo or redo returns 
 - Before changing state or cameras, `setMode` resolves a valid walk destination.
   Refusal returns `false`, preserving the accepted mode, exterior, camera and active tools.
 - The displayed level is the only one with lights, furniture, picking and collisions. The
-  other levels (`otherLevels`) have no fixtures or lights (`buildHouse(..., false)`, which
+  other levels (`otherLevels`) have no fixtures or lights (`fixtureLights: false`, which
   leaves the displayed level's `RoomLights` in place) and are never picked nor collided:
   Vue 3D shows the levels under the displayed one, the maison fermée state shows them all (seen through
   the windows), Plan hides them and Visite draws the floors directly above and below the visitor, so a climb never meets an empty storey and a stair taken to a floor already drawn skips the preparation overlay (`shows`, `updateOtherLevels`). Each is built the first

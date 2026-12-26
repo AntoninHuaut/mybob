@@ -152,7 +152,6 @@ import { buildWallPaint, pickSurfaceColor, pickWallFace } from './wallPaint';
 import type { OcclusionState } from './diagnostics';
 import type { ImmersiveWalk } from './xrWalk';
 import { HeadsetSession } from './headsetSession';
-import { roofWindowWells } from '../model/ceiling';
 import { visitBend } from '../model/bend';
 
 // Babylon sends no tap for a click exactly this long after the previous one: whole milliseconds never match it.
@@ -807,18 +806,7 @@ export class HouseViewer {
     this.levelsPending = false;
     this.flightsBelow = stairsDown(project, level).map(({ stair }) => stair);
     this.bendAt = visitBend(project, level);
-    // The level above owns the stairwell opening: it also pierces this ceiling.
-    this.house = buildHouse(
-      level,
-      scene,
-      materials,
-      this.shadow,
-      levelAbove(project, level)?.floorVoids ?? [],
-      roofWindowWells(project, level),
-      stairsDown(project, level),
-      true,
-      project,
-    );
+    this.house = buildHouse(level, scene, materials, { project, shadow: this.shadow });
   }
 
   /** The displayed level's plan openings, façade cutaway and overall dimensions. */
@@ -1704,17 +1692,10 @@ export class HouseViewer {
     for (const other of project.levels) {
       if (other.id === this.level.id || !this.shows(other)) continue;
       if (this.otherLevels.some((built) => built.level.id === other.id)) continue;
-      const house = buildHouse(
-        other,
-        this.scene,
-        this.materials,
-        undefined,
-        levelAbove(project, other)?.floorVoids ?? [],
-        roofWindowWells(project, other),
-        stairsDown(project, other),
-        false,
+      const house = buildHouse(other, this.scene, this.materials, {
         project,
-      );
+        fixtureLights: false,
+      });
       for (const mesh of house.root.getChildMeshes()) {
         mesh.isPickable = false;
         mesh.checkCollisions = false;

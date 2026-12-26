@@ -90,7 +90,7 @@ test('the visible ceiling participates in solar occlusion and its enabled state 
       (key) => [key, mat],
     ),
   ) as unknown as Materials;
-  const house = buildHouse(level, scene, materials, shadows);
+  const house = buildHouse(level, scene, materials, { shadow: shadows });
   const casters = shadows.getShadowMap()!.renderList!;
   assert.ok(casters.includes(house.ceiling));
   assert.equal(house.ceiling.isEnabled(), false);

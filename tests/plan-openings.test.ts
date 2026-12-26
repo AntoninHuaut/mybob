@@ -626,9 +626,9 @@ test('setPlanStyle switches house floors to clean drafting paper with softened c
     wallTiles: () => shared,
     floor: () => customMat,
   } as unknown as Materials;
-  const house = buildHouse(level, scene, materials, undefined, [], undefined, [], false, {
-    ...project,
-    levels: [level],
+  const house = buildHouse(level, scene, materials, {
+    project: { ...project, levels: [level] },
+    fixtureLights: false,
   });
   const finished = scene.getMeshByName('finished-floor')!;
   const custom = scene.getMeshByName(`floor:${inside.rooms[0].id}`)!;

@@ -57,13 +57,14 @@ import {
 import { stairLayout } from '../model/stairGeometry';
 import { squareFootprint, stairRailing, stairwellGuard } from '../model/stairRailing';
 import { guardMesh, stairBoard, stairFrame } from './stairFrame';
-import { levelBelow } from '../model/stairs';
+import { levelAbove, levelBelow, stairsDown } from '../model/stairs';
 import {
   ceilingHeightAt,
   ceilingProfile,
   ceilingSteps,
   ceilingTriangles,
   type CeilingWells,
+  roofWindowWells,
 } from '../model/ceiling';
 
 /**
@@ -449,20 +450,24 @@ function mergeLeafParts(parts: Mesh[], hinge: TransformNode): Mesh {
   return merged;
 }
 
+interface HouseOptions {
+  /** The house around the level: stairwells, roof windows, flues and the flights landing here. */
+  project?: HouseProject;
+  shadow?: ShadowGenerator;
+  /** False for a level shown only stacked (Vue 3D and its maison fermée state): no fixtures, no lights. */
+  fixtureLights?: boolean;
+}
+
 export function buildHouse(
   level: Level,
   scene: Scene,
   materials: Materials,
-  shadow?: ShadowGenerator,
-  ceilingVoids: Point2[][] = [],
-  /** Wells of the roof windows over a sloping ceiling (`roofWindowWells`). */
-  wells?: CeilingWells,
-  /** Flights of the level below landing on this one (`stairsDown`). */
-  flightsBelow: { stair: Stair; base: Level }[] = [],
-  /** False for a level shown only stacked (Vue 3D and its maison fermée state): no fixtures, no lights. */
-  fixtureLights = true,
-  project?: HouseProject,
+  { project, shadow, fixtureLights = true }: HouseOptions = {},
 ): HouseScene {
+  // The level above owns the stairwell opening: it also pierces this ceiling.
+  const ceilingVoids = (project && levelAbove(project, level)?.floorVoids) ?? [];
+  const wells = project && roofWindowWells(project, level);
+  const flightsBelow = project ? stairsDown(project, level) : [];
   const root = new TransformNode(`level:${level.id}`, scene);
   root.position.y = level.elevation;
   const box = (
@@ -697,7 +702,7 @@ export function buildHouse(
   };
   for (const stair of level.stairs ?? []) flight(stair, 0, 'up', level.walls);
   // Built below this floor, inside its void, and walked down in the visit (shown there only).
-  const stairsDown = flightsBelow.flatMap(({ stair, base }) =>
+  const treadsDown = flightsBelow.flatMap(({ stair, base }) =>
     flight(stair, base.elevation - level.elevation, 'down', base.walls),
   );
   if (flightsBelow.some(({ stair }) => stair.open)) {
@@ -1466,7 +1471,7 @@ export function buildHouse(
     doors,
     roomLights,
     highlights,
-    stairsDown,
+    stairsDown: treadsDown,
     paint,
     wallNodes,
     wallPieces,
