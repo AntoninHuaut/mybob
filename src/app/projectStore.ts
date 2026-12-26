@@ -40,6 +40,7 @@ function setImported(list: HouseProject[]) {
  * projects could not be read (kept aside, exportable from a banner).
  */
 export function restoreLibrary(bundled: HouseProject[]): number {
+  stale = false;
   lastRaw = localStorage.getItem(PROJECTS_KEY);
   const restored = restoreProjects(localStorage, PROJECTS_KEY, validateProject);
   unpersistedQuarantine = restored.unpersisted;
@@ -153,7 +154,7 @@ function putBack(saved: (readonly [key: string, value: string | null])[]) {
 }
 
 /** The rescue file of the projects that could not be read. */
-export const unreadableProjects = () =>
+export const unreadableProjectsFile = () =>
   quarantineExport(localStorage, PROJECTS_KEY, unpersistedQuarantine);
 
 /** False when the browser refuses. */

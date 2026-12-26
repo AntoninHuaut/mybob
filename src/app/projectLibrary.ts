@@ -31,7 +31,7 @@ import {
   markProjectsStale,
   PROJECTS_KEY,
   saveImported,
-  unreadableProjects,
+  unreadableProjectsFile,
   watchStaleProjects,
 } from './projectStore';
 import { app, MAX_IMPORTED } from './state';
@@ -115,10 +115,12 @@ function showStaleBanner() {
   setLayoutStatus('Modifié dans un autre onglet · rechargez la page', true, 'À recharger');
 }
 
+// From the start: a link opened then may already find another tab's write.
+watchStaleProjects(showStaleBanner);
+
 /** Watches other tabs' writes to the project list and to the projects' furniture. */
 export function wireProjectStorageWatch() {
   app.layoutSession.onStale = showStaleBanner;
-  watchStaleProjects(showStaleBanner);
   window.addEventListener('storage', (event) => {
     if (event.storageArea !== localStorage) return;
     if (event.key === null || event.key === furnishingStorageKey(app.current.id))
@@ -150,7 +152,7 @@ export function showQuarantineBanner(count: number) {
   download.dataset.size = 'sm';
   download.textContent = 'Télécharger';
   download.addEventListener('click', () =>
-    downloadText('projets-non-restaures.json', unreadableProjects()),
+    downloadText('projets-non-restaures.json', unreadableProjectsFile()),
   );
   const discard = document.createElement('button');
   discard.type = 'button';
@@ -415,8 +417,8 @@ export async function installHouse(
       renderProjectOptions();
       loadProject(incoming.activeId);
     } catch (error) {
-      undo();
       Object.assign(app, { readOnlyLink, receivedShare, receivedProjects });
+      undo();
       for (const [id, entry] of entries) layoutSession.restore(id, entry);
       renderProjectOptions();
       loadProject(previousProjectId, previousLevelId);
@@ -517,16 +519,11 @@ export async function renameProject() {
 export function forgetProjects(gone: HouseProject[]) {
   const keys = gone.flatMap(projectStorageKeys);
   try {
-    const undo = saveImported(
+    saveImported(
       importedProjects().filter((project) => !gone.includes(project)),
       keys,
+      () => keys.forEach((key) => localStorage.removeItem(key)),
     );
-    try {
-      for (const key of keys) localStorage.removeItem(key);
-    } catch (error) {
-      undo();
-      throw error;
-    }
   } catch {
     toast(
       'Suppression impossible : la mémoire locale est indisponible. Votre projet reste ouvert.',

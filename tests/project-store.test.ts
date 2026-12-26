@@ -9,7 +9,7 @@ import {
   PROJECTS_KEY,
   restoreLibrary,
   saveImported,
-  unreadableProjects,
+  unreadableProjectsFile,
   watchStaleProjects,
 } from '../src/app/projectStore';
 
@@ -61,8 +61,6 @@ test('undoing a save gives back the list and the keys it changed, and touches no
   assert.deepEqual(stored, before);
   assert.deepEqual(written, [PROJECTS_KEY, 'paint'], 'another tab hears of no other edit');
   assert.deepEqual(ids(), ['a', 'b']);
-  // The list is known as stored: the next save is not taken for another tab's.
-  saveImported([]);
 });
 
 test('a save the browser refuses changes nothing', () => {
@@ -90,13 +88,12 @@ test('projects that could not be set aside are not overwritten', () => {
   assert.equal(restoreLibrary([demo]), 1);
   assert.throws(() => saveImported([project('a')]), /quarantaine/);
   assert.equal(stored.get(PROJECTS_KEY), `[${broken}]`);
-  assert.deepEqual(JSON.parse(unreadableProjects()), [{ id: 'broken' }]);
+  assert.deepEqual(JSON.parse(unreadableProjectsFile()), [{ id: 'broken' }]);
   assert.ok(discardUnreadableProjects());
   saveImported([project('a')]);
   assert.deepEqual(ids(), ['a']);
 });
 
-// Last: a tab that found another one's write saves nothing until it is reloaded.
 test('the list another tab wrote is never overwritten', () => {
   restoreLibrary([demo]);
   let reported = 0;

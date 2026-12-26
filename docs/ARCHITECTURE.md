@@ -192,7 +192,7 @@ level, while an import that does so is refused.
 A plan snapshot carries neither furniture nor local paint. `app/planHistory.ts` keeps what a step
 dropped with a level, room or wall, and gives it back when undo or redo returns to that plan.
 Furniture that cannot be saved refuses the whole step, and a failed step puts the plan, furniture
-and paint back (`saveImported`). Paint that cannot be saved refuses nothing.
+and paint back. Paint that cannot be saved refuses nothing.
 
 `src/projectStorage.ts` owns the reading of `projects:v1`:
 
