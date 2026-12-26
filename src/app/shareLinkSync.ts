@@ -25,15 +25,13 @@ import { app } from './state';
 import {
   currentHouse,
   downloadProject,
-  houseProjects,
-  importedProjects,
   installFurnishing,
   installHouse,
-  lastShownProject,
   readHouse,
   storedHouse,
   withFurniture,
 } from './projectLibrary';
+import { houseProjects, importedProjects, lastShownProject } from './projectStore';
 import { loadProject } from './projectView';
 
 /*

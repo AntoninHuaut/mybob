@@ -20,15 +20,8 @@ import { activeButton, el, toast } from './dom';
 import { app } from './state';
 import { openWithFeedback } from './projectOpening';
 import { mountFurniture, restFurniture, unmountFurniture } from './furnitureController';
-import {
-  bundledFurnishing,
-  displayedSubprojects,
-  findProject,
-  firstProject,
-  isImported,
-  rememberSubproject,
-  renderProjectOptions,
-} from './projectLibrary';
+import { bundledFurnishing, displayedSubprojects, renderProjectOptions } from './projectLibrary';
+import { findProject, firstProject, isImported, rememberSubproject } from './projectStore';
 import { applyNavigationPreferences, applyQuality } from './preferences';
 import { scheduleLinkHashUpdate } from './shareLinkSync';
 import { endWallBrush, mountRoomPaint, paintedProject } from './roomPaint';

@@ -40,13 +40,8 @@ import { isLegacyShareLink, isShareLink } from './model/shareLink';
 import { app } from './app/state';
 import { el, openDialog, toast } from './app/dom';
 import { furnitureBuildMs } from './app/furnitureController';
-import {
-  findProject,
-  firstProject,
-  renderProjectOptions,
-  restoreLibrary,
-  showQuarantineBanner,
-} from './app/projectLibrary';
+import { renderProjectOptions, showQuarantineBanner } from './app/projectLibrary';
+import { findProject, firstProject, restoreLibrary } from './app/projectStore';
 import { loadProject } from './app/projectView';
 import { readOnboarding, showStartCard } from './app/preferences';
 import { adviseChromium } from './ui/browserAdvice';

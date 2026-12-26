@@ -26,7 +26,7 @@ const file = (id: string) => ({
 const names = () => [...house.$('#subproject-list').children].map((item) => item.textContent);
 const shown = () => house.app.current.subproject?.name;
 const pieces = (id: string) => house.app.layoutSession.load(id, GROUND).length;
-const stored = (id: string) => house.library.houseProjects(id).map((project) => project.id);
+const stored = (id: string) => house.store.houseProjects(id).map((project) => project.id);
 const until = async (done: () => boolean, message: string) => {
   for (let i = 0; i < 100; i++) {
     if (done()) return;
@@ -76,11 +76,11 @@ test('changing sub-project keeps the level and the camera, and each keeps its ow
 
   const before = pieces('edits/a');
   house.app.layoutSession.save('edits/a', GROUND, []);
-  const current = house.library.findProject('edits/a')!;
+  const current = house.store.findProject('edits/a')!;
   house.planHistory.applyPlanEdit(current, deleteLevel(current, UPPER), GROUND);
   assert.equal(pieces('edits/b'), before);
   assert.equal(house.stored('edits/b')!.levels.length, 2);
-  house.planHistory.restorePlanEdit(house.library.findProject('edits/a')!, 'undo');
+  house.planHistory.restorePlanEdit(house.store.findProject('edits/a')!, 'undo');
   assert.equal(house.app.current.levels.length, 2);
   assert.equal(shown(), 'Sans escalier');
 });
@@ -101,7 +101,7 @@ test('duplicating a plan alone makes a house of two, renamed and removed one by 
   await named(house.library.renameProject, 'Maison neuve');
   assert.deepEqual(names(), ['Projet initial', 'Avec combles']);
   assert.deepEqual(
-    house.library.houseProjects('grown').map((project) => project.name),
+    house.store.houseProjects('grown').map((project) => project.name),
     ['Maison neuve', 'Maison neuve'],
   );
 
@@ -202,9 +202,9 @@ test('a house with unreadable furniture is not copied as if it were empty', asyn
   await house.install(file('broken'));
   localStorage.setItem(furnishingStorageKey('broken/a'), '{');
   house.app.layoutSession.reread('broken/a');
-  const count = house.library.importedProjects().length;
+  const count = house.store.importedProjects().length;
   await named(() => house.library.duplicateProject(), 'Copie');
-  assert.equal(house.library.importedProjects().length, count);
+  assert.equal(house.store.importedProjects().length, count);
   assert.match(house.$('#toast').textContent!, /lire les aménagements/);
 });
 

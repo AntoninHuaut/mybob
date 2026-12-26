@@ -2,14 +2,7 @@ import { dialogActionsClass, dialogActionsStartClass } from '../ui/dialogLayout'
 import { userMessage } from '../errorMessage';
 import type { HouseProject } from '../model/types';
 import { validateProject } from '../model/validate';
-import { emptyHouse } from '../model/wallDraft';
 import type { ShareDocument } from '../model/linkPacker';
-import {
-  clearQuarantine,
-  persistQuarantine,
-  quarantineExport,
-  restoreProjects,
-} from '../projectStorage';
 import { escapeHtml as esc } from '../ui/format';
 import { icon } from '../ui/icons';
 import { chooseItem, menuChoice } from '../ui/menuChoice';
@@ -18,7 +11,6 @@ import { chooseProjectToReplace } from '../ui/chooseProjectToReplace';
 import { askProjectName, exportFileName, importDefaultName } from '../ui/projectName';
 import {
   emptyFurnishing,
-  STALE_MESSAGE,
   readFurnishing,
   furnishingStorageKey,
   legacyFurnishingStorageKeys,
@@ -26,7 +18,23 @@ import {
 } from '../furniture/layouts';
 import { houseId, joinHouse, plansOf, splitHouse, type HouseDocument } from '../model/subprojects';
 import { closeDialog, downloadText, el, openDialog, pauseForDialog, toast } from './dom';
-import { app, MAX_IMPORTED, STORAGE } from './state';
+import {
+  activeSubprojectKey,
+  allProjects,
+  assertProjectsUnchanged,
+  discardUnreadableProjects,
+  findProject,
+  firstProject,
+  houseProjects,
+  importedProjects,
+  lastShownProject,
+  markProjectsStale,
+  PROJECTS_KEY,
+  saveImported,
+  unreadableProjectsFile,
+  watchStaleProjects,
+} from './projectStore';
+import { app, MAX_IMPORTED } from './state';
 import { deleteProjectTracings } from './tracingStore';
 import { clearProjectHistories, setLayoutStatus } from './furnitureController';
 import { loadProject } from './projectView';
@@ -36,59 +44,13 @@ import { paintedProject, paintStorageKey } from './roomPaint';
 import { solarStorageKey } from '../ui/solarPanel';
 
 /*
- * The project list, one entry per sub-project of a house: bundled projects, projects imported
- * into this browser (localStorage), and the documents that move a project in or out — JSON
- * export, import and link installation.
+ * What the visitor does with the projects of `projectStore`: the menu of houses, and the documents
+ * that move a project in or out — JSON export, import and link installation.
  */
-
-/** Bundled projects, then imported ones; an import with a bundled identifier replaces it. */
-let projects: HouseProject[] = [];
-let imported: HouseProject[] = [];
-let builtins: HouseProject[] = [];
-/** The project list as last read or written by this tab, to detect another tab's write. */
-let projectsRaw: string | null = null;
-let projectsStale = false;
-/** Rejected entries that failed to write to the quarantine key and still rely on `STORAGE`. */
-let unpersistedQuarantine: string[] = [];
-
-export function findProject(id: string) {
-  return projects.find((project) => project.id === id);
-}
-
-/** The sub-projects of a house, in their order. */
-export const houseProjects = (house: string) =>
-  projects.filter((project) => houseId(project) === house);
-
-const activeSubprojectKey = (house: string) =>
-  `maison-atelier:active-subproject:${encodeURIComponent(house)}`;
-
-/** Remembers which sub-project a house opens on. */
-export function rememberSubproject(project: HouseProject) {
-  if (project.subproject)
-    localStorage.setItem(activeSubprojectKey(project.subproject.house), project.id);
-}
-
-/** The sub-project a house opens on: the last one shown, else its first. */
-export function lastShownProject(house: string): HouseProject | undefined {
-  const all = houseProjects(house);
-  const last = localStorage.getItem(activeSubprojectKey(house));
-  return all.find((project) => project.id === last) ?? all[0];
-}
 
 /** The displayed house's sub-projects, whether it is owned or received by link. */
 export const displayedSubprojects = () =>
   app.readOnlyLink ? app.receivedProjects : houseProjects(houseId(app.current));
-
-/** The project to show when the requested one is gone. */
-export function firstProject(): HouseProject | undefined {
-  return projects[0];
-}
-
-export const importedProjects = (): readonly HouseProject[] => imported;
-
-export function isImported(id: string) {
-  return imported.some((project) => project.id === id);
-}
 
 const houseCount = (list: readonly HouseProject[]) => new Set(list.map(houseId)).size;
 /** One line per house, by its identifier and name. */
@@ -111,32 +73,14 @@ export function bundledFurnishing(project: HouseProject): Furnishing | undefined
   }
 }
 
-/**
- * Start-up: the bundled projects, then the ones this browser kept. Returns how many stored
- * projects could not be read (kept aside, exportable from a banner).
- */
-export function restoreLibrary(bundled: HouseProject[]): number {
-  builtins = bundled;
-  projectsRaw = localStorage.getItem(STORAGE);
-  const restored = restoreProjects(localStorage, STORAGE, validateProject);
-  unpersistedQuarantine = restored.unpersisted;
-  imported.push(...restored.projects);
-  if (!builtins.length && !imported.length) builtins = [emptyHouse('nouvelle-maison')];
-  return restored.quarantined + restored.unpersisted.length;
-}
-
 export function renderProjectOptions() {
-  const importedHouses = new Set(imported.map(houseId));
-  projects = [...builtins.filter((p) => !importedHouses.has(houseId(p))), ...imported];
   el('#project-list').replaceChildren(
-    ...houses(projects).map(([id, name]) => menuChoice('house', id, name)),
+    ...houses(allProjects()).map(([id, name]) => menuChoice('house', id, name)),
   );
   const quota = document.querySelector('#project-quota');
+  const count = houseCount(importedProjects());
   if (quota)
-    quota.textContent =
-      houseCount(imported) >= Math.ceil(MAX_IMPORTED * 0.75)
-        ? `${houseCount(imported)}/${MAX_IMPORTED}`
-        : '';
+    quota.textContent = count >= Math.ceil(MAX_IMPORTED * 0.75) ? `${count}/${MAX_IMPORTED}` : '';
 }
 
 /* ---------------------------------------------------------------------------------------------- */
@@ -171,6 +115,9 @@ function showStaleBanner() {
   setLayoutStatus('Modifié dans un autre onglet · rechargez la page', true, 'À recharger');
 }
 
+// From the start: a link opened then may already find another tab's write.
+watchStaleProjects(showStaleBanner);
+
 /** Watches other tabs' writes to the project list and to the projects' furniture. */
 export function wireProjectStorageWatch() {
   app.layoutSession.onStale = showStaleBanner;
@@ -178,13 +125,12 @@ export function wireProjectStorageWatch() {
     if (event.storageArea !== localStorage) return;
     if (event.key === null || event.key === furnishingStorageKey(app.current.id))
       app.layoutSession.markStale(app.current.id);
-    else if (event.key === STORAGE) projectsStale = true;
+    else if (event.key === PROJECTS_KEY) markProjectsStale();
     else {
-      const other = projects.find(({ id }) => furnishingStorageKey(id) === event.key);
+      const other = allProjects().find(({ id }) => furnishingStorageKey(id) === event.key);
       if (other) app.layoutSession.reread(other.id);
       if (other && houseId(other) === houseId(app.current)) scheduleLinkHashUpdate();
     }
-    if (projectsStale) showStaleBanner();
   });
 }
 
@@ -206,10 +152,7 @@ export function showQuarantineBanner(count: number) {
   download.dataset.size = 'sm';
   download.textContent = 'Télécharger';
   download.addEventListener('click', () =>
-    downloadText(
-      'projets-non-restaures.json',
-      quarantineExport(localStorage, STORAGE, unpersistedQuarantine),
-    ),
+    downloadText('projets-non-restaures.json', unreadableProjectsFile()),
   );
   const discard = document.createElement('button');
   discard.type = 'button';
@@ -218,11 +161,10 @@ export function showQuarantineBanner(count: number) {
   discard.dataset.size = 'sm';
   discard.textContent = 'Supprimer la quarantaine';
   discard.addEventListener('click', () => {
-    if (!clearQuarantine(localStorage, STORAGE)) {
+    if (!discardUnreadableProjects()) {
       toast('Impossible de supprimer la quarantaine sur cet ordinateur.');
       return;
     }
-    unpersistedQuarantine = [];
     banner.remove();
     toast('Projets non restaurés supprimés de cet ordinateur.');
   });
@@ -237,87 +179,9 @@ export function showQuarantineBanner(count: number) {
   document.body.prepend(banner);
 }
 
-/** Refuses to overwrite the project list if another tab rewrote it since our read. */
-function assertProjectsUnchanged() {
-  if (projectsStale || localStorage.getItem(STORAGE) !== projectsRaw) {
-    projectsStale = true;
-    showStaleBanner();
-    throw new Error(STALE_MESSAGE);
-  }
-}
-
-/**
- * Saves a geometry edit and shows it. `moveLocalData` brings the furniture and paint stored apart
- * in line with it: when it, the save or the display throws, everything is put back.
- */
-export function savePlanProject(
-  before: HouseProject,
-  after: HouseProject,
-  moveLocalData: () => void,
-  showLevel?: string,
-) {
-  assertProjectsUnchanged();
-  if (app.readOnlyLink || before.id !== app.current.id || !imported.includes(before))
-    throw new Error('Le projet a changé. Rouvrez le plan.');
-  validateProject(after);
-  const previous = imported;
-  const next = imported.map((project) => (project === before ? after : project));
-  const shownLevel = app.viewer.level.id;
-  const levelId = showLevel ?? shownLevel;
-  const view = showLevel ? undefined : app.viewer.planView();
-  const in3d = !showLevel && app.viewer.mode === 'overview';
-  const keep = in3d
-    ? { mode: 'overview' as const, exterior: false, camera: app.viewer.cameraView() }
-    : { mode: 'plan' as const, exterior: false };
-  const { layoutSession } = app;
-  const furniture = layoutSession.capture(before.id);
-  // The project list first: once the other two are removed, each old value fits again.
-  const saved = backup([STORAGE, furnishingStorageKey(before.id), paintStorageKey(before.id)]);
-  const putBack = () => {
-    restoreBackup(saved);
-    projectsRaw = localStorage.getItem(STORAGE);
-    layoutSession.restore(before.id, furniture);
-  };
-  try {
-    moveLocalData();
-    writeProjects(next);
-  } catch (error) {
-    putBack();
-    throw error;
-  }
-  imported = next;
-  try {
-    renderProjectOptions();
-    loadProject(after.id, levelId, undefined, keep);
-    if (view) app.viewer.restorePlanView(view);
-  } catch (error) {
-    putBack();
-    imported = previous;
-    renderProjectOptions();
-    loadProject(before.id, shownLevel, undefined, keep);
-    throw error;
-  }
-}
-
-function writeProjects(list: HouseProject[]) {
-  if (unpersistedQuarantine.length > 0) {
-    if (!persistQuarantine(localStorage, STORAGE, unpersistedQuarantine)) {
-      throw new Error(
-        'Impossible d’enregistrer : des projets non restaurés n’ont pas pu être mis en quarantaine. Téléchargez-les avant de modifier la liste.',
-      );
-    }
-    unpersistedQuarantine = [];
-  }
-  const text = JSON.stringify(list);
-  localStorage.setItem(STORAGE, text);
-  projectsRaw = text;
-}
-
 /** Saves a changed project list, the displayed house staying selected. */
 export function saveProjects(next: HouseProject[]) {
-  assertProjectsUnchanged();
-  writeProjects(next);
-  imported = next;
+  saveImported(next);
   renderProjectOptions();
   chooseItem(el('#project-list'), 'house', houseId(app.current));
 }
@@ -468,16 +332,6 @@ function projectStorageKeys(project: HouseProject) {
   ];
 }
 
-type Backup = [key: string, value: string | null][];
-const backup = (keys: string[]): Backup => keys.map((key) => [key, localStorage.getItem(key)]);
-function restoreBackup(saved: Backup) {
-  // An untouched key is not written again: another tab would take it for an edit.
-  const entries = saved.filter(([key, value]) => localStorage.getItem(key) !== value);
-  // Near the quota, the old values only fit once the new ones are gone.
-  for (const [key] of entries) if (key !== STORAGE) localStorage.removeItem(key);
-  for (const [key, value] of entries) if (value !== null) localStorage.setItem(key, value);
-}
-
 function purgeProjectData(project: HouseProject) {
   for (const key of projectStorageKeys(project)) {
     try {
@@ -515,7 +369,7 @@ export async function installHouse(
     ))
   )
     return false;
-  const others = imported.filter((project) => houseId(project) !== house);
+  const others = importedProjects().filter((project) => houseId(project) !== house);
   let next = [...others, ...added];
   let replaced: HouseProject[] = [];
   if (houseCount(next) > MAX_IMPORTED) {
@@ -533,30 +387,28 @@ export async function installHouse(
   }
   return openWithFeedback(() => {
     assertProjectsUnchanged();
-    const previous = imported;
     const previousProjectId = app.current.id;
     const previousLevelId = app.viewer.level.id;
     const touched = [...new Map([...existing, ...added].map((p) => [p.id, p])).values()];
     const entries = touched.map(({ id }) => [id, layoutSession.capture(id)] as const);
     const keys = [...touched.flatMap(projectStorageKeys), activeSubprojectKey(house)];
-    const saved = backup(keys);
     const { readOnlyLink, receivedShare, receivedProjects } = app;
+    let undo: () => void;
     try {
-      // The document carries its paint and its sun: earlier local choices would override them.
-      for (const key of keys) localStorage.removeItem(key);
-      for (const { project, furnishing } of incoming.projects)
-        localStorage.setItem(
-          furnishingStorageKey(project.id),
-          JSON.stringify(furnishing ?? emptyFurnishing(project.levels.map((level) => level.id))),
-        );
-      writeProjects(next);
+      undo = saveImported(next, keys, () => {
+        // The document carries its paint and its sun: earlier local choices would override them.
+        for (const key of keys) localStorage.removeItem(key);
+        for (const { project, furnishing } of incoming.projects)
+          localStorage.setItem(
+            furnishingStorageKey(project.id),
+            JSON.stringify(furnishing ?? emptyFurnishing(project.levels.map((level) => level.id))),
+          );
+      });
     } catch {
-      restoreBackup(saved);
       throw new Error(
         'La mémoire locale est indisponible ou pleine. Exportez vos projets avant de libérer de la place.',
       );
     }
-    imported = next;
     incoming.projects.forEach(installFurnishing);
     for (const { id } of touched) clearProjectHistories(id);
     try {
@@ -565,11 +417,8 @@ export async function installHouse(
       renderProjectOptions();
       loadProject(incoming.activeId);
     } catch (error) {
-      imported = previous;
       Object.assign(app, { readOnlyLink, receivedShare, receivedProjects });
-      for (const key of keys) localStorage.removeItem(key);
-      writeProjects(previous);
-      restoreBackup(saved);
+      undo();
       for (const [id, entry] of entries) layoutSession.restore(id, entry);
       renderProjectOptions();
       loadProject(previousProjectId, previousLevelId);
@@ -647,13 +496,13 @@ export function promptDuplicateDemo(kind: 'plan' | 'site', afterOpen: () => void
 
 /** « Renommer »: the imported project on screen takes a new name; nothing else changes. */
 export async function renameProject() {
-  const before = imported.find((project) => project.id === app.current.id);
+  const before = importedProjects().find(({ id }) => id === app.current.id);
   if (!before || app.readOnlyLink) return;
   const name = await askProjectName('Renommer le projet', before.name, 'Renommer', pauseForDialog);
   if (name === undefined || name === before.name) return;
   try {
     saveProjects(
-      imported.map((project) =>
+      importedProjects().map((project) =>
         houseId(project) === houseId(before) ? { ...project, name } : project,
       ),
     );
@@ -668,26 +517,19 @@ export async function renameProject() {
 
 /** Takes projects and all they own out of this browser; false, with nothing changed, if it fails. */
 export function forgetProjects(gone: HouseProject[]) {
-  const keys = [STORAGE, ...gone.flatMap(projectStorageKeys)];
-  let saved: Backup = [];
-  const next = imported.filter((project) => !gone.includes(project));
+  const keys = gone.flatMap(projectStorageKeys);
   try {
-    assertProjectsUnchanged();
-    saved = backup(keys);
-    writeProjects(next);
-    for (const key of keys.slice(1)) localStorage.removeItem(key);
+    saveImported(
+      importedProjects().filter((project) => !gone.includes(project)),
+      keys,
+      () => keys.forEach((key) => localStorage.removeItem(key)),
+    );
   } catch {
-    try {
-      restoreBackup(saved);
-    } catch {
-      /* Keep reporting the failed operation if storage remains unavailable. */
-    }
     toast(
       'Suppression impossible : la mémoire locale est indisponible. Votre projet reste ouvert.',
     );
     return false;
   }
-  imported = next;
   gone.forEach(purgeProjectData);
   renderProjectOptions();
   return true;
@@ -695,7 +537,7 @@ export function forgetProjects(gone: HouseProject[]) {
 
 /** « Supprimer »: an imported house leaves this browser, after confirmation. */
 export function openRemoveProject() {
-  const project = imported.find((project) => project.id === app.current.id);
+  const project = importedProjects().find(({ id }) => id === app.current.id);
   if (!project) return;
   const all = houseProjects(houseId(project));
   const contents =
@@ -711,7 +553,10 @@ export function openRemoveProject() {
       if (!forgetProjects(all)) return;
       localStorage.removeItem(activeSubprojectKey(houseId(project)));
       closeDialog();
-      await showAfterRemoval(projects[0].id, 'Projet et aménagements supprimés de cet ordinateur.');
+      await showAfterRemoval(
+        firstProject()!.id,
+        'Projet et aménagements supprimés de cet ordinateur.',
+      );
     },
   );
 }

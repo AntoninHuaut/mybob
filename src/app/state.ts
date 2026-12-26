@@ -9,8 +9,6 @@ import { READ_ONLY_MESSAGE } from '../furniture/session';
 import { parseOnboarding, type OnboardingState } from '../ui/onboarding';
 import { MAX_IMPORTED_PROJECTS } from '../projectStorage';
 
-/** Imported projects, as a JSON array; the key keeps its historical prefix on purpose. */
-export const STORAGE = 'maison-atelier:projects:v1';
 export const MAX_IMPORTED = MAX_IMPORTED_PROJECTS;
 export const READ_ONLY_TOAST = READ_ONLY_MESSAGE;
 

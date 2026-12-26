@@ -5,18 +5,33 @@ import {
   stepPlanHistory,
   type PlanHistory,
 } from '../model/planHistory';
-import { LayoutSaveWarning, type RemovedLevels } from '../furniture/layouts';
+import { furnishingStorageKey, LayoutSaveWarning, type RemovedLevels } from '../furniture/layouts';
 import type { PaintOverrides } from '../model/paint';
 import type { HouseProject } from '../model/types';
+import { validateProject } from '../model/validate';
+import type { CameraView, ViewMode } from '../scene/viewer';
 import { recordEdit, recordStep } from './editOrder';
-import { savePlanProject } from './projectLibrary';
-import { prunePaintForProject, restorePaintForProject } from './roomPaint';
+import { assertProjectsUnchanged, importedProjects, saveImported } from './projectStore';
+import { paintStorageKey, prunePaintForProject, restorePaintForProject } from './roomPaint';
 import { app } from './state';
 
 // One history per Project id, so renaming a project keeps it.
 const histories = new Map<string, PlanHistory>();
-// Saving reloads the view before the history entry exists: the edit bar refreshes afterwards.
-let changed = () => {};
+
+interface PlanHistoryHost {
+  show(
+    projectId: string,
+    levelId: string,
+    keep: { mode: ViewMode; exterior: boolean; camera?: CameraView },
+  ): void;
+  /** Saving reloads the view before the history entry exists: the edit bar refreshes afterwards. */
+  changed(): void;
+}
+let host: PlanHistoryHost = { show() {}, changed() {} };
+
+export function hostPlanHistory(historyHost: PlanHistoryHost) {
+  host = historyHost;
+}
 
 /** What the plan does not carry and a step away from it dropped, given back on returning to it. */
 interface Kept {
@@ -66,8 +81,47 @@ function replacePlan(
       );
     }
   };
-  savePlanProject(current, target, moveLocalData, levelId);
+  saveAndShow(current, target, moveLocalData, levelId);
   if (dropped) kept.set(current, dropped);
+}
+
+/**
+ * Saves a geometry edit and shows it. `moveLocalData` brings the furniture and paint stored apart
+ * in line with it: when it, the save or the display throws, everything is put back.
+ */
+function saveAndShow(
+  before: HouseProject,
+  after: HouseProject,
+  moveLocalData: () => void,
+  showLevel?: string,
+) {
+  assertProjectsUnchanged();
+  const { viewer, layoutSession } = app;
+  if (app.readOnlyLink || before.id !== app.current.id || !importedProjects().includes(before))
+    throw new Error('Le projet a changé. Rouvrez le plan.');
+  validateProject(after);
+  const shownLevel = viewer.level.id;
+  const view = showLevel ? undefined : viewer.planView();
+  const in3d = !showLevel && viewer.mode === 'overview';
+  const keep = in3d
+    ? { mode: 'overview' as const, exterior: false, camera: viewer.cameraView() }
+    : { mode: 'plan' as const, exterior: false };
+  const furniture = layoutSession.capture(before.id);
+  let undo: (() => void) | undefined;
+  try {
+    undo = saveImported(
+      importedProjects().map((project) => (project === before ? after : project)),
+      [furnishingStorageKey(before.id), paintStorageKey(before.id)],
+      moveLocalData,
+    );
+    host.show(after.id, showLevel ?? shownLevel, keep);
+    if (view) viewer.restorePlanView(view);
+  } catch (error) {
+    undo?.();
+    layoutSession.restore(before.id, furniture);
+    if (undo) host.show(before.id, shownLevel, keep);
+    throw error;
+  }
 }
 
 /** The plan of `step` under the present names: renaming is not a plan edit. */
@@ -78,10 +132,6 @@ function underPresentNames({ name, subproject }: HouseProject, step: HouseProjec
 
 export function forgetPlanHistory(projectId: string) {
   histories.delete(projectId);
-}
-
-export function watchPlanHistory(listener: () => void) {
-  changed = listener;
 }
 
 export function planHistory(project: HouseProject): PlanHistory {
@@ -102,7 +152,7 @@ function commit(
   replacePlan(current, commitPlanEdit(current, edited), from, levelId);
   histories.set(current.id, recordPlanEdit(planHistory(current), current));
   recordEdit('plan');
-  changed();
+  host.changed();
 }
 
 /** One undoable edit back to `start`, with what the steps since then dropped. */
@@ -118,5 +168,5 @@ export function restorePlanEdit(current: HouseProject, direction: keyof PlanHist
   replacePlan(current, underPresentNames(current, step.target), [step.target]);
   histories.set(current.id, step.history);
   recordStep('plan', direction);
-  changed();
+  host.changed();
 }

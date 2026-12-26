@@ -28,7 +28,7 @@ import { showToolOptions } from '../ui/planToolOptions';
 import { SiteInspector } from '../ui/siteInspector';
 import { activeButton, el } from './dom';
 import { startEditSession, syncHistoryButtons } from './editSession';
-import { findProject } from './projectLibrary';
+import { findProject } from './projectStore';
 import {
   editableProject,
   openEditBar,

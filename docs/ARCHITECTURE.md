@@ -31,7 +31,8 @@ One line per area: **area** — files — role.
 - **Screen state** — `src/app/state.ts`, `dom.ts` — Shared `app` state (one writer per field), `el`, `toast`, dialogs
 - **Displayed project** — `src/app/projectView.ts` — `loadProject`, level change, room list, card, labels and mini-map
 - **Project and level transitions** — `src/app/projectOpening.ts` — Modal input guard, first paint and release with the held frame
-- **Project list** — `src/app/projectLibrary.ts` — Bundled and imported projects, export, import, link installation, removal, other tabs
+- **Project store** — `src/app/projectStore.ts` — Bundled and imported projects, no DOM; `saveImported` is the only writer of the list: with the project's other keys, all or nothing, refused after another tab's write, and it returns its undo
+- **Project list** — `src/app/projectLibrary.ts` — Menu of houses, export, import, link installation, removal, banners of the store
 - **Furniture editing** — `src/app/furnitureController.ts` — Selection, preview and snap settings, panels, floating bar, furniture shortcuts; wires a `FurnitureSession` and toasts its refusals
 - **Edit order** — `src/app/editOrder.ts` — Whether the last edit was to the plan or to the furniture of the level shown, so Ctrl Z takes back that one while an edit bar is open
 - **Furniture session** — `src/furniture/session.ts`, `app/layoutStore.ts` — `FurnitureSession` (pure): items, Sections, Linked Sets and history of one Sub-project and Level; each command (`commit`, `add`, `link`, `unlink`, `remove`, `duplicate`, `applyDraft`, `undo`, `redo`) saves through a `LayoutStore` port (`ok`, `stale` or `readOnly`) and either changes and notifies or refuses with a French message. `FurnitureSessions` keeps one per level; `localLayoutStore` is the localStorage adapter
@@ -191,7 +192,7 @@ level, while an import that does so is refused.
 A plan snapshot carries neither furniture nor local paint. `app/planHistory.ts` keeps what a step
 dropped with a level, room or wall, and gives it back when undo or redo returns to that plan.
 Furniture that cannot be saved refuses the whole step, and a failed step puts the plan, furniture
-and paint back (`savePlanProject`). Paint that cannot be saved refuses nothing.
+and paint back. Paint that cannot be saved refuses nothing.
 
 `src/projectStorage.ts` owns the reading of `projects:v1`:
 
@@ -940,7 +941,7 @@ is what Babylon's Frame Graph provides, not the pipelines this app uses.
   valid placements. Use the projected triangles.
 - Plan sets a horizontal section plane; the walk must reset it to `null`, otherwise walls stay
   truncated.
-- Every plan edit saves the project and reloads it (`savePlanProject`), which frames the Plan
+- Every plan edit saves the project and reloads it (`app/planHistory.ts`), which frames the Plan
   again; `viewer.planView` / `restorePlanView` put the visitor's framing back around it. The
   full rebuild is deliberate (a moved stair also moves its stairwell, ceilings and
   collisions). It also makes every view cold again, so on a GPU the « Préparation de la vue… »

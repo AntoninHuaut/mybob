@@ -107,6 +107,7 @@ export async function bootApp() {
   const { app } = await import('../../src/app/state');
   const { validateProject } = await import('../../src/model/validate');
   const library = await import('../../src/app/projectLibrary');
+  const store = await import('../../src/app/projectStore');
   const view = await import('../../src/app/projectView');
   const subprojects = await import('../../src/app/subprojectActions');
   const furniture = await import('../../src/app/furnitureController');
@@ -123,7 +124,7 @@ export async function bootApp() {
     return found;
   };
   $('#app').innerHTML = appTemplate();
-  library.restoreLibrary([validateProject(demo())]);
+  store.restoreLibrary([validateProject(demo())]);
   library.renderProjectOptions();
   attachViewer(new HouseViewer($<HTMLCanvasElement>('#scene'), engine));
   view.loadProject('studio-demo');
@@ -134,6 +135,7 @@ export async function bootApp() {
     $,
     demo,
     library,
+    store,
     subprojects,
     view,
     furniture,

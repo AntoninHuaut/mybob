@@ -19,7 +19,7 @@ before(async () => {
 const GROUND = 'studio-rdc';
 const UPPER = 'studio-etage';
 const open = (id: string) => house.install({ ...house.demo(), id, name: id });
-const edited = () => house.library.findProject(house.app.current.id)!;
+const edited = () => house.store.findProject(house.app.current.id)!;
 const pieces = (id: string, level: string) =>
   house.app.layoutSession.load(id, level).map((item) => item.id);
 const deleteUpper = () =>
@@ -135,6 +135,28 @@ test('a plan edit that cannot be displayed gives back the storage and the level 
   // The project list is known as stored: the next edit is not taken for another tab's.
   deleteUpper();
   assert.equal(house.app.current.levels.length, 1);
+});
+
+test('an import that cannot be displayed gives back the house it replaced', async () => {
+  await open('unshown');
+  deleteUpper();
+  localStorage.setItem('maison-atelier:solar:unshown', 'null');
+  const { viewer } = house.app;
+  const before = { ...localStorage };
+  let failed = false;
+  viewer.load = (...args) => {
+    if (failed) return HouseViewer.prototype.load.apply(viewer, args);
+    failed = true;
+    throw new Error('Affichage impossible');
+  };
+  try {
+    await assert.rejects(open('unshown'), /Affichage impossible/);
+  } finally {
+    Reflect.deleteProperty(viewer, 'load');
+  }
+  assert.deepEqual({ ...localStorage }, before);
+  assert.equal(house.app.current.levels.length, 1);
+  assert.equal(edited().levels.length, 1);
 });
 
 test('choosing another level keeps the scene and mounts that level’s furniture', async () => {

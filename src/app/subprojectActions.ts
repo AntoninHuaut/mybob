@@ -15,12 +15,10 @@ import {
   currentDocument,
   duplicateProject,
   forgetProjects,
-  houseProjects,
-  importedProjects,
-  isImported,
   saveProjects,
   showAfterRemoval,
 } from './projectLibrary';
+import { houseProjects, importedProjects, isImported } from './projectStore';
 import { openingFinished } from './projectOpening';
 import { openSubproject, renderSubprojectOptions } from './projectView';
 import { scheduleLinkHashUpdate } from './shareLinkSync';
