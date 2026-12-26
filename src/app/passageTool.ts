@@ -73,7 +73,7 @@ export function passagePointer(type: PlanPointerKind, at: Point2, event: Pointer
 
 export function syncPassageTool() {
   const inPlan = app.viewer.mode === 'plan';
-  if (active && (!inPlan || app.viewer.measureMode)) {
+  if (active && !inPlan) {
     active = false;
     path = [];
     hoverPoint = undefined;

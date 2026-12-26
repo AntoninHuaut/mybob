@@ -6,14 +6,9 @@ import type { PlanTool } from '../ui/planHint';
 import { activeButton, el, toast } from './dom';
 import { startEditSession, syncHistoryButtons } from './editSession';
 import { openCatalogue, syncCatalogue } from './furnitureController';
-import {
-  dropAbandonedPiece,
-  placingEntry,
-  placingFurniture,
-  stopPlacing,
-} from './furniturePlacing';
+import { dropAbandonedPiece, placingEntry, placingFurniture } from './furniturePlacing';
 import { lightTool } from './lightEditing';
-import { passageToolActive, setPassageTool } from './passageTool';
+import { passageToolActive } from './passageTool';
 import {
   armTool,
   editableProject,
@@ -25,6 +20,7 @@ import {
   setPlanCursor,
   setPlanTool,
   siteEditOpen,
+  takeClicks,
 } from './planEditing';
 import {
   armedPart,
@@ -40,12 +36,16 @@ import { dropAbandonedLinking, linkingPlate } from './plateLinking';
 import { hasRoof, roofPlace } from './roofEditing';
 import { siteTool } from './siteEditing';
 import { app } from './state';
-import { setMode } from './viewChrome';
+import { setMode, syncDisplayControls } from './viewChrome';
 import { wallGridOn } from './wallDrawing';
 
 /** The host the tools call back through `planEditing`; wired once, at start-up. */
 export function wirePlanEditBar() {
-  hostPlanEditing({ sync: syncPlanEditBar, refuse: refuseInSettings });
+  hostPlanEditing({
+    sync: syncPlanEditBar,
+    syncTools: syncDisplayControls,
+    refuse: refuseInSettings,
+  });
 }
 
 export function togglePlanEditBar() {
@@ -54,18 +54,15 @@ export function togglePlanEditBar() {
   syncPlanEditBar();
 }
 
-/** A tool chosen by hand: what waits on the pointer is given up. */
+/** A tool chosen by hand, Sélection included. */
 export function choosePlanTool(tool: PlanTool) {
-  if (placingFurniture()) stopPlacing();
+  takeClicks();
   setPlanTool(tool);
 }
 
 /** « Modifier le plan » from any view, whatever held the pointer. */
 export function enterPlanEdit() {
-  if (placingFurniture()) stopPlacing();
-  if (app.viewer.measureMode) app.viewer.setMeasureMode(false);
-  if (app.viewer.goToMode) app.viewer.setGoToMode(false);
-  setPassageTool(false);
+  takeClicks();
   openEditBar('plan');
   if (app.viewer.mode !== 'plan') setMode('plan');
 }
@@ -78,7 +75,7 @@ export function editLight(id: string) {
 
 /** A card of the catalogue: its tool takes the Plan clicks. */
 export function armPlanPart(part: PlanPart) {
-  if (placingFurniture()) stopPlacing();
+  takeClicks();
   if (!app.viewer.level.walls.length) {
     toast('Dessinez d’abord des murs, avec Modifier le plan.');
     return;

@@ -1,15 +1,28 @@
 import { planHint, siteHint } from '../ui/planHint';
-import { placingFurniture, placingPointer, renderPlacing, syncPlacing } from './furniturePlacing';
+import {
+  endPlacing,
+  placingFurniture,
+  placingPointer,
+  renderPlacing,
+  syncPlacing,
+} from './furniturePlacing';
 import { flueTool, renderFlueEditing, syncFlueEditing } from './flueEditing';
 import { lightTool, renderLightEditing, syncLightEditing } from './lightEditing';
 import {
   passagePointer,
   passageToolActive,
   renderPassageTool,
+  setPassageTool,
   syncPassageTool,
 } from './passageTool';
 import { planEditBarOpen, siteEditOpen } from './planEditing';
-import { linkingPlate, linkingPointer, renderLinking, syncLinking } from './plateLinking';
+import {
+  endLinking,
+  linkingPlate,
+  linkingPointer,
+  renderLinking,
+  syncLinking,
+} from './plateLinking';
 import {
   armedPlacing,
   armPlacing,
@@ -38,7 +51,15 @@ import {
   setRoofTool,
   syncRoofEditing,
 } from './roofEditing';
-import { renderSiteEdit, siteHintState, sitePointer, siteTool, syncSiteEdit } from './siteEditing';
+import {
+  renderSiteEdit,
+  restSiteTool,
+  siteHintState,
+  sitePointer,
+  siteTool,
+  syncSiteEdit,
+} from './siteEditing';
+import { app } from './state';
 import {
   render as renderWallDraft,
   startWallTool,
@@ -65,13 +86,28 @@ const pointDriver = (name: 'flue' | 'light', tool: () => PointTool) => ({
 
 /** Declares the Plan tools to the registry; the order is the order they sync in. */
 export function registerPlanTools() {
+  const noPointer = { pointer: () => false, sync() {}, render() {} };
   planTools.register(
+    // The viewer measures and picks the destination itself.
+    {
+      ...noPointer,
+      name: 'measure',
+      isActive: () => app.viewer.measureMode,
+      end: () => app.viewer.setMeasureMode(false),
+    },
+    {
+      ...noPointer,
+      name: 'go-to',
+      isActive: () => app.viewer.goToMode,
+      end: () => app.viewer.setGoToMode(false),
+    },
     {
       name: 'placing',
       pointer: placingPointer,
       sync: syncPlacing,
       render: renderPlacing,
       isActive: placingFurniture,
+      end: endPlacing,
       drawing: true,
     },
     {
@@ -80,6 +116,7 @@ export function registerPlanTools() {
       sync: syncLinking,
       render: renderLinking,
       isActive: linkingPlate,
+      end: endLinking,
       drawing: true,
     },
     {
@@ -88,6 +125,7 @@ export function registerPlanTools() {
       sync: syncPassageTool,
       render: renderPassageTool,
       isActive: () => passageToolActive(),
+      end: () => setPassageTool(false),
       drawing: true,
     },
     {
@@ -98,6 +136,7 @@ export function registerPlanTools() {
       isActive: siteEditOpen,
       hint: () => siteHint(siteHintState()),
       isResting: () => siteTool() === 'select',
+      putDown: restSiteTool,
     },
     {
       name: 'wall',

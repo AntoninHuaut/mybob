@@ -12,13 +12,12 @@ import type { Level, Point2 } from '../model/types';
 import type { PlanPointerKind } from '../scene/viewer';
 import { setAttribute, setHidden, setText, setTitle } from '../ui/domWrites';
 import { el, toast } from './dom';
-import { passageToolActive, setPassageTool } from './passageTool';
-import { drawingToolArmed, ownedProject, setPlanTool, siteEditOpen } from './planEditing';
+import { ownedProject, takeClicks } from './planEditing';
 import { applyPlanEdit } from './planHistory';
 import { clearPlanSelection } from './planSelection';
+import { planTools } from './planTools';
 import { snapPoint } from './pointTool';
 import { selectRoom } from './projectView';
-import { setSiteTool } from './siteEditing';
 import { app } from './state';
 import { setMode, syncDisplayControls } from './viewChrome';
 
@@ -54,7 +53,6 @@ const DOUBLE_CLICK_MS = 400;
 /** The switch to Plan may take a moment: only leaving the view afterwards gives up. */
 let viewSeen = false;
 let ghosted = false;
-let planSeen = false;
 
 export const placingFurniture = () => !!waiting;
 export const placingEntry = () => waiting?.entry;
@@ -75,25 +73,24 @@ export function wireFurniturePlacing(placingHost: PlacingHost) {
 
 /** The piece follows the pointer, in Vue 3D or Plan, until a click sets it down. */
 export function startPlacing(chosen: Placeable) {
-  if (app.viewer.measureMode) app.viewer.setMeasureMode(false);
-  if (app.viewer.goToMode) app.viewer.setGoToMode(false);
-  setPassageTool(false);
+  takeClicks('placing');
+  planTools.arm('select');
   clearPlanSelection();
   waiting = { ...chosen, shownIn: shownLevel() };
   at = landing = dropped = undefined;
   refusal = '';
-  viewSeen = planSeen = false;
+  viewSeen = false;
   if (!floorShown()) setMode('plan');
   syncDisplayControls();
   host.onChange();
 }
 
 export function stopPlacing() {
-  forget();
+  endPlacing();
   syncDisplayControls();
 }
 
-function forget() {
+export function endPlacing() {
   waiting = at = landing = undefined;
   refusal = '';
   host.onChange();
@@ -226,28 +223,16 @@ const onDrop = ({ clientX, clientY }: PointerEvent) =>
 
 export const shownLevel = () => `${app.current.id}/${app.viewer.level.id}`;
 
-/** The visitor turned to something else since: a visit, another level or tool. */
-const abandoned = () =>
-  waiting?.shownIn !== shownLevel() ||
-  (viewSeen && !floorShown()) ||
-  app.viewer.measureMode ||
-  app.viewer.goToMode ||
-  passageToolActive() ||
-  (planSeen && drawingToolArmed());
+/** The visitor went on a visit or to another level since. */
+const abandoned = () => waiting?.shownIn !== shownLevel() || (viewSeen && !floorShown());
 
-/** Before the pointer is handed out: a tool chosen since takes it. */
+/** Before the pointer is handed out. */
 export function dropAbandonedPiece() {
   viewSeen ||= floorShown();
-  if (waiting && abandoned()) forget();
+  if (waiting && abandoned()) endPlacing();
 }
 
 export function syncPlacing() {
-  if (waiting && !planSeen && app.viewer.mode === 'plan') {
-    planSeen = true;
-    // Only now: the Plan tools refuse to change from another view.
-    if (siteEditOpen()) setSiteTool('select');
-    else setPlanTool('select');
-  }
   dropAbandonedPiece();
   setHidden(el('#placing-bar'), !waiting);
   if (waiting) {

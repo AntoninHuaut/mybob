@@ -6,10 +6,9 @@ import type { PlanPointerKind } from '../scene/viewer';
 import type { Point2 } from '../model/types';
 import { setAttribute, setHidden, setText } from '../ui/domWrites';
 import { el } from './dom';
-import { floorShown, placingFurniture, shownLevel } from './furniturePlacing';
-import { passageToolActive, setPassageTool } from './passageTool';
-import { drawingToolArmed, setPlanCursor, setPlanTool, siteEditOpen } from './planEditing';
-import { setSiteTool } from './siteEditing';
+import { floorShown, shownLevel } from './furniturePlacing';
+import { setPlanCursor, takeClicks } from './planEditing';
+import { planTools } from './planTools';
 import { app } from './state';
 import { setMode, syncDisplayControls } from './viewChrome';
 
@@ -40,23 +39,24 @@ export function wirePlateLinking(linkingHost: LinkingHost) {
 }
 
 export function startLinking(id: string, post: number) {
-  if (app.viewer.measureMode) app.viewer.setMeasureMode(false);
-  if (app.viewer.goToMode) app.viewer.setGoToMode(false);
-  setPassageTool(false);
+  takeClicks('linking');
+  planTools.arm('select');
   if (!floorShown()) setMode('plan');
-  if (siteEditOpen()) setSiteTool('select');
-  else setPlanTool('select');
   linking = { id, post, shownIn: shownLevel() };
   syncDisplayControls();
   host.onChange();
 }
 
-export function stopLinking() {
-  if (!linking) return;
+export function endLinking() {
   linking = undefined;
   setPlanCursor('');
-  syncDisplayControls();
   host.onChange();
+}
+
+export function stopLinking() {
+  if (!linking) return;
+  endLinking();
+  syncDisplayControls();
 }
 
 /** Échap ends the linking; true when used. */
@@ -76,25 +76,12 @@ const targets = () => {
   return host.targets().filter((target) => target.post === post);
 };
 
-/** Before the pointer is handed out: something else chosen since takes it. */
+/** Before the pointer is handed out: the plate, its level or the floor may be gone. */
 export function dropAbandonedLinking() {
   if (!linking) return;
   const post = plate()?.params.posts[linking.post];
-  if (
-    post &&
-    isControlPost(post) &&
-    linking.shownIn === shownLevel() &&
-    floorShown() &&
-    !placingFurniture() &&
-    !app.viewer.measureMode &&
-    !app.viewer.goToMode &&
-    !passageToolActive() &&
-    !drawingToolArmed()
-  )
-    return;
-  linking = undefined;
-  setPlanCursor('');
-  host.onChange();
+  if (post && isControlPost(post) && linking.shownIn === shownLevel() && floorShown()) return;
+  endLinking();
 }
 
 /** The target whose ring is under the pointer. */

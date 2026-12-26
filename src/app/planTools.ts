@@ -35,6 +35,8 @@ export interface PlanToolDriver {
   button?: string;
   /** What a click, a drag or a key does now. */
   hint?(): PlanHint;
+  /** Only a tool that takes the clicks over the edit bars' own: gives them up, with what it had begun. */
+  end?(): void;
   /** True while its clicks select instead of drawing. */
   isResting?(): boolean;
   /** The keys it takes for what it has selected; true when used. */
@@ -75,6 +77,12 @@ export class PlanToolRegistry {
     const chosen = this.drivers.find((driver) => driver.tools?.includes(tool));
     for (const driver of this.drivers) if (driver !== chosen) driver.putDown?.();
     chosen?.arm?.(tool);
+  }
+  /** The next click goes to `name`, or back to the edit bars' tool; true when that ended another. */
+  take(name?: string): boolean {
+    const ended = this.drivers.filter((d) => d.end && d.name !== name && d.isActive());
+    for (const driver of ended) driver.end!();
+    return ended.length > 0;
   }
   /** Each tool's button on the bar, and whether it is pressed. */
   buttons(): { button: string; pressed: boolean }[] {

@@ -38,6 +38,7 @@ import {
   setPlanCursor,
   siteEditOpen,
   syncPlanEditing,
+  takeClicks,
 } from './planEditing';
 import { clearSelectedFurniture } from './furnitureController';
 import { applyPlanEdit } from './planHistory';
@@ -75,12 +76,19 @@ let inspector: SiteInspector | undefined;
 export const siteTool = () => tool;
 const live = () => siteEditOpen() && !!editableProject() && !app.viewer.measureMode;
 
+/** Back to Sélection, the outline begun given up. */
+export function restSiteTool() {
+  tool = 'select';
+  points = [];
+}
+
 export function toggleSiteEdit() {
   const enter = () => {
     points = [];
     selection = undefined;
     tool = !findProject(app.current.id)?.site ? 'plot' : 'select';
     openEditBar('site');
+    if (tool !== 'select') takeClicks();
   };
   if (!startEditSession('site', enter)) return;
   const open = !siteEditOpen();
@@ -88,6 +96,7 @@ export function toggleSiteEdit() {
   selection = undefined;
   tool = open && !editableProject()!.site ? 'plot' : 'select';
   openEditBar(open ? 'site' : undefined);
+  if (tool !== 'select') takeClicks();
   syncPlanEditing();
 }
 
@@ -98,6 +107,7 @@ export function setSiteTool(next: SiteTool) {
     planNotice('Dessinez d’abord le terrain avec l’outil Terrain.', 'error');
     return;
   }
+  if (next !== 'select') takeClicks();
   tool = next;
   points = [];
   syncPlanEditing();

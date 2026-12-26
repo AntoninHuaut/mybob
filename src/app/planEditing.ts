@@ -24,10 +24,12 @@ let hintHtml = '';
 interface PlanEditingHost {
   /** Brings the bars, the panels and the pointer in line with the state. */
   sync(): void;
+  /** Another tool lost the clicks: its button and its bar follow. */
+  syncTools(): void;
   /** Says a refusal beside the setting it answers, when one was just changed. */
   refuse(text: string): void;
 }
-let host: PlanEditingHost = { sync() {}, refuse() {} };
+let host: PlanEditingHost = { sync() {}, syncTools() {}, refuse() {} };
 
 export function hostPlanEditing(editingHost: PlanEditingHost) {
   host = editingHost;
@@ -65,8 +67,16 @@ export function setPlanTool(tool: PlanTool) {
   if (editableProject()) armTool(tool);
 }
 
+/** Before a tool starts: any other that had the next click ends. */
+export function takeClicks(name?: string): boolean {
+  const ended = planTools.take(name);
+  if (ended) host.syncTools();
+  return ended;
+}
+
 /** Whatever the view: the switch to Plan may take a moment. */
 export function armTool(tool: PlanTool) {
+  if (tool !== 'select') takeClicks();
   notice = undefined;
   planTools.arm(tool);
   syncPlanEditing();
