@@ -31,6 +31,7 @@ import { installSharpTemporal } from './sharpTemporal';
 import { installDiffuseModel } from './diffuseModel';
 import { installLeanPrePass } from './leanPrePass';
 import { ArcRotateCamera } from '@babylonjs/core/Cameras/arcRotateCamera';
+import { Camera } from '@babylonjs/core/Cameras/camera';
 
 import { HouseOrbitPointersInput } from './orbitPointerInput';
 import { MeasureTool, type Measurement } from './measureTool';
@@ -82,7 +83,13 @@ import {
   walkEyeHeight,
   withLevelPhoto,
 } from './walkCamera';
-import { builtOutline, fitOverview, siteOverviewLevel, type PlanReserve } from './framing';
+import {
+  builtOutline,
+  exteriorOverview,
+  fitOverview,
+  siteOverviewLevel,
+  type PlanReserve,
+} from './framing';
 import { fitOrbitNearPlane, OrbitContentMotion, panOrbitWithKeys } from './orbitNavigation';
 import {
   editableFurnitureId,
@@ -116,6 +123,7 @@ import type { SolarPosition } from './solar';
 import {
   applyEyeHeight,
   findVisitDestination,
+  isParcelDestination,
   isHeadsetDestination,
   isSceneVisitDestination,
   sectionPlane,
@@ -431,54 +439,21 @@ export class HouseViewer {
       getScene: () => this.scene,
       getOrbit: () => this.orbit,
       getWalk: () => this.walk,
-      getLevel: () => this.level,
-      getSite: () => this.site,
       getMode: () => this.mode,
-      setModeState: (mode, exteriorView) => {
-        this.currentMode = mode;
-        this.currentExteriorView = exteriorView;
-        if (mode !== 'walk') this.mouseLook?.stop();
-      },
-      getExteriorView: () => this.exteriorView,
-      getPlanColors: () => this.currentPlanColors,
-      getExterior: () => this.exterior,
-      getExteriorFrame: () => this.exteriorFrame,
-      getExteriorSubject: () => this.exteriorSubject,
-      getParcelInView: () => this.parcelInView,
-      getHouse: () => this.house,
-      getDimensions: () => this.dimensions,
-      getDimensionOn: () => this.dimensionOn,
-      getEyeHeight: () => this.eyeHeight,
       getHasRenderedFrame: () => this.hasRenderedFrame,
-      getImmersive: () => this.immersive,
-      exitImmersive: () => {
-        void this.headset.exit();
-      },
-      getWallDisplay: () => this.wallDisplay,
-      getWallCutaway: () => this.wallCutaway,
-      getSectionHeight: () => this.sectionHeight,
+      inHeadset: () => this.immersiveActive,
       getShadowRefresh: () => this.shadowRefresh,
-      getPlanReserve: () => this._planViewCtrl?.reserve,
       currentViewKey: () => this.currentViewKey(),
       aspectRatio: () => this.aspectRatio(),
       requestRender: () => this.requestRender(),
-      clearKeys: () => this.clearKeys(),
-      cancelCaptureRetry: () => this.cancelCaptureRetry(),
-      cancelOrbitTour: () => this.cancelOrbitTour(),
-      updateRoofVisibility: () => this.updateRoofVisibility(),
-      updateOtherLevels: () => this.updateOtherLevels(),
-      updateSky: () => this.updateSky(),
-      setGoToMode: (enabled) => this.setGoToMode(enabled),
-      setMeasureMode: (enabled) => this.setMeasureMode(enabled),
-      framePlan: () => this.framePlan(),
-      fitOverview: () => this.fitOverview(),
-      updateLighting: () => this.updateLighting(),
-      updateInteriorAmbience: () => this.updateInteriorAmbience(),
       updateOrbitBloom: () => this.updateOrbitBloom(),
-      updateSection: () => this.updateSection(),
-      updateCutaway: () => this.updateCutaway(),
-      onViewChange: (mode) => this.onViewChange?.(mode),
-      onDestinationRejected: () => this.onDestinationRejected?.(),
+      cutsByCamera: () =>
+        (this.wallDisplay ?? 'auto') === 'auto' && this.sectionHeight === undefined,
+      applyCutaway: (display) => {
+        if (display && this.orbit)
+          this.wallCutaway?.apply(display, [this.orbit.position.x, this.orbit.position.z]);
+        else this.updateCutaway();
+      },
       onPreparationCue: (mode) => this.onPreparationCue?.(mode),
       onPreparing: (active, first) => this.onPreparing?.(active, first),
       onPreparingProgress: (fraction) => this.onPreparingProgress?.(fraction),
@@ -941,7 +916,118 @@ export class HouseViewer {
   }
 
   setMode(mode: ViewMode, exterior = false, destination?: Point2): boolean {
-    return this.transitions.setMode(mode, exterior, destination);
+    if (!this.scene) return false;
+    const { immersive } = this;
+    if (immersive && mode === 'walk') return true;
+    const standing = mode === 'walk' && this.walk ? this.visitStart(destination) : undefined;
+    if (mode === 'walk' && this.walk && !standing) {
+      this.onDestinationRejected?.();
+      return false;
+    }
+    const nextExterior = exterior && mode === 'overview';
+    const wasOverview = this.mode === 'overview';
+    this.cancelOrbitTour();
+    const showView = this.transitions.begin(mode, viewKey(mode, nextExterior));
+    if (standing) {
+      const ground = groundElevationAt(this.level, this.site, standing);
+      this.walk.position.set(standing[0], ground + this.eyeHeight, standing[1]);
+    }
+    // The session ends asynchronously; `leaveImmersive` then restores this mode's camera.
+    if (immersive) void this.headset.exit();
+    this.clearKeys();
+    this.cancelCaptureRetry();
+    if (this.orbit) stopOrbit(this.orbit);
+    // Only leaving the visit frees the mouse: a stair re-enters it, still captured.
+    if (
+      mode !== 'walk' &&
+      document.pointerLockElement &&
+      document.pointerLockElement === this.canvas
+    )
+      document.exitPointerLock?.();
+    this.orbit?.detachControl();
+    this.walk?.detachControl();
+    this.currentMode = mode;
+    this.currentExteriorView = nextExterior;
+    if (mode !== 'walk') this.mouseLook?.stop();
+    this.exterior?.root.setEnabled(mode !== 'plan');
+    this.updateRoofVisibility();
+    this.updateOtherLevels();
+    this.updateSky();
+    this.setGoToMode(false);
+    this.setMeasureMode(false);
+    this.activateCamera(mode, wasOverview);
+    // The ambience is the only part of a mode change that can fail on a given
+    // backend. It must not take the rest with it: the section plane, the cutaways
+    // and the chrome all depend on this method reaching its end.
+    try {
+      this.updateLighting();
+      this.updateInteriorAmbience();
+      this.updateOrbitBloom();
+    } catch (error) {
+      console.info(
+        `[visite] ambiance indisponible : ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+    this.dimensions.forEach((mesh) => mesh.setEnabled(this.dimensionOn && mode !== 'walk'));
+    this.house?.setPlanStyle?.(mode === 'plan' && !this.currentPlanColors);
+    this.updateSection();
+    this.updateCutaway();
+    if (nextExterior && this.exteriorFrame && !wasOverview && this.orbit) {
+      exteriorOverview(
+        this.orbit,
+        this.exteriorFrame,
+        this.exteriorSubject,
+        this.parcelInView,
+        this.canvas.clientWidth,
+        this.canvas.clientHeight,
+      );
+    }
+    // Before the arrival pose is read: an edit bar opening in Plan moves its framing.
+    this.onViewChange?.(mode);
+    showView({ glide: !(mode === 'plan' && this._planViewCtrl?.reserve) });
+    return true;
+  }
+
+  /** Where the visit starts: the chosen point, or where the visitor stood; none if refused. */
+  private visitStart(destination?: Point2): Point2 | undefined {
+    const { scene, level } = this;
+    if (destination)
+      return isSceneVisitDestination(scene, level, destination) ? destination : undefined;
+    const current: Point2 = [this.walk.position.x, this.walk.position.z];
+    // Coming back from the plan while standing on the parcel keeps that spot:
+    // the visit is not only an interior viewpoint any more.
+    return (
+      findVisitDestination(scene, level, current) ??
+      (isParcelDestination(level, this.site, current) ? current : undefined)
+    );
+  }
+
+  /** The camera of a view, with that view's limits and default framing. */
+  private activateCamera(mode: ViewMode, wasOverview: boolean) {
+    const { orbit } = this;
+    if (mode === 'walk' && this.walk) {
+      this.scene.activeCamera = this.walk;
+      this.walk.attachControl(this.canvas, true);
+      return;
+    }
+    if (!orbit) return;
+    this.scene.activeCamera = orbit;
+    orbit.attachControl(this.canvas, true);
+    orbit.mode = mode === 'plan' ? Camera.ORTHOGRAPHIC_CAMERA : Camera.PERSPECTIVE_CAMERA;
+    if (mode === 'plan') {
+      this.framePlan();
+      return;
+    }
+    orbit.lowerAlphaLimit = orbit.upperAlphaLimit = null;
+    orbit.lowerRadiusLimit = 2;
+    orbit.lowerBetaLimit = 0.03;
+    orbit.upperBetaLimit = Math.PI * 0.48;
+    if (wasOverview) orbit.beta = Math.min(Math.PI * 0.48, Math.max(0.03, orbit.beta));
+    else {
+      orbit.beta = 0.66;
+      orbit.alpha = Math.PI * 0.66;
+    }
+    this.fitOverview();
   }
 
   private currentViewKey(): string {
