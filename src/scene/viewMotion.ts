@@ -34,7 +34,7 @@ export function viewMotion(
   mode: 'overview' | 'plan',
   exteriorToggled: boolean,
 ): ViewMotion {
-  const planHalfHeight = orbit.orthoHalfHeight;
+  const leftPlanHalfHeight = orbit.orthoHalfHeight;
   const overhead = planOverheadPose(
     arrival.target,
     arrival.orthoHalfHeight ?? 8,
@@ -45,18 +45,18 @@ export function viewMotion(
   const to =
     mode === 'plan' ? overhead : { ...arrival, orthoHalfHeight: undefined, fov: OVERVIEW_FOV };
   if (walk) {
-    const end = mode === 'plan' ? overhead : arrival;
+    const landing = mode === 'plan' ? overhead : arrival;
     const walkYaw = Math.atan2(-walk.forward[2], -walk.forward[0]);
-    const yawOffset = Math.max(-0.35, Math.min(0.35, shortestAngleDelta(end.alpha, walkYaw)));
+    const yawOffset = Math.max(-0.35, Math.min(0.35, shortestAngleDelta(landing.alpha, walkYaw)));
     return {
       from: {
-        alpha: end.alpha + yawOffset,
-        beta: Math.min(Math.PI * 0.46, end.beta + 0.1),
-        radius: Math.max(2, end.radius * 0.84),
+        alpha: landing.alpha + yawOffset,
+        beta: Math.min(Math.PI * 0.46, landing.beta + 0.1),
+        radius: Math.max(2, landing.radius * 0.84),
         target: [
-          walk.position[0] * 0.35 + end.target[0] * 0.65,
-          end.target[1],
-          walk.position[2] * 0.35 + end.target[2] * 0.65,
+          walk.position[0] * 0.35 + landing.target[0] * 0.65,
+          landing.target[1],
+          walk.position[2] * 0.35 + landing.target[2] * 0.65,
         ],
         fov: OVERVIEW_FOV,
       },
@@ -64,10 +64,10 @@ export function viewMotion(
       duration: WALK_EXIT_TRANSITION_MS,
     };
   }
-  if (planHalfHeight !== undefined) {
+  if (leftPlanHalfHeight !== undefined) {
     if (mode === 'plan') return { from: orbit, to: arrival, duration: PLAN_TRANSITION_MS };
     return {
-      from: planOverheadPose(orbit.target, planHalfHeight, OVERVIEW_FOV, orbit.alpha, 0.06),
+      from: planOverheadPose(orbit.target, leftPlanHalfHeight, OVERVIEW_FOV, orbit.alpha, 0.06),
       to,
       duration: PLAN_MODE_TRANSITION_MS,
     };
