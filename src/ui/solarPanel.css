@@ -130,4 +130,15 @@
       font-weight: 500;
     }
   }
+  /* On a phone the folded bar shrinks; unfolded, the date and seasons need the full width. */
+  @media (pointer: coarse) and ((max-width: 760px) or (max-height: 500px)) {
+    .solar-timeline {
+      --solar-control: 26px;
+      --solar-reach: 9px;
+      font-size: 12px;
+    }
+    .solar-timeline:not(:has([aria-expanded='true'])) {
+      width: 208px;
+    }
+  }
 }

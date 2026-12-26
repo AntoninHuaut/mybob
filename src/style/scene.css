@@ -85,6 +85,21 @@
       right: 72px !important;
     }
   }
+  /* Under a finger the column holds one more tool: smaller ones, and the map beside it for longer. */
+  @media (max-height: 800px) and (pointer: coarse) {
+    .floating-tools {
+      gap: 1px !important;
+    }
+    .floating-tools .tool-button {
+      width: 34px !important;
+      height: 34px !important;
+    }
+  }
+  @media (max-height: 740px) and (pointer: coarse) {
+    .mini-card {
+      right: 72px !important;
+    }
+  }
   /* The mouse hint, about 800 px wide, reaches it. */
   @media (max-width: 1240px) and (pointer: fine) {
     .viewport:has(#frame-rate) .mini-card {
@@ -940,6 +955,18 @@ polyline.site-selection {
 @media (max-width: 760px) and (max-height: 600px) {
   .scene-corner {
     bottom: 70px;
+  }
+}
+/* A phone held sideways has no height to spare: the row stands beside the stick. */
+@media (max-height: 500px) {
+  .viewport.walking.touch-walk .scene-corner {
+    bottom: 56px;
+    left: 128px;
+  }
+}
+@media (min-width: 761px) and (max-height: 500px) {
+  .viewport.walking.touch-walk .scene-corner {
+    left: 136px;
   }
 }
 /* The piece's actions stand above the sun bar where their centred row would meet it. */
