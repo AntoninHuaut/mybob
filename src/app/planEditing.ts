@@ -4,7 +4,7 @@ import { planHintHtml, type PlanNotice, type PlanTool } from '../ui/planHint';
 import { el, toast } from './dom';
 import { planHistory, restorePlanEdit } from './planHistory';
 import { planTools } from './planTools';
-import { findProject, isImported } from './projectLibrary';
+import { findProject, isImported } from './projectStore';
 import { app } from './state';
 
 // Imports no tool: they reach each other through `planTools`.

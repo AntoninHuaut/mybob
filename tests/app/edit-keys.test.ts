@@ -240,7 +240,7 @@ test('undo takes back the last edit of the level shown, plan or furniture', asyn
   };
   removeFirst();
   const count = pieces().length;
-  const plan = house.library.findProject('order')!;
+  const plan = house.store.findProject('order')!;
   const renamed = plan.levels.map((level, i) => (i ? level : { ...level, name: 'Bas' }));
   house.planHistory.applyPlanEdit(plan, { ...plan, levels: renamed });
   house.view.loadLevel(upper);

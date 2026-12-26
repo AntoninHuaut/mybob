@@ -21,7 +21,7 @@ import {
   wirePlanEditBar,
 } from './planEditBar';
 import { restorePlan, takeClicks } from './planEditing';
-import { watchPlanHistory } from './planHistory';
+import { hostPlanHistory } from './planHistory';
 import { wirePlanSettings } from './planSettings';
 import { showLevelPanel, wirePlanSelection } from './planSelection';
 import { wireTracing } from './planTracing';
@@ -50,11 +50,11 @@ import {
   downloadProject,
   duplicateProject,
   importProject,
-  lastShownProject,
   openProjectBackups,
   openRemoveProject,
   renameProject,
 } from './projectLibrary';
+import { lastShownProject } from './projectStore';
 import { loadProject, openSubproject } from './projectView';
 import { duplicateSubproject, openRemoveSubproject, renameSubproject } from './subprojectActions';
 import { openWithFeedback } from './projectOpening';
@@ -345,7 +345,10 @@ export function wireProjectControls() {
   wirePlanEditBar();
   wirePlanSelection({ choose: choosePlanTool, add: addToPlan });
   wireRoofEditing();
-  watchPlanHistory(syncPlanEditBar);
+  hostPlanHistory({
+    show: (id, levelId, keep) => loadProject(id, levelId, undefined, keep),
+    changed: syncPlanEditBar,
+  });
   el('#tool-plan-edit').addEventListener('click', togglePlanEditBar);
   wireSiteEditing();
   wirePlanSettings();

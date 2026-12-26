@@ -1,6 +1,7 @@
 import type { HouseProject } from '../model/types';
 import { el, toast } from './dom';
-import { isImported, promptDuplicateDemo } from './projectLibrary';
+import { promptDuplicateDemo } from './projectLibrary';
+import { isImported } from './projectStore';
 import { planHistory } from './planHistory';
 import { app } from './state';
 

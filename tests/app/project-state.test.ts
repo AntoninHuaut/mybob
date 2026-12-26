@@ -19,7 +19,7 @@ before(async () => {
 const GROUND = 'studio-rdc';
 const UPPER = 'studio-etage';
 const open = (id: string) => house.install({ ...house.demo(), id, name: id });
-const edited = () => house.library.findProject(house.app.current.id)!;
+const edited = () => house.store.findProject(house.app.current.id)!;
 const pieces = (id: string, level: string) =>
   house.app.layoutSession.load(id, level).map((item) => item.id);
 const deleteUpper = () =>
