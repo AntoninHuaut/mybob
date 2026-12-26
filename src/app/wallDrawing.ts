@@ -10,16 +10,17 @@ import {
   type DraftSnap,
 } from '../model/wallDraft';
 import { centimetresLabel } from '../ui/format';
+import { planHint, type PlanHintState } from '../ui/planHint';
 import { activeButton, el, toast } from './dom';
 import {
   editableProject,
-  openPlanEditBar,
+  openEditBar,
   planNotice,
   renderPlanHint,
   setPlanCursor,
   setPlanTool,
-  syncPlanEditBar,
-} from './planEditBar';
+  syncPlanEditing,
+} from './planEditing';
 import { applyPlanEdit } from './planHistory';
 import { dismissStartCard } from './preferences';
 import { installHouse } from './projectLibrary';
@@ -93,11 +94,7 @@ const drawnLines = () => [
 ];
 
 /** What the hint needs: corners drawn, and what a click at the pointer would do. */
-export function wallDraftState(): {
-  corners: number;
-  target?: 'close' | 'join';
-  typing?: boolean;
-} {
+export function wallDraftState(): Pick<PlanHintState, 'corners' | 'target' | 'typing'> {
   if (typed) return { corners: points.length, typing: true };
   if (!wallToolLive() || !points.length || !cursor) return { corners: points.length };
   if (closes(cursor.point)) return { corners: points.length, target: 'close' };
@@ -105,6 +102,9 @@ export function wallDraftState(): {
     return { corners: points.length, target: 'join' };
   return { corners: points.length };
 }
+
+export const wallHint = () =>
+  planHint({ tool: 'wall', walls: app.viewer.level.walls.length, ...wallDraftState() });
 
 const samePoint = (a: Point2, b: Point2) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 1e-9;
 
@@ -139,7 +139,7 @@ export function dropWallDraft() {
 
 export function toggleWallGrid() {
   grid = !grid;
-  syncPlanEditBar();
+  syncPlanEditing();
   render();
 }
 
@@ -148,7 +148,7 @@ export async function startNewHouse() {
   try {
     const project = emptyHouse(crypto.randomUUID());
     if (!(await installHouse({ activeId: project.id, projects: [{ project }] }))) return;
-    openPlanEditBar();
+    openEditBar('plan');
     // On a narrow screen the project drawer covers the plan to draw on.
     if (!matchMedia('(min-width: 761px)').matches) setSidebar(false);
     setMode('plan');

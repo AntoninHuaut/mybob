@@ -1,5 +1,6 @@
 import type { Point2 } from '../model/types';
 import type { PlanPointerKind } from '../scene/viewer';
+import type { PlanHint, PlanTool } from '../ui/planHint';
 
 export type PlanPointerHandler = (
   type: PlanPointerKind,
@@ -7,7 +8,7 @@ export type PlanPointerHandler = (
   event: PointerEvent,
 ) => boolean;
 
-/** What one Plan tool gives the page: its clicks, its panel refresh and its overlay. */
+/** All the page knows of one Plan tool. */
 export interface PlanToolDriver {
   name: string;
   /** Takes the Plan clicks while the tool is active. */
@@ -22,6 +23,22 @@ export interface PlanToolDriver {
   drawing?: boolean;
   /** Keeps its overlay drawn while another tool is active. */
   renderWhenIdle?: boolean;
+  /** The choices of « Modifier le plan » it answers to; exactly one driver has each. */
+  tools?: readonly PlanTool[];
+  /** One of its `tools` was chosen, maybe again. */
+  arm?(tool: PlanTool): void;
+  /** Another tool was chosen: gives up its clicks and what it had begun. */
+  putDown?(): void;
+  /** Which of its `tools` is armed, whether or not the bar is open. */
+  armed?(): PlanTool | undefined;
+  /** Selector of its button on the bar, pressed while it is armed. */
+  button?: string;
+  /** What a click, a drag or a key does now. */
+  hint?(): PlanHint;
+  /** True while its clicks select instead of drawing. */
+  isResting?(): boolean;
+  /** The keys it takes for what it has selected; true when used. */
+  key?(event: KeyboardEvent): boolean;
 }
 
 /** The single dispatch point for the Plan tools: pointer, sync and render all go through it. */
@@ -38,9 +55,44 @@ export class PlanToolRegistry {
   isActive(name: string) {
     return this.drivers.some((driver) => driver.name === name && driver.isActive());
   }
+  isResting(name: string) {
+    return this.drivers.some((driver) => driver.name === name && !!driver.isResting?.());
+  }
   /** True while a tool that draws a shape is active. */
   drawingActive() {
     return this.drivers.some((driver) => driver.drawing && driver.isActive());
+  }
+  /** The tool of « Modifier le plan » that is armed; Sélection is the resting one. */
+  current(): PlanTool {
+    for (const driver of this.drivers) {
+      const tool = driver.armed?.();
+      if (tool) return tool;
+    }
+    return 'select';
+  }
+  /** Puts every other tool down first: a tool taking over never sees two armed. */
+  arm(tool: PlanTool) {
+    const chosen = this.drivers.find((driver) => driver.tools?.includes(tool));
+    for (const driver of this.drivers) if (driver !== chosen) driver.putDown?.();
+    chosen?.arm?.(tool);
+  }
+  /** Each tool's button on the bar, and whether it is pressed. */
+  buttons(): { button: string; pressed: boolean }[] {
+    return this.drivers.flatMap(({ button, armed }) =>
+      button ? [{ button, pressed: !!armed?.() }] : [],
+    );
+  }
+  /** The help of the active tool; Sélection's while the active one has none. */
+  hint(): PlanHint | undefined {
+    const active = this.drivers.find((driver) => driver.hint && driver.isActive());
+    return (active ?? this.drivers.find((driver) => driver.tools?.includes('select')))?.hint?.();
+  }
+  /** A tool that keeps its own selection, and its keys, is active. */
+  holdsKeys() {
+    return this.drivers.some((driver) => driver.key && driver.isActive());
+  }
+  key(event: KeyboardEvent): boolean {
+    return this.drivers.some((driver) => driver.key?.(event));
   }
   pointer(): PlanPointerHandler | undefined {
     return this.active()?.pointer;

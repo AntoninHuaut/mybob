@@ -41,8 +41,8 @@ import {
   planNotice,
   setPlanCursor,
   setPlanTool,
-  syncPlanEditBar,
-} from './planEditBar';
+  syncPlanEditing,
+} from './planEditing';
 import { applyPlanEdit } from './planHistory';
 import { addPlanSettings } from './planSettings';
 import { app } from './state';
@@ -70,7 +70,7 @@ export const hasRoof = (project: HouseProject | undefined): project is HouseProj
 export const roofPlace = () => place;
 export function setRoofPlace(next: RoofPlace) {
   place = next;
-  syncPlanEditBar();
+  syncPlanEditing();
 }
 const live = () => active && planEditBarOpen() && !!editableProject() && !app.viewer.measureMode;
 
@@ -127,7 +127,7 @@ export function wireRoofEditing() {
     back: () => {
       if (!selected) setPlanTool('select');
       selected = undefined;
-      syncPlanEditBar();
+      syncPlanEditing();
     },
   });
   inspector = new RoofInspector(el('#roof-inspector'), {
@@ -163,7 +163,7 @@ function removeSelected() {
   } catch (error) {
     planNotice(userMessage(error, 'Suppression impossible.'), 'error');
   }
-  syncPlanEditBar();
+  syncPlanEditing();
 }
 
 const snap = (at: Point2): Point2 => {
@@ -242,7 +242,7 @@ export function roofPointer(type: PlanPointerKind, at: Point2, event: PointerEve
       } catch (error) {
         planNotice(userMessage(error, 'Déplacement impossible.'), 'error');
       }
-    syncPlanEditBar();
+    syncPlanEditing();
     return true;
   }
   const clicked =
@@ -283,7 +283,7 @@ export function roofPointer(type: PlanPointerKind, at: Point2, event: PointerEve
       );
     }
   }
-  syncPlanEditBar();
+  syncPlanEditing();
   return true;
 }
 
@@ -293,7 +293,7 @@ export function roofKey(event: KeyboardEvent): boolean {
   if (event.key === 'Escape') {
     if (selected) {
       selected = undefined;
-      syncPlanEditBar();
+      syncPlanEditing();
     } else setPlanTool('select');
     return true;
   }
@@ -320,7 +320,7 @@ function dormerFields(project: HouseProject, id: string): DormerFields | undefin
   };
 }
 
-/** Called by `syncPlanEditBar`: the roof panel and the overlay. */
+/** Called by `syncPlanEditing`: the roof panel and the overlay. */
 export function syncRoofEditing() {
   const project = editableProject();
   const on = live() && !!project;

@@ -8,8 +8,8 @@ import { setAttribute, setHidden, setText } from '../ui/domWrites';
 import { el } from './dom';
 import { floorShown, placingFurniture, shownLevel } from './furniturePlacing';
 import { passageToolActive, setPassageTool } from './passageTool';
-import { drawingToolArmed, setPlanCursor, setPlanTool } from './planEditBar';
-import { setSiteTool, siteEditOpen } from './siteEditing';
+import { drawingToolArmed, setPlanCursor, setPlanTool, siteEditOpen } from './planEditing';
+import { setSiteTool } from './siteEditing';
 import { app } from './state';
 import { setMode, syncDisplayControls } from './viewChrome';
 

@@ -18,7 +18,7 @@ import {
   renderPlanHint,
   setPlanCursor,
   setPlanTool,
-} from './planEditBar';
+} from './planEditing';
 import { app } from './state';
 import { deleteTracing, loadTracing, saveTracing, type StoredTracing } from './tracingStore';
 

@@ -11,7 +11,7 @@ import {
   planNotice,
   setPlanCursor,
   setPlanTool,
-} from './planEditBar';
+} from './planEditing';
 import { applyPlanEdit } from './planHistory';
 import { addPlanSettings } from './planSettings';
 import { planTools } from './planTools';

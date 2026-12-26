@@ -13,12 +13,12 @@ import type { PlanPointerKind } from '../scene/viewer';
 import { setAttribute, setHidden, setText, setTitle } from '../ui/domWrites';
 import { el, toast } from './dom';
 import { passageToolActive, setPassageTool } from './passageTool';
-import { drawingToolArmed, ownedProject, setPlanTool } from './planEditBar';
+import { drawingToolArmed, ownedProject, setPlanTool, siteEditOpen } from './planEditing';
 import { applyPlanEdit } from './planHistory';
 import { clearPlanSelection } from './planSelection';
 import { snapPoint } from './pointTool';
 import { selectRoom } from './projectView';
-import { setSiteTool, siteEditOpen } from './siteEditing';
+import { setSiteTool } from './siteEditing';
 import { app } from './state';
 import { setMode, syncDisplayControls } from './viewChrome';
 
