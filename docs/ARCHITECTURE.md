@@ -9,7 +9,7 @@ This document exists so that nobody has to re-read all of `src/` for every task.
 Static Vite + TypeScript + Babylon.js 9 application. No backend, no account: all persistent
 state lives in the browser: `localStorage`, and IndexedDB for the traced pictures.
 
-- `src/main.ts` — start-up only: template, bundled projects, viewer callbacks.
+- `src/main.ts` — start-up only: template, bundled projects, first load.
 - `src/app/` — UI composition and **screen state**: selection, preferences, projects,
   furniture editing, share link. It owns the DOM.
 - `src/scene/viewer.ts` — the Babylon scene: cameras, modes, cutaway, measurements,
@@ -26,7 +26,8 @@ reports back through callbacks (`onViewChange`, `onFrame`, `onRendered`, `onSele
 
 One line per area: **area** — files — role.
 
-- **Start-up** — `src/main.ts` — Template, bundled projects, viewer creation and callbacks, `?diagnostic`
+- **Start-up** — `src/main.ts` — Template, bundled projects, viewer creation, `?diagnostic`
+- **Page wiring** — `src/app/wiring.ts` — `attachViewer` (sun panel, saved display choices, viewer callbacks) before the first load, `attachControls` after it; `main.ts` and `tests/app/harness.ts` share it
 - **Screen state** — `src/app/state.ts`, `dom.ts` — Shared `app` state (one writer per field), `el`, `toast`, dialogs
 - **Displayed project** — `src/app/projectView.ts` — `loadProject`, level change, room list, card, labels and mini-map
 - **Project and level transitions** — `src/app/projectOpening.ts` — Modal input guard, first paint and release with the held frame
