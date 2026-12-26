@@ -40,7 +40,7 @@ const GLOBALS = [
 ];
 
 /**
- * The whole application on Happy DOM and NullEngine, wired in the order of `main.ts`. Its modules
+ * The whole application on Happy DOM and NullEngine, wired as `main.ts` does. Its modules
  * hold their state and their document, so each file of `tests/app` runs in its own
  * process, ended by `--test-force-exit`: the page keeps its timers until then.
  */
@@ -102,9 +102,8 @@ export async function bootApp() {
 
   window.document.body.innerHTML = '<div id="app"></div>';
   const { appTemplate } = await import('../../src/ui/appTemplate');
-  const controls = await import('../../src/app/controls');
+  const { attachControls, attachViewer } = await import('../../src/app/wiring');
   const { HouseViewer } = await import('../../src/scene/viewer');
-  const { SolarPanel } = await import('../../src/ui/solarPanel');
   const { app } = await import('../../src/app/state');
   const { validateProject } = await import('../../src/model/validate');
   const library = await import('../../src/app/projectLibrary');
@@ -112,9 +111,7 @@ export async function bootApp() {
   const subprojects = await import('../../src/app/subprojectActions');
   const furniture = await import('../../src/app/furnitureController');
   const planHistory = await import('../../src/app/planHistory');
-  const chrome = await import('../../src/app/viewChrome');
   const share = await import('../../src/app/shareLinkSync');
-  const dom = await import('../../src/app/dom');
 
   const demo = () =>
     JSON.parse(
@@ -128,21 +125,9 @@ export async function bootApp() {
   $('#app').innerHTML = appTemplate();
   library.restoreLibrary([validateProject(demo())]);
   library.renderProjectOptions();
-  app.viewer = new HouseViewer($<HTMLCanvasElement>('#scene'), engine);
-  app.solarPanel = new SolarPanel({ onApply() {}, onDialogState: dom.pauseForDialog });
-  app.solarPanel.mountTimeline($('#viewport'));
-  app.viewer.onViewChange = chrome.syncViewChrome;
-  app.viewer.onLevelChange = view.handleLevelChange;
-  app.viewer.onSelectRoom = (id: string) => view.selectRoom(id, false);
+  attachViewer(new HouseViewer($<HTMLCanvasElement>('#scene'), engine));
   view.loadProject('studio-demo');
-  furniture.wireFurnitureToolbar();
-  library.wireProjectStorageWatch();
-  controls.wireNavigationControls();
-  furniture.wireFurnitureShortcuts();
-  controls.wireProjectControls();
-  controls.wireViewportControls();
-  share.wireLinkHashFlush();
-  share.wireLinkNavigation();
+  attachControls();
 
   return {
     app,

@@ -2,9 +2,7 @@ import { userMessage } from './errorMessage';
 import './style.css';
 import 'basecoat-css/basecoat';
 import 'basecoat-css/range';
-import { SolarPanel } from './ui/solarPanel';
 import { appTemplate } from './ui/appTemplate';
-import { solarPosition } from './scene/solar';
 import { HouseViewer } from './scene/viewer';
 import { projectFinishes } from './scene/finishMaps';
 import {
@@ -33,68 +31,33 @@ import {
   withoutReportParameter,
 } from './ui/performanceReport';
 import { shaderLog } from './scene/shaderLog';
-import { FrameRateMeter } from './ui/frameRate';
 import { splitHouse } from './model/subprojects';
 import { validateProject } from './model/validate';
 import { loadBundledProjects } from './projectStorage';
 import { icon } from './ui/icons';
 import { escapeHtml as esc } from './ui/format';
-import { ViewportProjection } from './ui/viewportProjection';
-import { StairNavigation } from './ui/stairNavigation';
-import { setAttribute } from './ui/domWrites';
-import { pointInPolygon } from './model/geometry';
 import { isLegacyShareLink, isShareLink } from './model/shareLink';
 import { app } from './app/state';
-import { activeButton, el, openDialog, pauseForDialog, toast } from './app/dom';
-import {
-  furnitureBuildMs,
-  furnitureLabelObstacles,
-  openFurnitureEditor,
-  updateFurnitureContext,
-  wireFurnitureShortcuts,
-  wireFurnitureToolbar,
-} from './app/furnitureController';
+import { el, openDialog, toast } from './app/dom';
+import { furnitureBuildMs } from './app/furnitureController';
 import {
   findProject,
   firstProject,
   renderProjectOptions,
   restoreLibrary,
   showQuarantineBanner,
-  wireProjectStorageWatch,
 } from './app/projectLibrary';
-import { handleLevelChange, loadLevel, loadProject, selectRoom } from './app/projectView';
-import { readOnboarding, saveOnboarding, showStartCard } from './app/preferences';
+import { loadProject } from './app/projectView';
+import { readOnboarding, showStartCard } from './app/preferences';
 import { adviseChromium } from './ui/browserAdvice';
-import {
-  openSharedLink,
-  scheduleLinkHashUpdate,
-  wireLinkHashFlush,
-  wireLinkNavigation,
-} from './app/shareLinkSync';
-import {
-  readPlanColorsPreference,
-  readShowFpsPreference,
-  readSidebarOpen,
-  setShowFps,
-  setSidebar,
-  syncDisplayControls,
-  readAmbiencePreference,
-  setAmbience,
-  syncDarkSky,
-  syncViewChrome,
-  syncWalkStartOverlay,
-} from './app/viewChrome';
-import { planTools } from './app/planTools';
-import { wireNavigationControls, wireProjectControls, wireViewportControls } from './app/controls';
+import { openSharedLink } from './app/shareLinkSync';
+import { readSidebarOpen, setSidebar } from './app/viewChrome';
 import { forgetChunkReloads, recoverMissingChunks } from './app/missingChunk';
-import { wireImmersive } from './app/immersive';
-import { wireToolSheet } from './app/toolSheet';
-import { touchWalkActive, wireTouchWalk } from './app/touchWalk';
-import { wireViewHint } from './app/viewHint';
+import { attachControls, attachViewer } from './app/wiring';
 
 /*
- * Start-up: the template, the bundled and stored projects, the viewer and its callbacks, then
- * the first project. Screen state and behaviour live in `src/app/` (docs/ARCHITECTURE.md).
+ * Start-up: the template, the bundled and stored projects, the viewer, then the first
+ * project. Screen state and behaviour live in `src/app/` (docs/ARCHITECTURE.md).
  */
 
 el('#app').innerHTML = appTemplate();
@@ -103,21 +66,6 @@ window.basecoat?.start();
 
 const SOFTWARE_RENDER_HELP =
   'Le navigateur dessine la 3D sans la carte graphique, d’où la lenteur. Activez l’accélération graphique (Chrome, Edge : Paramètres → Système ; Firefox : Paramètres → Performances), puis relancez le navigateur.';
-
-function wireEvents() {
-  wireFurnitureToolbar();
-  wireProjectStorageWatch();
-  wireNavigationControls();
-  wireFurnitureShortcuts();
-  wireProjectControls();
-  wireTouchWalk();
-  wireToolSheet();
-  wireViewHint();
-  wireImmersive();
-  wireViewportControls();
-  wireLinkHashFlush();
-  wireLinkNavigation();
-}
 
 /** `?diagnostic` also asks for the headset's frame report on leaving it; the URL loses the flag. */
 const diagnosticSession = reportRequested(location.search);
@@ -181,76 +129,6 @@ async function measureForReport() {
   showReport('PERFORMANCES', [...diagnosticLines(diagnostics()), ...lines].join('\n'));
 }
 
-/** The viewer's callbacks into the chrome. */
-function wireViewer(viewer: HouseViewer) {
-  const frameRate = new FrameRateMeter(el('#frame-rate'));
-  viewer.onViewChange = syncViewChrome;
-  viewer.onViewSettled = syncWalkStartOverlay;
-  viewer.onAmbienceChange = () => syncDisplayControls();
-  viewer.onDestination = () => {
-    activeButton('#go-to', false);
-    el('#walk-start').hidden = true;
-    if (!app.onboarding.walkGuideSeen) {
-      app.onboarding = { ...app.onboarding, walkGuideSeen: true };
-      saveOnboarding(app.onboarding);
-    }
-    el<HTMLCanvasElement>('#scene').focus();
-    toast(
-      touchWalkActive()
-        ? 'Vous êtes à cet endroit. Glissez pour regarder, joystick pour marcher.'
-        : 'Vous êtes à cet endroit. Glissez pour regarder ou cliquez sur Reprendre la visite.',
-    );
-  };
-  viewer.onDestinationRejected = () =>
-    toast('Choisissez un point libre, à distance des murs et des meubles.');
-  viewer.onLevelChange = handleLevelChange;
-  viewer.onImmersiveChange = (active, report) => {
-    el('#viewport').classList.toggle('immersive', active);
-    el('#enter-immersive').setAttribute('aria-pressed', String(active));
-    if (!active) toast('Retour à la visite à l’écran.');
-    if (!active && report && diagnosticSession) showReport('CASQUE', report);
-  };
-  viewer.onSelectRoom = (id) => selectRoom(id, false);
-  viewer.onEditFurniture = openFurnitureEditor;
-  viewer.onPointerLockError = () => {
-    toast('Souris libre. Glissez dans la vue pour regarder autour de vous.');
-    el<HTMLCanvasElement>('#scene').focus();
-  };
-  viewer.onMeasure = (measurement, pinned) => app.measureBar.sync(measurement, pinned);
-  const viewportProjection = new ViewportProjection(
-    el('#viewport'),
-    app.measureBar,
-    furnitureLabelObstacles,
-  );
-  const stairNavigation = new StairNavigation(el('#stair-navigation'), loadLevel);
-  const viewport = el('#viewport');
-  viewer.onFrame = () => {
-    if (!app.current) return;
-    frameRate.update(performance.now(), viewer.engine.getFps());
-    updateFurnitureContext();
-    // Test hook only: lets e2e prove the visitor crossed into another room.
-    const room =
-      viewer.mode === 'walk'
-        ? viewer.level.rooms.find((r) =>
-            pointInPolygon([viewer.walk.position.x, viewer.walk.position.z], r.polygon),
-          )
-        : undefined;
-    setAttribute(viewport, 'data-walk-room', room?.id ?? '');
-  };
-  // After the image is drawn: the camera matrices are then the ones the rooms were drawn with.
-  viewer.onRendered = (frame) => {
-    if (!app.current) return;
-    viewportProjection.update(viewer, frame, {
-      showLabels: app.display.labels,
-      showDimensions: app.display.dimensions,
-      selectedRoomId: app.selectedRoom?.id,
-      northAngleDeg: app.solarPanel.settings?.northAngleDeg ?? 0,
-    });
-    stairNavigation.update(app.current, viewer, frame.cameraMoved !== false);
-    if (frame.cameraMoved !== false) planTools.render();
-  };
-}
-
 async function start() {
   // The panel shows its real state before any wait: a control read during the start-up
   // (the template says closed) must not be toggled once the start-up opens it.
@@ -294,33 +172,15 @@ async function start() {
     const sceneEngine = createEngine(el<HTMLCanvasElement>('#scene'));
     const viewer = new HouseViewer(el<HTMLCanvasElement>('#scene'), sceneEngine);
     const engineAt = performance.now();
-    app.viewer = viewer;
     if (viewer.softwareRendering) {
       // A CPU rasteriser draws the scene ten to fifty times slower than any GPU: the
       // usual cause is graphics acceleration switched off in the browser settings.
       el('#software-render').hidden = false;
       el('#software-render').addEventListener('click', () => toast(SOFTWARE_RENDER_HELP, 15000));
     }
-    app.solarPanel = new SolarPanel({
-      onApply: (settings, instant) => {
-        viewer.setSolar(settings ? solarPosition(settings, instant) : undefined);
-        syncDarkSky();
-        el('.orientation span').textContent = settings ? 'Nord' : 'Haut du plan';
-        // The link carries the sun: the address follows it, as it does any other change.
-        if (app.current) scheduleLinkHashUpdate();
-        el('.orientation').title = settings
-          ? 'Nord géographique renseigné pour ce projet'
-          : 'Direction du haut du document de référence';
-      },
-      onDialogState: pauseForDialog,
-      onChosen: () => setAmbience('day'),
-      onTimeline: (open) => el('#tool-solar').setAttribute('aria-expanded', String(open)),
+    attachViewer(viewer, (report) => {
+      if (diagnosticSession) showReport('CASQUE', report);
     });
-    app.solarPanel.mountTimeline(el('#bottom-center'));
-    wireViewer(viewer);
-    viewer.setPlanColors(readPlanColorsPreference());
-    setAmbience(readAmbiencePreference(), false);
-    setShowFps(readShowFpsPreference(), false);
     const loadStarted = performance.now();
     if (isShareLink(location.hash) || isLegacyShareLink(location.hash)) {
       // A link error (10-project limit, rejected document…) is not a failure of the
@@ -354,7 +214,7 @@ async function start() {
         return [context, ...profileLines(profile, view)].join('\n');
       },
     );
-    wireEvents();
+    attachControls();
     viewer.onPreparingProgress = (fraction) => {
       const bar = el('#loading-progress');
       const percent = Math.round(fraction * 100);
