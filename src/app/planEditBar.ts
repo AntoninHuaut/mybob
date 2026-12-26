@@ -20,6 +20,7 @@ import {
   hintCovered,
   hostPlanEditing,
   openEditBar,
+  editBarOpen,
   planEditBarOpen,
   renderPlanHint,
   setPlanCursor,
@@ -116,8 +117,7 @@ function fitEditBars() {
   if (!barWidthWatch && typeof ResizeObserver !== 'undefined') {
     barWidthWatch = new ResizeObserver(() => {
       fitEditBars();
-      if (app.viewer && app.current && editableProject() && (planEditBarOpen() || siteEditOpen()))
-        syncPlanReserve(true);
+      if (app.viewer && app.current && editableProject() && editBarOpen()) syncPlanReserve(true);
     });
     barWidthWatch.observe(viewport);
   }
@@ -140,7 +140,7 @@ function fitEditBars() {
 export function refitEditBars() {
   fitEditBars();
   if (!app.viewer || !app.current) return;
-  if (editableProject() && (planEditBarOpen() || siteEditOpen())) syncPlanReserve(true);
+  if (editableProject() && editBarOpen()) syncPlanReserve(true);
 }
 
 let planReserveKey = 'off';
@@ -200,10 +200,7 @@ export function syncPlanEditBar() {
   setHidden(el('#tool-plan-edit'), app.viewer.mode === 'walk');
   activeButton('#tool-plan-edit', !!project && planEditBarOpen());
   setHidden(el('#plan-edit-bar'), !project || !planEditBarOpen());
-  el('#viewport').classList.toggle(
-    'plan-editing',
-    !!project && (planEditBarOpen() || siteEditOpen()),
-  );
+  el('#viewport').classList.toggle('plan-editing', !!project && editBarOpen());
   const tool = planTools.current();
   dropAbandonedPiece();
   dropAbandonedLinking();
@@ -215,7 +212,7 @@ export function syncPlanEditBar() {
   activeButton('#plan-add', !!onPointer);
   activeButton('#select-tool', (tool === 'select' || tool === 'light') && !onPointer);
   for (const { button, pressed } of planTools.buttons()) activeButton(button, pressed);
-  if (!project || !(planEditBarOpen() || siteEditOpen())) {
+  if (!project || !editBarOpen()) {
     setHidden(el('#plan-tool-options'), true);
   } else if (planEditBarOpen()) {
     showToolOptions(document, {
@@ -229,12 +226,12 @@ export function syncPlanEditBar() {
   app.viewer.planPointer =
     project || inHouse || passageToolActive() ? planTools.pointer() : undefined;
   app.viewer.pointerIn3d = inHouse;
-  if (!inHouse && (!project || !(planEditBarOpen() || siteEditOpen()))) setPlanCursor('');
+  if (!inHouse && (!project || !editBarOpen())) setPlanCursor('');
   planTools.sync();
   syncPlanSettings();
   fitEditBars();
   renderPlanHint();
-  syncPlanReserve(!!project && (planEditBarOpen() || siteEditOpen()));
+  syncPlanReserve(!!project && editBarOpen());
   if (!project) return;
   const { walls } = app.viewer.level;
   el<HTMLButtonElement>('#roof-tool').disabled = !walls.length;

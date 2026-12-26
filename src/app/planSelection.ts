@@ -194,7 +194,7 @@ export const selectionHint = () =>
 
 /** A piece of furniture was selected: keys act on one selection at a time. */
 export function clearPlanSelection() {
-  if (planTools.holdsKeys()) setPlanTool('select');
+  if (planTools.keepsSelection()) setPlanTool('select');
   if (!selection && !levelPanel) return;
   selection = undefined;
   levelPanel = false;
