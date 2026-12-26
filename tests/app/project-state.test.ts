@@ -8,6 +8,7 @@ import {
 } from '../../src/furniture/layouts';
 import { FurnitureLayer } from '../../src/furniture/layer';
 import type { HouseProject, Level } from '../../src/model/types';
+import { HouseViewer } from '../../src/scene/viewer';
 import { bootApp } from './harness';
 
 let house: Awaited<ReturnType<typeof bootApp>>;
@@ -85,8 +86,7 @@ test('a plan edit whose furniture cannot be saved is refused whole, and so is it
       get: (target, name) => {
         if (name === 'setItem')
           return (key: string, value: string) => {
-            // The old text always fits: it was there.
-            if (key === furnishing && value !== before[furnishing]) throw new Error('Quota');
+            if (key === furnishing) throw new Error('Quota');
             target.setItem(key, value);
           };
         const value = Reflect.get(target, name, target);
@@ -110,6 +110,31 @@ test('a plan edit whose furniture cannot be saved is refused whole, and so is it
   refused(() => stepPlan('undo'));
   stepPlan('undo');
   assert.equal(house.app.current.levels.length, 2);
+});
+
+test('a plan edit that cannot be displayed gives back the storage and the level shown', async () => {
+  await open('undisplayed');
+  house.view.loadProject('undisplayed', UPPER);
+  const { viewer } = house.app;
+  const before = { ...localStorage };
+  const upstairs = pieces('undisplayed', UPPER);
+  let failed = false;
+  viewer.load = (...args) => {
+    if (failed) return HouseViewer.prototype.load.apply(viewer, args);
+    failed = true;
+    throw new Error('Affichage impossible');
+  };
+  try {
+    assert.throws(deleteUpper, /Affichage impossible/);
+  } finally {
+    Reflect.deleteProperty(viewer, 'load');
+  }
+  assert.deepEqual({ ...localStorage }, before);
+  assert.equal(viewer.level.id, UPPER);
+  assert.deepEqual(pieces('undisplayed', UPPER), upstairs);
+  // The project list is known as stored: the next edit is not taken for another tab's.
+  deleteUpper();
+  assert.equal(house.app.current.levels.length, 1);
 });
 
 test('choosing another level keeps the scene and mounts that level’s furniture', async () => {
