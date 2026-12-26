@@ -150,8 +150,8 @@ button svg {
 .header-popover {
   background: var(--surface) !important;
 }
-/* Phones and small tablets: panel, project, level, « ⋯ » (app/compactHeader.ts has the query). */
-@media (max-width: 900px), (max-height: 500px) {
+/* Phones and tablets: panel, project, level, « ⋯ » (app/compactHeader.ts has the query). */
+@media (max-width: 900px), (max-height: 500px), (pointer: coarse) {
   .header-wide,
   .app-header .floor-navigation,
   .header-level-wrap:has(#header-level:disabled) {
@@ -220,6 +220,20 @@ button svg {
     height: 36px !important;
     padding-right: 30px !important;
     border-color: var(--field-border) !important;
+  }
+}
+/* On a tablet the card is only as wide as what it holds. */
+@media (min-width: 761px) and (pointer: coarse) {
+  .app-header {
+    right: auto;
+    max-width: calc(100% - 28px);
+  }
+  .app-header .header-level-wrap {
+    flex-shrink: 0 !important;
+    max-width: none !important;
+  }
+  .app-header #header-level {
+    max-width: 200px !important;
   }
 }
 @media (max-width: 760px) {
@@ -654,6 +668,12 @@ html.immersive {
   }
   .walk-stick {
     left: max(24px, env(safe-area-inset-left)) !important;
+  }
+  @media (max-height: 500px) {
+    .viewport.walking.touch-walk .scene-corner {
+      left: calc(max(24px, env(safe-area-inset-left)) + 116px);
+      transform: none;
+    }
   }
   .mini-card {
     right: max(12px, env(safe-area-inset-right)) !important;

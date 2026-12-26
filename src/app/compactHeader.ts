@@ -2,12 +2,12 @@ import { el } from './dom';
 import { setHeaderMenu } from './viewChrome';
 
 /*
- * The header of a phone or a small tablet: panel, project, level and « ⋯ ». What does not fit
+ * The header of a phone or a tablet: panel, project, level and « ⋯ ». What does not fit
  * moves: project actions and the link into the menu, « Qualité » into the settings panel.
  * The same query is in chrome.css.
  */
 
-const COMPACT_HEADER = '(max-width: 900px), (max-height: 500px)';
+const COMPACT_HEADER = '(max-width: 900px), (max-height: 500px), (pointer: coarse)';
 
 export function wireCompactHeader() {
   const compact = matchMedia(COMPACT_HEADER);

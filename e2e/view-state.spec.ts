@@ -232,6 +232,18 @@ test.describe('touch-only navigation', () => {
     await expect(page.locator('#quality-slot #quality')).toBeVisible();
   });
 
+  test('a tablet header is compact, and its tools stay clear of the map', async ({ page }) => {
+    // An 11-inch tablet held sideways, under the browser's bars.
+    await page.setViewportSize({ width: 1180, height: 690 });
+    await expect(page.locator('#new-house')).toBeHidden();
+    await page.locator('#header-more').tap();
+    await expect(page.getByRole('menuitem', { name: 'Nouvelle maison' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    const tools = (await page.locator('.floating-tools').boundingBox())!;
+    const map = (await page.locator('.mini-card').boundingBox())!;
+    expect(map.x + map.width <= tools.x || tools.y + tools.height <= map.y).toBe(true);
+  });
+
   test('a phone shows the scene alone, then comes back', async ({ page }) => {
     // Held sideways with the browser's bars, the mini-map leaves the button free.
     for (const height of [345, 280]) {
