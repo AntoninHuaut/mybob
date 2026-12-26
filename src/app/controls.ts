@@ -16,10 +16,11 @@ import { clearSelectedFurniture, setFurnitureCirculation } from './furnitureCont
 import {
   addToPlan,
   choosePlanTool,
-  restorePlan,
   syncPlanEditBar,
   togglePlanEditBar,
+  wirePlanEditBar,
 } from './planEditBar';
+import { restorePlan } from './planEditing';
 import { watchPlanHistory } from './planHistory';
 import { wirePlanSettings } from './planSettings';
 import { showLevelPanel, wirePlanSelection } from './planSelection';
@@ -340,7 +341,8 @@ export function wireProjectControls() {
   });
   registerPlanTools();
   wireTracing();
-  wirePlanSelection();
+  wirePlanEditBar();
+  wirePlanSelection({ choose: choosePlanTool, add: addToPlan });
   wireRoofEditing();
   watchPlanHistory(syncPlanEditBar);
   el('#tool-plan-edit').addEventListener('click', togglePlanEditBar);

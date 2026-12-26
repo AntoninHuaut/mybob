@@ -4,7 +4,7 @@ import { setHidden } from '../ui/domWrites';
 import { rememberFold } from '../ui/inspectorFields';
 import { el } from './dom';
 import { closeFurnitureEditor } from './furnitureController';
-import { editableProject, planNotice, restorePlan } from './planEditBar';
+import { editableProject, planNotice, restorePlan } from './planEditing';
 import { planHistory, returnToPlan } from './planHistory';
 import { borrowSidebar, returnSidebar } from './sidebarLoan';
 import { app } from './state';

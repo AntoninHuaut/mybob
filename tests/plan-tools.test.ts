@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { PlanToolRegistry, type PlanToolDriver } from '../src/app/planTools';
+import type { PlanTool } from '../src/ui/planHint';
 
 function fake(name: string, state: { active: string }, options: Partial<PlanToolDriver> = {}) {
   const calls: string[] = [];
@@ -52,4 +53,50 @@ test('no active tool means no pointer handler, and drawing tools are told apart'
   assert.equal(registry.isActive('selection'), false);
   state.active = 'selection';
   assert.equal(registry.drawingActive(), false);
+});
+
+test('arming a tool puts the others down first, and only then takes over', () => {
+  const log: string[] = [];
+  let armed: PlanTool | undefined = 'roof';
+  const driver = (name: string, tools: PlanTool[]): PlanToolDriver => ({
+    ...fake(name, { active: '' }).driver,
+    tools,
+    button: `#${name}-tool`,
+    arm: (tool) => {
+      log.push(`arm ${tool}`);
+      armed = tool;
+    },
+    putDown: () => {
+      log.push(`put down ${name}`);
+      if (armed && tools.includes(armed)) armed = undefined;
+    },
+    armed: () => (armed && armed !== 'select' && tools.includes(armed) ? armed : undefined),
+  });
+  const registry = new PlanToolRegistry();
+  assert.equal(registry.current(), 'select', 'before any tool is declared');
+  registry.register(driver('selection', ['select', 'door']), driver('roof', ['roof']));
+  assert.equal(registry.current(), 'roof');
+  registry.arm('door');
+  assert.deepEqual(log, ['put down roof', 'arm door']);
+  assert.equal(registry.current(), 'door');
+  assert.deepEqual(registry.buttons(), [
+    { button: '#selection-tool', pressed: true },
+    { button: '#roof-tool', pressed: false },
+  ]);
+  registry.arm('select');
+  assert.equal(registry.current(), 'select');
+});
+
+test('the help is the active tool’s, or that of Sélection while the active one has none', () => {
+  const state = { active: 'roof' };
+  const help = (text: string) => ({ hint: () => ({ text, keys: [] }) });
+  const registry = new PlanToolRegistry();
+  registry.register(
+    fake('passage', state).driver,
+    fake('selection', state, { tools: ['select'], ...help('select') }).driver,
+    fake('roof', state, help('roof')).driver,
+  );
+  assert.equal(registry.hint()?.text, 'roof');
+  state.active = 'passage';
+  assert.equal(registry.hint()?.text, 'select');
 });

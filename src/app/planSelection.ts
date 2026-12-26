@@ -1,3 +1,4 @@
+import { partEntry, type PlanPart } from '../furniture/catalogueEntries';
 import { dialogActionsClass } from '../ui/dialogLayout';
 import { userMessage } from '../errorMessage';
 import { alongWall, pointInPolygon, wallLength } from '../model/geometry';
@@ -8,7 +9,7 @@ import {
   updateFinishes,
   updateLevel,
 } from '../model/levelEdit';
-import { OPENING_CATALOGUE, type OpeningType } from '../model/openingCatalogue';
+import { OPENING_CATALOGUE, type OpeningFamily, type OpeningType } from '../model/openingCatalogue';
 import {
   deleteStair,
   placeStair,
@@ -47,13 +48,11 @@ import { GRID_STEPS_PER_METRE, removeRoomBoundary, snapDraftPoint } from '../mod
 import { addWallTiles, removeWallTiles, updateWallTiles } from '../model/wallTiles';
 import type { PlanPointerKind } from '../scene/viewer';
 import { centimetresLabel, escapeHtml } from '../ui/format';
-import { planToolForKey, type PlanTool } from '../ui/planHint';
+import { planHint, planToolForKey, type PlanTool } from '../ui/planHint';
 import { PlanInspector } from '../ui/planInspector';
 import { activeButton, closeDialog, el, openDialog } from './dom';
 import { endDrag, holdDragPreview, moveDrag, renderDrag, showDrag, startDrag } from './planDrag';
 import {
-  addToPlan,
-  choosePlanTool,
   clearPlanNotice,
   editableProject,
   planEditBarOpen,
@@ -62,17 +61,18 @@ import {
   restorePlan,
   setPlanCursor,
   setPlanTool,
-  syncPlanEditBar,
-} from './planEditBar';
+  siteEditOpen,
+  syncPlanEditing,
+} from './planEditing';
 import { applyPlanEdit } from './planHistory';
 import { clearSelectedFurniture } from './furnitureController';
 import { flueTool, pickFlueAt } from './flueEditing';
 import { lightTool, pickLightAt } from './lightEditing';
 import { addPlanSettings } from './planSettings';
 import { planTools } from './planTools';
-import { forgetTracing, tracingKey } from './planTracing';
-import { droppedNote, roofKey } from './roofEditing';
-import { siteEditKey, siteEditOpen } from './siteEditing';
+import { forgetTracing } from './planTracing';
+import { droppedNote } from './roofEditing';
+import { siteEditKey } from './siteEditing';
 import { app } from './state';
 import { placeTypedDimension, wireTypedDimension, type DimensionPart } from './typedDimension';
 import { ARROWS, dropWallDraft, screenDirection, wallGridOn } from './wallDrawing';
@@ -100,16 +100,11 @@ let hoverPoint: Point2 | undefined;
 let placingStair = false;
 /** The shape « Escalier » places, chosen in the catalogue; kept between uses. */
 let stairShape: StairTool = 'straight';
-export const placingStairOn = () => placingStair;
-export const placingStairShape = () => stairShape;
-export function setStairShape(shape: StairTool) {
-  stairShape = shape;
-}
 /** The way the next flight climbs, chosen with R; the first that fits otherwise. */
 let stairHeading: number | undefined;
 /** Where a click would set the foot, on the grid; undefined before the pointer enters. */
 let stairAim: Point2 | undefined;
-export function setStairTool(on: boolean) {
+function setStairTool(on: boolean) {
   placingStair = on;
   if (on) placing = undefined;
   stairTyped = '';
@@ -125,8 +120,6 @@ export function setStairTool(on: boolean) {
 let stairTyped = '';
 let stairFoot: Point2 | undefined;
 let stairHover: Point2 | undefined;
-export const stairFootState = () =>
-  placingStair ? { typing: !!stairTyped, foot: !!stairFoot } : undefined;
 
 function stairFootKey(event: KeyboardEvent): boolean {
   const key = event.key;
@@ -160,34 +153,67 @@ function confirmStair(at?: Point2) {
   placeStairAt(foot ?? at!, !!foot);
 }
 
-/** The armed tool, Porte or Fenêtre, from the type it places. */
-export const placingOpening = () => (placing ? OPENING_CATALOGUE[placing].family : undefined);
-export const placingType = () => placing;
+/** Each tool reopens on the type last chosen in it. */
+const lastType: Record<OpeningFamily, OpeningType> = { door: 'door', window: 'window' };
+
+/** A card of the catalogue is the next one its tool places; returns that tool. */
+export function choosePart(part: PlanPart): PlanTool {
+  if ('stair' in part) {
+    stairShape = part.stair;
+    return 'stair';
+  }
+  const { family } = OPENING_CATALOGUE[part.opening];
+  lastType[family] = part.opening;
+  return family;
+}
+
+/** The card a tool places when chosen by its key. */
+export const lastPart = (tool: 'door' | 'window' | 'stair') =>
+  partEntry(tool === 'stair' ? { stair: stairShape } : { opening: lastType[tool] });
+
+/** The card the next click places, whatever the view. */
+export const armedPart = () =>
+  placingStair ? partEntry({ stair: stairShape }) : placing && partEntry({ opening: placing });
+
+/** Sélection, or one of the tools that place a part from the catalogue. */
+export function armPlacing(tool: PlanTool) {
+  setStairTool(tool === 'stair');
+  setPlacing(tool === 'door' || tool === 'window' ? lastType[tool] : undefined);
+}
+export const armedPlacing = (): PlanTool | undefined =>
+  placingStair ? 'stair' : placing && OPENING_CATALOGUE[placing].family;
+
+export const selectionHint = () =>
+  planHint({
+    tool: armedPlacing() ?? 'select',
+    walls: app.viewer.level.walls.length,
+    selection: selectedKind(),
+    openingNoun: placing && OPENING_CATALOGUE[placing].noun,
+    stairFoot: placingStair ? { typing: !!stairTyped, foot: !!stairFoot } : undefined,
+  });
+
 /** A piece of furniture was selected: keys act on one selection at a time. */
 export function clearPlanSelection() {
-  // These tools hold their own selection, and take the keys while they are on.
-  if (['flue', 'light', 'roof', 'trace'].some((tool) => planTools.isActive(tool)))
-    setPlanTool('select');
+  if (planTools.keepsSelection()) setPlanTool('select');
   if (!selection && !levelPanel) return;
   selection = undefined;
   levelPanel = false;
   syncPlanSelection();
 }
-export const selectedKind = () =>
+const selectedKind = () =>
   planSelectionLive() ? (selection?.kind ?? (levelPanel ? 'level' : undefined)) : undefined;
 
 /** « Niveau »: the panel shows the displayed level; a click on the plan leaves it. */
 export function showLevelPanel() {
   const wasOpen = levelPanelOpen();
-  choosePlanTool('select');
+  host.choose('select');
   selection = undefined;
   levelPanel = !wasOpen;
-  syncPlanEditBar();
+  syncPlanEditing();
 }
 const levelPanelOpen = () => levelPanel && planSelectionLive();
 
-/** Arms an opening type; the edit bar stops the wall tool first. */
-export function setPlacing(type: OpeningType | undefined) {
+function setPlacing(type: OpeningType | undefined) {
   placing = type;
   if (type) placingStair = false;
 }
@@ -227,7 +253,7 @@ function placeStairAt(at: Point2, exact = false) {
     edit((level) => placeStair(level, foot, proposal.stair.rise, id, shape, proposal.heading));
     setPlanTool('select');
     selection = { kind: 'stair', id };
-    syncPlanEditBar();
+    syncPlanEditing();
     planNotice(
       'Escalier posé, trémie comprise. Réglez sa largeur, ses marches et son sens dans le panneau.',
     );
@@ -251,7 +277,7 @@ function placeHatchAt(corner: Point2) {
     });
     setPlanTool('select');
     selection = { kind: 'hatch', index };
-    syncPlanEditBar();
+    syncPlanEditing();
     planNotice('Trémie posée. Réglez sa largeur et sa profondeur dans le panneau.');
   } catch (error) {
     planNotice(userMessage(error, 'Trémie impossible ici.'), 'error');
@@ -289,7 +315,7 @@ function place(type: OpeningType, at: Point2, tolerance: number) {
   } catch (error) {
     planNotice(userMessage(error, 'Ouverture impossible ici.'), 'error');
   }
-  syncPlanEditBar();
+  syncPlanEditing();
 }
 
 /** Previews « Porte » / « Fenêtre » under the pointer and shows what can be dragged. */
@@ -322,13 +348,22 @@ function hoverAt(at: Point2, tolerance: number) {
 export const planSelectionLive = () =>
   !!editableProject() && planEditBarOpen() && !planTools.drawingActive() && !app.viewer.measureMode;
 
-export function wirePlanSelection() {
+/** What the page does with a tool picked by its key, or with « Niveau ». */
+interface SelectionHost {
+  choose(tool: PlanTool): void;
+  /** Opens the catalogue on the tool's last card. */
+  add(tool: 'door' | 'window' | 'stair' | 'light'): void;
+}
+let host: SelectionHost;
+
+export function wirePlanSelection(selectionHost: SelectionHost) {
+  host = selectionHost;
   addPlanSettings({
     panel: '#plan-inspector',
     key: () => (selection ? JSON.stringify(selection) : `level ${app.viewer.level.id}`),
     close: () => {
       clearPlanSelection();
-      syncPlanEditBar();
+      syncPlanEditing();
     },
   });
   inspector = new PlanInspector(el('#plan-inspector'), {
@@ -621,12 +656,11 @@ export function planSelectionKey(event: KeyboardEvent): boolean {
   if (tool && !app.viewer.measureMode && !toolDisabled(tool)) {
     if (event.repeat) return true;
     if (tool === 'door' || tool === 'window' || tool === 'stair' || tool === 'light')
-      addToPlan(tool);
-    else choosePlanTool(tool);
+      host.add(tool);
+    else host.choose(tool);
     return true;
   }
-  if (tracingKey(event) || roofKey(event) || flueTool.key(event) || lightTool.key(event))
-    return true;
+  if (planTools.key(event)) return true;
   if (placingStair && stairFootKey(event)) return true;
   if ((placing || placingStair) && event.key === 'Escape') {
     setPlanTool('select');
