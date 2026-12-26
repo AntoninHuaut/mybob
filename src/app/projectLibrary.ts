@@ -12,6 +12,7 @@ import {
 } from '../projectStorage';
 import { escapeHtml as esc } from '../ui/format';
 import { icon } from '../ui/icons';
+import { chooseItem, menuChoice } from '../ui/menuChoice';
 import { confirmImportReplacement } from '../ui/confirmImport';
 import { chooseProjectToReplace } from '../ui/chooseProjectToReplace';
 import { askProjectName, exportFileName, importDefaultName } from '../ui/projectName';
@@ -127,9 +128,9 @@ export function restoreLibrary(bundled: HouseProject[]): number {
 export function renderProjectOptions() {
   const importedHouses = new Set(imported.map(houseId));
   projects = [...builtins.filter((p) => !importedHouses.has(houseId(p))), ...imported];
-  el<HTMLSelectElement>('#project-select').innerHTML = houses(projects)
-    .map(([id, name]) => `<option value="${esc(id)}">${esc(name)}</option>`)
-    .join('');
+  el('#project-list').replaceChildren(
+    ...houses(projects).map(([id, name]) => menuChoice('house', id, name)),
+  );
   const quota = document.querySelector('#project-quota');
   if (quota)
     quota.textContent =
@@ -294,7 +295,7 @@ export function saveProjects(next: HouseProject[]) {
   writeProjects(next);
   imported = next;
   renderProjectOptions();
-  el<HTMLSelectElement>('#project-select').value = houseId(app.current);
+  chooseItem(el('#project-list'), 'house', houseId(app.current));
 }
 
 /* ---------------------------------------------------------------------------------------------- */

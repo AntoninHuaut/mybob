@@ -23,8 +23,7 @@ const file = (id: string) => ({
     { ...house.demo(), id: 'b', name: 'Avec escalier' },
   ],
 });
-const names = () =>
-  [...house.$<HTMLSelectElement>('#subproject-select').options].map((o) => o.textContent);
+const names = () => [...house.$('#subproject-list').children].map((item) => item.textContent);
 const shown = () => house.app.current.subproject?.name;
 const pieces = (id: string) => house.app.layoutSession.load(id, GROUND).length;
 const stored = (id: string) => house.library.houseProjects(id).map((project) => project.id);
@@ -49,15 +48,16 @@ test('an imported house offers its sub-projects, one line in the list of houses'
   await house.install(file('two'));
   assert.equal(shown(), 'Avec escalier');
   assert.deepEqual(names(), ['Sans escalier', 'Avec escalier']);
-  assert.equal(house.$('#subproject-wrap').hidden, false);
-  const list = [...house.$<HTMLSelectElement>('#project-select').options];
-  assert.equal(list.filter((o) => o.textContent === 'Maison two').length, 1);
+  assert.equal(house.$('#subproject-section').hidden, false);
+  assert.equal(house.$('#header-subproject').textContent, 'Avec escalier');
+  const list = [...house.$('#project-list').children];
+  assert.equal(list.filter((item) => item.textContent === 'Maison two').length, 1);
   assert.equal(exported().activeId, 'b');
 });
 
 test('the choice is hidden for a plan alone', async () => {
   await house.install({ ...house.demo(), id: 'alone', name: 'Seule' });
-  assert.equal(house.$('#subproject-wrap').hidden, true);
+  assert.equal(house.$('#subproject-section').hidden, true);
   assert.equal(house.$('#rename-subproject').hidden, true);
   assert.equal(exported().subprojects, undefined);
 });
@@ -97,7 +97,7 @@ test('duplicating a plan alone makes a house of two, renamed and removed one by 
   await named(house.subprojects.renameSubproject, 'projet INITIAL');
   assert.equal(shown(), 'Combles', 'a name already taken is refused');
   await named(house.subprojects.renameSubproject, 'Avec combles');
-  assert.equal(house.$<HTMLSelectElement>('#project-select').value, 'grown');
+  assert.equal(house.$('#project-list [aria-checked=true]').dataset.house, 'grown');
   await named(house.library.renameProject, 'Maison neuve');
   assert.deepEqual(names(), ['Projet initial', 'Avec combles']);
   assert.deepEqual(
@@ -110,7 +110,7 @@ test('duplicating a plan alone makes a house of two, renamed and removed one by 
   house.$('#confirm-delete-project').click();
   await until(() => shown() === 'Avec combles', 'the other sub-project is shown');
   assert.deepEqual(stored('grown'), [second]);
-  assert.equal(house.$('#subproject-wrap').hidden, true);
+  assert.equal(house.$('#subproject-section').hidden, true);
   assert.equal(exported().id, 'grown', 'the plan left is exported as the house');
 });
 

@@ -106,11 +106,6 @@ dialog p {
   }
 }
 
-@media (max-width: 1200px) {
-  :root {
-    --sidebar-panel-width: 292px;
-  }
-}
 @media (max-width: 1050px) {
   .layout-status {
     flex: 0 0 8px;
@@ -130,33 +125,11 @@ dialog p {
   }
 }
 @media (max-width: 760px) {
-  :root {
-    --sidebar-panel-width: 320px;
-  }
-  .workspace.sidebar-open .sidebar-backdrop {
-    display: block;
-    position: absolute;
-    inset: var(--header) 0 0 0;
-    z-index: 35;
-    background: var(--backdrop);
-    backdrop-filter: blur(2px);
-  }
-  .navigation-panel {
-    top: 162px;
-    right: 12px;
-    max-width: calc(100% - 24px);
-    max-height: calc(100% - 224px);
-  }
-  .plan-edit-stack {
-    top: 162px;
-    left: 12px;
-    right: 64px;
-    bottom: 80px;
-    max-width: calc(100% - 76px);
+  .plan-edit-bar {
+    --edit-target: 34px;
   }
   .plan-edit-bar.compact > button {
-    min-width: 34px;
-    min-height: 36px;
+    min-width: var(--edit-target);
     padding: 4px;
   }
   /* A phone has no Ctrl+Z: undo and redo stay in sight while the tools scroll under them. */
@@ -167,7 +140,7 @@ dialog p {
     box-shadow: 4px 0 var(--surface);
   }
   .plan-edit-bar > :is(#undo-plan, #undo-site) {
-    right: 37px;
+    right: calc(var(--edit-target) + 3px);
     box-shadow:
       3px 0 var(--surface),
       -8px 0 8px -6px rgb(32 49 46 / 25%);
@@ -192,29 +165,10 @@ dialog p {
     font-size: 24px;
   }
 }
-@media (max-height: 600px) {
-  .plan-edit-stack {
-    top: 122px;
-  }
-}
-@media (max-width: 760px) and (max-height: 600px) {
-  .plan-edit-stack {
-    top: 156px;
-  }
-}
-/* A phone held sideways: the edit hint moves to the bottom edge, in place of the view hint. */
 @media (max-height: 500px) {
-  .plan-edit-stack {
-    bottom: 12px;
-  }
   .plan-edit-stack > #plan-hint {
-    order: 1;
     max-width: 100% !important;
-    margin-top: auto !important;
     padding-block: 5px !important;
-  }
-  .viewport.plan-editing .bottom-controls {
-    display: none !important;
   }
 }
 /* Beside the left panel, the tool names stay and their keys move to the tooltips. */
@@ -236,29 +190,7 @@ dialog p {
   }
 }
 
-/* Bob accompanies the brand in the header without taking space from the scene. */
-.bob-welcome {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
-  background: var(--surface-soft);
-  overflow: hidden;
-  flex: none;
-}
-.bob-welcome-image {
-  width: 30px;
-  height: 30px;
-  object-fit: cover;
-  object-position: top center;
-  flex: none;
-}
 .stale-banner {
-  position: fixed;
-  inset: var(--header-offset) 14px auto 14px;
-  z-index: 55;
   border-radius: 12px;
   border: 1px solid var(--warning-border);
   display: flex;
@@ -274,17 +206,4 @@ dialog p {
 }
 .stale-banner :is(button, a) {
   pointer-events: auto;
-}
-.stale-banner + .stale-banner {
-  top: calc(var(--header-offset) + 46px);
-}
-@media (max-width: 760px) {
-  .stale-banner {
-    inset: var(--header) 0 auto 0;
-    border-radius: 0;
-    border-inline: 0;
-  }
-  .stale-banner + .stale-banner {
-    top: calc(var(--header) + 46px);
-  }
 }

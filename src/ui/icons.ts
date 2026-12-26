@@ -1,6 +1,5 @@
 const paths: Record<string, string> = {
-  'chevron-up': '<path d="m6 15 6-6 6 6"/>',
-  'chevron-down': '<path d="m6 9 6 6 6-6"/>',
+  menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
   'stairs-up': '<path d="M3 21h6v-6h6V9h6M5 13V3m-3 3 3-3 3 3"/>',
   'stairs-down': '<path d="M3 21h6v-6h6V9h6M5 3v10m-3-3 3 3 3-3"/>',
   copy: '<rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V3H3v13h5"/>',
@@ -63,6 +62,8 @@ const paths: Record<string, string> = {
   redo: '<path d="m15 14 5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h3"/>',
   sliders:
     '<path d="M4 6h4m4 0h8M4 12h10m4 0h2M4 18h6m4 0h6"/><circle cx="10" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="12" cy="18" r="2"/>',
+  tools:
+    '<rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><path d="M16.75 13.5V20m-3.25-3.25H20"/>',
   more: '<circle cx="5" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.5" fill="currentColor" stroke="none"/>',
 };
 export function icon(name: string, size = 20) {

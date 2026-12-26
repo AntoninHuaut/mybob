@@ -2,11 +2,17 @@ import { setHidden } from '../ui/domWrites';
 import { el } from './dom';
 
 /*
- * One system for every floating panel a button opens — the navigation panel, the
- * Ambiance menu and the two header menus: hidden toggle, aria-expanded sync, focus into the panel on open and back
+ * One system for every floating panel a button opens (the navigation panel, « Ambiance »,
+ * « Outils » and the menus of the bar): hidden toggle, aria-expanded sync, focus into the panel on open and back
  * to its trigger on close, arrow-key navigation over the panel's buttons, and dismissal
  * on an outside press. A panel's form controls (input, select) keep their own arrow keys.
  */
+
+/** Focuses an item in view within its own panel, without the page moving. */
+function focusItem(item: HTMLElement | undefined) {
+  item?.focus({ preventScroll: true });
+  item?.scrollIntoView({ block: 'nearest' });
+}
 
 export type PopoverSetter = (open: boolean, restoreFocus?: boolean) => void;
 
@@ -20,6 +26,8 @@ function shown(menu: HTMLElement, selector: string): HTMLElement[] {
 export function popoverMenu(config: {
   menu: string;
   button: string;
+  /** Takes the focus back when the trigger itself is folded away. */
+  foldedButton?: string;
   /** Selector of the item focused on open; the first enabled control by default. */
   firstItem?: string;
   /** Runs before the panel opens, typically to close its sibling panels. */
@@ -37,9 +45,11 @@ export function popoverMenu(config: {
         menu,
         config.firstItem ?? 'button:not(:disabled), input:not(:disabled), select:not(:disabled)',
       );
-      first?.focus({ preventScroll: true });
+      focusItem(first);
     } else if (restoreFocus && focusInside) {
       trigger.focus({ preventScroll: true });
+      if (config.foldedButton && document.activeElement !== trigger)
+        el(config.foldedButton).focus({ preventScroll: true });
     }
   };
 }
@@ -62,7 +72,7 @@ export function menuKeydown(menu: HTMLElement, set: PopoverSetter, event: Keyboa
   else if (event.key === 'End') next = items.length - 1;
   if (next < 0) return;
   event.preventDefault();
-  items[next].focus({ preventScroll: true });
+  focusItem(items[next]);
 }
 
 /** Wires one button + panel pair: click toggle, keyboard navigation, outside dismissal. */

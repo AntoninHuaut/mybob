@@ -12,6 +12,8 @@ interface SolarCallbacks {
   onDialogState(open: boolean): void;
   /** The visitor set the sun, unlike a project loading its own. */
   onChosen?(): void;
+  /** The sun bar came or went. */
+  onTimeline?(open: boolean): void;
 }
 export const solarStorageKey = (id: string) => `maison-atelier:solar:${id}`;
 
@@ -108,6 +110,7 @@ export class SolarPanel {
         if (this.value) this.commit(this.value, instant);
       },
       () => this.open(),
+      (open) => this.callbacks.onTimeline?.(open),
     );
     this.timeline.update(this.settings, this.instant);
   }
@@ -117,6 +120,14 @@ export class SolarPanel {
   /** Shows the sun bar where the sun lights the view. */
   offerTimeline(offered: boolean) {
     this.timeline?.offer(offered);
+  }
+  get timelineOpen() {
+    return this.timeline?.open ?? false;
+  }
+  /** « Soleil »: the bar comes and goes; a house without a location asks for it first. */
+  toggleTimeline() {
+    if (this.value) this.timeline?.setOpen(!this.timelineOpen);
+    else this.open();
   }
   private commit(settings: SolarSettings, instant: Date) {
     const next = { ...settings, instant: instant.toISOString() };
@@ -248,6 +259,7 @@ export class SolarPanel {
         settings.timeZone!,
       );
       this.commit(settings, instant);
+      this.timeline?.setOpen(true);
       this.dialog.close();
     } catch (error) {
       this.status(userMessage(error, 'Réglages impossibles à appliquer.'));

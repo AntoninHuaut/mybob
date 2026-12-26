@@ -1,18 +1,11 @@
 import type { ViewMode } from '../scene/viewer';
 
-/** Header and help texts per mode: pure, no DOM nor camera. */
-export function modeTitle(
-  mode: ViewMode,
-  eyeHeightLabel: string,
-): readonly [string, string, string] {
+/** Titles (for assistive technologies) and help texts per mode: pure, no DOM nor camera. */
+export function modeTitle(mode: ViewMode, eyeHeightLabel: string): readonly [string, string] {
   const titles = {
-    overview: ['VOTRE MAISON, EN PERSPECTIVE', 'Vue 3D', 'Explorez les volumes, à votre rythme.'],
-    plan: [
-      'LES VOLUMES, À L\u2019ÉCHELLE',
-      'Plan de la maison',
-      'Retrouvez la disposition et les proportions des pièces.',
-    ],
-    walk: ['À HAUTEUR DE REGARD', 'Visite intérieure', `Une visite à ${eyeHeightLabel} m du sol.`],
+    overview: ['Vue 3D', 'Explorez les volumes, à votre rythme.'],
+    plan: ['Plan de la maison', 'Retrouvez la disposition et les proportions des pièces.'],
+    walk: ['Visite intérieure', `Une visite à ${eyeHeightLabel} m du sol.`],
   } as const;
   return titles[mode];
 }

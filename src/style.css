@@ -24,4 +24,5 @@
 @import './style/chrome.css' layer(app);
 @import './style/scene.css' layer(app);
 @import './style/feedback.css' layer(app);
+@import './style/layout.css' layer(app);
 @source '../index.html';

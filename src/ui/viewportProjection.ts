@@ -196,14 +196,11 @@ export class ViewportProjection {
         }
         for (const selector of [
           '.app-header',
-          '.view-heading',
-          '.view-controls',
+          '.view-companion:not([hidden])',
           '.floating-tools',
           '.mini-card',
           '#start-card',
-          '.bottom-controls',
-          '.solar-timeline',
-          '#furniture-context-toolbar',
+          '.bottom-center',
           '#navigation-panel',
         ]) {
           const element = viewport.querySelector<HTMLElement>(selector);
@@ -218,12 +215,9 @@ export class ViewportProjection {
         }
         const workspace = viewport.closest<HTMLElement>('.workspace');
         if (workspace) {
-          const collapsed = workspace.classList.contains('sidebar-collapsed');
-          const launcher = workspace.querySelector<HTMLElement>(
-            collapsed ? '#sidebar-rail' : '#project-sidebar',
-          );
-          if (launcher && !launcher.hidden && !launcher.inert && launcher.offsetWidth) {
-            const rect = launcher.getBoundingClientRect();
+          const sidebar = workspace.querySelector<HTMLElement>('#project-sidebar');
+          if (sidebar && !sidebar.inert && sidebar.offsetWidth) {
+            const rect = sidebar.getBoundingClientRect();
             obstacles.push({
               x: rect.left - origin.left,
               y: rect.top - origin.top,

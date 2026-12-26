@@ -1,7 +1,7 @@
 import { el } from './dom';
 
 /*
- * « Plein écran » of a small or touch screen: the scene alone, without the browser's bars nor the
+ * « Plein écran »: the scene alone, without the browser's bars nor the
  * application's. A browser that refuses full screen to a page (iPhone) still hides ours.
  */
 
@@ -14,12 +14,15 @@ function setImmersive(active: boolean) {
 export function wireImmersive() {
   el('#tool-fullscreen').addEventListener('click', () => {
     setImmersive(true);
+    // The button is gone: the keys go to the house.
+    el('#scene').focus({ preventScroll: true });
     void root()
       .requestFullscreen?.({ navigationUI: 'hide' })
       .catch(() => {});
   });
   el('#exit-fullscreen').addEventListener('click', () => {
     setImmersive(false);
+    el('#tool-fullscreen').focus({ preventScroll: true });
     if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
   });
   // The system's back gesture leaves full screen without our button.

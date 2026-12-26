@@ -21,7 +21,7 @@ test.beforeEach(async ({ page }) => {
   await page.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, (route) => route.abort());
   await page.goto('/');
   await startupDone(page);
-  await expect(page.locator('#project-select')).toContainText('Démonstration');
+  await expect(page.locator('#project-list')).toContainText('Démonstration');
 });
 
 test('« Modifier l’extérieur » draws a plot, gravel, a hedge and a gate, then undoes', async ({

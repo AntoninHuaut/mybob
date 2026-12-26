@@ -7,10 +7,10 @@ export async function projectReady(page: Page) {
   await page.locator('dialog[aria-busy=true]').waitFor({ state: 'detached' });
 }
 
-/** selectOption can change a native control even when a modal makes it inert. */
 export async function selectProject(page: Page, id: string) {
   await projectReady(page);
-  await page.locator('#project-select').selectOption(id);
+  await page.locator('#project-button').click();
+  await page.locator(`#project-list [data-house="${id}"]`).click();
   await projectReady(page);
 }
 
@@ -26,6 +26,6 @@ export async function importProject(page: Page, files: Files, name?: string) {
 export const HOUSE_LOAD = { timeout: 30_000 };
 
 export async function projectShown(page: Page, name: string) {
-  const shown = page.locator('#project-select option:checked');
+  const shown = page.locator('#project-list [aria-checked=true]');
   await expect(shown).toHaveText(name, HOUSE_LOAD);
 }

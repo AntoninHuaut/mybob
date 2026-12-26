@@ -73,7 +73,7 @@ pnpm run dev
 ```
 
 Open the address Vite prints. The app opens on a two-story furnished demonstration house
-with an exterior. Click « Nouvelle maison » to draw your own, or « Importer » to open a
+with an exterior. Click « Nouvelle maison » to draw your own, or « Importer un projet », in the « ⋯ » menu, to open a
 JSON project.
 
 Append `?diagnostic` to the URL to compare frame times, active triangles and estimated texture memory across five views.

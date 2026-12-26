@@ -58,76 +58,51 @@
 }
 .viewport.plan-editing .start-card,
 .viewport:has(#passage-bar:not([hidden])) .start-card,
+.viewport:has(#received-banner:not([hidden])) .start-card,
 .viewport.walking .start-card {
   display: none;
 }
-.bottom-controls,
+/* The view's gestures, until the first one (`app/viewHint.ts`). */
 .control-hint {
   display: flex;
+  padding: 6px 14px;
+  border-radius: 13px;
+}
+/* The hint and the notice give their place to whatever else needs it. */
+.bottom-center:has(> :not(.software-render, .control-hint, [hidden]))
+  > :is(.software-render, .control-hint),
+.plan-editing .software-render,
+.viewport.hint-done .control-hint,
+.plan-editing .control-hint {
+  display: none;
 }
 @media (height > 680px) and (width > 1050px) {
   .viewport:has(#overview-style-switch:not([hidden]))
     .start-card:not([hidden])
-    ~ .bottom-controls
+    ~ .bottom-zone
     .control-hint {
     display: none;
   }
 }
 
-/* The map sits in the corner, unless something already holds the place. */
-@media (min-width: 761px) and (min-height: 601px) {
-  .viewport:has(#frame-rate.pinned) .mini-card {
-    bottom: 44px !important;
-  }
-  /* The tool column comes down to it. */
-  @media (max-height: 680px) {
-    .mini-card {
-      right: 72px !important;
-    }
-  }
-  /* Under a finger the column holds one more tool: smaller ones, and the map beside it for longer. */
-  @media (max-height: 800px) and (pointer: coarse) {
-    .floating-tools {
-      gap: 1px !important;
-    }
-    .floating-tools .tool-button {
-      width: 34px !important;
-      height: 34px !important;
-    }
-  }
-  @media (max-height: 740px) and (pointer: coarse) {
-    .mini-card {
-      right: 72px !important;
-    }
-  }
-  /* The mouse hint, about 800 px wide, reaches it. */
-  @media (max-width: 1240px) and (pointer: fine) {
-    .viewport:has(#frame-rate) .mini-card {
-      bottom: 58px !important;
-    }
-  }
-  /* Longer still with the notice about software rendering. */
-  @media (max-width: 1330px) and (pointer: fine) {
-    .viewport:has(#software-render:not([hidden])) .mini-card {
-      bottom: 58px !important;
-    }
-  }
+/* « Vous repérer », in Visite only: a bare tile on a small screen, whose tap opens the Plan. */
+.mini-card {
+  position: relative;
+  width: 144px;
 }
-/* Small screens: only the visit needs the map, a bare tile whose tap opens the Plan. */
+.viewport:not(.walking) .mini-card {
+  display: none;
+}
 @media (max-width: 760px), (max-height: 600px) {
-  .viewport:not(.walking) .mini-card,
-  .mini-caption {
-    display: none !important;
-  }
   .mini-card {
-    right: 12px !important;
-    bottom: 56px !important;
-    width: 84px !important;
+    width: 92px;
     padding: 4px !important;
-    border-radius: 10px !important;
+  }
+  .mini-caption {
+    display: none;
   }
   .mini-card .minimap-svg {
-    max-height: 84px;
+    max-height: 92px;
     margin: 0;
   }
   /* Drawn in metres: at this size the visitor's mark needs help to be seen. */
@@ -140,51 +115,6 @@
     width: 100% !important;
     height: 100% !important;
     opacity: 0;
-  }
-}
-/* On a short screen the tool column reaches the corner: the map stands beside it. */
-@media (max-height: 500px) {
-  .mini-card {
-    right: 72px !important;
-    bottom: 12px !important;
-  }
-}
-/* Narrower still, it also stands above the bottom hint. */
-@media (max-width: 760px) and (max-height: 500px) {
-  .mini-card {
-    bottom: 44px !important;
-  }
-}
-/* The frame rate: above the hint of a narrow screen, beside the tools of a short one. */
-@media (max-width: 760px) {
-  html:not(.immersive) {
-    #frame-rate {
-      bottom: 56px !important;
-    }
-    .viewport:has(#frame-rate.pinned) .mini-card {
-      bottom: 88px !important;
-    }
-  }
-}
-@media (max-height: 500px) {
-  html:not(.immersive) #frame-rate {
-    right: 72px !important;
-  }
-}
-@media (min-width: 761px) and (max-height: 500px) {
-  .viewport:has(#frame-rate.pinned) .mini-card {
-    bottom: 44px !important;
-  }
-}
-@media (max-width: 1050px) {
-  .bottom-meta:has(#software-render[hidden]) {
-    display: none !important;
-  }
-}
-/* The rail of the collapsed panel reaches the bottom corner of a short window. */
-@media (min-width: 761px) and (max-height: 600px) {
-  .workspace.sidebar-collapsed .scene-corner {
-    transform: translate3d(56px, 0, 0);
   }
 }
 /* The canvas takes the focus by itself: on a touch screen its ring only frames the picture. */
@@ -240,46 +170,6 @@
   z-index: 3;
   pointer-events: none;
 }
-.floor-navigation {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  max-width: 100%;
-  padding: 2px;
-  border: 1px solid var(--field-border);
-  border-radius: var(--radius-sm);
-  background: var(--surface);
-  pointer-events: auto;
-}
-.floor-navigation-name {
-  min-width: 0;
-  max-width: 18em;
-  overflow: hidden;
-  padding: 0 6px;
-  color: var(--green);
-  font-size: 13px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.floor-level-button {
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  border-radius: var(--radius-xs);
-  color: var(--ink);
-  background: transparent;
-}
-.floor-level-button:hover:not(:disabled) {
-  background: var(--surface-soft);
-  color: var(--green);
-}
-.floor-level-button:disabled {
-  opacity: 0.35;
-  cursor: default;
-}
 .stair-level-button {
   position: absolute;
   display: grid;
@@ -326,25 +216,15 @@
   box-shadow: var(--shadow-sm);
 }
 /* Beside the tool column, level with its top: the bar, its hint, then the selected element. */
-/* The plan is on screen in full: the mini-map would only cover the selected element's panel. */
-.plan-editing .mini-card {
-  display: none;
-}
 /* Its paper would be the brightest thing beside the house at night. */
 .night .minimap-svg {
   filter: brightness(0.72);
 }
 .plan-edit-stack {
-  position: absolute;
-  z-index: 4;
-  top: 134px;
-  right: 72px;
-  bottom: 90px;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
   gap: 6px;
-  max-width: calc(100% - 110px);
   pointer-events: none;
 }
 .plan-edit-stack > * {
@@ -908,13 +788,9 @@ polyline.site-selection {
   top: calc(57% + 52px);
 }
 .walk-stick {
-  position: absolute;
-  bottom: 56px;
-  left: 12px;
-  z-index: 5;
   display: grid;
-  width: 104px;
-  height: 104px;
+  width: 108px;
+  height: 108px;
   place-items: center;
   border: 1px solid var(--glass-border);
   border-radius: 50%;
@@ -925,18 +801,6 @@ polyline.site-selection {
   user-select: none;
   -webkit-touch-callout: none;
 }
-/* Clear of the collapsed sidebar's rail, which a phone held sideways also shows. */
-@media (min-width: 761px) {
-  .walk-stick {
-    left: 76px;
-  }
-}
-.viewport.walking.touch-walk .bottom-controls {
-  flex-wrap: wrap;
-}
-.viewport.walking.touch-walk .control-hint {
-  white-space: nowrap;
-}
 .walk-stick-knob {
   width: 44px;
   height: 44px;
@@ -945,96 +809,6 @@ polyline.site-selection {
   opacity: 0.8;
   pointer-events: none;
   transform: translate(calc(var(--stick-x, 0) * 30px), calc(var(--stick-y, 0) * 30px));
-}
-.viewport.walking.touch-walk.touch-walked .control-hint,
-.viewport.walking.touch-walk.touch-walked .bottom-controls:has(#software-render[hidden]) {
-  display: none;
-}
-.walking .view-heading {
-  padding: 10px 14px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  background: var(--surface-floating);
-  box-shadow: var(--shadow-sm);
-  backdrop-filter: blur(10px);
-}
-/* Compass, sun bar and plan scale share one row, level with the bottom of the sidebar. */
-.scene-corner {
-  position: absolute;
-  left: 14px;
-  bottom: 62px;
-  z-index: 5;
-  display: flex;
-  align-items: flex-end;
-  gap: 8px;
-  pointer-events: none;
-}
-/* The walking stick holds the corner. */
-.viewport.walking.touch-walk .scene-corner {
-  bottom: 172px;
-}
-@media (max-width: 760px) {
-  .scene-corner {
-    left: 12px;
-    bottom: 56px;
-  }
-}
-/* A phone held sideways has no height to spare: the row stands beside the stick. */
-@media (max-height: 500px) {
-  .viewport.walking.touch-walk .scene-corner {
-    bottom: 56px;
-    left: 128px;
-  }
-}
-@media (min-width: 761px) and (max-height: 500px) {
-  .viewport.walking.touch-walk .scene-corner {
-    left: 136px;
-  }
-}
-/* Once the walking hint has gone, the row takes the bottom edge. */
-@media (max-height: 500px) {
-  .viewport.walking.touch-walk.touch-walked:has(#software-render[hidden]) .scene-corner,
-  html.immersive .viewport.walking.touch-walk .scene-corner {
-    bottom: 12px;
-  }
-}
-/* Outside the visit it shares that edge with the view hint, which moves aside. */
-@media (min-width: 761px) and (max-height: 500px) and (pointer: coarse) {
-  .workspace.sidebar-collapsed .viewport:not(.walking):has(.solar-timeline:not([hidden])) {
-    .scene-corner {
-      bottom: 12px;
-    }
-    .bottom-controls {
-      left: 366px !important;
-      max-width: calc(100% - 496px) !important;
-      translate: none !important;
-    }
-    &:has([data-solar-timeline-more][aria-expanded='true']) .bottom-controls {
-      display: none;
-    }
-  }
-}
-/* The piece's actions stand above the sun bar where their centred row would meet it. */
-@media (max-width: 2000px) or (max-height: 600px) {
-  .viewport:not(.walking.touch-walk):has(.solar-timeline:not([hidden])) {
-    .furniture-context-toolbar {
-      bottom: 110px !important;
-    }
-    &:has([data-solar-timeline-more][aria-expanded='true']) .furniture-context-toolbar {
-      bottom: 172px !important;
-    }
-  }
-}
-/* So do the instructions of a phone held upright. */
-@media (max-width: 760px) {
-  .viewport:not(.walking.touch-walk):has(.solar-timeline:not([hidden])) {
-    .measure-instructions {
-      bottom: 110px !important;
-    }
-    &:has([data-solar-timeline-more][aria-expanded='true']) .measure-instructions {
-      bottom: 172px !important;
-    }
-  }
 }
 /* The compass: its dressing lives as utilities in appTemplate.ts; only its display is
    toggled here, from the JS state of the visit. */
@@ -1086,15 +860,6 @@ kbd {
   background: var(--coral);
 }
 
-.viewport.walking :is(#resume-walk, #walk-start):not([hidden]) ~ .bottom-controls .control-hint,
-.viewport.walking
-  :is(#resume-walk, #walk-start):not([hidden])
-  ~ .bottom-controls:has(#software-render[hidden]) {
-  display: none;
-}
-.viewport.walking:has(#software-render[hidden]) #resume-walk {
-  bottom: 12px;
-}
 .scene-label.name-only > small {
   display: none;
 }

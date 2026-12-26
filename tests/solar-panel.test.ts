@@ -49,9 +49,11 @@ function setup() {
   });
   const applications: { settings: SolarSettings | undefined; instant: Date }[] = [];
   const dialogStates: boolean[] = [];
+  const timelineStates: boolean[] = [];
   const panel = new SolarPanel({
     onApply: (settings, instant) => applications.push({ settings, instant }),
     onDialogState: (open) => dialogStates.push(open),
+    onTimeline: (open) => timelineStates.push(open),
   });
   const input = (name: string, value?: string) => {
     const control = panel.dialog.querySelector(`[name=${name}]`) as unknown as DOMInput;
@@ -89,6 +91,7 @@ function setup() {
     requests,
     applications,
     dialogStates,
+    timelineStates,
     respondWith: (next: unknown) => {
       response = next;
     },
@@ -422,7 +425,7 @@ test('scene timeline stays hidden without an explicit location and tracks real D
     };
     ctx.panel.load(project);
     const slider = host.querySelector<HTMLInputElement>('[data-solar-timeline-slider]')!;
-    assert.equal(host.querySelector<HTMLElement>('.solar-timeline')!.hidden, false);
+    assert.equal(host.querySelector<HTMLElement>('.solar-timeline')!.hidden, true);
     assert.equal(slider.max, '1379');
     slider.value = '150';
     slider.dispatchEvent(new ctx.window.Event('input', { bubbles: true }) as unknown as Event);
@@ -457,6 +460,34 @@ test('scene timeline stays hidden without an explicit location and tracks real D
   }
 });
 
+test('« Soleil » brings the bar and takes it away without touching the sun', () => {
+  const ctx = setup();
+  try {
+    const host = document.createElement('div');
+    document.body.append(host);
+    ctx.panel.mountTimeline(host);
+    ctx.panel.load({ ...structuredClone(fixture), id: 'no-sun', solar: undefined });
+    ctx.panel.toggleTimeline();
+    assert.equal(ctx.panel.dialog.open, true, 'without a location, it is asked for first');
+    ctx.fillValid();
+    ctx.submit();
+    const bar = host.querySelector<HTMLElement>('.solar-timeline')!;
+    assert.equal(bar.hidden, false, 'the location just given shows its bar');
+    const lit = ctx.panel.settings;
+    const applied = ctx.applications.length;
+    ctx.panel.toggleTimeline();
+    assert.equal(bar.hidden, true);
+    assert.equal(ctx.timelineStates.at(-1), false);
+    assert.deepEqual(ctx.panel.settings, lit);
+    assert.equal(ctx.applications.length, applied);
+    ctx.panel.toggleTimeline();
+    assert.equal(bar.hidden, false);
+    assert.equal(ctx.timelineStates.at(-1), true);
+  } finally {
+    ctx.cleanup();
+  }
+});
+
 test('Plan, whose light is neutral, puts the sun bar away and stops its day', () => {
   const ctx = setup();
   try {
@@ -464,6 +495,7 @@ test('Plan, whose light is neutral, puts the sun bar away and stops its day', ()
     document.body.append(host);
     ctx.panel.mountTimeline(host);
     ctx.panel.load({ ...structuredClone(fixture), solar: { ...location } });
+    ctx.panel.toggleTimeline();
     const bar = host.querySelector<HTMLElement>('.solar-timeline')!;
     const play = host.querySelector<HTMLButtonElement>('[data-solar-timeline-play]')!;
     play.click();
@@ -528,6 +560,7 @@ test('playing a day that is over starts it again from midnight', () => {
       id: 'timeline-replay',
       solar: { ...location, instant: '2026-07-01T21:59:00.000Z' },
     });
+    ctx.panel.toggleTimeline();
     const slider = host.querySelector<HTMLInputElement>('[data-solar-timeline-slider]')!;
     assert.equal(slider.value, slider.max);
     host.querySelector<HTMLButtonElement>('[data-solar-timeline-play]')!.click();

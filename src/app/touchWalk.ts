@@ -1,6 +1,7 @@
 import { mountWalkStick } from '../ui/walkStick';
 import { el } from './dom';
 import { app } from './state';
+import { endViewHint } from './viewHint';
 
 /*
  * The visit under a finger: `touch-walk` on the viewport shows the stick, turns the prompts
@@ -39,7 +40,7 @@ export function wireTouchWalk() {
   releaseStick = mountWalkStick(el('#walk-stick'), (axes) => {
     viewer.setWalkStick(axes);
     // The reminder has served once the visitor walks.
-    if (axes) el('#viewport').classList.add('touch-walked');
+    if (axes) endViewHint();
   });
   el('#door-prompt').addEventListener('click', () => viewer.useAhead());
   el('#stair-prompt').addEventListener('click', () => viewer.useAhead());

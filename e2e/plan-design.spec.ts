@@ -10,7 +10,7 @@ import {
 } from './planDrawing';
 import { projectShown } from './importProject';
 import { startupDone } from './startup';
-import { clickHeaderMenuAction } from './headerMenu';
+import { changeFloor, clickHeaderMenuAction } from './headerMenu';
 import { addFurniture } from './furniture';
 
 type Point = [number, number];
@@ -47,7 +47,7 @@ test.beforeEach(async ({ page }) => {
   await page.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, (route) => route.abort());
   await page.goto('/');
   await startupDone(page);
-  await expect(page.locator('#project-select')).toContainText('Démonstration');
+  await expect(page.locator('#project-list')).toContainText('Démonstration');
 });
 
 test('open an editable demo in one named confirmation', async ({ page }) => {
@@ -339,7 +339,6 @@ test('« Niveau » adds an upper floor walled like the ground floor, then undoes
   await expect(inspector.getByRole('heading', { level: 2 })).toHaveText('Niveau');
   await inspector.getByRole('button', { name: 'Ajouter un étage au-dessus de la maison' }).click();
   await expect(page.locator('#header-level')).toHaveText('Étage 1');
-  await expect(page.locator('[data-floor-direction=down]')).toBeVisible();
   await expect(inspector.getByLabel('Hauteur du sol')).toHaveValue('300');
   await inspector.getByLabel('Hauteur sous plafond').fill('240');
   await inspector.getByLabel('Hauteur sous plafond').press('Tab');
@@ -347,7 +346,7 @@ test('« Niveau » adds an upper floor walled like the ground floor, then undoes
   await page.locator('#undo-plan').click();
   await expect(inspector.getByLabel('Hauteur sous plafond')).toHaveValue('250');
   await page.locator('#undo-plan').click();
-  await expect(page.locator('#floor-navigation')).toBeHidden();
+  await expect(page.locator('#header-level')).toBeHidden();
 });
 
 /**
@@ -406,7 +405,7 @@ test('« Escalier » climbs to the floor above and opens its stairwell there', a
   await inspector.getByLabel('Hauteur du sol').fill('270');
   await inspector.getByLabel('Hauteur du sol').press('Tab');
   await expect(inspector.getByLabel('Hauteur du sol')).toHaveValue('270');
-  await page.locator('[data-floor-direction=down]').click();
+  await changeFloor(page, 'down');
   await expect(page.locator('#header-level')).toHaveText('Rez-de-chaussée');
   // Page points are read from the wall tool's corners.
   await page.locator('#wall-tool').click();
@@ -461,7 +460,7 @@ test('« Escalier » climbs to the floor above and opens its stairwell there', a
   expect(turned.levels[1].floorVoids[0]).toHaveLength(6);
   await inspector.locator('[name="stairShape"]').selectOption({ label: 'Droit' });
   await expect(inspector.locator('[name="stairSide"]')).toHaveCount(0);
-  await page.locator('[data-floor-direction=up]').click();
+  await changeFloor(page, 'up');
   await expect(page.locator('#header-level')).toHaveText('Étage 1');
   const event = page.waitForEvent('download');
   await clickHeaderMenuAction(page, '#export-project');
@@ -672,7 +671,7 @@ test('a flight goes where typed from a corner, and its length sets the going', a
   await page.locator('#level-panel').click();
   const inspector = page.locator('#plan-inspector');
   await inspector.getByRole('button', { name: 'Ajouter un étage au-dessus de la maison' }).click();
-  await page.locator('[data-floor-direction=down]').click();
+  await changeFloor(page, 'down');
   await expect(page.locator('#header-level')).toHaveText('Rez-de-chaussée');
   await page.locator('#wall-tool').click();
   const corner = await pagePoint(page, [x0, z0]);
@@ -752,7 +751,7 @@ test('the click that captures the mouse on a tread stays on its floor', async ({
   await inspector.getByLabel('Hauteur du sol').fill('270');
   await inspector.getByLabel('Hauteur du sol').press('Tab');
   await expect(inspector.getByLabel('Hauteur du sol')).toHaveValue('270');
-  await page.locator('[data-floor-direction=down]').click();
+  await changeFloor(page, 'down');
   await expect(page.locator('#header-level')).toHaveText('Rez-de-chaussée');
   // A flight across the room, ahead of the visit's start, which faces +z.
   await page.locator('#wall-tool').click();

@@ -74,10 +74,9 @@ import {
 import {
   readPlanColorsPreference,
   readShowFpsPreference,
-  readSidebarPreferences,
+  readSidebarOpen,
   setShowFps,
   setSidebar,
-  setSidebarCollapsedStyle,
   syncDisplayControls,
   readAmbiencePreference,
   setAmbience,
@@ -87,10 +86,11 @@ import {
 } from './app/viewChrome';
 import { planTools } from './app/planTools';
 import { wireNavigationControls, wireProjectControls, wireViewportControls } from './app/controls';
-import { wireCompactHeader } from './app/compactHeader';
 import { forgetChunkReloads, recoverMissingChunks } from './app/missingChunk';
 import { wireImmersive } from './app/immersive';
+import { wireToolSheet } from './app/toolSheet';
 import { touchWalkActive, wireTouchWalk } from './app/touchWalk';
+import { wireViewHint } from './app/viewHint';
 
 /*
  * Start-up: the template, the bundled and stored projects, the viewer and its callbacks, then
@@ -111,7 +111,8 @@ function wireEvents() {
   wireFurnitureShortcuts();
   wireProjectControls();
   wireTouchWalk();
-  wireCompactHeader();
+  wireToolSheet();
+  wireViewHint();
   wireImmersive();
   wireViewportControls();
   wireLinkHashFlush();
@@ -221,11 +222,7 @@ function wireViewer(viewer: HouseViewer) {
     app.measureBar,
     furnitureLabelObstacles,
   );
-  const stairNavigation = new StairNavigation(
-    el('#stair-navigation'),
-    loadLevel,
-    el('#floor-navigation'),
-  );
+  const stairNavigation = new StairNavigation(el('#stair-navigation'), loadLevel);
   const viewport = el('#viewport');
   viewer.onFrame = () => {
     if (!app.current) return;
@@ -257,9 +254,7 @@ function wireViewer(viewer: HouseViewer) {
 async function start() {
   // The panel shows its real state before any wait: a control read during the start-up
   // (the template says closed) must not be toggled once the start-up opens it.
-  const sidebarPrefs = readSidebarPreferences();
-  setSidebarCollapsedStyle(sidebarPrefs.style, false);
-  setSidebar(matchMedia('(min-width: 761px)').matches ? sidebarPrefs.open : false, false);
+  setSidebar(matchMedia('(min-width: 761px)').matches && readSidebarOpen(), false);
   // Before loading: a visitor who switches browser doesn't wait for a load they'll leave.
   await adviseChromium(navigator.userAgent, globalThis.localStorage);
   // Generated while the projects download and the scene is built, then uploaded in place.
@@ -310,7 +305,6 @@ async function start() {
       onApply: (settings, instant) => {
         viewer.setSolar(settings ? solarPosition(settings, instant) : undefined);
         syncDarkSky();
-        activeButton('#tool-solar', Boolean(settings));
         el('.orientation span').textContent = settings ? 'Nord' : 'Haut du plan';
         // The link carries the sun: the address follows it, as it does any other change.
         if (app.current) scheduleLinkHashUpdate();
@@ -320,8 +314,9 @@ async function start() {
       },
       onDialogState: pauseForDialog,
       onChosen: () => setAmbience('day'),
+      onTimeline: (open) => el('#tool-solar').setAttribute('aria-expanded', String(open)),
     });
-    app.solarPanel.mountTimeline(el('#scene-corner'));
+    app.solarPanel.mountTimeline(el('#bottom-center'));
     wireViewer(viewer);
     viewer.setPlanColors(readPlanColorsPreference());
     setAmbience(readAmbiencePreference(), false);
@@ -357,10 +352,6 @@ async function start() {
         const context = profileContextLine(diagnostics());
         const profile = await profileView(viewer, seconds * 1000);
         return [context, ...profileLines(profile, view)].join('\n');
-      },
-      (mode) => {
-        if (mode === 'rail' || mode === 'pill') return setSidebarCollapsedStyle(mode);
-        return readSidebarPreferences().style;
       },
     );
     wireEvents();

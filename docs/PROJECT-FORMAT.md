@@ -201,7 +201,7 @@ The schema describes straight flights and those turning a quarter once or twice.
 
 ## Adding and saving
 
-Import the file with the **Importer ma maison** button. An import with the same identifier asks for confirmation before replacing its previous imported version or hiding the bundled version of the same project. When that project is open, the confirmation offers to export its current version first. Removing that imported project restores the bundled version, when it exists. Level and room outlines must be simple, with no crossing nor repeated edge.
+Import the file with the **Importer un projet** entry of the « ⋯ » menu. An import with the same identifier asks for confirmation before replacing its previous imported version or hiding the bundled version of the same project. When that project is open, the confirmation offers to export its current version first. Removing that imported project restores the bundled version, when it exists. Level and room outlines must be simple, with no crossing nor repeated edge.
 
 Saving is local to the browser: no synchronisation between devices. Exporting the project keeps the dimensions and assumptions, not the current camera. Multiple levels are selectable; flights declared in `stairs` are rendered and block the way, but the walk camera does not climb them.
 
@@ -236,7 +236,7 @@ Settings applied in the interface stay in `maison-atelier:solar:<projectId>` and
 
 ## Sharing by link
 
-**Lien** copies a fresh snapshot independently of the debounced address-bar update.
+**Copier le lien** copies a fresh snapshot independently of the debounced address-bar update.
 A received read-only project keeps its original URL. When solar coordinates are included,
 the confirmation offers a local PNG instead. Copying the address bar bypasses confirmation
 and may capture a previous state. If clipboard access fails, the current link is selected

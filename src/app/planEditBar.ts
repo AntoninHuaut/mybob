@@ -361,7 +361,10 @@ function syncPlanReserve(editing: boolean) {
   const bar = el(siteEditOpen() ? '#site-edit-bar' : '#plan-edit-bar').getBoundingClientRect();
   const hint = el('#plan-hint');
   const hintHeight = hint.hidden ? 0 : hint.getBoundingClientRect().height;
-  const left = desktop ? 14 + el('#project-sidebar').offsetWidth + EDIT_CLEARANCE : 0;
+  const sidebar = el('#project-sidebar');
+  const left = desktop ? sidebar.offsetLeft + sidebar.offsetWidth + EDIT_CLEARANCE : 0;
+  const views = el('.view-switch').getBoundingClientRect();
+  const nav = desktop || short ? 0 : Math.max(0, sceneRect.bottom - views.top);
   app.viewer.setPlanReserve(
     editReserve({
       barBottom: bar.bottom - sceneRect.top,
@@ -372,6 +375,7 @@ function syncPlanReserve(editing: boolean) {
       narrow: !desktop,
       short,
       covered,
+      nav,
     }),
   );
 }

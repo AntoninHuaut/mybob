@@ -35,11 +35,12 @@ One line per area: **area** — files — role.
 - **Edit order** — `src/app/editOrder.ts` — Whether the last edit was to the plan or to the furniture of the level shown, so Ctrl Z takes back that one while an edit bar is open
 - **Furniture session** — `src/furniture/session.ts`, `app/layoutStore.ts` — `FurnitureSession` (pure): items, Sections, Linked Sets and history of one Sub-project and Level; each command (`commit`, `add`, `link`, `unlink`, `remove`, `duplicate`, `applyDraft`, `undo`, `redo`) saves through a `LayoutStore` port (`ok`, `stale` or `readOnly`) and either changes and notifies or refuses with a French message. `FurnitureSessions` keeps one per level; `localLayoutStore` is the localStorage adapter
 - **Share link sync** — `src/app/shareLinkSync.ts` — Debounced hash writes, flush on leave, copy, opening a received link
-- **View chrome** — `src/app/viewChrome.ts`, `app/popover.ts`, `ui/sidebarState.ts`, `ui/planStyleState.ts` — `setMode`, `syncViewChrome`, `syncDisplayControls`, companion mode pills (`Ouverte`/`Fermée`, `Technique`/`Couleurs` persisted in `maison-atelier:plan-colors:v1`), floating frosted glass navbar, sidebar card and collapsed pill/rail (`maison-atelier:sidebar:v1`), streamlined right rail, unified display and navigation panel (including **Afficher les FPS** for the bottom-right viewport counter); `app/popover.ts` is the one open/close, keyboard and outside-dismiss system behind the navigation panel and both header menus
+- **View chrome** — `src/app/viewChrome.ts`, `app/popover.ts`, `ui/sidebarState.ts`, `ui/planStyleState.ts` — `setMode`, `syncViewChrome`, `syncDisplayControls`, companion mode pills (`Ouverte`/`Fermée`, `Technique`/`Couleurs` persisted in `maison-atelier:plan-colors:v1`), sidebar card (`maison-atelier:sidebar:v1`), unified display and navigation panel (including **Afficher les FPS** for the viewport counter); `app/popover.ts` is the one open/close, keyboard and outside-dismiss system behind the navigation panel, the tool sheet and the bar's menus
 - **Wall paint** — `src/app/roomPaint.ts`, `model/paint.ts`, `scene/wallPaint.ts` — Room and face colours stored per project; paint per wall side and room, rebuilt by `viewer.repaintWalls`
 - **Controls and prefs** — `src/app/controls.ts`, `preferences.ts` — Static control wiring; render scale, walk preferences, welcome card
-- **Compact header** — `src/app/compactHeader.ts` — Phone and tablet header: « ⋯ » entries that click the hidden project buttons, « Qualité » moved into the settings panel; same media query as `chrome.css`
-- **Full screen** — `src/app/immersive.ts` — « Plein écran » of a small or touch screen: `immersive` on `<html>` hides the application's chrome (`chrome.css`), with the browser's full screen where a page may ask for it
+- **Bar and tools** — `src/ui/headerTemplate.ts`, `ui/toolColumn.ts`, `ui/menuChoice.ts`, `app/toolSheet.ts`, `app/viewHint.ts` — Markup of the one bar and of the tool column; checked rows of the house, sub-project and level menus; « Outils » of a small screen; the gesture reminder, gone at the first gesture
+- **Placement** — `src/style/layout.css` — Where every floating control stands and what each format changes ([UI-REFINEMENT](UI-REFINEMENT.md#one-interface-every-screen))
+- **Full screen** — `src/app/immersive.ts` — « Plein écran »: `immersive` on `<html>` hides the application's chrome (`layout.css`), with the browser's full screen where a page may ask for it
 - **Touch visit** — `src/app/touchWalk.ts`, `ui/walkStick.ts` — On-screen stick, prompts as buttons and touch wording of the visit; when a device gets them
 - **Engine** — `src/scene/engine.ts` — WebGL engine, message when graphics acceleration is missing
 - **Scene** — `src/scene/viewer.ts`, `modeTransitionCoordinator.ts`, `planViewController.ts`, `qualityController.ts`, `cameraTransition.ts` — `HouseViewer`: modes, cameras, calm desktop transitions across Vue 3D / Plan / Visite (`viewSettled` / `onViewSettled`, `prefers-reduced-motion` / XR instant), silent cold-view frame hold with deferred loader, Plan framing/zoom, adaptive quality/render scheduling, cutaway, shadows, measurements, doors
@@ -145,7 +146,7 @@ One line per area: **area** — files — role.
 - **Interface** — `src/ui/appTemplate.ts` — Static application template
 - **Mode texts** — `src/ui/modeChrome.ts` — Titles, keyboard and touch help per mode
 - **Viewport projection** — `src/ui/viewportProjection.ts`, `scaleBar.ts` — Frame-to-DOM projection: room labels, obstacle layout, dimensions, dynamic metric scale bar in Plan, measurement position and walk HUD
-- **Stair shortcuts** — `src/ui/stairNavigation.ts` — Camera-projected stair buttons in Vue 3D; under the view tabs, the floor control (chevron up, level name, chevron down; a missing direction disabled; none on a single-level house) in every view; both through the level loader
+- **Stair shortcuts** — `src/ui/stairNavigation.ts` — Camera-projected stair buttons in Vue 3D, through the level loader
 - **Frame-rate counter** — `src/ui/frameRate.ts` — fps display, written at most four times per second
 - **Panels** — `src/ui/roomPanels.ts`, `minimap.ts` — Room list, room card, mini-map; areas: a room's shown figure (`roomArea`), its card lines (`surfaceRows`, shared with the Plan panel) and the level and house totals (`areaTotals`)
 - **Focus keeper** — `src/ui/focusKeeper.ts` — Keeps keyboard focus on the same control when a panel rebuilds its HTML
@@ -161,7 +162,7 @@ One line per area: **area** — files — role.
 - **UI helpers** — `src/ui/format.ts`, `icons.ts`, `rangeSync.ts` — HTML escaping, number/area formatting, inline icons, range slider progress sync
 - **Test bench (dev)** — `src/ui/fxLab.ts` — Unsettled rendering questions — never in a build
 - **Build constants** — `src/build-env.d.ts` — Vite-injected public/private build flags
-- **Styles** — `src/style.css` + `src/style/*.css` — Tailwind CSS v4 + Basecoat UI components. Styling lives in the templates as Tailwind utilities and Basecoat classes (`btn`, `field`, `select`… + `data-variant`/`data-size`); `vega-subset.css` themes only the imported Basecoat components, `basecoat-theme.css` holds tokens and shared overrides. `@layer app` keeps only what utilities cannot express: global element rules, JS-toggled state classes (`walking`, `plan-editing`, `compact`), JS-generated children (`floor-level-button`…), geometry-dependent overlays (scene labels, plan handles, minimap) and the panel CSS next to `furniture/panel.ts` and `ui/solarPanel.ts`. Test hooks are `data-testid`, never utility classes.
+- **Styles** — `src/style.css` + `src/style/*.css` — Tailwind CSS v4 + Basecoat UI components. The bar and the tools are styled in `chrome.css` and placed in `layout.css`; elsewhere, styling lives in the templates as Tailwind utilities and Basecoat classes (`btn`, `field`, `select`… + `data-variant`/`data-size`); `vega-subset.css` themes only the imported Basecoat components, `basecoat-theme.css` holds tokens and shared overrides. `@layer app` keeps only what utilities cannot express: global element rules, JS-toggled state classes (`walking`, `plan-editing`, `compact`), JS-generated children, geometry-dependent overlays (scene labels, plan handles, minimap) and the panel CSS next to `furniture/panel.ts` and `ui/solarPanel.ts`. Test hooks are `data-testid`, never utility classes.
 
 ## The path of a piece of data
 
@@ -658,7 +659,7 @@ walk where the headset left the visitor and restores the camera of the current m
 
 ## The share link
 
-The header's **Lien** button copies a URL whose `#p4:<base64url>` fragment is a snapshot of
+**Copier le lien**, in « ⋯ », copies a URL whose `#p4:<base64url>` fragment is a snapshot of
 the current state (`history.replaceState`, never `location.hash`: navigation does not stack
 up). The fragment is written after every change, with a 500 ms debounce guaranteed on the
 last call, and read back at start-up.
@@ -738,8 +739,8 @@ last call, and read back at start-up.
   on the demo, mean 1.5-3/255 within 25 s; 0 with the refresh off). `ViewEffects.temporalActive`
   tells the scheduler.
 - Quality (`adaptiveResolution.ts`), the same at rest and in motion, **one per view**
-  (`ViewResolutions`, keyed by `viewKey`), chosen with the header's « Qualité »
-  select (`src/ui/quality.ts`): « Automatique », « Haute », « Moyenne », « Basse ». In
+  (`ViewResolutions`, keyed by `viewKey`), chosen with « Qualité »
+  in Affichage et réglages (`src/ui/quality.ts`): « Automatique », « Haute », « Moyenne », « Basse ». In
   automatic, a median frame time over 25 ms (under 40 fps) first lowers the rendering one
   step per series, in every view (100, 90, 80, 67 %, `SCALE_FLOOR`), and only at 67 % drops
   effect tiers, one per series: the occlusion (`OCCLUSION_TIER`, faded out over 0.8 s), then
@@ -902,7 +903,7 @@ leave visual acceptance unproven when the policy prevents further inspection.
 A useful browser recipe when a bug depends on a multi-level project, without ever creating a
 private file in the repository: run `pnpm run dev`, then inject a test project into
 `localStorage` before the page loads (key `maison-atelier:projects:v1`, array of validated
-projects) and select it in `#project-select`. A "Premier étage" level is made by duplicating
+projects) and select it in the menu of `#project-button`. A "Premier étage" level is made by duplicating
 the studio's level with `elevation: 2.8`.
 
 On a fixture you are about to use in a test, run `scripts/audit-plan.ts`: a green suite on
