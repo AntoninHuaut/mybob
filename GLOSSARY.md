@@ -47,3 +47,9 @@ _Avoid_: Group, section, cluster, bundle
 **Share Link**:
 A self-contained URL encoding a complete snapshot of a project and all its sub-projects for read-only viewing or adoption by another person.
 _Avoid_: Token, permalink, cloud save, hash
+
+### Tools
+
+**Active Tool**:
+What takes the next click on the house, such as measuring, placing a piece or drawing walls. There is at most one: starting another ends it, and without one a click selects.
+_Avoid_: Mode, current tool, armed tool

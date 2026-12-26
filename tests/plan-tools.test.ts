@@ -87,6 +87,33 @@ test('arming a tool puts the others down first, and only then takes over', () =>
   assert.equal(registry.current(), 'select');
 });
 
+test('a tool that takes the next click ends the others like it, and leaves the bar’s tool armed', () => {
+  const ended: string[] = [];
+  const active = new Set(['measure', 'wall']);
+  const borrower = (name: string): PlanToolDriver => ({
+    ...fake(name, { active: '' }).driver,
+    isActive: () => active.has(name),
+    end: () => {
+      ended.push(name);
+      active.delete(name);
+    },
+  });
+  const wall = { ...fake('wall', { active: '' }).driver, isActive: () => active.has('wall') };
+  const registry = new PlanToolRegistry();
+  registry.register(borrower('measure'), borrower('placing'), wall);
+  assert.equal(registry.active()?.name, 'measure');
+
+  assert.equal(registry.take('placing'), true);
+  active.add('placing');
+  assert.deepEqual(ended, ['measure']);
+  assert.equal(registry.active()?.name, 'placing');
+  assert.equal(registry.take('placing'), false, 'taken again, it goes on');
+
+  assert.equal(registry.take(), true);
+  assert.equal(registry.active()?.name, 'wall');
+  assert.equal(registry.take(), false);
+});
+
 test('the help is the active tool’s, or that of Sélection while the active one has none', () => {
   const state = { active: 'roof' };
   const help = (text: string) => ({ hint: () => ({ text, keys: [] }) });

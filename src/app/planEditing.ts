@@ -20,10 +20,12 @@ let hintHtml = '';
 interface PlanEditingHost {
   /** Brings the bars, the panels and the pointer in line with the state. */
   sync(): void;
+  /** Another tool lost the clicks: its button and its bar follow. */
+  syncTools(): void;
   /** Says a refusal beside the setting it answers, when one was just changed. */
   refuse(text: string): void;
 }
-let host: PlanEditingHost = { sync() {}, refuse() {} };
+let host: PlanEditingHost = { sync() {}, syncTools() {}, refuse() {} };
 
 export function hostPlanEditing(editingHost: PlanEditingHost) {
   host = editingHost;
@@ -54,7 +56,7 @@ export function openEditBar(next: EditBar | undefined) {
 /** A Plan or exterior tool other than Sélection is on: the keys are its own. */
 export const drawingToolArmed = () =>
   !!editableProject() &&
-  !app.viewer.measureMode &&
+  !planTools.borrowed() &&
   (bar === 'site' ? !planTools.isResting('site') : !!bar && planTools.current() !== 'select');
 
 /** One tool at a time takes the Plan clicks; Sélection is the resting one. */
@@ -62,8 +64,16 @@ export function setPlanTool(tool: PlanTool) {
   if (editableProject()) armTool(tool);
 }
 
+/** Before a tool starts: any other that had the next click ends. */
+export function takeClicks(name?: string): boolean {
+  const ended = planTools.take(name);
+  if (ended) host.syncTools();
+  return ended;
+}
+
 /** Whatever the view: the switch to Plan may take a moment. */
 export function armTool(tool: PlanTool) {
+  if (tool !== 'select') takeClicks();
   notice = undefined;
   planTools.arm(tool);
   syncPlanEditing();
@@ -119,12 +129,7 @@ export function restorePlan(direction: 'undo' | 'redo') {
   return true;
 }
 
-const planHintLive = () =>
-  !!editableProject() &&
-  !!bar &&
-  !app.viewer.measureMode &&
-  !planTools.isActive('placing') &&
-  !planTools.isActive('linking');
+const planHintLive = () => !!editableProject() && !!bar && !planTools.borrowed();
 
 /** Written only when its text changes: the wall tool calls it on every pointer move. */
 export function renderPlanHint() {

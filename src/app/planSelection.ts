@@ -346,7 +346,7 @@ function hoverAt(at: Point2, tolerance: number) {
 
 /** Selecting is on in Plan with the edit bar open, unless a drawing tool takes the clicks. */
 export const planSelectionLive = () =>
-  !!editableProject() && planEditBarOpen() && !planTools.drawingActive() && !app.viewer.measureMode;
+  !!editableProject() && planEditBarOpen() && !planTools.drawingActive() && !planTools.borrowed();
 
 /** What the page does with a tool picked by its key, or with « Niveau ». */
 interface SelectionHost {

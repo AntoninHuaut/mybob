@@ -20,7 +20,7 @@ import {
   togglePlanEditBar,
   wirePlanEditBar,
 } from './planEditBar';
-import { restorePlan } from './planEditing';
+import { restorePlan, takeClicks } from './planEditing';
 import { watchPlanHistory } from './planHistory';
 import { wirePlanSettings } from './planSettings';
 import { showLevelPanel, wirePlanSelection } from './planSelection';
@@ -199,6 +199,7 @@ export function wireNavigationControls() {
   );
   el('#go-to').addEventListener('click', () => {
     const enabled = !el('#go-to').classList.contains('active');
+    if (enabled) takeClicks('go-to');
     viewer.setGoToMode(enabled);
     activeButton('#go-to', enabled);
     syncDisplayControls();
@@ -443,14 +444,14 @@ export function wireViewportControls() {
     },
   });
   el('#tool-measure').addEventListener('click', () => {
-    if (passageToolActive()) setPassageTool(false);
+    takeClicks('measure');
     viewer.setMeasureMode(!viewer.measureMode);
     syncDisplayControls();
     measureBar.resetPrompt();
   });
   wirePassageTool(() => syncDisplayControls());
   el('#tool-passage').addEventListener('click', () => {
-    if (viewer.measureMode) endMeasure();
+    takeClicks('passage');
     setPassageTool(!passageToolActive());
     syncDisplayControls();
   });
@@ -520,15 +521,8 @@ export function wireViewportControls() {
       setNavigationPanel(false);
     } else if (!el('#ambience-menu').hidden) {
       setAmbienceMenu(false);
-    } else if (viewer.goToMode) {
-      viewer.setGoToMode(false);
-      activeButton('#go-to', false);
-      syncDisplayControls();
-    } else if (viewer.measureMode) {
-      endMeasure();
-    } else if (passageToolActive()) {
-      setPassageTool(false);
-      syncDisplayControls();
+    } else if (takeClicks()) {
+      return;
     } else if (document.querySelector(unfoldedSolarBar)) {
       const chevron = document.querySelector<HTMLButtonElement>(unfoldedSolarBar)!;
       chevron.click();
