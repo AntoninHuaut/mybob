@@ -41,6 +41,7 @@ import {
   takeClicks,
 } from './planEditing';
 import { clearSelectedFurniture } from './furnitureController';
+import { PlanGesture } from './planGesture';
 import { applyPlanEdit } from './planHistory';
 import { addPlanSettings } from './planSettings';
 import { planTools } from './planTools';
@@ -51,8 +52,6 @@ import { ARROWS, screenDirection } from './wallDrawing';
 const PICK_PIXELS = 8;
 /** Pointer distance, in CSS pixels, within which a corner attracts the point being drawn. */
 const SNAP_PIXELS = 12;
-/** Pointer travel, in CSS pixels, beyond which a press is a pan. */
-const CLICK_PIXELS = 10;
 
 let tool: SiteTool = 'select';
 let surfaceKind: SiteSurfaceKind = 'gravel';
@@ -64,14 +63,8 @@ let cursor: Point2 | undefined;
 let typed = '';
 let pending: Point2 | undefined;
 let selection: SiteSelection | undefined;
-let pressed: [number, number] | undefined;
 /** A point of the selected element being dragged, and where it would land. */
-let releaseCamera: (() => void) | undefined;
-function grabCamera() {
-  releaseCamera?.();
-  releaseCamera = app.viewer.beginGesture();
-}
-let drag: { index: number; to?: Point2 } | undefined;
+const gesture = new PlanGesture<{ index: number; to?: Point2 }>();
 let inspector: SiteInspector | undefined;
 
 export const siteTool = () => tool;
@@ -285,13 +278,13 @@ function pointAt(at: Point2, tolerance: number) {
   return index >= 0 ? index : undefined;
 }
 
-// A click is a left press released within CLICK_PIXELS, as with « Modifier le plan ».
 export function sitePointer(type: PlanPointerKind, at: Point2, event: PointerEvent) {
+  const released = type === 'up' ? gesture.release(event) : undefined;
   if (!live()) return false;
   const tolerance = PICK_PIXELS * app.viewer.planMetresPerPixel();
   if (type === 'move') {
-    if (drag) {
-      drag.to = snap(at, event.shiftKey);
+    if (gesture.held) {
+      gesture.held.to = snap(at, event.shiftKey);
       renderSiteEdit();
       return true;
     }
@@ -304,21 +297,14 @@ export function sitePointer(type: PlanPointerKind, at: Point2, event: PointerEve
     return false;
   }
   if (type === 'tap') return true;
-  if (type === 'down') {
-    pressed = event.button === 0 ? [event.clientX, event.clientY] : undefined;
-    const index = tool === 'select' && pressed ? pointAt(at, tolerance) : undefined;
-    if (index === undefined) return false;
-    drag = { index };
-    grabCamera();
-    return true;
-  }
-  const from = pressed;
-  pressed = undefined;
-  if (drag) {
-    const { index, to } = drag;
-    drag = undefined;
-    releaseCamera?.();
-    releaseCamera = undefined;
+  if (type === 'down')
+    return gesture.press(event, () => {
+      const index = tool === 'select' ? pointAt(at, tolerance) : undefined;
+      return index === undefined ? undefined : { index };
+    });
+  if (!released) return false;
+  if (released.dragged) {
+    const { index, to } = released.dragged;
     const target = selection;
     if (to && target)
       try {
@@ -329,11 +315,7 @@ export function sitePointer(type: PlanPointerKind, at: Point2, event: PointerEve
     syncPlanEditing();
     return true;
   }
-  const clicked =
-    event.button === 0 &&
-    !!from &&
-    Math.hypot(event.clientX - from[0], event.clientY - from[1]) <= CLICK_PIXELS;
-  if (!clicked) return false;
+  if (!released.clicked) return false;
   if (tool !== 'select') {
     addPoint(snap(at, event.shiftKey));
     syncPlanEditing();
@@ -440,7 +422,7 @@ export function syncSiteEdit() {
   }
   if (!on) {
     points = [];
-    drag = undefined;
+    gesture.drop();
   }
   for (const name of ['select', 'plot', 'surface', 'boundary'] as const)
     activeButton(`#site-${name}`, tool === name);
@@ -481,9 +463,10 @@ export function renderSiteEdit() {
   };
   const list = (polygon: Point2[]) => polygon.map(xy).join(' ');
   const pixels = 1 / app.viewer.planMetresPerPixel();
+  const { held } = gesture;
   const moved = (owner: SiteSelection, polygon: Point2[]) =>
-    drag?.to && selection && JSON.stringify(selection) === JSON.stringify(owner)
-      ? polygon.map((p, i) => (i === drag!.index ? drag!.to! : p))
+    held?.to && selection && JSON.stringify(selection) === JSON.stringify(owner)
+      ? polygon.map((p, i) => (i === held.index ? held.to! : p))
       : polygon;
   let html = '';
   if (site) {
@@ -504,7 +487,7 @@ export function renderSiteEdit() {
       const [x, y] = xy(p).split(',').map(Number);
       html += `<rect class="plan-handle" x="${(x - 4).toFixed(1)}" y="${(y - 4).toFixed(1)}" width="8" height="8"/>`;
     }
-    if (drag?.to) html += sizeLabel(shape, selection.kind === 'boundary', xy);
+    if (held?.to) html += sizeLabel(shape, selection.kind === 'boundary', xy);
   }
   if (points.length || cursor) {
     const chain = cursor && tool !== 'select' ? [...points, cursor] : points;
@@ -543,7 +526,7 @@ export function renderSiteEdit() {
 
 /** While a point is dragged: the shape's area, or the line's length. */
 function sizeLabel(shape: Point2[], line: boolean, xy: (p: Point2) => string) {
-  const [x, y] = xy(drag!.to!).split(',').map(Number);
+  const [x, y] = xy(gesture.held!.to!).split(',').map(Number);
   const text = line
     ? centimetresLabel(
         shape.reduce(

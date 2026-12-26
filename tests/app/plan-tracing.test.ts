@@ -46,8 +46,8 @@ before(async () => {
 });
 
 const hint = () => house.$('#plan-hint').textContent!;
-const pointer = (type: 'down' | 'move' | 'up' | 'tap', at: Point2, event = `pointer${type}`) =>
-  house.app.viewer.planPointer?.(type, at, { type: event, button: 0 } as PointerEvent);
+const pointer = (type: 'down' | 'move' | 'up' | 'tap', at: Point2) =>
+  house.app.viewer.planPointer?.(type, at, { type: `pointer${type}`, button: 0 } as PointerEvent);
 const click = (at: Point2) => {
   for (const type of ['move', 'down', 'up', 'tap'] as const) pointer(type, at);
 };
@@ -79,12 +79,13 @@ test('« Calque »: two clicks and a length scale the picture, a drag moves it',
   const middle = () => tracingPoint(stored.get('calque,level-1')!.frame, [500, 400]);
   await settled();
   const [x, z] = middle();
-  const drag = (end?: string) => {
+  const drag = (cancelled = false) => {
     pointer('down', [x, z]);
     pointer('move', [x + 1, z + 0.5]);
-    pointer('up', [x + 1, z + 0.5], end);
+    if (cancelled) house.$('#scene').dispatchEvent(new Event('pointercancel', { bubbles: true }));
+    pointer('up', [x + 1, z + 0.5]);
   };
-  drag('pointercancel');
+  drag(true);
   drag();
   await settled();
   const moved = middle().map((v, i) => Number((v - [x, z][i]).toFixed(6)));

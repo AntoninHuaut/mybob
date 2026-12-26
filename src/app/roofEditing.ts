@@ -29,7 +29,6 @@ import {
   type RoofSettings,
 } from '../model/roofGenerate';
 import type { HouseProject, Point2 } from '../model/types';
-import { GRID_STEPS_PER_METRE } from '../model/wallDraft';
 import type { PlanPointerKind } from '../scene/viewer';
 import type { PlanHintState } from '../ui/planHint';
 import type { RoofPlace } from '../ui/planToolOptions';
@@ -43,25 +42,19 @@ import {
   setPlanTool,
   syncPlanEditing,
 } from './planEditing';
+import { PlanGesture } from './planGesture';
 import { applyPlanEdit } from './planHistory';
 import { addPlanSettings } from './planSettings';
 import { planTools } from './planTools';
+import { snapPoint } from './pointTool';
 import { app } from './state';
-import { wallGridOn } from './wallDrawing';
-
-const CLICK_PIXELS = 10;
 
 let active = false;
 /** The selected roof window, dormer or vent. */
 let selected: string | undefined;
 let place: RoofPlace = 'window';
-let pressed: [number, number] | undefined;
-let releaseCamera: (() => void) | undefined;
-function grabCamera() {
-  releaseCamera?.();
-  releaseCamera = app.viewer.beginGesture();
-}
-let drag: { id: string; origin: Point2; to?: Point2 } | undefined;
+/** The element being dragged, and how far. */
+const gesture = new PlanGesture<{ id: string; origin: Point2; by?: Point2 }>();
 let inspector: RoofInspector | undefined;
 
 export const roofToolActive = () => active;
@@ -80,7 +73,7 @@ export function setRoofTool(on: boolean) {
   if (on === active) return;
   active = on;
   selected = undefined;
-  drag = undefined;
+  gesture.drop();
 }
 
 export function roofHintState(): NonNullable<PlanHintState['roof']> {
@@ -167,12 +160,6 @@ function removeSelected() {
   syncPlanEditing();
 }
 
-const snap = (at: Point2): Point2 => {
-  if (!wallGridOn()) return at;
-  const step = 1 / GRID_STEPS_PER_METRE;
-  return [Math.round(at[0] / step) * step, Math.round(at[1] / step) * step];
-};
-
 /** The roof window, vent or dormer under a plan point, if any. */
 function itemAt(project: HouseProject, at: Point2) {
   const roofs = project.site?.roofs ?? [];
@@ -192,12 +179,14 @@ function itemAt(project: HouseProject, at: Point2) {
 }
 
 export function roofPointer(type: PlanPointerKind, at: Point2, event: PointerEvent) {
+  const released = type === 'up' ? gesture.release(event) : undefined;
   const project = editableProject();
   if (!live() || !project) return false;
   if (type === 'tap') return true;
   if (type === 'move') {
-    if (drag) {
-      drag.to = snap([at[0] - drag.origin[0], at[1] - drag.origin[1]]);
+    const { held } = gesture;
+    if (held) {
+      held.by = snapPoint([at[0] - held.origin[0], at[1] - held.origin[1]], event.shiftKey);
       renderRoofEditing();
       return true;
     }
@@ -213,32 +202,25 @@ export function roofPointer(type: PlanPointerKind, at: Point2, event: PointerEve
     );
     return false;
   }
-  if (type === 'down') {
-    pressed = event.button === 0 ? [event.clientX, event.clientY] : undefined;
-    const hit = pressed && itemAt(project, at);
-    if (!hit || hit.id !== selected) return false;
-    drag = { id: hit.id, origin: at };
-    grabCamera();
-    return true;
-  }
-  const from = pressed;
-  pressed = undefined;
-  if (drag) {
-    const { id, to } = drag;
-    drag = undefined;
-    releaseCamera?.();
-    releaseCamera = undefined;
+  if (type === 'down')
+    return gesture.press(event, () => {
+      const hit = itemAt(project, at);
+      return hit && hit.id === selected ? { id: hit.id, origin: at } : undefined;
+    });
+  if (!released) return false;
+  if (released.dragged) {
+    const { id, by } = released.dragged;
     const window = findRoofWindow(project, id);
     const vent = findRoofVent(project, id);
-    const moved = ([x, z]: Point2): Point2 => [x + to![0], z + to![1]];
-    if (to && Math.hypot(to[0], to[1]) > 1e-9)
+    const moved = ([x, z]: Point2): Point2 => [x + by![0], z + by![1]];
+    if (by && Math.hypot(by[0], by[1]) > 1e-9)
       try {
         edit((p) =>
           window
             ? updateRoofWindow(p, id, { center: moved(window.center) })
             : vent
               ? putRoofVent(p, { ...vent, center: moved(vent.center) })
-              : updateDormer(p, id, { move: to }),
+              : updateDormer(p, id, { move: by }),
         );
       } catch (error) {
         planNotice(userMessage(error, 'Déplacement impossible.'), 'error');
@@ -246,27 +228,23 @@ export function roofPointer(type: PlanPointerKind, at: Point2, event: PointerEve
     syncPlanEditing();
     return true;
   }
-  const clicked =
-    event.button === 0 &&
-    !!from &&
-    Math.hypot(event.clientX - from[0], event.clientY - from[1]) <= CLICK_PIXELS;
-  if (!clicked) return false;
+  if (!released.clicked) return false;
   const hit = itemAt(project, at);
   if (hit) selected = hit.id;
   else if (hasRoof(project)) {
     const id = crypto.randomUUID();
     try {
       if (place === 'dormer') {
-        edit((p) => placeDormer(p, snap(at), id));
+        edit((p) => placeDormer(p, snapPoint(at, event.shiftKey), id));
         planNotice(
           'Lucarne placée, avec son mur de façade et sa fenêtre. Réglez-la dans le panneau, ou glissez-la.',
         );
       } else if (place !== 'window') {
         const kind = place;
-        edit((p) => putRoofVent(p, { id, kind, center: snap(at) }));
+        edit((p) => putRoofVent(p, { id, kind, center: snapPoint(at, event.shiftKey) }));
         planNotice('Sortie de toit placée. Glissez-la pour la déplacer.');
       } else {
-        edit((p) => placeRoofWindow(p, snap(at), id));
+        edit((p) => placeRoofWindow(p, snapPoint(at, event.shiftKey), id));
         planNotice('Fenêtre de toit placée. Réglez sa taille dans le panneau, ou glissez-la.');
       }
       selected = id;
@@ -389,9 +367,10 @@ export function renderRoofEditing() {
         return `${q.x.toFixed(1)},${q.y.toFixed(1)}`;
       })
       .join(' ');
+  const { held } = gesture;
   const dragged = (id: string, outline: Point2[]) =>
-    drag?.to && drag.id === id
-      ? outline.map(([x, z]) => [x + drag!.to![0], z + drag!.to![1]] as Point2)
+    held?.by && held.id === id
+      ? outline.map(([x, z]) => [x + held.by![0], z + held.by![1]] as Point2)
       : outline;
   const roofs = project.site?.roofs ?? [];
   let html = '';
