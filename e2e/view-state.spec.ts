@@ -264,7 +264,7 @@ test.describe('touch-only navigation', () => {
     await expect.poll(() => page.evaluate(() => !!document.fullscreenElement)).toBe(true);
     // The pinned frame rate stands under the map, not over it.
     await page.locator('#frame-rate').evaluate((meter) => {
-      meter.hidden = false;
+      meter.removeAttribute('hidden');
       meter.classList.add('pinned');
       meter.textContent = '60 fps';
     });
