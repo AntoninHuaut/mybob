@@ -681,6 +681,9 @@ html.immersive {
     /* A stray tap would open the Plan, with no button left to come back to the visit. */
     pointer-events: none;
   }
+  .viewport:has(#frame-rate.pinned) .mini-card {
+    bottom: 44px !important;
+  }
 }
 
 /* « Ambiance »: beside its button, like the navigation panel. */

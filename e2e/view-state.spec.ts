@@ -262,6 +262,15 @@ test.describe('touch-only navigation', () => {
     await expect(page.locator('.app-header')).toBeHidden();
     await expect(page.locator('.floating-tools')).toBeHidden();
     await expect.poll(() => page.evaluate(() => !!document.fullscreenElement)).toBe(true);
+    // The pinned frame rate stands under the map, not over it.
+    await page.locator('#frame-rate').evaluate((meter) => {
+      meter.hidden = false;
+      meter.classList.add('pinned');
+      meter.textContent = '60 fps';
+    });
+    const map = (await page.locator('.mini-card').boundingBox())!;
+    const meter = (await page.locator('#frame-rate').boundingBox())!;
+    expect(map.y + map.height).toBeLessThanOrEqual(meter.y);
     await page.locator('#exit-fullscreen').tap();
     await expect(page.locator('.app-header')).toBeVisible();
     await expect(page.locator('#exit-fullscreen')).toBeHidden();
