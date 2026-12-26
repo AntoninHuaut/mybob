@@ -422,7 +422,7 @@ export function syncSiteEdit() {
   }
   if (!on) {
     points = [];
-    gesture.end();
+    gesture.drop();
   }
   for (const name of ['select', 'plot', 'surface', 'boundary'] as const)
     activeButton(`#site-${name}`, tool === name);

@@ -56,7 +56,7 @@ export class PointTool {
   setActive(enabled: boolean) {
     this.active = enabled;
     if (enabled) return;
-    this.gesture.end();
+    this.gesture.drop();
     this.selected = undefined;
   }
 

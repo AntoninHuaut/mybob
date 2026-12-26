@@ -180,8 +180,8 @@ export function endDrag(event: PointerEvent) {
   return { apply: dragged?.preview?.apply, error: dragged?.preview?.error, clicked };
 }
 
-/** Another level or tool: the drag is given up. */
-export const dropDrag = () => gesture.end();
+/** Another level: the drag is given up. */
+export const dropDrag = () => gesture.drop();
 
 const none = () => ({ names: [], outlines: [] });
 

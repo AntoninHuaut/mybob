@@ -73,7 +73,7 @@ export function setRoofTool(on: boolean) {
   if (on === active) return;
   active = on;
   selected = undefined;
-  gesture.end();
+  gesture.drop();
 }
 
 export function roofHintState(): NonNullable<PlanHintState['roof']> {

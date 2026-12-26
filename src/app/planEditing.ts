@@ -2,6 +2,7 @@ import { userMessage } from '../errorMessage';
 import { setHidden } from '../ui/domWrites';
 import { planHintHtml, type PlanNotice, type PlanTool } from '../ui/planHint';
 import { el, toast } from './dom';
+import { dropGesture } from './planGesture';
 import { planHistory, restorePlanEdit } from './planHistory';
 import { planTools } from './planTools';
 import { findProject, isImported } from './projectLibrary';
@@ -66,6 +67,7 @@ export function setPlanTool(tool: PlanTool) {
 
 /** Before a tool starts: any other that had the next click ends. */
 export function takeClicks(name?: string): boolean {
+  dropGesture();
   const ended = planTools.take(name);
   if (ended) host.syncTools();
   return ended;
@@ -74,6 +76,7 @@ export function takeClicks(name?: string): boolean {
 /** Whatever the view: the switch to Plan may take a moment. */
 export function armTool(tool: PlanTool) {
   if (tool !== 'select') takeClicks();
+  dropGesture();
   notice = undefined;
   planTools.arm(tool);
   syncPlanEditing();

@@ -88,7 +88,6 @@ import { ARROWS, dropWallDraft, screenDirection, wallGridOn } from './wallDrawin
 
 /** Pointer distance, in CSS pixels, within which a click still lands on a wall. */
 const PICK_PIXELS = 6;
-/** Pointer travel, in CSS pixels, beyond which a press is a pan: Babylon's own drag threshold. */
 
 let selection: PlanSelection | undefined;
 /** Where the selected wall was clicked, in metres from its start: « Couper » cuts there. */
@@ -98,7 +97,6 @@ let inspector: PlanInspector | undefined;
 let levelPanel = false;
 /** The opening type armed by « Porte » or « Fenêtre »: the next click on a wall places one. */
 let placing: OpeningType | undefined;
-/** Where the left button went down, in client pixels. */
 /** What « Porte » / « Fenêtre » would do at the pointer, drawn before the click. */
 let hover: OpeningPlacement | undefined;
 let hoverPoint: Point2 | undefined;

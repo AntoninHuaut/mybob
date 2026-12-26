@@ -231,10 +231,10 @@ export function tracingKey(event: KeyboardEvent): boolean {
 }
 
 export function syncTracing() {
-  if (!active && gesture.end()) save();
+  if (!active) gesture.drop();
   const [projectId, levelId] = [app.current.id, app.viewer.level.id];
   if (owner && (owner.projectId !== projectId || owner.levelId !== levelId)) {
-    if (gesture.end()) save();
+    gesture.drop();
     owner = undefined;
     show(undefined);
   }

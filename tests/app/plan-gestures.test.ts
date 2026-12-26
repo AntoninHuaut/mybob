@@ -11,10 +11,16 @@ before(async () => {
   house.$('#tool-plan-edit').click();
 });
 
-const pointer = (type: 'down' | 'move' | 'up' | 'tap', at: Point2, shiftKey = false) =>
+const pointer = (
+  type: 'down' | 'move' | 'up' | 'tap',
+  at: Point2,
+  shiftKey = false,
+  { button = 0, pointerId = 1 } = {},
+) =>
   house.app.viewer.planPointer?.(type, at, {
     type: `pointer${type}`,
-    button: 0,
+    button,
+    pointerId,
     clientX: at[0] * 100,
     clientY: at[1] * 100,
     shiftKey,
@@ -22,11 +28,15 @@ const pointer = (type: 'down' | 'move' | 'up' | 'tap', at: Point2, shiftKey = fa
 const click = (at: Point2) => {
   for (const type of ['move', 'down', 'up', 'tap'] as const) pointer(type, at);
 };
+const cancel = (pointerId = 1) =>
+  house
+    .$('#scene')
+    .dispatchEvent(Object.assign(new Event('pointercancel', { bubbles: true }), { pointerId }));
 const drag = (from: Point2, to: Point2, { shift = false, cancelled = false } = {}) => {
   pointer('down', from);
   pointer('move', to, shift);
   // Babylon follows the browser's cancellation with a `pointerup` like any other.
-  if (cancelled) house.$('#scene').dispatchEvent(new Event('pointercancel', { bubbles: true }));
+  if (cancelled) cancel();
   pointer('up', to, shift);
 };
 
@@ -91,6 +101,45 @@ for (const [name, { select, position }] of Object.entries(elements))
     const start = position();
     drag(from, to);
     assert.notDeepEqual(position(), start, house.$('#plan-hint').textContent!);
+  });
+
+test('a second finger or the right button leaves the drag to the pointer that began it', () => {
+  if (house.$('#plan-edit-bar').hidden) house.$('#tool-plan-edit').click();
+  const { select, position } = elements.light;
+  const from = select();
+  const to: Point2 = [from[0] - 0.2, from[1]];
+  pointer('down', from);
+  pointer('move', to);
+  const before = house.app.current;
+  pointer('down', [from[0] + 1, from[1]], false, { pointerId: 2 });
+  cancel(2);
+  pointer('up', from, false, { pointerId: 2 });
+  pointer('up', to, false, { button: 2 });
+  assert.equal(house.app.current, before);
+  pointer('up', to);
+  assert.ok(Math.abs(position()[0] - to[0]) < 0.05);
+});
+
+for (const [name, change] of Object.entries({
+  'another tool': () => house.$('#roof-tool').click(),
+  Mesurer: () => house.$('#tool-measure').click(),
+}))
+  test(`${name} chosen during a drag gives it up, and the camera back`, () => {
+    if (house.$('#plan-edit-bar').hidden) house.$('#tool-plan-edit').click();
+    const from = elements.wall.select();
+    const { viewer } = house.app;
+    const attach = viewer.orbit.attachControl;
+    let attached = 0;
+    viewer.orbit.attachControl = () => void attached++;
+    const before = house.app.current;
+    pointer('down', from);
+    pointer('move', [from[0] - 0.2, from[1] - 0.2]);
+    change();
+    viewer.orbit.attachControl = attach;
+    pointer('up', [from[0] - 0.2, from[1] - 0.2]);
+    if (viewer.measureMode) house.$('#tool-measure').click();
+    assert.equal(house.app.current, before);
+    assert.equal(attached, 1);
   });
 
 test('Shift frees a roof element from the 5 cm grid', () => {
