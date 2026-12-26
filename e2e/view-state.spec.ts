@@ -307,6 +307,8 @@ test.describe('touch-only navigation', () => {
         await expect.poll(crowded, `${state} at ${width} x ${height}`).toEqual([]);
       }
       await page.setViewportSize({ width: 390, height: 790 });
+      // The tools fold a moment after the resize: until then a tool still reads as visible.
+      await expect(page.locator('#tool-sheet')).toBeHidden();
     };
     await checkFormats('Vue 3D');
     await clickTool(page, '#tool-navigation');

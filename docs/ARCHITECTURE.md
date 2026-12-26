@@ -9,7 +9,7 @@ This document exists so that nobody has to re-read all of `src/` for every task.
 Static Vite + TypeScript + Babylon.js 9 application. No backend, no account: all persistent
 state lives in the browser: `localStorage`, and IndexedDB for the traced pictures.
 
-- `src/main.ts` — start-up only: template, bundled projects, viewer callbacks.
+- `src/main.ts` — start-up only: template, bundled projects, first load.
 - `src/app/` — UI composition and **screen state**: selection, preferences, projects,
   furniture editing, share link. It owns the DOM.
 - `src/scene/viewer.ts` — the Babylon scene: cameras, modes, cutaway, measurements,
@@ -26,7 +26,8 @@ reports back through callbacks (`onViewChange`, `onFrame`, `onRendered`, `onSele
 
 One line per area: **area** — files — role.
 
-- **Start-up** — `src/main.ts` — Template, bundled projects, viewer creation and callbacks, `?diagnostic`
+- **Start-up** — `src/main.ts` — Template, bundled projects, viewer creation, `?diagnostic`
+- **Page wiring** — `src/app/wiring.ts` — `attachViewer` (sun panel, saved display choices, viewer callbacks) before the first load, `attachControls` after it; `main.ts` and `tests/app/harness.ts` share it
 - **Screen state** — `src/app/state.ts`, `dom.ts` — Shared `app` state (one writer per field), `el`, `toast`, dialogs
 - **Displayed project** — `src/app/projectView.ts` — `loadProject`, level change, room list, card, labels and mini-map
 - **Project and level transitions** — `src/app/projectOpening.ts` — Modal input guard, first paint and release with the held frame
@@ -43,7 +44,7 @@ One line per area: **area** — files — role.
 - **Full screen** — `src/app/immersive.ts` — « Plein écran »: `immersive` on `<html>` hides the application's chrome (`layout.css`), with the browser's full screen where a page may ask for it
 - **Touch visit** — `src/app/touchWalk.ts`, `ui/walkStick.ts` — On-screen stick, prompts as buttons and touch wording of the visit; when a device gets them
 - **Engine** — `src/scene/engine.ts` — WebGL engine, message when graphics acceleration is missing
-- **Scene** — `src/scene/viewer.ts`, `modeTransitionCoordinator.ts`, `planViewController.ts`, `qualityController.ts`, `cameraTransition.ts` — `HouseViewer`: modes, cameras, calm desktop transitions across Vue 3D / Plan / Visite (`viewSettled` / `onViewSettled`, `prefers-reduced-motion` / XR instant), silent cold-view frame hold with deferred loader, Plan framing/zoom, adaptive quality/render scheduling, cutaway, shadows, measurements, doors
+- **Scene** — `src/scene/viewer.ts`, `modeTransitionCoordinator.ts`, `viewMotion.ts`, `planViewController.ts`, `qualityController.ts`, `cameraTransition.ts` — `HouseViewer`: modes, cameras, calm desktop transitions across Vue 3D / Plan / Visite (`viewSettled` / `onViewSettled`, `prefers-reduced-motion` / XR instant), silent cold-view frame hold with deferred loader, Plan framing/zoom, adaptive quality/render scheduling, cutaway, shadows, measurements, doors
 - **Scene lighting** — `src/scene/sceneLighting.ts`, `scene/architecturalMode.ts` — Sky fill, sun and its shadow map per scene; plan/visit/solar settings, shadow suppression, fixture lights, pure standard vs architectural render profile (`activeRenderProfile`)
 - **Roller shutters** — `src/scene/rollerShutters.ts` — Curtain of slats posed by its vertices (its matrix stays frozen), and the zone picked above the opening: on layer 0, so never drawn, with a door's metadata
 - **Wall plate controls** — `src/furniture/categories/wall-plate/controls.ts`, `src/scene/plateAim.ts` — What a level's plates can operate, what a post does next; the post under a hit, read from the plate's mesh metadata. `HouseViewer.operatePost` applies it. `app/plateLinking.ts` links by clicking the targets in the house, on their projection on screen
@@ -209,6 +210,10 @@ and paint back (`savePlanProject`). Paint that cannot be saved refuses nothing.
 - Every transition uses `viewer.setMode`, including load, room entry and destinations.
   `setExteriorView` requests an overview transition through the same path. Exterior remains
   an overview state; a headset session remains a walk state.
+- `setMode` applies the new view itself. `ModeTransitionCoordinator` only decides what is on
+  screen meanwhile: `begin` holds the picture left and remembers its pose, and returns the call
+  that shows the applied view, by a glide (`scene/viewMotion.ts`, pure), a dissolve or a
+  shader preparation.
 - Before changing state or cameras, `setMode` resolves a valid walk destination.
   Refusal returns `false`, preserving the accepted mode, exterior, camera and active tools.
 - The displayed level is the only one with lights, furniture, picking and collisions. The
