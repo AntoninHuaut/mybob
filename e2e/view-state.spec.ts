@@ -244,10 +244,14 @@ test.describe('touch-only navigation', () => {
     expect(map.x + map.width <= tools.x || tools.y + tools.height <= map.y).toBe(true);
   });
 
-  test('a phone keeps the frame rate clear of the tools, hint and map', async ({ page }) => {
+  test('a phone keeps its floating controls clear of each other', async ({ page }) => {
     await page.locator('#tool-navigation').tap();
     await page.locator('#show-fps').check();
     await page.locator('#close-navigation').tap();
+    await page.locator('#tool-solar').tap();
+    await page.locator('.solar-dialog [name=latitude]').fill('48');
+    await page.locator('.solar-dialog [name=longitude]').fill('2');
+    await page.locator('.solar-dialog').getByText('Appliquer', { exact: true }).tap();
     const meter = page.locator('#frame-rate');
     await expect(meter).toBeVisible();
     for (const view of ['overview', 'plan', 'walk']) {
@@ -257,26 +261,38 @@ test.describe('touch-only navigation', () => {
         [390, 790],
         [640, 340],
         [860, 412],
+        [860, 310],
       ]) {
         await page.setViewportSize({ width, height });
-        const overlaps = await page.evaluate(() => {
-          const names = ['#frame-rate', '.mini-card', '.floating-tools', '.bottom-controls'];
-          const boxes = names.map((name) => document.querySelector(name)!.getBoundingClientRect());
-          return names.flatMap((name, i) =>
-            names.slice(i + 1).flatMap((other, j) => {
-              const [a, b] = [boxes[i], boxes[i + 1 + j]];
-              const apart =
-                !a.width ||
-                !b.width ||
-                a.right <= b.left ||
-                b.right <= a.left ||
-                a.bottom <= b.top ||
-                b.bottom <= a.top;
-              return apart ? [] : [`${name} on ${other}`];
-            }),
-          );
-        });
-        expect(overlaps, `${view} at ${width} x ${height}`).toEqual([]);
+        const overlaps = () =>
+          page.evaluate(() => {
+            const names = [
+              '#frame-rate',
+              '.mini-card',
+              '.floating-tools',
+              '.bottom-controls',
+              '.solar-timeline',
+              '.walk-stick',
+            ];
+            const boxes = names.map((name) =>
+              document.querySelector(name)!.getBoundingClientRect(),
+            );
+            return names.flatMap((name, i) =>
+              names.slice(i + 1).flatMap((other, j) => {
+                const [a, b] = [boxes[i], boxes[i + 1 + j]];
+                const apart =
+                  !a.width ||
+                  !b.width ||
+                  a.right <= b.left ||
+                  b.right <= a.left ||
+                  a.bottom <= b.top ||
+                  b.bottom <= a.top;
+                return apart ? [] : [`${name} on ${other}`];
+              }),
+            );
+          });
+        // Polled: the row slides when the window crosses the phone's breakpoint.
+        await expect.poll(overlaps, `${view} at ${width} x ${height}`).toEqual([]);
       }
     }
   });

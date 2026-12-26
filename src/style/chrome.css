@@ -228,6 +228,9 @@ button svg {
     right: auto;
     max-width: calc(100% - 28px);
   }
+  .app-header .header-select-wrap {
+    flex: 0 1 auto !important;
+  }
   .app-header .header-level-wrap {
     flex-shrink: 0 !important;
     max-width: none !important;
@@ -724,7 +727,7 @@ html.immersive {
   }
   .app-header .project-breadcrumb:has(#subproject-wrap:not([hidden])) .header-select-wrap {
     grid-column: 1;
-    height: 24px !important;
+    height: 22px !important;
   }
   .app-header .project-breadcrumb:has(#subproject-wrap:not([hidden])) .header-level-wrap {
     grid-area: 1 / 2 / 3;

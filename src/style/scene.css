@@ -976,12 +976,7 @@ polyline.site-selection {
 @media (max-width: 760px) {
   .scene-corner {
     left: 12px;
-    bottom: 130px;
-  }
-}
-@media (max-width: 760px) and (max-height: 600px) {
-  .scene-corner {
-    bottom: 70px;
+    bottom: 56px;
   }
 }
 /* A phone held sideways has no height to spare: the row stands beside the stick. */
@@ -996,13 +991,47 @@ polyline.site-selection {
     left: 136px;
   }
 }
+/* Once the walking hint has gone, the row takes the bottom edge. */
+@media (max-height: 500px) {
+  .viewport.walking.touch-walk.touch-walked:has(#software-render[hidden]) .scene-corner,
+  html.immersive .viewport.walking.touch-walk .scene-corner {
+    bottom: 12px;
+  }
+}
+/* Outside the visit it shares that edge with the view hint, which moves aside. */
+@media (min-width: 761px) and (max-height: 500px) and (pointer: coarse) {
+  .workspace.sidebar-collapsed .viewport:not(.walking):has(.solar-timeline:not([hidden])) {
+    .scene-corner {
+      bottom: 12px;
+    }
+    .bottom-controls {
+      left: 366px !important;
+      max-width: calc(100% - 496px) !important;
+      translate: none !important;
+    }
+    &:has([data-solar-timeline-more][aria-expanded='true']) .bottom-controls {
+      display: none;
+    }
+  }
+}
 /* The piece's actions stand above the sun bar where their centred row would meet it. */
-@media ((min-width: 761px) and (max-width: 2000px)) or (max-height: 600px) {
+@media (max-width: 2000px) or (max-height: 600px) {
   .viewport:not(.walking.touch-walk):has(.solar-timeline:not([hidden])) {
     .furniture-context-toolbar {
       bottom: 110px !important;
     }
     &:has([data-solar-timeline-more][aria-expanded='true']) .furniture-context-toolbar {
+      bottom: 172px !important;
+    }
+  }
+}
+/* So do the instructions of a phone held upright. */
+@media (max-width: 760px) {
+  .viewport:not(.walking.touch-walk):has(.solar-timeline:not([hidden])) {
+    .measure-instructions {
+      bottom: 110px !important;
+    }
+    &:has([data-solar-timeline-more][aria-expanded='true']) .measure-instructions {
       bottom: 172px !important;
     }
   }
