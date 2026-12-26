@@ -254,11 +254,15 @@ test.describe('touch-only navigation', () => {
       page.evaluate(() => {
         const shown = [
           '.view-companion:not([hidden])',
+          '.start-card',
+          '.received-banner',
+          '.plan-edit-stack > *',
           '.floating-tools',
           '.walk-stick',
           '.mini-card',
           '.orientation',
           '#frame-rate',
+          '#exit-fullscreen',
           '#bottom-center > *',
           '.app-header > *',
         ]
@@ -326,12 +330,30 @@ test.describe('touch-only navigation', () => {
     await checkFormats('piece selected');
     await page.locator('[data-view=plan]').tap();
     await checkFormats('Plan');
+    await clickTool(page, '#tool-plan-edit');
+    await page.getByRole('dialog').getByLabel('Nom du projet').press('Enter');
+    await expect(page.locator('#plan-edit-bar')).toBeVisible();
+    await checkFormats('drawing the plan');
+    // Nothing caps the names of a house: the bar does.
+    await page.evaluate(() => {
+      const level = document.querySelector<HTMLElement>('#header-level')!;
+      level.dataset.short = level.textContent = 'Appartement du rez-de-jardin sur cour';
+      document.querySelector('#header-project')!.textContent = 'Maison de la rue des Peupliers';
+    });
+    await checkFormats('long names');
     await page.locator('[data-view=walk]').tap();
     await page.locator('#capture-mouse').tap();
     await checkFormats('Visite');
     await page.locator('#tool-solar').tap();
     await expect(page.locator('.solar-timeline')).toBeHidden();
     await checkFormats('Visite, sun put away');
+    // Like an iPhone, which refuses it: a window in full screen cannot be resized.
+    await page.evaluate(() => {
+      Object.assign(document.documentElement, { requestFullscreen: undefined });
+    });
+    await page.locator('#tool-fullscreen').tap();
+    await expect(page.locator('#exit-fullscreen')).toBeVisible();
+    await checkFormats('full screen');
   });
 
   test('a phone shows the scene alone, then comes back', async ({ page }) => {

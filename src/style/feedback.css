@@ -125,9 +125,11 @@ dialog p {
   }
 }
 @media (max-width: 760px) {
+  .plan-edit-bar {
+    --edit-target: 34px;
+  }
   .plan-edit-bar.compact > button {
-    min-width: 34px;
-    min-height: 36px;
+    min-width: var(--edit-target);
     padding: 4px;
   }
   /* A phone has no Ctrl+Z: undo and redo stay in sight while the tools scroll under them. */
@@ -138,7 +140,7 @@ dialog p {
     box-shadow: 4px 0 var(--surface);
   }
   .plan-edit-bar > :is(#undo-plan, #undo-site) {
-    right: 37px;
+    right: calc(var(--edit-target) + 3px);
     box-shadow:
       3px 0 var(--surface),
       -8px 0 8px -6px rgb(32 49 46 / 25%);
@@ -163,15 +165,9 @@ dialog p {
     font-size: 24px;
   }
 }
-/* A phone held sideways: the edit hint moves to the bottom edge, in place of the view hint. */
 @media (max-height: 500px) {
-  .viewport:has(#frame-rate.pinned) #plan-hint {
-    margin-right: 64px !important;
-  }
   .plan-edit-stack > #plan-hint {
-    order: 1;
     max-width: 100% !important;
-    margin-top: auto !important;
     padding-block: 5px !important;
   }
 }
@@ -195,9 +191,6 @@ dialog p {
 }
 
 .stale-banner {
-  position: fixed;
-  inset: var(--header-offset) var(--right-edge) auto var(--left-edge);
-  z-index: 55;
   border-radius: 12px;
   border: 1px solid var(--warning-border);
   display: flex;
@@ -213,7 +206,4 @@ dialog p {
 }
 .stale-banner :is(button, a) {
   pointer-events: auto;
-}
-.stale-banner + .stale-banner {
-  top: calc(var(--header-offset) + 46px);
 }

@@ -305,7 +305,6 @@ async function start() {
       onApply: (settings, instant) => {
         viewer.setSolar(settings ? solarPosition(settings, instant) : undefined);
         syncDarkSky();
-        activeButton('#tool-solar', Boolean(settings));
         el('.orientation span').textContent = settings ? 'Nord' : 'Haut du plan';
         // The link carries the sun: the address follows it, as it does any other change.
         if (app.current) scheduleLinkHashUpdate();

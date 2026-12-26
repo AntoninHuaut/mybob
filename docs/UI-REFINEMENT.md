@@ -52,6 +52,7 @@ The format only decides what folds:
 | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Up to 760 px wide or 500 px high       | « Outils » opens a sheet with the named tools; Soleil, Recentrer and Plein écran stay in sight. The level shows its short name.                   |
 | Up to 760 px wide and over 500 px high | The views stand in a fixed bar at the bottom of the screen. The settings of a selection cover them, and hide the piece's actions and the sun bar. |
+| Up to 500 px high                      | The actions of a selected piece take the place of the sun bar.                                                                                    |
 | Finger (`pointer: coarse`), any size   | Targets are 44 px instead of 38 px.                                                                                                               |
 
 « Plein écran » (`immersive`) removes the bar, the tools and the views, and leaves the scene with the way back. `e2e/view-state.spec.ts` checks on seven formats that no control covers another or leaves the screen.
@@ -94,4 +95,4 @@ When the sky is dark (Ambiance « Nuit », or a night set in Soleil), `:root.nig
 
 ## One dropdown design
 
-Every dropdown follows the header level menu (`#header-level-menu`): a `glass` card on `--glass-bg-strong`, 34 px rows, a green-tinted checked row with the green checkmark on its right edge, and the teal `--ring` on the trigger while it is open. The Ambiance menu shares its rows; its trigger fills with green like the other buttons of the tool column. The native selects join it through the `appearance: base-select` rules in `src/style/basecoat-theme.css`, which theme `::picker(select)`, `option::checkmark` and `select:open` the same way; browsers without `base-select` keep their native popup.
+Every dropdown follows the bar's level menu (`#header-level-menu`): a `glass-strong` card, rows as high as a target, a green-tinted checked row with the green checkmark on its right edge, and a green tint on the trigger while it is open. The Ambiance menu shares its rows; its trigger fills with green like the other buttons of the tool column. The native selects join it through the `appearance: base-select` rules in `src/style/basecoat-theme.css`, which theme the 34 px rows of `::picker(select)`, `option::checkmark` and `select:open` the same way; browsers without `base-select` keep their native popup.

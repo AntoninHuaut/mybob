@@ -60,7 +60,7 @@ export function toolColumnHtml(): string {
       'tool-solar',
       'sun',
       'Soleil',
-      'aria-pressed="false" title="Soleil selon le lieu, la date et l’heure" aria-expanded="false"',
+      'title="Soleil selon le lieu, la date et l’heure" aria-expanded="false"',
     ),
     divider,
     tool('tool-reset', 'reset', 'Recentrer', 'title="Recentrer la vue"'),

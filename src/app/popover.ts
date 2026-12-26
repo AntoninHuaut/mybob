@@ -8,6 +8,12 @@ import { el } from './dom';
  * on an outside press. A panel's form controls (input, select) keep their own arrow keys.
  */
 
+/** Focuses an item in view within its own panel, without the page moving. */
+function focusItem(item: HTMLElement | undefined) {
+  item?.focus({ preventScroll: true });
+  item?.scrollIntoView({ block: 'nearest' });
+}
+
 export type PopoverSetter = (open: boolean, restoreFocus?: boolean) => void;
 
 /** The matching controls outside a hidden group of the panel. */
@@ -39,7 +45,7 @@ export function popoverMenu(config: {
         menu,
         config.firstItem ?? 'button:not(:disabled), input:not(:disabled), select:not(:disabled)',
       );
-      first?.focus({ preventScroll: true });
+      focusItem(first);
     } else if (restoreFocus && focusInside) {
       trigger.focus({ preventScroll: true });
       if (config.foldedButton && document.activeElement !== trigger)
@@ -66,7 +72,7 @@ export function menuKeydown(menu: HTMLElement, set: PopoverSetter, event: Keyboa
   else if (event.key === 'End') next = items.length - 1;
   if (next < 0) return;
   event.preventDefault();
-  items[next].focus({ preventScroll: true });
+  focusItem(items[next]);
 }
 
 /** Wires one button + panel pair: click toggle, keyboard navigation, outside dismissal. */

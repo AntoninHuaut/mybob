@@ -79,16 +79,11 @@ export function editReserve(layout: {
   const { barBottom, stackRight, hintHeight, left, narrow, short, covered, nav } = layout;
   const options = STACK_GAP + Math.max(layout.optionsHeight, OPTIONS_ROW_MIN);
   const hint = STACK_GAP + Math.max(hintHeight, HINT_BAND);
+  const bottom = covered || (short ? hintHeight + EDIT_CLEARANCE : nav);
   return {
     top: Math.round(barBottom + (short || covered ? 0 : options + hint) + EDIT_CLEARANCE),
     right: Math.round((narrow || short ? 0 : stackRight) + EDIT_CLEARANCE),
-    ...(covered
-      ? { bottom: covered + EDIT_CLEARANCE }
-      : short
-        ? { bottom: Math.round(hintHeight + 2 * EDIT_CLEARANCE) }
-        : nav
-          ? { bottom: Math.round(nav + EDIT_CLEARANCE) }
-          : {}),
+    ...(bottom ? { bottom: Math.round(bottom + EDIT_CLEARANCE) } : {}),
     ...(left > 0 ? { left } : {}),
   };
 }

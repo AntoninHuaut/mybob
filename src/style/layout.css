@@ -63,11 +63,7 @@
   position: absolute;
   inset: 0;
   z-index: -1;
-  border: 1px solid var(--glass-border);
   border-radius: 14px;
-  background: var(--glass-bg);
-  backdrop-filter: blur(18px) saturate(1.15);
-  box-shadow: var(--glass-shadow);
 }
 .app-header > * {
   flex: none;
@@ -168,14 +164,14 @@
   .workspace.inspecting :is(.sidebar-top, .sidebar-backdrop, #plan-hint) {
     display: none !important;
   }
-  .workspace.inspecting .bottom-zone {
+  html:not(.immersive) .workspace.inspecting .bottom-zone {
     bottom: calc(55% + 8px);
   }
 }
 /* On a small screen, the settings of a selection leave room for the instructions only. */
 @media (max-width: 760px), (max-height: 500px) {
-  .workspace.inspecting .bottom-right,
-  .workspace.inspecting .bottom-center > :not(.measure-instructions) {
+  html:not(.immersive) .workspace.inspecting .bottom-right,
+  html:not(.immersive) .workspace.inspecting .bottom-center > :not(.measure-instructions) {
     display: none !important;
   }
 }
@@ -246,6 +242,23 @@
   .received-banner {
     top: var(--header-offset);
   }
+  /* The hint goes to the bottom edge, clear of the frame rate. */
+  .plan-edit-stack > #plan-hint {
+    order: 1;
+    margin-top: auto !important;
+  }
+  .viewport:has(#frame-rate.pinned) #plan-hint {
+    margin-right: 64px !important;
+  }
+}
+/* Warnings about the project, across the bar's width and one under the other. */
+.stale-banner {
+  position: fixed;
+  inset: var(--header-offset) var(--right-edge) auto var(--left-edge);
+  z-index: 55;
+}
+.stale-banner + .stale-banner {
+  top: calc(var(--header-offset) + 46px);
 }
 
 /* The tools. */
@@ -332,7 +345,6 @@
 .bottom-right {
   grid-area: right;
   flex-direction: column;
-  pointer-events: none;
 }
 .bottom-center {
   grid-area: center;
@@ -363,7 +375,18 @@
     max-width: 100%;
   }
 }
-/* The welcome to the visit holds the middle of the screen. */
+/* A phone held sideways has no height for both: the sun comes back once the piece is let go. */
+@media (max-height: 500px) {
+  .bottom-center:has(#furniture-context-toolbar:not([hidden])) .solar-timeline {
+    display: none !important;
+  }
+}
+/* The welcome to the visit holds the middle of the screen, of what the bar leaves on a short one. */
+@media (max-height: 500px) {
+  .walk-start {
+    top: calc(50% + var(--header-offset) / 2) !important;
+  }
+}
 .viewport:has(#walk-start:not([hidden])) .bottom-center {
   display: none;
 }
@@ -387,7 +410,7 @@ html.immersive {
   .control-hint {
     display: none !important;
   }
-  .viewport {
+  .workspace .viewport {
     --left: var(--left-edge);
   }
   .exit-fullscreen {

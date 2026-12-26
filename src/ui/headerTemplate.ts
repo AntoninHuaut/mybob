@@ -8,7 +8,7 @@ const menuItem = (id: string, name: string, label: string, attributes = '') =>
 const menuDivider = '<div class="header-menu-divider" role="separator"></div>';
 
 const viewButton = (view: string, name: string, label: string, current = false) =>
-  `<button type="button" data-view="${view}" class="${current ? 'active' : ''}" aria-pressed="${current}">${icon(name, 18)}${label}</button>`;
+  `<button type="button" data-view="${view}" aria-pressed="${current}">${icon(name, 18)}${label}</button>`;
 
 /**
  * The one bar of every screen: panel, brand, project, level, then the views and « ⋯ ».
@@ -16,7 +16,7 @@ const viewButton = (view: string, name: string, label: string, current = false) 
  */
 export function headerTemplate(): string {
   return `<header class="app-header">
-    <button type="button" id="toggle-sidebar" class="bar-button" aria-controls="project-sidebar" aria-expanded="false" aria-label="Afficher les pièces et projets">${icon('layers', 20)}</button>
+    <button type="button" id="toggle-sidebar" class="bar-button" aria-controls="project-sidebar" aria-expanded="false" aria-label="Afficher les pièces et projets">${icon('menu', 20)}</button>
     <a class="brand" href="#" aria-label="MyBob, revenir à la Vue 3D"><img src="${bobPortrait}" alt="" title="Bonjour, moi c’est Bob. Faisons de la place à vos idées."><span>My<span class="brand-bob">Bob</span></span></a>
     <div class="project-picker">
       <button type="button" id="project-button" class="bar-select" title="Changer de maison ou de sous-projet" aria-haspopup="menu" aria-expanded="false" aria-controls="project-menu"><span class="bar-select-names"><strong id="header-project">Votre espace</strong><small id="header-subproject" hidden></small></span>${icon('down', 13)}</button>

@@ -33,7 +33,9 @@ button:disabled {
  * a hairline border, the translucent veil, the backdrop blur and a soft shadow. The strong
  * variant is the opaque one menus and banners sit on. Anything else overrides a token.
  */
-.glass {
+.glass,
+.app-header::before,
+.floating-tools::before {
   border: 1px solid var(--glass-border);
   background: var(--glass-bg);
   backdrop-filter: blur(18px) saturate(1.15);
@@ -83,11 +85,7 @@ button svg {
   display: none !important;
 }
 
-/* Compact application chrome keeps the viewport as the primary workspace.
-   Layout and colours of the chrome live as Tailwind utilities in the templates;
-   only JS-generated children and shared hooks stay here. */
-
-/* The bar (placed by layout.css). */
+/* The bar's controls; layout.css places them. */
 .bar-button,
 .bar-select {
   display: inline-flex;
@@ -154,7 +152,11 @@ button svg {
   pointer-events: none;
 }
 #header-level {
+  display: block;
+  max-width: min(200px, 34vw);
+  overflow: hidden;
   padding-right: 30px;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 /* The short name (`shortLevelName`) leaves the room to the project's. */
@@ -164,6 +166,9 @@ button svg {
   }
   #header-level::before {
     content: attr(data-short);
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
     font-size: 13.5px;
   }
 }
@@ -294,6 +299,26 @@ button svg {
   font-weight: 600;
 }
 
+/* Their pill is as high as a target: a finger may land on its padding. */
+@media (pointer: coarse) {
+  :is(.view-switch, .view-companion) button {
+    position: relative;
+  }
+  :is(.view-switch, .view-companion) button::after {
+    content: '';
+    position: absolute;
+    inset: calc((100% - var(--target)) / 2) 0;
+  }
+  .nav-toggle-chip,
+  .plan-edit-bar button {
+    min-width: var(--target) !important;
+    min-height: var(--target) !important;
+  }
+  .plan-edit-bar {
+    --edit-target: var(--target) !important;
+  }
+}
+
 /* The tools: a column of icons, their names on hover; the sheet of a small screen shows them. */
 .tool-button {
   position: relative;
@@ -413,7 +438,6 @@ button svg {
 }
 @media (max-height: 500px) {
   .walk-start {
-    top: calc(50% + var(--header-offset) / 2) !important;
     padding: 12px 22px !important;
   }
   .walk-start-icon {

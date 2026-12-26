@@ -79,10 +79,9 @@ export function setSidebar(open: boolean, persist = true) {
   }
 }
 
-const setHeaderMenuState = popoverMenu({
+export const setHeaderMenu = popoverMenu({
   menu: '#header-more-menu',
   button: '#header-more',
-  firstItem: 'button:not(:disabled), select:not(:disabled)',
   beforeOpen: () => closeBarMenus('#header-more-menu'),
 });
 
@@ -101,7 +100,7 @@ export const setProjectMenu = popoverMenu({
 });
 
 const barMenus: Record<string, PopoverSetter> = {
-  '#header-more-menu': setHeaderMenuState,
+  '#header-more-menu': setHeaderMenu,
   '#header-level-menu': setLevelMenuState,
   '#project-menu': setProjectMenu,
 };
@@ -122,8 +121,6 @@ export const setAmbienceMenu = popoverMenu({
   foldedButton: '#tool-more',
   firstItem: '[aria-checked=true]',
 });
-
-export const setHeaderMenu = setHeaderMenuState;
 
 export function setLevelMenu(open: boolean, restoreFocus = true) {
   if (open && app.current.levels.length < 2) return;
@@ -210,7 +207,6 @@ export function syncDisplayControls() {
   activeButton('#plan-style-blueprint', !viewer.planColors);
   activeButton('#plan-style-colors', viewer.planColors);
   const overviewButton = document.querySelector<HTMLButtonElement>('[data-view=overview]')!;
-  overviewButton.classList.toggle('active', viewer.mode === 'overview');
   overviewButton.setAttribute('aria-pressed', String(viewer.mode === 'overview'));
   setHidden(
     el('#scene-labels'),
@@ -337,7 +333,6 @@ export function syncViewChrome() {
   const { viewer, display } = app;
   const next = viewer.mode;
   document.querySelectorAll<HTMLButtonElement>('[data-view]').forEach((b) => {
-    b.classList.toggle('active', b.dataset.view === next);
     b.setAttribute('aria-pressed', String(b.dataset.view === next));
   });
   // Companion mode options sit beside the view switcher, hidden in Visite.
