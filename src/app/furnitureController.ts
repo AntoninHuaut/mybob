@@ -51,14 +51,8 @@ import { setMode, setSidebarTab, syncDisplayControls } from './viewChrome';
 import { loadLevel } from './projectView';
 import { scheduleLinkHashUpdate } from './shareLinkSync';
 import { forgetPlanHistory } from './planHistory';
-import {
-  armedPart,
-  armPlanPart,
-  drawingToolArmed,
-  ownedProject,
-  putDownPart,
-  restorePlan,
-} from './planEditBar';
+import { armPlanPart, cardOnPlan, editLight, putDownPart } from './planEditBar';
+import { drawingToolArmed, ownedProject, restorePlan } from './planEditing';
 import {
   linkingKey,
   linkingPlate,
@@ -68,7 +62,6 @@ import {
   wirePlateLinking,
 } from './plateLinking';
 import { promptDuplicateDemo } from './projectLibrary';
-import { editLight } from './lightEditing';
 import { clearPlanSelection, planSelectionKey } from './planSelection';
 import { closePlanSettings } from './planSettings';
 import { clearSiteSelection } from './siteEditing';
@@ -716,7 +709,7 @@ function createFurniturePanel() {
     getPlateTargets: plateTargetsHere,
     canUndo: () => session.canUndo,
     canRedo: () => session.canRedo,
-    getPlacing: () => placingEntry() ?? armedPart(),
+    getPlacing: () => placingEntry() ?? cardOnPlan(),
     getLinkingPost: linkingPost,
     onLinkPost: (id, post) => (post === undefined ? stopLinking() : startLinking(id, post)),
     onPlace: (chosen) => {

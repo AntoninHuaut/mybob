@@ -10,9 +10,9 @@ export type TracingStep = 'empty' | 'placed' | 'first' | 'second' | 'length';
 export interface PlanHintState {
   tool: PlanTool;
   /** Walls already on the displayed level. */
-  walls: number;
+  walls?: number;
   /** Corners of the wall chain being drawn. */
-  corners: number;
+  corners?: number;
   /** What a click of the wall tool would do here: close the outline or end on a wall. */
   target?: 'close' | 'join';
   /** A wall length is being typed: Enter places it. */

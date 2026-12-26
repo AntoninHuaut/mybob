@@ -8,6 +8,7 @@ import { Scene } from '@babylonjs/core/scene';
 import { plateTargets } from '../src/furniture/categories/wall-plate/controls';
 import { FurnitureLayer } from '../src/furniture/layer';
 import { createFurniture, type WallPlateParams } from '../src/furniture/model';
+import { LightSwitches } from '../src/model/lightSwitches';
 import type { Level } from '../src/model/types';
 import type { RoomLight } from '../src/scene/roomLights';
 import { aimedPost } from '../src/scene/plateAim';
@@ -92,8 +93,7 @@ function setup(params: WallPlateParams) {
     level,
     site: { shutterColor: '#ffffff' },
     exterior: { shutters, materials: [] },
-    lightOn: true,
-    switched: new Set(),
+    lightSwitches: new LightSwitches(),
     wallLamps: [],
     house: { roomLights, doors: [] },
     requestRender() {},

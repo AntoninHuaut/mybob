@@ -1,4 +1,3 @@
-import type { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { createScreenLines } from './screenLines';
 import { OVERALL_DIMENSION_COLOR, overallDimensionPolylines } from './dimensions';
 import {
@@ -20,31 +19,19 @@ import {
   postAction,
   type PostAction,
 } from '../furniture/categories/wall-plate/controls';
-import {
-  BACKDROP_STOPS,
-  createSkyLayer,
-  createWalkHorizon,
-  cutTint,
-  nightTint,
-  paintSky,
-  SKY_STOPS,
-  WALK_SKY_GAIN,
-} from './sky';
+import { Backdrop } from './backdrop';
+import { cutTint, isDarkSky, nightShare } from './sky';
 import { MirrorReflection } from './mirrorReflection';
 import { RoomSight, type SightHost } from './roomSight';
-import { createModelPlinth, plinthThickness } from './modelPlinth';
-import { createModelGround, groundLight, lightModelGround } from './modelGround';
-import { createModelShadow } from './modelShadow';
-import { createStars } from './stars';
 import { ambienceSun, type Ambience } from './ambience';
 import { LampHalos } from './lampHalos';
-import type { Layer } from '@babylonjs/core/Layers/layer';
 import { installCanonicalDefineOrder } from './canonicalDefines';
 import { installSunShadowSkip } from './sunShadowSkip';
 import { installSharpTemporal } from './sharpTemporal';
 import { installDiffuseModel } from './diffuseModel';
 import { installLeanPrePass } from './leanPrePass';
 import { ArcRotateCamera } from '@babylonjs/core/Cameras/arcRotateCamera';
+import { Camera } from '@babylonjs/core/Cameras/camera';
 
 import { HouseOrbitPointersInput } from './orbitPointerInput';
 import { MeasureTool, type Measurement } from './measureTool';
@@ -64,6 +51,7 @@ import type { GreasedLineMesh } from '@babylonjs/core/Meshes/GreasedLine/greased
 import '@babylonjs/core/Culling/ray';
 import '@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent';
 import '@babylonjs/core/Collisions/collisionCoordinator';
+import { LightSwitches } from '../model/lightSwitches';
 import { hatchIndices } from '../model/stairEdit';
 import type { HouseProject, Level, Point2, ProjectSite, Stair } from '../model/types';
 import {
@@ -95,7 +83,13 @@ import {
   walkEyeHeight,
   withLevelPhoto,
 } from './walkCamera';
-import { builtOutline, fitOverview, siteOverviewLevel, type PlanReserve } from './framing';
+import {
+  builtOutline,
+  exteriorOverview,
+  fitOverview,
+  siteOverviewLevel,
+  type PlanReserve,
+} from './framing';
 import { fitOrbitNearPlane, OrbitContentMotion, panOrbitWithKeys } from './orbitNavigation';
 import {
   editableFurnitureId,
@@ -125,10 +119,11 @@ import {
   type WallCutaway,
   type WallDisplay,
 } from './wallCutaway';
-import { twilight, type SolarPosition } from './solar';
+import type { SolarPosition } from './solar';
 import {
   applyEyeHeight,
   findVisitDestination,
+  isParcelDestination,
   isHeadsetDestination,
   isSceneVisitDestination,
   sectionPlane,
@@ -363,19 +358,12 @@ export class HouseViewer {
   private readonly mouseLook: MouseLook;
   private lighting!: SceneLighting;
   private viewEffects?: ViewEffects;
-  private sky?: Layer;
-  private walkHorizon?: Mesh;
-  private modelPlinth?: Mesh;
-  private modelGround?: Mesh;
-  private modelShadow?: Mesh;
-  private stars?: Mesh;
+  private backdrop?: Backdrop;
   private mirrorReflection?: MirrorReflection;
   private solarPreview?: SolarPosition;
   private ambienceChoice: Ambience = 'day';
   private lampHalos?: LampHalos;
-  private lightOn = true;
-  /** Lights a switch has set apart from `lightOn`. */
-  private readonly switched = new Set<string>();
+  private readonly lightSwitches = new LightSwitches();
   /** The displayed level's wall lights, held by the furniture. */
   private wallLamps: readonly RoomLight[] = [];
   private dimensionOn = false;
@@ -450,54 +438,21 @@ export class HouseViewer {
       getScene: () => this.scene,
       getOrbit: () => this.orbit,
       getWalk: () => this.walk,
-      getLevel: () => this.level,
-      getSite: () => this.site,
       getMode: () => this.mode,
-      setModeState: (mode, exteriorView) => {
-        this.currentMode = mode;
-        this.currentExteriorView = exteriorView;
-        if (mode !== 'walk') this.mouseLook?.stop();
-      },
-      getExteriorView: () => this.exteriorView,
-      getPlanColors: () => this.currentPlanColors,
-      getExterior: () => this.exterior,
-      getExteriorFrame: () => this.exteriorFrame,
-      getExteriorSubject: () => this.exteriorSubject,
-      getParcelInView: () => this.parcelInView,
-      getHouse: () => this.house,
-      getDimensions: () => this.dimensions,
-      getDimensionOn: () => this.dimensionOn,
-      getEyeHeight: () => this.eyeHeight,
       getHasRenderedFrame: () => this.hasRenderedFrame,
-      getImmersive: () => this.immersive,
-      exitImmersive: () => {
-        void this.headset.exit();
-      },
-      getWallDisplay: () => this.wallDisplay,
-      getWallCutaway: () => this.wallCutaway,
-      getSectionHeight: () => this.sectionHeight,
+      inHeadset: () => this.immersiveActive,
       getShadowRefresh: () => this.shadowRefresh,
-      getPlanReserve: () => this._planViewCtrl?.reserve,
       currentViewKey: () => this.currentViewKey(),
       aspectRatio: () => this.aspectRatio(),
       requestRender: () => this.requestRender(),
-      clearKeys: () => this.clearKeys(),
-      cancelCaptureRetry: () => this.cancelCaptureRetry(),
-      cancelOrbitTour: () => this.cancelOrbitTour(),
-      updateRoofVisibility: () => this.updateRoofVisibility(),
-      updateOtherLevels: () => this.updateOtherLevels(),
-      updateSky: () => this.updateSky(),
-      setGoToMode: (enabled) => this.setGoToMode(enabled),
-      setMeasureMode: (enabled) => this.setMeasureMode(enabled),
-      framePlan: () => this.framePlan(),
-      fitOverview: () => this.fitOverview(),
-      updateLighting: () => this.updateLighting(),
-      updateInteriorAmbience: () => this.updateInteriorAmbience(),
       updateOrbitBloom: () => this.updateOrbitBloom(),
-      updateSection: () => this.updateSection(),
-      updateCutaway: () => this.updateCutaway(),
-      onViewChange: (mode) => this.onViewChange?.(mode),
-      onDestinationRejected: () => this.onDestinationRejected?.(),
+      cutsByCamera: () =>
+        (this.wallDisplay ?? 'auto') === 'auto' && this.sectionHeight === undefined,
+      applyCutaway: (display) => {
+        if (display && this.orbit)
+          this.wallCutaway?.apply(display, [this.orbit.position.x, this.orbit.position.z]);
+        else this.updateCutaway();
+      },
       onPreparationCue: (mode) => this.onPreparationCue?.(mode),
       onPreparing: (active, first) => this.onPreparing?.(active, first),
       onPreparingProgress: (fraction) => this.onPreparingProgress?.(fraction),
@@ -657,11 +612,7 @@ export class HouseViewer {
       this.engine.releaseEffects();
     }
     this.exterior = undefined;
-    this.walkHorizon = undefined;
-    this.modelPlinth = undefined;
-    this.modelGround = undefined;
-    this.modelShadow = undefined;
-    this.stars = undefined;
+    this.backdrop = undefined;
     this.mirrorReflection = undefined;
     this.exteriorFrame = undefined;
     this.parcelInView = undefined;
@@ -732,32 +683,11 @@ export class HouseViewer {
     this.exterior = buildExterior(project, ground, scene);
     mergeStillExterior(this.exterior);
     const exteriorAt = performance.now();
-    this.sky = createSkyLayer(scene);
-    this.mirrorReflection = new MirrorReflection(scene, this.sky);
+    this.backdrop = new Backdrop(scene, ground, project.site, this.exterior);
+    const { foot, sky } = this.backdrop;
+    this.mirrorReflection = new MirrorReflection(scene, sky);
     new RoomSight(scene, () => this.sightHost);
     this.lampHalos = new LampHalos(scene);
-    const lowestGroundFloor =
-      ground.elevation + Math.min(0, ...ground.rooms.map((room) => room.floorOffset ?? 0));
-    const horizonY =
-      Math.min(
-        ground.elevation,
-        ground.elevation + (project.site?.elevation ?? 0),
-        lowestGroundFloor,
-      ) - 0.08;
-    this.walkHorizon = createWalkHorizon(
-      scene,
-      bounds(ground.outline).center,
-      horizonY,
-      ground.outline,
-    );
-    const plot = project.site?.boundary;
-    const plotTop = ground.elevation + (project.site?.elevation ?? 0);
-    const modelFoot = plotTop - (plot ? plinthThickness(plot) : 0);
-    if (plot && this.exterior) {
-      this.modelPlinth = createModelPlinth(scene, plot, plotTop);
-      this.modelGround = createModelGround(scene, plot, plotTop, this.exterior.lawn);
-    } else this.modelShadow = createModelShadow(scene, ground.outline, plotTop - 0.08);
-    this.stars = createStars(scene);
     const exteriorScene = this.exterior;
     if (project.site && exteriorScene) {
       const site = project.site;
@@ -767,7 +697,7 @@ export class HouseViewer {
       const yard = ground.elevation + site.elevation;
       this.parcelInView = site.boundary.flatMap(([x, z]) => [
         new Vector3(x, yard, z),
-        new Vector3(x, modelFoot, z),
+        new Vector3(x, foot, z),
       ]);
       this.exteriorSubject = builtOutline(ground, site).flatMap(([x, z]) => [
         new Vector3(x, yard, z),
@@ -974,7 +904,118 @@ export class HouseViewer {
   }
 
   setMode(mode: ViewMode, exterior = false, destination?: Point2): boolean {
-    return this.transitions.setMode(mode, exterior, destination);
+    if (!this.scene) return false;
+    const { immersive } = this;
+    if (immersive && mode === 'walk') return true;
+    const standing = mode === 'walk' && this.walk ? this.visitStart(destination) : undefined;
+    if (mode === 'walk' && this.walk && !standing) {
+      this.onDestinationRejected?.();
+      return false;
+    }
+    const nextExterior = exterior && mode === 'overview';
+    const wasOverview = this.mode === 'overview';
+    this.cancelOrbitTour();
+    const showView = this.transitions.begin(mode, viewKey(mode, nextExterior));
+    if (standing) {
+      const ground = groundElevationAt(this.level, this.site, standing);
+      this.walk.position.set(standing[0], ground + this.eyeHeight, standing[1]);
+    }
+    // The session ends asynchronously; `leaveImmersive` then restores this mode's camera.
+    if (immersive) void this.headset.exit();
+    this.clearKeys();
+    this.cancelCaptureRetry();
+    if (this.orbit) stopOrbit(this.orbit);
+    // Only leaving the visit frees the mouse: a stair re-enters it, still captured.
+    if (
+      mode !== 'walk' &&
+      document.pointerLockElement &&
+      document.pointerLockElement === this.canvas
+    )
+      document.exitPointerLock?.();
+    this.orbit?.detachControl();
+    this.walk?.detachControl();
+    this.currentMode = mode;
+    this.currentExteriorView = nextExterior;
+    if (mode !== 'walk') this.mouseLook?.stop();
+    this.exterior?.root.setEnabled(mode !== 'plan');
+    this.updateRoofVisibility();
+    this.updateOtherLevels();
+    this.updateSky();
+    this.setGoToMode(false);
+    this.setMeasureMode(false);
+    this.activateCamera(mode, wasOverview);
+    // The ambience is the only part of a mode change that can fail on a given
+    // backend. It must not take the rest with it: the section plane, the cutaways
+    // and the chrome all depend on this method reaching its end.
+    try {
+      this.updateLighting();
+      this.updateInteriorAmbience();
+      this.updateOrbitBloom();
+    } catch (error) {
+      console.info(
+        `[visite] ambiance indisponible : ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+    this.dimensions.forEach((mesh) => mesh.setEnabled(this.dimensionOn && mode !== 'walk'));
+    this.house?.setPlanStyle?.(mode === 'plan' && !this.currentPlanColors);
+    this.updateSection();
+    this.updateCutaway();
+    if (nextExterior && this.exteriorFrame && !wasOverview && this.orbit) {
+      exteriorOverview(
+        this.orbit,
+        this.exteriorFrame,
+        this.exteriorSubject,
+        this.parcelInView,
+        this.canvas.clientWidth,
+        this.canvas.clientHeight,
+      );
+    }
+    // Before the arrival pose is read: an edit bar opening in Plan moves its framing.
+    this.onViewChange?.(mode);
+    showView({ glide: !(mode === 'plan' && this._planViewCtrl?.reserve) });
+    return true;
+  }
+
+  /** Where the visit starts: the chosen point, or where the visitor stood; none if refused. */
+  private visitStart(destination?: Point2): Point2 | undefined {
+    const { scene, level } = this;
+    if (destination)
+      return isSceneVisitDestination(scene, level, destination) ? destination : undefined;
+    const current: Point2 = [this.walk.position.x, this.walk.position.z];
+    // Coming back from the plan while standing on the parcel keeps that spot:
+    // the visit is not only an interior viewpoint any more.
+    return (
+      findVisitDestination(scene, level, current) ??
+      (isParcelDestination(level, this.site, current) ? current : undefined)
+    );
+  }
+
+  /** The camera of a view, with that view's limits and default framing. */
+  private activateCamera(mode: ViewMode, wasOverview: boolean) {
+    const { orbit } = this;
+    if (mode === 'walk' && this.walk) {
+      this.scene.activeCamera = this.walk;
+      this.walk.attachControl(this.canvas, true);
+      return;
+    }
+    if (!orbit) return;
+    this.scene.activeCamera = orbit;
+    orbit.attachControl(this.canvas, true);
+    orbit.mode = mode === 'plan' ? Camera.ORTHOGRAPHIC_CAMERA : Camera.PERSPECTIVE_CAMERA;
+    if (mode === 'plan') {
+      this.framePlan();
+      return;
+    }
+    orbit.lowerAlphaLimit = orbit.upperAlphaLimit = null;
+    orbit.lowerRadiusLimit = 2;
+    orbit.lowerBetaLimit = 0.03;
+    orbit.upperBetaLimit = Math.PI * 0.48;
+    if (wasOverview) orbit.beta = Math.min(Math.PI * 0.48, Math.max(0.03, orbit.beta));
+    else {
+      orbit.beta = 0.66;
+      orbit.alpha = Math.PI * 0.66;
+    }
+    this.fitOverview();
   }
 
   private currentViewKey(): string {
@@ -1387,8 +1428,8 @@ export class HouseViewer {
           return [
             {
               ...target,
-              on: this.isLit(target.id),
-              set: (on: boolean) => this.switchLight(target.id, on),
+              on: this.lightSwitches.isLit(target.id),
+              set: (on: boolean) => this.lightSwitches.set(target.id, on),
             },
           ];
         const shutter = this.exterior?.shutters.find((s) => s.id === `shutter:${target.id}`);
@@ -1405,15 +1446,6 @@ export class HouseViewer {
     for (const target of targets) target.set(on);
     if (aimed.post === 'switch') this.updateLamps();
     this.requestRender();
-  }
-
-  private isLit(id: string) {
-    return this.lightOn !== this.switched.has(id);
-  }
-
-  private switchLight(id: string, on: boolean) {
-    if (on === this.lightOn) this.switched.delete(id);
-    else this.switched.add(id);
   }
 
   /** In Vue 3D, a click on a linked switch or shutter control operates it. */
@@ -1462,8 +1494,7 @@ export class HouseViewer {
 
   /** Sets every light; each switch is then free to change its own. */
   setLights(enabled: boolean) {
-    this.lightOn = enabled;
-    this.switched.clear();
+    this.lightSwitches.setAll(enabled);
     this.updateLamps();
     this.requestRender();
   }
@@ -1801,45 +1832,24 @@ export class HouseViewer {
   }
 
   private get nightShare() {
-    return this.sunAltitude === undefined ? 0 : 1 - twilight(this.sunAltitude);
+    return nightShare(this.sunAltitude);
   }
 
   /** The background is dark: the interface takes its night colours. */
   get darkSky() {
-    return this.nightShare > 0.6;
+    return isDarkSky(this.sunAltitude);
   }
 
-  /**
-   * What lies behind and around the house: the sky in Visite; in Vue 3D a backdrop, stars at
-   * night, and the meadow around the plot or the shadow of a house without one. None in the
-   * plan, which stays flat, nor in a headset, where a screen-space gradient would turn with
-   * the head.
-   */
   private updateSky() {
-    const tint = nightTint(this.sunAltitude);
     this.planOpenings?.setCutawayTint(cutTint(this.sunAltitude));
-    const horizon = this.walkHorizon?.material as StandardMaterial | undefined;
-    horizon?.emissiveColor.copyFrom(tint);
-    horizon?.diffuseColor.copyFrom(tint);
-    this.walkHorizon?.setEnabled(this.mode === 'walk');
-    this.modelGround?.setEnabled(this.mode === 'overview');
-    this.modelShadow?.setEnabled(this.mode === 'overview');
-    this.stars?.setEnabled(this.mode === 'overview' && this.darkSky);
     // The next view is prepared before its first image: the glass must not be part of it.
     if (!this.mirrorEye) this.mirrorReflection?.step();
-    if (this.scene) {
-      this.scene.clearColor =
-        this.mode === 'plan' && !this.currentPlanColors
-          ? new Color4(0.957, 0.957, 0.941, 0)
-          : new Color4(0.918, 0.925, 0.906, 0);
-      // The headset has no sky layer: its plain background takes the night itself.
-      if (this.immersive) this.scene.clearColor.multiplyInPlace(tint.toColor4(1));
-    }
-    if (!this.sky) return;
-    this.sky.isEnabled = this.mode !== 'plan' && !this.immersive;
-    paintSky(this.sky, this.sunAltitude, this.mode === 'walk' ? SKY_STOPS : BACKDROP_STOPS);
-    const gain = this.mode === 'walk' ? WALK_SKY_GAIN : 1;
-    this.sky.color.set(gain, gain, gain, 1);
+    this.backdrop?.show({
+      mode: this.mode,
+      headset: this.immersiveActive,
+      planColors: this.currentPlanColors,
+      altitudeDeg: this.sunAltitude,
+    });
   }
 
   private updateShadowPolicy() {
@@ -1983,7 +1993,7 @@ export class HouseViewer {
    */
   async prepareCapture(dimensions: boolean, background = true): Promise<void> {
     const drawn: Mesh[] = dimensions && this.mode !== 'walk' ? [...this.dimensions] : [];
-    if (!background && this.mode === 'overview' && this.modelPlinth) drawn.push(this.modelPlinth);
+    if (!background) drawn.push(...(this.backdrop?.cutoutMeshes() ?? []));
     await Promise.all(drawn.map((mesh) => mesh.material?.forceCompilationAsync(mesh)));
   }
 
@@ -2004,17 +2014,11 @@ export class HouseViewer {
         changed.set(mesh, mesh.isEnabled(false));
         mesh.setEnabled(enabled);
       };
-      let skyWasEnabled = false;
+      let restoreBackdrop: (() => void) | undefined;
       try {
         this.capturing = true;
         // A transparent export leaves out the background and the model's surroundings, like the page behind it.
-        skyWasEnabled = this.sky?.isEnabled ?? false;
-        if (this.sky && !background) this.sky.isEnabled = false;
-        if (this.walkHorizon && !background) set(this.walkHorizon, false);
-        for (const mesh of [this.modelGround, this.modelShadow, this.stars])
-          if (mesh && !background) set(mesh, false);
-        // The meadow would let it show through; without it, the plinth gives the plot its edge.
-        if (this.modelPlinth && !background) set(this.modelPlinth, this.mode === 'overview');
+        if (!background) restoreBackdrop = this.backdrop?.cutOut();
         for (const mesh of this.dimensions) set(mesh, dimensions && this.mode !== 'walk');
         if (!dimensions) for (const mesh of this.measureTool?.meshes ?? []) set(mesh, false);
         for (const mesh of this.house?.highlights.values() ?? []) set(mesh, false);
@@ -2033,7 +2037,7 @@ export class HouseViewer {
         return output;
       } finally {
         for (const [mesh, enabled] of changed) if (!mesh.isDisposed()) mesh.setEnabled(enabled);
-        if (this.sky) this.sky.isEnabled = skyWasEnabled;
+        restoreBackdrop?.();
         this.capturing = false;
         this.scene.activeCamera?.resetViewHistory?.();
         this.requestRender();
@@ -2047,7 +2051,7 @@ export class HouseViewer {
       this.scene,
       lamps,
       this.mode,
-      (id) => this.isLit(id),
+      (id) => this.lightSwitches.isLit(id),
       this.solarPosition?.altitudeDeg,
       this.openingProgress(),
     );
@@ -2102,16 +2106,7 @@ export class HouseViewer {
       this.skyDirection,
       this.solarPosition?.altitudeDeg,
     );
-    if (this.modelGround && this.exterior) {
-      const { hemispheric, sun } = this.lighting;
-      const light = groundLight(
-        hemispheric,
-        sun,
-        this.skyDirection,
-        this.scene.environmentTexture ? this.scene.environmentIntensity : 0,
-      );
-      lightModelGround(this.modelGround, this.exterior.lawn, light);
-    }
+    this.backdrop?.light(this.lighting, this.skyDirection);
     if (interior) this.house.highlights.forEach((m) => m.setEnabled(false));
   }
 

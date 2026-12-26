@@ -1,3 +1,4 @@
+import { planHint, siteHint } from '../ui/planHint';
 import { placingFurniture, placingPointer, renderPlacing, syncPlacing } from './furniturePlacing';
 import { flueTool, renderFlueEditing, syncFlueEditing } from './flueEditing';
 import { lightTool, renderLightEditing, syncLightEditing } from './lightEditing';
@@ -7,14 +8,60 @@ import {
   renderPassageTool,
   syncPassageTool,
 } from './passageTool';
-import { planEditBarOpen } from './planEditBar';
+import { planEditBarOpen, siteEditOpen } from './planEditing';
 import { linkingPlate, linkingPointer, renderLinking, syncLinking } from './plateLinking';
-import { renderPlanSelection, selectionPointer, syncPlanSelection } from './planSelection';
+import {
+  armedPlacing,
+  armPlacing,
+  renderPlanSelection,
+  selectionHint,
+  selectionPointer,
+  syncPlanSelection,
+} from './planSelection';
 import { planTools } from './planTools';
-import { renderTracing, syncTracing, tracingPointer, tracingToolActive } from './planTracing';
-import { renderRoofEditing, roofPointer, roofToolActive, syncRoofEditing } from './roofEditing';
-import { renderSiteEdit, siteEditOpen, sitePointer, syncSiteEdit } from './siteEditing';
-import { render as renderWallDraft, wallPointer, wallToolActive } from './wallDrawing';
+import {
+  renderTracing,
+  setTracingTool,
+  syncTracing,
+  tracingKey,
+  tracingPointer,
+  tracingStep,
+  tracingToolActive,
+} from './planTracing';
+import type { PointTool } from './pointTool';
+import {
+  renderRoofEditing,
+  roofHintState,
+  roofKey,
+  roofPointer,
+  roofToolActive,
+  setRoofTool,
+  syncRoofEditing,
+} from './roofEditing';
+import { renderSiteEdit, siteHintState, sitePointer, siteTool, syncSiteEdit } from './siteEditing';
+import {
+  render as renderWallDraft,
+  startWallTool,
+  stopWallTool,
+  wallHint,
+  wallPointer,
+  wallToolActive,
+} from './wallDrawing';
+
+/** What the drivers of « Conduit » and the ceiling lights have in common. */
+const pointDriver = (name: 'flue' | 'light', tool: () => PointTool) => ({
+  name,
+  pointer: (...args: Parameters<PointTool['pointer']>) => tool().pointer(...args),
+  isActive: () => planEditBarOpen() && tool().active,
+  drawing: true,
+  renderWhenIdle: true,
+  tools: [name],
+  arm: () => tool().setActive(true),
+  putDown: () => tool().setActive(false),
+  armed: () => (tool().active ? name : undefined),
+  hint: () => planHint({ tool: name }),
+  key: (event: KeyboardEvent) => tool().key(event),
+});
 
 /** Declares the Plan tools to the registry; the order is the order they sync in. */
 export function registerPlanTools() {
@@ -48,7 +95,9 @@ export function registerPlanTools() {
       pointer: sitePointer,
       sync: syncSiteEdit,
       render: renderSiteEdit,
-      isActive: () => !planEditBarOpen() && siteEditOpen(),
+      isActive: siteEditOpen,
+      hint: () => siteHint(siteHintState()),
+      isResting: () => siteTool() === 'select',
     },
     {
       name: 'wall',
@@ -57,6 +106,13 @@ export function registerPlanTools() {
       render: renderWallDraft,
       isActive: () => planEditBarOpen() && wallToolActive(),
       drawing: true,
+      tools: ['wall'],
+      // Chosen again, it keeps the draft begun.
+      arm: () => void (wallToolActive() || startWallTool()),
+      putDown: stopWallTool,
+      armed: () => (wallToolActive() ? 'wall' : undefined),
+      button: '#wall-tool',
+      hint: wallHint,
     },
     {
       name: 'selection',
@@ -65,6 +121,11 @@ export function registerPlanTools() {
       render: renderPlanSelection,
       isActive: () => planEditBarOpen() && !planTools.drawingActive(),
       renderWhenIdle: true,
+      tools: ['select', 'door', 'window', 'stair'],
+      arm: armPlacing,
+      putDown: () => armPlacing('select'),
+      armed: armedPlacing,
+      hint: selectionHint,
     },
     {
       name: 'roof',
@@ -73,15 +134,19 @@ export function registerPlanTools() {
       render: renderRoofEditing,
       isActive: () => planEditBarOpen() && roofToolActive(),
       drawing: true,
+      tools: ['roof'],
+      arm: () => setRoofTool(true),
+      putDown: () => setRoofTool(false),
+      armed: () => (roofToolActive() ? 'roof' : undefined),
+      button: '#roof-tool',
+      hint: () => planHint({ tool: 'roof', roof: roofHintState() }),
+      key: roofKey,
     },
     {
-      name: 'flue',
-      pointer: (...args) => flueTool.pointer(...args),
+      ...pointDriver('flue', () => flueTool),
       sync: syncFlueEditing,
       render: renderFlueEditing,
-      isActive: () => planEditBarOpen() && flueTool.active,
-      drawing: true,
-      renderWhenIdle: true,
+      button: '#flue-tool',
     },
     {
       name: 'trace',
@@ -91,15 +156,18 @@ export function registerPlanTools() {
       isActive: () => planEditBarOpen() && tracingToolActive(),
       drawing: true,
       renderWhenIdle: true,
+      tools: ['trace'],
+      arm: () => setTracingTool(true),
+      putDown: () => setTracingTool(false),
+      armed: () => (tracingToolActive() ? 'trace' : undefined),
+      button: '#trace-tool',
+      hint: () => planHint({ tool: 'trace', tracing: tracingStep() }),
+      key: tracingKey,
     },
     {
-      name: 'light',
-      pointer: (...args) => lightTool.pointer(...args),
+      ...pointDriver('light', () => lightTool),
       sync: syncLightEditing,
       render: renderLightEditing,
-      isActive: () => planEditBarOpen() && lightTool.active,
-      drawing: true,
-      renderWhenIdle: true,
     },
   );
 }

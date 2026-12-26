@@ -1,7 +1,7 @@
 import { userMessage } from '../errorMessage';
 import { centimetresValue } from '../ui/inspectorFields';
 import { el } from './dom';
-import { planNotice } from './planEditBar';
+import { planNotice } from './planEditing';
 import { app } from './state';
 
 /** A dimension of the selection's chain: the wall's length, or an opening's gaps and width. */

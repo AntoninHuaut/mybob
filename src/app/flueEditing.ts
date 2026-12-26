@@ -16,7 +16,7 @@ import type { HouseProject, Level, Point2 } from '../model/types';
 import { setHidden } from '../ui/domWrites';
 import { optionalColor, putAway, syncOptionalColor } from '../ui/inspectorFields';
 import { el } from './dom';
-import { editableProject } from './planEditBar';
+import { editableProject } from './planEditing';
 import { PointTool } from './pointTool';
 import { app } from './state';
 

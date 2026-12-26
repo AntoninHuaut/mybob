@@ -30,14 +30,15 @@ import { activeButton, el } from './dom';
 import { startEditSession, syncHistoryButtons } from './editSession';
 import { findProject } from './projectLibrary';
 import {
-  closePlanEditBar,
   editableProject,
+  openEditBar,
   planNotice,
   renderPlanHint,
   restorePlan,
   setPlanCursor,
-  syncPlanEditBar,
-} from './planEditBar';
+  siteEditOpen,
+  syncPlanEditing,
+} from './planEditing';
 import { clearSelectedFurniture } from './furnitureController';
 import { applyPlanEdit } from './planHistory';
 import { addPlanSettings } from './planSettings';
@@ -51,7 +52,6 @@ const SNAP_PIXELS = 12;
 /** Pointer travel, in CSS pixels, beyond which a press is a pan. */
 const CLICK_PIXELS = 10;
 
-let open = false;
 let tool: SiteTool = 'select';
 let surfaceKind: SiteSurfaceKind = 'gravel';
 let boundaryType: BoundaryType = 'hedge';
@@ -72,46 +72,35 @@ function grabCamera() {
 let drag: { index: number; to?: Point2 } | undefined;
 let inspector: SiteInspector | undefined;
 
-export const siteEditOpen = () => open;
 export const siteTool = () => tool;
-const live = () => open && !!editableProject() && !app.viewer.measureMode;
+const live = () => siteEditOpen() && !!editableProject() && !app.viewer.measureMode;
 
 export function toggleSiteEdit() {
   const enter = () => {
-    open = true;
     points = [];
     selection = undefined;
     tool = !findProject(app.current.id)?.site ? 'plot' : 'select';
-    closePlanEditBar();
+    openEditBar('site');
   };
   if (!startEditSession('site', enter)) return;
-  open = !open;
+  const open = !siteEditOpen();
   points = [];
   selection = undefined;
   tool = open && !editableProject()!.site ? 'plot' : 'select';
-  if (open) closePlanEditBar();
-  syncPlanEditBar();
-}
-
-/** « Modifier le plan » takes over: the exterior bar closes. */
-export function closeSiteEdit() {
-  if (!open) return;
-  open = false;
-  points = [];
-  selection = undefined;
-  tool = 'select';
+  openEditBar(open ? 'site' : undefined);
+  syncPlanEditing();
 }
 
 export function setSiteTool(next: SiteTool) {
   const project = editableProject();
-  if (!project || !open) return;
+  if (!project || !siteEditOpen()) return;
   if (next !== 'select' && next !== 'plot' && !project.site) {
     planNotice('Dessinez d’abord le terrain avec l’outil Terrain.', 'error');
     return;
   }
   tool = next;
   points = [];
-  syncPlanEditBar();
+  syncPlanEditing();
 }
 
 export function chooseSurfaceKind(kind: SiteSurfaceKind) {
@@ -126,9 +115,9 @@ export function chooseBoundaryType(type: BoundaryType) {
 
 /** A piece of furniture was selected: keys act on one selection at a time. */
 export function clearSiteSelection() {
-  if (!selection) return;
+  if (!siteEditOpen() || !selection) return;
   selection = undefined;
-  syncPlanEditBar();
+  syncPlanEditing();
 }
 
 export function wireSiteEditing() {
@@ -259,7 +248,7 @@ function commit() {
     points = tool === 'boundary' && gateTool() ? drawn.slice(0, 1) : drawn;
     planNotice(userMessage(error, 'Tracé impossible ici.'), 'error');
   }
-  syncPlanEditBar();
+  syncPlanEditing();
 }
 
 function removeSelection() {
@@ -274,7 +263,7 @@ function removeSelection() {
   } catch (error) {
     planNotice(userMessage(error, 'Suppression impossible.'), 'error');
   }
-  syncPlanEditBar();
+  syncPlanEditing();
 }
 
 /** The point of the selected element under the pointer, if any. */
@@ -325,7 +314,7 @@ export function sitePointer(type: PlanPointerKind, at: Point2, event: PointerEve
       } catch (error) {
         planNotice(userMessage(error, 'Déplacement impossible.'), 'error');
       }
-    syncPlanEditBar();
+    syncPlanEditing();
     return true;
   }
   const clicked =
@@ -335,12 +324,12 @@ export function sitePointer(type: PlanPointerKind, at: Point2, event: PointerEve
   if (!clicked) return false;
   if (tool !== 'select') {
     addPoint(snap(at, event.shiftKey));
-    syncPlanEditBar();
+    syncPlanEditing();
     return true;
   }
   selection = pickSite(editableProject()?.site, at, tolerance);
   if (selection) clearSelectedFurniture();
-  syncPlanEditBar();
+  syncPlanEditing();
   return !!selection;
 }
 
@@ -353,7 +342,7 @@ export function siteEditKey(event: KeyboardEvent): boolean {
     return true;
   }
   if (tool !== 'select' && typedKey(event)) {
-    syncPlanEditBar();
+    syncPlanEditing();
     return true;
   }
   if (points.length) {
@@ -361,7 +350,7 @@ export function siteEditKey(event: KeyboardEvent): boolean {
     else if (event.key === 'Backspace') points.pop();
     else if (event.key === 'Enter') commit();
     else return false;
-    syncPlanEditBar();
+    syncPlanEditing();
     return true;
   }
   const next = siteToolForKey(event);
@@ -376,7 +365,7 @@ export function siteEditKey(event: KeyboardEvent): boolean {
   if (!selection) return false;
   if (event.key === 'Escape') {
     selection = undefined;
-    syncPlanEditBar();
+    syncPlanEditing();
     return true;
   }
   if (event.key === 'Delete' || event.key === 'Backspace') {
@@ -417,12 +406,12 @@ function typedKey(event: KeyboardEvent): boolean {
   return true;
 }
 
-/** Called by `syncPlanEditBar`: the bar, its type buttons and the panel. */
+/** Called by `syncPlanEditing`: the bar, its type buttons and the panel. */
 let scope = '';
 
 export function syncSiteEdit() {
   const project = editableProject();
-  const on = !!project && open;
+  const on = !!project && siteEditOpen();
   // A plan edit reloads the same project: the selection survives it, not a project change.
   if (app.current?.id !== scope) {
     scope = app.current?.id ?? '';
