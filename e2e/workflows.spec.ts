@@ -4,7 +4,7 @@ import { createFurniture } from '../src/furniture/model';
 import { drawClearRoom } from './planDrawing';
 import { startupDone } from './startup';
 import { HOUSE_LOAD, importProject, projectShown, selectProject } from './importProject';
-import { clickHeaderMenuAction } from './headerMenu';
+import { chooseSubproject, clickHeaderMenuAction, shownSubproject } from './headerMenu';
 import { addFurniture, openFurnishings } from './furniture';
 
 // Only exercise the compiled public demo through its UI; each test gets fresh storage.
@@ -104,18 +104,18 @@ test.beforeEach(async ({ page }) => {
   await page.goto('/');
   await startupDone(page);
   await expect(page.getByRole('button', { name: 'Plan', exact: true })).toBeEnabled();
-  await expect(page.locator('#project-select')).toContainText('Démonstration');
+  await expect(page.locator('#project-list')).toContainText('Démonstration');
 });
 
 test('export an inactive project after a failed arrangement save', async ({ page }) => {
-  const select = page.locator('#project-select');
-  const id = await select.inputValue();
-  const name = await select.locator('option:checked').innerText();
+  const shown = page.locator('#project-list [aria-checked=true]');
+  const id = (await shown.getAttribute('data-house'))!;
+  const name = (await shown.textContent())!;
   await page.locator('[data-view=plan]').click();
   await page.locator('#tool-plan-edit').click();
   await page.getByLabel('Nom du projet', { exact: true }).press('Enter');
-  await expect(select).not.toHaveValue(id);
-  const other = await select.inputValue();
+  await expect(shown).not.toHaveAttribute('data-house', id);
+  const other = (await shown.getAttribute('data-house'))!;
   await selectProject(page, id);
   await page.evaluate((id) => {
     const write = Storage.prototype.setItem;
@@ -143,7 +143,7 @@ test('export an inactive project after a failed arrangement save', async ({ page
   const snapshot = JSON.parse(await readFile(await (await download).path(), 'utf8'));
   expect(snapshot.id).toBe(id);
   expect(JSON.stringify(snapshot.furnishing)).toContain('Canapé E2E');
-  await expect(select).toHaveValue(other);
+  await expect(shown).toHaveAttribute('data-house', other);
   await expect(warning).toBeVisible();
 });
 
@@ -166,9 +166,7 @@ test('add, cancelled draft and reload keep the saved values', async ({ page }) =
     await expect
       .poll(() =>
         toast.evaluate((message) => {
-          const controls = document.querySelectorAll(
-            '.bottom-controls, #furniture-context-toolbar',
-          );
+          const controls = document.querySelectorAll('#bottom-center');
           return (
             message.getBoundingClientRect().height > 0 &&
             Array.from(controls).every((control) => {
@@ -207,8 +205,7 @@ async function twoSubprojects(page: Page) {
   await page.getByRole('button', { name: 'Dupliquer pour modifier', exact: true }).click();
   await page.getByLabel('Nom du sous-projet', { exact: true }).fill('Option E2E');
   await page.getByRole('dialog').getByRole('button', { name: 'Dupliquer', exact: true }).click();
-  const select = page.getByLabel('Choisir un sous-projet', { exact: true });
-  await expect(select.locator('option:checked')).toHaveText('Option E2E', HOUSE_LOAD);
+  await expect(shownSubproject(page)).toHaveText('Option E2E', HOUSE_LOAD);
   await openFurnishings(page);
   await page.getByRole('button', { name: 'Modifier Canapé E2E', exact: true }).click();
   const dialog = page.getByRole('region', { name: 'Modifier Canapé E2E', exact: true });
@@ -216,20 +213,18 @@ async function twoSubprojects(page: Page) {
   await expect(dialog).toBeHidden();
   await openFurnishings(page);
   await expect(page.locator('[data-furniture-edit-id]')).toHaveCount(base);
-  return { base, select };
+  return { base };
 }
 
 test('independent sub-projects keep their own undo, survive a reload and can be removed', async ({
   page,
 }) => {
   test.slow();
-  const { base, select } = await twoSubprojects(page);
+  const { base } = await twoSubprojects(page);
   const pieces = page.locator('[data-furniture-edit-id]');
-  await select.selectOption({ label: 'Projet initial' });
+  await chooseSubproject(page, 'Projet initial');
   await expect(pieces).toHaveCount(base + 1);
-  // `selectOption` reaches the list through the modal veil, which ignores the choice.
-  await expect(page.locator('.project-opening')).toHaveCount(0);
-  await select.selectOption({ label: 'Option E2E' });
+  await chooseSubproject(page, 'Option E2E');
   await expect(pieces).toHaveCount(base);
   await page.getByRole('button', { name: 'Annuler la dernière modification', exact: true }).click();
   await expect(pieces).toHaveCount(base + 1);
@@ -238,11 +233,11 @@ test('independent sub-projects keep their own undo, survive a reload and can be 
   await page.reload();
   await startupDone(page);
   await openFurnishings(page);
-  await expect(select.locator('option:checked')).toHaveText('Option E2E');
+  await expect(shownSubproject(page)).toHaveText('Option E2E');
   await expect(pieces).toHaveCount(base);
   await clickHeaderMenuAction(page, '#remove-subproject');
   await page.getByRole('button', { name: 'Supprimer le sous-projet', exact: true }).click();
-  await expect(select).toBeHidden();
+  await expect(page.locator('#subproject-list')).not.toContainText('Option E2E');
   await expect(pieces).toHaveCount(base + 1);
 });
 
@@ -272,11 +267,10 @@ test('JSON export then import into a blank browser restore every sub-project', a
     await imported.goto('/');
     await startupDone(imported);
     await importProject(imported, file);
-    const select = imported.getByLabel('Choisir un sous-projet', { exact: true });
-    await expect(select.locator('option:checked')).toHaveText('Option E2E', HOUSE_LOAD);
+    await expect(shownSubproject(imported)).toHaveText('Option E2E', HOUSE_LOAD);
     await openFurnishings(imported);
     await expect(imported.locator('[data-furniture-edit-id]')).toHaveCount(base);
-    await select.selectOption({ label: 'Projet initial' });
+    await chooseSubproject(imported, 'Projet initial');
     const sofa = imported.getByRole('button', { name: 'Modifier Canapé E2E', exact: true });
     await expect(sofa).toBeVisible();
     await imported.reload();
@@ -306,16 +300,16 @@ test('an imported house is named on import and renamed later', async ({ page }) 
     'Maison importée',
   );
   await projectShown(page, 'Maison importée');
-  await page.locator('#rename-project').click();
+  await clickHeaderMenuAction(page, '#rename-project');
   const dialog = page.getByRole('dialog', { name: 'Renommer le projet' });
   await expect(dialog.getByLabel('Nom du projet')).toHaveValue('Maison importée');
   await dialog.getByLabel('Nom du projet').fill('Maison renommée');
   await dialog.getByRole('button', { name: 'Renommer', exact: true }).click();
-  await expect(page.locator('#project-select option:checked')).toHaveText('Maison renommée');
+  await expect(page.locator('#project-list [aria-checked=true]')).toHaveText('Maison renommée');
   await expect(page.locator('#header-project')).toHaveText('Maison renommée');
   await page.reload();
   await startupDone(page);
-  await expect(page.locator('#project-select option:checked')).toHaveText('Maison renommée');
+  await expect(page.locator('#project-list [aria-checked=true]')).toHaveText('Maison renommée');
 });
 
 test('Plan, PNG export and tools on a short screen stay usable', async ({ page }, testInfo) => {
@@ -459,13 +453,14 @@ test('MyBob welcomes and presents the controls without hiding the project', asyn
   await expect(page).toHaveTitle(/MyBob/);
   const menu = page.locator('#toggle-sidebar');
   if ((await menu.getAttribute('aria-expanded')) !== 'true') await menu.click();
-  // Bob greets from the navbar brand: portrait plus the welcome as its accessible title.
-  await expect(page.locator('.bob-welcome')).toHaveAttribute(
+  // Bob greets from the bar: his portrait, with the welcome as its title.
+  const portrait = page.locator('.brand img');
+  await expect(portrait).toHaveAttribute(
     'title',
     'Bonjour, moi c’est Bob. Faisons de la place à vos idées.',
   );
-  await expect(page.locator('.bob-welcome img')).toHaveJSProperty('naturalWidth', 384);
-  await expect(page.getByRole('button', { name: 'Importer ma maison' })).toBeVisible();
+  await expect(portrait).toHaveJSProperty('naturalWidth', 384);
+  await expect(page.locator('#header-more')).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('mybob-projet.png') });
   if ((await menu.getAttribute('aria-expanded')) === 'true' && (await menu.isVisible()))
     await menu.click();
@@ -498,9 +493,8 @@ test('the walk recaptures the pointer after its release, click in the view inclu
   // The « Reprendre la visite » button also rebinds a second round trip.
   await page.evaluate(() => document.exitPointerLock());
   await expect.poll(locked).toBe(false);
-  await expect(page.locator('#control-hint')).toBeHidden();
   await page.locator('#resume-walk').click();
-  await expect(page.locator('#control-hint')).toBeVisible();
+  await expect(page.locator('#resume-walk')).toBeHidden();
   await expect.poll(locked, { timeout: 5_000 }).toBe(true);
 });
 
@@ -509,7 +503,7 @@ test('draw a room and reopen its saved house in Visite', async ({ page }) => {
   await page.reload();
   await startupDone(page);
   await expect(page.locator('#header-project')).toHaveText('Nouvelle maison');
-  await expect(page.locator('#project-select')).toContainText('Démonstration');
+  await expect(page.locator('#project-list')).toContainText('Démonstration');
   await page.getByRole('button', { name: 'Visite', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Visite', exact: true })).toHaveAttribute(
     'aria-pressed',

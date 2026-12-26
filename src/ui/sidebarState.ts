@@ -1,15 +1,8 @@
-/** Persistent desktop sidebar state and collapsed launcher layout preference. */
+/** Whether the left panel stays open beside the scene, on a screen wide enough for both. */
 export const SIDEBAR_STORAGE = 'maison-atelier:sidebar:v1';
-export const SIDEBAR_STYLE_STORAGE = 'maison-atelier:sidebar-style:v1';
-
-export type SidebarCollapsedStyle = 'rail' | 'pill';
 
 export function parseSidebarOpen(raw: string | null): boolean {
   return raw === 'open';
-}
-
-export function parseSidebarStyle(raw: string | null): SidebarCollapsedStyle {
-  return raw === 'rail' ? 'rail' : 'pill';
 }
 
 export function serializeSidebarOpen(open: boolean): string {

@@ -1,6 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { startupDone } from './startup';
+import { openFurnishings } from './furniture';
+import { changeFloor, clickTool } from './headerMenu';
 import {
   HOUSE_LOAD,
   importProject,
@@ -55,7 +57,8 @@ test('import and project selection acknowledge the action before replacing the h
           requestAnimationFrame(() => {
             resolve({
               busy: !!document.querySelector('dialog:modal[aria-busy=true]'),
-              project: document.querySelector<HTMLSelectElement>('#project-select')!.value,
+              project: document.querySelector<HTMLElement>('#project-list [aria-checked=true]')!
+                .dataset.house,
             });
           }),
         );
@@ -64,12 +67,12 @@ test('import and project selection acknowledge the action before replacing the h
   );
   expect(firstFrame).toEqual({ busy: true, project: 'studio-demo' });
   await projectReady(page);
-  const select = page.locator('#project-select');
-  await expect(select).toHaveValue(demo.id);
-  await select.focus();
-  const guarded = await select.evaluate((element: HTMLSelectElement) => {
-    element.value = 'studio-demo';
-    element.dispatchEvent(new Event('change', { bubbles: true }));
+  const shown = page.locator('#project-list [aria-checked=true]');
+  await expect(shown).toHaveAttribute('data-house', demo.id);
+  await page.locator('#project-button').click();
+  const other = page.locator('#project-list [data-house=studio-demo]');
+  const guarded = await other.evaluate((item: HTMLElement) => {
+    item.click();
     return !!document.querySelector('dialog:modal[aria-busy=true]');
   });
   expect(guarded).toBe(true);
@@ -115,8 +118,8 @@ test('a level change keeps the visit', async ({ page }) => {
   // On the demonstration: each level of the larger house freezes CI's renderer for 20 to 46 s.
   await page.locator('[data-view=walk]').click();
   await expect(page.locator('#view-title')).toHaveText('Visite intérieure');
-  for (const direction of ['up', 'down', 'up']) {
-    await page.locator(`[data-floor-direction=${direction}]`).click();
+  for (const direction of ['up', 'down', 'up'] as const) {
+    await changeFloor(page, direction);
     await expect(page.locator('#header-level')).toHaveText(
       direction === 'up' ? 'Combles aménagés' : 'Rez-de-chaussée',
     );
@@ -133,11 +136,11 @@ test('a level change keeps the closed house', async ({ page }) => {
   test.slow();
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
-  await page.locator('[data-floor-direction=up]').click();
+  await changeFloor(page, 'up');
   await expect(page.locator('#header-level')).toHaveText('Combles aménagés');
   await page.locator('#house-closed').click();
   await expect(page.locator('#view-title')).toHaveText('Vue 3D');
-  await page.locator('[data-floor-direction=down]').click();
+  await changeFloor(page, 'down');
   await expect(page.locator('#view-title')).toHaveText('Vue 3D');
   await expect(page.locator('#house-closed')).toHaveAttribute('aria-pressed', 'true');
   expect(errors).toEqual([]);
@@ -165,7 +168,11 @@ test('a project change resets the view', async ({ page }) => {
     mimeType: 'application/json',
     buffer: Buffer.from(JSON.stringify(bare)),
   });
-  await expect(page.locator('#project-select')).toHaveValue('bare-house', HOUSE_LOAD);
+  await expect(page.locator('#project-list [aria-checked=true]')).toHaveAttribute(
+    'data-house',
+    'bare-house',
+    HOUSE_LOAD,
+  );
   // Maison fermée does not need a declared plot: the closed house frames on the building.
   await expect(page.locator('#house-closed')).toBeVisible();
   await page.locator('#house-closed').click();
@@ -198,9 +205,8 @@ test('toggling the floating desktop sidebar keeps the WebGL canvas full-bleed wi
   await page.locator('#close-navigation').click();
   await expect.poll(async () => (await readCanvas()).width).toBe(1280);
   const initial = await readCanvas();
-  await page.locator('#rail-furniture').click();
+  await page.locator('#toggle-sidebar').click();
   await expect(sidebar).not.toHaveAttribute('inert', '');
-  await expect(page.locator('#sidebar-furniture-tab')).toHaveAttribute('aria-selected', 'true');
   expect(await readCanvas()).toEqual(initial);
   await page.locator('#collapse-sidebar').click();
   await expect(sidebar).toHaveAttribute('inert', '');
@@ -212,99 +218,129 @@ test('toggling the floating desktop sidebar keeps the WebGL canvas full-bleed wi
 
 test.describe('touch-only navigation', () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 790 } });
-  test('a phone header fits, and its menu and settings hold the rest', async ({ page }) => {
-    const level = page.locator('#header-level');
-    await expect(level).toHaveAttribute('data-short', 'RDC');
-    for (const id of ['#project-select', '#header-level', '#header-more']) {
+  test('a phone bar fits, and its menu and tools hold the rest', async ({ page }) => {
+    await expect(page.locator('#header-level')).toHaveAttribute('data-short', 'RDC');
+    for (const id of ['#toggle-sidebar', '#project-button', '#header-level', '#header-more']) {
       const box = (await page.locator(id).boundingBox())!;
       expect(box.x).toBeGreaterThanOrEqual(0);
       expect(box.x + box.width).toBeLessThanOrEqual(390);
+      expect(box.height, `${id} under a finger`).toBeGreaterThanOrEqual(44);
     }
     // Neither name is cut short.
-    for (const id of ['#project-select', '#header-level'])
+    for (const id of ['#header-project', '#header-level'])
       expect(await page.locator(id).evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0);
     await page.locator('#header-more').tap();
     await expect(page.getByRole('menuitem', { name: 'Copier le lien' })).toBeVisible();
-    // A bundled example cannot be renamed: the menu says so like the header button.
     await expect(page.getByRole('menuitem', { name: 'Renommer le projet' })).toBeDisabled();
     await page.keyboard.press('Escape');
+    // The views stand under the thumb.
+    const views = (await page.locator('.view-switch').boundingBox())!;
+    expect(views.y + views.height).toBe(790);
+    await expect(page.locator('#tool-navigation')).toBeHidden();
+    await page.locator('#tool-more').tap();
+    await expect(page.locator('#tool-sheet').getByText('Mesurer')).toBeVisible();
     await page.locator('#tool-navigation').tap();
-    await expect(page.locator('#quality-slot #quality')).toBeVisible();
-  });
-
-  test('a tablet header is compact, and its tools stay clear of the map', async ({ page }) => {
-    // An 11-inch tablet held sideways, under the browser's bars.
-    await page.setViewportSize({ width: 1180, height: 690 });
-    await expect(page.locator('#new-house')).toBeHidden();
-    await page.locator('#header-more').tap();
-    await expect(page.getByRole('menuitem', { name: 'Nouvelle maison' })).toBeVisible();
+    await expect(page.locator('#tool-sheet')).toBeHidden();
+    await expect(page.locator('#navigation-panel #quality')).toBeVisible();
     await page.keyboard.press('Escape');
-    const tools = (await page.locator('.floating-tools').boundingBox())!;
-    const map = (await page.locator('.mini-card').boundingBox())!;
-    expect(map.x + map.width <= tools.x || tools.y + tools.height <= map.y).toBe(true);
+    await expect(page.locator('#tool-more')).toBeFocused();
   });
 
-  test('a phone keeps its floating controls clear of each other', async ({ page }) => {
-    await page.locator('#tool-navigation').tap();
+  test('no control stands on another nor leaves the screen, whatever the format', async ({
+    page,
+  }) => {
+    test.slow();
+    const crowded = () =>
+      page.evaluate(() => {
+        const shown = [
+          '.view-companion:not([hidden])',
+          '.floating-tools',
+          '.walk-stick',
+          '.mini-card',
+          '.orientation',
+          '#frame-rate',
+          '#bottom-center > *',
+          '.app-header > *',
+        ]
+          .flatMap((name) => [...document.querySelectorAll<HTMLElement>(name)])
+          .map((element) => ({
+            name: element.id || element.className,
+            box: element.getBoundingClientRect(),
+          }))
+          .filter(({ box }) => box.width && box.height);
+        const slack = 0.6;
+        return shown.flatMap(({ name, box: a }, i) => [
+          ...(a.left < -slack ||
+          a.top < -slack ||
+          a.right > innerWidth + slack ||
+          a.bottom > innerHeight + slack
+            ? [`${name} off screen`]
+            : []),
+          ...shown
+            .slice(i + 1)
+            .filter(
+              ({ box: b }) =>
+                a.right > b.left + slack &&
+                b.right > a.left + slack &&
+                a.bottom > b.top + slack &&
+                b.bottom > a.top + slack,
+            )
+            .map((other) => `${name} on ${other.name}`),
+        ]);
+      });
+    const checkFormats = async (state: string) => {
+      for (const [width, height] of [
+        [360, 640],
+        [390, 790],
+        [640, 340],
+        [860, 310],
+        [860, 412],
+        [820, 1080],
+        [1180, 690],
+      ]) {
+        await page.setViewportSize({ width, height });
+        // Polled: what follows the panel slides into place.
+        await expect.poll(crowded, `${state} at ${width} x ${height}`).toEqual([]);
+      }
+      await page.setViewportSize({ width: 390, height: 790 });
+    };
+    await checkFormats('Vue 3D');
+    await clickTool(page, '#tool-navigation');
     await page.locator('#show-fps').check();
     await page.locator('#close-navigation').tap();
+    await expect(page.locator('#frame-rate')).toBeVisible();
+    await expect(page.locator('.solar-timeline')).toBeHidden();
     await page.locator('#tool-solar').tap();
     await page.locator('.solar-dialog [name=latitude]').fill('48');
     await page.locator('.solar-dialog [name=longitude]').fill('2');
     await page.locator('.solar-dialog').getByText('Appliquer', { exact: true }).tap();
-    const meter = page.locator('#frame-rate');
-    await expect(meter).toBeVisible();
-    for (const view of ['overview', 'plan', 'walk']) {
-      await page.locator(`[data-view=${view}]`).tap();
-      if (view === 'walk') await page.locator('#capture-mouse').tap();
-      for (const [width, height] of [
-        [390, 790],
-        [640, 340],
-        [860, 412],
-        [860, 310],
-      ]) {
-        await page.setViewportSize({ width, height });
-        const overlaps = () =>
-          page.evaluate(() => {
-            const names = [
-              '#frame-rate',
-              '.mini-card',
-              '.floating-tools',
-              '.bottom-controls',
-              '.solar-timeline',
-              '.walk-stick',
-            ];
-            const boxes = names.map((name) =>
-              document.querySelector(name)!.getBoundingClientRect(),
-            );
-            return names.flatMap((name, i) =>
-              names.slice(i + 1).flatMap((other, j) => {
-                const [a, b] = [boxes[i], boxes[i + 1 + j]];
-                const apart =
-                  !a.width ||
-                  !b.width ||
-                  a.right <= b.left ||
-                  b.right <= a.left ||
-                  a.bottom <= b.top ||
-                  b.bottom <= a.top;
-                return apart ? [] : [`${name} on ${other}`];
-              }),
-            );
-          });
-        // Polled: the row slides when the window crosses the phone's breakpoint.
-        await expect.poll(overlaps, `${view} at ${width} x ${height}`).toEqual([]);
-      }
-    }
+    await page.locator('[data-solar-timeline-more]').tap();
+    await checkFormats('sun unfolded');
+    await clickTool(page, '#tool-measure');
+    await checkFormats('measuring');
+    await page.locator('#end-measure').tap();
+    await openFurnishings(page);
+    await page.locator('[data-furniture-select]').first().tap();
+    await page.locator('#collapse-sidebar').tap();
+    await expect(page.locator('#furniture-context-toolbar')).toBeVisible();
+    await checkFormats('piece selected');
+    await page.locator('[data-view=plan]').tap();
+    await checkFormats('Plan');
+    await page.locator('[data-view=walk]').tap();
+    await page.locator('#capture-mouse').tap();
+    await checkFormats('Visite');
+    await page.locator('#tool-solar').tap();
+    await expect(page.locator('.solar-timeline')).toBeHidden();
+    await checkFormats('Visite, sun put away');
   });
 
   test('a phone shows the scene alone, then comes back', async ({ page }) => {
-    // Held sideways with the browser's bars, the mini-map leaves the button free.
+    // Held sideways with the browser's bars, every tool in sight stays on screen.
     for (const height of [345, 280]) {
       await page.setViewportSize({ width: 850, height });
       for (const view of ['plan', 'overview']) {
         await page.locator(`[data-view=${view}]`).tap();
-        await expect(page.locator('#tool-lock')).toBeVisible({ visible: view === 'overview' });
-        const button = (await page.locator('#tool-fullscreen').boundingBox())!;
+        const button = (await page.locator('#tool-more').boundingBox())!;
         expect(button.y + button.height, `${view} at ${height} px`).toBeLessThanOrEqual(height);
       }
     }
@@ -315,7 +351,7 @@ test.describe('touch-only navigation', () => {
     await expect(page.locator('.app-header')).toBeHidden();
     await expect(page.locator('.floating-tools')).toBeHidden();
     await expect.poll(() => page.evaluate(() => !!document.fullscreenElement)).toBe(true);
-    // The pinned frame rate stands under the map, not over it.
+    // The pinned frame rate stands above the map, not over it.
     await page.locator('#frame-rate').evaluate((meter) => {
       meter.removeAttribute('hidden');
       meter.classList.add('pinned');
@@ -323,7 +359,7 @@ test.describe('touch-only navigation', () => {
     });
     const map = (await page.locator('.mini-card').boundingBox())!;
     const meter = (await page.locator('#frame-rate').boundingBox())!;
-    expect(map.y + map.height).toBeLessThanOrEqual(meter.y);
+    expect(meter.y + meter.height).toBeLessThanOrEqual(map.y);
     await page.locator('#exit-fullscreen').tap();
     await expect(page.locator('.app-header')).toBeVisible();
     await expect(page.locator('#exit-fullscreen')).toBeHidden();

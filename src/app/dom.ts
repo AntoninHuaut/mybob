@@ -10,14 +10,18 @@ let toastLayout: ResizeObserver | undefined;
 
 function watchToastLayout(message: HTMLElement) {
   const controls = document.querySelectorAll(
-    '.bottom-controls, #furniture-context-toolbar, #measure-instructions, #resume-walk, #walk-stick, .plan-edit-stack',
+    '.bottom-center, #walk-stick, #plan-hint, .view-switch',
   );
   function position() {
     let bottom = 20;
     for (const control of controls) {
       const rect = control.getBoundingClientRect();
-      if (rect.height) bottom = Math.max(bottom, window.innerHeight - rect.top + 8);
+      // The views and the plan's hint are at the bottom on a phone only.
+      if (rect.height && rect.bottom > window.innerHeight / 2)
+        bottom = Math.max(bottom, window.innerHeight - rect.top + 8);
     }
+    const top = el('.app-header').getBoundingClientRect().bottom + 8;
+    bottom = Math.min(bottom, window.innerHeight - top - message.offsetHeight);
     message.style.bottom = bottom + 'px';
   }
   position();

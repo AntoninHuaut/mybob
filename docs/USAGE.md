@@ -10,19 +10,19 @@ view stays visible while MyBob prepares the next one. A small house appears afte
 100 ms. Editing resumes when the new view is ready. The house stays still if the system
 requests reduced motion.
 
-- **Premiers pas**: on compact screens use the help button. On larger screens a first-launch card offers to orbit around the house, open the plan or enter the walk. It blocks nothing, stays until closed and remains reachable from the sidebar.
+- **Premiers pas**: on a small screen use **Aide et commandes** in **⋯**. On larger screens a first-launch card offers to orbit around the house, open the plan or enter the walk. It blocks nothing, stays until closed.
 - **Nouvelle maison** creates an empty local house and opens it in Plan with the **Murs** tool on, closing the « Premiers pas » card.
-- Projects can be exported (from the header's options menu) and imported as JSON. The file is named after the project and the day (`ma-maison-2026-12-22.json`). **Importer** asks for the project's name, using the project's own name for such an export, the filename stem otherwise, or the embedded title when the filename is a generated identifier (falling back to « Maison importée » if both are generated); the copy, pencil and bin buttons above the project list duplicate any project (including demonstrations) into a local editable copy, rename or delete an imported project. Editing a demonstration’s plan or exterior asks for the copy name in the same confirmation and opens the editor after the copy is saved. Imported projects are kept in the browser's local storage, on this computer (quota shown beside _Mon projet_). Export the files to back them up or transfer them.
+- Projects can be exported (from the **⋯** menu) and imported as JSON. The file is named after the project and the day (`ma-maison-2026-12-22.json`). **Importer un projet** asks for the project's name, using the project's own name for such an export, the filename stem otherwise, or the embedded title when the filename is a generated identifier (falling back to « Maison importée » if both are generated); **Dupliquer**, **Renommer** and **Supprimer le projet**, in **⋯**, duplicate any project (including demonstrations) into a local editable copy, rename or delete an imported project. Editing a demonstration’s plan or exterior asks for the copy name in the same confirmation and opens the editor after the copy is saved. Imported projects are kept in the browser's local storage, on this computer (quota shown above the list of houses, under the project's name). Export the files to back them up or transfer them.
 
 ## Moving around
 
 - **Vue 3D**: drag with the left button to rotate; wheel to zoom; right button to pan.
 - Framing adapts to the window and keeps a margin for the interface. **Recentrer** shows the whole house again after a zoom or a pan. While an edit bar is open, the Plan is framed clear of the bar, its hint and the left panel's column, once when the bar opens or closes; a view you zoomed or panned stays where it is.
-- The floor control below the view tabs shows the level's name between two chevrons: up for the level above, down for the level below, each keeping the current view. A direction with no level is greyed out; a single-level house has no control.
-- **Ouverte / Fermée** (companion toggle beside the view bar in **Vue 3D**): **Ouverte** shows the cutaway interior; **Fermée** closes the house with its roof and shows the whole plot when there is one — facade, garden, boundaries — with the framing that keeps the façade’s full width on screen (or the building when no plot is declared). It resets to the cutaway when switching to Plan or Visite, or on loading another project; it is neither stored nor carried in share links.
-- **Afficher les FPS** (in **Affichage et réglages**): displays the frame-rate badge in the bottom-right corner of the viewport. Stored locally in the browser.
+- The level's name in the bar opens the list of levels, from top to bottom; choosing one keeps the current view. A single-level house has no such menu.
+- **Ouverte / Fermée** (under the bar, in **Vue 3D**): **Ouverte** shows the cutaway interior; **Fermée** closes the house with its roof and shows the whole plot when there is one — facade, garden, boundaries — with the framing that keeps the façade’s full width on screen (or the building when no plot is declared). It resets to the cutaway when switching to Plan or Visite, or on loading another project; it is neither stored nor carried in share links.
+- **Afficher les FPS** (in **Affichage et réglages**): displays the frame-rate badge at the bottom right of the viewport. Stored locally in the browser.
 - **Qualité → Haute**, and **Automatique** on a computer that starts at that level (a dedicated graphics card, not an integrated one): architectural contrast, shadow and ambient-occlusion grading in desktop **Vue 3D** and **Visite** (inactive in **Plan** and VR headsets).
-- **Plan**: orthographic view with a companion **Technique / Couleurs** toggle beside the view bar. **Technique** (default) shows blueprint-style walls, doors/windows, 2D furniture silhouettes, 45° exterior dimension ticks, and a dynamic metric scale bar beside the orientation arrow; **Couleurs** shows the full room floors, wall colours and 3D furniture finishes; drag to pan, pinch or use the wheel to zoom.
+- **Plan**: orthographic view with a companion **Technique / Couleurs** toggle under the bar. **Technique** (default) shows blueprint-style walls, doors/windows, 2D furniture silhouettes, 45° exterior dimension ticks, and a dynamic metric scale bar beside the orientation arrow; **Couleurs** shows the full room floors, wall colours and 3D furniture finishes; drag to pan, pinch or use the wheel to zoom.
 - **Visite**: releasing the mouse replaces the keyboard reminder with **Reprendre la visite**. ZQSD, WASD or arrows to walk, mouse to look, Shift to speed up, E to open or close a nearby door, window, roller shutter or shower flap. Escape releases the mouse. Safari on iPad cannot capture it: the view follows the pointer instead, keeps turning while it rests near an edge, and Space releases or resumes. On a stair, E takes it to the other floor, and so does a click once the mouse is captured: the click that captures it never does. You walk up and down a flight like a floor: the floor shown changes under you at the top going up, half way going down, without moving you. You cannot step off the side of a flight, nor walk into a stairwell elsewhere. Where a flight leads under a slope lower than your eyes, the view bends under it, then rises again. In a headset, stepping onto the first tread (or onto the top of the flight upstairs) cuts to the other floor behind the loading veil, and a teleport aimed into a flight is labelled « Étage supérieur » or « Étage inférieur ».
 - **Visite** on a touch screen: the joystick, bottom left, walks as fast as it is tilted, up to **Vitesse de marche**; drag anywhere else to look, with the other thumb if you like. Tap a door, a window, a shower flap or a stair within 2.4 m to use it; the on-screen prompts are buttons too, and « Modifier le meuble » is the way to edit the piece at the centre of the view. In portrait the view opens wider so that a room still reads. On a computer with a touch screen, the joystick appears at the first touch in the view and leaves at the next mouse click.
 - **Roller shutters**, on a house that has them (see [EXTERIOR](EXTERIOR.md)): in **Visite**, E, a click or a tap on the wall just above a window, a bay or a French window lowers or raises its shutter, from inside or outside, at the same reach as a door; so does the headset trigger. A lowered shutter also answers on its own slats from outside, and stops you like a closed door. In **Vue 3D**, the same click works wherever that part of the wall is shown; upstairs, with the house **Fermée**. Shutters are raised at start and their position is not saved.
@@ -58,8 +58,8 @@ requests reduced motion.
 
 ## Sub-projects
 
-- A house can hold up to 10 **sous-projets**, for instance with and without a stair to the attic. Each is complete and independent: walls, levels, exterior, furniture, finishes, sun and undo history. From two on, a second list in the header chooses the one shown; the level, the view and the camera stay, and a visit goes back to the level's start when its spot is now taken.
-- **Dupliquer**, **Renommer** and **Supprimer le sous-projet** are in the header's « ⋯ » menu. The background picture of **Calque** is not copied.
+- A house can hold up to 10 **sous-projets**, for instance with and without a stair to the attic. Each is complete and independent: walls, levels, exterior, furniture, finishes, sun and undo history. From two on, the menu under the project's name lists them and chooses the one shown; the level, the view and the camera stay, and a visit goes back to the level's start when its spot is now taken.
+- **Dupliquer**, **Renommer** and **Supprimer le sous-projet** are in the « ⋯ » menu. The background picture of **Calque** is not copied.
 - The JSON export and the share link carry them all and open on the one on screen. Importing a house again replaces all its sub-projects.
 
 ## Drawing the exterior
@@ -84,7 +84,7 @@ requests reduced motion.
 
 ## Sun and images
 
-- **Soleil**: manual latitude and longitude must be entered together. The sky, Vue 3D's backdrop, reflections and ambient light fade gradually between −6° and +6° solar altitude. In Visite a room with its lights off is dark at night, just bright enough to make out its shapes, and the lights grow about four times stronger, so that they light it. After locating, a bar in the scene offers a time slider and, under its chevron, the date, Été/Hiver and approximate sunrise/sunset, without moving the camera. Its play button (« Animer la journée ») plays the day's sunlight in 12 seconds; any manual action stops it.
+- **Soleil**: manual latitude and longitude must be entered together. The sky, Vue 3D's backdrop, reflections and ambient light fade gradually between −6° and +6° solar altitude. In Visite a room with its lights off is dark at night, just bright enough to make out its shapes, and the lights grow about four times stronger, so that they light it. After locating, a bar at the bottom of the scene, which **Soleil** closes and opens again, offers a time slider and, under its chevron, the date, Été/Hiver and approximate sunrise/sunset, without moving the camera. Its play button (« Animer la journée ») plays the day's sunlight in 12 seconds; any manual action stops it.
 - **Ambiance**: a ready-made light for Vue 3D and Visite, without a place or a date: **Jour**, **Heure dorée** (low warm sun) or **Nuit** (moonlight, warm lamps, dark interface). Plan keeps its neutral light. The choice is remembered in this browser, not in the project. It covers the sun of **Soleil**, one received in a link included, and stops the day's animation; setting or clearing the sun goes back to **Jour**.
 - **Image**: download a PNG of Plan or 3D without panels, with optional names/areas and dimensions; transparent background and project title block as options. Changing the background refreshes a level photo preview. Its transparency grid is never exported. An unused space is labelled **Espace perdu**, without an area, as in its details. Plan labels fit inside their rooms unless deliberately anchored outside. Long titles are shortened to leave the scale clear. In desktop Visite, **Verticales droites** previews and exports a level 50° view from the same eye position and heading. The preview scales to the dialog without cropping. Leave it unchecked to preserve the current framing.
 
@@ -93,13 +93,11 @@ requests reduced motion.
 - The app renders with WebGL 2 and needs graphics acceleration. Chrome or Edge render it best;
   Firefox is told so once.
 - A phone can use the 3D view, the plan and the visit at full width, with a collapsible rooms
-  panel. On narrow phones the project and sub-project names stack. Tap a Plan label to see
-  its area.
-  The header keeps the project and the level (a menu, with a short name such as « RDC »);
-  the link and the project actions are in **⋯**, the quality in **Affichage et réglages**. The
-  mini-map is a small tile shown in Visite only: tap it to open the plan. The
-  tool column offers **Plein écran**: the scene alone, with a button to come back; the
-  mini-map then only shows the position. Safari on
-  iPhone may keep its own bars.
+  panel. The controls are those of a computer: held upright, a phone has the views at the
+  bottom, and **Outils** holds the tools that do not fit, with their names. Tap a Plan label
+  to see its area.
+  The mini-map is a small tile shown in Visite only: tap it to open the plan.
+- **Plein écran**: the scene alone, with a button to come back; the mini-map then only shows
+  the position. Safari on iPhone may keep its own bars.
 - Nothing needs an account or a data server. Dependencies and house data are bundled or served
   locally; Google Fonts is optional and falls back to system fonts.

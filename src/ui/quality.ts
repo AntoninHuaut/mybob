@@ -79,12 +79,12 @@ const LABELS: Record<Quality, string> = {
   low: 'Basse',
 };
 
-/** The header's select; what the choice does is its tooltip (`qualityNote`). */
+/** A row of « Affichage et réglages »; what the choice does is its tooltip (`qualityNote`). */
 export function qualityFieldHtml(): string {
   const options = QUALITIES.map(
     (quality) => `<option value="${quality}">${LABELS[quality]}</option>`,
   );
-  return `<div id="quality-field" class="group relative"><label data-testid="quality-field" class="flex h-[var(--control-height-sm)] items-center gap-1.5 rounded-[9px] bg-[var(--glass-track)] p-0.5 pl-2.5 text-[12.5px] font-medium text-[var(--muted-foreground)] max-[1050px]:p-0.5"><span class="quality-label max-[1050px]:sr-only">Qualité</span><select id="quality" class="select h-[28px] min-h-0 rounded-[7px] border-transparent bg-transparent [:open]:border-[var(--ring)]" data-size="sm">${options.join('')}</select></label></div>`;
+  return `<label id="quality-field" class="mt-2.5 flex items-center justify-between gap-2 text-[13px]">Qualité<select id="quality" class="select" data-size="sm">${options.join('')}</select></label>`;
 }
 
 const percent = (scale: number) => `${Math.round(scale * 100)} %`;

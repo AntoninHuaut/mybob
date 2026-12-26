@@ -15,22 +15,16 @@ import { syncRangeProgress } from '../ui/rangeSync';
 import { icon } from '../ui/icons';
 import { PLAN_COLORS_STORAGE, parsePlanColors, serializePlanColors } from '../ui/planStyleState';
 import { parseShowFps, serializeShowFps, SHOW_FPS_STORAGE } from '../ui/frameRate';
-import {
-  parseSidebarOpen,
-  parseSidebarStyle,
-  serializeSidebarOpen,
-  SIDEBAR_STORAGE,
-  SIDEBAR_STYLE_STORAGE,
-  type SidebarCollapsedStyle,
-} from '../ui/sidebarState';
+import { parseSidebarOpen, serializeSidebarOpen, SIDEBAR_STORAGE } from '../ui/sidebarState';
 import { activeButton, el } from './dom';
 import { AMBIENCE_STORAGE, parseAmbience, type Ambience } from '../scene/ambience';
 import { AMBIENCE_CHOICES } from '../ui/ambienceMenu';
-import { popoverMenu } from './popover';
+import { popoverMenu, type PopoverSetter } from './popover';
 import { app } from './state';
 import { closeFurnitureEditor, setFurnitureView } from './furnitureController';
 import { saveOnboarding } from './preferences';
 import { releaseWalkStick } from './touchWalk';
+import { syncViewHint } from './viewHint';
 
 /*
  * The chrome around the scene, derived from the viewer's accepted state: mode buttons,
@@ -46,37 +40,17 @@ export function setSidebarTab(tab: 'house' | 'furniture', focus = false) {
     button.setAttribute('aria-selected', String(selected));
     button.tabIndex = selected ? 0 : -1;
     if (selected && focus) button.focus();
-    const rail = document.querySelector<HTMLButtonElement>(`[data-rail-tab="${name}"]`);
-    if (rail) rail.setAttribute('aria-pressed', String(selected));
   }
   setHidden(el('#house-panel'), tab !== 'house');
   setHidden(el('#furniture-workspace-panel'), tab !== 'furniture');
 }
 
-export function readSidebarPreferences(): { open: boolean; style: SidebarCollapsedStyle } {
+export function readSidebarOpen(): boolean {
   try {
-    return {
-      open: parseSidebarOpen(localStorage.getItem(SIDEBAR_STORAGE)),
-      style: parseSidebarStyle(localStorage.getItem(SIDEBAR_STYLE_STORAGE)),
-    };
+    return parseSidebarOpen(localStorage.getItem(SIDEBAR_STORAGE));
   } catch {
-    return { open: false, style: 'pill' };
+    return false;
   }
-}
-
-export function setSidebarCollapsedStyle(
-  style: SidebarCollapsedStyle,
-  persist = true,
-): SidebarCollapsedStyle {
-  el('.workspace').dataset.sidebarStyle = style;
-  if (persist) {
-    try {
-      localStorage.setItem(SIDEBAR_STYLE_STORAGE, style);
-    } catch {
-      /* optional persistence */
-    }
-  }
-  return style;
 }
 
 export function setSidebar(open: boolean, persist = true) {
@@ -92,16 +66,8 @@ export function setSidebar(open: boolean, persist = true) {
   el('#toggle-sidebar').title = label;
   el('#toggle-sidebar').setAttribute('aria-label', label);
   setHidden(el('.sidebar-backdrop'), desktop || !open);
-  const rail = document.querySelector<HTMLElement>('#sidebar-rail');
-  if (rail) {
-    setHidden(rail, !desktop);
-    rail.inert = !desktop || open;
-    rail.setAttribute('aria-hidden', String(!desktop || open));
-  }
-  if (!open && el('#project-sidebar').contains(document.activeElement)) {
-    const fallback = desktop && rail && !rail.inert ? el('#rail-house') : el('#toggle-sidebar');
-    fallback.focus({ preventScroll: true });
-  }
+  if (!open && el('#project-sidebar').contains(document.activeElement))
+    el('#toggle-sidebar').focus({ preventScroll: true });
   el('#project-sidebar').inert = !open;
   refitEditBars();
   if (persist && desktop) {
@@ -117,24 +83,43 @@ const setHeaderMenuState = popoverMenu({
   menu: '#header-more-menu',
   button: '#header-more',
   firstItem: 'button:not(:disabled), select:not(:disabled)',
-  beforeOpen: () => setLevelMenuState(false, false),
+  beforeOpen: () => closeBarMenus('#header-more-menu'),
 });
 
 const setLevelMenuState = popoverMenu({
   menu: '#header-level-menu',
   button: '#header-level',
-  firstItem: 'button.active:not(:disabled), button:not(:disabled)',
-  beforeOpen: () => setHeaderMenuState(false, false),
+  firstItem: '[aria-checked=true]',
+  beforeOpen: () => closeBarMenus('#header-level-menu'),
 });
+
+export const setProjectMenu = popoverMenu({
+  menu: '#project-menu',
+  button: '#project-button',
+  firstItem: '[aria-checked=true]',
+  beforeOpen: () => closeBarMenus('#project-menu'),
+});
+
+const barMenus: Record<string, PopoverSetter> = {
+  '#header-more-menu': setHeaderMenuState,
+  '#header-level-menu': setLevelMenuState,
+  '#project-menu': setProjectMenu,
+};
+
+function closeBarMenus(except: string) {
+  for (const [menu, set] of Object.entries(barMenus)) if (menu !== except) set(false, false);
+}
 
 export const setNavigationPanel = popoverMenu({
   menu: '#navigation-panel',
   button: '#tool-navigation',
+  foldedButton: '#tool-more',
 });
 
 export const setAmbienceMenu = popoverMenu({
   menu: '#ambience-menu',
   button: '#tool-ambience',
+  foldedButton: '#tool-more',
   firstItem: '[aria-checked=true]',
 });
 
@@ -362,9 +347,8 @@ export function syncViewChrome() {
   syncDarkSky();
   if (next !== 'walk') releaseWalkStick();
   const title = modeTitle(next, number(Number(el<HTMLSelectElement>('#eye-height').value)));
-  el('#view-eyebrow').textContent = title[0];
-  el('#view-title').textContent = title[1];
-  el('#view-subtitle').textContent = title[2];
+  el('#view-title').textContent = title[0];
+  el('#view-subtitle').textContent = title[1];
   syncWalkStartOverlay();
   setHidden(el('#resume-walk'), true);
   setHidden(el('#crosshair'), next !== 'walk');
@@ -385,10 +369,10 @@ export function syncViewChrome() {
   touchHint.textContent = touchHintText(next);
   el('#control-hint').append(touchHint);
   if (viewer.exteriorView) {
-    el('#view-eyebrow').textContent = 'LA MAISON SUR SON TERRAIN';
     el('#view-subtitle').textContent =
       'Maison fermée : toiture, façades et jardin. Les approximations figurent dans Plans et précision.';
   }
+  syncViewHint();
   syncDisplayControls();
   app.measureBar.hide();
   const showDims = display.dimensions && next !== 'walk';

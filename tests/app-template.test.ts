@@ -38,14 +38,16 @@ test('tool buttons stay in the floating column', () => {
       'tool-lock',
       'tool-measure',
       'tool-passage',
-      'tool-solar',
-      'tool-ambience',
       'tool-navigation',
+      'tool-ambience',
+      'tool-solar',
       'tool-reset',
       'tool-fullscreen',
+      'tool-more',
     ],
   );
   const panel = document.querySelector('#navigation-panel')!;
+  assert.ok(panel.querySelector('#quality'), 'la qualité est un réglage d’affichage');
   assert.deepEqual(
     ['tool-labels', 'tool-dimensions', 'tool-circulation', 'tool-lights'].map((id) =>
       Boolean(panel.querySelector(`#${id}`)),
@@ -74,14 +76,10 @@ test('the frame-rate counter waits for its first measurement', () => {
   assert.ok(counter.hasAttribute('hidden'), 'il n’affiche rien avant la première mesure');
 });
 
-test('the software-rendering notice sits next to the frame rate and stays hidden by default', () => {
+test('the software-rendering notice stays hidden by default', () => {
   const document = render();
   const notice = document.querySelector('#software-render');
   assert.ok(notice, 'la mention existe');
-  assert.ok(
-    document.querySelector('.bottom-meta')!.contains(notice),
-    'elle est lue là où se lit la cadence',
-  );
   assert.ok(notice.hasAttribute('hidden'), 'une machine avec carte graphique ne la voit jamais');
 });
 
@@ -95,15 +93,11 @@ test('the headset button waits for a supporting browser before showing', () => {
 
 test('landmarks and icon-collapsible header buttons carry distinct accessible names', () => {
   const document = render();
-  const floorLabel = document.querySelector('#floor-navigation')?.getAttribute('aria-label');
-  const stairLabel = document.querySelector('#stair-navigation')?.getAttribute('aria-label');
-  assert.ok(floorLabel && stairLabel && floorLabel !== stairLabel);
-  assert.ok(document.querySelector('#export-project')?.getAttribute('aria-label'));
+  assert.ok(document.querySelector('#stair-navigation')?.getAttribute('aria-label'));
+  for (const button of document.querySelectorAll('.bar-button'))
+    assert.ok(button.getAttribute('aria-label'), `missing aria-label on ${button.id}`);
   assert.equal(document.querySelector('#measure-instructions')?.getAttribute('role'), 'status');
   assert.equal(document.querySelector('#navigation-panel')?.getAttribute('role'), 'dialog');
-  assert.ok(
-    document.querySelector('#header-level-menu')?.classList.contains('breadcrumb-level-menu'),
-  );
 });
 
 test('the layout save status stays hidden by default until an alert or read-only mode', () => {
@@ -119,62 +113,65 @@ test('the received-project banner uses a plain hyphen rather than an em/en dash'
   assert.doesNotMatch(html, /[\u2013\u2014]/);
 });
 
-test('the collapsed sidebar launcher sits outside the inert drawer with quick access buttons', () => {
+test('one bar holds the project, the level, the views and everything else behind « ⋯ »', () => {
   const document = render();
-  const workspace = document.querySelector('.workspace');
-  const rail = document.querySelector('#sidebar-rail');
-  const sidebar = document.querySelector('#project-sidebar');
-  const collapse = document.querySelector('#collapse-sidebar');
-  assert.ok(workspace && rail && sidebar && collapse);
-  assert.equal(workspace.getAttribute('data-sidebar-style'), 'pill');
-  assert.equal(sidebar.contains(rail), false);
-  assert.equal(sidebar.contains(collapse), true);
-  assert.ok(collapse.getAttribute('aria-label'));
-  for (const id of [
-    '#rail-house',
-    '#rail-furniture',
-    '#rail-furniture-count',
-    '#rail-first-steps',
-    '#rail-source-info',
+  const bar = document.querySelector('.app-header')!;
+  for (const id of ['toggle-sidebar', 'project-button', 'header-level', 'enter-immersive'])
+    assert.ok(bar.querySelector(`#${id}`), `missing ${id} in the bar`);
+  assert.deepEqual(
+    [...bar.querySelectorAll('.view-switch [data-view]')].map((b) => b.getAttribute('data-view')),
+    ['overview', 'plan', 'walk'],
+  );
+  for (const [button, menu] of [
+    ['project-button', 'project-menu'],
+    ['header-level', 'header-level-menu'],
+    ['header-more', 'header-more-menu'],
   ]) {
-    const control = document.querySelector(id);
-    assert.ok(control && rail.contains(control), `missing ${id}`);
-    if (control.tagName === 'BUTTON') {
-      assert.ok(control.getAttribute('aria-label'), `missing aria-label on ${id}`);
-    }
+    assert.equal(document.querySelector(`#${button}`)!.getAttribute('aria-controls'), menu);
+    assert.ok(document.querySelector(`#${menu}`)!.hasAttribute('hidden'), `${menu} is closed`);
   }
+  assert.deepEqual(
+    [...document.querySelectorAll('#header-more-menu [role=menuitem]')].map((item) => item.id),
+    [
+      'copy-link',
+      'new-house',
+      'import-project',
+      'duplicate-project',
+      'rename-project',
+      'remove-project',
+      'duplicate-subproject',
+      'rename-subproject',
+      'remove-subproject',
+      'export-project',
+      'export-image',
+      'help',
+      'menu-source-info',
+    ],
+  );
 });
 
-test('secondary header utilities sit inside the collapsed header menu while lien and qualite stay visible', () => {
+test('what stands at the bottom of the scene shares one zone, the hint last', () => {
   const document = render();
-  const actions = document.querySelector('.header-actions')!;
-  const trigger = document.querySelector('#header-more');
-  const menu = document.querySelector('#header-more-menu');
-  const copyLink = document.querySelector('#copy-link');
-  const qualityField = document.querySelector('[data-testid="quality-field"]');
-  const quality = document.querySelector('#quality');
-  assert.ok(trigger && menu && copyLink && qualityField && quality);
-  assert.ok(actions.contains(copyLink));
-  assert.ok(actions.contains(qualityField));
-  assert.ok(actions.contains(quality));
-  assert.equal(menu.contains(copyLink), false);
-  assert.equal(menu.contains(qualityField), false);
-  assert.equal(menu.contains(quality), false);
-  assert.equal(menu.hasAttribute('hidden'), true);
-  assert.equal(trigger.getAttribute('aria-controls'), 'header-more-menu');
-  assert.equal(trigger.getAttribute('aria-expanded'), 'false');
-  for (const id of ['#export-project', '#export-image', '#help']) {
-    const control = document.querySelector(id);
-    assert.ok(control && menu.contains(control), `missing ${id} inside header menu`);
-  }
+  const zone = document.querySelector('.bottom-zone')!;
+  for (const id of ['walk-stick', 'frame-rate', 'minimap', 'plan-scale-bar'])
+    assert.ok(zone.querySelector(`#${id}`), `missing ${id} in the zone`);
+  const center = [...document.querySelector('#bottom-center')!.children].map((child) => child.id);
+  assert.deepEqual(center, [
+    'furniture-context-toolbar',
+    'measure-instructions',
+    'placing-bar',
+    'linking-bar',
+    'passage-bar',
+    'resume-walk',
+    'software-render',
+    'control-hint',
+  ]);
 });
 
-test('companion segmented mode options sit beside a clean primary view switcher', () => {
+test('each view keeps its own choice out of the view switcher', () => {
   const document = render();
-  const viewSwitch = document.querySelector('.view-switch');
-  const overviewSwitch = document.querySelector('#overview-style-switch');
-  const planSwitch = document.querySelector('#plan-style-switch');
-  assert.ok(viewSwitch && overviewSwitch && planSwitch);
+  const overviewSwitch = document.querySelector('#overview-style-switch')!;
+  const planSwitch = document.querySelector('#plan-style-switch')!;
   assert.equal(overviewSwitch.hasAttribute('hidden'), false);
   assert.equal(planSwitch.hasAttribute('hidden'), true);
   assert.ok(
@@ -184,13 +181,4 @@ test('companion segmented mode options sit beside a clean primary view switcher'
     planSwitch.querySelector('#plan-style-blueprint') &&
       planSwitch.querySelector('#plan-style-colors'),
   );
-  assert.equal(viewSwitch.querySelectorAll('span').length, 0);
-  for (const selector of [
-    '[data-view=overview]',
-    '[data-view=plan]',
-    '[data-view=walk]',
-    '#enter-immersive',
-  ]) {
-    assert.ok(viewSwitch.querySelector(selector), `missing ${selector} in .view-switch`);
-  }
 });

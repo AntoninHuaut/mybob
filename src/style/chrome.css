@@ -87,195 +87,334 @@ button svg {
    Layout and colours of the chrome live as Tailwind utilities in the templates;
    only JS-generated children and shared hooks stay here. */
 
-/* Header: floating frosted studio card on desktop, translucent top strip on mobile. */
-@media (min-width: 761px) {
-  .app-header {
-    position: fixed;
-    top: 12px;
-    left: 14px;
-    right: 14px;
-    z-index: 65;
-    height: var(--header);
-    border-radius: 14px;
+/* The bar (placed by layout.css). */
+.bar-button,
+.bar-select {
+  display: inline-flex;
+  align-items: center;
+  height: var(--target);
+  border-radius: 10px;
+  color: var(--ink);
+}
+.bar-button {
+  justify-content: center;
+  width: var(--target);
+  color: var(--green);
+}
+.bar-select {
+  gap: 8px;
+  width: 100%;
+  padding: 0 11px;
+  background: var(--glass-track);
+  font-size: 13.5px;
+  font-weight: 500;
+  text-align: left;
+}
+.bar-button:hover,
+.bar-select:hover:not(:disabled) {
+  background: var(--glass-hover);
+  color: var(--green);
+}
+.bar-button[aria-expanded='true'],
+.bar-select[aria-expanded='true'] {
+  background: var(--green-tint);
+  color: var(--green);
+}
+.bar-select-names {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  line-height: 1.2;
+}
+.bar-select-names > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bar-select-names strong {
+  font-weight: 650;
+}
+.bar-select-names small {
+  color: var(--muted-foreground);
+  font-size: 11.5px;
+}
+.project-picker,
+.level-picker,
+.more-picker {
+  position: relative;
+}
+/* A single level has nothing to choose. */
+.level-picker:has(#header-level:disabled) {
+  display: none;
+}
+.level-picker > svg {
+  position: absolute;
+  top: calc(50% - 6px);
+  right: 10px;
+  pointer-events: none;
+}
+#header-level {
+  padding-right: 30px;
+  white-space: nowrap;
+}
+/* The short name (`shortLevelName`) leaves the room to the project's. */
+@media (max-width: 999px) {
+  #header-level {
+    font-size: 0;
+  }
+  #header-level::before {
+    content: attr(data-short);
+    font-size: 13.5px;
   }
 }
-@media (max-width: 760px) {
-  .app-header {
-    position: fixed;
-    top: 0;
-    left: 0;
-    right: 0;
-    z-index: 65;
-    height: var(--header);
-    border: 0;
-    border-bottom: 1px solid var(--glass-border);
-    background: var(--glass-bg-strong);
-    backdrop-filter: blur(16px) saturate(1.15);
-    box-shadow: 0 4px 16px rgb(32 49 46 / 6%);
-  }
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-right: 6px;
+  color: var(--ink);
+  font-size: 20px;
+  font-weight: 750;
+  letter-spacing: -0.8px;
+  text-decoration: none;
+}
+.brand img {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--surface-soft);
+  object-fit: cover;
+  object-position: top center;
 }
 .brand-bob {
   color: var(--green);
 }
-
-/* Header floor switcher: its buttons are created by stairNavigation.ts. */
-.app-header .floor-navigation {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  padding: 2px;
-  height: var(--control-height-sm);
-  flex-shrink: 0;
-  border: 1px solid rgb(var(--ink-rgb) / 9%);
-  border-radius: 9px;
-  background: var(--glass-track);
-  box-shadow: none;
-}
-.app-header .floor-navigation-name {
-  display: none;
-}
-.app-header .floor-level-button {
-  width: 28px;
-  height: 28px;
-  border-radius: 7px;
-  background: transparent;
-  color: var(--ink);
-}
-.app-header .floor-level-button:hover:not(:disabled) {
-  background: rgb(var(--panel-rgb) / 80%);
-  color: var(--green);
-}
-
-/* Nested in the header, a menu cannot blur what is behind it: it is opaque. */
-.header-popover {
-  background: var(--surface) !important;
-}
-/* Phones and tablets: panel, project, level, « ⋯ » (app/compactHeader.ts has the query). */
-@media (max-width: 900px), (max-height: 500px), (pointer: coarse) {
-  .header-wide,
-  .app-header .floor-navigation,
-  .header-level-wrap:has(#header-level:disabled) {
-    display: none !important;
-  }
-  .app-header .project-breadcrumb {
-    flex: 1 !important;
-    gap: 6px !important;
-  }
-  .app-header :is(.header-select-wrap, .header-level-wrap) {
-    height: 40px !important;
-  }
-  .app-header :is(.header-level-wrap, #header-more) {
-    background: var(--surface-subtle) !important;
-  }
-  /* `text-overflow` does not reach the text of a `base-select`: a long name fades out instead. */
-  .app-header .header-select-wrap select.select::picker-icon {
-    width: 58px;
-    border-radius: 0 8px 8px 0;
-    background-image:
-      var(--chevron-down-icon), linear-gradient(to right, transparent, var(--select-bg) 30px);
-  }
-  .app-header .header-select-wrap {
-    flex: 1 1 0 !important;
-    max-width: 320px !important;
-  }
-  .app-header .header-level-wrap {
-    flex: 0 1 auto !important;
-    max-width: 44% !important;
-  }
-  .app-header #header-level {
-    max-width: 100% !important;
-  }
-  .app-header :is(#toggle-sidebar, #header-more) {
-    width: 40px !important;
-    height: 40px !important;
-    min-height: 40px !important;
-  }
-  #header-level-menu {
-    right: 0 !important;
-    left: auto !important;
-  }
-  .header-popover {
-    max-height: calc(100dvh - 72px);
-    overflow-y: auto;
-  }
-  .header-popover :is(button, .header-menu-item) {
-    min-height: 40px;
-  }
-  #quality-slot [data-testid='quality-field'] {
-    justify-content: space-between !important;
-    margin-top: 10px !important;
-    padding: 0 !important;
-    background: none !important;
-    font-size: 13px !important;
-    color: var(--ink) !important;
-  }
-  #quality-slot .quality-label {
-    position: static !important;
-    width: auto !important;
-    height: auto !important;
-    margin: 0 !important;
-    clip-path: none !important;
-  }
-  #quality-slot #quality {
-    height: 36px !important;
-    padding-right: 30px !important;
-    border-color: var(--field-border) !important;
-  }
-}
-/* On a tablet the card is only as wide as what it holds. */
-@media (min-width: 761px) and (pointer: coarse) {
-  .app-header {
-    right: auto;
-    max-width: calc(100% - 28px);
-  }
-  .app-header .header-select-wrap {
-    flex: 0 1 auto !important;
-  }
-  .app-header .header-level-wrap {
-    flex-shrink: 0 !important;
-    max-width: none !important;
-  }
-  .app-header #header-level {
-    max-width: 200px !important;
+@media (max-width: 999px) {
+  .brand > span {
+    display: none;
   }
 }
 @media (max-width: 760px) {
-  .app-header .header-select-icon {
-    display: none !important;
-  }
-  .app-header .header-select-wrap select.select {
-    padding-left: 12px !important;
-  }
-  /* The short name (`shortLevelName`) leaves the room to the project's. */
-  .app-header #header-level {
-    font-size: 0 !important;
-  }
-  .app-header #header-level::before {
-    content: attr(data-short);
-    font-size: 13px;
+  .brand {
+    display: none;
   }
 }
-/* A phone held sideways: the chrome closes up on the scene. */
-@media (min-width: 761px) and (max-height: 500px) {
-  :root {
-    --header-offset: 62px !important;
+
+/* The views: a segmented control in the bar, tabs under the thumb of a phone held upright. */
+.view-switch {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 12px;
+  background: var(--glass-track);
+}
+.view-switch button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: calc(var(--target) - 6px);
+  padding: 0 14px;
+  border-radius: 9px;
+  color: var(--muted-foreground);
+  font-size: 13.5px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.view-switch button:hover:not([aria-pressed='true']) {
+  color: var(--green);
+}
+.view-switch button[aria-pressed='true'] {
+  background: var(--green);
+  color: var(--primary-foreground);
+}
+@media (max-width: 859px) {
+  .view-switch button {
+    padding: 0 11px;
   }
-  .app-header {
-    top: 6px !important;
+  .view-switch svg {
+    display: none;
   }
-  .viewport-top {
-    top: 62px !important;
+}
+@media (max-width: 760px) and (min-height: 501px) {
+  .view-switch {
+    padding: 4px 10px;
+    border-top: 1px solid var(--glass-border);
+    border-radius: 0;
+    background: var(--glass-bg-strong);
+    backdrop-filter: blur(18px) saturate(1.15);
   }
-  .floating-tools {
-    top: 62px !important;
+  .view-switch button {
+    flex: 1;
+    flex-direction: column;
+    gap: 2px;
+    height: 100%;
+    padding: 0;
+    font-size: 11.5px;
   }
-  .navigation-panel {
-    top: 62px !important;
-    max-height: calc(100dvh - 72px) !important;
+  .view-switch svg {
+    display: block;
+    box-sizing: border-box;
+    width: 56px;
+    height: 26px;
+    padding: 3px 18px;
+    border-radius: 99px;
   }
+  .view-switch button[aria-pressed='true'] {
+    background: none;
+    color: var(--green);
+    font-weight: 650;
+  }
+  .view-switch button[aria-pressed='true'] svg {
+    background: var(--green-tint);
+  }
+}
+/* What a view offers of its own: maison ouverte or fermée, plan technique or en couleurs. */
+.view-companion {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 13px;
+}
+.view-companion button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: calc(var(--target) - 8px);
+  padding: 0 11px;
+  border-radius: 9px;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  font-weight: 500;
+}
+.view-companion button[aria-pressed='true'] {
+  background: var(--green-soft);
+  box-shadow: inset 0 0 0 1px var(--green-edge);
+  color: var(--green-dark);
+  font-weight: 600;
+}
+
+/* The tools: a column of icons, their names on hover; the sheet of a small screen shows them. */
+.tool-button {
+  position: relative;
+  display: grid;
+  flex: none;
+  width: var(--target);
+  height: var(--target);
+  place-items: center;
+  border-radius: 10px;
+  color: var(--muted-foreground);
+}
+.tool-button:hover {
+  background: var(--surface-soft);
+  color: var(--green);
+}
+.tool-button[aria-pressed='true'] {
+  background: var(--surface-hover);
+  box-shadow: inset 0 0 0 2px var(--primary);
+  color: var(--green);
+}
+.tool-button[aria-expanded='true'] {
+  background: var(--green);
+  color: var(--primary-foreground);
+}
+@media (forced-colors: active) {
+  .tool-button[aria-pressed='true'] {
+    border: 2px solid ButtonText;
+  }
+}
+/* Between two groups that both show a tool. */
+.tool-divider {
+  display: none;
+  width: 22px;
+  height: 1px;
+  margin: 3px 0;
+  background: var(--line);
+}
+.tool-button:not([hidden]) ~ .tool-divider {
+  display: block;
+}
+.tool-label {
+  position: absolute;
+  right: calc(100% + 11px);
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--ink);
+  box-shadow: var(--shadow-sm);
+  color: var(--surface);
+  font-size: 12px;
+  white-space: nowrap;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+.tool-button:not([aria-expanded='true'], [aria-pressed='true']):focus-visible .tool-label {
+  opacity: 1;
+  visibility: visible;
+}
+@media (hover: hover) {
+  .tool-button:not([aria-expanded='true'], [aria-pressed='true']):hover .tool-label {
+    opacity: 1;
+    visibility: visible;
+  }
+}
+.tool-sheet-title,
+#tool-more {
+  display: none;
+}
+/* Same query as `app/toolSheet.ts`. */
+@media (max-width: 760px), (max-height: 500px) {
+  #tool-more {
+    display: grid;
+  }
+  .tool-sheet {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    padding: 14px;
+    border: 1px solid var(--glass-border);
+    border-radius: 14px;
+    background: var(--surface);
+    box-shadow: var(--glass-shadow-lg);
+  }
+  .tool-sheet-title {
+    display: block;
+    grid-column: 1 / -1;
+    font-size: 14px;
+  }
+  .tool-sheet .tool-button ~ .tool-divider {
+    display: none;
+  }
+  .tool-sheet .tool-button {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    width: auto;
+    height: 70px;
+    background: var(--glass-track);
+  }
+  .tool-sheet .tool-button[aria-pressed='true'] {
+    background: var(--surface-hover);
+  }
+  .tool-sheet .tool-button .tool-label {
+    position: static;
+    padding: 0;
+    background: none;
+    box-shadow: none;
+    color: inherit;
+    opacity: 1;
+    visibility: visible;
+  }
+}
+/* Full screen hides the tools: not while the plan is being drawn. */
+.plan-editing #tool-fullscreen {
+  display: none;
+}
+@media (max-height: 500px) {
   .walk-start {
-    top: calc(50% + 28px) !important;
-    padding: 14px 22px !important;
+    top: calc(50% + var(--header-offset) / 2) !important;
+    padding: 12px 22px !important;
   }
   .walk-start-icon {
     display: none !important;
@@ -290,208 +429,11 @@ button svg {
   flex-shrink: 0;
   min-width: 0;
 }
-.sidebar-backdrop {
-  display: none;
-}
-
 /* The project's notes and help leave the room to the settings of a piece. */
 .workspace.inspecting #furniture-workspace-panel:not([hidden]) ~ * {
   display: none !important;
 }
 
-/* Floating desktop launcher pill ('pill', default) or full-height floating rail ('rail'), plus floating sidebar card over full-bleed viewport. */
-.sidebar-rail {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-}
-.rail-group {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-}
-.rail-divider {
-  width: 22px;
-  height: 1px;
-  background: var(--line);
-}
-.rail-badge {
-  position: absolute;
-  top: 2px;
-  right: 2px;
-  min-width: 15px;
-  height: 15px;
-  padding: 0 3px;
-  border-radius: 999px;
-  background: var(--green);
-  color: var(--primary-foreground);
-  font-size: 9.5px;
-  font-weight: 650;
-  line-height: 15px;
-  text-align: center;
-  font-variant-numeric: tabular-nums;
-}
-@media (min-width: 761px) {
-  .sidebar {
-    position: absolute;
-    top: var(--header-offset);
-    left: 14px;
-    bottom: 62px;
-    z-index: 20;
-    width: var(--sidebar-panel-width);
-    border-radius: 14px;
-    box-shadow: var(--glass-shadow-lg);
-    transform-origin: top left;
-    transform: translate3d(0, 0, 0) scale(1);
-    opacity: 1;
-    visibility: visible;
-    pointer-events: auto;
-    transition:
-      transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
-      opacity 180ms ease,
-      visibility 0s linear 0s;
-  }
-  .workspace.sidebar-collapsed .sidebar {
-    transform: translate3d(-12px, -4px, 0) scale(0.95);
-    opacity: 0;
-    visibility: hidden;
-    pointer-events: none;
-    transition:
-      transform 200ms cubic-bezier(0.4, 0, 0.2, 1),
-      opacity 150ms ease,
-      visibility 0s linear 200ms;
-  }
-  .sidebar-rail {
-    position: absolute;
-    top: var(--header-offset);
-    left: 14px;
-    z-index: 18;
-    padding: 5px;
-    border-radius: 13px;
-    transform-origin: top left;
-  }
-  .workspace[data-sidebar-style='rail'] .sidebar-rail {
-    bottom: 62px;
-  }
-  .workspace[data-sidebar-style='rail'] .rail-footer {
-    margin-top: auto;
-  }
-  .workspace.sidebar-collapsed .sidebar-rail {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
-    visibility: visible;
-    pointer-events: auto;
-    transition:
-      transform 220ms cubic-bezier(0.22, 1, 0.36, 1) 40ms,
-      opacity 180ms ease 40ms,
-      visibility 0s linear 0s;
-  }
-  .workspace:not(.sidebar-collapsed) .sidebar-rail {
-    opacity: 0;
-    transform: translate3d(6px, 0, 0) scale(0.92);
-    visibility: hidden;
-    pointer-events: none;
-    transition:
-      transform 160ms ease,
-      opacity 120ms ease,
-      visibility 0s linear 160ms;
-  }
-  .view-heading,
-  .start-card,
-  .scene-corner {
-    transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
-  }
-  .workspace.sidebar-collapsed .view-heading,
-  .workspace.sidebar-collapsed .start-card {
-    transform: translate3d(56px, 0, 0);
-  }
-  .workspace.sidebar-collapsed[data-sidebar-style='rail'] .scene-corner {
-    transform: translate3d(56px, 0, 0);
-  }
-  .workspace:not(.sidebar-collapsed) .view-heading,
-  .workspace:not(.sidebar-collapsed) .start-card,
-  .workspace:not(.sidebar-collapsed) .scene-corner {
-    transform: translate3d(calc(var(--sidebar-panel-width) + 12px), 0, 0);
-  }
-  /* Open or not, so that the bar keeps its labels and its place when settings open. */
-  .workspace .plan-edit-stack {
-    max-width: calc(100% - var(--sidebar-panel-width) - 108px);
-  }
-}
-/* The furniture actions centre beside the open sidebar, clear of the compass. */
-@media (min-width: 761px) {
-  .workspace:not(.sidebar-collapsed) :is(.furniture-context-toolbar, #placing-bar, #linking-bar) {
-    left: calc(50% + (var(--sidebar-panel-width) + 14px) / 2) !important;
-    max-width: calc(100% - var(--sidebar-panel-width) - 38px) !important;
-  }
-}
-@media (min-width: 761px) and (max-width: 1200px) {
-  .workspace:not(.sidebar-collapsed) .view-heading {
-    display: none;
-  }
-  /* The view buttons wrap beside the open sidebar instead of sliding under it. */
-  .workspace:not(.sidebar-collapsed) .viewport-top {
-    left: calc(var(--sidebar-panel-width) + 26px) !important;
-  }
-  /* Beside the open sidebar, the furniture actions reach the map and the compass. */
-  .workspace:not(.sidebar-collapsed)
-    .viewport:has(.furniture-context-toolbar:not([hidden]))
-    :is(.mini-card, .orientation) {
-    display: none;
-  }
-}
-@media (max-width: 760px) {
-  .sidebar-rail,
-  #collapse-sidebar {
-    display: none !important;
-  }
-  .sidebar {
-    position: absolute;
-    top: var(--header);
-    bottom: 0;
-    left: 0;
-    z-index: 40;
-    width: min(336px, 90vw);
-    border: 0;
-    border-right: 1px solid var(--line);
-    background: var(--paper);
-    backdrop-filter: none;
-    box-shadow: var(--shadow-lg);
-    transform: translateX(-105%);
-    visibility: hidden;
-    pointer-events: none;
-    transition:
-      transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
-      visibility 0s linear 220ms;
-  }
-  .workspace.sidebar-open .sidebar {
-    transform: translateX(0);
-    visibility: visible;
-    pointer-events: auto;
-    transition:
-      transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
-      visibility 0s linear 0s;
-  }
-  /* Settings open under the house, which keeps showing what they change. */
-  .workspace.inspecting .sidebar {
-    top: auto;
-    width: 100%;
-    height: 55%;
-    border-top: 1px solid var(--line);
-    border-right: 0;
-    border-radius: 16px 16px 0 0;
-  }
-  /* Out from under the panel, which holds the bottom of the screen. */
-  .workspace.inspecting :is(#placing-bar, #linking-bar) {
-    top: 62px;
-    bottom: auto !important;
-  }
-  .workspace.inspecting :is(.sidebar-top, .sidebar-backdrop, #plan-hint) {
-    display: none !important;
-  }
-}
 .eyebrow {
   display: flex;
   align-items: center;
@@ -514,14 +456,7 @@ canvas.painting {
 }
 
 .navigation-panel {
-  position: absolute;
-  z-index: 8;
-  top: 134px;
-  right: 72px;
-  width: 292px;
-  max-width: calc(100% - 100px);
-  max-height: calc(100dvh - 196px);
-  overflow-y: auto;
+  width: 300px;
   border-radius: 14px;
 }
 .nav-section-title {
@@ -574,46 +509,62 @@ canvas.painting {
   opacity: 0.42;
   cursor: not-allowed;
 }
-.viewport:has(#navigation-panel:not([hidden])) .mini-card {
-  display: none;
+/* The menus of the bar; houses, sub-projects and levels are written by projectView.ts. */
+.header-popover {
+  min-width: 230px;
+  padding: 6px;
+  border-radius: 12px;
 }
-
-/* Header level menu: items are created by projectView.ts. */
-.breadcrumb-level-menu button,
 .header-menu-item {
   display: flex;
   align-items: center;
   gap: 9px;
   width: 100%;
-  min-height: 36px;
+  min-height: max(36px, var(--target));
   padding: 6px 10px;
   border-radius: 8px;
-  text-align: left;
-  font-size: 13px;
   color: var(--ink);
+  font-size: 13px;
+  line-height: 1.35;
+  text-align: left;
 }
-.breadcrumb-level-menu button:hover,
-.breadcrumb-level-menu button:focus-visible,
-.header-menu-item:hover,
+.header-menu-item:hover:not(:disabled),
 .header-menu-item:focus-visible {
   background: var(--glass-track);
   color: var(--green);
 }
-.breadcrumb-level-menu button {
-  justify-content: space-between;
-  gap: 10px;
-  min-height: 34px;
-  line-height: 1.35;
-}
-.breadcrumb-level-menu button.active {
+.header-menu-item[aria-checked='true'] {
   background: var(--green-tint);
   color: var(--green);
   font-weight: 600;
 }
-.breadcrumb-level-check {
+.header-menu-check {
   display: inline-flex;
   flex: none;
+  margin-left: auto;
   color: var(--green);
+}
+.header-menu-item[aria-checked='false'] .header-menu-check {
+  visibility: hidden;
+}
+.header-menu-title {
+  display: flex;
+  justify-content: space-between;
+  margin: 0;
+  padding: 6px 10px 4px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-weight: 600;
+}
+.header-menu-title .badge:empty {
+  display: none !important;
+}
+.header-menu-note {
+  max-width: 260px;
+  margin: 0 10px 6px 35px;
+  color: var(--muted-foreground);
+  font-size: 11.5px;
+  line-height: 1.4;
 }
 
 .header-menu-divider {
@@ -621,119 +572,17 @@ canvas.painting {
   margin: 4px 6px;
   background: var(--line);
 }
-/* « Plein écran » (app/immersive.ts), offered with the compact header and on any touch screen. */
-#tool-fullscreen,
-.exit-fullscreen {
-  display: none !important;
-}
-@media (max-width: 900px), (max-height: 500px), (pointer: coarse) {
-  .viewport:not(.plan-editing) #tool-fullscreen {
-    display: grid !important;
-  }
-}
-/* A phone held sideways is too short for every tool: the visible ones share the height left. */
-@media (max-height: 360px) {
-  .floating-tools {
-    max-height: calc(100dvh - 66px);
-  }
-  .floating-tools button {
-    flex-shrink: 1 !important;
-    min-height: 0 !important;
-  }
-}
-html.immersive {
-  --header: 0px !important;
-  --header-offset: 14px !important;
-
-  .app-header,
-  .sidebar,
-  .sidebar-rail,
-  .sidebar-backdrop,
-  .viewport-top,
-  .floating-tools,
-  .navigation-panel,
-  .orientation,
-  .plan-scale-bar,
-  .bottom-controls {
-    display: none !important;
-  }
-  .exit-fullscreen {
-    position: absolute;
-    z-index: 8;
-    top: 12px;
-    right: max(12px, env(safe-area-inset-right));
-    display: grid !important;
-    place-items: center;
-    width: 40px;
-    height: 40px;
-    border-radius: 12px;
-    color: var(--green);
-  }
-  .walk-stick {
-    left: max(24px, env(safe-area-inset-left)) !important;
-  }
-  @media (max-height: 500px) {
-    .viewport.walking.touch-walk .scene-corner {
-      left: calc(max(24px, env(safe-area-inset-left)) + 116px);
-      transform: none;
-    }
-  }
-  .mini-card {
-    right: max(12px, env(safe-area-inset-right)) !important;
-    bottom: 12px !important;
-    /* A stray tap would open the Plan, with no button left to come back to the visit. */
-    pointer-events: none;
-  }
-  .viewport:has(#frame-rate.pinned) .mini-card {
-    bottom: 44px !important;
-  }
-}
-
-/* « Ambiance »: beside its button, like the navigation panel. */
+/* « Ambiance » */
 .ambience-menu {
-  position: absolute;
-  z-index: 8;
-  top: 218px;
-  right: 72px;
   width: 172px;
   padding: 5px;
   border-radius: 12px;
 }
-.ambience-menu .header-menu-item {
-  min-height: 34px;
-}
-.ambience-menu [aria-checked='true'] {
-  background: var(--green-tint);
-  color: var(--green);
-  font-weight: 600;
-}
-.ambience-menu .breadcrumb-level-check {
-  margin-left: auto;
-}
-.ambience-menu [aria-checked='false'] .breadcrumb-level-check {
-  visibility: hidden;
-}
-@media (max-width: 760px), (max-height: 600px) {
-  .ambience-menu {
-    top: 130px;
-  }
-}
-
 @media (max-width: 600px) {
-  .app-header .project-breadcrumb:has(#subproject-wrap:not([hidden])) {
-    display: grid !important;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 2px 6px !important;
-  }
-  .app-header .project-breadcrumb:has(#subproject-wrap:not([hidden])) .header-select-wrap {
-    grid-column: 1;
-    height: 22px !important;
-  }
-  .app-header .project-breadcrumb:has(#subproject-wrap:not([hidden])) .header-level-wrap {
-    grid-area: 1 / 2 / 3;
-    max-width: 100% !important;
-  }
-  .viewport:has([data-view='plan'][aria-pressed='true']) .scene-label:not(.selected) small {
+  .app-header:has([data-view='plan'][aria-pressed='true'])
+    ~ .workspace
+    .scene-label:not(.selected)
+    small {
     display: none;
   }
 }

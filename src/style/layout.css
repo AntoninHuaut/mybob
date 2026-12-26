@@ -1,0 +1,409 @@
+/*
+ * Where every floating control stands, on every screen: one bar at the top, the tools on the
+ * right, one zone at the bottom. A format only changes the values below. Looks live in
+ * chrome.css and scene.css; the rules are told in docs/UI-REFINEMENT.md.
+ */
+:root {
+  /* A control's side: 44 px under a finger. */
+  --target: 38px;
+  --edge: 12px;
+  --bar-top: 12px;
+  /* Views at the bottom of a phone held upright. */
+  --nav: 0px;
+  --left-edge: max(var(--edge), env(safe-area-inset-left));
+  --right-edge: max(var(--edge), env(safe-area-inset-right));
+  --header-offset: calc(var(--bar-top) + var(--target) + 18px);
+  --under-companion: calc(var(--header-offset) + var(--target) + 8px);
+  --beside-tools: calc(var(--right-edge) + var(--target) + 18px);
+  --above-nav: calc(var(--nav) + var(--edge));
+  --sidebar-panel-width: 304px;
+}
+@media (pointer: coarse) {
+  :root {
+    --target: 44px;
+  }
+}
+@media (max-width: 760px), (max-height: 500px) {
+  :root {
+    --bar-top: 6px;
+  }
+}
+@media (max-width: 760px) {
+  :root {
+    --edge: 8px;
+    --sidebar-panel-width: min(336px, calc(100vw - 16px));
+  }
+}
+@media (max-width: 760px) and (min-height: 501px) {
+  :root {
+    --nav: calc(62px + env(safe-area-inset-bottom));
+  }
+  /* The settings of a selection take the bottom of the screen, over the views. */
+  :root:has(.workspace.inspecting) {
+    --nav: 0px;
+  }
+}
+
+/* The bar. Its glass is behind it: on itself, it would hold the phone's fixed views and menus. */
+.app-header {
+  position: fixed;
+  top: var(--bar-top);
+  left: var(--left-edge);
+  right: var(--right-edge);
+  z-index: 65;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: calc(var(--target) + 10px);
+  padding: 0 4px;
+}
+.app-header::before,
+.floating-tools::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border: 1px solid var(--glass-border);
+  border-radius: 14px;
+  background: var(--glass-bg);
+  backdrop-filter: blur(18px) saturate(1.15);
+  box-shadow: var(--glass-shadow);
+}
+.app-header > * {
+  flex: none;
+}
+.app-header .project-picker {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.app-header .bar-space {
+  flex: 1;
+}
+.header-popover {
+  position: absolute;
+  top: calc(100% + 11px);
+  right: 0;
+  max-width: calc(100vw - 2 * var(--edge));
+  max-height: calc(100dvh - var(--header-offset) - var(--above-nav));
+  overflow-y: auto;
+}
+#project-menu {
+  right: auto;
+  left: 0;
+}
+@media (max-width: 760px) and (min-height: 501px) {
+  .app-header .project-picker {
+    flex: 1;
+  }
+  .app-header .bar-space {
+    display: none;
+  }
+  .view-switch {
+    position: fixed;
+    inset: auto 0 0;
+    height: var(--nav);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  :root:has(.workspace.inspecting) .view-switch {
+    display: none;
+  }
+}
+
+/* The left panel: a card under the bar, over the scene on a phone and beside it elsewhere. */
+.sidebar {
+  position: absolute;
+  top: var(--header-offset);
+  bottom: var(--above-nav);
+  left: var(--left-edge);
+  z-index: 40;
+  width: var(--sidebar-panel-width);
+  border-radius: 14px;
+  box-shadow: var(--glass-shadow-lg);
+  transform-origin: top left;
+  transition:
+    transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 180ms ease,
+    visibility 0s;
+}
+.sidebar-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 35;
+  background: var(--backdrop);
+}
+.viewport {
+  --left: var(--left-edge);
+}
+@media (min-width: 761px) {
+  .workspace.sidebar-collapsed .sidebar {
+    transform: translate3d(-12px, -4px, 0) scale(0.95);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition:
+      transform 200ms cubic-bezier(0.4, 0, 0.2, 1),
+      opacity 150ms ease,
+      visibility 0s linear 200ms;
+  }
+  .workspace:not(.sidebar-collapsed) .viewport {
+    --left: calc(var(--left-edge) + var(--sidebar-panel-width) + 8px);
+  }
+}
+@media (max-width: 760px) {
+  .workspace:not(.sidebar-open) .sidebar {
+    transform: translate3d(-12px, -4px, 0) scale(0.95);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+  }
+  /* Settings open under the house, which keeps showing what they change. */
+  .workspace.inspecting .sidebar {
+    top: auto;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    height: 55%;
+    border-radius: 16px 16px 0 0;
+  }
+  .workspace.inspecting :is(.sidebar-top, .sidebar-backdrop, #plan-hint) {
+    display: none !important;
+  }
+  .workspace.inspecting .bottom-zone {
+    bottom: calc(55% + 8px);
+  }
+}
+/* On a small screen, the settings of a selection leave room for the instructions only. */
+@media (max-width: 760px), (max-height: 500px) {
+  .workspace.inspecting .bottom-right,
+  .workspace.inspecting .bottom-center > :not(.measure-instructions) {
+    display: none !important;
+  }
+}
+
+/* Under the bar: the view's own choice, then what speaks about the project. */
+.view-companion,
+.start-card,
+.plan-edit-stack,
+.received-banner,
+.bottom-zone {
+  transition: left 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.view-companion {
+  position: absolute;
+  top: var(--header-offset);
+  left: var(--left);
+  z-index: 4;
+}
+.walking .view-companion {
+  display: none;
+}
+.start-card {
+  position: absolute;
+  top: var(--under-companion);
+  left: var(--left);
+  z-index: 6;
+}
+.received-banner {
+  position: absolute;
+  top: var(--under-companion);
+  left: var(--left);
+  right: var(--beside-tools);
+  z-index: 7;
+  width: fit-content;
+  max-width: 600px;
+  margin-inline: auto;
+}
+/* Beside the tools: the plan's edit bar, its options and its hint. */
+.plan-edit-stack {
+  position: absolute;
+  top: var(--under-companion);
+  right: var(--beside-tools);
+  bottom: calc(var(--above-nav) + 12px);
+  z-index: 4;
+}
+@media (min-width: 761px) {
+  /* The panel's room is kept whether it is open or not: the bar does not move with it. */
+  .plan-edit-stack {
+    max-width: calc(
+      100% - var(--sidebar-panel-width) - var(--left-edge) - var(--beside-tools) - 16px
+    );
+  }
+}
+@media (max-width: 760px) {
+  .plan-edit-stack {
+    left: var(--left);
+  }
+}
+/* A phone held sideways has no height to spare: the edit bar takes the companion's row. */
+@media (max-height: 500px) {
+  .plan-editing .view-companion {
+    display: none;
+  }
+  .plan-edit-stack {
+    top: var(--header-offset);
+    bottom: var(--edge);
+  }
+  .received-banner {
+    top: var(--header-offset);
+  }
+}
+
+/* The tools. */
+.floating-tools {
+  position: absolute;
+  top: var(--header-offset);
+  right: var(--right-edge);
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 5px;
+}
+.tool-sheet {
+  display: contents;
+}
+.floating-tools:has(#tool-more[aria-expanded='true']) {
+  z-index: 9;
+}
+/* What a tool opens: beside the column, or over the views of a phone held upright. */
+.tool-panel {
+  position: absolute;
+  top: var(--header-offset);
+  right: var(--beside-tools);
+  z-index: 8;
+  max-height: calc(100dvh - var(--header-offset) - var(--edge));
+  overflow-y: auto;
+}
+@media (max-width: 760px), (max-height: 500px) {
+  .tool-sheet {
+    position: fixed;
+    top: var(--header-offset);
+    right: var(--beside-tools);
+    display: grid;
+    width: min(360px, calc(100vw - var(--beside-tools) - var(--edge)));
+    max-height: calc(100dvh - var(--header-offset) - var(--edge));
+    overflow-y: auto;
+  }
+}
+@media (max-width: 760px) and (min-height: 501px) {
+  .tool-sheet,
+  .tool-panel {
+    top: auto;
+    right: var(--right-edge);
+    bottom: calc(var(--nav) + 8px);
+    left: var(--left-edge);
+    width: auto;
+    max-width: none;
+    max-height: 60dvh;
+  }
+}
+.viewport:has(#navigation-panel:not([hidden])) .mini-card {
+  display: none;
+}
+
+/*
+ * The bottom zone: compass and stick, then what stacks in the middle, then map and frame rate.
+ * Everything at the bottom goes in here, so that nothing can stand on anything else.
+ */
+.bottom-zone {
+  position: absolute;
+  right: var(--right-edge);
+  bottom: var(--above-nav);
+  left: var(--left);
+  z-index: 5;
+  display: grid;
+  grid-template-areas: 'left center right';
+  /* Centred on the screen while there is room, between its neighbours otherwise. */
+  grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr);
+  gap: 8px;
+  align-items: end;
+  pointer-events: none;
+}
+.bottom-left,
+.bottom-right {
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+}
+.bottom-left {
+  grid-area: left;
+}
+.bottom-right {
+  grid-area: right;
+  flex-direction: column;
+  pointer-events: none;
+}
+.bottom-center {
+  grid-area: center;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+}
+.bottom-zone > :not(.bottom-right) > *,
+.mini-card {
+  pointer-events: auto;
+}
+/* On a short screen the tools come down to it. */
+@media (max-height: 600px) {
+  .bottom-zone {
+    right: var(--beside-tools);
+  }
+}
+/* Upright, a phone is too narrow for one row: the middle takes the whole of the last one. */
+@media (max-width: 760px) and (min-height: 501px) {
+  .bottom-zone {
+    grid-template-areas: 'left . right' 'center center center';
+    grid-template-columns: auto 1fr auto;
+  }
+  .bottom-center {
+    justify-self: center;
+    max-width: 100%;
+  }
+}
+/* The welcome to the visit holds the middle of the screen. */
+.viewport:has(#walk-start:not([hidden])) .bottom-center {
+  display: none;
+}
+
+/* « Plein écran »: the scene, what the visit needs, and the way back. */
+.exit-fullscreen {
+  display: none;
+}
+html.immersive {
+  --nav: 0px;
+  --beside-tools: var(--right-edge);
+
+  .app-header,
+  .sidebar,
+  .sidebar-backdrop,
+  .view-companion,
+  .floating-tools,
+  .tool-panel,
+  .orientation,
+  .plan-scale-bar,
+  .control-hint {
+    display: none !important;
+  }
+  .viewport {
+    --left: var(--left-edge);
+  }
+  .exit-fullscreen {
+    position: absolute;
+    top: var(--edge);
+    right: var(--right-edge);
+    z-index: 8;
+    display: grid;
+    width: var(--target);
+    height: var(--target);
+    place-items: center;
+    border-radius: 12px;
+    color: var(--green);
+  }
+  /* A stray tap would open the Plan, with no button left to come back to the visit. */
+  .mini-card {
+    pointer-events: none;
+  }
+}

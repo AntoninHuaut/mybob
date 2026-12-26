@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { createFurniture } from '../src/furniture/model';
 import { decodeShareLinkHash } from '../src/model/shareLink';
 import { startupDone } from './startup';
+import { changeFloor, clickHeaderMenuAction } from './headerMenu';
 import { HOUSE_LOAD, importProject, projectReady, projectShown } from './importProject';
 import { addFurniture, openFurnishings } from './furniture';
 
@@ -13,7 +14,7 @@ test.beforeEach(async ({ page }) => {
   await page.goto('/');
   await startupDone(page);
   await expect(page.getByRole('button', { name: 'Plan', exact: true })).toBeEnabled();
-  await expect(page.locator('#project-select')).toContainText('Démonstration');
+  await expect(page.locator('#project-list')).toContainText('Démonstration');
 });
 
 async function importLinkProject(
@@ -106,7 +107,7 @@ async function captureClipboard(page: Page) {
 
 async function sharedHash(page: Page) {
   const writes = await captureClipboard(page);
-  await page.locator('#copy-link').click();
+  await clickHeaderMenuAction(page, '#copy-link');
   await expect(page.locator('#toast')).toContainText('Lien copié');
   return writes.evaluate((values) => values[0]);
 }
@@ -127,7 +128,7 @@ test('encoding failure offers the owned JSON without copying an older link', asy
   await page.evaluate(
     () => Object.defineProperty(window, 'CompressionStream', { value: undefined }) && true,
   );
-  await page.locator('#copy-link').click();
+  await clickHeaderMenuAction(page, '#copy-link');
   await expect(page.locator('#share-json')).toBeVisible();
   expect(await writes.evaluate((values) => values.length)).toBe(0);
 });
@@ -138,7 +139,7 @@ test('a refused fallback offers a selectable current link', async ({ page }) => 
     Object.defineProperty(navigator, 'clipboard', { value: undefined });
     document.execCommand = () => false;
   });
-  await page.locator('#copy-link').click();
+  await clickHeaderMenuAction(page, '#copy-link');
   const field = page.getByLabel('Lien à copier');
   await expect(field).toBeFocused();
   expect((await decodeShareLinkHash(new URL(await field.inputValue()).hash)).document.name).toBe(
@@ -150,20 +151,25 @@ test('a refused fallback offers a selectable current link', async ({ page }) => 
 test('solar sharing can be cancelled or replaced with a local image', async ({ page }) => {
   await importLinkProject(page, { solar: true });
   const writes = await captureClipboard(page);
-  const copy = page.getByRole('button', { name: 'Copier le projet' });
-  await copy.focus();
-  await expect(page.locator('#share-scope')).toBeVisible();
-  await copy.press('Enter');
+  // « Copier le lien » is the first entry of the menu, which has the focus back afterwards.
+  const more = page.locator('#header-more');
+  const copy = async () => {
+    await more.press('Enter');
+    await expect(page.locator('#copy-link')).toBeFocused();
+    await expect(page.locator('#share-scope')).toBeVisible();
+    await page.keyboard.press('Enter');
+  };
+  await copy();
   await expect(page.getByRole('dialog')).toContainText('localisation solaire');
   await page.getByRole('button', { name: 'Annuler', exact: true }).click();
-  await expect(copy).toBeFocused();
-  await copy.press('Enter');
+  await expect(more).toBeFocused();
+  await copy();
   await page.getByRole('dialog').getByRole('button', { name: 'Image' }).click();
   await expect(page.locator('#download-scene-image')).toBeVisible();
   await page.keyboard.press('Escape');
-  await expect(copy).toBeFocused();
+  await expect(more).toBeFocused();
   expect(await writes.evaluate((values) => values.length)).toBe(0);
-  await copy.press('Enter');
+  await copy();
   await page.getByRole('button', { name: 'Copier le lien', exact: true }).click();
   await expect(page.locator('#toast')).toContainText('Lien copié');
   const shared = await writes.evaluate((values) => values[0]);
@@ -193,7 +199,7 @@ test('a shared link opens read-only, then editable after adding it', async ({
     await expect(banner).toContainText('Projet reçu');
     expect((await sharedHash(received)) === shared).toBe(true);
     await openFurnishings(received);
-    await expect(received.locator('#project-select')).toContainText('Maison du lien');
+    await expect(received.locator('#project-list')).toContainText('Maison du lien');
     await received.getByRole('button', { name: 'Modifier Canapé lien', exact: true }).click();
     await expect(received.locator('#toast')).toContainText('lecture seule');
     await expect(received.getByRole('region', { name: 'Modifier Canapé lien' })).toHaveCount(0);
@@ -235,17 +241,17 @@ test('changing level keeps the project received by link, without going back to t
     await startupDone(received);
     const banner = received.locator('#received-banner');
     await expect(banner).toBeVisible({ timeout: 20_000 });
-    await expect(received.locator('#project-select option:checked')).toHaveText(
+    await expect(received.locator('#project-list [aria-checked=true]')).toHaveText(
       'Maison du lien - reçu',
     );
 
     // The pack renumbers level identifiers: the label, however, is kept.
-    await received.getByRole('button', { name: 'Voir Étage du lien' }).click();
+    await changeFloor(received, 'up');
 
     // The received project is not in the project list: reloading it by its
     // identifier fell back to the demonstration.
     await expect(received.locator('#header-level')).toHaveText('Étage du lien');
-    await expect(received.locator('#project-select option:checked')).toHaveText(
+    await expect(received.locator('#project-list [aria-checked=true]')).toHaveText(
       'Maison du lien - reçu',
     );
     await expect(banner).toBeVisible();
@@ -261,14 +267,14 @@ test('the owner reloading their own link sees no dialog', async ({ page }) => {
   await startupDone(page);
   await expect(page.locator('#received-banner')).toBeHidden();
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expect(page.locator('#project-select option:checked')).toHaveText('Maison du lien');
+  await expect(page.locator('#project-list [aria-checked=true]')).toHaveText('Maison du lien');
   await openFurnishings(page);
   await expect(page.locator('[data-furniture-edit-id]')).toHaveCount(1);
 });
 
 test('a link older than the local state offers to keep both', async ({ page }) => {
   await importLinkProject(page);
-  const before = await page.locator('#project-select option').count();
+  const before = await page.locator('#project-list [data-house]').count();
   const older = await sharedHash(page);
   // A change after emission makes the link divergent.
   await addFurniture(page, 'Chaise', 'Fauteuil lien');
@@ -282,10 +288,10 @@ test('a link older than the local state offers to keep both', async ({ page }) =
   // Adoption is asynchronous: counting before it has installed the copy would
   // suggest that the reload adds a project.
   await expect(page.locator('#toast')).toContainText('vos projets', HOUSE_LOAD);
-  await expect(page.locator('#project-select option')).toHaveCount(before + 1);
+  await expect(page.locator('#project-list [data-house]')).toHaveCount(before + 1);
   await page.reload();
   await startupDone(page);
-  await expect(page.locator('#project-select option')).toHaveCount(before + 1);
+  await expect(page.locator('#project-list [data-house]')).toHaveCount(before + 1);
   await expect(page.locator('#received-banner')).toBeHidden();
 });
 
@@ -306,7 +312,7 @@ test('at 50 projects, « Garder les deux » offers to replace a project from
   }, demo);
   await page.reload();
   await startupDone(page);
-  await expect(page.locator('#project-select')).toContainText('Remplissage 48');
+  await expect(page.locator('#project-list')).toContainText('Remplissage 48');
   await importLinkProject(page);
   const older = await sharedHash(page);
   await addFurniture(page, 'Chaise', 'Fauteuil limite');
@@ -321,7 +327,7 @@ test('at 50 projects, « Garder les deux » offers to replace a project from
   await first.goto(older);
   await startupDone(first);
   await expect(first.getByText('diffèrent', { exact: false })).toBeVisible({ timeout: 20_000 });
-  const total = await first.locator('#project-select option').count();
+  const total = await first.locator('#project-list [data-house]').count();
   await first.getByRole('button', { name: 'Garder les deux' }).click();
   const limit = first.getByRole('dialog', { name: /Limite de 50 projets/ });
   await expect(limit).toBeVisible();
@@ -330,7 +336,7 @@ test('at 50 projects, « Garder les deux » offers to replace a project from
   // Annuler deletes and adds nothing.
   await limit.getByRole('button', { name: 'Annuler' }).click();
   await expect(first.getByRole('dialog')).toHaveCount(0);
-  await expect(first.locator('#project-select option')).toHaveCount(total);
+  await expect(first.locator('#project-list [data-house]')).toHaveCount(total);
 
   // Replace: the copy is added, the chosen project disappears, the total stays at 50 imported.
   await first.close();
@@ -344,9 +350,9 @@ test('at 50 projects, « Garder les deux » offers to replace a project from
   await reopened.getByRole('button', { name: 'Remplacer ce projet' }).click();
   await expect(reopened.locator('#toast')).toContainText('vos projets', HOUSE_LOAD);
   await expect(reopened.locator('#fatal-error')).toBeHidden();
-  await expect(reopened.locator('#project-select option')).toHaveCount(total);
-  await expect(reopened.locator('#project-select')).not.toContainText('Remplissage 0');
-  await expect(reopened.locator('#project-select')).toContainText('Remplissage 48');
+  await expect(reopened.locator('#project-list [data-house]')).toHaveCount(total);
+  await expect(reopened.locator('#project-list')).not.toContainText('Remplissage 0');
+  await expect(reopened.locator('#project-list')).toContainText('Remplissage 48');
 });
 
 test('a refused URL publication does not turn the reload into a received link', async ({
@@ -411,7 +417,7 @@ test('a link with a corrupted hash keeps the local project with a warning', asyn
     timeout: 20_000,
   });
   await expect(page.locator('#received-banner')).toBeHidden();
-  await expect(page.locator('#project-select')).toContainText('Démonstration');
+  await expect(page.locator('#project-list')).toContainText('Démonstration');
 });
 
 test('a legacy #p1: link keeps the local project with a warning', async ({ page }) => {
@@ -422,5 +428,5 @@ test('a legacy #p1: link keeps the local project with a warning', async ({ page 
     timeout: 20_000,
   });
   await expect(page.locator('#received-banner')).toBeHidden();
-  await expect(page.locator('#project-select')).toContainText('Démonstration');
+  await expect(page.locator('#project-list')).toContainText('Démonstration');
 });

@@ -172,11 +172,6 @@ function refreshLayoutStatus() {
 
 function syncFurnitureTabCount(count: number) {
   el('#furniture-tab-count').textContent = String(count);
-  const railBadge = document.querySelector<HTMLElement>('#rail-furniture-count');
-  if (railBadge) {
-    railBadge.textContent = String(count);
-    setHidden(railBadge, count === 0);
-  }
 }
 
 const currentSessionKey = () => sessionKey(app.current.id, app.viewer.level.id);

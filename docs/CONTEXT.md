@@ -37,7 +37,7 @@ Requests arrive with the interface's (French) words. The code name is the one to
 | Image (PNG export)               | `ui/imageExport.ts`                                          |
 | Bob (mascot, tone of the copy)   | [BRAND.md](BRAND.md), `src/assets/brand/`                    |
 
-Toolbar buttons are `#tool-<name>` in `ui/appTemplate.ts`; their wiring is found with
+Toolbar buttons are `#tool-<name>` in `ui/toolColumn.ts`; their wiring is found with
 `grep -rn "tool-<name>" src/app`.
 
 ## Reading budget

@@ -57,11 +57,12 @@ import {
 import { loadProject, openSubproject } from './projectView';
 import { duplicateSubproject, openRemoveSubproject, renameSubproject } from './subprojectActions';
 import { openWithFeedback } from './projectOpening';
+import { setToolSheet, toolSheetOpen } from './toolSheet';
 import { touchWalkActive } from './touchWalk';
 import { chooseQuality, dismissStartCard, updateNavigationPreferences } from './preferences';
 import { adoptReceived, copyShareLink } from './shareLinkSync';
 import {
-  readSidebarPreferences,
+  readSidebarOpen,
   setHeaderMenu,
   setLevelMenu,
   setMode,
@@ -69,6 +70,7 @@ import {
   setAmbienceMenu,
   setNavigationPanel,
   setPlanColors,
+  setProjectMenu,
   setShowFps,
   setSidebar,
   setSidebarTab,
@@ -180,16 +182,12 @@ export function wireNavigationControls() {
               : 'house';
       setSidebarTab(next, true);
     });
-    el(`[data-rail-tab="${tab}"]`).addEventListener('click', () => {
-      setSidebar(true);
-      setSidebarTab(tab, true);
-    });
   }
   const responsiveSidebar = matchMedia('(min-width: 761px)');
   responsiveSidebar.addEventListener('change', () =>
     setSidebar(
       el('.workspace').classList.contains('inspecting') ||
-        (responsiveSidebar.matches && readSidebarPreferences().open),
+        (responsiveSidebar.matches && readSidebarOpen()),
       false,
     ),
   );
@@ -293,36 +291,38 @@ export function wireProjectControls() {
     setPlanColors(!viewer.planColors);
     viewer.canvas.focus({ preventScroll: true });
   });
-  el<HTMLSelectElement>('#project-select').addEventListener('change', (event) => {
-    const id = (event.target as HTMLSelectElement).value;
-    void openWithFeedback(() => loadProject(lastShownProject(id)?.id ?? id));
+  wirePopover({ menu: '#project-menu', button: '#project-button', set: setProjectMenu });
+  el('#project-menu').addEventListener('click', (event) => {
+    const item = (event.target as HTMLElement).closest<HTMLElement>('[role=menuitemradio]');
+    if (!item) return;
+    setProjectMenu(false);
+    if (item.getAttribute('aria-checked') === 'true') return;
+    const { house, subproject } = item.dataset;
+    if (house) void openWithFeedback(() => loadProject(lastShownProject(house)?.id ?? house));
+    else if (subproject) void openSubproject(subproject);
   });
-  el<HTMLSelectElement>('#subproject-select').addEventListener('change', (event) => {
-    void openSubproject((event.target as HTMLSelectElement).value);
-  });
+  // Before the actions themselves: a dialog one opens gives the focus back to « ⋯ ».
+  el('#header-more-menu').addEventListener(
+    'click',
+    (event) => {
+      if ((event.target as HTMLElement).closest('button')) setHeaderMenu(false);
+    },
+    true,
+  );
   for (const [id, action] of [
     ['#duplicate-subproject', () => void duplicateSubproject()],
     ['#rename-subproject', () => void renameSubproject()],
     ['#remove-subproject', openRemoveSubproject],
   ] as const)
-    el(id).addEventListener('click', () => {
-      setHeaderMenu(false);
-      action();
-    });
+    el(id).addEventListener('click', action);
   wirePopover({ menu: '#header-level-menu', button: '#header-level', set: setLevelMenu });
   wirePopover({ menu: '#header-more-menu', button: '#header-more', set: setHeaderMenu });
-  el('#export-project').addEventListener('click', () => {
-    setHeaderMenu(false);
-    downloadProject();
-  });
+  el('#export-project').addEventListener('click', () => downloadProject());
   el('#copy-link').addEventListener('click', () => void copyShareLink(openImageExport));
   el('#adopt-received-project').addEventListener('click', () => {
     if (app.receivedShare) void adoptReceived(app.receivedShare.document);
   });
-  el('#export-image').addEventListener('click', () => {
-    setHeaderMenu(false);
-    openImageExport();
-  });
+  el('#export-image').addEventListener('click', openImageExport);
   el('#select-tool').addEventListener('click', () => choosePlanTool('select'));
   el('#wall-tool').addEventListener('click', () => choosePlanTool('wall'));
   el('#plan-add').addEventListener('click', () => addToPlan());
@@ -408,7 +408,7 @@ export function wireViewportControls() {
     activeButton('#tool-circulation', display.circulation);
     setFurnitureCirculation(display.circulation);
   });
-  el('#tool-solar').addEventListener('click', () => app.solarPanel.open());
+  el('#tool-solar').addEventListener('click', () => app.solarPanel.toggleTimeline());
   wirePopover({ menu: '#ambience-menu', button: '#tool-ambience', set: setAmbienceMenu });
   el('#ambience-menu').addEventListener('click', (event) => {
     const choice = (event.target as HTMLElement).closest<HTMLElement>('[data-ambience]');
@@ -460,12 +460,8 @@ export function wireViewportControls() {
   el('#resume-walk').addEventListener('click', () => {
     viewer.captureMouse();
   });
-  el('#help').addEventListener('click', () => {
-    setHeaderMenu(false);
-    openFirstSteps();
-  });
+  el('#help').addEventListener('click', openFirstSteps);
   el('#first-steps').addEventListener('click', openFirstSteps);
-  el('#rail-first-steps').addEventListener('click', openFirstSteps);
   el('#start-card').addEventListener('click', (event) => {
     const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-start-action]');
     if (!button) return;
@@ -477,7 +473,7 @@ export function wireViewportControls() {
   const openSourceInfo = () =>
     openDialog('PLANS ET PRÉCISION', sourceDialogHtml(app.current, viewer.level));
   el('#source-info').addEventListener('click', openSourceInfo);
-  el('#rail-source-info').addEventListener('click', openSourceInfo);
+  el('#menu-source-info').addEventListener('click', openSourceInfo);
   const dialog = el<HTMLDialogElement>('#info-dialog');
   el('#close-dialog').addEventListener('click', () => dialog.close());
   dialog.addEventListener('close', () => pauseForDialog(false));
@@ -510,10 +506,14 @@ export function wireViewportControls() {
   // One Escape keypress closes at most the top-most non-modal layer.
   document.addEventListener('keydown', (event) => {
     if (event.code !== 'Escape' || document.querySelector('dialog[open]')) return;
-    if (!el('#header-more-menu').hidden) {
+    if (!el('#project-menu').hidden) {
+      setProjectMenu(false);
+    } else if (!el('#header-more-menu').hidden) {
       setHeaderMenu(false);
     } else if (!el('#header-level-menu').hidden) {
       setLevelMenu(false);
+    } else if (toolSheetOpen()) {
+      setToolSheet(false);
     } else if (!el('#navigation-panel').hidden) {
       setNavigationPanel(false);
     } else if (!el('#ambience-menu').hidden) {
@@ -533,6 +533,9 @@ export function wireViewportControls() {
       chevron.focus();
     } else if (clearSelectedFurniture()) {
       return;
+    } else if (app.solarPanel.timelineOpen) {
+      app.solarPanel.toggleTimeline();
+      el('#tool-solar').focus();
     } else if (el('.workspace').classList.contains('sidebar-open')) {
       setSidebar(false, false);
       el('#toggle-sidebar').focus();

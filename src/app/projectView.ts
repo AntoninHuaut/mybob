@@ -5,6 +5,7 @@ import { projectFinishes } from '../scene/finishMaps';
 import { setHidden } from '../ui/domWrites';
 import { shortLevelName } from '../ui/format';
 import { icon } from '../ui/icons';
+import { chooseItem, menuChoice } from '../ui/menuChoice';
 import { minimap } from '../ui/minimap';
 import {
   roomDetailHtml,
@@ -89,20 +90,16 @@ export function loadProject(
   viewer.setDimensions(app.display.dimensions);
   mountFurniture();
   renderSectionRange(viewer.level.ceilingHeight);
-  const projectSelect = el<HTMLSelectElement>('#project-select');
+  const houseList = el('#project-list');
   if (received) {
     // The received project is not in the list: a dedicated entry, removed on the next
     // normal load by renderProjectOptions.
-    if (!projectSelect.querySelector(`option[value="${CSS.escape(houseId(p))}"]`)) {
-      const option = document.createElement('option');
-      option.value = houseId(p);
-      option.textContent = `${p.name} - reçu`;
-      projectSelect.append(option);
-    }
+    if (!houseList.querySelector(`[data-house="${CSS.escape(houseId(p))}"]`))
+      houseList.append(menuChoice('house', houseId(p), `${p.name} - reçu`));
   } else {
     renderProjectOptions();
   }
-  projectSelect.value = houseId(p);
+  chooseItem(houseList, 'house', houseId(p));
   renderSubprojectOptions();
   el('#header-project').textContent = p.name;
   el('#project-description').textContent = p.description;
@@ -146,17 +143,16 @@ export function loadProject(
 export function renderSubprojectOptions() {
   const all = displayedSubprojects();
   const several = all.length > 1;
-  setHidden(el('#subproject-wrap'), !several);
-  const select = el<HTMLSelectElement>('#subproject-select');
-  select.replaceChildren(
-    ...all.map(({ id, subproject, name }) => {
-      const option = document.createElement('option');
-      option.value = id;
-      option.textContent = subproject?.name ?? name;
-      return option;
-    }),
+  setHidden(el('#subproject-section'), !several);
+  const list = el('#subproject-list');
+  list.replaceChildren(
+    ...all.map(({ id, subproject, name }) =>
+      menuChoice('subproject', id, subproject?.name ?? name),
+    ),
   );
-  select.value = app.current.id;
+  chooseItem(list, 'subproject', app.current.id);
+  setHidden(el('#header-subproject'), !several);
+  el('#header-subproject').textContent = app.current.subproject?.name ?? app.current.name;
   setHidden(el('#rename-subproject'), !several);
   setHidden(el('#remove-subproject'), !several);
   for (const action of ['duplicate', 'rename', 'remove'])
@@ -224,27 +220,14 @@ function renderLevelChrome() {
   if (multiLevel) {
     const sorted = [...app.current.levels].sort((a, b) => b.elevation - a.elevation);
     for (const candidate of sorted) {
-      const item = document.createElement('button');
-      item.type = 'button';
-      item.setAttribute('role', 'menuitemradio');
-      item.setAttribute('aria-checked', String(candidate.id === level.id));
-      item.className = candidate.id === level.id ? 'active' : '';
-      const label = document.createElement('span');
-      label.textContent = candidate.name;
-      item.append(label);
-      if (candidate.id === level.id) {
-        const check = document.createElement('span');
-        check.className = 'breadcrumb-level-check';
-        check.setAttribute('aria-hidden', 'true');
-        check.innerHTML = icon('check', 14);
-        item.append(check);
-      }
+      const item = menuChoice('level', candidate.id, candidate.name);
       item.addEventListener('click', () => {
         setLevelMenu(false);
         if (candidate.id !== level.id) void loadLevel(candidate.id);
       });
       menu.append(item);
     }
+    chooseItem(menu, 'level', level.id);
   }
   el('#room-count').textContent = String(listedRooms(level).length).padStart(2, '0');
   renderRooms();

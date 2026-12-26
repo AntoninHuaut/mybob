@@ -10,6 +10,7 @@ export class SolarTimeline {
   readonly element = document.createElement('div');
   private settings?: SolarSettings;
   private offered = true;
+  private opened = false;
   private instant = new Date();
   private day?: SolarDay;
   private dayKey = '';
@@ -24,6 +25,7 @@ export class SolarTimeline {
     host: HTMLElement,
     private onChange: (instant: Date) => void,
     onSettings: () => void,
+    private onOpen: (open: boolean) => void,
   ) {
     this.element.className = 'solar-timeline';
     setHidden(this.element, true);
@@ -79,12 +81,25 @@ export class SolarTimeline {
     if (this.offered === offered) return;
     this.offered = offered;
     if (!offered) this.stopAnimation();
-    setHidden(this.element, !this.settings || !offered);
+    this.show();
+  }
+  get open() {
+    return !this.element.hidden;
+  }
+  /** On demand: the sun keeps its hour while its bar is away. */
+  setOpen(open: boolean) {
+    this.opened = open;
+    if (!open) this.stopAnimation();
+    this.show();
+  }
+  private show() {
+    setHidden(this.element, !this.settings || !this.offered || !this.opened);
+    this.onOpen(this.open);
   }
   update(settings: SolarSettings | undefined, instant: Date) {
     this.settings = settings;
     this.instant = instant;
-    setHidden(this.element, !settings || !this.offered);
+    this.show();
     if (!settings) {
       this.stopAnimation();
       return;

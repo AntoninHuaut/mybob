@@ -73,8 +73,10 @@ export function editReserve(layout: {
   short: boolean;
   /** Height taken at the bottom by the settings on a phone, which hide the hint. */
   covered?: number;
+  /** Height of the views at the bottom of an upright phone. */
+  nav?: number;
 }) {
-  const { barBottom, stackRight, hintHeight, left, narrow, short, covered } = layout;
+  const { barBottom, stackRight, hintHeight, left, narrow, short, covered, nav } = layout;
   const options = STACK_GAP + Math.max(layout.optionsHeight, OPTIONS_ROW_MIN);
   const hint = STACK_GAP + Math.max(hintHeight, HINT_BAND);
   return {
@@ -84,7 +86,9 @@ export function editReserve(layout: {
       ? { bottom: covered + EDIT_CLEARANCE }
       : short
         ? { bottom: Math.round(hintHeight + 2 * EDIT_CLEARANCE) }
-        : {}),
+        : nav
+          ? { bottom: Math.round(nav + EDIT_CLEARANCE) }
+          : {}),
     ...(left > 0 ? { left } : {}),
   };
 }

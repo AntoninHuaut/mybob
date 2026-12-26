@@ -90,8 +90,12 @@ test('compact first steps leave the house clear and reopen from the keyboard', a
   await page.goto('/');
   await startupDone(page);
   await expect(page.locator('#start-card')).toBeHidden();
-  const help = page.locator('#rail-first-steps');
+  const help = page.locator('#header-more');
   await help.focus();
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('ArrowUp');
+  await expect(page.locator('#menu-source-info')).toBeFocused();
+  await page.keyboard.press('ArrowUp');
   await page.keyboard.press('Enter');
   await expect(page.locator('[data-testid="first-steps-list"]')).toBeVisible();
   await page.keyboard.press('Escape');

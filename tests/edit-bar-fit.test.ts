@@ -107,6 +107,11 @@ test('a phone keeps the plan readable: no tool column, no options band when shor
   };
   assert.deepEqual(editReserve(layout), { top: 336, right: 76 });
   assert.deepEqual(editReserve({ ...layout, narrow: true }), { top: 336, right: 12 });
+  assert.deepEqual(editReserve({ ...layout, narrow: true, nav: 62 }), {
+    top: 336,
+    right: 12,
+    bottom: 74,
+  });
   assert.deepEqual(editReserve({ ...layout, narrow: true, covered: 400 }), {
     top: 212,
     right: 12,

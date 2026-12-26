@@ -93,9 +93,6 @@
   --backdrop: rgb(32 49 46 / 44%);
   --control-height-sm: 34px;
   --control-height: 38px;
-  --sidebar-panel-width: 304px;
-  --header: 50px;
-  --header-offset: 74px;
 
   font-family: var(--font-sans);
   font-synthesis: none;
@@ -452,52 +449,13 @@
     cursor: default;
   }
 
-  /* Full-width selects inside forms and panels (header #quality stays content-sized). */
+  /* Full-width selects inside forms and panels. */
   .arrangement-panel select.select,
   .furniture-field select.select,
   .dialog-form select.select,
   .solar-form select.select,
   .plan-inspector-form select.select {
     width: 100%;
-  }
-
-  /* Project header select sits inside .header-select-wrap which owns border, house icon & focus ring. */
-  .header-select-wrap {
-    /* Opaque: the picker icon's gradient fades a long name out before the chevron. */
-    --select-bg: var(--surface-subtle);
-  }
-  .header-select-wrap:is(:hover, :focus-within, :has(select:open)) {
-    --select-bg: var(--surface);
-  }
-  .header-select-wrap select.select {
-    --select-bg: inherit;
-    width: 100%;
-    height: 100%;
-    min-height: 0;
-    border: 0;
-    border-radius: 0;
-    background-color: transparent;
-    padding: 0 30px 0 30px;
-    font-weight: 500;
-    box-shadow: none;
-  }
-  /* No icon before the sub-project. */
-  .header-select-wrap #subproject-select {
-    padding-left: 12px;
-  }
-  #quality.select {
-    --select-bg: transparent;
-  }
-  /* The open quality select carries the same teal ring as the level selector wrap. */
-  #quality.select:open {
-    border-color: var(--ring);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--ring) 50%, transparent);
-  }
-  .header-select-wrap select.select:focus-visible {
-    outline: none;
-    border-color: transparent;
-    box-shadow: none;
-    --tw-ring-shadow: 0 0 #0000;
   }
 
   @supports (appearance: base-select) {
