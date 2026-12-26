@@ -246,8 +246,16 @@ function assertProjectsUnchanged() {
   }
 }
 
-/** Saves a geometry edit while leaving independently stored layouts and finishes intact. */
-export function savePlanProject(before: HouseProject, after: HouseProject, showLevel?: string) {
+/**
+ * Saves a geometry edit and shows it. `moveLocalData` brings the furniture and paint stored apart
+ * in line with it: when any part fails, all of it is put back and the error goes to the caller.
+ */
+export function savePlanProject(
+  before: HouseProject,
+  after: HouseProject,
+  moveLocalData: () => void,
+  showLevel?: string,
+) {
   assertProjectsUnchanged();
   if (app.readOnlyLink || before.id !== app.current.id || !imported.includes(before))
     throw new Error('Le projet a changé. Rouvrez le plan.');
@@ -260,13 +268,27 @@ export function savePlanProject(before: HouseProject, after: HouseProject, showL
   const keep = in3d
     ? { mode: 'overview' as const, exterior: false, camera: app.viewer.cameraView() }
     : { mode: 'plan' as const, exterior: false };
-  writeProjects(next);
+  const { layoutSession } = app;
+  const furniture = layoutSession.capture(before.id);
+  const saved = backup([furnishingStorageKey(before.id), paintStorageKey(before.id)]);
+  const putBack = () => {
+    restoreBackup(saved);
+    layoutSession.restore(before.id, furniture);
+  };
+  try {
+    moveLocalData();
+    writeProjects(next);
+  } catch (error) {
+    putBack();
+    throw error;
+  }
   imported = next;
   try {
     renderProjectOptions();
     loadProject(after.id, levelId, undefined, keep);
     if (view) app.viewer.restorePlanView(view);
   } catch (error) {
+    putBack();
     writeProjects(previous);
     imported = previous;
     renderProjectOptions();

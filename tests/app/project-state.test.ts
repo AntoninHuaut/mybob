@@ -67,6 +67,51 @@ test('undoing a level deletion gives back its furniture and its paint', async ()
   assert.deepEqual(pieces('undo-level', UPPER), upstairs);
 });
 
+test('a plan edit whose furniture cannot be saved is refused whole, and so is its undo', async () => {
+  await open('refused-level');
+  const furnishing = furnishingStorageKey('refused-level');
+  const room = house.demo().levels[1].rooms[0].id;
+  localStorage.setItem(
+    'maison-atelier:paint:refused-level',
+    JSON.stringify({ [UPPER]: { [room]: '#123456' } }),
+  );
+  const stored = () => ({ ...localStorage });
+  const refused = (act: () => void) => {
+    const before = stored();
+    const shown = { project: house.app.current, history: house.planHistory.planHistory(edited()) };
+    const upstairs = pieces('refused-level', UPPER);
+    const real = localStorage;
+    const failing = new Proxy(real, {
+      get: (target, name) => {
+        if (name === 'setItem')
+          return (key: string, value: string) => {
+            // The old text always fits: it was there.
+            if (key === furnishing && value !== before[furnishing]) throw new Error('Quota');
+            target.setItem(key, value);
+          };
+        const value = Reflect.get(target, name, target);
+        return typeof value === 'function' ? value.bind(target) : value;
+      },
+    });
+    Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: failing });
+    try {
+      assert.throws(act, /rien n’a été changé/);
+    } finally {
+      Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: real });
+    }
+    assert.deepEqual(stored(), before);
+    assert.equal(house.app.current, shown.project);
+    assert.deepEqual(house.planHistory.planHistory(edited()), shown.history);
+    assert.deepEqual(pieces('refused-level', UPPER), upstairs);
+    assert.equal(house.app.layoutSession.hasUnsaved, false);
+  };
+  refused(deleteUpper);
+  deleteUpper();
+  refused(() => stepPlan('undo'));
+  stepPlan('undo');
+  assert.equal(house.app.current.levels.length, 2);
+});
+
 test('choosing another level keeps the scene and mounts that level’s furniture', async () => {
   await open('level-choice');
   house.view.loadProject('level-choice', GROUND);
