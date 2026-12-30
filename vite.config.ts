@@ -1,4 +1,5 @@
 import { readdirSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig, type PluginOption } from 'vite';
 
@@ -38,6 +39,8 @@ export default defineConfig(({ mode }) => {
             for (const name of [
               'favicon.svg',
               'og.jpg',
+              'robots.txt',
+              'sitemap.xml',
               '404.html',
               '_headers',
               'projects/studio-demo.json',
@@ -51,33 +54,57 @@ export default defineConfig(({ mode }) => {
           },
           configureServer(server) {
             server.middlewares.use((request, response, next) => {
+              const pathname = (request.url ?? '').split('?')[0];
+              if (pathname === '/app' || pathname === '/app/') {
+                request.url = `/app.html${(request.url ?? '').slice(pathname.length)}`;
+                return next();
+              }
               const files: Record<string, string> = {
                 '/favicon.svg': 'favicon.svg',
                 '/og.jpg': 'og.jpg',
+                '/robots.txt': 'robots.txt',
+                '/sitemap.xml': 'sitemap.xml',
                 '/projects/studio-demo.json': 'projects/studio-demo.json',
               };
-              const file = files[(request.url ?? '').split('?')[0]];
+              const file = files[pathname];
               if (!file) return next();
-              response.setHeader(
-                'Content-Type',
-                file.endsWith('.json')
-                  ? 'application/json'
-                  : file.endsWith('.jpg')
-                    ? 'image/jpeg'
-                    : 'image/svg+xml',
-              );
+              const mime = file.endsWith('.json')
+                ? 'application/json'
+                : file.endsWith('.jpg')
+                  ? 'image/jpeg'
+                  : file.endsWith('.txt')
+                    ? 'text/plain; charset=utf-8'
+                    : file.endsWith('.xml')
+                      ? 'application/xml; charset=utf-8'
+                      : 'image/svg+xml';
+              response.setHeader('Content-Type', mime);
               response.end(readFileSync(new URL(`./public/${file}`, import.meta.url)));
+            });
+          },
+          configurePreviewServer(server) {
+            server.middlewares.use((request, _response, next) => {
+              const pathname = (request.url ?? '').split('?')[0];
+              if (pathname === '/app' || pathname === '/app/') {
+                request.url = `/app.html${(request.url ?? '').slice(pathname.length)}`;
+              }
+              next();
             });
           },
         },
       ]
     : [];
   return {
+    // Two HTML entries (`/` landing page and `/app` 3D app): MPA mode avoids SPA fallback to `/`.
+    appType: 'mpa',
     // Deep Babylon imports must share one shader registry in the development server.
     optimizeDeps: { exclude: ['@babylonjs/core'] },
     publicDir: publicBuild ? false : 'public',
     build: {
       rollupOptions: {
+        input: {
+          index: fileURLToPath(new URL('./index.html', import.meta.url)),
+          app: fileURLToPath(new URL('./app.html', import.meta.url)),
+        },
         output: {
           // A dot, not Vite's dash: browsers hold year-long copies of an HTML page under some of
           // the dashed names, served in place of scripts a deployment had not delivered yet.

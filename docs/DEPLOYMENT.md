@@ -2,7 +2,7 @@
 
 ## Public publication, local house data
 
-`pnpm run build` produces a public application with **only the demonstration studio**. Vite does not copy the `public/` folder: a plugin explicitly bundles the favicon, `og.jpg`, `404.html`, `_headers` and `studio-demo.json`. Any personal plan (`public/projects/private-*.json`; git ignores every file of that folder but the two fictitious projects), PDFs and building-site photos are not part of this artefact.
+`pnpm run build` produces a public site with `/` as the static landing page (`index.html`, `src/home.css`), `/app` as the 3D application (`app.html`) and **only the demonstration studio**. Vite does not copy the `public/` folder: a plugin explicitly bundles `favicon.svg`, `og.jpg`, `robots.txt`, `sitemap.xml`, `404.html`, `_headers` and `studio-demo.json`. Any personal plan (`public/projects/private-*.json`; git ignores every file of that folder but the two fictitious projects), PDFs and building-site photos are not part of this artefact.
 
 Furniture, solar settings and imported projects are processed and kept in the browser. Their export stays a personal file. This data is not sent to Cloudflare by the application. Changing the site origin does not transfer browser storage: **export the project and its arrangement from the old private site before the migration**, then import that file on the new site.
 

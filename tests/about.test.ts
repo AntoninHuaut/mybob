@@ -18,6 +18,10 @@ test('about dialog states the licence, contact, local data and hosting', () => {
   const mail = window.document.querySelector('a[href="mailto:mybob@antoninhuaut.fr"]');
   assert.ok(mail, 'contact link points to mybob@antoninhuaut.fr');
 
+  const home = window.document.querySelector('a[href="/"]');
+  assert.ok(home, 'home link points back to the landing page');
+  assert.match(home.textContent ?? '', /Revoir la page d’accueil/);
+
   const externalLinks = [...window.document.querySelectorAll('a[target="_blank"]')];
   assert.ok(externalLinks.length >= 2, 'GitHub and licence links open externally');
   for (const link of externalLinks) {

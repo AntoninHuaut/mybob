@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { startupDone } from './startup';
 import { clickHeaderMenuAction } from './headerMenu';
 test('transparent background refreshes only an active level preview', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/app');
   await startupDone(page);
   await page.getByRole('button', { name: 'Visite', exact: true }).click();
   await page.locator('#capture-mouse').click();

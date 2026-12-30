@@ -45,7 +45,7 @@ const partition = (level: ExportedLevel) => level.walls.find((w) => !w.exterior)
 
 test.beforeEach(async ({ page }) => {
   await page.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, (route) => route.abort());
-  await page.goto('/');
+  await page.goto('/app');
   await startupDone(page);
   await expect(page.locator('#project-list')).toContainText('Démonstration');
 });

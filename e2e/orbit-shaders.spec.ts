@@ -25,7 +25,7 @@ test('repeated automatic cutaways reuse shader programs while orbiting', async (
     if (WebGL2RenderingContext.prototype.hasOwnProperty('linkProgram'))
       trackLinks(WebGL2RenderingContext.prototype);
   });
-  await page.goto('/');
+  await page.goto('/app');
   await startupDone(page);
   await expect(page.locator('#project-list')).toContainText('Démonstration');
   const canvas = page.locator('#scene');

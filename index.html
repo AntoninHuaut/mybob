@@ -27,23 +27,171 @@
     <meta property="og:image:alt" content="Vue 3D d’une maison meublée dans MyBob" />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <style>
-      /* Shown until main.ts replaces #app: same colours as .loading, so nothing flashes. */
-      .boot {
-        position: fixed;
-        inset: 0;
-        display: grid;
-        place-items: center;
-        background: #f7f6f1;
-        color: #53665e;
-        font:
-          14px system-ui,
-          sans-serif;
+    <link rel="stylesheet" href="/src/home.css" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebSite",
+        "name": "MyBob",
+        "url": "https://mybob.antoninhuaut.fr/",
+        "inLanguage": "fr-FR"
       }
-    </style>
+    </script>
   </head>
   <body>
-    <div id="app"><div class="boot" role="status">Votre maison prend forme…</div></div>
-    <script type="module" src="/src/main.ts"></script>
+    <header class="site-header">
+      <div class="container header-inner">
+        <a class="brand" href="/">
+          <img src="/src/assets/brand/bob-portrait.png" alt="" width="36" height="36" />
+          <span>My<span class="brand-bob">Bob</span></span>
+        </a>
+        <nav aria-label="Navigation principale">
+          <a class="nav-link" href="/app">Ouvrir l’atelier</a>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div class="container hero-grid">
+          <div class="hero-copy">
+            <p class="eyebrow">Atelier 3D dans le navigateur</p>
+            <h1>Dessinez votre maison, meublez-la et visitez-la en 3D.</h1>
+            <p class="lead">Gratuit, sans compte. Vos plans restent sur votre appareil.</p>
+            <div class="actions">
+              <a class="button primary" href="/app">Visiter la démo</a>
+              <a class="button secondary" href="/app?nouveau">Dessiner ma maison</a>
+            </div>
+          </div>
+          <figure class="hero-figure">
+            <img
+              src="/src/assets/home/home-overview.jpg"
+              alt="Vue 3D en coupe d’une maison meublée dans MyBob"
+              width="1440"
+              height="900"
+              fetchpriority="high"
+            />
+          </figure>
+        </div>
+      </section>
+
+      <section class="features" aria-label="Fonctionnalités">
+        <div class="container feature-grid">
+          <article class="card">
+            <img
+              src="/src/assets/home/home-plan.jpg"
+              alt="Plan 2D coté avec murs, portes et pièces dans MyBob"
+              width="1440"
+              height="900"
+              loading="lazy"
+            />
+            <div class="card-body">
+              <h2>Dessinez</h2>
+              <p>
+                Tracez vos murs au centimètre, ajoutez portes, fenêtres, escaliers, étages et
+                toiture, ou calquez une image de plan existant (PNG, JPEG ou WebP).
+              </p>
+            </div>
+          </article>
+
+          <article class="card">
+            <img
+              src="/src/assets/home/home-exterior.jpg"
+              alt="Vue extérieure de la maison avec sa toiture et son terrain"
+              width="1440"
+              height="900"
+              loading="lazy"
+            />
+            <div class="card-body">
+              <h2>Meublez</h2>
+              <p>
+                Essayez canapés, lits, cuisine et rangements à l’échelle, comparez plusieurs
+                variantes en sous-projets et vérifiez l’ensoleillement selon l’orientation.
+              </p>
+            </div>
+          </article>
+
+          <article class="card">
+            <img
+              src="/src/assets/home/home-walk.jpg"
+              alt="Visite intérieure à hauteur d’yeux dans le séjour"
+              width="1440"
+              height="900"
+              loading="lazy"
+            />
+            <div class="card-body">
+              <h2>Visitez et partagez</h2>
+              <p>
+                Marchez dans chaque pièce à hauteur d’yeux, ouvrez les portes, allumez les lampes,
+                testez en casque VR et partagez votre maison par un simple lien.
+              </p>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <section class="faq" aria-labelledby="faq-title">
+        <div class="container faq-inner">
+          <h2 id="faq-title">Questions fréquentes</h2>
+          <dl class="faq-list">
+            <div class="faq-item">
+              <dt>Est-ce gratuit ?</dt>
+              <dd>
+                Oui, MyBob est gratuit pour un usage non commercial (licence PolyForm Noncommercial
+                1.0.0), sans compte et sans abonnement. Pour un usage professionnel, contactez-moi
+                par e-mail.
+              </dd>
+            </div>
+            <div class="faq-item">
+              <dt>Où sont enregistrés mes plans ?</dt>
+              <dd>
+                Uniquement sur votre appareil, dans le stockage local de votre navigateur. Aucun
+                compte et aucun serveur ne stocke vos plans ; vous pouvez les exporter en fichier
+                JSON à tout moment.
+              </dd>
+            </div>
+            <div class="faq-item">
+              <dt>Puis-je partir d’un plan existant ?</dt>
+              <dd>
+                Oui : dans la vue Plan, vous pouvez importer une image (PNG, JPEG ou WebP), la
+                mettre à l’échelle et calquer vos murs par-dessus. L’import direct de fichiers PDF
+                et la conversion automatique ne sont pas proposés.
+              </dd>
+            </div>
+            <div class="faq-item">
+              <dt>Est-ce que ça marche sur téléphone ?</dt>
+              <dd>
+                Oui pour consulter un projet, mesurer et visiter la maison en 3D. Pour dessiner un
+                plan complet ou aménager précisément, un ordinateur avec clavier et souris reste
+                plus confortable.
+              </dd>
+            </div>
+          </dl>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <p>
+          <strong>MyBob</strong> — Faites de la place à vos idées. Gratuit pour un usage non
+          commercial (<a
+            href="https://github.com/AntoninHuaut/mybob/blob/main/LICENCE.md"
+            target="_blank"
+            rel="noopener noreferrer"
+            >PolyForm Noncommercial 1.0.0</a
+          >). Pour un usage professionnel, contactez-moi :
+          <a href="mailto:mybob@antoninhuaut.fr">mybob@antoninhuaut.fr</a>.
+        </p>
+        <p class="footer-meta">
+          <a href="/app">Ouvrir l’atelier</a>
+          ·
+          <a href="https://github.com/AntoninHuaut/mybob" target="_blank" rel="noopener noreferrer"
+            >GitHub</a
+          >
+          · Hébergé par Cloudflare, Inc., 101 Townsend St., San Francisco, CA 94107, États-Unis.
+        </p>
+      </div>
+    </footer>
   </body>
 </html>

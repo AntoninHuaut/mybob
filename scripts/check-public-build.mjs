@@ -6,7 +6,15 @@ const demoName = 'projects/studio-demo.json';
 const defaultProjects = new URL('../public/projects/', import.meta.url);
 const publicSources = new URL('../public/', import.meta.url);
 /** Copied as they are from `public/`: any other content under these names is a leak or a mistake. */
-const fixedFiles = ['favicon.svg', 'og.jpg', '404.html', '_headers', demoName];
+const fixedFiles = [
+  'favicon.svg',
+  'og.jpg',
+  'robots.txt',
+  'sitemap.xml',
+  '404.html',
+  '_headers',
+  demoName,
+];
 /** The title every house drawn in the app starts with (`emptyHouse`), so the app holds it too. */
 const genericTitles = ['Dessin en plan'];
 
@@ -67,9 +75,11 @@ export async function verifyPublicBuild(directory, { projectsDirectory = default
       const name = relative(root, path).replaceAll('\\', '/');
       const allowed =
         name === 'index.html' ||
+        name === 'app.html' ||
         fixedFiles.includes(name) ||
         /^assets\/[\w.-]+\.(?:js|css|woff2?)$/.test(name) ||
-        /^assets\/bob-[\w-]+\.png$/.test(name);
+        /^assets\/bob-[\w-]+\.png$/.test(name) ||
+        /^assets\/home-[\w.-]+\.jpg$/.test(name);
       if (!allowed) throw new Error(`File not meant for publication: ${name}`);
       if (fixedFiles.includes(name)) {
         if (!(await readFile(path)).equals(await readFile(new URL(name, publicSources))))
@@ -88,7 +98,7 @@ export async function verifyPublicBuild(directory, { projectsDirectory = default
   await inspect(root);
   // Without it, Pages answers a missing script with index.html, cached for a year as that script.
   if (!files.includes('404.html')) throw new Error('404.html missing.');
-  if (!files.includes('index.html') || !files.includes(demoName))
+  if (!files.includes('index.html') || !files.includes('app.html') || !files.includes(demoName))
     throw new Error('Public application or demonstration missing.');
   return files;
 }

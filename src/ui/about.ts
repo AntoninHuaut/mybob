@@ -11,5 +11,6 @@ export function aboutHtml(): string {
     '<p>Aucun compte et aucun serveur pour vos plans : vos projets, vos meubles et vos réglages restent enregistrés dans votre navigateur.</p>',
     '<h3>Hébergement</h3>',
     '<p>Site hébergé par Cloudflare, Inc., 101 Townsend St., San Francisco, CA 94107, États-Unis.</p>',
+    '<p><a href="/">Revoir la page d’accueil</a></p>',
   ].join('');
 }

@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f7f6f1" />
+    <meta
+      name="description"
+      content="MyBob vous aide à explorer votre maison en 3D, à l’échelle, et à imaginer vos aménagements."
+    />
+    <title>MyBob - Atelier 3D</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <style>
+      /* Shown until main.ts replaces #app: same colours as .loading, so nothing flashes. */
+      .boot {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        background: #f7f6f1;
+        color: #53665e;
+        font:
+          14px system-ui,
+          sans-serif;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app"><div class="boot" role="status">Votre maison prend forme…</div></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

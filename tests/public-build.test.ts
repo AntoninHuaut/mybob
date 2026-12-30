@@ -12,6 +12,7 @@ async function fixture(run: (root: string) => Promise<void>) {
     await mkdir(join(root, 'projects'));
     await mkdir(join(root, 'assets'));
     await writeFile(join(root, 'index.html'), '<html lang="fr"></html>');
+    await writeFile(join(root, 'app.html'), '<html lang="fr"></html>');
     for (const name of ['404.html', 'projects/studio-demo.json'])
       await copyFile(new URL(`../public/${name}`, import.meta.url), join(root, name));
     await run(root);
@@ -157,11 +158,18 @@ test('public build rejects original documents and missing demonstrations', () =>
     await assert.rejects(verifyPublicBuild(root), /demonstration missing/);
   }));
 
-test('public build accepts og.jpg from public/ and rejects tampered or other JPEG images', () =>
+test('public build accepts og.jpg, robots.txt, sitemap.xml and home-*.jpg and rejects other JPEG images', () =>
   fixture(async (root) => {
-    await copyFile(new URL('../public/og.jpg', import.meta.url), join(root, 'og.jpg'));
+    for (const name of ['og.jpg', 'robots.txt', 'sitemap.xml']) {
+      await copyFile(new URL(`../public/${name}`, import.meta.url), join(root, name));
+    }
+    await writeFile(join(root, 'assets/home-overview.abc123.jpg'), 'image');
     const files = await verifyPublicBuild(root);
     assert.ok(files.includes('og.jpg'));
+    assert.ok(files.includes('robots.txt'));
+    assert.ok(files.includes('sitemap.xml'));
+    assert.ok(files.includes('app.html'));
+    assert.ok(files.includes('assets/home-overview.abc123.jpg'));
 
     await writeFile(join(root, 'og.jpg'), 'not-the-public-og');
     await assert.rejects(verifyPublicBuild(root), /Not the file of public\/: og\.jpg/);
@@ -169,6 +177,12 @@ test('public build accepts og.jpg from public/ and rejects tampered or other JPE
     await copyFile(new URL('../public/og.jpg', import.meta.url), join(root, 'og.jpg'));
     await writeFile(join(root, 'other.jpg'), 'image');
     await assert.rejects(verifyPublicBuild(root), /File not meant for publication: other\.jpg/);
+    await rm(join(root, 'other.jpg'));
+    await writeFile(join(root, 'assets/personal-photo.jpg'), 'image');
+    await assert.rejects(
+      verifyPublicBuild(root),
+      /File not meant for publication: assets\/personal-photo\.jpg/,
+    );
   }));
 
 test('public build rejects unapproved image assets', () =>
