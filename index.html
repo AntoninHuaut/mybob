@@ -42,7 +42,7 @@
     <header class="site-header">
       <div class="container header-inner">
         <a class="brand" href="/">
-          <img src="/src/assets/brand/bob-portrait.png" alt="" width="36" height="36" />
+          <img src="/src/assets/brand/bob-portrait.png" alt="" width="32" height="32" />
           <span>My<span class="brand-bob">Bob</span></span>
         </a>
         <nav aria-label="Navigation principale">
@@ -55,15 +55,17 @@
       <section class="hero">
         <div class="container hero-grid">
           <div class="hero-copy">
-            <p class="eyebrow">Atelier 3D dans le navigateur</p>
             <h1>Dessinez votre maison, meublez-la et visitez-la en 3D.</h1>
-            <p class="lead">Gratuit, sans compte. Vos plans restent sur votre appareil.</p>
+            <p class="lead">
+              Faites de la place à vos idées. Gratuit, sans compte : vos plans restent sur votre
+              appareil.
+            </p>
             <div class="actions">
               <a class="button primary" href="/app">Visiter la démo</a>
               <a class="button secondary" href="/app?nouveau">Dessiner ma maison</a>
             </div>
           </div>
-          <figure class="hero-figure">
+          <figure class="plate hero-plate">
             <img
               src="/src/assets/home/home-overview.jpg"
               alt="Vue 3D en coupe d’une maison meublée dans MyBob"
@@ -71,99 +73,126 @@
               height="900"
               fetchpriority="high"
             />
+            <figcaption class="plate-caption">
+              <span>Vue 3D ouverte</span>
+              <span>Maison de démonstration</span>
+            </figcaption>
           </figure>
         </div>
       </section>
 
-      <section class="features" aria-label="Fonctionnalités">
-        <div class="container feature-grid">
-          <article class="card">
-            <img
-              src="/src/assets/home/home-plan.jpg"
-              alt="Plan 2D coté avec murs, portes et pièces dans MyBob"
-              width="1440"
-              height="900"
-              loading="lazy"
-            />
-            <div class="card-body">
+      <section class="showcase" aria-label="Fonctionnalités">
+        <div class="container">
+          <article class="step">
+            <div class="step-copy">
+              <span class="step-index" aria-hidden="true">01</span>
               <h2>Dessinez</h2>
               <p>
-                Tracez vos murs au centimètre, ajoutez portes, fenêtres, escaliers, étages et
-                toiture, ou calquez une image de plan existant (PNG, JPEG ou WebP).
+                Tracez vos murs au centimètre, posez portes, fenêtres, escaliers, étages et toiture.
+                Vous partez d’un plan existant ? Importez son image (PNG, JPEG ou WebP) pour calquer
+                dessus.
               </p>
             </div>
+            <figure class="plate">
+              <img
+                src="/src/assets/home/home-plan.jpg"
+                alt="Plan 2D coté avec murs, portes et pièces dans MyBob"
+                width="1440"
+                height="900"
+                loading="lazy"
+              />
+              <figcaption class="plate-caption">
+                <span>Vue Plan</span>
+                <span>Cotes et surfaces au m²</span>
+              </figcaption>
+            </figure>
           </article>
 
-          <article class="card">
-            <img
-              src="/src/assets/home/home-exterior.jpg"
-              alt="Vue extérieure de la maison avec sa toiture et son terrain"
-              width="1440"
-              height="900"
-              loading="lazy"
-            />
-            <div class="card-body">
+          <article class="step step-reverse">
+            <div class="step-copy">
+              <span class="step-index" aria-hidden="true">02</span>
               <h2>Meublez</h2>
               <p>
-                Essayez canapés, lits, cuisine et rangements à l’échelle, comparez plusieurs
-                variantes en sous-projets et vérifiez l’ensoleillement selon l’orientation.
+                Placez canapés, lits, cuisine et rangements à l’échelle. Comparez plusieurs
+                aménagements en sous-projets et observez la lumière selon l’orientation de la
+                maison.
               </p>
             </div>
+            <figure class="plate">
+              <img
+                src="/src/assets/home/home-exterior.jpg"
+                alt="Vue extérieure de la maison avec sa toiture et son terrain"
+                width="1440"
+                height="900"
+                loading="lazy"
+              />
+              <figcaption class="plate-caption">
+                <span>Maison fermée</span>
+                <span>Toiture, façades et terrain</span>
+              </figcaption>
+            </figure>
           </article>
 
-          <article class="card">
-            <img
-              src="/src/assets/home/home-walk.jpg"
-              alt="Visite intérieure à hauteur d’yeux dans le séjour"
-              width="1440"
-              height="900"
-              loading="lazy"
-            />
-            <div class="card-body">
+          <article class="step">
+            <div class="step-copy">
+              <span class="step-index" aria-hidden="true">03</span>
               <h2>Visitez et partagez</h2>
               <p>
-                Marchez dans chaque pièce à hauteur d’yeux, ouvrez les portes, allumez les lampes,
-                testez en casque VR et partagez votre maison par un simple lien.
+                Marchez dans chaque pièce à hauteur d’yeux, ouvrez les portes, allumez les lampes ou
+                passez en casque VR. Partagez ensuite votre maison d’un simple lien.
               </p>
             </div>
+            <figure class="plate">
+              <img
+                src="/src/assets/home/home-walk.jpg"
+                alt="Visite intérieure à hauteur d’yeux dans le séjour"
+                width="1440"
+                height="900"
+                loading="lazy"
+              />
+              <figcaption class="plate-caption">
+                <span>Visite à hauteur d’yeux</span>
+                <span>Clavier, tactile ou casque VR</span>
+              </figcaption>
+            </figure>
           </article>
         </div>
       </section>
 
       <section class="faq" aria-labelledby="faq-title">
-        <div class="container faq-inner">
-          <h2 id="faq-title">Questions fréquentes</h2>
+        <div class="container faq-layout">
+          <div class="faq-head">
+            <h2 id="faq-title">Questions fréquentes</h2>
+          </div>
           <dl class="faq-list">
             <div class="faq-item">
               <dt>Est-ce gratuit ?</dt>
               <dd>
-                Oui, MyBob est gratuit pour un usage non commercial (licence PolyForm Noncommercial
-                1.0.0), sans compte et sans abonnement. Pour un usage professionnel, contactez-moi
-                par e-mail.
+                Oui, pour un usage non commercial (licence PolyForm Noncommercial 1.0.0), sans
+                compte ni abonnement. Pour un usage professionnel, contactez-moi par e-mail.
               </dd>
             </div>
             <div class="faq-item">
               <dt>Où sont enregistrés mes plans ?</dt>
               <dd>
-                Uniquement sur votre appareil, dans le stockage local de votre navigateur. Aucun
-                compte et aucun serveur ne stocke vos plans ; vous pouvez les exporter en fichier
-                JSON à tout moment.
+                Uniquement sur votre appareil, dans votre navigateur. Aucun compte et aucun serveur
+                ne stockent vos plans. Vous pouvez les exporter en fichier JSON à tout moment.
               </dd>
             </div>
             <div class="faq-item">
               <dt>Puis-je partir d’un plan existant ?</dt>
               <dd>
-                Oui : dans la vue Plan, vous pouvez importer une image (PNG, JPEG ou WebP), la
-                mettre à l’échelle et calquer vos murs par-dessus. L’import direct de fichiers PDF
-                et la conversion automatique ne sont pas proposés.
+                Oui. Dans la vue Plan, importez une image (PNG, JPEG ou WebP), mettez-la à l’échelle
+                et calquez vos murs par-dessus. L’import de fichiers PDF et la conversion
+                automatique ne sont pas proposés.
               </dd>
             </div>
             <div class="faq-item">
               <dt>Est-ce que ça marche sur téléphone ?</dt>
               <dd>
-                Oui pour consulter un projet, mesurer et visiter la maison en 3D. Pour dessiner un
-                plan complet ou aménager précisément, un ordinateur avec clavier et souris reste
-                plus confortable.
+                Oui pour consulter un projet, mesurer et visiter en 3D. Pour dessiner un plan
+                complet ou meubler au centimètre, un ordinateur avec clavier et souris reste plus
+                confortable.
               </dd>
             </div>
           </dl>
@@ -173,16 +202,18 @@
 
     <footer class="site-footer">
       <div class="container footer-inner">
-        <p>
-          <strong>MyBob</strong> — Faites de la place à vos idées. Gratuit pour un usage non
-          commercial (<a
-            href="https://github.com/AntoninHuaut/mybob/blob/main/LICENCE.md"
-            target="_blank"
-            rel="noopener noreferrer"
-            >PolyForm Noncommercial 1.0.0</a
-          >). Pour un usage professionnel, contactez-moi :
-          <a href="mailto:mybob@antoninhuaut.fr">mybob@antoninhuaut.fr</a>.
-        </p>
+        <div class="footer-primary">
+          <p class="footer-brand"><strong>MyBob</strong> · Faites de la place à vos idées.</p>
+          <p>
+            Gratuit pour un usage non commercial (<a
+              href="https://github.com/AntoninHuaut/mybob/blob/main/LICENCE.md"
+              target="_blank"
+              rel="noopener noreferrer"
+              >PolyForm Noncommercial 1.0.0</a
+            >). Pour un usage professionnel, contactez-moi :
+            <a href="mailto:mybob@antoninhuaut.fr">mybob@antoninhuaut.fr</a>.
+          </p>
+        </div>
         <p class="footer-meta">
           <a href="/app">Ouvrir l’atelier</a>
           ·
