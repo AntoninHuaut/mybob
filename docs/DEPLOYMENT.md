@@ -2,7 +2,7 @@
 
 ## Public publication, local house data
 
-`pnpm run build` produces a public application with **only the demonstration studio**. Vite does not copy the `public/` folder: a plugin explicitly bundles the favicon and `studio-demo.json`. Any personal plan (`public/projects/private-*.json`; git ignores every file of that folder but the two fictitious projects), PDFs and building-site photos are not part of this artefact.
+`pnpm run build` produces a public application with **only the demonstration studio**. Vite does not copy the `public/` folder: a plugin explicitly bundles the favicon, `og.jpg`, `404.html`, `_headers` and `studio-demo.json`. Any personal plan (`public/projects/private-*.json`; git ignores every file of that folder but the two fictitious projects), PDFs and building-site photos are not part of this artefact.
 
 Furniture, solar settings and imported projects are processed and kept in the browser. Their export stays a personal file. This data is not sent to Cloudflare by the application. Changing the site origin does not transfer browser storage: **export the project and its arrangement from the old private site before the migration**, then import that file on the new site.
 
@@ -87,6 +87,6 @@ engine. `index.html` carries a static loading skeleton inside `#app`, replaced b
 
 ## Connection status
 
-The GitHub → Cloudflare Pages connection is active on `main`. The site is `https://mybob-9rj.pages.dev/`. Branch previews hold the public application only and may answer without a login: do not count on Cloudflare Access to hide them, and do not change its restrictions to test. Check the GitHub CI and Cloudflare checks of the exact commit before announcing a publication.
+The GitHub → Cloudflare Pages connection is active on `main`. The official site is `https://mybob.antoninhuaut.fr/` (Cloudflare Pages also serves `https://mybob-9rj.pages.dev/`). Branch previews hold the public application only and may answer without a login: do not count on Cloudflare Access to hide them, and do not change its restrictions to test. Check the GitHub CI and Cloudflare checks of the exact commit before announcing a publication.
 
 The town search of the Soleil setting contacts Open-Meteo only after an explicit click and only sends the searched name. Chosen coordinates, plans and furniture stay in local storage and exports.

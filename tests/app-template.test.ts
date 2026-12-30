@@ -146,6 +146,7 @@ test('one bar holds the project, the level, the views and everything else behind
       'export-image',
       'help',
       'menu-source-info',
+      'about',
     ],
   );
 });

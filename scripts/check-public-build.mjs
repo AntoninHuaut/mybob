@@ -6,7 +6,7 @@ const demoName = 'projects/studio-demo.json';
 const defaultProjects = new URL('../public/projects/', import.meta.url);
 const publicSources = new URL('../public/', import.meta.url);
 /** Copied as they are from `public/`: any other content under these names is a leak or a mistake. */
-const fixedFiles = ['favicon.svg', '404.html', '_headers', demoName];
+const fixedFiles = ['favicon.svg', 'og.jpg', '404.html', '_headers', demoName];
 /** The title every house drawn in the app starts with (`emptyHouse`), so the app holds it too. */
 const genericTitles = ['Dessin en plan'];
 

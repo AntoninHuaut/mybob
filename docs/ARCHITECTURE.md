@@ -158,6 +158,7 @@ One line per area: **area** — files — role.
 - **Measure bar** — `src/ui/measureBar.ts` — Measure instructions and floating label; no geometry
 - **Plan labels** — `src/ui/labelLayout.ts` — Non-overlapping label placement, confined to the room
 - **Plans and precision** — `src/ui/sourcePanel.ts` — « Plans et précision » dialog: gap to the stated areas
+- **About** — `src/ui/about.ts` — « À propos » dialog: purpose, author, contact, licence, local data and hosting
 - **Link divergence** — `src/ui/confirmLinkDivergence.ts` — Three outcomes when a link and the local state differ
 - **Import and limit** — `src/ui/confirmImport.ts`, `chooseProjectToReplace.ts`, `ui/modalDialog.ts` — Confirm a replacing import; pick a project to replace at the limit; both built on the one-shot `modalDialog` scaffold
 - **Help and welcome** — `src/ui/firstSteps.ts`, `onboarding.ts`, `browserAdvice.ts` — "Premiers pas" card, short and full help; Firefox told once, before loading, to prefer Chrome or Edge

@@ -96,9 +96,11 @@ Stop only your own browser runs. Recipes live in [E2E](docs/E2E.md).
 
 Agent-created visual evidence must stay local and ignored: never commit images or
 image-reference reports, or upload browser captures, HTML reports or traces to PRs, Actions
-or external services. One exception, on the owner's request: the README screenshots in
-`docs/images/`, captured from `studio-demo` only, are committed. Only `studio-demo` may be
-used for public-facing visual validation; never publish captures of other house fixtures. Text evidence must omit private identifying
+or external services. One exception, on the owner's request: public-facing visuals captured from
+the official public demonstration only (`studio-demo`, or `maison-demo` once it replaces it) may
+be committed for the README screenshots in `docs/images/`, the share preview `public/og.jpg`,
+and the landing-page images (`assets/home-*.jpg`). Never publish captures of other house
+fixtures. Text evidence must omit private identifying
 information and encoded image attachments. CI keeps its browser tests but uploads no browser
 image/report/trace artifacts; every shard builds and checks the public application itself.
 

@@ -157,6 +157,20 @@ test('public build rejects original documents and missing demonstrations', () =>
     await assert.rejects(verifyPublicBuild(root), /demonstration missing/);
   }));
 
+test('public build accepts og.jpg from public/ and rejects tampered or other JPEG images', () =>
+  fixture(async (root) => {
+    await copyFile(new URL('../public/og.jpg', import.meta.url), join(root, 'og.jpg'));
+    const files = await verifyPublicBuild(root);
+    assert.ok(files.includes('og.jpg'));
+
+    await writeFile(join(root, 'og.jpg'), 'not-the-public-og');
+    await assert.rejects(verifyPublicBuild(root), /Not the file of public\/: og\.jpg/);
+
+    await copyFile(new URL('../public/og.jpg', import.meta.url), join(root, 'og.jpg'));
+    await writeFile(join(root, 'other.jpg'), 'image');
+    await assert.rejects(verifyPublicBuild(root), /File not meant for publication: other\.jpg/);
+  }));
+
 test('public build rejects unapproved image assets', () =>
   fixture(async (root) => {
     await writeFile(join(root, 'assets/personal-photo.png'), 'image');
