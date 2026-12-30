@@ -94,6 +94,8 @@ test('compact first steps leave the house clear and reopen from the keyboard', a
   await help.focus();
   await page.keyboard.press('Enter');
   await page.keyboard.press('ArrowUp');
+  await expect(page.locator('#about')).toBeFocused();
+  await page.keyboard.press('ArrowUp');
   await expect(page.locator('#menu-source-info')).toBeFocused();
   await page.keyboard.press('ArrowUp');
   await page.keyboard.press('Enter');
