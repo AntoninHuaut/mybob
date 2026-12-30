@@ -47,6 +47,7 @@ import { readOnboarding, showStartCard } from './app/preferences';
 import { adviseChromium } from './ui/browserAdvice';
 import { openSharedLink } from './app/shareLinkSync';
 import { readSidebarOpen, setSidebar } from './app/viewChrome';
+import { initStats, trackEvent } from './stats';
 import { forgetChunkReloads, recoverMissingChunks } from './app/missingChunk';
 import { startNewHouse } from './app/wallDrawing';
 import { attachControls, attachViewer } from './app/wiring';
@@ -190,6 +191,7 @@ async function start() {
       // 3D engine: a toast message, then the local project stays usable.
       try {
         await openSharedLink(initial);
+        trackEvent('shared-open');
       } catch (error) {
         console.error(error);
         if (!app.current) loadProject(initial);
@@ -275,6 +277,8 @@ async function start() {
     el('#loading').hidden = true;
     el('#loading').classList.remove('loading-startup');
     forgetChunkReloads();
+    initStats();
+    trackEvent('app-ready');
     app.onboarding = readOnboarding();
     showStartCard();
     if (startNewRequested && !isShareLink(location.hash) && !isLegacyShareLink(location.hash)) {
@@ -296,6 +300,8 @@ async function start() {
     el('#fatal-error').innerHTML =
       `${icon('info', 30)}<h2 class="font-sans text-[22px] font-semibold tracking-[-0.4px] text-[var(--ink)]">La vue 3D n’a pas pu démarrer.</h2><p class="text-sm leading-[1.7]">${esc(userMessage(error, 'Erreur de chargement.'))}</p><p class="text-sm leading-[1.7]">Utilisez une version récente de Chrome ou Edge, avec l’accélération graphique activée.</p><button class="btn primary-button mt-2.5" id="reload">Réessayer</button>`;
     el('#reload').addEventListener('click', () => location.reload());
+    initStats();
+    trackEvent('app-failed');
     console.error(error);
   }
 }

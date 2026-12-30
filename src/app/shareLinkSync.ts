@@ -18,6 +18,7 @@ import {
   type HouseDocument,
 } from '../model/subprojects';
 import { packShareDocument } from '../model/linkPacker';
+import { trackEvent } from '../stats';
 import { confirmLinkDivergence } from '../ui/confirmLinkDivergence';
 import { modalDialog } from '../ui/modalDialog';
 import { el, openDialog, pauseForDialog, toast } from './dom';
@@ -216,9 +217,11 @@ export async function copyShareLink(openImage: () => void) {
     return;
   }
   if (await writeClipboard(url.href)) {
+    trackEvent('link-copied');
     toast('Lien copié. Il contient l’état du projet au moment du partage.');
     return;
   }
+  trackEvent('link-copied');
   openDialog(
     'PARTAGE',
     '<h2>Copie automatique impossible</h2><label>Lien à copier<textarea class="input w-full" id="share-url" readonly></textarea></label>',
