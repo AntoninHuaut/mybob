@@ -57,20 +57,21 @@ test('import and project selection acknowledge the action before replacing the h
           requestAnimationFrame(() => {
             resolve({
               busy: !!document.querySelector('dialog:modal[aria-busy=true]'),
-              project: document.querySelector<HTMLElement>('#project-list [aria-checked=true]')!
-                .dataset.house,
+              project: document.querySelector<HTMLElement>(
+                '#project-list [data-house][aria-checked=true]',
+              )!.dataset.house,
             });
           }),
         );
         button.click();
       }),
   );
-  expect(firstFrame).toEqual({ busy: true, project: 'studio-demo' });
+  expect(firstFrame).toEqual({ busy: true, project: 'maison-demo' });
   await projectReady(page);
-  const shown = page.locator('#project-list [aria-checked=true]');
+  const shown = page.locator('#project-list [data-house][aria-checked=true]');
   await expect(shown).toHaveAttribute('data-house', demo.id);
   await page.locator('#project-button').click();
-  const other = page.locator('#project-list [data-house=studio-demo]');
+  const other = page.locator('#project-list [data-house=maison-demo]');
   const guarded = await other.evaluate((item: HTMLElement) => {
     item.click();
     return !!document.querySelector('dialog:modal[aria-busy=true]');
@@ -121,7 +122,7 @@ test('a level change keeps the visit', async ({ page }) => {
   for (const direction of ['up', 'down', 'up'] as const) {
     await changeFloor(page, direction);
     await expect(page.locator('#header-level')).toHaveText(
-      direction === 'up' ? 'Combles aménagés' : 'Rez-de-chaussée',
+      direction === 'up' ? 'Étage' : 'Rez-de-chaussée',
     );
     await expect(page.locator('#view-title')).toHaveText('Visite intérieure');
     await expect(page.locator('#viewport')).toHaveClass(/walking/);
@@ -137,7 +138,7 @@ test('a level change keeps the closed house', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await changeFloor(page, 'up');
-  await expect(page.locator('#header-level')).toHaveText('Combles aménagés');
+  await expect(page.locator('#header-level')).toHaveText('Étage');
   await page.locator('#house-closed').click();
   await expect(page.locator('#view-title')).toHaveText('Vue 3D');
   await changeFloor(page, 'down');
@@ -153,7 +154,7 @@ test('a project change resets the view', async ({ page }) => {
   await importHouse(page);
   await page.locator('#house-closed').click();
   await expect(page.locator('#house-closed')).toHaveAttribute('aria-pressed', 'true');
-  await selectProject(page, 'studio-demo');
+  await selectProject(page, 'maison-demo');
   await expect(page.locator('#view-title')).toHaveText('Vue 3D');
   await expect(page.locator('#house-closed')).toBeVisible();
   const bare = JSON.parse(await readFile('public/projects/studio-demo.json', 'utf8'));
@@ -168,7 +169,7 @@ test('a project change resets the view', async ({ page }) => {
     mimeType: 'application/json',
     buffer: Buffer.from(JSON.stringify(bare)),
   });
-  await expect(page.locator('#project-list [aria-checked=true]')).toHaveAttribute(
+  await expect(page.locator('#project-list [data-house][aria-checked=true]')).toHaveAttribute(
     'data-house',
     'bare-house',
     HOUSE_LOAD,
@@ -317,16 +318,13 @@ test.describe('touch-only navigation', () => {
     await expect(page.locator('#frame-rate')).toBeVisible();
     await expect(page.locator('.solar-timeline')).toBeHidden();
     await page.locator('#tool-solar').tap();
-    await page.locator('.solar-dialog [name=latitude]').fill('48');
-    await page.locator('.solar-dialog [name=longitude]').fill('2');
-    await page.locator('.solar-dialog').getByText('Appliquer', { exact: true }).tap();
     await page.locator('[data-solar-timeline-more]').tap();
     await checkFormats('sun unfolded');
     await clickTool(page, '#tool-measure');
     await checkFormats('measuring');
     await page.locator('#end-measure').tap();
     await openFurnishings(page);
-    await page.locator('[data-furniture-select]').first().tap();
+    await page.locator('[data-furniture-select]:visible').first().tap();
     await page.locator('#collapse-sidebar').tap();
     await expect(page.locator('#furniture-context-toolbar')).toBeVisible();
     await checkFormats('piece selected');

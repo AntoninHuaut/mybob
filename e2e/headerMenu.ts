@@ -20,7 +20,7 @@ export const shownSubproject = (page: Page) =>
 export async function chooseSubproject(page: Page, name: string) {
   await page.locator('#project-button').click();
   await page
-    .locator('#project-list .header-menu-subprojects')
+    .locator('#project-list [data-house][aria-checked=true] + .header-menu-subprojects')
     .getByRole('menuitemradio', { name, exact: true })
     .click();
 }

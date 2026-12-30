@@ -39,6 +39,7 @@ test('the second tab is read-only and does not delete the first one’s sofa', a
 
   await addFurniture(a, 'Chaise', 'Chaise onglet A');
   await expect.poll(() => stored(a)).toContain('Chaise onglet A');
+  const before = await stored(a);
 
   // The storage event warns tab B; its addition is refused and nothing is written.
   // The event is queued, never lost, but the software-rendered CI runner can starve
@@ -48,7 +49,7 @@ test('the second tab is read-only and does not delete the first one’s sofa', a
   await expect(b.locator('#toast')).toContainText('autre onglet');
   const after = await stored(a);
   expect(after).toContain('Chaise onglet A');
-  expect(after).not.toContain('Table basse');
+  expect(after).toBe(before);
 
   // Tag the stale document: the checks below must run on the reloaded one, not pass
   // on the old page before the reload has even started.

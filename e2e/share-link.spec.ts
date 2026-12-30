@@ -14,7 +14,7 @@ test.beforeEach(async ({ page }) => {
   await page.goto('/app');
   await startupDone(page);
   await expect(page.getByRole('button', { name: 'Plan', exact: true })).toBeEnabled();
-  await expect(page.locator('#project-list')).toContainText('Démonstration');
+  await expect(page.locator('#project-list')).toContainText('Maison démo');
 });
 
 async function importLinkProject(
@@ -124,6 +124,7 @@ test('copy uses current content when the address bar cannot be updated', async (
 });
 
 test('encoding failure offers the owned JSON without copying an older link', async ({ page }) => {
+  await importLinkProject(page);
   const writes = await captureClipboard(page);
   await page.evaluate(
     () => Object.defineProperty(window, 'CompressionStream', { value: undefined }) && true,
@@ -241,7 +242,7 @@ test('changing level keeps the project received by link, without going back to t
     await startupDone(received);
     const banner = received.locator('#received-banner');
     await expect(banner).toBeVisible({ timeout: 20_000 });
-    await expect(received.locator('#project-list [aria-checked=true]')).toHaveText(
+    await expect(received.locator('#project-list [data-house][aria-checked=true]')).toHaveText(
       'Maison du lien - reçu',
     );
 
@@ -251,7 +252,7 @@ test('changing level keeps the project received by link, without going back to t
     // The received project is not in the project list: reloading it by its
     // identifier fell back to the demonstration.
     await expect(received.locator('#header-level')).toHaveText('Étage du lien');
-    await expect(received.locator('#project-list [aria-checked=true]')).toHaveText(
+    await expect(received.locator('#project-list [data-house][aria-checked=true]')).toHaveText(
       'Maison du lien - reçu',
     );
     await expect(banner).toBeVisible();
@@ -267,7 +268,9 @@ test('the owner reloading their own link sees no dialog', async ({ page }) => {
   await startupDone(page);
   await expect(page.locator('#received-banner')).toBeHidden();
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expect(page.locator('#project-list [aria-checked=true]')).toHaveText('Maison du lien');
+  await expect(page.locator('#project-list [data-house][aria-checked=true]')).toHaveText(
+    'Maison du lien',
+  );
   await openFurnishings(page);
   await expect(page.locator('[data-furniture-edit-id]')).toHaveCount(1);
 });
@@ -417,7 +420,7 @@ test('a link with a corrupted hash keeps the local project with a warning', asyn
     timeout: 20_000,
   });
   await expect(page.locator('#received-banner')).toBeHidden();
-  await expect(page.locator('#project-list')).toContainText('Démonstration');
+  await expect(page.locator('#project-list')).toContainText('Maison démo');
 });
 
 test('a legacy #p1: link keeps the local project with a warning', async ({ page }) => {
@@ -428,5 +431,5 @@ test('a legacy #p1: link keeps the local project with a warning', async ({ page 
     timeout: 20_000,
   });
   await expect(page.locator('#received-banner')).toBeHidden();
-  await expect(page.locator('#project-list')).toContainText('Démonstration');
+  await expect(page.locator('#project-list')).toContainText('Maison démo');
 });

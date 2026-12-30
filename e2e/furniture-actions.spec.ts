@@ -121,7 +121,7 @@ test.beforeEach(async ({ page }) => {
   await page.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, (route) => route.abort());
   await page.goto('/app');
   await startupDone(page);
-  await expect(page.locator('#project-list')).toContainText('Démonstration');
+  await expect(page.locator('#project-list')).toContainText('Maison démo');
 });
 
 test('eight chairs, independent copy and history without intercepting fields', async ({

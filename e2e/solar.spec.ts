@@ -5,11 +5,16 @@ test('manual coordinates use French pair validation and accept zero', async ({ p
   await page.goto('/app');
   await startupDone(page);
   await page.locator('#tool-solar').click();
+  await page.locator('[data-solar-timeline-more]').click();
+  await page.locator('[data-solar-timeline-settings]').click();
   const dialog = page.locator('.solar-dialog'),
     lat = dialog.locator('[name=latitude]'),
     lon = dialog.locator('[name=longitude]'),
     apply = dialog.getByText('Appliquer', { exact: true }),
     status = dialog.locator('[data-solar-status]');
+  await dialog.locator('summary').click();
+  await lat.fill('');
+  await lon.fill('');
   await apply.click();
   await expect(status).toHaveText('Indiquez la latitude et la longitude.');
   await expect(lat).toBeFocused();

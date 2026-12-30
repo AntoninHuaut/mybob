@@ -26,7 +26,7 @@ test('landing page renders without Babylon or console errors and routes to demo 
   await page.getByRole('link', { name: 'Visiter la démo' }).click();
   await expect(page).toHaveURL(/\/app\/?$/);
   await startupDone(page);
-  await expect(page.locator('#header-project')).toHaveText(/Démonstration/);
+  await expect(page.locator('#header-project')).toHaveText(/Maison démo/);
 
   await clickHeaderMenuAction(page, '#about');
   const dialog = page.locator('#info-dialog');

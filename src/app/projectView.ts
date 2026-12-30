@@ -89,7 +89,7 @@ export function loadProject(
   renderSubprojectOptions();
   el('#header-project').textContent = p.name;
   el('#project-description').textContent = p.description;
-  setHidden(el('#demo-notice'), p.id !== 'studio-demo');
+  setHidden(el('#demo-notice'), houseId(p) !== 'maison-demo');
   setHidden(el('#received-banner'), !received);
   applyNavigationPreferences();
   applyQuality();
