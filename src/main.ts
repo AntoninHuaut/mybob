@@ -48,6 +48,7 @@ import { adviseChromium } from './ui/browserAdvice';
 import { openSharedLink } from './app/shareLinkSync';
 import { readSidebarOpen, setSidebar } from './app/viewChrome';
 import { forgetChunkReloads, recoverMissingChunks } from './app/missingChunk';
+import { startNewHouse } from './app/wallDrawing';
 import { attachControls, attachViewer } from './app/wiring';
 
 /*
@@ -65,6 +66,13 @@ const SOFTWARE_RENDER_HELP =
 /** `?diagnostic` also asks for the headset's frame report on leaving it; the URL loses the flag. */
 const diagnosticSession = reportRequested(location.search);
 const passBreakdown = passesRequested(location.search);
+/** `?nouveau` comes from the landing page CTA; strip it so shared links and reloads stay clean. */
+const startNewRequested = new URLSearchParams(location.search).has('nouveau');
+if (startNewRequested) {
+  const url = new URL(location.href);
+  url.searchParams.delete('nouveau');
+  history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
+}
 
 let startup: StartupTiming | undefined;
 
@@ -269,6 +277,9 @@ async function start() {
     forgetChunkReloads();
     app.onboarding = readOnboarding();
     showStartCard();
+    if (startNewRequested && !isShareLink(location.hash) && !isLegacyShareLink(location.hash)) {
+      void startNewHouse();
+    }
     if (unreadableProjects > 0) showQuarantineBanner(unreadableProjects);
     if (failedBundled > 0)
       toast(

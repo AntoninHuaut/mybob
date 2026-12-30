@@ -3,7 +3,7 @@ import { startupDone } from './startup';
 import { clickHeaderMenuAction } from './headerMenu';
 test('the level preview and download action fit together on a laptop', async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 640 });
-  await page.goto('/');
+  await page.goto('/app');
   await startupDone(page);
   await page.getByRole('button', { name: 'Visite', exact: true }).click();
   await page.locator('#capture-mouse').click();

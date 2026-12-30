@@ -11,7 +11,7 @@ import { addFurniture, openFurnishings } from './furniture';
 // read-only state, adoption, silence for the owner and the divergence of an old link.
 test.beforeEach(async ({ page }) => {
   await page.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, (route) => route.abort());
-  await page.goto('/');
+  await page.goto('/app');
   await startupDone(page);
   await expect(page.getByRole('button', { name: 'Plan', exact: true })).toBeEnabled();
   await expect(page.locator('#project-list')).toContainText('Démonstration');
@@ -411,7 +411,7 @@ test('a refused URL publication does not turn the reload into a received link', 
 test('a link with a corrupted hash keeps the local project with a warning', async ({ page }) => {
   // Opened at start-up: from another page, the address is not just a hash change.
   await page.goto('about:blank');
-  await page.goto('/#p4:abc');
+  await page.goto('/app#p4:abc');
   await expect(page.locator('#toast')).toContainText('lien', {
     ignoreCase: true,
     timeout: 20_000,
@@ -422,7 +422,7 @@ test('a link with a corrupted hash keeps the local project with a warning', asyn
 
 test('a legacy #p1: link keeps the local project with a warning', async ({ page }) => {
   await page.goto('about:blank');
-  await page.goto('/#p1:abc');
+  await page.goto('/app#p1:abc');
   await expect(page.locator('#toast')).toContainText('ancienne version', {
     ignoreCase: true,
     timeout: 20_000,

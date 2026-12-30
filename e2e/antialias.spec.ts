@@ -6,7 +6,7 @@ import { clickHeaderMenuAction } from './headerMenu';
 test('overview antialiasing covers the opaque house silhouette with intermediate pixels', async ({
   page,
 }, testInfo) => {
-  await page.goto('/');
+  await page.goto('/app');
   await startupDone(page);
   await expect(page.locator('#view-title')).toHaveText('Vue 3D');
   for (let i = 0; i < 2; i++) {

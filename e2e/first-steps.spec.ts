@@ -6,7 +6,7 @@ import { clickHeaderMenuAction } from './headerMenu';
 test('the card offers three actions, stays open while they are tried and does not come back', async ({
   page,
 }) => {
-  await page.goto('/');
+  await page.goto('/app');
   await startupDone(page);
   const card = page.locator('#start-card');
   await expect(card).toBeVisible();
@@ -29,7 +29,7 @@ test('the card offers three actions, stays open while they are tried and does no
 });
 
 test('a click in the scene does not dismiss the card', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/app');
   await startupDone(page);
   const card = page.locator('#start-card');
   await expect(card).toBeVisible();
@@ -41,7 +41,7 @@ test('a click in the scene does not dismiss the card', async ({ page }) => {
 test('orbiting around the house raises no error', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
-  await page.goto('/');
+  await page.goto('/app');
   await startupDone(page);
   const card = page.locator('#start-card');
   await expect(card).toBeVisible();
@@ -58,7 +58,7 @@ test('the preview rotation stays immediate when motion is reduced', async ({ pag
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto('/');
+  await page.goto('/app');
   await startupDone(page);
   const card = page.locator('#start-card');
   await expect(card).toBeVisible();
@@ -76,7 +76,7 @@ test('the preview rotation stays immediate when motion is reduced', async ({ pag
 });
 
 test('the short help fits in three gestures and leads to the detailed text', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/app');
   await startupDone(page);
   await clickHeaderMenuAction(page, '#help');
   const dialog = page.getByRole('dialog');
@@ -87,7 +87,7 @@ test('the short help fits in three gestures and leads to the detailed text', asy
 
 test('compact first steps leave the house clear and reopen from the keyboard', async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 640 });
-  await page.goto('/');
+  await page.goto('/app');
   await startupDone(page);
   await expect(page.locator('#start-card')).toBeHidden();
   const help = page.locator('#header-more');
@@ -107,7 +107,7 @@ test('compact first steps leave the house clear and reopen from the keyboard', a
 test('passage accepts points on the demonstration without covering the plan with help', async ({
   page,
 }) => {
-  await page.goto('/');
+  await page.goto('/app');
   await startupDone(page);
   await page.locator('[data-view=plan]').click();
   await page.locator('#tool-passage').click();

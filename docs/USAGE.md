@@ -55,7 +55,7 @@ requests reduced motion.
 - The room card and the Plan panel list **Surface habitable** on a flat level. On a level with sloping ceilings they list three lines that add up: **Surface habitable (≥ 1,80 m)**, **Sous 1,80 m** and **Surface au sol**. A garage or a storage room lists its **Surface au sol** only.
 - With no room selected, the card totals the level's habitable and floor areas (**m² habitables**, **m² au sol**), and, in a house with several levels, the whole house's (**Toute la maison**). A flat level adds the stated areas where there are some; on a level with sloping ceilings both totals are measured on the drawing. Garages and storage rooms count in the floor totals only.
 - **Plans et précision** compares each floor area with the one stated on the plan, on every level; the room list marks with * a room whose floor differs. What a stated area means: [rooms](PROJECT-FORMAT.md#rooms).
-- **À propos** (in the « ⋯ » menu) shows the author, GitHub repository, contact address, licence, local-storage notice and host.
+- **À propos** (in the « ⋯ » menu) shows the author, GitHub repository, contact address, licence, local-storage notice, host and a link back to the landing page (`/`).
 
 ## Sub-projects
 

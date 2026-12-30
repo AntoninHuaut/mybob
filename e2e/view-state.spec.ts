@@ -33,7 +33,7 @@ async function importHouse(page: Page) {
 
 test.beforeEach(async ({ page }) => {
   await page.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, (route) => route.abort());
-  await page.goto('/');
+  await page.goto('/app');
   await startupDone(page);
   await expect(page.locator('#view-title')).toHaveText('Vue 3D');
 });
@@ -187,7 +187,7 @@ test('toggling the floating desktop sidebar keeps the WebGL canvas full-bleed wi
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto('/');
+  await page.goto('/app');
   await startupDone(page);
   const canvas = page.locator('#scene');
   const sidebar = page.locator('#project-sidebar');

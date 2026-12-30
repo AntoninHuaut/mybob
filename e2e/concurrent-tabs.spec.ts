@@ -16,7 +16,7 @@ async function appReady(page: Page) {
 
 async function openTab(page: Page) {
   await page.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, (route) => route.abort());
-  await page.goto('/');
+  await page.goto('/app');
   await startupDone(page);
   await appReady(page);
 }

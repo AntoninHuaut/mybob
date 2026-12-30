@@ -26,7 +26,8 @@ reports back through callbacks (`onViewChange`, `onFrame`, `onRendered`, `onSele
 
 One line per area: **area** — files — role.
 
-- **Start-up** — `src/main.ts` — Template, bundled projects, viewer creation, `?diagnostic`
+- **Landing page** — `index.html`, `src/home.css`, `public/robots.txt`, `public/sitemap.xml` — Static marketing/SEO entry at `/`, zero executable JS and zero Babylon; links to `/app` and `/app?nouveau`
+- **Start-up** — `app.html`, `src/main.ts` — 3D application entry at `/app`: template, bundled projects, viewer creation, `?nouveau`, `?diagnostic`
 - **Page wiring** — `src/app/wiring.ts` — `attachViewer` (sun panel, saved display choices, viewer callbacks) before the first load, `attachControls` after it; `main.ts` and `tests/app/harness.ts` share it
 - **Screen state** — `src/app/state.ts`, `dom.ts` — Shared `app` state (one writer per field), `el`, `toast`, dialogs
 - **Displayed project** — `src/app/projectView.ts` — `loadProject`, level change, room list, card, labels and mini-map

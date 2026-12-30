@@ -101,7 +101,7 @@ async function addSofa(page: Page) {
 test.beforeEach(async ({ page }) => {
   // External optional fonts must not make the suite depend on internet access.
   await page.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, (route) => route.abort());
-  await page.goto('/');
+  await page.goto('/app');
   await startupDone(page);
   await expect(page.getByRole('button', { name: 'Plan', exact: true })).toBeEnabled();
   await expect(page.locator('#project-list')).toContainText('Démonstration');
@@ -264,7 +264,7 @@ test('JSON export then import into a blank browser restore every sub-project', a
   try {
     const imported = await context.newPage();
     await imported.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, (route) => route.abort());
-    await imported.goto('/');
+    await imported.goto('/app');
     await startupDone(imported);
     await importProject(imported, file);
     await expect(shownSubproject(imported)).toHaveText('Option E2E', HOUSE_LOAD);
@@ -287,7 +287,7 @@ test('JSON export then import into a blank browser restore every sub-project', a
 
 test('an imported house is named on import and renamed later', async ({ page }) => {
   await page.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, (route) => route.abort());
-  await page.goto('/');
+  await page.goto('/app');
   await startupDone(page);
   const demo = JSON.parse(await readFile('public/projects/studio-demo.json', 'utf8'));
   demo.id = 'rename-test';

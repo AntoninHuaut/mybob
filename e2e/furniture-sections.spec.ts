@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { startupDone } from './startup';
 
 test('collapsible furniture sections work end-to-end on studio-demo', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/app');
   await startupDone(page);
 
   const dismissCard = page.locator('#start-card').getByRole('button', {

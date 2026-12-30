@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { startupDone } from './startup';
 test.use({ locale: 'en-US' });
 test('manual coordinates use French pair validation and accept zero', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/app');
   await startupDone(page);
   await page.locator('#tool-solar').click();
   const dialog = page.locator('.solar-dialog'),
