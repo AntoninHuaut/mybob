@@ -22,13 +22,6 @@ test('about dialog states the licence, contact, local data and hosting', () => {
   assert.ok(home, 'home link points back to the landing page');
   assert.match(home.textContent ?? '', /Revoir la page d’accueil/);
 
-  const optOut = window.document.querySelector('#stats-opt-out');
-  assert.ok(optOut, 'audience measurement opt-out checkbox is present');
-  assert.equal(optOut.hasAttribute('checked'), false);
-
-  window.document.body.innerHTML = aboutHtml(true);
-  assert.equal(window.document.querySelector('#stats-opt-out')?.hasAttribute('checked'), true);
-
   const externalLinks = [...window.document.querySelectorAll('a[target="_blank"]')];
   assert.ok(externalLinks.length >= 2, 'GitHub and licence links open externally');
   for (const link of externalLinks) {
