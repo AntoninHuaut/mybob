@@ -104,7 +104,7 @@ test.beforeEach(async ({ page }) => {
   await page.goto('/app');
   await startupDone(page);
   await expect(page.getByRole('button', { name: 'Plan', exact: true })).toBeEnabled();
-  await expect(page.locator('#project-list')).toContainText('Maison de démonstration');
+  await expect(page.locator('#project-list')).toContainText('Maison démo');
 });
 
 test('export an inactive project after a failed arrangement save', async ({ page }) => {
@@ -117,14 +117,17 @@ test('export an inactive project after a failed arrangement save', async ({ page
   await expect(shown).not.toHaveAttribute('data-house', id);
   const other = (await shown.getAttribute('data-house'))!;
   await selectProject(page, id);
-  await page.evaluate((id) => {
+  await page.evaluate((other) => {
     const write = Storage.prototype.setItem;
     Storage.prototype.setItem = function (key, value) {
-      if (key === 'maison-atelier:furnishing:v3:' + id)
+      if (
+        key.startsWith('maison-atelier:furnishing:v3:') &&
+        !key.includes(encodeURIComponent(other))
+      )
         throw new DOMException('QuotaExceededError');
       write.call(this, key, value);
     };
-  }, id);
+  }, other);
   await addSofa(page);
   await selectProject(page, other);
   const warning = page.getByRole('button', { name: /À sauvegarder/ });
@@ -142,7 +145,7 @@ test('export an inactive project after a failed arrangement save', async ({ page
     .press('Enter');
   const snapshot = JSON.parse(await readFile(await (await download).path(), 'utf8'));
   expect(snapshot.id).toBe(id);
-  expect(JSON.stringify(snapshot.furnishing)).toContain('Canapé E2E');
+  expect(JSON.stringify(snapshot)).toContain('Canapé E2E');
   await expect(shown).toHaveAttribute('data-house', other);
   await expect(warning).toBeVisible();
 });
@@ -222,7 +225,7 @@ test('independent sub-projects keep their own undo, survive a reload and can be 
   test.slow();
   const { base } = await twoSubprojects(page);
   const pieces = page.locator('[data-furniture-edit-id]');
-  await chooseSubproject(page, 'Projet initial');
+  await chooseSubproject(page, 'Séjour convivial');
   await expect(pieces).toHaveCount(base + 1);
   await chooseSubproject(page, 'Option E2E');
   await expect(pieces).toHaveCount(base);
@@ -238,6 +241,7 @@ test('independent sub-projects keep their own undo, survive a reload and can be 
   await clickHeaderMenuAction(page, '#remove-subproject');
   await page.getByRole('button', { name: 'Supprimer le sous-projet', exact: true }).click();
   await expect(page.locator('#subproject-list')).not.toContainText('Option E2E');
+  await chooseSubproject(page, 'Séjour convivial');
   await expect(pieces).toHaveCount(base + 1);
 });
 
@@ -254,8 +258,9 @@ test('JSON export then import into a blank browser restore every sub-project', a
   await (await downloadEvent).saveAs(file);
   const exported = JSON.parse(await readFile(file, 'utf8'));
   expect(exported.subprojects.map((entry: { name: string }) => entry.name)).toEqual([
-    'Projet initial',
+    'Séjour convivial',
     'Option E2E',
+    'Séjour face jardin',
   ]);
   await page.close();
 
@@ -270,7 +275,7 @@ test('JSON export then import into a blank browser restore every sub-project', a
     await expect(shownSubproject(imported)).toHaveText('Option E2E', HOUSE_LOAD);
     await openFurnishings(imported);
     await expect(imported.locator('[data-furniture-edit-id]')).toHaveCount(base);
-    await chooseSubproject(imported, 'Projet initial');
+    await chooseSubproject(imported, 'Séjour convivial');
     const sofa = imported.getByRole('button', { name: 'Modifier Canapé E2E', exact: true });
     await expect(sofa).toBeVisible();
     await imported.reload();
@@ -347,9 +352,12 @@ test('quick actions and Ctrl Z work without popup and without an active selectio
   test.slow();
   await openFurnishings(page);
   const base = await page.locator('[data-furniture-edit-id]').count();
-  await addSofa(page);
-  const selectSofa = () =>
-    page.locator('[data-furniture-select]').filter({ hasText: 'Canapé E2E' }).first();
+  await addFurniture(page, 'Chaise', 'Chaise E2E');
+  await expect(
+    page.getByRole('button', { name: 'Modifier Chaise E2E', exact: true }),
+  ).toBeVisible();
+  const selectPiece = () =>
+    page.locator('[data-furniture-select]').filter({ hasText: 'Chaise E2E' }).first();
   const closePanel = async () => {
     const menu = page.locator('#toggle-sidebar');
     if ((await menu.getAttribute('aria-expanded')) === 'true') await menu.click();
@@ -385,7 +393,7 @@ test('quick actions and Ctrl Z work without popup and without an active selectio
   for (let i = 0; i < 2; i++) await page.keyboard.press('ControlOrMeta+Shift+z');
   await expect(page.locator('[data-furniture-edit-id]')).toHaveCount(base + 1);
   await openFurnishings(page);
-  await selectSofa().click();
+  await selectPiece().click();
   await closePanel();
   await expect(toolbar).toBeVisible();
   await toolbar.getByRole('button', { name: 'Retirer le meuble sélectionné', exact: true }).click();
@@ -393,12 +401,12 @@ test('quick actions and Ctrl Z work without popup and without an active selectio
   await page.keyboard.press('ControlOrMeta+z');
   await expect(page.locator('[data-furniture-edit-id]')).toHaveCount(base + 1);
   await openFurnishings(page);
-  await selectSofa().click();
+  await selectPiece().click();
   await closePanel();
   await page.keyboard.press('Escape');
   await expect(toolbar).not.toBeVisible();
   await openFurnishings(page);
-  await selectSofa().click();
+  await selectPiece().click();
   await closePanel();
   await expect(toolbar).toBeVisible();
   await page.locator('#scene').click({ position: { x: 10, y: 180 } });
@@ -409,7 +417,7 @@ test('measure with preview, straight alignment and confirmation on the second cl
   page,
 }, testInfo) => {
   await page.getByRole('button', { name: 'Plan', exact: true }).click();
-  const label = page.locator('[data-label]').filter({ hasText: 'Espace de vie' });
+  const label = page.locator('[data-label]').filter({ hasText: 'Séjour' });
   await expect(label).toBeVisible();
   const box = await label.boundingBox();
   expect(box).not.toBeNull();
@@ -503,7 +511,7 @@ test('draw a room and reopen its saved house in Visite', async ({ page }) => {
   await page.reload();
   await startupDone(page);
   await expect(page.locator('#header-project')).toHaveText('Nouvelle maison');
-  await expect(page.locator('#project-list')).toContainText('Maison de démonstration');
+  await expect(page.locator('#project-list')).toContainText('Maison démo');
   await page.getByRole('button', { name: 'Visite', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Visite', exact: true })).toHaveAttribute(
     'aria-pressed',

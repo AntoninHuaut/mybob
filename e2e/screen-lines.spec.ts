@@ -53,22 +53,20 @@ for (const dpr of [1, 2]) {
           };
           const a = await decode(without),
             b = await decode(withDimensions);
-          let houseBottom = 0;
-          for (let y = 0; y < a.height; y++)
-            for (let x = 0; x < a.width; x++) {
-              if (a.data[(y * a.width + x) * 4 + 3] > 8) houseBottom = y;
-            }
-          houseBottom = Math.ceil((houseBottom * b.height) / a.height);
           const rows = Array.from({ length: b.height }, () => ({ pixels: 0, alpha: 0 }));
-          for (let y = houseBottom + 2; y < b.height; y++)
+          for (let y = 0; y < b.height; y++)
             for (let x = 0; x < b.width; x++) {
               const offset = (y * b.width + x) * 4 + 3;
+              if (a.data[offset] > 8) continue;
               const alpha = b.data[offset];
               rows[y].alpha += alpha / 255;
               if (alpha > 8) rows[y].pixels++;
             }
-          const peak = Math.max(...rows.map((r) => r.pixels));
-          const selected = rows.filter((r) => r.pixels > peak / 2);
+          let peakY = 0;
+          for (let y = 1; y < rows.length; y++) if (rows[y].pixels > rows[peakY].pixels) peakY = y;
+          const peak = rows[peakY].pixels;
+          const band = rows.slice(Math.max(0, peakY - 6), Math.min(rows.length, peakY + 7));
+          const selected = band.filter((r) => r.pixels > peak / 2);
           const coverage = selected.reduce((sum, r) => sum + r.alpha, 0) / peak;
           return {
             peak,

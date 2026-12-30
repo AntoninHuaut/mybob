@@ -317,16 +317,13 @@ test.describe('touch-only navigation', () => {
     await expect(page.locator('#frame-rate')).toBeVisible();
     await expect(page.locator('.solar-timeline')).toBeHidden();
     await page.locator('#tool-solar').tap();
-    await page.locator('.solar-dialog [name=latitude]').fill('48');
-    await page.locator('.solar-dialog [name=longitude]').fill('2');
-    await page.locator('.solar-dialog').getByText('Appliquer', { exact: true }).tap();
     await page.locator('[data-solar-timeline-more]').tap();
     await checkFormats('sun unfolded');
     await clickTool(page, '#tool-measure');
     await checkFormats('measuring');
     await page.locator('#end-measure').tap();
     await openFurnishings(page);
-    await page.locator('[data-furniture-select]').first().tap();
+    await page.locator('[data-furniture-select]:visible').first().tap();
     await page.locator('#collapse-sidebar').tap();
     await expect(page.locator('#furniture-context-toolbar')).toBeVisible();
     await checkFormats('piece selected');

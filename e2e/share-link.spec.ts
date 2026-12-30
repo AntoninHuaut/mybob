@@ -14,7 +14,7 @@ test.beforeEach(async ({ page }) => {
   await page.goto('/app');
   await startupDone(page);
   await expect(page.getByRole('button', { name: 'Plan', exact: true })).toBeEnabled();
-  await expect(page.locator('#project-list')).toContainText('Maison de démonstration');
+  await expect(page.locator('#project-list')).toContainText('Maison démo');
 });
 
 async function importLinkProject(
@@ -124,6 +124,7 @@ test('copy uses current content when the address bar cannot be updated', async (
 });
 
 test('encoding failure offers the owned JSON without copying an older link', async ({ page }) => {
+  await importLinkProject(page);
   const writes = await captureClipboard(page);
   await page.evaluate(
     () => Object.defineProperty(window, 'CompressionStream', { value: undefined }) && true,
@@ -417,7 +418,7 @@ test('a link with a corrupted hash keeps the local project with a warning', asyn
     timeout: 20_000,
   });
   await expect(page.locator('#received-banner')).toBeHidden();
-  await expect(page.locator('#project-list')).toContainText('Maison de démonstration');
+  await expect(page.locator('#project-list')).toContainText('Maison démo');
 });
 
 test('a legacy #p1: link keeps the local project with a warning', async ({ page }) => {
@@ -428,5 +429,5 @@ test('a legacy #p1: link keeps the local project with a warning', async ({ page 
     timeout: 20_000,
   });
   await expect(page.locator('#received-banner')).toBeHidden();
-  await expect(page.locator('#project-list')).toContainText('Maison de démonstration');
+  await expect(page.locator('#project-list')).toContainText('Maison démo');
 });

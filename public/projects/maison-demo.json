@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "maison-demo",
-  "name": "Maison de démonstration",
+  "name": "Maison démo",
   "activeId": "sejour-convivial",
   "subprojects": [
     {
