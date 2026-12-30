@@ -104,7 +104,7 @@ test.beforeEach(async ({ page }) => {
   await page.goto('/app');
   await startupDone(page);
   await expect(page.getByRole('button', { name: 'Plan', exact: true })).toBeEnabled();
-  await expect(page.locator('#project-list')).toContainText('Démonstration');
+  await expect(page.locator('#project-list')).toContainText('Maison de démonstration');
 });
 
 test('export an inactive project after a failed arrangement save', async ({ page }) => {
@@ -503,7 +503,7 @@ test('draw a room and reopen its saved house in Visite', async ({ page }) => {
   await page.reload();
   await startupDone(page);
   await expect(page.locator('#header-project')).toHaveText('Nouvelle maison');
-  await expect(page.locator('#project-list')).toContainText('Démonstration');
+  await expect(page.locator('#project-list')).toContainText('Maison de démonstration');
   await page.getByRole('button', { name: 'Visite', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Visite', exact: true })).toHaveAttribute(
     'aria-pressed',

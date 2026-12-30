@@ -2,7 +2,7 @@ import { readdir, readFile } from 'node:fs/promises';
 import { resolve, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const demoName = 'projects/studio-demo.json';
+const demoName = 'projects/maison-demo.json';
 const defaultProjects = new URL('../public/projects/', import.meta.url);
 const publicSources = new URL('../public/', import.meta.url);
 /** Copied as they are from `public/`: any other content under these names is a leak or a mistake. */

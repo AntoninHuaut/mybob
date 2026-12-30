@@ -14,7 +14,7 @@ test.beforeEach(async ({ page }) => {
   await page.goto('/app');
   await startupDone(page);
   await expect(page.getByRole('button', { name: 'Plan', exact: true })).toBeEnabled();
-  await expect(page.locator('#project-list')).toContainText('Démonstration');
+  await expect(page.locator('#project-list')).toContainText('Maison de démonstration');
 });
 
 async function importLinkProject(
@@ -417,7 +417,7 @@ test('a link with a corrupted hash keeps the local project with a warning', asyn
     timeout: 20_000,
   });
   await expect(page.locator('#received-banner')).toBeHidden();
-  await expect(page.locator('#project-list')).toContainText('Démonstration');
+  await expect(page.locator('#project-list')).toContainText('Maison de démonstration');
 });
 
 test('a legacy #p1: link keeps the local project with a warning', async ({ page }) => {
@@ -428,5 +428,5 @@ test('a legacy #p1: link keeps the local project with a warning', async ({ page 
     timeout: 20_000,
   });
   await expect(page.locator('#received-banner')).toBeHidden();
-  await expect(page.locator('#project-list')).toContainText('Démonstration');
+  await expect(page.locator('#project-list')).toContainText('Maison de démonstration');
 });

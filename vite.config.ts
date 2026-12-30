@@ -43,7 +43,7 @@ export default defineConfig(({ mode }) => {
               'sitemap.xml',
               '404.html',
               '_headers',
-              'projects/studio-demo.json',
+              'projects/maison-demo.json',
             ]) {
               this.emitFile({
                 type: 'asset',
@@ -64,7 +64,7 @@ export default defineConfig(({ mode }) => {
                 '/og.jpg': 'og.jpg',
                 '/robots.txt': 'robots.txt',
                 '/sitemap.xml': 'sitemap.xml',
-                '/projects/studio-demo.json': 'projects/studio-demo.json',
+                '/projects/maison-demo.json': 'projects/maison-demo.json',
               };
               const file = files[pathname];
               if (!file) return next();

@@ -148,8 +148,8 @@ async function start() {
   const maps = generateMapsInWorker(createMapsWorker);
   try {
     const projectPaths = __PUBLIC_BUILD__
-      ? ['/projects/studio-demo.json']
-      : [...__PRIVATE_PROJECTS__, '/projects/studio-demo.json'];
+      ? ['/projects/maison-demo.json']
+      : [...__PRIVATE_PROJECTS__, '/projects/maison-demo.json'];
     const { projects: bundled, failed: failedBundled } = await loadBundledProjects(
       projectPaths,
       (raw) => splitHouse(raw).plans.map((plan) => validateProject(plan)),

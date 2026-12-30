@@ -27,7 +27,7 @@ test('repeated automatic cutaways reuse shader programs while orbiting', async (
   });
   await page.goto('/app');
   await startupDone(page);
-  await expect(page.locator('#project-list')).toContainText('Démonstration');
+  await expect(page.locator('#project-list')).toContainText('Maison de démonstration');
   const canvas = page.locator('#scene');
   const box = (await canvas.boundingBox())!;
   const rotate = async () => {

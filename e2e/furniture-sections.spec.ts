@@ -1,4 +1,6 @@
+import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
+import { importProject, projectReady } from './importProject';
 import { startupDone } from './startup';
 
 test('collapsible furniture sections work end-to-end on studio-demo', async ({ page }) => {
@@ -12,6 +14,13 @@ test('collapsible furniture sections work end-to-end on studio-demo', async ({ p
 
   const menu = page.locator('#toggle-sidebar');
   if ((await menu.getAttribute('aria-expanded')) !== 'true') await menu.click();
+  const studio = JSON.parse(await readFile('public/projects/studio-demo.json', 'utf8'));
+  await importProject(page, {
+    name: 'studio-demo.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(studio)),
+  });
+  await projectReady(page);
   await page.getByRole('tab', { name: /Meubles/ }).click();
 
   const panel = page.locator('#furniture-panel');

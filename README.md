@@ -11,7 +11,7 @@ size, in the browser. There is no account and no server: the house stays on your
 
 The interface is in French. Code and documentation are in English.
 
-![The demonstration studio in Vue 3D](docs/images/overview.jpg)
+![The demonstration house in Vue 3D](docs/images/overview.jpg)
 
 ## Contents
 
@@ -34,15 +34,15 @@ change can be undone.
 view cuts away the walls facing you so you can see inside, and **Maison fermée** closes
 the house with its roof and garden.
 
-| Plan                                        | Maison fermée                                        |
-| ------------------------------------------- | ---------------------------------------------------- |
-| ![The studio in Plan](docs/images/plan.jpg) | ![The studio from outside](docs/images/exterior.jpg) |
+| Plan                                       | Maison fermée                                       |
+| ------------------------------------------ | --------------------------------------------------- |
+| ![The house in Plan](docs/images/plan.jpg) | ![The house from outside](docs/images/exterior.jpg) |
 
 **Walk through it.** In Visite, move with ZQSD (or WASD, or the arrows) and look around with
 the mouse. Doors open with E. On a phone or a tablet, a joystick walks, a drag looks around and
 a tap opens doors. A VR headset works too, with no artificial camera motion.
 
-![Walking through the studio](docs/images/walk.jpg)
+![Walking through the house](docs/images/walk.jpg)
 
 **Furnish it.** Choose sofas, beds, tables, kitchens and wardrobes by their picture and click
 where they go. Dimensions and finishes are set beside the house, which shows each change at

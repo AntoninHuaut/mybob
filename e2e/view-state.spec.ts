@@ -65,12 +65,12 @@ test('import and project selection acknowledge the action before replacing the h
         button.click();
       }),
   );
-  expect(firstFrame).toEqual({ busy: true, project: 'studio-demo' });
+  expect(firstFrame).toEqual({ busy: true, project: 'maison-demo' });
   await projectReady(page);
   const shown = page.locator('#project-list [aria-checked=true]');
   await expect(shown).toHaveAttribute('data-house', demo.id);
   await page.locator('#project-button').click();
-  const other = page.locator('#project-list [data-house=studio-demo]');
+  const other = page.locator('#project-list [data-house=maison-demo]');
   const guarded = await other.evaluate((item: HTMLElement) => {
     item.click();
     return !!document.querySelector('dialog:modal[aria-busy=true]');
@@ -121,7 +121,7 @@ test('a level change keeps the visit', async ({ page }) => {
   for (const direction of ['up', 'down', 'up'] as const) {
     await changeFloor(page, direction);
     await expect(page.locator('#header-level')).toHaveText(
-      direction === 'up' ? 'Combles aménagés' : 'Rez-de-chaussée',
+      direction === 'up' ? 'Étage' : 'Rez-de-chaussée',
     );
     await expect(page.locator('#view-title')).toHaveText('Visite intérieure');
     await expect(page.locator('#viewport')).toHaveClass(/walking/);
@@ -137,7 +137,7 @@ test('a level change keeps the closed house', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await changeFloor(page, 'up');
-  await expect(page.locator('#header-level')).toHaveText('Combles aménagés');
+  await expect(page.locator('#header-level')).toHaveText('Étage');
   await page.locator('#house-closed').click();
   await expect(page.locator('#view-title')).toHaveText('Vue 3D');
   await changeFloor(page, 'down');
@@ -153,7 +153,7 @@ test('a project change resets the view', async ({ page }) => {
   await importHouse(page);
   await page.locator('#house-closed').click();
   await expect(page.locator('#house-closed')).toHaveAttribute('aria-pressed', 'true');
-  await selectProject(page, 'studio-demo');
+  await selectProject(page, 'maison-demo');
   await expect(page.locator('#view-title')).toHaveText('Vue 3D');
   await expect(page.locator('#house-closed')).toBeVisible();
   const bare = JSON.parse(await readFile('public/projects/studio-demo.json', 'utf8'));

@@ -1,0 +1,3939 @@
+{
+  "schemaVersion": 1,
+  "id": "maison-demo",
+  "name": "Maison de démonstration",
+  "activeId": "sejour-convivial",
+  "subprojects": [
+    {
+      "schemaVersion": 1,
+      "id": "sejour-convivial",
+      "name": "Séjour convivial",
+      "description": "Maison familiale fictive d’environ 115 m² avec cuisine ouverte, suite parentale, étage sous pente, jardin, éclairage et volets roulants.",
+      "units": "m",
+      "finishes": {
+        "wallColor": "#f6f3ec",
+        "floorTint": "#d8c3a3",
+        "floorFinish": "blond-parquet",
+        "garageColor": "#b9bdb8",
+        "joineryColor": "#3a4249"
+      },
+      "solar": {
+        "latitude": 47.3941,
+        "longitude": 0.6848,
+        "northAngleDeg": 35,
+        "timeZone": "Europe/Paris",
+        "label": "Tours",
+        "instant": "2026-06-21T16:30:00.000Z"
+      },
+      "source": {
+        "title": "Maison familiale fictive (démonstration MyBob)",
+        "date": "2026",
+        "status": "Projet fictif",
+        "notes": [
+          "Maison fictive conçue pour découvrir MyBob : dessin en plan, meubles à l’échelle, éclairage, volets roulants et variantes.",
+          "L’implantation électrique est une illustration fonctionnelle et ne constitue pas un plan d’exécution conforme à une norme."
+        ]
+      },
+      "site": {
+        "boundary": [
+          [-4.5, -5],
+          [15.5, -5],
+          [15.5, 13.5],
+          [-4.5, 13.5]
+        ],
+        "elevation": 0,
+        "declaredArea": 370,
+        "facadeColor": "#ede7dc",
+        "roofColor": "#464e58",
+        "gutterColor": "#4e5660",
+        "shutterColor": "#3b434b",
+        "notes": [
+          "Parcelle fictive de 20 × 18,5 m : allée au nord-est, terrasse et jardin orientés sud-ouest, haies et potager."
+        ],
+        "surfaces": [
+          {
+            "id": "terrasse-sud",
+            "kind": "terrace",
+            "height": 0.12,
+            "polygon": [
+              [0.6, 7.6],
+              [7.4, 7.6],
+              [7.4, 10.8],
+              [0.6, 10.8]
+            ]
+          },
+          {
+            "id": "allee-entree",
+            "kind": "path",
+            "polygon": [
+              [4.5, -5],
+              [6.1, -5],
+              [6.1, 0],
+              [4.5, 0]
+            ]
+          },
+          {
+            "id": "allee-voiture",
+            "kind": "gravel",
+            "polygon": [
+              [6.4, -5],
+              [10.2, -5],
+              [10.2, -0.4],
+              [6.4, -0.4]
+            ]
+          }
+        ],
+        "boundaries": [
+          {
+            "id": "haie-jardin",
+            "kind": "hedge",
+            "height": 1.6,
+            "thickness": 0.6,
+            "points": [
+              [-4.2, -4.7],
+              [-4.2, 13.2],
+              [15.2, 13.2],
+              [15.2, -4.7]
+            ]
+          },
+          {
+            "id": "cloture-rue-o",
+            "kind": "fence",
+            "infill": "slats",
+            "height": 1.35,
+            "points": [
+              [-4.2, -4.95],
+              [4.5, -4.95]
+            ]
+          },
+          {
+            "id": "portillon",
+            "kind": "gate",
+            "infill": "slats",
+            "height": 1.35,
+            "points": [
+              [4.5, -4.95],
+              [6.1, -4.95]
+            ]
+          },
+          {
+            "id": "cloture-rue-e",
+            "kind": "fence",
+            "infill": "slats",
+            "height": 1.35,
+            "points": [
+              [10.2, -4.95],
+              [15.2, -4.95]
+            ]
+          }
+        ],
+        "roofs": [
+          {
+            "id": "toit-1",
+            "vertices": [
+              [0, 4.1, 0],
+              [11.2, 4.1, 0],
+              [11.2, 4.1, 7.6],
+              [0, 4.1, 7.6],
+              [0, 7.288578598473663, 3.8],
+              [11.2, 7.288578598473663, 3.8],
+              [-0.35, 3.8063151290879516, -0.35],
+              [11.549999999999999, 3.8063151290879516, -0.35],
+              [11.549999999999999, 3.8063151290879516, 7.949999999999999],
+              [-0.35, 3.8063151290879516, 7.949999999999999],
+              [-0.35, 7.288578598473663, 3.8],
+              [11.549999999999999, 7.288578598473663, 3.8]
+            ],
+            "faces": [
+              [6, 7, 11, 10],
+              [8, 9, 10, 11]
+            ],
+            "gables": [
+              [3, 0, 4],
+              [1, 2, 5]
+            ],
+            "thickness": 0.3,
+            "windows": [
+              {
+                "id": "velux-palier",
+                "center": [5.3, 1.8],
+                "width": 0.78,
+                "height": 0.98
+              },
+              {
+                "id": "velux-sdb",
+                "center": [9.2, 1.8],
+                "width": 0.78,
+                "height": 0.98
+              }
+            ]
+          }
+        ]
+      },
+      "levels": [
+        {
+          "id": "rdc",
+          "name": "Rez-de-chaussée",
+          "elevation": 0,
+          "ceilingHeight": 2.55,
+          "outline": [
+            [0, 0],
+            [11.2, 0],
+            [11.2, 7.6],
+            [0, 7.6]
+          ],
+          "spawn": {
+            "position": [5, 2.4],
+            "yaw": -0.55
+          },
+          "walls": [
+            {
+              "id": "rdc-nord",
+              "start": [0, 0.15],
+              "end": [11.2, 0.15],
+              "thickness": 0.3,
+              "exterior": true,
+              "openings": [
+                {
+                  "id": "fen-cuisine",
+                  "kind": "window",
+                  "offset": 1.35,
+                  "width": 1.2,
+                  "height": 1.15,
+                  "sill": 1.05,
+                  "hinge": "start"
+                },
+                {
+                  "id": "porte-entree",
+                  "kind": "door",
+                  "offset": 4.95,
+                  "width": 0.95,
+                  "height": 2.15,
+                  "exterior": true,
+                  "hinge": "end",
+                  "swing": -1,
+                  "color": "#37695c",
+                  "leafDesign": "glazed-strip"
+                },
+                {
+                  "id": "fen-wc",
+                  "kind": "window",
+                  "offset": 9.45,
+                  "width": 0.6,
+                  "height": 0.8,
+                  "sill": 1.35,
+                  "frosted": true,
+                  "noShutter": true
+                }
+              ]
+            },
+            {
+              "id": "rdc-est",
+              "start": [11.05, 0.15],
+              "end": [11.05, 7.45],
+              "thickness": 0.3,
+              "exterior": true,
+              "openings": [
+                {
+                  "id": "fen-sde",
+                  "kind": "window",
+                  "offset": 2.45,
+                  "width": 0.8,
+                  "height": 1.05,
+                  "sill": 1.1,
+                  "frosted": true,
+                  "noShutter": true
+                }
+              ]
+            },
+            {
+              "id": "rdc-sud",
+              "start": [0, 7.45],
+              "end": [11.2, 7.45],
+              "thickness": 0.3,
+              "exterior": true,
+              "openings": [
+                {
+                  "id": "baie-sejour-o",
+                  "kind": "sliding",
+                  "offset": 0.85,
+                  "width": 2.4,
+                  "height": 2.15,
+                  "hinge": "start"
+                },
+                {
+                  "id": "baie-sejour-e",
+                  "kind": "sliding",
+                  "offset": 3.75,
+                  "width": 2.2,
+                  "height": 2.15,
+                  "hinge": "end"
+                },
+                {
+                  "id": "fen-suite",
+                  "kind": "window",
+                  "offset": 8.15,
+                  "width": 1.4,
+                  "height": 1.35,
+                  "sill": 0.85,
+                  "hinge": "start"
+                }
+              ]
+            },
+            {
+              "id": "rdc-ouest",
+              "start": [0.15, 0.15],
+              "end": [0.15, 7.45],
+              "thickness": 0.3,
+              "exterior": true,
+              "openings": [
+                {
+                  "id": "fen-sejour-o",
+                  "kind": "window",
+                  "offset": 3,
+                  "width": 1.2,
+                  "height": 1.35,
+                  "sill": 0.85,
+                  "hinge": "start"
+                }
+              ]
+            },
+            {
+              "id": "rdc-cl-colonne",
+              "start": [6.65, 0.3],
+              "end": [6.65, 7.3],
+              "thickness": 0.1,
+              "openings": [
+                {
+                  "id": "porte-cellier",
+                  "kind": "door",
+                  "offset": 0.9,
+                  "width": 0.83,
+                  "height": 2.04,
+                  "hinge": "start",
+                  "swing": 1
+                },
+                {
+                  "id": "passage-nuit",
+                  "kind": "passage",
+                  "offset": 2.55,
+                  "width": 0.95,
+                  "height": 2.04
+                }
+              ]
+            },
+            {
+              "id": "rdc-cl-entree",
+              "start": [4.2, 0.3],
+              "end": [4.2, 2],
+              "thickness": 0.1
+            },
+            {
+              "id": "rdc-cl-cellier-s",
+              "start": [6.65, 2.65],
+              "end": [8.75, 2.65],
+              "thickness": 0.1
+            },
+            {
+              "id": "rdc-cl-wc-sde",
+              "start": [8.75, 0.3],
+              "end": [8.75, 4.15],
+              "thickness": 0.1,
+              "openings": [
+                {
+                  "id": "porte-wc",
+                  "kind": "door",
+                  "offset": 0.45,
+                  "width": 0.73,
+                  "height": 2.04,
+                  "hinge": "start",
+                  "swing": -1
+                }
+              ]
+            },
+            {
+              "id": "rdc-cl-wc-s",
+              "start": [8.75, 1.75],
+              "end": [10.9, 1.75],
+              "thickness": 0.1
+            },
+            {
+              "id": "rdc-cl-suite-n",
+              "start": [6.65, 4.15],
+              "end": [10.9, 4.15],
+              "thickness": 0.1,
+              "openings": [
+                {
+                  "id": "porte-suite",
+                  "kind": "door",
+                  "offset": 0.65,
+                  "width": 0.83,
+                  "height": 2.04,
+                  "hinge": "start",
+                  "swing": 1
+                },
+                {
+                  "id": "porte-sde",
+                  "kind": "door",
+                  "offset": 2.55,
+                  "width": 0.73,
+                  "height": 2.04,
+                  "hinge": "end",
+                  "swing": -1
+                }
+              ]
+            }
+          ],
+          "roomBoundaries": [
+            {
+              "id": "sep-cuisine-sejour",
+              "start": [0.3, 2.6],
+              "end": [4.2, 2.6]
+            },
+            {
+              "id": "sep-entree-sejour",
+              "start": [4.2, 2.6],
+              "end": [6.6, 2.6]
+            }
+          ],
+          "rooms": [
+            {
+              "id": "sejour",
+              "name": "Séjour",
+              "kind": "living",
+              "polygon": [
+                [0.3, 2.6],
+                [6.6, 2.6],
+                [6.6, 7.3],
+                [0.3, 7.3]
+              ],
+              "label": [3.2, 5.1],
+              "viewpoint": [3.4, 5.2]
+            },
+            {
+              "id": "cuisine",
+              "name": "Cuisine",
+              "kind": "living",
+              "polygon": [
+                [0.3, 0.3],
+                [4.15, 0.3],
+                [4.15, 2.6],
+                [0.3, 2.6]
+              ],
+              "label": [2.2, 1.45],
+              "viewpoint": [2.2, 1.6],
+              "floorFinish": {
+                "pattern": "tiles",
+                "color": "#dad6ce",
+                "length": 0.6,
+                "width": 0.6,
+                "surface": "mineral"
+              }
+            },
+            {
+              "id": "entree",
+              "name": "Entrée",
+              "kind": "circulation",
+              "polygon": [
+                [4.25, 0.3],
+                [6.6, 0.3],
+                [6.6, 2.6],
+                [4.25, 2.6]
+              ],
+              "label": [5.4, 1.45],
+              "viewpoint": [5.2, 1.6]
+            },
+            {
+              "id": "cellier",
+              "name": "Cellier",
+              "kind": "storage",
+              "polygon": [
+                [6.7, 0.3],
+                [8.7, 0.3],
+                [8.7, 2.6],
+                [6.7, 2.6]
+              ],
+              "label": [7.7, 1.45],
+              "viewpoint": [7.7, 1.6],
+              "floorFinish": {
+                "pattern": "tiles",
+                "color": "#cfd2d0",
+                "length": 0.45,
+                "width": 0.45,
+                "surface": "mineral"
+              }
+            },
+            {
+              "id": "degagement",
+              "name": "Dégagement",
+              "kind": "circulation",
+              "polygon": [
+                [6.7, 2.7],
+                [8.7, 2.7],
+                [8.7, 4.1],
+                [6.7, 4.1]
+              ],
+              "label": [7.7, 3.4],
+              "viewpoint": [7.7, 3.4]
+            },
+            {
+              "id": "wc",
+              "name": "WC",
+              "kind": "bathroom",
+              "polygon": [
+                [8.8, 0.3],
+                [10.9, 0.3],
+                [10.9, 1.7],
+                [8.8, 1.7]
+              ],
+              "label": [9.85, 1],
+              "viewpoint": [9.5, 1],
+              "floorFinish": {
+                "pattern": "tiles",
+                "color": "#d9d8d2",
+                "length": 0.45,
+                "width": 0.45,
+                "surface": "satin"
+              }
+            },
+            {
+              "id": "sde",
+              "name": "Salle d’eau",
+              "kind": "bathroom",
+              "polygon": [
+                [8.8, 1.8],
+                [10.9, 1.8],
+                [10.9, 4.1],
+                [8.8, 4.1]
+              ],
+              "label": [9.85, 2.95],
+              "viewpoint": [9.6, 3.1],
+              "floorFinish": {
+                "pattern": "tiles",
+                "color": "#d6d8d4",
+                "length": 0.45,
+                "width": 0.45,
+                "surface": "satin"
+              }
+            },
+            {
+              "id": "suite",
+              "name": "Suite parentale",
+              "kind": "bedroom",
+              "polygon": [
+                [6.7, 4.2],
+                [10.9, 4.2],
+                [10.9, 7.3],
+                [6.7, 7.3]
+              ],
+              "label": [8.8, 5.75],
+              "viewpoint": [7.6, 5.5],
+              "wallColor": "#eef0ea"
+            }
+          ],
+          "stairs": [
+            {
+              "id": "escalier-principal",
+              "start": [6.05, 6.95],
+              "end": [6.05, 3.95],
+              "width": 0.9,
+              "steps": 15,
+              "rise": 2.8,
+              "open": true
+            }
+          ],
+          "lights": [
+            {
+              "id": "lum-entree",
+              "position": [5.4, 1.4]
+            },
+            {
+              "id": "lum-sejour-o",
+              "position": [2.2, 5]
+            },
+            {
+              "id": "lum-sejour-e",
+              "position": [4.6, 5]
+            },
+            {
+              "id": "lum-cuisine",
+              "position": [2.1, 1.4]
+            },
+            {
+              "id": "lum-cellier",
+              "position": [7.7, 1.45]
+            },
+            {
+              "id": "lum-wc",
+              "position": [9.85, 1]
+            },
+            {
+              "id": "lum-sde",
+              "position": [9.85, 2.95]
+            },
+            {
+              "id": "lum-suite",
+              "position": [8.8, 5.75]
+            }
+          ]
+        },
+        {
+          "id": "etage",
+          "name": "Étage",
+          "elevation": 2.8,
+          "ceilingHeight": 2.5,
+          "outline": [
+            [0, 0],
+            [11.2, 0],
+            [11.2, 7.6],
+            [0, 7.6]
+          ],
+          "spawn": {
+            "position": [5.2, 2.6],
+            "yaw": 0.1
+          },
+          "floorVoids": [
+            [
+              [5.55, 3.85],
+              [6.55, 3.85],
+              [6.55, 7.05],
+              [5.55, 7.05]
+            ]
+          ],
+          "walls": [
+            {
+              "id": "et-nord",
+              "start": [0, 0.15],
+              "end": [11.2, 0.15],
+              "thickness": 0.3,
+              "exterior": true
+            },
+            {
+              "id": "et-est",
+              "start": [11.05, 0.15],
+              "end": [11.05, 7.45],
+              "thickness": 0.3,
+              "exterior": true,
+              "openings": [
+                {
+                  "id": "fen-ch2",
+                  "kind": "window",
+                  "offset": 4.1,
+                  "width": 1.1,
+                  "height": 1.2,
+                  "sill": 0.9,
+                  "hinge": "start"
+                }
+              ]
+            },
+            {
+              "id": "et-sud",
+              "start": [0, 7.45],
+              "end": [11.2, 7.45],
+              "thickness": 0.3,
+              "exterior": true
+            },
+            {
+              "id": "et-ouest",
+              "start": [0.15, 0.15],
+              "end": [0.15, 7.45],
+              "thickness": 0.3,
+              "exterior": true,
+              "openings": [
+                {
+                  "id": "fen-ch1",
+                  "kind": "window",
+                  "offset": 3.1,
+                  "width": 1.2,
+                  "height": 1.2,
+                  "sill": 0.9,
+                  "hinge": "start"
+                }
+              ]
+            },
+            {
+              "id": "et-cl-ch1",
+              "start": [3.85, 0.3],
+              "end": [3.85, 7.3],
+              "thickness": 0.1,
+              "openings": [
+                {
+                  "id": "porte-ch1",
+                  "kind": "door",
+                  "offset": 2.8,
+                  "width": 0.83,
+                  "height": 2.04,
+                  "hinge": "start",
+                  "swing": -1
+                }
+              ]
+            },
+            {
+              "id": "et-cl-est",
+              "start": [7.35, 0.3],
+              "end": [7.35, 7.3],
+              "thickness": 0.1,
+              "openings": [
+                {
+                  "id": "porte-sdb",
+                  "kind": "door",
+                  "offset": 2.1,
+                  "width": 0.73,
+                  "height": 2.04,
+                  "hinge": "start",
+                  "swing": 1
+                },
+                {
+                  "id": "porte-ch2",
+                  "kind": "door",
+                  "offset": 3.7,
+                  "width": 0.83,
+                  "height": 2.04,
+                  "hinge": "end",
+                  "swing": 1
+                }
+              ]
+            },
+            {
+              "id": "et-cl-sdb-ch2",
+              "start": [7.35, 3.55],
+              "end": [10.9, 3.55],
+              "thickness": 0.1
+            }
+          ],
+          "rooms": [
+            {
+              "id": "chambre-1",
+              "name": "Chambre 1",
+              "kind": "bedroom",
+              "polygon": [
+                [0.3, 0.3],
+                [3.8, 0.3],
+                [3.8, 7.3],
+                [0.3, 7.3]
+              ],
+              "label": [2.05, 3.8],
+              "viewpoint": [2.2, 3.8],
+              "wallColor": "#eef2ee"
+            },
+            {
+              "id": "palier-bureau",
+              "name": "Palier et bureau",
+              "kind": "circulation",
+              "polygon": [
+                [3.9, 0.3],
+                [7.3, 0.3],
+                [7.3, 7.3],
+                [3.9, 7.3]
+              ],
+              "label": [5, 2.2],
+              "viewpoint": [4.8, 2.4]
+            },
+            {
+              "id": "sdb",
+              "name": "Salle de bains",
+              "kind": "bathroom",
+              "polygon": [
+                [7.4, 0.3],
+                [10.9, 0.3],
+                [10.9, 3.5],
+                [7.4, 3.5]
+              ],
+              "label": [9.15, 2.2],
+              "viewpoint": [8.8, 2.5],
+              "floorFinish": {
+                "pattern": "tiles",
+                "color": "#d8dad5",
+                "length": 0.45,
+                "width": 0.45,
+                "surface": "satin"
+              }
+            },
+            {
+              "id": "chambre-2",
+              "name": "Chambre 2",
+              "kind": "bedroom",
+              "polygon": [
+                [7.4, 3.6],
+                [10.9, 3.6],
+                [10.9, 7.3],
+                [7.4, 7.3]
+              ],
+              "label": [9.15, 5.1],
+              "viewpoint": [8.6, 4.9],
+              "wallColor": "#f3efe8"
+            }
+          ],
+          "lights": [
+            {
+              "id": "lum-palier",
+              "position": [5.1, 2.5]
+            },
+            {
+              "id": "lum-bureau",
+              "position": [4.7, 5]
+            },
+            {
+              "id": "lum-ch1",
+              "position": [2.1, 3.8]
+            },
+            {
+              "id": "lum-ch2",
+              "position": [9.1, 4.9]
+            },
+            {
+              "id": "lum-sdb",
+              "position": [9.1, 2.4]
+            }
+          ],
+          "ceilingSlopes": [
+            {
+              "id": "rampant-nord",
+              "start": [11.2, 0],
+              "end": [0, 0],
+              "height": 0.9083778132003162,
+              "rise": 0.8390996311772799
+            },
+            {
+              "id": "rampant-sud",
+              "start": [0, 7.6],
+              "end": [11.2, 7.6],
+              "height": 0.9083778132003162,
+              "rise": 0.8390996311772799
+            }
+          ]
+        }
+      ],
+      "furnishing": {
+        "version": 3,
+        "levels": {
+          "rdc": [
+            {
+              "color": "#e8e4dc",
+              "name": "Cuisine en L",
+              "width": 3.4,
+              "depth": 0.62,
+              "height": 2.2,
+              "id": "cuisine-meuble",
+              "kind": "kitchen",
+              "position": [2.05, 0.65],
+              "rotation": 0,
+              "locked": false,
+              "sectionId": "sec-cuisine",
+              "params": {
+                "runDepth": 0.62,
+                "runs": [
+                  {
+                    "length": 3.4
+                  }
+                ],
+                "worktopHeight": 0.9,
+                "worktopColor": "#c9a982",
+                "slots": [
+                  {
+                    "kind": "fridge",
+                    "run": 0,
+                    "offset": 0.05,
+                    "width": 0.6
+                  },
+                  {
+                    "kind": "sink",
+                    "run": 0,
+                    "offset": 1,
+                    "width": 0.8
+                  },
+                  {
+                    "kind": "hob",
+                    "run": 0,
+                    "offset": 2.15,
+                    "width": 0.65
+                  },
+                  {
+                    "kind": "oven",
+                    "run": 0,
+                    "offset": 2.8,
+                    "width": 0.6
+                  }
+                ],
+                "worktopSurface": "wood",
+                "wallUnits": {
+                  "bottom": 1.45,
+                  "height": 0.7,
+                  "depth": 0.35
+                }
+              }
+            },
+            {
+              "color": "#37695c",
+              "name": "Îlot central",
+              "width": 2.1,
+              "depth": 0.85,
+              "height": 0.9,
+              "id": "ilot-cuisine",
+              "kind": "kitchen",
+              "position": [2.1, 2.05],
+              "rotation": 3.141592653589793,
+              "locked": false,
+              "sectionId": "sec-cuisine",
+              "params": {
+                "runDepth": 0.85,
+                "runs": [
+                  {
+                    "length": 2.1
+                  }
+                ],
+                "worktopHeight": 0.9,
+                "worktopColor": "#c9a982",
+                "slots": [],
+                "worktopSurface": "wood",
+                "island": {
+                  "overhang": {
+                    "start": 0,
+                    "end": 0.3
+                  },
+                  "panels": {
+                    "start": "front",
+                    "end": "worktop"
+                  },
+                  "legs": false
+                }
+              }
+            },
+            {
+              "color": "#b88f64",
+              "name": "Tabouret 1",
+              "width": 0.45,
+              "depth": 0.45,
+              "height": 1,
+              "id": "tabouret-1",
+              "kind": "stool",
+              "position": [1.55, 2.68],
+              "rotation": 3.141592653589793,
+              "locked": false,
+              "sectionId": "sec-cuisine"
+            },
+            {
+              "color": "#b88f64",
+              "name": "Tabouret 2",
+              "width": 0.45,
+              "depth": 0.45,
+              "height": 1,
+              "id": "tabouret-2",
+              "kind": "stool",
+              "position": [2.35, 2.68],
+              "rotation": 3.141592653589793,
+              "locked": false,
+              "sectionId": "sec-cuisine"
+            },
+            {
+              "color": "#ece8df",
+              "name": "Placard entrée",
+              "width": 1.2,
+              "depth": 0.55,
+              "height": 2.2,
+              "id": "placard-entree",
+              "kind": "wardrobe",
+              "position": [4.55, 1.15],
+              "rotation": 1.5707963267948966,
+              "locked": false,
+              "sectionId": "sec-entree"
+            },
+            {
+              "color": "#f1f1ee",
+              "name": "Tableau électrique",
+              "width": 0.55,
+              "depth": 0.15,
+              "height": 0.9,
+              "elevation": 1.4,
+              "id": "tableau-elec",
+              "kind": "electrical-panel",
+              "position": [8.56, 0.95],
+              "rotation": -1.5707963267948966,
+              "locked": false,
+              "sectionId": "sec-elec"
+            },
+            {
+              "color": "#f1f1ee",
+              "name": "Lave-linge",
+              "width": 0.6,
+              "depth": 0.6,
+              "height": 0.85,
+              "id": "lave-linge",
+              "kind": "washing-machine",
+              "position": [7.35, 0.65],
+              "rotation": 0,
+              "locked": false,
+              "sectionId": "sec-cellier"
+            },
+            {
+              "color": "#f1f1ee",
+              "name": "Pompe à chaleur",
+              "width": 0.6,
+              "depth": 0.65,
+              "height": 1.85,
+              "id": "pac-interieur",
+              "kind": "heat-pump",
+              "position": [8.15, 0.65],
+              "rotation": 0,
+              "locked": false,
+              "sectionId": "sec-cellier"
+            },
+            {
+              "color": "#a5a18a",
+              "name": "WC",
+              "width": 0.38,
+              "depth": 0.65,
+              "height": 0.78,
+              "id": "wc-rdc",
+              "kind": "toilet",
+              "position": [10.4, 1],
+              "rotation": -1.5707963267948966,
+              "locked": false,
+              "sectionId": "sec-sde"
+            },
+            {
+              "color": "#a5a18a",
+              "name": "Douche italienne",
+              "width": 1.2,
+              "depth": 0.9,
+              "height": 2.1,
+              "id": "douche-sde",
+              "kind": "shower",
+              "position": [10.25, 2.35],
+              "rotation": 0,
+              "locked": false,
+              "sectionId": "sec-sde",
+              "params": {
+                "tray": 0.03,
+                "panels": ["front"],
+                "column": {
+                  "headShape": "round",
+                  "headSize": 0.25,
+                  "height": 2.05,
+                  "handShower": true,
+                  "side": "right"
+                }
+              }
+            },
+            {
+              "color": "#c9a982",
+              "name": "Meuble vasque",
+              "width": 0.9,
+              "depth": 0.48,
+              "height": 0.85,
+              "id": "vasque-sde",
+              "kind": "vanity",
+              "position": [9.35, 2.1],
+              "rotation": 0,
+              "locked": false,
+              "surface": "wood",
+              "sectionId": "sec-sde"
+            },
+            {
+              "color": "#d8c5ae",
+              "name": "Lit 160×200",
+              "width": 1.65,
+              "depth": 2.05,
+              "height": 1.05,
+              "id": "lit-parental",
+              "kind": "bed",
+              "position": [9.7, 5.75],
+              "rotation": -1.5707963267948966,
+              "locked": false,
+              "sectionId": "sec-suite",
+              "params": {
+                "headboard": true,
+                "legShape": "round",
+                "legHeight": 0.16,
+                "legColor": "#8d6b4c",
+                "baseHeight": 0.2,
+                "mattressHeight": 0.24,
+                "beddingColor": "#f3efe6"
+              }
+            },
+            {
+              "color": "#b8946e",
+              "name": "Chevet nord",
+              "width": 0.45,
+              "depth": 0.4,
+              "height": 0.5,
+              "id": "chevet-n",
+              "kind": "side-table",
+              "position": [10.55, 4.65],
+              "rotation": -1.5707963267948966,
+              "locked": false,
+              "surface": "wood",
+              "sectionId": "sec-suite"
+            },
+            {
+              "color": "#b8946e",
+              "name": "Chevet sud",
+              "width": 0.45,
+              "depth": 0.4,
+              "height": 0.5,
+              "id": "chevet-s",
+              "kind": "side-table",
+              "position": [10.55, 6.85],
+              "rotation": -1.5707963267948966,
+              "locked": false,
+              "surface": "wood",
+              "sectionId": "sec-suite"
+            },
+            {
+              "color": "#ece8df",
+              "name": "Dressing suite",
+              "width": 1.8,
+              "depth": 0.58,
+              "height": 2.25,
+              "id": "armoire-suite",
+              "kind": "wardrobe",
+              "position": [7, 6],
+              "rotation": 1.5707963267948966,
+              "locked": false,
+              "sectionId": "sec-suite"
+            },
+            {
+              "color": "#f1f1ee",
+              "name": "Applique séjour",
+              "width": 0.1,
+              "depth": 0.1,
+              "height": 0.2,
+              "elevation": 1.8,
+              "id": "applique-sejour",
+              "kind": "wall-light",
+              "position": [0.36, 3.3],
+              "rotation": 1.5707963267948966,
+              "locked": false,
+              "sectionId": "sec-elec"
+            },
+            {
+              "color": "#f1f1ee",
+              "name": "Applique chevet nord",
+              "width": 0.1,
+              "depth": 0.1,
+              "height": 0.2,
+              "elevation": 1.25,
+              "id": "applique-chevet-n",
+              "kind": "wall-light",
+              "position": [10.84, 4.65],
+              "rotation": -1.5707963267948966,
+              "locked": false,
+              "sectionId": "sec-elec"
+            },
+            {
+              "color": "#f1f1ee",
+              "name": "Applique chevet sud",
+              "width": 0.1,
+              "depth": 0.1,
+              "height": 0.2,
+              "elevation": 1.25,
+              "id": "applique-chevet-s",
+              "kind": "wall-light",
+              "position": [10.84, 6.85],
+              "rotation": -1.5707963267948966,
+              "locked": false,
+              "sectionId": "sec-elec"
+            },
+            {
+              "color": "#f1f1ee",
+              "name": "Applique miroir",
+              "width": 0.1,
+              "depth": 0.1,
+              "height": 0.2,
+              "elevation": 1.85,
+              "id": "applique-miroir-sde",
+              "kind": "wall-light",
+              "position": [9.35, 1.86],
+              "rotation": 0,
+              "locked": false,
+              "sectionId": "sec-elec"
+            },
+            {
+              "color": "#f1f1ee",
+              "name": "Applique entrée",
+              "width": 0.1,
+              "depth": 0.1,
+              "height": 0.2,
+              "elevation": 2.1,
+              "id": "applique-ext-entree",
+              "kind": "wall-light",
+              "position": [4.65, -0.06],
+              "rotation": 3.141592653589793,
+              "locked": false,
+              "sectionId": "sec-elec"
+            },
+            {
+              "color": "#f1f1ee",
+              "name": "Applique terrasse",
+              "width": 0.1,
+              "depth": 0.1,
+              "height": 0.2,
+              "elevation": 2.1,
+              "id": "applique-ext-terrasse",
+              "kind": "wall-light",
+              "position": [3.45, 7.66],
+              "rotation": 0,
+              "locked": false,
+              "sectionId": "sec-elec"
+            },
+            {
+              "color": "#f7f7f4",
+              "name": "Commande entrée",
+              "width": 0.222,
+              "depth": 0.01,
+              "height": 0.08,
+              "elevation": 1.15,
+              "params": {
+                "posts": ["switch", "switch", "socket"],
+                "targets": [["lum-entree"], ["applique-ext-entree"], []]
+              },
+              "id": "pl-entree",
+              "kind": "wall-plate",
+              "position": [4.7, 0.34],
+              "rotation": 0,
+              "locked": false,
+              "sectionId": "sec-elec"
+            },
+            {
+              "color": "#f7f7f4",
+              "name": "Commande séjour",
+              "width": 0.222,
+              "depth": 0.01,
+              "height": 0.08,
+              "elevation": 1.15,
+              "params": {
+                "posts": ["switch", "switch", "switch"],
+                "targets": [["lum-entree"], ["lum-sejour-o", "lum-sejour-e"], ["applique-sejour"]]
+              },
+              "id": "pl-sejour-entree",
+              "kind": "wall-plate",
+              "position": [6.56, 2.35],
+              "rotation": -1.5707963267948966,
+              "locked": false,
+              "sectionId": "sec-elec"
+            },
+            {
+              "color": "#f7f7f4",
+              "name": "Commande terrasse et volets",
+              "width": 0.222,
+              "depth": 0.01,
+              "height": 0.08,
+              "elevation": 1.15,
+              "params": {
+                "posts": ["switch", "switch", "shutter"],
+                "targets": [
+                  ["lum-sejour-o", "lum-sejour-e"],
+                  ["applique-ext-terrasse"],
+                  ["baie-sejour-o", "baie-sejour-e", "fen-sejour-o"]
+                ]
+              },
+              "id": "pl-sejour-terrasse",
+              "kind": "wall-plate",
+              "position": [3.45, 7.26],
+              "rotation": 3.141592653589793,
+              "locked": false,
+              "sectionId": "sec-elec"
+            },
+            {
+              "color": "#f7f7f4",
+              "name": "Plaque TV séjour",
+              "width": 0.293,
+              "depth": 0.01,
+              "height": 0.08,
+              "elevation": 0.3,
+              "params": {
+                "posts": ["socket", "socket", "rj45", "tv"]
+              },
+              "id": "pl-sejour-tv",
+              "kind": "wall-plate",
+              "position": [0.34, 5.6],
+              "rotation": 1.5707963267948966,
+              "locked": false,
+              "sectionId": "sec-elec"
+            },
+            {
+              "color": "#f7f7f4",
+              "name": "Interrupteur cuisine",
+              "width": 0.08,
+              "depth": 0.01,
+              "height": 0.08,
+              "elevation": 1.15,
+              "params": {
+                "posts": ["switch"],
+                "targets": [["lum-cuisine"]]
+              },
+              "id": "pl-cuisine-int",
+              "kind": "wall-plate",
+              "position": [4.11, 1.85],
+              "rotation": -1.5707963267948966,
+              "locked": false,
+              "sectionId": "sec-elec"
+            },
+            {
+              "color": "#f7f7f4",
+              "name": "Prises plan de travail",
+              "width": 0.151,
+              "depth": 0.01,
+              "height": 0.08,
+              "elevation": 1.12,
+              "params": {
+                "posts": ["socket", "socket"]
+              },
+              "id": "pl-cuisine-plan",
+              "kind": "wall-plate",
+              "position": [1.8, 0.34],
+              "rotation": 0,
+              "locked": false,
+              "sectionId": "sec-elec"
+            },
+            {
+              "color": "#f7f7f4",
+              "name": "Commande cellier",
+              "width": 0.151,
+              "depth": 0.01,
+              "height": 0.08,
+              "elevation": 1.15,
+              "params": {
+                "posts": ["switch", "socket"],
+                "targets": [["lum-cellier"], []]
+              },
+              "id": "pl-cellier",
+              "kind": "wall-plate",
+              "position": [6.74, 1.9],
+              "rotation": 1.5707963267948966,
+              "locked": false,
+              "sectionId": "sec-elec"
+            },
+            {
+              "color": "#f7f7f4",
+              "name": "Interrupteur WC",
+              "width": 0.08,
+              "depth": 0.01,
+              "height": 0.08,
+              "elevation": 1.15,
+              "params": {
+                "posts": ["switch"],
+                "targets": [["lum-wc"]]
+              },
+              "id": "pl-wc",
+              "kind": "wall-plate",
+              "position": [8.84, 1.55],
+              "rotation": 1.5707963267948966,
+              "locked": false,
+              "sectionId": "sec-elec"
+            },
+            {
+              "color": "#f7f7f4",
+              "name": "Commande salle d’eau",
+              "width": 0.222,
+              "depth": 0.01,
+              "height": 0.08,
+              "elevation": 1.15,
+              "params": {
+                "posts": ["switch", "switch", "socket"],
+                "targets": [["lum-sde"], ["applique-miroir-sde"], []]
+              },
+              "id": "pl-sde",
+              "kind": "wall-plate",
+              "position": [8.84, 3.6],
+              "rotation": 1.5707963267948966,
+              "locked": false,
+              "sectionId": "sec-elec"
+            },
+            {
+              "color": "#f7f7f4",
+              "name": "Commande suite",
+              "width": 0.151,
+              "depth": 0.01,
+              "height": 0.08,
+              "elevation": 1.15,
+              "params": {
+                "posts": ["switch", "shutter"],
+                "targets": [["lum-suite"], ["fen-suite"]]
+              },
+              "id": "pl-suite-porte",
+              "kind": "wall-plate",
+              "position": [8.2, 4.24],
+              "rotation": 0,
+              "locked": false,
+              "sectionId": "sec-elec"
+            },
+            {
+              "color": "#f7f7f4",
+              "name": "Chevet nord",
+              "width": 0.222,
+              "depth": 0.01,
+              "height": 0.08,
+              "elevation": 0.65,
+              "params": {
+                "posts": ["switch", "switch", "socket"],
+                "targets": [["lum-suite"], ["applique-chevet-n"], []]
+              },
+              "id": "pl-chevet-n",
+              "kind": "wall-plate",
+              "position": [10.86, 4.65],
+              "rotation": -1.5707963267948966,
+              "locked": false,
+              "sectionId": "sec-elec"
+            },
+            {
+              "color": "#f7f7f4",
+              "name": "Chevet sud",
+              "width": 0.222,
+              "depth": 0.01,
+              "height": 0.08,
+              "elevation": 0.65,
+              "params": {
+                "posts": ["switch", "switch", "socket"],
+                "targets": [["lum-suite"], ["applique-chevet-s"], []]
+              },
+              "id": "pl-chevet-s",
+              "kind": "wall-plate",
+              "position": [10.86, 6.85],
+              "rotation": -1.5707963267948966,
+              "locked": false,
+              "sectionId": "sec-elec"
+            },
+            {
+              "color": "#5a7068",
+              "name": "Voiture",
+              "width": 1.683,
+              "depth": 3.632,
+              "height": 1.527,
+              "id": "voiture-allee",
+              "kind": "fiat-500e",
+              "position": [8.3, -2.5],
+              "rotation": 0,
+              "locked": false,
+              "sectionId": "sec-exterieur"
+            },
+            {
+              "color": "#a07a52",
+              "name": "Potager",
+              "width": 4,
+              "depth": 2.2,
+              "height": 1.1,
+              "id": "potager",
+              "kind": "vegetable-bed",
+              "position": [11.6, 10.6],
+              "rotation": 0,
+              "locked": false,
+              "sectionId": "sec-exterieur"
+            },
+            {
+              "color": "#6f9440",
+              "name": "Arbre du jardin",
+              "width": 3.4,
+              "depth": 3.4,
+              "height": 4.8,
+              "id": "arbre-jardin",
+              "kind": "tree",
+              "position": [-1.8, 10.4],
+              "rotation": 0,
+              "locked": false,
+              "sectionId": "sec-exterieur"
+            },
+            {
+              "color": "#5b8a55",
+              "name": "Conifère",
+              "width": 2.2,
+              "depth": 2.2,
+              "height": 4.6,
+              "id": "conifere-entree",
+              "kind": "conifer",
+              "position": [-2, -2.4],
+              "rotation": 0,
+              "locked": false,
+              "sectionId": "sec-exterieur"
+            },
+            {
+              "color": "#7a9c48",
+              "name": "Arbuste",
+              "width": 1.2,
+              "depth": 1.1,
+              "height": 0.9,
+              "id": "arbuste-terrasse",
+              "kind": "shrub",
+              "position": [8.6, 9.6],
+              "rotation": 0,
+              "locked": false,
+              "sectionId": "sec-exterieur"
+            },
+            {
+              "color": "#d98aa2",
+              "name": "Massif fleuri",
+              "width": 2.2,
+              "depth": 1.2,
+              "height": 0.55,
+              "id": "massif-fleurs",
+              "kind": "flower-bed",
+              "position": [1.8, -1.6],
+              "rotation": 0,
+              "locked": false,
+              "sectionId": "sec-exterieur"
+            },
+            {
+              "color": "#6b7e74",
+              "name": "Canapé d’angle",
+              "width": 2.5,
+              "depth": 1.75,
+              "height": 0.85,
+              "id": "canape-sejour",
+              "kind": "sofa",
+              "position": [2.7, 5.55],
+              "rotation": -1.5707963267948966,
+              "locked": false,
+              "sectionId": "sec-sejour",
+              "params": {
+                "shape": "corner",
+                "side": "right",
+                "seatDepth": 0.9,
+                "returnWidth": 0.9
+              }
+            },
+            {
+              "color": "#b89268",
+              "name": "Table basse",
+              "width": 1.1,
+              "depth": 0.65,
+              "height": 0.42,
+              "id": "table-basse",
+              "kind": "coffee-table",
+              "position": [1.65, 5.45],
+              "rotation": 1.5707963267948966,
+              "locked": false,
+              "surface": "wood",
+              "sectionId": "sec-sejour"
+            },
+            {
+              "color": "#c9a982",
+              "name": "Meuble TV",
+              "width": 1.6,
+              "depth": 0.45,
+              "height": 0.48,
+              "id": "meuble-tv",
+              "kind": "tv-stand",
+              "position": [0.58, 5.55],
+              "rotation": 1.5707963267948966,
+              "locked": false,
+              "surface": "wood",
+              "sectionId": "sec-sejour"
+            },
+            {
+              "color": "#a5a18a",
+              "name": "Téléviseur 55″",
+              "width": 1.2375910253629954,
+              "depth": 0.18,
+              "height": 0.764894951766685,
+              "elevation": 0.48,
+              "params": {
+                "diagonalInches": 55
+              },
+              "id": "tv-sejour",
+              "kind": "tv",
+              "position": [0.52, 5.55],
+              "rotation": 1.5707963267948966,
+              "locked": false,
+              "sectionId": "sec-sejour"
+            },
+            {
+              "color": "#b89268",
+              "name": "Table à manger",
+              "width": 1.75,
+              "depth": 0.95,
+              "height": 0.75,
+              "id": "table-repas",
+              "kind": "table",
+              "position": [4.55, 4.3],
+              "rotation": 0,
+              "locked": false,
+              "surface": "wood",
+              "sectionId": "sec-sejour"
+            },
+            {
+              "color": "#37695c",
+              "name": "Chaise 1",
+              "width": 0.45,
+              "depth": 0.5,
+              "height": 0.85,
+              "id": "chaise-1",
+              "kind": "chair",
+              "position": [4.15, 3.65],
+              "rotation": 0,
+              "locked": false,
+              "sectionId": "sec-sejour"
+            },
+            {
+              "color": "#37695c",
+              "name": "Chaise 2",
+              "width": 0.45,
+              "depth": 0.5,
+              "height": 0.85,
+              "id": "chaise-2",
+              "kind": "chair",
+              "position": [4.95, 3.65],
+              "rotation": 0,
+              "locked": false,
+              "sectionId": "sec-sejour"
+            },
+            {
+              "color": "#37695c",
+              "name": "Chaise 3",
+              "width": 0.45,
+              "depth": 0.5,
+              "height": 0.85,
+              "id": "chaise-3",
+              "kind": "chair",
+              "position": [4.15, 4.95],
+              "rotation": 3.141592653589793,
+              "locked": false,
+              "sectionId": "sec-sejour"
+            },
+            {
+              "color": "#37695c",
+              "name": "Chaise 4",
+              "width": 0.45,
+              "depth": 0.5,
+              "height": 0.85,
+              "id": "chaise-4",
+              "kind": "chair",
+              "position": [4.95, 4.95],
+              "rotation": 3.141592653589793,
+              "locked": false,
+              "sectionId": "sec-sejour"
+            },
+            {
+              "color": "#a5a18a",
+              "name": "Poêle à bois",
+              "width": 0.55,
+              "depth": 0.48,
+              "height": 0.92,
+              "id": "poele-bois",
+              "kind": "wood-stove",
+              "position": [0.75, 3.3],
+              "rotation": 1.5707963267948966,
+              "locked": false,
+              "sectionId": "sec-sejour"
+            }
+          ],
+          "etage": [
+            {
+              "color": "#d4c3aa",
+              "name": "Lit chambre 1",
+              "width": 1.45,
+              "depth": 2,
+              "height": 1,
+              "id": "lit-ch1",
+              "kind": "bed",
+              "position": [1.5, 4.35],
+              "rotation": 1.5707963267948966,
+              "locked": false,
+              "sectionId": "sec-ch1",
+              "params": {
+                "headboard": true,
+                "legShape": "round",
+                "legHeight": 0.16,
+                "legColor": "#8d6b4c",
+                "baseHeight": 0.2,
+                "mattressHeight": 0.22,
+                "beddingColor": "#dde5df"
+              }
+            },
+            {
+              "color": "#c9a982",
+              "name": "Bureau chambre 1",
+              "width": 1.2,
+              "depth": 0.6,
+              "height": 0.75,
+              "id": "bureau-ch1",
+              "kind": "desk",
+              "position": [1.5, 2.3],
+              "rotation": 0,
+              "locked": false,
+              "surface": "wood",
+              "sectionId": "sec-ch1"
+            },
+            {
+              "color": "#ece8df",
+              "name": "Armoire chambre 1",
+              "width": 1.2,
+              "depth": 0.55,
+              "height": 1.95,
+              "id": "armoire-ch1",
+              "kind": "wardrobe",
+              "position": [3.45, 5.1],
+              "rotation": -1.5707963267948966,
+              "locked": false,
+              "sectionId": "sec-ch1"
+            },
+            {
+              "color": "#c9a982",
+              "name": "Bureau du palier",
+              "width": 1.4,
+              "depth": 0.7,
+              "height": 0.75,
+              "id": "bureau-palier",
+              "kind": "desk",
+              "position": [4.35, 5.1],
+              "rotation": 1.5707963267948966,
+              "locked": false,
+              "surface": "wood",
+              "sectionId": "sec-bureau"
+            },
+            {
+              "color": "#37695c",
+              "name": "Fauteuil de bureau",
+              "width": 0.65,
+              "depth": 0.65,
+              "height": 1.1,
+              "id": "fauteuil-bureau",
+              "kind": "office-chair",
+              "position": [5, 5.1],
+              "rotation": -1.5707963267948966,
+              "locked": false,
+              "sectionId": "sec-bureau"
+            },
+            {
+              "color": "#ece8df",
+              "name": "Étagère vinyles",
+              "width": 1.15,
+              "depth": 0.36,
+              "height": 1.15,
+              "params": {
+                "columns": 3,
+                "rows": 3,
+                "filling": "records"
+              },
+              "id": "etagere-palier",
+              "kind": "cube-shelf",
+              "position": [4.15, 2],
+              "rotation": 1.5707963267948966,
+              "locked": false,
+              "sectionId": "sec-bureau"
+            },
+            {
+              "color": "#d4c3aa",
+              "name": "Lit chambre 2",
+              "width": 1.45,
+              "depth": 2,
+              "height": 1,
+              "id": "lit-ch2",
+              "kind": "bed",
+              "position": [9.6, 5.35],
+              "rotation": -1.5707963267948966,
+              "locked": false,
+              "sectionId": "sec-ch2",
+              "params": {
+                "headboard": true,
+                "legShape": "round",
+                "legHeight": 0.16,
+                "legColor": "#8d6b4c",
+                "baseHeight": 0.2,
+                "mattressHeight": 0.22,
+                "beddingColor": "#f0dfd2"
+              }
+            },
+            {
+              "color": "#ece8df",
+              "name": "Armoire chambre 2",
+              "width": 1.2,
+              "depth": 0.55,
+              "height": 2.05,
+              "id": "armoire-ch2",
+              "kind": "wardrobe",
+              "position": [8.45, 3.92],
+              "rotation": 0,
+              "locked": false,
+              "sectionId": "sec-ch2"
+            },
+            {
+              "color": "#a5a18a",
+              "name": "Baignoire",
+              "width": 1.7,
+              "depth": 0.75,
+              "height": 0.58,
+              "id": "baignoire-sdb",
+              "kind": "bathtub",
+              "position": [9.7, 2.05],
+              "rotation": 0,
+              "locked": false,
+              "sectionId": "sec-sdb"
+            },
+            {
+              "color": "#c9a982",
+              "name": "Meuble double vasque",
+              "width": 1.2,
+              "depth": 0.48,
+              "height": 0.85,
+              "id": "vasque-sdb",
+              "kind": "vanity",
+              "position": [8.95, 3.2],
+              "rotation": 3.141592653589793,
+              "locked": false,
+              "surface": "wood",
+              "sectionId": "sec-sdb"
+            },
+            {
+              "color": "#a5a18a",
+              "name": "WC étage",
+              "width": 0.38,
+              "depth": 0.65,
+              "height": 0.78,
+              "id": "wc-etage",
+              "kind": "toilet",
+              "position": [7.8, 1.85],
+              "rotation": 1.5707963267948966,
+              "locked": false,
+              "sectionId": "sec-sdb"
+            },
+            {
+              "color": "#f1f1ee",
+              "name": "Applique miroir SDB",
+              "width": 0.1,
+              "depth": 0.1,
+              "height": 0.2,
+              "elevation": 1.85,
+              "id": "applique-miroir-sdb",
+              "kind": "wall-light",
+              "position": [8.95, 3.44],
+              "rotation": 3.141592653589793,
+              "locked": false,
+              "sectionId": "sec-elec-etage"
+            },
+            {
+              "color": "#f7f7f4",
+              "name": "Commande palier et bureau",
+              "width": 0.222,
+              "depth": 0.01,
+              "height": 0.08,
+              "elevation": 1.15,
+              "params": {
+                "posts": ["switch", "switch", "socket"],
+                "targets": [["lum-palier"], ["lum-bureau"], []]
+              },
+              "id": "pl-palier",
+              "kind": "wall-plate",
+              "position": [3.94, 2.8],
+              "rotation": 1.5707963267948966,
+              "locked": false,
+              "sectionId": "sec-elec-etage"
+            },
+            {
+              "color": "#f7f7f4",
+              "name": "Plaque bureau",
+              "width": 0.222,
+              "depth": 0.01,
+              "height": 0.08,
+              "elevation": 0.3,
+              "params": {
+                "posts": ["socket", "socket", "rj45"]
+              },
+              "id": "pl-bureau",
+              "kind": "wall-plate",
+              "position": [3.94, 5.1],
+              "rotation": 1.5707963267948966,
+              "locked": false,
+              "sectionId": "sec-elec-etage"
+            },
+            {
+              "color": "#f7f7f4",
+              "name": "Commande chambre 1",
+              "width": 0.151,
+              "depth": 0.01,
+              "height": 0.08,
+              "elevation": 1.15,
+              "params": {
+                "posts": ["switch", "shutter"],
+                "targets": [["lum-ch1"], ["fen-ch1"]]
+              },
+              "id": "pl-ch1",
+              "kind": "wall-plate",
+              "position": [3.76, 4.1],
+              "rotation": -1.5707963267948966,
+              "locked": false,
+              "sectionId": "sec-elec-etage"
+            },
+            {
+              "color": "#f7f7f4",
+              "name": "Prises chambre 1",
+              "width": 0.151,
+              "depth": 0.01,
+              "height": 0.08,
+              "elevation": 0.3,
+              "params": {
+                "posts": ["socket", "socket"]
+              },
+              "id": "pl-ch1-prises",
+              "kind": "wall-plate",
+              "position": [0.34, 2.3],
+              "rotation": 1.5707963267948966,
+              "locked": false,
+              "sectionId": "sec-elec-etage"
+            },
+            {
+              "color": "#f7f7f4",
+              "name": "Commande chambre 2",
+              "width": 0.151,
+              "depth": 0.01,
+              "height": 0.08,
+              "elevation": 1.15,
+              "params": {
+                "posts": ["switch", "shutter"],
+                "targets": [["lum-ch2"], ["fen-ch2"]]
+              },
+              "id": "pl-ch2",
+              "kind": "wall-plate",
+              "position": [7.44, 3.85],
+              "rotation": 1.5707963267948966,
+              "locked": false,
+              "sectionId": "sec-elec-etage"
+            },
+            {
+              "color": "#f7f7f4",
+              "name": "Prises chambre 2",
+              "width": 0.151,
+              "depth": 0.01,
+              "height": 0.08,
+              "elevation": 0.3,
+              "params": {
+                "posts": ["socket", "socket"]
+              },
+              "id": "pl-ch2-prises",
+              "kind": "wall-plate",
+              "position": [10.86, 5.35],
+              "rotation": -1.5707963267948966,
+              "locked": false,
+              "sectionId": "sec-elec-etage"
+            },
+            {
+              "color": "#f7f7f4",
+              "name": "Commande salle de bains",
+              "width": 0.222,
+              "depth": 0.01,
+              "height": 0.08,
+              "elevation": 1.15,
+              "params": {
+                "posts": ["switch", "switch", "socket"],
+                "targets": [["lum-sdb"], ["applique-miroir-sdb"], []]
+              },
+              "id": "pl-sdb",
+              "kind": "wall-plate",
+              "position": [7.44, 3.25],
+              "rotation": 1.5707963267948966,
+              "locked": false,
+              "sectionId": "sec-elec-etage"
+            }
+          ]
+        },
+        "sections": {
+          "rdc": [
+            {
+              "id": "sec-sejour",
+              "name": "Séjour"
+            },
+            {
+              "id": "sec-cuisine",
+              "name": "Cuisine"
+            },
+            {
+              "id": "sec-entree",
+              "name": "Entrée"
+            },
+            {
+              "id": "sec-suite",
+              "name": "Suite parentale"
+            },
+            {
+              "id": "sec-sde",
+              "name": "Salle d’eau et WC"
+            },
+            {
+              "id": "sec-cellier",
+              "name": "Cellier"
+            },
+            {
+              "id": "sec-elec",
+              "name": "Électricité et éclairage"
+            },
+            {
+              "id": "sec-exterieur",
+              "name": "Extérieur"
+            }
+          ],
+          "etage": [
+            {
+              "id": "sec-ch1",
+              "name": "Chambre 1"
+            },
+            {
+              "id": "sec-bureau",
+              "name": "Palier et bureau"
+            },
+            {
+              "id": "sec-ch2",
+              "name": "Chambre 2"
+            },
+            {
+              "id": "sec-sdb",
+              "name": "Salle de bains"
+            },
+            {
+              "id": "sec-elec-etage",
+              "name": "Électricité étage"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "id": "sejour-jardin",
+      "name": "Séjour face jardin",
+      "description": "Maison familiale fictive d’environ 115 m² avec cuisine ouverte, suite parentale, étage sous pente, jardin, éclairage et volets roulants.",
+      "units": "m",
+      "finishes": {
+        "wallColor": "#f6f3ec",
+        "floorTint": "#d8c3a3",
+        "floorFinish": "blond-parquet",
+        "garageColor": "#b9bdb8",
+        "joineryColor": "#3a4249"
+      },
+      "solar": {
+        "latitude": 47.3941,
+        "longitude": 0.6848,
+        "northAngleDeg": 35,
+        "timeZone": "Europe/Paris",
+        "label": "Tours",
+        "instant": "2026-06-21T16:30:00.000Z"
+      },
+      "source": {
+        "title": "Maison familiale fictive (démonstration MyBob)",
+        "date": "2026",
+        "status": "Projet fictif",
+        "notes": [
+          "Maison fictive conçue pour découvrir MyBob : dessin en plan, meubles à l’échelle, éclairage, volets roulants et variantes.",
+          "L’implantation électrique est une illustration fonctionnelle et ne constitue pas un plan d’exécution conforme à une norme."
+        ]
+      },
+      "site": {
+        "boundary": [
+          [-4.5, -5],
+          [15.5, -5],
+          [15.5, 13.5],
+          [-4.5, 13.5]
+        ],
+        "elevation": 0,
+        "declaredArea": 370,
+        "facadeColor": "#ede7dc",
+        "roofColor": "#464e58",
+        "gutterColor": "#4e5660",
+        "shutterColor": "#3b434b",
+        "notes": [
+          "Parcelle fictive de 20 × 18,5 m : allée au nord-est, terrasse et jardin orientés sud-ouest, haies et potager."
+        ],
+        "surfaces": [
+          {
+            "id": "terrasse-sud",
+            "kind": "terrace",
+            "height": 0.12,
+            "polygon": [
+              [0.6, 7.6],
+              [7.4, 7.6],
+              [7.4, 10.8],
+              [0.6, 10.8]
+            ]
+          },
+          {
+            "id": "allee-entree",
+            "kind": "path",
+            "polygon": [
+              [4.5, -5],
+              [6.1, -5],
+              [6.1, 0],
+              [4.5, 0]
+            ]
+          },
+          {
+            "id": "allee-voiture",
+            "kind": "gravel",
+            "polygon": [
+              [6.4, -5],
+              [10.2, -5],
+              [10.2, -0.4],
+              [6.4, -0.4]
+            ]
+          }
+        ],
+        "boundaries": [
+          {
+            "id": "haie-jardin",
+            "kind": "hedge",
+            "height": 1.6,
+            "thickness": 0.6,
+            "points": [
+              [-4.2, -4.7],
+              [-4.2, 13.2],
+              [15.2, 13.2],
+              [15.2, -4.7]
+            ]
+          },
+          {
+            "id": "cloture-rue-o",
+            "kind": "fence",
+            "infill": "slats",
+            "height": 1.35,
+            "points": [
+              [-4.2, -4.95],
+              [4.5, -4.95]
+            ]
+          },
+          {
+            "id": "portillon",
+            "kind": "gate",
+            "infill": "slats",
+            "height": 1.35,
+            "points": [
+              [4.5, -4.95],
+              [6.1, -4.95]
+            ]
+          },
+          {
+            "id": "cloture-rue-e",
+            "kind": "fence",
+            "infill": "slats",
+            "height": 1.35,
+            "points": [
+              [10.2, -4.95],
+              [15.2, -4.95]
+            ]
+          }
+        ],
+        "roofs": [
+          {
+            "id": "toit-1",
+            "vertices": [
+              [0, 4.1, 0],
+              [11.2, 4.1, 0],
+              [11.2, 4.1, 7.6],
+              [0, 4.1, 7.6],
+              [0, 7.288578598473663, 3.8],
+              [11.2, 7.288578598473663, 3.8],
+              [-0.35, 3.8063151290879516, -0.35],
+              [11.549999999999999, 3.8063151290879516, -0.35],
+              [11.549999999999999, 3.8063151290879516, 7.949999999999999],
+              [-0.35, 3.8063151290879516, 7.949999999999999],
+              [-0.35, 7.288578598473663, 3.8],
+              [11.549999999999999, 7.288578598473663, 3.8]
+            ],
+            "faces": [
+              [6, 7, 11, 10],
+              [8, 9, 10, 11]
+            ],
+            "gables": [
+              [3, 0, 4],
+              [1, 2, 5]
+            ],
+            "thickness": 0.3,
+            "windows": [
+              {
+                "id": "velux-palier",
+                "center": [5.3, 1.8],
+                "width": 0.78,
+                "height": 0.98
+              },
+              {
+                "id": "velux-sdb",
+                "center": [9.2, 1.8],
+                "width": 0.78,
+                "height": 0.98
+              }
+            ]
+          }
+        ]
+      },
+      "levels": [
+        {
+          "id": "rdc",
+          "name": "Rez-de-chaussée",
+          "elevation": 0,
+          "ceilingHeight": 2.55,
+          "outline": [
+            [0, 0],
+            [11.2, 0],
+            [11.2, 7.6],
+            [0, 7.6]
+          ],
+          "spawn": {
+            "position": [5, 2.4],
+            "yaw": -0.55
+          },
+          "walls": [
+            {
+              "id": "rdc-nord",
+              "start": [0, 0.15],
+              "end": [11.2, 0.15],
+              "thickness": 0.3,
+              "exterior": true,
+              "openings": [
+                {
+                  "id": "fen-cuisine",
+                  "kind": "window",
+                  "offset": 1.35,
+                  "width": 1.2,
+                  "height": 1.15,
+                  "sill": 1.05,
+                  "hinge": "start"
+                },
+                {
+                  "id": "porte-entree",
+                  "kind": "door",
+                  "offset": 4.95,
+                  "width": 0.95,
+                  "height": 2.15,
+                  "exterior": true,
+                  "hinge": "end",
+                  "swing": -1,
+                  "color": "#37695c",
+                  "leafDesign": "glazed-strip"
+                },
+                {
+                  "id": "fen-wc",
+                  "kind": "window",
+                  "offset": 9.45,
+                  "width": 0.6,
+                  "height": 0.8,
+                  "sill": 1.35,
+                  "frosted": true,
+                  "noShutter": true
+                }
+              ]
+            },
+            {
+              "id": "rdc-est",
+              "start": [11.05, 0.15],
+              "end": [11.05, 7.45],
+              "thickness": 0.3,
+              "exterior": true,
+              "openings": [
+                {
+                  "id": "fen-sde",
+                  "kind": "window",
+                  "offset": 2.45,
+                  "width": 0.8,
+                  "height": 1.05,
+                  "sill": 1.1,
+                  "frosted": true,
+                  "noShutter": true
+                }
+              ]
+            },
+            {
+              "id": "rdc-sud",
+              "start": [0, 7.45],
+              "end": [11.2, 7.45],
+              "thickness": 0.3,
+              "exterior": true,
+              "openings": [
+                {
+                  "id": "baie-sejour-o",
+                  "kind": "sliding",
+                  "offset": 0.85,
+                  "width": 2.4,
+                  "height": 2.15,
+                  "hinge": "start"
+                },
+                {
+                  "id": "baie-sejour-e",
+                  "kind": "sliding",
+                  "offset": 3.75,
+                  "width": 2.2,
+                  "height": 2.15,
+                  "hinge": "end"
+                },
+                {
+                  "id": "fen-suite",
+                  "kind": "window",
+                  "offset": 8.15,
+                  "width": 1.4,
+                  "height": 1.35,
+                  "sill": 0.85,
+                  "hinge": "start"
+                }
+              ]
+            },
+            {
+              "id": "rdc-ouest",
+              "start": [0.15, 0.15],
+              "end": [0.15, 7.45],
+              "thickness": 0.3,
+              "exterior": true,
+              "openings": [
+                {
+                  "id": "fen-sejour-o",
+                  "kind": "window",
+                  "offset": 3,
+                  "width": 1.2,
+                  "height": 1.35,
+                  "sill": 0.85,
+                  "hinge": "start"
+                }
+              ]
+            },
+            {
+              "id": "rdc-cl-colonne",
+              "start": [6.65, 0.3],
+              "end": [6.65, 7.3],
+              "thickness": 0.1,
+              "openings": [
+                {
+                  "id": "porte-cellier",
+                  "kind": "door",
+                  "offset": 0.9,
+                  "width": 0.83,
+                  "height": 2.04,
+                  "hinge": "start",
+                  "swing": 1
+                },
+                {
+                  "id": "passage-nuit",
+                  "kind": "passage",
+                  "offset": 2.55,
+                  "width": 0.95,
+                  "height": 2.04
+                }
+              ]
+            },
+            {
+              "id": "rdc-cl-entree",
+              "start": [4.2, 0.3],
+              "end": [4.2, 2],
+              "thickness": 0.1
+            },
+            {
+              "id": "rdc-cl-cellier-s",
+              "start": [6.65, 2.65],
+              "end": [8.75, 2.65],
+              "thickness": 0.1
+            },
+            {
+              "id": "rdc-cl-wc-sde",
+              "start": [8.75, 0.3],
+              "end": [8.75, 4.15],
+              "thickness": 0.1,
+              "openings": [
+                {
+                  "id": "porte-wc",
+                  "kind": "door",
+                  "offset": 0.45,
+                  "width": 0.73,
+                  "height": 2.04,
+                  "hinge": "start",
+                  "swing": -1
+                }
+              ]
+            },
+            {
+              "id": "rdc-cl-wc-s",
+              "start": [8.75, 1.75],
+              "end": [10.9, 1.75],
+              "thickness": 0.1
+            },
+            {
+              "id": "rdc-cl-suite-n",
+              "start": [6.65, 4.15],
+              "end": [10.9, 4.15],
+              "thickness": 0.1,
+              "openings": [
+                {
+                  "id": "porte-suite",
+                  "kind": "door",
+                  "offset": 0.65,
+                  "width": 0.83,
+                  "height": 2.04,
+                  "hinge": "start",
+                  "swing": 1
+                },
+                {
+                  "id": "porte-sde",
+                  "kind": "door",
+                  "offset": 2.55,
+                  "width": 0.73,
+                  "height": 2.04,
+                  "hinge": "end",
+                  "swing": -1
+                }
+              ]
+            }
+          ],
+          "roomBoundaries": [
+            {
+              "id": "sep-cuisine-sejour",
+              "start": [0.3, 2.6],
+              "end": [4.2, 2.6]
+            },
+            {
+              "id": "sep-entree-sejour",
+              "start": [4.2, 2.6],
+              "end": [6.6, 2.6]
+            }
+          ],
+          "rooms": [
+            {
+              "id": "sejour",
+              "name": "Séjour",
+              "kind": "living",
+              "polygon": [
+                [0.3, 2.6],
+                [6.6, 2.6],
+                [6.6, 7.3],
+                [0.3, 7.3]
+              ],
+              "label": [3.2, 5.1],
+              "viewpoint": [3.4, 5.2]
+            },
+            {
+              "id": "cuisine",
+              "name": "Cuisine",
+              "kind": "living",
+              "polygon": [
+                [0.3, 0.3],
+                [4.15, 0.3],
+                [4.15, 2.6],
+                [0.3, 2.6]
+              ],
+              "label": [2.2, 1.45],
+              "viewpoint": [2.2, 1.6],
+              "floorFinish": {
+                "pattern": "tiles",
+                "color": "#dad6ce",
+                "length": 0.6,
+                "width": 0.6,
+                "surface": "mineral"
+              }
+            },
+            {
+              "id": "entree",
+              "name": "Entrée",
+              "kind": "circulation",
+              "polygon": [
+                [4.25, 0.3],
+                [6.6, 0.3],
+                [6.6, 2.6],
+                [4.25, 2.6]
+              ],
+              "label": [5.4, 1.45],
+              "viewpoint": [5.2, 1.6]
+            },
+            {
+              "id": "cellier",
+              "name": "Cellier",
+              "kind": "storage",
+              "polygon": [
+                [6.7, 0.3],
+                [8.7, 0.3],
+                [8.7, 2.6],
+                [6.7, 2.6]
+              ],
+              "label": [7.7, 1.45],
+              "viewpoint": [7.7, 1.6],
+              "floorFinish": {
+                "pattern": "tiles",
+                "color": "#cfd2d0",
+                "length": 0.45,
+                "width": 0.45,
+                "surface": "mineral"
+              }
+            },
+            {
+              "id": "degagement",
+              "name": "Dégagement",
+              "kind": "circulation",
+              "polygon": [
+                [6.7, 2.7],
+                [8.7, 2.7],
+                [8.7, 4.1],
+                [6.7, 4.1]
+              ],
+              "label": [7.7, 3.4],
+              "viewpoint": [7.7, 3.4]
+            },
+            {
+              "id": "wc",
+              "name": "WC",
+              "kind": "bathroom",
+              "polygon": [
+                [8.8, 0.3],
+                [10.9, 0.3],
+                [10.9, 1.7],
+                [8.8, 1.7]
+              ],
+              "label": [9.85, 1],
+              "viewpoint": [9.5, 1],
+              "floorFinish": {
+                "pattern": "tiles",
+                "color": "#d9d8d2",
+                "length": 0.45,
+                "width": 0.45,
+                "surface": "satin"
+              }
+            },
+            {
+              "id": "sde",
+              "name": "Salle d’eau",
+              "kind": "bathroom",
+              "polygon": [
+                [8.8, 1.8],
+                [10.9, 1.8],
+                [10.9, 4.1],
+                [8.8, 4.1]
+              ],
+              "label": [9.85, 2.95],
+              "viewpoint": [9.6, 3.1],
+              "floorFinish": {
+                "pattern": "tiles",
+                "color": "#d6d8d4",
+                "length": 0.45,
+                "width": 0.45,
+                "surface": "satin"
+              }
+            },
+            {
+              "id": "suite",
+              "name": "Suite parentale",
+              "kind": "bedroom",
+              "polygon": [
+                [6.7, 4.2],
+                [10.9, 4.2],
+                [10.9, 7.3],
+                [6.7, 7.3]
+              ],
+              "label": [8.8, 5.75],
+              "viewpoint": [7.6, 5.5],
+              "wallColor": "#eef0ea"
+            }
+          ],
+          "stairs": [
+            {
+              "id": "escalier-principal",
+              "start": [6.05, 6.95],
+              "end": [6.05, 3.95],
+              "width": 0.9,
+              "steps": 15,
+              "rise": 2.8,
+              "open": true
+            }
+          ],
+          "lights": [
+            {
+              "id": "lum-entree",
+              "position": [5.4, 1.4]
+            },
+            {
+              "id": "lum-sejour-o",
+              "position": [2.2, 5]
+            },
+            {
+              "id": "lum-sejour-e",
+              "position": [4.6, 5]
+            },
+            {
+              "id": "lum-cuisine",
+              "position": [2.1, 1.4]
+            },
+            {
+              "id": "lum-cellier",
+              "position": [7.7, 1.45]
+            },
+            {
+              "id": "lum-wc",
+              "position": [9.85, 1]
+            },
+            {
+              "id": "lum-sde",
+              "position": [9.85, 2.95]
+            },
+            {
+              "id": "lum-suite",
+              "position": [8.8, 5.75]
+            }
+          ]
+        },
+        {
+          "id": "etage",
+          "name": "Étage",
+          "elevation": 2.8,
+          "ceilingHeight": 2.5,
+          "outline": [
+            [0, 0],
+            [11.2, 0],
+            [11.2, 7.6],
+            [0, 7.6]
+          ],
+          "spawn": {
+            "position": [5.2, 2.6],
+            "yaw": 0.1
+          },
+          "floorVoids": [
+            [
+              [5.55, 3.85],
+              [6.55, 3.85],
+              [6.55, 7.05],
+              [5.55, 7.05]
+            ]
+          ],
+          "walls": [
+            {
+              "id": "et-nord",
+              "start": [0, 0.15],
+              "end": [11.2, 0.15],
+              "thickness": 0.3,
+              "exterior": true
+            },
+            {
+              "id": "et-est",
+              "start": [11.05, 0.15],
+              "end": [11.05, 7.45],
+              "thickness": 0.3,
+              "exterior": true,
+              "openings": [
+                {
+                  "id": "fen-ch2",
+                  "kind": "window",
+                  "offset": 4.1,
+                  "width": 1.1,
+                  "height": 1.2,
+                  "sill": 0.9,
+                  "hinge": "start"
+                }
+              ]
+            },
+            {
+              "id": "et-sud",
+              "start": [0, 7.45],
+              "end": [11.2, 7.45],
+              "thickness": 0.3,
+              "exterior": true
+            },
+            {
+              "id": "et-ouest",
+              "start": [0.15, 0.15],
+              "end": [0.15, 7.45],
+              "thickness": 0.3,
+              "exterior": true,
+              "openings": [
+                {
+                  "id": "fen-ch1",
+                  "kind": "window",
+                  "offset": 3.1,
+                  "width": 1.2,
+                  "height": 1.2,
+                  "sill": 0.9,
+                  "hinge": "start"
+                }
+              ]
+            },
+            {
+              "id": "et-cl-ch1",
+              "start": [3.85, 0.3],
+              "end": [3.85, 7.3],
+              "thickness": 0.1,
+              "openings": [
+                {
+                  "id": "porte-ch1",
+                  "kind": "door",
+                  "offset": 2.8,
+                  "width": 0.83,
+                  "height": 2.04,
+                  "hinge": "start",
+                  "swing": -1
+                }
+              ]
+            },
+            {
+              "id": "et-cl-est",
+              "start": [7.35, 0.3],
+              "end": [7.35, 7.3],
+              "thickness": 0.1,
+              "openings": [
+                {
+                  "id": "porte-sdb",
+                  "kind": "door",
+                  "offset": 2.1,
+                  "width": 0.73,
+                  "height": 2.04,
+                  "hinge": "start",
+                  "swing": 1
+                },
+                {
+                  "id": "porte-ch2",
+                  "kind": "door",
+                  "offset": 3.7,
+                  "width": 0.83,
+                  "height": 2.04,
+                  "hinge": "end",
+                  "swing": 1
+                }
+              ]
+            },
+            {
+              "id": "et-cl-sdb-ch2",
+              "start": [7.35, 3.55],
+              "end": [10.9, 3.55],
+              "thickness": 0.1
+            }
+          ],
+          "rooms": [
+            {
+              "id": "chambre-1",
+              "name": "Chambre 1",
+              "kind": "bedroom",
+              "polygon": [
+                [0.3, 0.3],
+                [3.8, 0.3],
+                [3.8, 7.3],
+                [0.3, 7.3]
+              ],
+              "label": [2.05, 3.8],
+              "viewpoint": [2.2, 3.8],
+              "wallColor": "#eef2ee"
+            },
+            {
+              "id": "palier-bureau",
+              "name": "Palier et bureau",
+              "kind": "circulation",
+              "polygon": [
+                [3.9, 0.3],
+                [7.3, 0.3],
+                [7.3, 7.3],
+                [3.9, 7.3]
+              ],
+              "label": [5, 2.2],
+              "viewpoint": [4.8, 2.4]
+            },
+            {
+              "id": "sdb",
+              "name": "Salle de bains",
+              "kind": "bathroom",
+              "polygon": [
+                [7.4, 0.3],
+                [10.9, 0.3],
+                [10.9, 3.5],
+                [7.4, 3.5]
+              ],
+              "label": [9.15, 2.2],
+              "viewpoint": [8.8, 2.5],
+              "floorFinish": {
+                "pattern": "tiles",
+                "color": "#d8dad5",
+                "length": 0.45,
+                "width": 0.45,
+                "surface": "satin"
+              }
+            },
+            {
+              "id": "chambre-2",
+              "name": "Chambre 2",
+              "kind": "bedroom",
+              "polygon": [
+                [7.4, 3.6],
+                [10.9, 3.6],
+                [10.9, 7.3],
+                [7.4, 7.3]
+              ],
+              "label": [9.15, 5.1],
+              "viewpoint": [8.6, 4.9],
+              "wallColor": "#f3efe8"
+            }
+          ],
+          "lights": [
+            {
+              "id": "lum-palier",
+              "position": [5.1, 2.5]
+            },
+            {
+              "id": "lum-bureau",
+              "position": [4.7, 5]
+            },
+            {
+              "id": "lum-ch1",
+              "position": [2.1, 3.8]
+            },
+            {
+              "id": "lum-ch2",
+              "position": [9.1, 4.9]
+            },
+            {
+              "id": "lum-sdb",
+              "position": [9.1, 2.4]
+            }
+          ],
+          "ceilingSlopes": [
+            {
+              "id": "rampant-nord",
+              "start": [11.2, 0],
+              "end": [0, 0],
+              "height": 0.9083778132003162,
+              "rise": 0.8390996311772799
+            },
+            {
+              "id": "rampant-sud",
+              "start": [0, 7.6],
+              "end": [11.2, 7.6],
+              "height": 0.9083778132003162,
+              "rise": 0.8390996311772799
+            }
+          ]
+        }
+      ],
+      "furnishing": {
+        "version": 3,
+        "levels": {
+          "rdc": [
+            {
+              "color": "#e8e4dc",
+              "name": "Cuisine en L",
+              "width": 3.4,
+              "depth": 0.62,
+              "height": 2.2,
+              "id": "cuisine-meuble",
+              "kind": "kitchen",
+              "position": [2.05, 0.65],
+              "rotation": 0,
+              "locked": false,
+              "sectionId": "sec-cuisine",
+              "params": {
+                "runDepth": 0.62,
+                "runs": [
+                  {
+                    "length": 3.4
+                  }
+                ],
+                "worktopHeight": 0.9,
+                "worktopColor": "#c9a982",
+                "slots": [
+                  {
+                    "kind": "fridge",
+                    "run": 0,
+                    "offset": 0.05,
+                    "width": 0.6
+                  },
+                  {
+                    "kind": "sink",
+                    "run": 0,
+                    "offset": 1,
+                    "width": 0.8
+                  },
+                  {
+                    "kind": "hob",
+                    "run": 0,
+                    "offset": 2.15,
+                    "width": 0.65
+                  },
+                  {
+                    "kind": "oven",
+                    "run": 0,
+                    "offset": 2.8,
+                    "width": 0.6
+                  }
+                ],
+                "worktopSurface": "wood",
+                "wallUnits": {
+                  "bottom": 1.45,
+                  "height": 0.7,
+                  "depth": 0.35
+                }
+              }
+            },
+            {
+              "color": "#37695c",
+              "name": "Îlot central",
+              "width": 2.1,
+              "depth": 0.85,
+              "height": 0.9,
+              "id": "ilot-cuisine",
+              "kind": "kitchen",
+              "position": [2.1, 2.05],
+              "rotation": 3.141592653589793,
+              "locked": false,
+              "sectionId": "sec-cuisine",
+              "params": {
+                "runDepth": 0.85,
+                "runs": [
+                  {
+                    "length": 2.1
+                  }
+                ],
+                "worktopHeight": 0.9,
+                "worktopColor": "#c9a982",
+                "slots": [],
+                "worktopSurface": "wood",
+                "island": {
+                  "overhang": {
+                    "start": 0,
+                    "end": 0.3
+                  },
+                  "panels": {
+                    "start": "front",
+                    "end": "worktop"
+                  },
+                  "legs": false
+                }
+              }
+            },
+            {
+              "color": "#b88f64",
+              "name": "Tabouret 1",
+              "width": 0.45,
+              "depth": 0.45,
+              "height": 1,
+              "id": "tabouret-1",
+              "kind": "stool",
+              "position": [1.55, 2.68],
+              "rotation": 3.141592653589793,
+              "locked": false,
+              "sectionId": "sec-cuisine"
+            },
+            {
+              "color": "#b88f64",
+              "name": "Tabouret 2",
+              "width": 0.45,
+              "depth": 0.45,
+              "height": 1,
+              "id": "tabouret-2",
+              "kind": "stool",
+              "position": [2.35, 2.68],
+              "rotation": 3.141592653589793,
+              "locked": false,
+              "sectionId": "sec-cuisine"
+            },
+            {
+              "color": "#ece8df",
+              "name": "Placard entrée",
+              "width": 1.2,
+              "depth": 0.55,
+              "height": 2.2,
+              "id": "placard-entree",
+              "kind": "wardrobe",
+              "position": [4.55, 1.15],
+              "rotation": 1.5707963267948966,
+              "locked": false,
+              "sectionId": "sec-entree"
+            },
+            {
+              "color": "#f1f1ee",
+              "name": "Tableau électrique",
+              "width": 0.55,
+              "depth": 0.15,
+              "height": 0.9,
+              "elevation": 1.4,
+              "id": "tableau-elec",
+              "kind": "electrical-panel",
+              "position": [8.56, 0.95],
+              "rotation": -1.5707963267948966,
+              "locked": false,
+              "sectionId": "sec-elec"
+            },
+            {
+              "color": "#f1f1ee",
+              "name": "Lave-linge",
+              "width": 0.6,
+              "depth": 0.6,
+              "height": 0.85,
+              "id": "lave-linge",
+              "kind": "washing-machine",
+              "position": [7.35, 0.65],
+              "rotation": 0,
+              "locked": false,
+              "sectionId": "sec-cellier"
+            },
+            {
+              "color": "#f1f1ee",
+              "name": "Pompe à chaleur",
+              "width": 0.6,
+              "depth": 0.65,
+              "height": 1.85,
+              "id": "pac-interieur",
+              "kind": "heat-pump",
+              "position": [8.15, 0.65],
+              "rotation": 0,
+              "locked": false,
+              "sectionId": "sec-cellier"
+            },
+            {
+              "color": "#a5a18a",
+              "name": "WC",
+              "width": 0.38,
+              "depth": 0.65,
+              "height": 0.78,
+              "id": "wc-rdc",
+              "kind": "toilet",
+              "position": [10.4, 1],
+              "rotation": -1.5707963267948966,
+              "locked": false,
+              "sectionId": "sec-sde"
+            },
+            {
+              "color": "#a5a18a",
+              "name": "Douche italienne",
+              "width": 1.2,
+              "depth": 0.9,
+              "height": 2.1,
+              "id": "douche-sde",
+              "kind": "shower",
+              "position": [10.25, 2.35],
+              "rotation": 0,
+              "locked": false,
+              "sectionId": "sec-sde",
+              "params": {
+                "tray": 0.03,
+                "panels": ["front"],
+                "column": {
+                  "headShape": "round",
+                  "headSize": 0.25,
+                  "height": 2.05,
+                  "handShower": true,
+                  "side": "right"
+                }
+              }
+            },
+            {
+              "color": "#c9a982",
+              "name": "Meuble vasque",
+              "width": 0.9,
+              "depth": 0.48,
+              "height": 0.85,
+              "id": "vasque-sde",
+              "kind": "vanity",
+              "position": [9.35, 2.1],
+              "rotation": 0,
+              "locked": false,
+              "surface": "wood",
+              "sectionId": "sec-sde"
+            },
+            {
+              "color": "#d8c5ae",
+              "name": "Lit 160×200",
+              "width": 1.65,
+              "depth": 2.05,
+              "height": 1.05,
+              "id": "lit-parental",
+              "kind": "bed",
+              "position": [9.7, 5.75],
+              "rotation": -1.5707963267948966,
+              "locked": false,
+              "sectionId": "sec-suite",
+              "params": {
+                "headboard": true,
+                "legShape": "round",
+                "legHeight": 0.16,
+                "legColor": "#8d6b4c",
+                "baseHeight": 0.2,
+                "mattressHeight": 0.24,
+                "beddingColor": "#f3efe6"
+              }
+            },
+            {
+              "color": "#b8946e",
+              "name": "Chevet nord",
+              "width": 0.45,
+              "depth": 0.4,
+              "height": 0.5,
+              "id": "chevet-n",
+              "kind": "side-table",
+              "position": [10.55, 4.65],
+              "rotation": -1.5707963267948966,
+              "locked": false,
+              "surface": "wood",
+              "sectionId": "sec-suite"
+            },
+            {
+              "color": "#b8946e",
+              "name": "Chevet sud",
+              "width": 0.45,
+              "depth": 0.4,
+              "height": 0.5,
+              "id": "chevet-s",
+              "kind": "side-table",
+              "position": [10.55, 6.85],
+              "rotation": -1.5707963267948966,
+              "locked": false,
+              "surface": "wood",
+              "sectionId": "sec-suite"
+            },
+            {
+              "color": "#ece8df",
+              "name": "Dressing suite",
+              "width": 1.8,
+              "depth": 0.58,
+              "height": 2.25,
+              "id": "armoire-suite",
+              "kind": "wardrobe",
+              "position": [7, 6],
+              "rotation": 1.5707963267948966,
+              "locked": false,
+              "sectionId": "sec-suite"
+            },
+            {
+              "color": "#f1f1ee",
+              "name": "Applique séjour",
+              "width": 0.1,
+              "depth": 0.1,
+              "height": 0.2,
+              "elevation": 1.8,
+              "id": "applique-sejour",
+              "kind": "wall-light",
+              "position": [0.36, 3.3],
+              "rotation": 1.5707963267948966,
+              "locked": false,
+              "sectionId": "sec-elec"
+            },
+            {
+              "color": "#f1f1ee",
+              "name": "Applique chevet nord",
+              "width": 0.1,
+              "depth": 0.1,
+              "height": 0.2,
+              "elevation": 1.25,
+              "id": "applique-chevet-n",
+              "kind": "wall-light",
+              "position": [10.84, 4.65],
+              "rotation": -1.5707963267948966,
+              "locked": false,
+              "sectionId": "sec-elec"
+            },
+            {
+              "color": "#f1f1ee",
+              "name": "Applique chevet sud",
+              "width": 0.1,
+              "depth": 0.1,
+              "height": 0.2,
+              "elevation": 1.25,
+              "id": "applique-chevet-s",
+              "kind": "wall-light",
+              "position": [10.84, 6.85],
+              "rotation": -1.5707963267948966,
+              "locked": false,
+              "sectionId": "sec-elec"
+            },
+            {
+              "color": "#f1f1ee",
+              "name": "Applique miroir",
+              "width": 0.1,
+              "depth": 0.1,
+              "height": 0.2,
+              "elevation": 1.85,
+              "id": "applique-miroir-sde",
+              "kind": "wall-light",
+              "position": [9.35, 1.86],
+              "rotation": 0,
+              "locked": false,
+              "sectionId": "sec-elec"
+            },
+            {
+              "color": "#f1f1ee",
+              "name": "Applique entrée",
+              "width": 0.1,
+              "depth": 0.1,
+              "height": 0.2,
+              "elevation": 2.1,
+              "id": "applique-ext-entree",
+              "kind": "wall-light",
+              "position": [4.65, -0.06],
+              "rotation": 3.141592653589793,
+              "locked": false,
+              "sectionId": "sec-elec"
+            },
+            {
+              "color": "#f1f1ee",
+              "name": "Applique terrasse",
+              "width": 0.1,
+              "depth": 0.1,
+              "height": 0.2,
+              "elevation": 2.1,
+              "id": "applique-ext-terrasse",
+              "kind": "wall-light",
+              "position": [3.45, 7.66],
+              "rotation": 0,
+              "locked": false,
+              "sectionId": "sec-elec"
+            },
+            {
+              "color": "#f7f7f4",
+              "name": "Commande entrée",
+              "width": 0.222,
+              "depth": 0.01,
+              "height": 0.08,
+              "elevation": 1.15,
+              "params": {
+                "posts": ["switch", "switch", "socket"],
+                "targets": [["lum-entree"], ["applique-ext-entree"], []]
+              },
+              "id": "pl-entree",
+              "kind": "wall-plate",
+              "position": [4.7, 0.34],
+              "rotation": 0,
+              "locked": false,
+              "sectionId": "sec-elec"
+            },
+            {
+              "color": "#f7f7f4",
+              "name": "Commande séjour",
+              "width": 0.222,
+              "depth": 0.01,
+              "height": 0.08,
+              "elevation": 1.15,
+              "params": {
+                "posts": ["switch", "switch", "switch"],
+                "targets": [["lum-entree"], ["lum-sejour-o", "lum-sejour-e"], ["applique-sejour"]]
+              },
+              "id": "pl-sejour-entree",
+              "kind": "wall-plate",
+              "position": [6.56, 2.35],
+              "rotation": -1.5707963267948966,
+              "locked": false,
+              "sectionId": "sec-elec"
+            },
+            {
+              "color": "#f7f7f4",
+              "name": "Commande terrasse et volets",
+              "width": 0.222,
+              "depth": 0.01,
+              "height": 0.08,
+              "elevation": 1.15,
+              "params": {
+                "posts": ["switch", "switch", "shutter"],
+                "targets": [
+                  ["lum-sejour-o", "lum-sejour-e"],
+                  ["applique-ext-terrasse"],
+                  ["baie-sejour-o", "baie-sejour-e", "fen-sejour-o"]
+                ]
+              },
+              "id": "pl-sejour-terrasse",
+              "kind": "wall-plate",
+              "position": [3.45, 7.26],
+              "rotation": 3.141592653589793,
+              "locked": false,
+              "sectionId": "sec-elec"
+            },
+            {
+              "color": "#f7f7f4",
+              "name": "Plaque TV séjour",
+              "width": 0.293,
+              "depth": 0.01,
+              "height": 0.08,
+              "elevation": 0.3,
+              "params": {
+                "posts": ["socket", "socket", "rj45", "tv"]
+              },
+              "id": "pl-sejour-tv",
+              "kind": "wall-plate",
+              "position": [0.34, 5.6],
+              "rotation": 1.5707963267948966,
+              "locked": false,
+              "sectionId": "sec-elec"
+            },
+            {
+              "color": "#f7f7f4",
+              "name": "Interrupteur cuisine",
+              "width": 0.08,
+              "depth": 0.01,
+              "height": 0.08,
+              "elevation": 1.15,
+              "params": {
+                "posts": ["switch"],
+                "targets": [["lum-cuisine"]]
+              },
+              "id": "pl-cuisine-int",
+              "kind": "wall-plate",
+              "position": [4.11, 1.85],
+              "rotation": -1.5707963267948966,
+              "locked": false,
+              "sectionId": "sec-elec"
+            },
+            {
+              "color": "#f7f7f4",
+              "name": "Prises plan de travail",
+              "width": 0.151,
+              "depth": 0.01,
+              "height": 0.08,
+              "elevation": 1.12,
+              "params": {
+                "posts": ["socket", "socket"]
+              },
+              "id": "pl-cuisine-plan",
+              "kind": "wall-plate",
+              "position": [1.8, 0.34],
+              "rotation": 0,
+              "locked": false,
+              "sectionId": "sec-elec"
+            },
+            {
+              "color": "#f7f7f4",
+              "name": "Commande cellier",
+              "width": 0.151,
+              "depth": 0.01,
+              "height": 0.08,
+              "elevation": 1.15,
+              "params": {
+                "posts": ["switch", "socket"],
+                "targets": [["lum-cellier"], []]
+              },
+              "id": "pl-cellier",
+              "kind": "wall-plate",
+              "position": [6.74, 1.9],
+              "rotation": 1.5707963267948966,
+              "locked": false,
+              "sectionId": "sec-elec"
+            },
+            {
+              "color": "#f7f7f4",
+              "name": "Interrupteur WC",
+              "width": 0.08,
+              "depth": 0.01,
+              "height": 0.08,
+              "elevation": 1.15,
+              "params": {
+                "posts": ["switch"],
+                "targets": [["lum-wc"]]
+              },
+              "id": "pl-wc",
+              "kind": "wall-plate",
+              "position": [8.84, 1.55],
+              "rotation": 1.5707963267948966,
+              "locked": false,
+              "sectionId": "sec-elec"
+            },
+            {
+              "color": "#f7f7f4",
+              "name": "Commande salle d’eau",
+              "width": 0.222,
+              "depth": 0.01,
+              "height": 0.08,
+              "elevation": 1.15,
+              "params": {
+                "posts": ["switch", "switch", "socket"],
+                "targets": [["lum-sde"], ["applique-miroir-sde"], []]
+              },
+              "id": "pl-sde",
+              "kind": "wall-plate",
+              "position": [8.84, 3.6],
+              "rotation": 1.5707963267948966,
+              "locked": false,
+              "sectionId": "sec-elec"
+            },
+            {
+              "color": "#f7f7f4",
+              "name": "Commande suite",
+              "width": 0.151,
+              "depth": 0.01,
+              "height": 0.08,
+              "elevation": 1.15,
+              "params": {
+                "posts": ["switch", "shutter"],
+                "targets": [["lum-suite"], ["fen-suite"]]
+              },
+              "id": "pl-suite-porte",
+              "kind": "wall-plate",
+              "position": [8.2, 4.24],
+              "rotation": 0,
+              "locked": false,
+              "sectionId": "sec-elec"
+            },
+            {
+              "color": "#f7f7f4",
+              "name": "Chevet nord",
+              "width": 0.222,
+              "depth": 0.01,
+              "height": 0.08,
+              "elevation": 0.65,
+              "params": {
+                "posts": ["switch", "switch", "socket"],
+                "targets": [["lum-suite"], ["applique-chevet-n"], []]
+              },
+              "id": "pl-chevet-n",
+              "kind": "wall-plate",
+              "position": [10.86, 4.65],
+              "rotation": -1.5707963267948966,
+              "locked": false,
+              "sectionId": "sec-elec"
+            },
+            {
+              "color": "#f7f7f4",
+              "name": "Chevet sud",
+              "width": 0.222,
+              "depth": 0.01,
+              "height": 0.08,
+              "elevation": 0.65,
+              "params": {
+                "posts": ["switch", "switch", "socket"],
+                "targets": [["lum-suite"], ["applique-chevet-s"], []]
+              },
+              "id": "pl-chevet-s",
+              "kind": "wall-plate",
+              "position": [10.86, 6.85],
+              "rotation": -1.5707963267948966,
+              "locked": false,
+              "sectionId": "sec-elec"
+            },
+            {
+              "color": "#5a7068",
+              "name": "Voiture",
+              "width": 1.683,
+              "depth": 3.632,
+              "height": 1.527,
+              "id": "voiture-allee",
+              "kind": "fiat-500e",
+              "position": [8.3, -2.5],
+              "rotation": 0,
+              "locked": false,
+              "sectionId": "sec-exterieur"
+            },
+            {
+              "color": "#a07a52",
+              "name": "Potager",
+              "width": 4,
+              "depth": 2.2,
+              "height": 1.1,
+              "id": "potager",
+              "kind": "vegetable-bed",
+              "position": [11.6, 10.6],
+              "rotation": 0,
+              "locked": false,
+              "sectionId": "sec-exterieur"
+            },
+            {
+              "color": "#6f9440",
+              "name": "Arbre du jardin",
+              "width": 3.4,
+              "depth": 3.4,
+              "height": 4.8,
+              "id": "arbre-jardin",
+              "kind": "tree",
+              "position": [-1.8, 10.4],
+              "rotation": 0,
+              "locked": false,
+              "sectionId": "sec-exterieur"
+            },
+            {
+              "color": "#5b8a55",
+              "name": "Conifère",
+              "width": 2.2,
+              "depth": 2.2,
+              "height": 4.6,
+              "id": "conifere-entree",
+              "kind": "conifer",
+              "position": [-2, -2.4],
+              "rotation": 0,
+              "locked": false,
+              "sectionId": "sec-exterieur"
+            },
+            {
+              "color": "#7a9c48",
+              "name": "Arbuste",
+              "width": 1.2,
+              "depth": 1.1,
+              "height": 0.9,
+              "id": "arbuste-terrasse",
+              "kind": "shrub",
+              "position": [8.6, 9.6],
+              "rotation": 0,
+              "locked": false,
+              "sectionId": "sec-exterieur"
+            },
+            {
+              "color": "#d98aa2",
+              "name": "Massif fleuri",
+              "width": 2.2,
+              "depth": 1.2,
+              "height": 0.55,
+              "id": "massif-fleurs",
+              "kind": "flower-bed",
+              "position": [1.8, -1.6],
+              "rotation": 0,
+              "locked": false,
+              "sectionId": "sec-exterieur"
+            },
+            {
+              "color": "#c97a5b",
+              "name": "Canapé méridienne",
+              "width": 2.35,
+              "depth": 1.55,
+              "height": 0.85,
+              "id": "canape-sejour",
+              "kind": "sofa",
+              "position": [4.25, 5.2],
+              "rotation": 0,
+              "locked": false,
+              "sectionId": "sec-sejour",
+              "params": {
+                "shape": "chaise",
+                "side": "left",
+                "seatDepth": 0.9,
+                "returnWidth": 0.85
+              }
+            },
+            {
+              "color": "#b89268",
+              "name": "Table basse",
+              "width": 1.05,
+              "depth": 0.6,
+              "height": 0.42,
+              "id": "table-basse",
+              "kind": "coffee-table",
+              "position": [4.25, 6.25],
+              "rotation": 0,
+              "locked": false,
+              "surface": "wood",
+              "sectionId": "sec-sejour"
+            },
+            {
+              "color": "#b89268",
+              "name": "Table à manger",
+              "width": 1.75,
+              "depth": 0.95,
+              "height": 0.75,
+              "id": "table-repas",
+              "kind": "table",
+              "position": [1.55, 5],
+              "rotation": 1.5707963267948966,
+              "locked": false,
+              "surface": "wood",
+              "sectionId": "sec-sejour"
+            },
+            {
+              "color": "#37695c",
+              "name": "Chaise 1",
+              "width": 0.45,
+              "depth": 0.5,
+              "height": 0.85,
+              "id": "chaise-1",
+              "kind": "chair",
+              "position": [0.9, 4.6],
+              "rotation": 1.5707963267948966,
+              "locked": false,
+              "sectionId": "sec-sejour"
+            },
+            {
+              "color": "#37695c",
+              "name": "Chaise 2",
+              "width": 0.45,
+              "depth": 0.5,
+              "height": 0.85,
+              "id": "chaise-2",
+              "kind": "chair",
+              "position": [0.9, 5.4],
+              "rotation": 1.5707963267948966,
+              "locked": false,
+              "sectionId": "sec-sejour"
+            },
+            {
+              "color": "#37695c",
+              "name": "Chaise 3",
+              "width": 0.45,
+              "depth": 0.5,
+              "height": 0.85,
+              "id": "chaise-3",
+              "kind": "chair",
+              "position": [2.2, 4.6],
+              "rotation": -1.5707963267948966,
+              "locked": false,
+              "sectionId": "sec-sejour"
+            },
+            {
+              "color": "#37695c",
+              "name": "Chaise 4",
+              "width": 0.45,
+              "depth": 0.5,
+              "height": 0.85,
+              "id": "chaise-4",
+              "kind": "chair",
+              "position": [2.2, 5.4],
+              "rotation": -1.5707963267948966,
+              "locked": false,
+              "sectionId": "sec-sejour"
+            },
+            {
+              "color": "#e8e4dc",
+              "name": "Bibliothèque",
+              "width": 1.4,
+              "depth": 0.35,
+              "height": 1.9,
+              "id": "bibliotheque-sejour",
+              "kind": "bookcase",
+              "position": [4.6, 3],
+              "rotation": 0,
+              "locked": false,
+              "sectionId": "sec-sejour"
+            }
+          ],
+          "etage": [
+            {
+              "color": "#d4c3aa",
+              "name": "Lit chambre 1",
+              "width": 1.45,
+              "depth": 2,
+              "height": 1,
+              "id": "lit-ch1",
+              "kind": "bed",
+              "position": [1.5, 4.35],
+              "rotation": 1.5707963267948966,
+              "locked": false,
+              "sectionId": "sec-ch1",
+              "params": {
+                "headboard": true,
+                "legShape": "round",
+                "legHeight": 0.16,
+                "legColor": "#8d6b4c",
+                "baseHeight": 0.2,
+                "mattressHeight": 0.22,
+                "beddingColor": "#dde5df"
+              }
+            },
+            {
+              "color": "#c9a982",
+              "name": "Bureau chambre 1",
+              "width": 1.2,
+              "depth": 0.6,
+              "height": 0.75,
+              "id": "bureau-ch1",
+              "kind": "desk",
+              "position": [1.5, 2.3],
+              "rotation": 0,
+              "locked": false,
+              "surface": "wood",
+              "sectionId": "sec-ch1"
+            },
+            {
+              "color": "#ece8df",
+              "name": "Armoire chambre 1",
+              "width": 1.2,
+              "depth": 0.55,
+              "height": 1.95,
+              "id": "armoire-ch1",
+              "kind": "wardrobe",
+              "position": [3.45, 5.1],
+              "rotation": -1.5707963267948966,
+              "locked": false,
+              "sectionId": "sec-ch1"
+            },
+            {
+              "color": "#c9a982",
+              "name": "Bureau du palier",
+              "width": 1.4,
+              "depth": 0.7,
+              "height": 0.75,
+              "id": "bureau-palier",
+              "kind": "desk",
+              "position": [4.35, 5.1],
+              "rotation": 1.5707963267948966,
+              "locked": false,
+              "surface": "wood",
+              "sectionId": "sec-bureau"
+            },
+            {
+              "color": "#37695c",
+              "name": "Fauteuil de bureau",
+              "width": 0.65,
+              "depth": 0.65,
+              "height": 1.1,
+              "id": "fauteuil-bureau",
+              "kind": "office-chair",
+              "position": [5, 5.1],
+              "rotation": -1.5707963267948966,
+              "locked": false,
+              "sectionId": "sec-bureau"
+            },
+            {
+              "color": "#ece8df",
+              "name": "Étagère vinyles",
+              "width": 1.15,
+              "depth": 0.36,
+              "height": 1.15,
+              "params": {
+                "columns": 3,
+                "rows": 3,
+                "filling": "records"
+              },
+              "id": "etagere-palier",
+              "kind": "cube-shelf",
+              "position": [4.15, 2],
+              "rotation": 1.5707963267948966,
+              "locked": false,
+              "sectionId": "sec-bureau"
+            },
+            {
+              "color": "#d4c3aa",
+              "name": "Lit chambre 2",
+              "width": 1.45,
+              "depth": 2,
+              "height": 1,
+              "id": "lit-ch2",
+              "kind": "bed",
+              "position": [9.6, 5.35],
+              "rotation": -1.5707963267948966,
+              "locked": false,
+              "sectionId": "sec-ch2",
+              "params": {
+                "headboard": true,
+                "legShape": "round",
+                "legHeight": 0.16,
+                "legColor": "#8d6b4c",
+                "baseHeight": 0.2,
+                "mattressHeight": 0.22,
+                "beddingColor": "#f0dfd2"
+              }
+            },
+            {
+              "color": "#ece8df",
+              "name": "Armoire chambre 2",
+              "width": 1.2,
+              "depth": 0.55,
+              "height": 2.05,
+              "id": "armoire-ch2",
+              "kind": "wardrobe",
+              "position": [8.45, 3.92],
+              "rotation": 0,
+              "locked": false,
+              "sectionId": "sec-ch2"
+            },
+            {
+              "color": "#a5a18a",
+              "name": "Baignoire",
+              "width": 1.7,
+              "depth": 0.75,
+              "height": 0.58,
+              "id": "baignoire-sdb",
+              "kind": "bathtub",
+              "position": [9.7, 2.05],
+              "rotation": 0,
+              "locked": false,
+              "sectionId": "sec-sdb"
+            },
+            {
+              "color": "#c9a982",
+              "name": "Meuble double vasque",
+              "width": 1.2,
+              "depth": 0.48,
+              "height": 0.85,
+              "id": "vasque-sdb",
+              "kind": "vanity",
+              "position": [8.95, 3.2],
+              "rotation": 3.141592653589793,
+              "locked": false,
+              "surface": "wood",
+              "sectionId": "sec-sdb"
+            },
+            {
+              "color": "#a5a18a",
+              "name": "WC étage",
+              "width": 0.38,
+              "depth": 0.65,
+              "height": 0.78,
+              "id": "wc-etage",
+              "kind": "toilet",
+              "position": [7.8, 1.85],
+              "rotation": 1.5707963267948966,
+              "locked": false,
+              "sectionId": "sec-sdb"
+            },
+            {
+              "color": "#f1f1ee",
+              "name": "Applique miroir SDB",
+              "width": 0.1,
+              "depth": 0.1,
+              "height": 0.2,
+              "elevation": 1.85,
+              "id": "applique-miroir-sdb",
+              "kind": "wall-light",
+              "position": [8.95, 3.44],
+              "rotation": 3.141592653589793,
+              "locked": false,
+              "sectionId": "sec-elec-etage"
+            },
+            {
+              "color": "#f7f7f4",
+              "name": "Commande palier et bureau",
+              "width": 0.222,
+              "depth": 0.01,
+              "height": 0.08,
+              "elevation": 1.15,
+              "params": {
+                "posts": ["switch", "switch", "socket"],
+                "targets": [["lum-palier"], ["lum-bureau"], []]
+              },
+              "id": "pl-palier",
+              "kind": "wall-plate",
+              "position": [3.94, 2.8],
+              "rotation": 1.5707963267948966,
+              "locked": false,
+              "sectionId": "sec-elec-etage"
+            },
+            {
+              "color": "#f7f7f4",
+              "name": "Plaque bureau",
+              "width": 0.222,
+              "depth": 0.01,
+              "height": 0.08,
+              "elevation": 0.3,
+              "params": {
+                "posts": ["socket", "socket", "rj45"]
+              },
+              "id": "pl-bureau",
+              "kind": "wall-plate",
+              "position": [3.94, 5.1],
+              "rotation": 1.5707963267948966,
+              "locked": false,
+              "sectionId": "sec-elec-etage"
+            },
+            {
+              "color": "#f7f7f4",
+              "name": "Commande chambre 1",
+              "width": 0.151,
+              "depth": 0.01,
+              "height": 0.08,
+              "elevation": 1.15,
+              "params": {
+                "posts": ["switch", "shutter"],
+                "targets": [["lum-ch1"], ["fen-ch1"]]
+              },
+              "id": "pl-ch1",
+              "kind": "wall-plate",
+              "position": [3.76, 4.1],
+              "rotation": -1.5707963267948966,
+              "locked": false,
+              "sectionId": "sec-elec-etage"
+            },
+            {
+              "color": "#f7f7f4",
+              "name": "Prises chambre 1",
+              "width": 0.151,
+              "depth": 0.01,
+              "height": 0.08,
+              "elevation": 0.3,
+              "params": {
+                "posts": ["socket", "socket"]
+              },
+              "id": "pl-ch1-prises",
+              "kind": "wall-plate",
+              "position": [0.34, 2.3],
+              "rotation": 1.5707963267948966,
+              "locked": false,
+              "sectionId": "sec-elec-etage"
+            },
+            {
+              "color": "#f7f7f4",
+              "name": "Commande chambre 2",
+              "width": 0.151,
+              "depth": 0.01,
+              "height": 0.08,
+              "elevation": 1.15,
+              "params": {
+                "posts": ["switch", "shutter"],
+                "targets": [["lum-ch2"], ["fen-ch2"]]
+              },
+              "id": "pl-ch2",
+              "kind": "wall-plate",
+              "position": [7.44, 3.85],
+              "rotation": 1.5707963267948966,
+              "locked": false,
+              "sectionId": "sec-elec-etage"
+            },
+            {
+              "color": "#f7f7f4",
+              "name": "Prises chambre 2",
+              "width": 0.151,
+              "depth": 0.01,
+              "height": 0.08,
+              "elevation": 0.3,
+              "params": {
+                "posts": ["socket", "socket"]
+              },
+              "id": "pl-ch2-prises",
+              "kind": "wall-plate",
+              "position": [10.86, 5.35],
+              "rotation": -1.5707963267948966,
+              "locked": false,
+              "sectionId": "sec-elec-etage"
+            },
+            {
+              "color": "#f7f7f4",
+              "name": "Commande salle de bains",
+              "width": 0.222,
+              "depth": 0.01,
+              "height": 0.08,
+              "elevation": 1.15,
+              "params": {
+                "posts": ["switch", "switch", "socket"],
+                "targets": [["lum-sdb"], ["applique-miroir-sdb"], []]
+              },
+              "id": "pl-sdb",
+              "kind": "wall-plate",
+              "position": [7.44, 3.25],
+              "rotation": 1.5707963267948966,
+              "locked": false,
+              "sectionId": "sec-elec-etage"
+            }
+          ]
+        },
+        "sections": {
+          "rdc": [
+            {
+              "id": "sec-sejour",
+              "name": "Séjour"
+            },
+            {
+              "id": "sec-cuisine",
+              "name": "Cuisine"
+            },
+            {
+              "id": "sec-entree",
+              "name": "Entrée"
+            },
+            {
+              "id": "sec-suite",
+              "name": "Suite parentale"
+            },
+            {
+              "id": "sec-sde",
+              "name": "Salle d’eau et WC"
+            },
+            {
+              "id": "sec-cellier",
+              "name": "Cellier"
+            },
+            {
+              "id": "sec-elec",
+              "name": "Électricité et éclairage"
+            },
+            {
+              "id": "sec-exterieur",
+              "name": "Extérieur"
+            }
+          ],
+          "etage": [
+            {
+              "id": "sec-ch1",
+              "name": "Chambre 1"
+            },
+            {
+              "id": "sec-bureau",
+              "name": "Palier et bureau"
+            },
+            {
+              "id": "sec-ch2",
+              "name": "Chambre 2"
+            },
+            {
+              "id": "sec-sdb",
+              "name": "Salle de bains"
+            },
+            {
+              "id": "sec-elec-etage",
+              "name": "Électricité étage"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

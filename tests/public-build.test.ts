@@ -13,7 +13,7 @@ async function fixture(run: (root: string) => Promise<void>) {
     await mkdir(join(root, 'assets'));
     await writeFile(join(root, 'index.html'), '<html lang="fr"></html>');
     await writeFile(join(root, 'app.html'), '<html lang="fr"></html>');
-    for (const name of ['404.html', 'projects/studio-demo.json'])
+    for (const name of ['404.html', 'projects/maison-demo.json'])
       await copyFile(new URL(`../public/${name}`, import.meta.url), join(root, name));
     await run(root);
   } finally {
@@ -29,7 +29,7 @@ test('public build accepts only the application and the generic demonstration', 
     assert.ok(files.includes('index.html'));
     assert.deepEqual(
       files.filter((name) => name.endsWith('.json')),
-      ['projects/studio-demo.json'],
+      ['projects/maison-demo.json'],
     );
   }));
 
@@ -116,17 +116,18 @@ test('public build rejects another content under the name of a public file', () 
     await writeFile(join(root, 'favicon.svg'), '<svg><title>Plan</title></svg>');
     await assert.rejects(verifyPublicBuild(root), /Not the file of public\/: favicon\.svg/);
     await rm(join(root, 'favicon.svg'));
-    await writeFile(join(root, 'projects/studio-demo.json'), '{"id":"studio-demo"}');
+    await writeFile(join(root, 'projects/maison-demo.json'), '{"id":"maison-demo"}');
     await assert.rejects(verifyPublicBuild(root), /Not the file of public\/: projects/);
   }));
 
-test('git tracks the two fictitious projects and ignores any other', (t) => {
+test('git tracks the fictitious projects and ignores any other', (t) => {
   const git = (...args: string[]) =>
     spawnSync('git', args, { cwd: new URL('..', import.meta.url), encoding: 'utf8' });
   const tracked = git('ls-files', 'public/projects');
   if (tracked.status !== 0) return t.skip('not a git checkout');
   assert.deepEqual(tracked.stdout.trim().split('\n'), [
     'public/projects/maison-atelier.json',
+    'public/projects/maison-demo.json',
     'public/projects/studio-demo.json',
   ]);
   assert.equal(git('check-ignore', '-q', 'public/projects/ma-maison.json').status, 0);
@@ -154,7 +155,7 @@ test('public build rejects original documents and missing demonstrations', () =>
     await writeFile(join(root, 'plans.pdf'), '%PDF-private');
     await assert.rejects(verifyPublicBuild(root), /File not meant for publication/);
     await rm(join(root, 'plans.pdf'));
-    await rm(join(root, 'projects/studio-demo.json'));
+    await rm(join(root, 'projects/maison-demo.json'));
     await assert.rejects(verifyPublicBuild(root), /demonstration missing/);
   }));
 
