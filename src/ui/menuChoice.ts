@@ -16,6 +16,6 @@ export function menuChoice(kind: ChoiceKind, id: string, name: string): HTMLButt
 }
 
 export function chooseItem(list: HTMLElement, kind: ChoiceKind, id: string) {
-  for (const item of list.querySelectorAll<HTMLElement>('[role=menuitemradio]'))
+  for (const item of list.querySelectorAll<HTMLElement>(`[role=menuitemradio][data-${kind}]`))
     item.setAttribute('aria-checked', String(item.dataset[kind] === id));
 }

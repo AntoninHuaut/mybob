@@ -14,11 +14,15 @@ export async function changeFloor(page: Page, direction: 'up' | 'down') {
   await page.locator(`#header-level-menu ${next}`).click();
 }
 
-export const shownSubproject = (page: Page) => page.locator('#subproject-list [aria-checked=true]');
+export const shownSubproject = (page: Page) =>
+  page.locator('#project-list [data-subproject][aria-checked=true]');
 
 export async function chooseSubproject(page: Page, name: string) {
   await page.locator('#project-button').click();
-  await page.locator('#subproject-list').getByText(name, { exact: true }).click();
+  await page
+    .locator('#project-list .header-menu-subprojects')
+    .getByRole('menuitemradio', { name, exact: true })
+    .click();
 }
 
 /** Opens « Outils » first where a small screen folds the tool behind it. */

@@ -571,6 +571,34 @@ canvas.painting {
 .header-menu-item[aria-checked='false'] .header-menu-check {
   visibility: hidden;
 }
+.header-menu-subprojects {
+  margin: 2px 0 4px 12px;
+  padding-left: 8px;
+  border-left: 1.5px solid var(--line);
+}
+.header-menu-subprojects .header-menu-item {
+  min-height: max(32px, var(--target));
+  padding: 5px 10px;
+  font-size: 12.5px;
+  color: var(--muted-foreground);
+}
+.header-menu-subprojects .header-menu-item:hover:not(:disabled),
+.header-menu-subprojects .header-menu-item:focus-visible,
+.header-menu-subprojects .header-menu-item[aria-checked='true'] {
+  color: var(--green);
+}
+/* When a house lists its sub-projects beneath it, the active sub-project carries the pill and check. */
+.header-menu-item[data-house][aria-checked='true']:has(+ .header-menu-subprojects) {
+  background: transparent;
+}
+.header-menu-item[data-house][aria-checked='true']:has(+ .header-menu-subprojects):hover,
+.header-menu-item[data-house][aria-checked='true']:has(+ .header-menu-subprojects):focus-visible {
+  background: var(--glass-track);
+}
+.header-menu-item[data-house][aria-checked='true']:has(+ .header-menu-subprojects)
+  .header-menu-check {
+  visibility: hidden;
+}
 .header-menu-title {
   display: flex;
   justify-content: space-between;

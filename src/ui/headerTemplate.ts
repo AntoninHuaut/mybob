@@ -23,7 +23,6 @@ export function headerTemplate(): string {
       <div id="project-menu" class="header-popover glass-strong" role="menu" aria-label="Maisons et sous-projets" hidden>
         <p class="header-menu-title">Maisons<span id="project-quota" class="badge" data-variant="secondary"></span></p>
         <div id="project-list" role="group" aria-label="Maisons"></div>
-        <div id="subproject-section" hidden>${menuDivider}<p class="header-menu-title">Sous-projets</p><div id="subproject-list" role="group" aria-label="Sous-projets"></div></div>
       </div>
     </div>
     <div class="level-picker">

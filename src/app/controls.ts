@@ -302,7 +302,11 @@ export function wireProjectControls() {
     if (item.getAttribute('aria-checked') === 'true') return;
     const { house, subproject } = item.dataset;
     if (house) void openWithFeedback(() => loadProject(lastShownProject(house)?.id ?? house));
-    else if (subproject) void openSubproject(subproject);
+    else if (subproject) {
+      if (displayedSubprojects().some((project) => project.id === subproject))
+        void openSubproject(subproject);
+      else void openWithFeedback(() => loadProject(subproject));
+    }
   });
   // Before the actions themselves: a dialog one opens gives the focus back to « ⋯ ».
   el('#header-more-menu').addEventListener(
