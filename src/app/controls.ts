@@ -2,6 +2,7 @@ import { userMessage } from '../errorMessage';
 import { isImmersiveSupported, preloadImmersive } from '../scene/headsetSession';
 import type { ViewMode } from '../scene/viewer';
 import type { WallDisplay } from '../scene/wallCutaway';
+import { aboutHtml } from '../ui/about';
 import { fullHelpHtml, shortHelpHtml } from '../ui/firstSteps';
 import { sourceDialogHtml } from '../ui/sourcePanel';
 import { exportSceneImage } from '../ui/imageExport';
@@ -480,6 +481,7 @@ export function wireViewportControls() {
     openDialog('PLANS ET PRÉCISION', sourceDialogHtml(app.current, viewer.level));
   el('#source-info').addEventListener('click', openSourceInfo);
   el('#menu-source-info').addEventListener('click', openSourceInfo);
+  el('#about').addEventListener('click', () => openDialog('À PROPOS', aboutHtml()));
   const dialog = el<HTMLDialogElement>('#info-dialog');
   el('#close-dialog').addEventListener('click', () => dialog.close());
   dialog.addEventListener('close', () => pauseForDialog(false));

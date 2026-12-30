@@ -65,6 +65,7 @@ export function headerTemplate(): string {
         menuDivider,
         menuItem('help', 'help', 'Aide et commandes'),
         menuItem('menu-source-info', 'info', 'Plans et précision'),
+        menuItem('about', 'info', 'À propos'),
       ].join('')}</div>
     </div>
     <input type="file" id="import-file" accept="application/json,.json" hidden/>

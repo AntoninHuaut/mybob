@@ -37,6 +37,7 @@ export default defineConfig(({ mode }) => {
           generateBundle() {
             for (const name of [
               'favicon.svg',
+              'og.jpg',
               '404.html',
               '_headers',
               'projects/studio-demo.json',
@@ -52,13 +53,18 @@ export default defineConfig(({ mode }) => {
             server.middlewares.use((request, response, next) => {
               const files: Record<string, string> = {
                 '/favicon.svg': 'favicon.svg',
+                '/og.jpg': 'og.jpg',
                 '/projects/studio-demo.json': 'projects/studio-demo.json',
               };
               const file = files[(request.url ?? '').split('?')[0]];
               if (!file) return next();
               response.setHeader(
                 'Content-Type',
-                file.endsWith('.json') ? 'application/json' : 'image/svg+xml',
+                file.endsWith('.json')
+                  ? 'application/json'
+                  : file.endsWith('.jpg')
+                    ? 'image/jpeg'
+                    : 'image/svg+xml',
               );
               response.end(readFileSync(new URL(`./public/${file}`, import.meta.url)));
             });
