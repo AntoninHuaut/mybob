@@ -73,10 +73,54 @@ export function bundledFurnishing(project: HouseProject): Furnishing | undefined
   }
 }
 
-export function renderProjectOptions() {
-  el('#project-list').replaceChildren(
-    ...houses(allProjects()).map(([id, name]) => menuChoice('house', id, name)),
+/** Houses in order of first appearance, each with its sub-projects in order. */
+function groupedHouses(
+  list: readonly HouseProject[],
+): { id: string; name: string; projects: HouseProject[] }[] {
+  const byHouse = new Map<string, { id: string; name: string; projects: HouseProject[] }>();
+  for (const project of list) {
+    const id = houseId(project);
+    const group = byHouse.get(id);
+    if (group) group.projects.push(project);
+    else byHouse.set(id, { id, name: project.name, projects: [project] });
+  }
+  return [...byHouse.values()];
+}
+
+function renderHouseEntry({
+  id,
+  name,
+  projects,
+}: {
+  id: string;
+  name: string;
+  projects: readonly HouseProject[];
+}): HTMLElement[] {
+  const houseButton = menuChoice('house', id, name);
+  if (projects.length < 2) return [houseButton];
+  const group = document.createElement('div');
+  group.className = 'header-menu-subprojects';
+  group.setAttribute('role', 'group');
+  group.setAttribute('aria-label', `Sous-projets de ${name}`);
+  group.dataset.subprojectsOf = id;
+  group.append(
+    ...projects.map(({ id: projectId, subproject, name: projectName }) =>
+      menuChoice('subproject', projectId, subproject?.name ?? projectName),
+    ),
   );
+  return [houseButton, group];
+}
+
+export function renderProjectOptions() {
+  const list = groupedHouses(allProjects());
+  if (app.readOnlyLink && app.current) {
+    const received = app.receivedProjects.length ? app.receivedProjects : [app.current];
+    const id = houseId(received[0]);
+    if (!list.some((group) => group.id === id)) {
+      list.push({ id, name: `${received[0].name} - reçu`, projects: [...received] });
+    }
+  }
+  el('#project-list').replaceChildren(...list.flatMap(renderHouseEntry));
   const quota = document.querySelector('#project-quota');
   const count = houseCount(importedProjects());
   if (quota)
@@ -183,7 +227,9 @@ export function showQuarantineBanner(count: number) {
 export function saveProjects(next: HouseProject[]) {
   saveImported(next);
   renderProjectOptions();
-  chooseItem(el('#project-list'), 'house', houseId(app.current));
+  const houseList = el('#project-list');
+  chooseItem(houseList, 'house', houseId(app.current));
+  chooseItem(houseList, 'subproject', app.current.id);
 }
 
 /* ---------------------------------------------------------------------------------------------- */

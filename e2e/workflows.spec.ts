@@ -240,7 +240,7 @@ test('independent sub-projects keep their own undo, survive a reload and can be 
   await expect(pieces).toHaveCount(base);
   await clickHeaderMenuAction(page, '#remove-subproject');
   await page.getByRole('button', { name: 'Supprimer le sous-projet', exact: true }).click();
-  await expect(page.locator('#subproject-list')).not.toContainText('Option E2E');
+  await expect(page.locator('#project-list')).not.toContainText('Option E2E');
   await chooseSubproject(page, 'Séjour convivial');
   await expect(pieces).toHaveCount(base + 1);
 });
@@ -310,11 +310,15 @@ test('an imported house is named on import and renamed later', async ({ page }) 
   await expect(dialog.getByLabel('Nom du projet')).toHaveValue('Maison importée');
   await dialog.getByLabel('Nom du projet').fill('Maison renommée');
   await dialog.getByRole('button', { name: 'Renommer', exact: true }).click();
-  await expect(page.locator('#project-list [aria-checked=true]')).toHaveText('Maison renommée');
+  await expect(page.locator('#project-list [data-house][aria-checked=true]')).toHaveText(
+    'Maison renommée',
+  );
   await expect(page.locator('#header-project')).toHaveText('Maison renommée');
   await page.reload();
   await startupDone(page);
-  await expect(page.locator('#project-list [aria-checked=true]')).toHaveText('Maison renommée');
+  await expect(page.locator('#project-list [data-house][aria-checked=true]')).toHaveText(
+    'Maison renommée',
+  );
 });
 
 test('Plan, PNG export and tools on a short screen stay usable', async ({ page }, testInfo) => {

@@ -59,7 +59,7 @@ requests reduced motion.
 
 ## Sub-projects
 
-- A house can hold up to 10 **sous-projets**, for instance with and without a stair to the attic. Each is complete and independent: walls, levels, exterior, furniture, finishes, sun and undo history. From two on, the menu under the project's name lists them and chooses the one shown; the level, the view and the camera stay, and a visit goes back to the level's start when its spot is now taken.
+- A house can hold up to 10 **sous-projets**, for instance with and without a stair to the attic. Each is complete and independent: walls, levels, exterior, furniture, finishes, sun and undo history. From two on, the menu under the project's name lists them directly beneath their house; switching within the current house keeps the level, the view and the camera, and a visit goes back to the level's start when its spot is now taken.
 - **Dupliquer**, **Renommer** and **Supprimer le sous-projet** are in the « ⋯ » menu. The background picture of **Calque** is not copied.
 - The JSON export and the share link carry them all and open on the one on screen. Importing a house again replaces all its sub-projects.
 

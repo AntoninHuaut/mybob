@@ -26,6 +26,6 @@ export async function importProject(page: Page, files: Files, name?: string) {
 export const HOUSE_LOAD = { timeout: 30_000 };
 
 export async function projectShown(page: Page, name: string) {
-  const shown = page.locator('#project-list [aria-checked=true]');
+  const shown = page.locator('#project-list [data-house][aria-checked=true]');
   await expect(shown).toHaveText(name, HOUSE_LOAD);
 }
