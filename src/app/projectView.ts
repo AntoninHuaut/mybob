@@ -84,14 +84,7 @@ export function loadProject(
   mountFurniture();
   renderSectionRange(viewer.level.ceilingHeight);
   const houseList = el('#project-list');
-  if (received) {
-    // The received project is not in the list: a dedicated entry, removed on the next
-    // normal load by renderProjectOptions.
-    if (!houseList.querySelector(`[data-house="${CSS.escape(houseId(p))}"]`))
-      houseList.append(menuChoice('house', houseId(p), `${p.name} - reçu`));
-  } else {
-    renderProjectOptions();
-  }
+  renderProjectOptions();
   chooseItem(houseList, 'house', houseId(p));
   renderSubprojectOptions();
   el('#header-project').textContent = p.name;
@@ -134,16 +127,8 @@ export function loadProject(
 
 /** The header's sub-project choice, shown from two on, and its actions in the « ⋯ » menu. */
 export function renderSubprojectOptions() {
-  const all = displayedSubprojects();
-  const several = all.length > 1;
-  setHidden(el('#subproject-section'), !several);
-  const list = el('#subproject-list');
-  list.replaceChildren(
-    ...all.map(({ id, subproject, name }) =>
-      menuChoice('subproject', id, subproject?.name ?? name),
-    ),
-  );
-  chooseItem(list, 'subproject', app.current.id);
+  const several = displayedSubprojects().length > 1;
+  chooseItem(el('#project-list'), 'subproject', app.current.id);
   setHidden(el('#header-subproject'), !several);
   el('#header-subproject').textContent = app.current.subproject?.name ?? app.current.name;
   setHidden(el('#rename-subproject'), !several);

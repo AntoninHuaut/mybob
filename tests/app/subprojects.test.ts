@@ -23,7 +23,14 @@ const file = (id: string) => ({
     { ...house.demo(), id: 'b', name: 'Avec escalier' },
   ],
 });
-const names = () => [...house.$('#subproject-list').children].map((item) => item.textContent);
+const names = (id?: string) => {
+  const scope = id
+    ? document.querySelector(`[data-subprojects-of="${CSS.escape(id)}"]`)
+    : document.querySelector(
+        `[data-subprojects-of="${CSS.escape(house.app.current.subproject?.house ?? house.app.current.id)}"]`,
+      );
+  return scope ? [...scope.children].map((item) => item.textContent) : [];
+};
 const shown = () => house.app.current.subproject?.name;
 const pieces = (id: string) => house.app.layoutSession.load(id, GROUND).length;
 const stored = (id: string) => house.store.houseProjects(id).map((project) => project.id);
@@ -44,22 +51,42 @@ const named = async (action: () => Promise<unknown>, name: string) => {
 };
 const exported = () => JSON.parse(JSON.stringify(house.library.currentHouse()));
 
-test('an imported house offers its sub-projects, one line in the list of houses', async () => {
+test('an imported house lists its sub-projects directly beneath it in the menu', async () => {
   await house.install(file('two'));
   assert.equal(shown(), 'Avec escalier');
   assert.deepEqual(names(), ['Sans escalier', 'Avec escalier']);
-  assert.equal(house.$('#subproject-section').hidden, false);
   assert.equal(house.$('#header-subproject').textContent, 'Avec escalier');
-  const list = [...house.$('#project-list').children];
-  assert.equal(list.filter((item) => item.textContent === 'Maison two').length, 1);
+  const houseButton = house.$('#project-list [data-house="two"]');
+  const group = houseButton.nextElementSibling as HTMLElement | null;
+  assert.equal(group?.dataset.subprojectsOf, 'two');
+  assert.equal(document.querySelectorAll('#project-list [data-house="two"]').length, 1);
+  assert.equal(house.$('#project-list [data-house][aria-checked=true]').dataset.house, 'two');
+  assert.equal(
+    house.$('#project-list [data-subproject][aria-checked=true]').dataset.subproject,
+    'two/b',
+  );
   assert.equal(exported().activeId, 'b');
 });
 
 test('the choice is hidden for a plan alone', async () => {
   await house.install({ ...house.demo(), id: 'alone', name: 'Seule' });
-  assert.equal(house.$('#subproject-section').hidden, true);
+  assert.equal(document.querySelector('[data-subprojects-of="alone"]'), null);
   assert.equal(house.$('#rename-subproject').hidden, true);
   assert.equal(exported().subprojects, undefined);
+});
+
+test('clicking a sub-project of another house opens that house on that sub-project', async () => {
+  await house.install(file('other'));
+  await house.install({ ...house.demo(), id: 'solo', name: 'Solo' });
+  assert.deepEqual(names('other'), ['Sans escalier', 'Avec escalier']);
+  house.$<HTMLButtonElement>('#project-list [data-subproject="other/a"]').click();
+  await until(() => house.app.current.id === 'other/a', 'the clicked sub-project is opened');
+  assert.equal(shown(), 'Sans escalier');
+  assert.equal(house.$('#project-list [data-house][aria-checked=true]').dataset.house, 'other');
+  assert.equal(
+    house.$('#project-list [data-subproject][aria-checked=true]').dataset.subproject,
+    'other/a',
+  );
 });
 
 test('changing sub-project keeps the level and the camera, and each keeps its own edits', async () => {
@@ -97,7 +124,7 @@ test('duplicating a plan alone makes a house of two, renamed and removed one by 
   await named(house.subprojects.renameSubproject, 'projet INITIAL');
   assert.equal(shown(), 'Combles', 'a name already taken is refused');
   await named(house.subprojects.renameSubproject, 'Avec combles');
-  assert.equal(house.$('#project-list [aria-checked=true]').dataset.house, 'grown');
+  assert.equal(house.$('#project-list [data-house][aria-checked=true]').dataset.house, 'grown');
   await named(house.library.renameProject, 'Maison neuve');
   assert.deepEqual(names(), ['Projet initial', 'Avec combles']);
   assert.deepEqual(
@@ -110,7 +137,7 @@ test('duplicating a plan alone makes a house of two, renamed and removed one by 
   house.$('#confirm-delete-project').click();
   await until(() => shown() === 'Avec combles', 'the other sub-project is shown');
   assert.deepEqual(stored('grown'), [second]);
-  assert.equal(house.$('#subproject-section').hidden, true);
+  assert.equal(document.querySelector('[data-subprojects-of="grown"]'), null);
   assert.equal(exported().id, 'grown', 'the plan left is exported as the house');
 });
 
@@ -158,6 +185,7 @@ test('a received house shows every sub-project read-only, then is added whole', 
   history.replaceState(null, '', hash);
   await house.share.openSharedLink('studio-demo');
   assert.equal(shown(), 'Avec escalier');
+  assert.deepEqual(names('sent'), ['Sans escalier', 'Avec escalier']);
   await house.view.openSubproject('sent/a');
   assert.equal(house.app.readOnlyLink, true);
   assert.equal(shown(), 'Sans escalier');
