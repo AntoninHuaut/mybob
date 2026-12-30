@@ -9,6 +9,7 @@ import type { ViewMode } from '../scene/viewer';
 import { furnitureViewState } from '../furniture/viewState';
 import { canCaptureMouse } from '../scene/mouseLook';
 import { desktopHint, modeTitle, touchHint as touchHintText } from '../ui/modeChrome';
+import { trackEvent } from '../stats';
 import { setHidden } from '../ui/domWrites';
 import { number } from '../ui/format';
 import { syncRangeProgress } from '../ui/rangeSync';
@@ -297,8 +298,14 @@ export function syncDisplayControls() {
 }
 
 /** A transition requested by the UI; adds focus conveniences once the viewer accepted it. */
+let walkTracked = false;
+
 export function setMode(next: ViewMode): boolean {
   if (!app.viewer.setMode(next)) return false;
+  if (next === 'walk' && !walkTracked) {
+    walkTracked = true;
+    trackEvent('walk-start');
+  }
   if (app.selectedRoom) app.viewer.focusRoom(app.selectedRoom.id);
   if (next !== 'walk') app.viewer.canvas.focus({ preventScroll: true });
   return true;

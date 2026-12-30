@@ -90,3 +90,5 @@ engine. `index.html` carries a static loading skeleton inside `#app`, replaced b
 The GitHub → Cloudflare Pages connection is active on `main`. The official site is `https://mybob.antoninhuaut.fr/` (Cloudflare Pages also serves `https://mybob-9rj.pages.dev/`). Branch previews hold the public application only and may answer without a login: do not count on Cloudflare Access to hide them, and do not change its restrictions to test. Check the GitHub CI and Cloudflare checks of the exact commit before announcing a publication.
 
 The town search of the Soleil setting contacts Open-Meteo only after an explicit click and only sends the searched name. Chosen coordinates, plans and furniture stay in local storage and exports.
+
+Optional self-hosted Umami audience measurement (v2.18+) is enabled only when `VITE_UMAMI_URL` and `VITE_UMAMI_SITE_ID` are set in Cloudflare Pages environment variables; `public/_headers` allows `https://umami.antoninhuaut.fr` in `script-src` and `connect-src`. Auto-tracking is disabled (`data-auto-track="false"`), hashes are excluded (`data-exclude-hash="true"`), and `data-before-send` aborts if `#p` ever appears in the URL.

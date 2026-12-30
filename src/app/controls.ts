@@ -2,6 +2,7 @@ import { userMessage } from '../errorMessage';
 import { isImmersiveSupported, preloadImmersive } from '../scene/headsetSession';
 import type { ViewMode } from '../scene/viewer';
 import type { WallDisplay } from '../scene/wallCutaway';
+import { isStatsDisabled, setStatsDisabled, trackEvent } from '../stats';
 import { aboutHtml } from '../ui/about';
 import { fullHelpHtml, shortHelpHtml } from '../ui/firstSteps';
 import { sourceDialogHtml } from '../ui/sourcePanel';
@@ -481,7 +482,15 @@ export function wireViewportControls() {
     openDialog('PLANS ET PRÉCISION', sourceDialogHtml(app.current, viewer.level));
   el('#source-info').addEventListener('click', openSourceInfo);
   el('#menu-source-info').addEventListener('click', openSourceInfo);
-  el('#about').addEventListener('click', () => openDialog('À PROPOS', aboutHtml()));
+  el('#about').addEventListener('click', () => {
+    openDialog('À PROPOS', aboutHtml(isStatsDisabled()));
+    el<HTMLInputElement>('#stats-opt-out').addEventListener('change', (event) => {
+      setStatsDisabled((event.currentTarget as HTMLInputElement).checked);
+    });
+    el('#dialog-content')
+      .querySelector('a[href^="mailto:"]')
+      ?.addEventListener('click', () => trackEvent('pro-contact'));
+  });
   const dialog = el<HTMLDialogElement>('#info-dialog');
   el('#close-dialog').addEventListener('click', () => dialog.close());
   dialog.addEventListener('close', () => pauseForDialog(false));

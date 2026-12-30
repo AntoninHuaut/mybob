@@ -7,7 +7,8 @@
 <p align="center"><em>« Faites de la place à vos idées. »</em></p>
 
 MyBob lets you draw your house, walk through it in 3D and try furniture layouts at real
-size, in the browser. There is no account and no server: the house stays on your computer.
+size, in the browser. There is no account and no server for your plans: the house stays on your
+computer.
 
 The interface is in French. Code and documentation are in English.
 

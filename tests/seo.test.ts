@@ -41,10 +41,13 @@ test('canonical, og:url, JSON-LD, robots.txt and sitemap.xml all agree on the si
   assert.doesNotMatch(sitemap, /\?accueil|#p/);
 
   assert.equal(document.querySelectorAll('h1').length, 1, 'landing page has exactly one h1');
-  assert.equal(
-    document.querySelectorAll('script:not([type="application/ld+json"])').length,
-    0,
-    'landing page loads no executable JavaScript',
+  const scripts = [...document.querySelectorAll('script:not([type="application/ld+json"])')].map(
+    (script) => script.getAttribute('src'),
+  );
+  assert.deepEqual(
+    scripts,
+    ['/src/homeStats.ts'],
+    'landing page loads only the lightweight stats helper, never Babylon or main.ts',
   );
   assert.match(appHtml, /src="\/src\/main\.ts"/);
 });

@@ -26,7 +26,8 @@ reports back through callbacks (`onViewChange`, `onFrame`, `onRendered`, `onSele
 
 One line per area: **area** — files — role.
 
-- **Landing page** — `index.html`, `src/home.css`, `public/robots.txt`, `public/sitemap.xml` — Static marketing/SEO entry at `/`, zero executable JS and zero Babylon; links to `/app` and `/app?nouveau`
+- **Landing page** — `index.html`, `src/home.css`, `src/homeStats.ts`, `public/robots.txt`, `public/sitemap.xml` — Static marketing/SEO entry at `/`, zero Babylon; links to `/app` and `/app?nouveau`
+- **Audience measurement** — `src/stats.ts` — Optional Umami loader (`data-auto-track="false"`, `data-exclude-hash="true"`, `data-before-send` blocking `#p` share fragments) and `umami.disabled` opt-out
 - **Start-up** — `app.html`, `src/main.ts` — 3D application entry at `/app`: template, bundled projects, viewer creation, `?nouveau`, `?diagnostic`
 - **Page wiring** — `src/app/wiring.ts` — `attachViewer` (sun panel, saved display choices, viewer callbacks) before the first load, `attachControls` after it; `main.ts` and `tests/app/harness.ts` share it
 - **Screen state** — `src/app/state.ts`, `dom.ts` — Shared `app` state (one writer per field), `el`, `toast`, dialogs
