@@ -242,7 +242,7 @@ test('changing level keeps the project received by link, without going back to t
     await startupDone(received);
     const banner = received.locator('#received-banner');
     await expect(banner).toBeVisible({ timeout: 20_000 });
-    await expect(received.locator('#project-list [aria-checked=true]')).toHaveText(
+    await expect(received.locator('#project-list [data-house][aria-checked=true]')).toHaveText(
       'Maison du lien - reçu',
     );
 
@@ -252,7 +252,7 @@ test('changing level keeps the project received by link, without going back to t
     // The received project is not in the project list: reloading it by its
     // identifier fell back to the demonstration.
     await expect(received.locator('#header-level')).toHaveText('Étage du lien');
-    await expect(received.locator('#project-list [aria-checked=true]')).toHaveText(
+    await expect(received.locator('#project-list [data-house][aria-checked=true]')).toHaveText(
       'Maison du lien - reçu',
     );
     await expect(banner).toBeVisible();
@@ -268,7 +268,9 @@ test('the owner reloading their own link sees no dialog', async ({ page }) => {
   await startupDone(page);
   await expect(page.locator('#received-banner')).toBeHidden();
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expect(page.locator('#project-list [aria-checked=true]')).toHaveText('Maison du lien');
+  await expect(page.locator('#project-list [data-house][aria-checked=true]')).toHaveText(
+    'Maison du lien',
+  );
   await openFurnishings(page);
   await expect(page.locator('[data-furniture-edit-id]')).toHaveCount(1);
 });

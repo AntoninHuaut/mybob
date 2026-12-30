@@ -108,7 +108,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('export an inactive project after a failed arrangement save', async ({ page }) => {
-  const shown = page.locator('#project-list [aria-checked=true]');
+  const shown = page.locator('#project-list [data-house][aria-checked=true]');
   const id = (await shown.getAttribute('data-house'))!;
   const name = (await shown.textContent())!;
   await page.locator('[data-view=plan]').click();

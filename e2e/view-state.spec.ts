@@ -57,8 +57,9 @@ test('import and project selection acknowledge the action before replacing the h
           requestAnimationFrame(() => {
             resolve({
               busy: !!document.querySelector('dialog:modal[aria-busy=true]'),
-              project: document.querySelector<HTMLElement>('#project-list [aria-checked=true]')!
-                .dataset.house,
+              project: document.querySelector<HTMLElement>(
+                '#project-list [data-house][aria-checked=true]',
+              )!.dataset.house,
             });
           }),
         );
@@ -67,7 +68,7 @@ test('import and project selection acknowledge the action before replacing the h
   );
   expect(firstFrame).toEqual({ busy: true, project: 'maison-demo' });
   await projectReady(page);
-  const shown = page.locator('#project-list [aria-checked=true]');
+  const shown = page.locator('#project-list [data-house][aria-checked=true]');
   await expect(shown).toHaveAttribute('data-house', demo.id);
   await page.locator('#project-button').click();
   const other = page.locator('#project-list [data-house=maison-demo]');
@@ -168,7 +169,7 @@ test('a project change resets the view', async ({ page }) => {
     mimeType: 'application/json',
     buffer: Buffer.from(JSON.stringify(bare)),
   });
-  await expect(page.locator('#project-list [aria-checked=true]')).toHaveAttribute(
+  await expect(page.locator('#project-list [data-house][aria-checked=true]')).toHaveAttribute(
     'data-house',
     'bare-house',
     HOUSE_LOAD,
