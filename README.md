@@ -83,7 +83,7 @@ Append `?diagnostic` to the URL to compare frame times, active triangles and est
 Checks before a pull request:
 
 ```sh
-pnpm run ci   # format, unit tests, build, public-build check
+pnpm run ci   # format, architecture, unit tests, build, public-build check
 ```
 
 `pnpm install` also enables a Git pre-push hook (`.githooks/pre-push`) that runs the type check and the

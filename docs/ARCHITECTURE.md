@@ -905,7 +905,8 @@ pnpm test          # every unit test, in four processes (scripts/unit-tests.mjs;
                    # tests/app/: src/app workflows on the whole application (harness.ts), one process per file
 node --import tsx --test --test-isolation=none tests/<area>.test.ts   # a single area file
 node --import tsx --test --test-force-exit tests/app/<area>.test.ts    # a single workflow file
-pnpm run ci        # format, tests, build, public-build check (no e2e)
+pnpm run check:arch # runtime layer boundaries and import cycles (scripts/check-architecture.mjs, ratchet baseline)
+pnpm run ci        # format, architecture, tests, build, public-build check (no e2e)
 ```
 
 Browser verification follows the [local policy in AGENTS.md](../AGENTS.md#local-browser-verification-policy).
