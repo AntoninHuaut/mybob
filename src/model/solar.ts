@@ -1,8 +1,8 @@
-import type { SolarSettings } from '../model/types';
-import { validateSolarSettings } from '../model/solarSettings';
+import type { SolarSettings } from './types';
+import { validateSolarSettings } from './solarSettings';
 
-export { validateSolarSettings } from '../model/solarSettings';
-export type { SolarSettings } from '../model/types';
+export { validateSolarSettings } from './solarSettings';
+export type { SolarSettings } from './types';
 
 export interface SolarPosition {
   /** Apparent centre-of-disc elevation, with standard atmospheric refraction. */

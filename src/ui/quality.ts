@@ -7,7 +7,7 @@ import {
   upscales,
   type Quality,
   type QualityStart,
-} from '../scene/adaptiveResolution';
+} from '../model/qualityLadder';
 
 /** Per browser: the « Qualité » chosen, and where each view stood on this GPU. */
 export const QUALITY_STORAGE = 'maison-atelier:quality:v1';

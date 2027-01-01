@@ -7,7 +7,7 @@ import {
   RenderScheduler,
   STATIC_SETTLE_FRAMES,
   wakesScene,
-} from '../src/scene/renderScheduler';
+} from '../src/model/renderScheduler';
 
 const still = () => false;
 

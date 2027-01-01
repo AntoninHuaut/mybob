@@ -14,7 +14,7 @@ import {
   NIGHT_HEMISPHERIC_INTENSITY,
   NIGHT_OVERVIEW_FIXTURE_INTENSITY,
 } from './interiorAmbience';
-import { twilight, type SolarPosition } from './solar';
+import { twilight, type SolarPosition } from '../model/solar';
 import { smoothstep } from './surfaceMaps';
 import { SHADOW_TIER } from './adaptiveResolution';
 import { activeRenderProfile } from './architecturalMode';

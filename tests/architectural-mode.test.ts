@@ -20,7 +20,7 @@ import { SceneLighting } from '../src/scene/sceneLighting';
 import { ViewEffects } from '../src/scene/viewEffects';
 import { OCCLUSION_TIER, qualitySeed, type Quality } from '../src/scene/adaptiveResolution';
 import type { Level } from '../src/model/types';
-import type { SolarPosition } from '../src/scene/solar';
+import type { SolarPosition } from '../src/model/solar';
 
 registerHooks({
   load(url, context, nextLoad) {

@@ -3,10 +3,10 @@ import test from 'node:test';
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Scene } from '@babylonjs/core/scene';
-import { AMBIENCES, ambienceSun, parseAmbience } from '../src/scene/ambience';
+import { AMBIENCES, ambienceSun, parseAmbience } from '../src/model/ambience';
 import { haloPixels, LampHalos } from '../src/scene/lampHalos';
 import type { RoomLight } from '../src/scene/roomLights';
-import type { SolarPosition } from '../src/scene/solar';
+import type { SolarPosition } from '../src/model/solar';
 import { HouseViewer } from '../src/scene/viewer';
 import { AMBIENCE_CHOICES } from '../src/ui/ambienceMenu';
 

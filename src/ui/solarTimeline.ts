@@ -1,5 +1,5 @@
 import type { SolarSettings } from '../model/types';
-import { localDateTimeToInstant } from '../scene/solar';
+import { localDateTimeToInstant } from '../model/solar';
 import { setHidden } from './domWrites';
 import { icon } from './icons';
 import { syncRangeProgress } from './rangeSync';

@@ -64,7 +64,7 @@ One line per area: **area** — files — role.
 - **Mirrors** — `src/scene/mirrorReflection.ts` — Visite only, for the nearest « Miroir » block in sight within 7 m, on a dedicated GPU at the full effect tier (it leaves with the occlusion, at once) and never in a headset; its shaders link in the background while the material's approximate reflection shows, not behind the overlay: one glass quad and one planar reflection texture shared by every mirror, limited to the mirror's screen rectangle and to the meshes it can show. An oblique near plane replaces Babylon's clip plane, and `getCustomRenderList` its watched `renderList`: both would re-prepare every material
 - **Rooms out of sight** — `src/scene/roomSight.ts`, `model/sightZones.ts` — Visite only, not in a headset: the camera's mesh list leaves out what walls and shut solid doors hide. `sightZones.ts` floods the plan between full-height walls and links the spaces by their openings; `roomSight.ts` narrows the image through each opening in turn, then tests every mesh against the part its space is seen through. Shadows and mirrors have their own lists and keep the whole house. When in doubt (outside, a doorway, the stairs, a mesh taller than the storey), everything is drawn; a hidden mesh is drawn until its shaders are linked, and one is checked again per image, so that an opening door shows its room at once
 - **Sky and backdrop** — `src/scene/backdrop.ts`, `sky.ts`, `stars.ts`, `modelGround.ts`, `modelPlinth.ts`, `modelShadow.ts` — `Backdrop`, built with each scene, owns all of it: `show` for a view and a sun altitude, `light` for the meadow, `cutOut` for a transparent export. Background layer (sky in Visite, studio backdrop in Vue 3D by day), repainted for the sun's altitude, distant Visite horizon disc, Vue 3D's stars at night, the meadow its plot fades into, the soft shadow of a house without a plot; all are off in transparent exports, which show the plot's plinth instead, all of it in Plan
-- **Ambiance** — `src/scene/ambience.ts`, `scene/lampHalos.ts`, `ui/ambienceMenu.ts` — Jour / Heure dorée / Nuit as a ready-made `SolarPosition` that covers the solar preview; the glow of the lit lamps at night
+- **Ambiance** — `src/model/ambience.ts`, `scene/lampHalos.ts`, `ui/ambienceMenu.ts` — Jour / Heure dorée / Nuit as a ready-made `SolarPosition` that covers the solar preview; the glow of the lit lamps at night
 - **Frame of reference** — `src/scene/coordinates.ts` — Conversion to the plan frame, plan framing, keyboard movement
 - **Framing** — `src/scene/framing.ts` — `fitOverview`; `planFraming` / `fitPlan`: Plan centred in the area a `PlanReserve` leaves free; UI margins
 - **Navigation** — `src/scene/navigation.ts` — Walk destination, section plane, wall facing the camera
@@ -78,9 +78,9 @@ One line per area: **area** — files — role.
 - **Wall cutaway** — `src/scene/wallCutaway.ts` — `auto` / `full` / `low`, clipping planes per material clone sharing the original's textures
 - **Shadow map** — `src/scene/shadowRefresh.ts`, `sunShadowSkip.ts` — Sun map redrawn only when a shadow changes; lookup skipped where a PBR surface faces away from the sun
 - **Held picture** — `src/scene/heldFrame.ts` — `viewer.holdImage`: a copy of the canvas, under the overlays, across a scene rebuild until two complete images of the new scene or released with an optional CSS crossfade (`release(fadeMs, onFaded)`); no preparation overlay meanwhile
-- **Idle rendering** — `src/scene/renderScheduler.ts` — Frame drawn only when the scene changes, settling faster without temporal smoothing; mouse moves wake it only over the canvas (`wakesScene`)
+- **Idle rendering** — `src/model/renderScheduler.ts` — Frame drawn only when the scene changes, settling faster without temporal smoothing; mouse moves wake it only over the canvas (`wakesScene`)
 - **Shader warm-up** — `src/scene/shaderWarmup.ts`, `shaderLog.ts` — Links a view's shaders behind an overlay on first use; `mybob.shaders()` log of every link
-- **Dynamic resolution** — `src/scene/adaptiveResolution.ts` — « Qualité » per view: resolution steps to 67 % first, then occlusion, shadow filtering, bloom; sharper up to the screen cap at refresh rate
+- **Dynamic resolution** — `src/scene/adaptiveResolution.ts`, `model/qualityLadder.ts` — « Qualité » per view: resolution steps to 67 % first, then occlusion, shadow filtering, bloom; sharper up to the screen cap at refresh rate
 - **House drafting** — `src/app/wallDrawing.ts`, `model/wallDraft.ts`, `model/wallChain.ts` — « Murs »: draft, snapping and keys in the app layer, drawn as an SVG overlay projected with `viewer.project`; `addWallChain` commits the chain and derives rooms. The viewer only routes Plan pointer events (`planPointer`, `groundPoint`)
 - **Room partitions** — `model/roomPartition.ts` — Partitions join host walls without splitting them; a junction may not cover an opening
 - **Room derivation** — `model/roomDerivation.ts` — Rooms of a level derived from its wall axes (ends joined to the wall face they meet); surviving rooms keep identity and finishes; the outline follows the exterior walls' outer faces
@@ -116,7 +116,7 @@ One line per area: **area** — files — role.
 - **Per-frame DOM writes** — `src/ui/domWrites.ts` — Write-if-changed helpers for overlays and toolbars updated after every drawn image
 - **Screen-width lines** — `src/scene/screenLines.ts`, `dimensions.ts` — CSS-width dimension/measurement polylines, 45° exterior dimension ticks, resize and material ownership
 - **Measurement** — `src/scene/measurement.ts`, `measureTool.ts` — Snapping to the plan axes; `MeasureTool`: live, pinned and cleared measurements
-- **Sun** — `src/scene/solar.ts` — NOAA equations, IANA time zones
+- **Sun** — `src/model/solar.ts` — NOAA equations, IANA time zones
 - **Solar settings** — `src/model/solarSettings.ts` — Validation of explicit settings: no geolocation, no default place
 - **Data** — `src/model/schema.ts` — Valibot schemas of the project format (`schemaVersion: 1`); `types.ts` infers the types from them
 - **Validation** — `src/model/validate.ts` — Import checks, readable errors
@@ -152,7 +152,7 @@ One line per area: **area** — files — role.
 - **Mode texts** — `src/ui/modeChrome.ts` — Titles, keyboard and touch help per mode
 - **Viewport projection** — `src/ui/viewportProjection.ts`, `scaleBar.ts` — Frame-to-DOM projection: room labels, obstacle layout, dimensions, dynamic metric scale bar in Plan, measurement position and walk HUD
 - **Stair shortcuts** — `src/ui/stairNavigation.ts` — Camera-projected stair buttons in Vue 3D, through the level loader
-- **Frame-rate counter** — `src/ui/frameRate.ts` — fps display, written at most four times per second
+- **Frame-rate counter** — `src/ui/frameRate.ts`, `model/frameRate.ts` — fps display, written at most four times per second
 - **Panels** — `src/ui/roomPanels.ts`, `minimap.ts` — Room list, room card, mini-map; areas: a room's shown figure (`roomArea`), its card lines (`surfaceRows`, shared with the Plan panel) and the level and house totals (`areaTotals`)
 - **Focus keeper** — `src/ui/focusKeeper.ts` — Keeps keyboard focus on the same control when a panel rebuilds its HTML
 - **Arrangement panel** — `src/ui/arrangementPanel.ts` — Shown from two chosen pieces on: align/distribute, bulk section assignment

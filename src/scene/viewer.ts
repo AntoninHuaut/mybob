@@ -23,7 +23,7 @@ import { Backdrop } from './backdrop';
 import { cutTint, isDarkSky, nightShare } from './sky';
 import { MirrorReflection } from './mirrorReflection';
 import { RoomSight, type SightHost } from './roomSight';
-import { ambienceSun, type Ambience } from './ambience';
+import { ambienceSun, type Ambience } from '../model/ambience';
 import { LampHalos } from './lampHalos';
 import { installCanonicalDefineOrder } from './canonicalDefines';
 import { installSunShadowSkip } from './sunShadowSkip';
@@ -108,7 +108,7 @@ import { PlanViewController } from './planViewController';
 import { QualityController } from './qualityController';
 import { ShadowRefresh } from './shadowRefresh';
 import { furnitureRevision, furnitureObstaclesRevision } from '../furniture/layer';
-import { WAKE_EVENTS, wakesScene } from './renderScheduler';
+import { WAKE_EVENTS, wakesScene } from '../model/renderScheduler';
 import { gpuClass } from './deviceProfile';
 import { isSoftwareRenderer, viewKey } from './shaderWarmup';
 import { shaderLog } from './shaderLog';
@@ -119,7 +119,7 @@ import {
   type WallCutaway,
   type WallDisplay,
 } from './wallCutaway';
-import type { SolarPosition } from './solar';
+import type { SolarPosition } from '../model/solar';
 import {
   applyEyeHeight,
   findVisitDestination,

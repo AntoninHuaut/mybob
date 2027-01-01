@@ -6,7 +6,7 @@ import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import type { Scene } from '@babylonjs/core/scene';
-import { twilight } from './solar';
+import { twilight } from '../model/solar';
 import type { Point2 } from '../model/types';
 import { smoothstep } from './surfaceMaps';
 import { triangulateRings } from './triangulate';

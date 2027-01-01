@@ -3,7 +3,7 @@ import { bounds } from '../model/geometry';
 import { labelRoom, layoutLabels, type LabelBox, type LabelRect } from './labelLayout';
 import { area } from './format';
 import { roomArea, STAIR_UP, UNUSED_SPACE } from './roomPanels';
-import { stairMarker } from '../scene/planOpenings';
+import { stairMarker } from '../model/stairMarker';
 import { computeScaleBar } from './scaleBar';
 
 export interface SceneImageOptions {

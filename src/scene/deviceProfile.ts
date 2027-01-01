@@ -1,4 +1,7 @@
 import { isSoftwareRenderer } from './shaderWarmup';
+import { PHONE_SIDE } from '../model/qualityLadder';
+
+export { PHONE_SIDE };
 
 /**
  * What kind of machine draws the page, for the performance reports: read from the WebGL
@@ -35,8 +38,6 @@ export function gpuClass(renderer: string | undefined, userAgent: string): GpuCl
   return 'unknown';
 }
 
-/** A phone's short side, in CSS pixels, stays under this. */
-export const PHONE_SIDE = 600;
 /** Graphics of phones and tablets, never of a touch laptop. */
 const MOBILE_GPU = /Apple|Adreno|Mali|PowerVR|Xclipse/i;
 

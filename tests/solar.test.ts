@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { localDateTimeToInstant, solarPosition } from '../src/scene/solar';
+import { localDateTimeToInstant, solarPosition } from '../src/model/solar';
 import type { SolarSettings } from '../src/model/types';
 import { validateSolarSettings } from '../src/model/solarSettings';
 
