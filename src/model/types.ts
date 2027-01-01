@@ -27,7 +27,6 @@ import type {
 
 export type Point2 = v.InferOutput<typeof PointSchema>;
 export type Opening = v.InferOutput<typeof OpeningSchema>;
-export type OpeningKind = Opening['kind'];
 export type Wall = v.InferOutput<typeof WallSchema>;
 export type WallFacePaint = v.InferOutput<typeof WallFacePaintSchema>;
 export type WallTiles = v.InferOutput<typeof WallTilesSchema>;

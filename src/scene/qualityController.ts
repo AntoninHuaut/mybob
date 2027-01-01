@@ -257,10 +257,6 @@ export class QualityController {
     this.host.requestRender();
   }
 
-  /**
-   * « Qualité » for every view: automatic views start at `starts[view]`, where this machine
-   * left them, or at `seed` (`qualitySeed`). Effects a lower tier removed are built again.
-   */
   setQuality(
     quality: Quality,
     starts: Record<string, QualityStart>,
