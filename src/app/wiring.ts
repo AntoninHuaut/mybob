@@ -9,14 +9,33 @@ import { pointInPolygon } from '../model/geometry';
 import { app } from './state';
 import { activeButton, el, pauseForDialog, toast } from './dom';
 import {
+  clearProjectHistories,
+  clearSelectedFurniture,
+  closeFurnitureEditor,
+  committedFurniture,
   furnitureLabelObstacles,
+  mountFurniture,
+  openCatalogue,
   openFurnitureEditor,
+  restFurniture,
+  setFurnitureView,
+  setLayoutStatus,
+  syncCatalogue,
+  unmountFurniture,
   updateFurnitureContext,
   wireFurnitureShortcuts,
   wireFurnitureToolbar,
 } from './furnitureController';
+import { placingFurniture } from './furniturePlacing';
+import { wireAppHooks } from './hooks';
+import { refitEditBars, syncPlanEditBar } from './planEditBar';
+import { syncPlanEditing } from './planEditing';
+import { clearPlanSelection } from './planSelection';
+import { closePlanSettings } from './planSettings';
+import { linkingPlate } from './plateLinking';
 import { wireProjectStorageWatch } from './projectLibrary';
-import { handleLevelChange, loadLevel, selectRoom } from './projectView';
+import { handleLevelChange, loadLevel, loadProject, selectRoom } from './projectView';
+import { wallToolLive } from './wallDrawing';
 import { saveOnboarding } from './preferences';
 import { scheduleLinkHashUpdate, wireLinkHashFlush, wireLinkNavigation } from './shareLinkSync';
 import {
@@ -42,6 +61,29 @@ import { wireViewHint } from './viewHint';
  * into the chrome. Call it before the first project loads.
  */
 export function attachViewer(viewer: HouseViewer, onHeadsetReport?: (report: string) => void) {
+  wireAppHooks({
+    syncPlanEditing,
+    refitEditBars,
+    syncPlanEditBar,
+    closePlanSettings,
+    placingFurniture,
+    linkingPlate,
+    wallToolLive,
+    closeFurnitureEditor,
+    setFurnitureView,
+    clearProjectHistories,
+    setLayoutStatus,
+    mountFurniture,
+    restFurniture,
+    unmountFurniture,
+    clearSelectedFurniture,
+    committedFurniture,
+    openCatalogue,
+    syncCatalogue,
+    loadProject,
+    scheduleLinkHashUpdate,
+    clearPlanSelection,
+  });
   app.viewer = viewer;
   app.solarPanel = new SolarPanel({
     onApply: (settings, instant) => {

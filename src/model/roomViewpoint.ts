@@ -1,8 +1,61 @@
+import earcut from 'earcut';
 import { ceilingHeightAt, ceilingTriangles, HABITABLE_HEIGHT, isWalkableRoom } from './ceiling';
 import { distanceToPolygonBoundary, pointInPolygon } from './geometry';
 import type { Level, Point2, Room } from './types';
 import { VISITOR_CLEARANCE } from './visitor';
-import { interiorViewpoint } from './wallChain';
+
+/** Points that tend to lie well inside a polygon: its centre, then each corner's incentre. */
+function innerCandidates(polygon: Point2[]) {
+  const candidates: Point2[] = [
+    polygon.reduce<Point2>(
+      (sum, p) => [sum[0] + p[0] / polygon.length, sum[1] + p[1] / polygon.length],
+      [0, 0],
+    ),
+  ];
+  for (let i = 0; i < polygon.length; i++) {
+    const a = polygon[i],
+      b = polygon[(i + 1) % polygon.length],
+      c = polygon[(i + 2) % polygon.length];
+    const wa = Math.hypot(b[0] - c[0], b[1] - c[1]),
+      wb = Math.hypot(c[0] - a[0], c[1] - a[1]),
+      wc = Math.hypot(a[0] - b[0], a[1] - b[1]);
+    candidates.push([
+      (a[0] * wa + b[0] * wb + c[0] * wc) / (wa + wb + wc),
+      (a[1] * wa + b[1] * wb + c[1] * wc) / (wa + wb + wc),
+    ]);
+  }
+  return candidates;
+}
+
+/** A point inside a polygon however narrow it is, for a room's name. */
+export function interiorPoint(polygon: Point2[]): Point2 {
+  const triangles = earcut(polygon.flat());
+  const centres: Point2[] = [];
+  for (let i = 0; i < triangles.length; i += 3) {
+    const corners = triangles.slice(i, i + 3).map((k) => polygon[k]);
+    centres.push([
+      (corners[0][0] + corners[1][0] + corners[2][0]) / 3,
+      (corners[0][1] + corners[1][1] + corners[2][1]) / 3,
+    ]);
+  }
+  // The furthest from the sides.
+  const inside = [...innerCandidates(polygon), ...centres]
+    .filter((p) => pointInPolygon(p, polygon))
+    .map((p) => ({ p, clearance: distanceToPolygonBoundary(p, polygon) }))
+    .sort((a, b) => b.clearance - a.clearance);
+  return inside[0]?.p ?? centres[0] ?? polygon[0];
+}
+
+export function interiorViewpoint(polygon: Point2[]) {
+  const viewpoint = innerCandidates(polygon).find(
+    (p) => pointInPolygon(p, polygon) && distanceToPolygonBoundary(p, polygon) > VISITOR_CLEARANCE,
+  );
+  if (!viewpoint)
+    throw new Error(
+      `Cette modification laisse une pièce trop étroite pour y passer (moins de ${Math.round(VISITOR_CLEARANCE * 200)} cm de large).`,
+    );
+  return viewpoint;
+}
 
 type Floor = Pick<Room, 'polygon' | 'floorOffset'>;
 

@@ -29,7 +29,7 @@ One line per area: **area** — files — role.
 - **Landing page** — `index.html`, `src/home.css`, `src/homeStats.ts`, `public/robots.txt`, `public/sitemap.xml` — Static marketing/SEO entry at `/`, zero Babylon; links to `/app` and `/app?nouveau`
 - **Audience measurement** — `src/stats.ts` — Optional Umami loader (`data-auto-track="false"`, `data-exclude-hash="true"`, `data-before-send` blocking `#p` share fragments)
 - **Start-up** — `app.html`, `src/main.ts` — 3D application entry at `/app`: template, bundled projects, viewer creation, `?nouveau`, `?diagnostic`
-- **Page wiring** — `src/app/wiring.ts` — `attachViewer` (sun panel, saved display choices, viewer callbacks) before the first load, `attachControls` after it; `main.ts` and `tests/app/harness.ts` share it
+- **Page wiring** — `src/app/wiring.ts`, `app/hooks.ts` — `attachViewer` (cross-controller `appHooks`, sun panel, saved display choices, viewer callbacks) before the first load, `attachControls` after it; `main.ts` and `tests/app/harness.ts` share it
 - **Screen state** — `src/app/state.ts`, `dom.ts` — Shared `app` state (one writer per field), `el`, `toast`, dialogs
 - **Displayed project** — `src/app/projectView.ts` — `loadProject`, level change, room list, card, labels and mini-map
 - **Project and level transitions** — `src/app/projectOpening.ts` — Modal input guard, first paint and release with the held frame

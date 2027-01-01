@@ -1,3 +1,4 @@
+import { appHooks } from './hooks';
 import {
   decodeShareLinkHash,
   encodeShareLinkHash,
@@ -33,7 +34,6 @@ import {
   withFurniture,
 } from './projectLibrary';
 import { houseProjects, importedProjects, lastShownProject } from './projectStore';
-import { loadProject } from './projectView';
 
 /*
  * The #p4: hash. For an owned project it is rewritten (debounced) after every change, so the
@@ -244,10 +244,10 @@ export async function copyShareLink(openImage: () => void) {
  */
 export async function openSharedLink(fallbackId: string) {
   if (forgetOwnStaleHash()) {
-    loadProject(fallbackId);
+    appHooks.loadProject(fallbackId);
     return;
   }
-  await openLink(location.hash, () => loadProject(fallbackId));
+  await openLink(location.hash, () => appHooks.loadProject(fallbackId));
 }
 
 /** A link pasted into the address bar of a tab where the application already runs. */
@@ -317,7 +317,7 @@ async function openLink(hash: string, fallback: () => void) {
       openReceivedShare(link, fallback);
       return;
     }
-    loadProject(shownByLink(copy, link).id);
+    appHooks.loadProject(shownByLink(copy, link).id);
     toast('Ce projet reçu est déjà dans vos projets.');
     return;
   }
@@ -325,7 +325,7 @@ async function openLink(hash: string, fallback: () => void) {
   const shown = identical ? shownByLink(id, link) : existing;
   const onScreen = !app.readOnlyLink && app.current;
   if (!onScreen || houseId(onScreen) !== id || (identical && onScreen.id !== shown.id))
-    loadProject(shown.id);
+    appHooks.loadProject(shown.id);
   else scheduleLinkHashUpdate();
   if (identical) return;
   const choice = await confirmLinkDivergence(existing.name, pauseForDialog);
@@ -373,7 +373,7 @@ function openReceivedShare(link: DecodedShareLink, fallback: () => void) {
     projects.forEach(installFurnishing);
     app.receivedShare = link;
     app.receivedProjects = projects.map(({ project }) => project);
-    loadProject(
+    appHooks.loadProject(
       activeId,
       undefined,
       app.receivedProjects.find((project) => project.id === activeId),

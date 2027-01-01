@@ -1,3 +1,4 @@
+import { appHooks } from './hooks';
 import { CEILING_LIGHT, OPENINGS, type PlanPart } from '../furniture/catalogueEntries';
 import { setHidden } from '../ui/domWrites';
 import { EDIT_CLEARANCE, editReserve, fitEditBar } from '../ui/editBarFit';
@@ -5,7 +6,6 @@ import { alignToolOptions, showToolOptions, tallestToolOptions } from '../ui/pla
 import type { PlanTool } from '../ui/planHint';
 import { activeButton, el, toast } from './dom';
 import { startEditSession, syncHistoryButtons } from './editSession';
-import { openCatalogue, syncCatalogue } from './furnitureController';
 import { dropAbandonedPiece, placingEntry, placingFurniture } from './furniturePlacing';
 import { lightTool } from './lightEditing';
 import { passageToolActive } from './passageTool';
@@ -101,8 +101,8 @@ export const cardOnPlan = () => (planSelectionLive() ? armedPart() : undefined);
 export function addToPlan(tool?: 'door' | 'window' | 'stair' | 'light') {
   if (!tool) {
     choosePlanTool('select');
-    openCatalogue(undefined, OPENINGS);
-  } else openCatalogue(tool === 'light' ? CEILING_LIGHT : lastPart(tool));
+    appHooks.openCatalogue(undefined, OPENINGS);
+  } else appHooks.openCatalogue(tool === 'light' ? CEILING_LIGHT : lastPart(tool));
 }
 
 const fittedBars = new WeakMap<HTMLElement, number>();
@@ -204,7 +204,7 @@ export function syncPlanEditBar() {
   const onPointer = placingEntry() ?? cardOnPlan();
   if (onPointer !== marked) {
     marked = onPointer;
-    syncCatalogue();
+    appHooks.syncCatalogue();
   }
   activeButton('#plan-add', !!onPointer);
   activeButton('#select-tool', (tool === 'select' || tool === 'light') && !onPointer);

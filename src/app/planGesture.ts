@@ -1,4 +1,4 @@
-import { syncPlanEditing } from './planEditing';
+import { appHooks } from './hooks';
 import { app } from './state';
 
 /** Pointer travel, in CSS pixels, beyond which a press is a pan, not a click. */
@@ -67,6 +67,6 @@ export class PlanGesture<T extends object> {
   }
 
   private cancel = (event: PointerEvent) => {
-    if (this.owns(event) && this.drop()) syncPlanEditing();
+    if (this.owns(event) && this.drop()) appHooks.syncPlanEditing();
   };
 }
