@@ -71,11 +71,6 @@ export const CATEGORY_MODELS: Record<FurnitureKind, CategoryModel> = {
   custom: customModel,
 };
 
-/** Each family once, in validation order. */
-export const CATEGORY_FAMILIES: readonly CategoryModel[] = [
-  ...new Set(Object.values(CATEGORY_MODELS)),
-];
-
 export const categoryPreset = (kind: FurnitureKind): FurniturePreset =>
   CATEGORY_MODELS[kind].presets[kind]!;
 

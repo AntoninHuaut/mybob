@@ -99,7 +99,6 @@ export const XR_FIXED_FOVEATION = 0.5;
 export const STICK_DEADZONE = 0.2;
 /** How far a controller reaches a door, like the keyboard's E (2.4 m) plus an arm. */
 export const XR_DOOR_REACH = 3;
-export const XR_TELEPORT_REACH = 12;
 /** Body collider below the head: walls stop the visitor, a 20 cm step does not. */
 export const XR_BODY_HALF_HEIGHT = 0.5;
 export const XR_BODY_DROP = 0.6;

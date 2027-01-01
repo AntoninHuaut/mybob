@@ -9,10 +9,7 @@ export const PLAN_MODE_TRANSITION_MS = 380;
 export const EXTERIOR_TOGGLE_MS = 280;
 export const WALK_EXIT_TRANSITION_MS = 340;
 export const WALK_CROSSFADE_MS = 140;
-export const WALK_TRANSITION_MS = 440;
-export const RESET_TRANSITION_MS = 300;
 export const PLAN_TRANSITION_MS = 220;
-export const PLAN_TO_3D_TRANSITION_MS = 300;
 export const SLOW_PREPARE_OVERLAY_MS = 1200;
 
 export type TransitionEasing = 'out' | 'outQuart' | 'inOut';
