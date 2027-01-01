@@ -1,4 +1,7 @@
 import { setHidden } from './domWrites';
+import { FRAME_RATE_FLOOR, frameRateIsLow, frameRateText } from '../model/frameRate';
+
+export { FRAME_RATE_FLOOR, frameRateIsLow, frameRateText };
 
 export const SHOW_FPS_STORAGE = 'maison-atelier:show-fps:v1';
 
@@ -10,20 +13,8 @@ export function serializeShowFps(enabled: boolean): string {
   return enabled ? '1' : '0';
 }
 
-/** Below this frame rate the counter is marked low, so a slow machine is visible at a glance. */
-export const FRAME_RATE_FLOOR = 24;
-
 /** A diagnostic, not an animation: four DOM writes a second is already generous. */
 export const FRAME_RATE_REFRESH_MS = 250;
-
-/** Rounded, never negative: a stalled loop still reads as a cadence. */
-export function frameRateText(fps: number): string {
-  return `${Math.max(0, Math.round(fps))} fps`;
-}
-
-export function frameRateIsLow(fps: number): boolean {
-  return fps < FRAME_RATE_FLOOR;
-}
 
 /**
  * Writes the frame rate into one small element, at most four times a second.

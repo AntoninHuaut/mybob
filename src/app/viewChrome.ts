@@ -18,7 +18,7 @@ import { PLAN_COLORS_STORAGE, parsePlanColors, serializePlanColors } from '../ui
 import { parseShowFps, serializeShowFps, SHOW_FPS_STORAGE } from '../ui/frameRate';
 import { parseSidebarOpen, serializeSidebarOpen, SIDEBAR_STORAGE } from '../ui/sidebarState';
 import { activeButton, el } from './dom';
-import { AMBIENCE_STORAGE, parseAmbience, type Ambience } from '../scene/ambience';
+import { AMBIENCE_STORAGE, parseAmbience, type Ambience } from '../model/ambience';
 import { AMBIENCE_CHOICES } from '../ui/ambienceMenu';
 import { popoverMenu, type PopoverSetter } from './popover';
 import { app } from './state';

@@ -1,5 +1,5 @@
 import { SolarPanel } from '../ui/solarPanel';
-import { solarPosition } from '../scene/solar';
+import { solarPosition } from '../model/solar';
 import type { HouseViewer } from '../scene/viewer';
 import { FrameRateMeter } from '../ui/frameRate';
 import { ViewportProjection } from '../ui/viewportProjection';

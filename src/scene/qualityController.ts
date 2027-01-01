@@ -16,7 +16,11 @@ import type { HouseScene } from './buildHouse';
 import { RefreshRateEstimator } from './deviceProfile';
 import { anySwinging, type HeldKeys } from './frameMotion';
 import { overviewAtDefault } from './framing';
-import { RENDER_SETTLE_FRAMES, RenderScheduler, STATIC_SETTLE_FRAMES } from './renderScheduler';
+import {
+  RENDER_SETTLE_FRAMES,
+  RenderScheduler,
+  STATIC_SETTLE_FRAMES,
+} from '../model/renderScheduler';
 import { applyShadowTier } from './sceneLighting';
 import type { ShadowRefresh } from './shadowRefresh';
 import type { ViewEffects } from './viewEffects';

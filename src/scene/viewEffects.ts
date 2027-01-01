@@ -1,4 +1,4 @@
-import { twilight } from './solar';
+import { twilight } from '../model/solar';
 import { createExteriorEnvironment } from './exteriorAmbience';
 import type { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Scene } from '@babylonjs/core/scene';

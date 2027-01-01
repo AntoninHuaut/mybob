@@ -558,7 +558,7 @@ test('real orbit temporal chain keeps motion MSAA and precedes bloom across Plan
   }
 });
 
-import { RenderScheduler } from '../src/scene/renderScheduler';
+import { RenderScheduler } from '../src/model/renderScheduler';
 test('orbit setup invalidates once and still reaches the scheduler idle state', () => {
   const engine = new NullEngine(),
     scene = new Scene(engine),

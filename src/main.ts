@@ -205,7 +205,9 @@ async function start() {
     const builtAt = performance.now();
     // Development-only bench: opt-in via `?fxlab`, and kept out of production builds.
     if (import.meta.env.DEV && new URLSearchParams(location.search).has('fxlab')) {
-      void import('./ui/fxLab').then(({ mountFxLab }) => mountFxLab(viewer));
+      void Promise.all([import('./ui/fxLab'), import('./scene/frameProfiler')]).then(
+        ([{ mountFxLab }, { benchmarkViews }]) => mountFxLab(viewer, benchmarkViews),
+      );
     }
     installDiagnostics(
       diagnostics,

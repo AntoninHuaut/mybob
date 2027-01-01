@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { localSolarDayBounds, solarDay, solarLocalDate, solarLocalTime } from '../src/ui/solarDay';
-import { solarPosition } from '../src/scene/solar';
+import { solarPosition } from '../src/model/solar';
 
 const paris = { latitude: 48.8566, longitude: 2.3522, northAngleDeg: 0, timeZone: 'Europe/Paris' };
 

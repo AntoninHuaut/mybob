@@ -6,7 +6,7 @@ import type { LinesMesh } from '@babylonjs/core/Meshes/linesMesh';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import type { Scene } from '@babylonjs/core/scene';
-import type { Level, Opening, Point2, Stair, Wall } from '../model/types';
+import type { Level, Opening, Point2, Wall } from '../model/types';
 import { headroom } from '../model/ceiling';
 import {
   alongWall,
@@ -15,8 +15,10 @@ import {
   wallLength,
   wallSections,
 } from '../model/geometry';
-import { stairLayout } from '../model/stairGeometry';
+import { ARROW, arrowHead, stairMarker } from '../model/stairMarker';
 import { polygonMesh } from './buildHouse';
+
+export { stairMarker } from '../model/stairMarker';
 
 /** The cut face sits just under the clip plane so the two never z-fight. */
 export const CAP_TOP_INSET = 0.018;
@@ -41,25 +43,12 @@ export interface PlanOpenings {
 }
 
 const ARC_SEGMENTS = 12;
-/** Length of an arrow's barbs, along its shaft, in metres. */
-const ARROW = 0.2;
 /** How far from the wall's face a bay's sliding arrow runs. */
 const ARROW_CLEARANCE = 0.12;
 const DASH = 0.12;
 export const ARC_DASH = 0.08;
 export const PLAN_POCHE_COLOR = '#26312d';
 export const CUTAWAY_CAP_COLOR = '#adb4aa';
-
-/** An arrowhead at `tip`, its barbs trailing back along the way from `from`. */
-function arrowHead(from: Point2, tip: Point2, size: number): Point2[] {
-  const length = Math.hypot(tip[0] - from[0], tip[1] - from[1]);
-  const d: Point2 = [(tip[0] - from[0]) / length, (tip[1] - from[1]) / length];
-  const barb = (side: 1 | -1): Point2 => [
-    tip[0] - d[0] * size - side * d[1] * size * 0.55,
-    tip[1] - d[1] * size + side * d[0] * size * 0.55,
-  ];
-  return [barb(1), tip, barb(-1)];
-}
 
 /**
  * The conventional plan symbol of an opening, as polylines in plan coordinates: glazing
@@ -139,28 +128,6 @@ export function openingSymbol(wall: Wall, opening: Opening): Point2[][] {
       return lines;
     }
   }
-}
-
-/** How far behind the foot « Monte » stands, clear of the first tread. */
-const FOOT_LABEL = 0.25;
-
-/**
- * The conventional plan symbol of a flight: its walking line with an arrow pointing up the
- * climb, and where « Monte » stands behind the foot.
- */
-export function stairMarker(stair: Stair): { lines: Point2[][]; label: Point2 } {
-  const { line } = stairLayout(stair);
-  const lengthOf = (a: Point2, b: Point2) => Math.hypot(b[0] - a[0], b[1] - a[1]);
-  const [beforeTip, tip] = line.slice(-2);
-  const [foot, next] = line;
-  const first = lengthOf(foot, next);
-  return {
-    lines: [line, arrowHead(beforeTip, tip, Math.min(ARROW, lengthOf(beforeTip, tip) / 2))],
-    label: [
-      foot[0] - ((next[0] - foot[0]) / first) * FOOT_LABEL,
-      foot[1] - ((next[1] - foot[1]) / first) * FOOT_LABEL,
-    ],
-  };
 }
 
 /** A polyline cut into dashes of `dashLength` metres, the pattern running on across its corners. */

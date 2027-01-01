@@ -1,6 +1,5 @@
-import { EFFECT_TIERS } from '../scene/adaptiveResolution';
+import { EFFECT_TIERS } from '../model/qualityLadder';
 import type { HouseViewer } from '../scene/viewer';
-import { benchmarkViews } from '../scene/frameProfiler';
 
 /**
  * Development-only bench for the visit's open rendering questions.
@@ -41,7 +40,10 @@ function panel(title: string): HTMLElement {
   return box;
 }
 
-export function mountFxLab(viewer: HouseViewer): void {
+export function mountFxLab(
+  viewer: HouseViewer,
+  benchmarkViews: (viewer: HouseViewer, seconds?: number) => Promise<string[]>,
+): void {
   const box = panel('Banc d’essai - visite');
 
   const tierRow = document.createElement('label');

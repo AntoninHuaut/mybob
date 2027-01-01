@@ -1,5 +1,5 @@
 import bobMesure from '../assets/brand/bob-mesure.svg';
-import { AMBIENCES } from '../scene/ambience';
+import { AMBIENCES } from '../model/ambience';
 import { AMBIENCE_CHOICES } from './ambienceMenu';
 import { headerTemplate } from './headerTemplate';
 import { icon } from './icons';

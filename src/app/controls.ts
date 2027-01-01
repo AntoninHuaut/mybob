@@ -11,7 +11,7 @@ import { setHidden } from '../ui/domWrites';
 import { number } from '../ui/format';
 import { activeButton, closeDialog, el, openDialog, pauseForDialog, toast } from './dom';
 import { passageToolActive, setPassageTool, wirePassageTool } from './passageTool';
-import { parseAmbience } from '../scene/ambience';
+import { parseAmbience } from '../model/ambience';
 import { wirePopover } from './popover';
 import { app } from './state';
 import { clearSelectedFurniture, setFurnitureCirculation } from './furnitureController';

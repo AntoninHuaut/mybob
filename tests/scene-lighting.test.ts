@@ -1,4 +1,4 @@
-import { twilight } from '../src/scene/solar';
+import { twilight } from '../src/model/solar';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
@@ -24,7 +24,7 @@ import {
 } from '../src/scene/sceneLighting';
 import { EFFECT_TIERS, SHADOW_TIER } from '../src/scene/adaptiveResolution';
 import { ShadowGenerator } from '@babylonjs/core/Lights/Shadows/shadowGenerator';
-import type { SolarPosition } from '../src/scene/solar';
+import type { SolarPosition } from '../src/model/solar';
 
 const level: Level = {
   id: 'level',

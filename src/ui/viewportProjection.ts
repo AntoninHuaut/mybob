@@ -1,8 +1,8 @@
 import type { Level, Point2 } from '../model/types';
 import { bounds, floorElevationAt, polygonArea } from '../model/geometry';
 import type { HouseViewer, FrameInfo } from '../scene/viewer';
-import { stairMarker } from '../scene/planOpenings';
-import { typesText } from '../scene/renderScheduler';
+import { stairMarker } from '../model/stairMarker';
+import { typesText } from '../model/renderScheduler';
 import { number } from './format';
 import {
   rectanglesOverlap,

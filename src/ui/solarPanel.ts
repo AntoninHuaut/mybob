@@ -2,7 +2,7 @@ import { userMessage } from '../errorMessage';
 import './solarPanel.css';
 import type { HouseProject, SolarSettings } from '../model/types';
 import { validateSolarSettings } from '../model/solarSettings';
-import { localDateTimeToInstant } from '../scene/solar';
+import { localDateTimeToInstant } from '../model/solar';
 import { escapeHtml as esc } from './format';
 import { icon } from './icons';
 import { SolarTimeline } from './solarTimeline';

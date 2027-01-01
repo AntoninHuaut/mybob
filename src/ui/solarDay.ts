@@ -1,5 +1,5 @@
 import type { SolarSettings } from '../model/types';
-import { solarPosition } from '../scene/solar';
+import { solarPosition } from '../model/solar';
 
 export function solarLocalDate(instant: Date, timeZone: string): string {
   const parts = new Intl.DateTimeFormat('en-CA', {

@@ -19,21 +19,9 @@ export const FORBIDDEN_LAYER_EDGES = new Set([
 
 /**
  * Ratchet baseline for existing cross-layer runtime imports.
- * Any new forbidden import fails CI; removing one from `src/` requires removing it here too.
+ * Empty: all runtime layer boundaries are strictly enforced.
  */
-export const KNOWN_LAYER_EXCEPTIONS = [
-  'scene/xrHud.ts -> ui/frameRate.ts',
-  'ui/appTemplate.ts -> scene/ambience.ts',
-  'ui/fxLab.ts -> scene/adaptiveResolution.ts',
-  'ui/fxLab.ts -> scene/frameProfiler.ts',
-  'ui/imageExport.ts -> scene/planOpenings.ts',
-  'ui/quality.ts -> scene/adaptiveResolution.ts',
-  'ui/solarDay.ts -> scene/solar.ts',
-  'ui/solarPanel.ts -> scene/solar.ts',
-  'ui/solarTimeline.ts -> scene/solar.ts',
-  'ui/viewportProjection.ts -> scene/planOpenings.ts',
-  'ui/viewportProjection.ts -> scene/renderScheduler.ts',
-];
+export const KNOWN_LAYER_EXCEPTIONS = [];
 
 /**
  * Ratchet baseline for directed runtime edges that belong to a strongly connected component

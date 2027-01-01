@@ -9,7 +9,7 @@ import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder';
 import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { Scene } from '@babylonjs/core/scene';
-import { frameRateIsLow, frameRateText } from '../ui/frameRate';
+import { frameRateIsLow, frameRateText } from '../model/frameRate';
 
 /**
  * What the headset shows on top of the house: the loading veil while the session links its
