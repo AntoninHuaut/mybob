@@ -306,18 +306,17 @@ export function checkFurniture(items: FurnitureItem[], level: Level): FurnitureI
         add(other, 'error', `Chevauche « ${item.name} ».`);
       }
     }
+    const obstructed = (envelope: Point2[]) =>
+      !polygonInsidePolygon(envelope, level.outline) ||
+      walls.some((w) => polygonsOverlap(envelope, w.polygon)) ||
+      items.some(
+        (other) =>
+          other.id !== item.id &&
+          verticalOverlap(item, other, level) &&
+          footprintParts(other).some((part) => polygonsOverlap(envelope, part)),
+      );
     if (item.clearances && Object.values(item.clearances).some((value) => value > 0)) {
-      const envelope = clearanceFootprint(item);
-      if (
-        !polygonInsidePolygon(envelope, level.outline) ||
-        walls.some((w) => polygonsOverlap(envelope, w.polygon)) ||
-        items.some(
-          (other) =>
-            other.id !== item.id &&
-            verticalOverlap(item, other, level) &&
-            footprintParts(other).some((part) => polygonsOverlap(envelope, part)),
-        )
-      )
+      if (obstructed(clearanceFootprint(item)))
         add(
           item,
           'warning',
@@ -326,17 +325,7 @@ export function checkFurniture(items: FurnitureItem[], level: Level): FurnitureI
         );
     }
     const envelope = openingFootprint(item);
-    if (
-      envelope &&
-      (!polygonInsidePolygon(envelope, level.outline) ||
-        walls.some((w) => polygonsOverlap(envelope, w.polygon)) ||
-        items.some(
-          (other) =>
-            other.id !== item.id &&
-            verticalOverlap(item, other, level) &&
-            footprintParts(other).some((part) => polygonsOverlap(envelope, part)),
-        ))
-    )
+    if (envelope && obstructed(envelope))
       add(item, 'warning', 'L’espace d’ouverture du meuble risque d’être gêné.', 'opening');
     for (const wall of level.walls)
       for (const opening of wall.openings ?? []) {
