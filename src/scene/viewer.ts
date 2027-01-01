@@ -55,7 +55,6 @@ import { LightSwitches } from '../model/lightSwitches';
 import { hatchIndices } from '../model/stairEdit';
 import type { HouseProject, Level, Point2, ProjectSite, Stair } from '../model/types';
 import {
-  levelAbove,
   levelBelow,
   stairPassage,
   stairsDown,
@@ -113,12 +112,8 @@ import { gpuClass } from './deviceProfile';
 import { isSoftwareRenderer, viewKey } from './shaderWarmup';
 import { shaderLog } from './shaderLog';
 import { OCCLUSION_TIER, type Quality, type QualityStart } from './adaptiveResolution';
-import {
-  AUTO_CUT_HEIGHT,
-  buildWallCutaway,
-  type WallCutaway,
-  type WallDisplay,
-} from './wallCutaway';
+import { CutawayController } from './cutawayController';
+import type { WallCutaway, WallDisplay } from './wallCutaway';
 import type { SolarPosition } from '../model/solar';
 import {
   applyEyeHeight,
@@ -126,7 +121,6 @@ import {
   isParcelDestination,
   isHeadsetDestination,
   isSceneVisitDestination,
-  sectionPlane,
   standsInOpening,
 } from './navigation';
 import {
@@ -223,9 +217,29 @@ export class HouseViewer {
    * collided: Vue 3D stacks the levels under the displayed one, the maison fermée state shows them
    * all behind their windows.
    */
-  private otherLevels: { level: Level; house: HouseScene }[] = [];
-  /** Levels the view shows stacked but not built yet: built on the next image. */
-  private levelsPending = false;
+  private cutawayController?: CutawayController;
+  private get cutaways(): CutawayController {
+    return (this.cutawayController ??= new CutawayController());
+  }
+  /** @internal Compatibility accessors for `Object.create(HouseViewer.prototype)` test fixtures. */
+  protected get wallDisplay(): WallDisplay {
+    return this.cutaways.wallDisplay;
+  }
+  protected set wallDisplay(value: WallDisplay) {
+    this.cutaways.wallDisplay = value;
+  }
+  protected get sectionHeight(): number | undefined {
+    return this.cutaways.sectionHeight;
+  }
+  protected set sectionHeight(value: number | undefined) {
+    this.cutaways.sectionHeight = value;
+  }
+  protected get wallCutaway(): WallCutaway | undefined {
+    return this.cutaways.wallCutaway;
+  }
+  protected set wallCutaway(value: WallCutaway | undefined) {
+    this.cutaways.wallCutaway = value;
+  }
   exterior?: ExteriorScene;
   private currentExteriorView = false;
   /** Last value of `exteriorView` seen by `updateOrbitBloom`, to detect a view switch. */
@@ -317,9 +331,6 @@ export class HouseViewer {
   private lookSensitivity = 1;
   /** The visit is under a finger: faster look, wider portrait view (`setTouchWalk`). */
   private touchWalk = false;
-  private wallDisplay: WallDisplay = 'auto';
-  private wallCutaway?: WallCutaway;
-  private cutawaySelection = '';
   private shadowRefresh?: ShadowRefresh;
   private furnitureRevision = -1;
   private readonly aim = new WalkAim();
@@ -351,7 +362,6 @@ export class HouseViewer {
     const hover = this.measureMode || this.mouseCaptured;
     if (!event || wakesScene(event, this.canvas, hover)) this.quality?.requestRender();
   };
-  private sectionHeight?: number;
   private planOpenings?: PlanOpenings;
   private dimensions: GreasedLineMesh[] = [];
   private readonly keys = new HeldKeys();
@@ -446,11 +456,13 @@ export class HouseViewer {
       aspectRatio: () => this.aspectRatio(),
       requestRender: () => this.requestRender(),
       updateOrbitBloom: () => this.updateOrbitBloom(),
-      cutsByCamera: () =>
-        (this.wallDisplay ?? 'auto') === 'auto' && this.sectionHeight === undefined,
+      cutsByCamera: () => this.cutaways.hasAutoCutaway(),
       applyCutaway: (display) => {
         if (display && this.orbit)
-          this.wallCutaway?.apply(display, [this.orbit.position.x, this.orbit.position.z]);
+          this.cutaways.applyTransitionDisplay(display, [
+            this.orbit.position.x,
+            this.orbit.position.z,
+          ]);
         else this.updateCutaway();
       },
       onPreparationCue: (mode) => this.onPreparationCue?.(mode),
@@ -600,8 +612,7 @@ export class HouseViewer {
     const wasImmersive = this.immersiveActive;
     this.headset?.dispose();
     if (wasImmersive) this.onImmersiveChange?.(false);
-    this.wallCutaway?.dispose();
-    this.wallCutaway = undefined;
+    this.cutaways.disposeWallCutaway();
     this.planOpenings?.dispose();
     this.planOpenings = undefined;
     this.viewEffects?.dispose();
@@ -667,7 +678,7 @@ export class HouseViewer {
     const { lighting, shadow } = createSceneLighting(scene, level);
     this.lighting = lighting;
     this.shadowRefresh = new ShadowRefresh(shadow);
-    this.cutawaySelection = '';
+    this.cutaways.resetSelection();
     this.loadedProject = project;
     const startedAt = performance.now();
     this.materials = createMaterials(scene, project.finishes);
@@ -732,8 +743,7 @@ export class HouseViewer {
   private buildLevels(project: HouseProject, level: Level) {
     const scene = this.scene;
     const materials = this.materials!;
-    this.otherLevels = [];
-    this.levelsPending = false;
+    this.cutaways.resetOtherLevels();
     this.flightsBelow = stairsDown(project, level).map(({ stair }) => stair);
     this.bendAt = visitBend(project, level);
     this.house = buildHouse(level, scene, materials, { project, shadow: this.shadow });
@@ -744,17 +754,14 @@ export class HouseViewer {
     const below = this.loadedProject && levelBelow(this.loadedProject, this.level);
     this.planOpenings = buildPlanOpenings(this.scene, this.level, hatchIndices(this.level, below));
     this.planOpenings.setCutawayTint(cutTint(this.sunAltitude));
-    this.wallCutaway = buildWallCutaway(this.scene, this.level);
+    this.cutaways.rebuildWallCutaway(this.scene, this.level);
     this.buildDimensions();
   }
 
   /** Disposes what `buildLevels` and `buildLevelOverlays` made; the shared materials stay. */
   private releaseLevels() {
-    for (const { house } of this.otherLevels) house.root.dispose(false, false);
-    this.otherLevels = [];
+    this.cutaways.releaseLevels();
     this.house.root.dispose(false, false);
-    this.wallCutaway?.dispose();
-    this.wallCutaway = undefined;
     this.planOpenings?.dispose();
     this.planOpenings = undefined;
     this.dimensions.forEach((mesh) => mesh.dispose());
@@ -1343,16 +1350,14 @@ export class HouseViewer {
    */
   private replaceLevel(project: HouseProject, next: Level, byStair: boolean): boolean {
     // A preparation under way draws the meshes that leave: it starts over.
-    const preloaded =
-      !this.transitions?.isPreparing &&
-      this.otherLevels.some((built) => built.level.id === next.id);
+    const preloaded = !this.transitions?.isPreparing && this.cutaways.hasBuiltLevel(next.id);
     this.measureTool?.cancel();
     this.measureTool?.clearPinned();
     this.releaseLevels();
     this.level = next;
     this.buildLevels(project, next);
     this.buildLevelOverlays();
-    this.cutawaySelection = '';
+    this.cutaways.resetSelection();
     this.aim.forget();
     this.walkRest.forget();
     // The host mounts the new level's furniture before a landing is checked against it.
@@ -1528,8 +1533,7 @@ export class HouseViewer {
    */
   repaintWalls() {
     if (!this.house || !this.materials) return;
-    this.wallCutaway?.dispose();
-    this.wallCutaway = undefined;
+    this.cutaways.disposeWallCutaway();
     this.house.paint.forEach((mesh) => mesh.dispose());
     this.house.paint = buildWallPaint(
       this.level,
@@ -1538,8 +1542,8 @@ export class HouseViewer {
       this.house.wallNodes,
       this.house.wallPieces,
     );
-    this.wallCutaway = buildWallCutaway(this.scene, this.level);
-    this.cutawaySelection = '';
+    this.cutaways.rebuildWallCutaway(this.scene, this.level);
+    this.cutaways.resetSelection();
     this.updateCutaway();
     this.shadowRefresh?.invalidate();
     this.requestRender();
@@ -1558,8 +1562,8 @@ export class HouseViewer {
   get displaySettings() {
     return {
       eyeHeight: this.eyeHeight,
-      wallDisplay: this.wallDisplay,
-      sectionHeight: this.sectionHeight,
+      wallDisplay: this.cutaways.wallDisplay,
+      sectionHeight: this.cutaways.sectionHeight,
     };
   }
 
@@ -1684,64 +1688,33 @@ export class HouseViewer {
    * Plan and Visite keep the displayed level alone.
    */
   private updateOtherLevels() {
-    this.house?.stairsDown?.forEach((step) => step.setEnabled(this.mode === 'walk'));
-    for (const { level, house } of this.otherLevels ?? []) {
-      house.root.setEnabled(this.shows(level));
-      // In the visit, the floor above is seen up the stairwell: it is a room with its ceiling.
-      house.ceiling.setEnabled(this.mode === 'walk');
-    }
-    this.levelsPending = Boolean(
-      this.loadedProject?.levels.some(
-        (level) =>
-          level.id !== this.level.id &&
-          this.shows(level) &&
-          !this.otherLevels.some((built) => built.level.id === level.id),
-      ),
-    );
-    this.shadowRefresh?.invalidate();
-  }
-
-  /** Whether the view shows another level stacked with the displayed one. */
-  private shows(level: Level): boolean {
-    // The visit keeps the floors above and below built, so a climb never meets an empty storey.
-    if (this.mode === 'walk') {
-      const project = this.loadedProject;
-      return (
-        !!project &&
-        (levelAbove(project, this.level)?.id === level.id ||
-          levelBelow(project, this.level)?.id === level.id)
-      );
-    }
-    return (
-      this.mode === 'overview' && (this.exteriorView || level.elevation < this.level.elevation)
-    );
+    this.cutaways.updateOtherLevels({
+      mode: this.mode,
+      exteriorView: this.exteriorView,
+      project: this.loadedProject,
+      displayedLevel: this.level,
+      house: this.house,
+      invalidateShadows: () => this.shadowRefresh?.invalidate(),
+    });
   }
 
   private buildPendingLevels() {
-    const project = this.loadedProject;
-    if (!project || !this.materials) return;
-    for (const other of project.levels) {
-      if (other.id === this.level.id || !this.shows(other)) continue;
-      if (this.otherLevels.some((built) => built.level.id === other.id)) continue;
-      const house = buildHouse(other, this.scene, this.materials, {
-        project,
-        fixtureLights: false,
-      });
-      for (const mesh of house.root.getChildMeshes()) {
-        mesh.isPickable = false;
-        mesh.checkCollisions = false;
-        // Floor picks use their own predicate, which ignores `isPickable`.
-        mesh.metadata = { otherLevel: other.id };
-      }
-      this.otherLevels.push({ level: other, house });
-    }
-    this.updateOtherLevels();
+    this.cutaways.buildPendingLevels({
+      mode: this.mode,
+      exteriorView: this.exteriorView,
+      project: this.loadedProject,
+      displayedLevel: this.level,
+      house: this.house,
+      scene: this.scene,
+      materials: this.materials,
+      invalidateShadows: () => this.shadowRefresh?.invalidate(),
+    });
   }
 
   private updateRoofVisibility() {
-    const visible = this.mode === 'walk' || (this.exteriorView && this.mode === 'overview');
-    this.exterior?.roofMeshes.forEach((mesh) => mesh.setEnabled(visible));
-    this.shadowRefresh?.invalidate();
+    this.cutaways.updateRoofVisibility(this.mode, this.exteriorView, this.exterior, () =>
+      this.shadowRefresh?.invalidate(),
+    );
   }
 
   /**
@@ -1777,14 +1750,14 @@ export class HouseViewer {
 
   setWallDisplay(mode: WallDisplay) {
     this.requestRender();
-    this.wallDisplay = mode;
+    this.cutaways.wallDisplay = mode;
     this.updateCutaway();
     this.updateShadowPolicy();
   }
 
   setSectionHeight(height: number | undefined) {
     this.requestRender();
-    this.sectionHeight = height;
+    this.cutaways.sectionHeight = height;
     this.updateSection();
     this.updateCutaway();
     this.updateShadowPolicy();
@@ -1856,62 +1829,32 @@ export class HouseViewer {
     if (!this.scene) return;
     // Every caller changed the mode, the cut, the sun or the walls on show.
     this.shadowRefresh?.invalidate();
-    const explicitSection = this.sectionHeight !== undefined && Number.isFinite(this.sectionHeight);
-    // The headset has no sun shadows: their lookup is too costly for a Quest 2, and the
-    // 1024 px map's soft, jagged edges show more in a headset than on a screen.
-    const suppressed =
-      !!this.immersive ||
-      this.mode === 'plan' ||
-      (this.mode === 'overview' &&
-        !this.exteriorView &&
-        !explicitSection &&
-        (this.wallDisplay ?? 'auto') !== 'full');
-    this.lighting?.suppressShadows(suppressed);
+    this.lighting?.suppressShadows(
+      this.cutaways.shouldSuppressShadows(this.mode, this.exteriorView, !!this.immersive),
+    );
   }
 
   private updateSection() {
-    const height =
-      this.sectionHeight ??
-      (this.mode === 'plan' ? Math.min(1.2, this.level.ceilingHeight - 0.1) : undefined);
-    this.scene.clipPlane =
-      this.mode === 'walk' || this.exteriorView ? null : sectionPlane(this.level, height);
-    this.planOpenings?.setVisible(this.mode === 'plan', height, {
-      poche: !this.currentPlanColors,
+    this.cutaways.updateSection({
+      scene: this.scene,
+      mode: this.mode,
+      exteriorView: this.exteriorView,
+      level: this.level,
+      planOpenings: this.planOpenings,
+      planColors: this.currentPlanColors,
     });
   }
 
   private updateCutaway() {
-    if (!this.scene || !this.level || !this.orbit) return;
-    this.wallCutaway ??= buildWallCutaway(this.scene, this.level);
-    const camera: Point2 = [this.orbit.position.x, this.orbit.position.z];
-    const active = this.mode === 'overview' && !this.exteriorView;
-    const explicitSection = this.sectionHeight !== undefined && Number.isFinite(this.sectionHeight);
-    let selected: ReadonlySet<string>;
-    if (this.scene.clipPlane && (!active || explicitSection)) {
-      this.wallCutaway.holdForSection(this.scene.clipPlane);
-      selected = new Set();
-    } else
-      selected = this.wallCutaway.apply(
-        active && !explicitSection ? (this.wallDisplay ?? 'auto') : 'full',
-        camera,
-      );
-    // Only a different set of cut walls changes the casters.
-    const selection = [...selected].join('|');
-    if (selection !== this.cutawaySelection) {
-      this.cutawaySelection = selection;
-      this.shadowRefresh?.invalidate();
-    }
-    if (this.mode !== 'plan') {
-      this.planOpenings?.setVisible(
-        active && (explicitSection || selected.size > 0),
-        explicitSection ? this.sectionHeight : AUTO_CUT_HEIGHT,
-        {
-          markers: false,
-          wallIds: explicitSection ? undefined : selected,
-          continuous: true,
-        },
-      );
-    }
+    this.cutaways.updateCutaway({
+      scene: this.scene,
+      level: this.level,
+      camera: this.orbit ? [this.orbit.position.x, this.orbit.position.z] : undefined,
+      mode: this.mode,
+      exteriorView: this.exteriorView,
+      planOpenings: this.planOpenings,
+      invalidateShadows: () => this.shadowRefresh?.invalidate(),
+    });
   }
 
   /** The level's floor plane under a canvas pixel, in plan coordinates. */
@@ -2366,7 +2309,7 @@ export class HouseViewer {
 
   private beforeFrame() {
     if (this.capturing) return;
-    if (this.levelsPending) this.buildPendingLevels();
+    if (this.cutaways.levelsPending) this.buildPendingLevels();
     const revision = furnitureRevision(this.scene);
     if (revision !== this.furnitureRevision) {
       this.furnitureRevision = revision;
