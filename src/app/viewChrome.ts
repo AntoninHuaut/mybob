@@ -1,9 +1,5 @@
-import { refitEditBars, syncPlanEditBar } from './planEditBar';
-import { closePlanSettings } from './planSettings';
-import { placingFurniture } from './furniturePlacing';
-import { linkingPlate } from './plateLinking';
+import { appHooks } from './hooks';
 import { passageToolActive, syncPassageTool } from './passageTool';
-import { wallToolLive } from './wallDrawing';
 import { endWallBrush } from './roomPaint';
 import type { ViewMode } from '../scene/viewer';
 import { furnitureViewState } from '../furniture/viewState';
@@ -22,7 +18,6 @@ import { AMBIENCE_STORAGE, parseAmbience, type Ambience } from '../model/ambienc
 import { AMBIENCE_CHOICES } from '../ui/ambienceMenu';
 import { popoverMenu, type PopoverSetter } from './popover';
 import { app } from './state';
-import { closeFurnitureEditor, setFurnitureView } from './furnitureController';
 import { saveOnboarding } from './preferences';
 import { releaseWalkStick } from './touchWalk';
 import { syncViewHint } from './viewHint';
@@ -34,7 +29,7 @@ import { syncViewHint } from './viewHint';
  */
 
 export function setSidebarTab(tab: 'house' | 'furniture', focus = false) {
-  if (tab === 'house') closeFurnitureEditor();
+  if (tab === 'house') appHooks.closeFurnitureEditor();
   for (const name of ['house', 'furniture'] as const) {
     const button = el<HTMLButtonElement>(`#sidebar-${name}-tab`);
     const selected = name === tab;
@@ -56,8 +51,8 @@ export function readSidebarOpen(): boolean {
 
 export function setSidebar(open: boolean, persist = true) {
   if (!open) {
-    closeFurnitureEditor();
-    closePlanSettings();
+    appHooks.closeFurnitureEditor();
+    appHooks.closePlanSettings();
   }
   const desktop = matchMedia('(min-width: 761px)').matches;
   const label = open ? 'Masquer le panneau du projet' : 'Afficher le panneau du projet';
@@ -70,7 +65,7 @@ export function setSidebar(open: boolean, persist = true) {
   if (!open && el('#project-sidebar').contains(document.activeElement))
     el('#toggle-sidebar').focus({ preventScroll: true });
   el('#project-sidebar').inert = !open;
-  refitEditBars();
+  appHooks.refitEditBars();
   if (persist && desktop) {
     try {
       localStorage.setItem(SIDEBAR_STORAGE, serializeSidebarOpen(open));
@@ -193,7 +188,7 @@ export function readShowFpsPreference(): boolean {
 }
 
 export function syncDisplayControls() {
-  syncPlanEditBar();
+  appHooks.syncPlanEditBar();
   const { viewer, display } = app;
   const measuring = viewer.measureMode;
   const names = {
@@ -216,8 +211,8 @@ export function syncDisplayControls() {
       !display.labels ||
       measuring ||
       viewer.goToMode ||
-      placingFurniture() ||
-      linkingPlate(),
+      appHooks.placingFurniture() ||
+      appHooks.linkingPlate(),
   );
   const overviewInterior = viewer.mode === 'overview' && !viewer.exteriorView;
   const walkOrExterior = viewer.mode === 'walk' || viewer.exteriorView;
@@ -255,13 +250,17 @@ export function syncDisplayControls() {
     viewer.mode === 'plan'
       ? 'Le mode Plan utilise un éclairage neutre'
       : 'Allumer les éclairages intérieurs';
-  setFurnitureView(
+  appHooks.setFurnitureView(
     furnitureViewState({
       mode: viewer.mode,
       exterior: viewer.exteriorView,
       readOnly: app.readOnlyLink,
       measuring:
-        measuring || passageToolActive() || wallToolLive() || placingFurniture() || linkingPlate(),
+        measuring ||
+        passageToolActive() ||
+        appHooks.wallToolLive() ||
+        appHooks.placingFurniture() ||
+        appHooks.linkingPlate(),
       pickingDestination: viewer.goToMode,
       pointerLocked: display.furnitureLocked,
       occlusionActive: viewer.ambience.occlusion === 'active',

@@ -1,3 +1,4 @@
+import { appHooks } from './hooks';
 import { userMessage } from '../errorMessage';
 import { polygonArea } from '../model/geometry';
 import {
@@ -40,7 +41,6 @@ import {
   syncPlanEditing,
   takeClicks,
 } from './planEditing';
-import { clearSelectedFurniture } from './furnitureController';
 import { PlanGesture } from './planGesture';
 import { applyPlanEdit } from './planHistory';
 import { addPlanSettings } from './planSettings';
@@ -322,7 +322,7 @@ export function sitePointer(type: PlanPointerKind, at: Point2, event: PointerEve
     return true;
   }
   selection = pickSite(editableProject()?.site, at, tolerance);
-  if (selection) clearSelectedFurniture();
+  if (selection) appHooks.clearSelectedFurniture();
   syncPlanEditing();
   return !!selection;
 }

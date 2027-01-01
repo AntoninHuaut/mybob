@@ -1,3 +1,4 @@
+import { appHooks } from './hooks';
 import type { HouseProject } from '../model/types';
 import type { CameraView, ViewMode } from '../scene/viewer';
 import { houseId } from '../model/subprojects';
@@ -19,7 +20,6 @@ import {
 import { activeButton, el, toast } from './dom';
 import { app } from './state';
 import { openWithFeedback } from './projectOpening';
-import { mountFurniture, restFurniture, unmountFurniture } from './furnitureController';
 import { bundledFurnishing, displayedSubprojects, renderProjectOptions } from './projectLibrary';
 import { findProject, firstProject, isImported, rememberSubproject } from './projectStore';
 import { applyNavigationPreferences, applyQuality } from './preferences';
@@ -62,7 +62,7 @@ export function loadProject(
     app.receivedShare = undefined;
     app.receivedProjects = [];
   }
-  unmountFurniture();
+  appHooks.unmountFurniture();
   if (app.current?.id !== p.id) {
     app.display.lights = true;
     activeButton('#tool-lights', true);
@@ -81,7 +81,7 @@ export function loadProject(
   app.selectedRoom = undefined;
   viewer.setLights(app.display.lights);
   viewer.setDimensions(app.display.dimensions);
-  mountFurniture();
+  appHooks.mountFurniture();
   renderSectionRange(viewer.level.ceilingHeight);
   const houseList = el('#project-list');
   renderProjectOptions();
@@ -166,9 +166,9 @@ export function loadLevel(levelId: string) {
 
 /** The displayed level changed inside the same scene: by a stair of the visit, or by its name. */
 export function handleLevelChange(_levelId: string, byStair: boolean) {
-  restFurniture();
+  appHooks.restFurniture();
   app.selectedRoom = undefined;
-  mountFurniture();
+  appHooks.mountFurniture();
   // A stair of the visit changes no view: the new furniture is told which one it stands in.
   syncDisplayControls();
   renderLevelChrome();

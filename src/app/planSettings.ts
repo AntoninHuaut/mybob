@@ -1,9 +1,9 @@
+import { appHooks } from './hooks';
 import { userMessage } from '../errorMessage';
 import type { HouseProject } from '../model/types';
 import { setHidden } from '../ui/domWrites';
 import { rememberFold } from '../ui/inspectorFields';
 import { el } from './dom';
-import { closeFurnitureEditor } from './furnitureController';
 import { editableProject, planNotice, restorePlan } from './planEditing';
 import { planHistory, returnToPlan } from './planHistory';
 import { borrowSidebar, returnSidebar } from './sidebarLoan';
@@ -73,7 +73,7 @@ function showPlanSettings() {
   shown = next;
   setHidden(panel, false);
   if (opening) {
-    closeFurnitureEditor();
+    appHooks.closeFurnitureEditor();
     if (document.activeElement === document.body) app.viewer.canvas.focus({ preventScroll: true });
   }
   el('#plan-settings-title').textContent = el(next.panel).querySelector('h2')?.textContent ?? '';

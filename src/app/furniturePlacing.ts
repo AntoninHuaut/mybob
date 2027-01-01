@@ -1,3 +1,4 @@
+import { appHooks } from './hooks';
 import { userMessage } from '../errorMessage';
 import type { Placeable } from '../furniture/catalogueEntries';
 import { findFurniturePlacement } from '../furniture/placement';
@@ -14,7 +15,6 @@ import { setAttribute, setHidden, setText, setTitle } from '../ui/domWrites';
 import { el, toast } from './dom';
 import { ownedProject, setPlanTool, takeClicks } from './planEditing';
 import { applyPlanEdit } from './planHistory';
-import { clearPlanSelection } from './planSelection';
 import { snapPoint } from './pointTool';
 import { selectRoom } from './projectView';
 import { app } from './state';
@@ -74,7 +74,7 @@ export function wireFurniturePlacing(placingHost: PlacingHost) {
 export function startPlacing(chosen: Placeable) {
   takeClicks('placing');
   setPlanTool('select');
-  clearPlanSelection();
+  appHooks.clearPlanSelection();
   waiting = { ...chosen, shownIn: shownLevel() };
   at = landing = dropped = undefined;
   refusal = '';

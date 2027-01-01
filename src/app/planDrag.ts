@@ -1,3 +1,4 @@
+import { appHooks } from './hooks';
 import { getBuildingPlacementIssues } from '../furniture/placement';
 import { footprint } from '../furniture/model';
 import { userMessage } from '../errorMessage';
@@ -9,7 +10,6 @@ import { levelAbove } from '../model/stairs';
 import type { Level, Point2, Stair, Wall } from '../model/types';
 import { GRID_STEPS_PER_METRE, snapDraftPoint } from '../model/wallDraft';
 import { area, centimetresLabel, escapeHtml } from '../ui/format';
-import { committedFurniture } from './furnitureController';
 import { PlanGesture } from './planGesture';
 import { app } from './state';
 import { wallGridOn } from './wallDrawing';
@@ -191,9 +191,11 @@ function blockedFurniture(next: Level): Preview['furniture'] {
   const changed = next.walls.filter((w) => !level.walls.includes(w));
   if (!changed.length) return none();
   const probe = { ...next, walls: changed };
-  const blocked = committedFurniture().filter((item) =>
-    getBuildingPlacementIssues(item, probe).some((issue) => issue.code === 'wall'),
-  );
+  const blocked = appHooks
+    .committedFurniture()
+    .filter((item) =>
+      getBuildingPlacementIssues(item, probe).some((issue) => issue.code === 'wall'),
+    );
   return { names: blocked.map((item) => item.name), outlines: blocked.map(footprint) };
 }
 

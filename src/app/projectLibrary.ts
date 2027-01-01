@@ -1,3 +1,4 @@
+import { appHooks } from './hooks';
 import { dialogActionsClass, dialogActionsStartClass } from '../ui/dialogLayout';
 import { userMessage } from '../errorMessage';
 import type { HouseProject } from '../model/types';
@@ -36,10 +37,7 @@ import {
 } from './projectStore';
 import { app, MAX_IMPORTED } from './state';
 import { deleteProjectTracings } from './tracingStore';
-import { clearProjectHistories, setLayoutStatus } from './furnitureController';
-import { loadProject } from './projectView';
 import { openWithFeedback } from './projectOpening';
-import { scheduleLinkHashUpdate } from './shareLinkSync';
 import { paintedProject, paintStorageKey } from './roomPaint';
 import { solarStorageKey } from '../ui/solarPanel';
 
@@ -156,7 +154,7 @@ function showStaleBanner() {
   reload.addEventListener('click', () => location.reload());
   banner.append(text, exportBtn, reload);
   document.body.prepend(banner);
-  setLayoutStatus('Modifié dans un autre onglet · rechargez la page', true, 'À recharger');
+  appHooks.setLayoutStatus('Modifié dans un autre onglet · rechargez la page', true, 'À recharger');
 }
 
 // From the start: a link opened then may already find another tab's write.
@@ -173,7 +171,7 @@ export function wireProjectStorageWatch() {
     else {
       const other = allProjects().find(({ id }) => furnishingStorageKey(id) === event.key);
       if (other) app.layoutSession.reread(other.id);
-      if (other && houseId(other) === houseId(app.current)) scheduleLinkHashUpdate();
+      if (other && houseId(other) === houseId(app.current)) appHooks.scheduleLinkHashUpdate();
     }
   });
 }
@@ -361,7 +359,7 @@ export function readHouse(input: unknown): IncomingHouse {
   };
 }
 
-/** Registers a house's furniture in the session; `loadProject` can then show it. */
+/** Registers a house's furniture in the session; `appHooks.loadProject` can then show it. */
 export function installFurnishing({ project, furnishing }: IncomingHouse['projects'][number]) {
   const levelIds = project.levels.map((level) => level.id);
   app.layoutSession.register(project.id, levelIds);
@@ -387,7 +385,7 @@ function purgeProjectData(project: HouseProject) {
     }
   }
   app.layoutSession.forgetProject(project.id);
-  clearProjectHistories(project.id);
+  appHooks.clearProjectHistories(project.id);
   deleteProjectTracings(project.id).catch(() => {});
 }
 
@@ -456,18 +454,18 @@ export async function installHouse(
       );
     }
     incoming.projects.forEach(installFurnishing);
-    for (const { id } of touched) clearProjectHistories(id);
+    for (const { id } of touched) appHooks.clearProjectHistories(id);
     try {
       // The same house may be on screen as received by link: the installed one takes its place.
       app.readOnlyLink = false;
       renderProjectOptions();
-      loadProject(incoming.activeId);
+      appHooks.loadProject(incoming.activeId);
     } catch (error) {
       Object.assign(app, { readOnlyLink, receivedShare, receivedProjects });
       undo();
       for (const [id, entry] of entries) layoutSession.restore(id, entry);
       renderProjectOptions();
-      loadProject(previousProjectId, previousLevelId);
+      appHooks.loadProject(previousProjectId, previousLevelId);
       throw error;
     }
     const gone = existing.filter(({ id }) => !added.some((project) => project.id === id));
@@ -554,7 +552,7 @@ export async function renameProject() {
     );
     app.current = { ...app.current, name };
     el('#header-project').textContent = name;
-    scheduleLinkHashUpdate();
+    appHooks.scheduleLinkHashUpdate();
     toast('Projet renommé.');
   } catch (error) {
     toast(userMessage(error, 'Renommage impossible : la mémoire locale est indisponible.'));
@@ -625,7 +623,7 @@ export function confirmRemoval(
 
 export async function showAfterRemoval(id: string, message: string) {
   try {
-    await openWithFeedback(() => loadProject(id));
+    await openWithFeedback(() => appHooks.loadProject(id));
     toast(message);
   } catch (error) {
     toast(

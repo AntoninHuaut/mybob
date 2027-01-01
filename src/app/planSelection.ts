@@ -1,3 +1,4 @@
+import { appHooks } from './hooks';
 import { partEntry, type PlanPart } from '../furniture/catalogueEntries';
 import { dialogActionsClass } from '../ui/dialogLayout';
 import { userMessage } from '../errorMessage';
@@ -74,7 +75,6 @@ import {
   syncPlanEditing,
 } from './planEditing';
 import { applyPlanEdit } from './planHistory';
-import { clearSelectedFurniture } from './furnitureController';
 import { flueTool, pickFlueAt } from './flueEditing';
 import { lightTool, pickLightAt } from './lightEditing';
 import { addPlanSettings } from './planSettings';
@@ -603,7 +603,7 @@ export function selectionPointer(type: PlanPointerKind, at: Point2, event: Point
     return type === 'up';
   }
   selection = pickPlan(app.viewer.level, at, tolerance, hatches());
-  if (selection) clearSelectedFurniture();
+  if (selection) appHooks.clearSelectedFurniture();
   if (!selection || selection.kind === 'room') {
     for (const [tool, picked] of [
       [flueTool, pickFlueAt(at)],
